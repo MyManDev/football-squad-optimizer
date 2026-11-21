@@ -1,8 +1,10 @@
 # Where the crowd's edge sits, eleven or captain, and whether it survives lagged ownership: protocol
 
-Written on 2026-11-21, before the measurement and not changed by it. The record that fulfils
-it is `crowd_gap_two_by_two.json` with its Markdown twin `crowd_gap_two_by_two.md` in this
-folder, written once by `scripts/measure_crowd_gap_two_by_two.py` from the pure functions in
+Written on 2026-11-21, before the measurement and not changed by it. Amended once, on the
+same day and before any fold was scored (Amendment 1, at the end); the sections below carry
+the amended design, so the document reads as one protocol. The record that fulfils it is
+`crowd_gap_two_by_two.json` with its Markdown twin `crowd_gap_two_by_two.md` in this folder,
+written once by `scripts/measure_crowd_gap_two_by_two.py` from the pure functions in
 `src/squadopt/experiments/crowd_gap_two_by_two.py`. Nothing here promotes anything, changes
 an optimizer default or changes a product default. Measurement only.
 
@@ -46,21 +48,50 @@ was written.
   detectable effect this protocol reads its thresholds against. It belongs to that
   comparison's spread; the estimands here have their own, reported in section 4.
 
-No row measures whether the +3.871 sits in the eleven or in the armband, and no row rebuilds
-the template from ownership read before the decision. This protocol measures those two
-things and nothing else.
+- `phase_c_component_evaluation`: on the same 147 fold ids and under the same official
+  scorer, "The component base realizes **63.1633** squad points per gameweek against
+  **58.5442** for control: paired difference **+4.6190**", and "21 control plus 33 component
+  solves were feasible without proof of optimality under the ten-second limit." The control
+  of that record is a ridge control. It is not the `benchmark_v2` system.
 
-What is not new: the same-week total gap and its per-fold values are already in
-`docs/benchmark_v2.json`, and the folds of these seasons have been read many times: the
-index names 147 development folds in `baseline_bayesopt`, `learned_benchmark_development`,
-`production_gate_judgement`, `benchmark_v2` and `measurement_instrument`, and the fold ids
-of the last two are the same 147. What has not been read: the two crossed cells under
-same-week ownership and the three ownership-dependent cells under lagged ownership, and
-therefore every estimand below except the same-week total.
+No row measures whether the crowd's gap to a system sits in the eleven or in the armband,
+and no row rebuilds the template from ownership read before the decision. This protocol
+measures those two things, for two systems, and nothing else.
 
-## 1. Population
+What is not new. The same-week totals were known before this protocol's amendment, from two
+committed records joined on `fold_id` (`docs/benchmark_v2.json` and
+`docs/phase_c_component_evaluation.json`): template 60.2721, `benchmark_v2` system 56.4014,
+component base 63.1633, ridge control 58.5442. Template minus `benchmark_v2` system is
++3.871. Template minus component base is -2.891 a gameweek (by season -5.73, -4.28, +3.59,
+-5.19; the template ahead in 72 folds, behind in 73, level in 2), and template minus the
+ridge control is +1.728. So against the component base the template is behind on the pooled
+mean, and that was known when the amendment was written. The folds of these seasons have
+also been read many times: the index names 147 development folds in `baseline_bayesopt`,
+`learned_benchmark_development`, `production_gate_judgement`, `benchmark_v2`,
+`phase_c_component_evaluation` and `measurement_instrument`. What has not been read: every
+crossed cell, every cell under lagged ownership, and therefore every estimand below except
+the two same-week totals.
 
-The 147 paired folds of `benchmark_v2` and its scorer.
+## 1. Population and the two system arms
+
+The 147 paired folds of `benchmark_v2` and its scorer, with two system arms on the same
+folds.
+
+- **Component system, primary.** The Phase C component base `phase_c_control_components_v1`,
+  decided per fold the way `phase_c_component_evaluation` decides it: the out-of-fold
+  handoff `phase_c_component_oof_v1` is read by `read_phase_c_component_handoff` (the frozen
+  v1 reader), the walk-forward ridge control folds are built on the same panel by
+  `build_walk_forward_folds(panel, seasons=DEVELOPMENT_SEASONS,
+  projection_builder=make_ridge_projection_builder(cross_season=CrossSeasonConfig()))`, and
+  `prepare_phase_c_component_folds(handoff, controls)` composes each fold's projection: the
+  handoff's `control_expected_points` on the component route and the ridge control's value
+  on the 1,317 direct-control rows. That `expected_points` column goes to `optimize_squad`
+  and the result is completed by `complete_optimization_decision`. The live version adds a
+  bounded Top-100 uplift on this base (index header); the uplift is not measured here.
+- **Form-window control system, secondary and descriptive.** The `benchmark_v2` system
+  exactly as that record builds it: the deterministic form-window control of
+  `build_control_residual_table`, clipped at zero. It is not a ridge model, and the ridge
+  control of `phase_c_component_evaluation` is not an arm of this measurement.
 
 - Seasons: exactly `DEVELOPMENT_SEASONS` of `src/squadopt/experiments/benchmark_v2.py`,
   2021-22, 2022-23, 2023-24 and 2024-25. The panel is built for 2020-21 plus those four, as
@@ -75,10 +106,32 @@ The 147 paired folds of `benchmark_v2` and its scorer.
 - 2025-26 is the locked holdout and is not read. The loader accepts exactly the four
   development seasons and refuses any other request before it opens a file; the record
   carries `locked_holdout_accessed: false`. The live season 2026-27 is not read either.
-- Solver settings are the ones `benchmark_v2` ran under, `OptimizationConfig()` with no
-  override, because the uncrossed cells have to reproduce that record. The record reports
-  the solver status of every system solve. The ownership template refuses anything but a
-  proven optimum, as its builder already does.
+- Solver settings, form-window control arm and template: the ones `benchmark_v2` ran under,
+  `OptimizationConfig()` with no override, because the uncrossed cells have to reproduce
+  that record. The ownership template refuses anything but a proven optimum, as its builder
+  already does.
+- Solver settings, component arm: every fold is first solved under the same
+  `OptimizationConfig()`. A fold that is not proved OPTIMAL there is solved again under a
+  deterministic work limit, on the ladder 5, 20, 80, 320 deterministic units (wall-clock cap
+  3,600 seconds so that the work limit is the binding one, one search worker, seed 0),
+  stopping at the first rung that proves it, and the proved decision is the one scored. The
+  ladder reaches 320 because the index row `research/phase_c_solver_budget_cards` says
+  eleven solves of a re-export of this table were still unproved at 60. A fold still
+  unproved at 320 is
+  scored on its 320 incumbent, flagged and counted; the record then also gives the component
+  arm's estimands over the proved folds only, as a descriptive sensitivity, while the
+  readings read all 147 folds. The record states every fold's status at every step it took.
+  A proved decision does not depend on how busy the machine was; which step first proved it
+  can.
+- The component handoff must be the one the record read: the sha256 of the table, the roster
+  and the manifest must equal `source.table_sha256` (`b05f10c3...`), `source.roster_sha256`
+  and `source.manifest_sha256` of `docs/phase_c_component_evaluation.json`. If the files
+  cannot be found with those digests the run stops; no other projection is substituted.
+- Both arms decide on the same pool. In every fold the handoff roster must hold the same
+  players as the `benchmark_v2` pool, with the same club, position and price, and the
+  realized points and minutes of the component fold must equal the ones the form-window arm
+  is scored on; otherwise the run stops. (A structural read before the amendment found the
+  roster and the pool identical in all 101,447 rows.)
 - No fold is excluded. A fold in which any cell cannot be built or scored under either
   timing stops the run and names the fold; the population is 147 under both timings or the
   record is not written.
@@ -86,19 +139,21 @@ The 147 paired folds of `benchmark_v2` and its scorer.
   autosubs, vice-captain recovery, no transfer cost, no chip), against the fold's realized
   points and minutes, exactly as `measure_historical_v1_v2` calls it.
 
-## 2. The four cells
+## 2. The four cells, for each system arm
 
 Each cell is a full decision of fifteen players with a starting eleven, an ordered bench of
 four, a captain and a vice-captain (`FrozenSquadDecision`). "Eleven" below is shorthand for
 the squad of fifteen with its starting eleven and bench order; "captain" is shorthand for
-the armband pair, captain and vice-captain.
+the armband pair, captain and vice-captain. "System" is one of the two arms of section 1;
+the four cells are built once per arm, and the crowd's own cell is the same decision in
+both.
 
 | Cell | Squad, eleven and bench | Captain and vice-captain |
 | --- | --- | --- |
-| (system eleven, system captain) | `optimize_squad` on the fold's control projection clipped at zero, completed by `complete_optimization_decision` | the optimizer's captain and the completion's vice-captain, unchanged |
+| (system eleven, system captain) | `optimize_squad` on the arm's projection for the fold, completed by `complete_optimization_decision` | the optimizer's captain and the completion's vice-captain, unchanged |
 | (crowd eleven, crowd captain) | `build_constrained_ownership_template` on the fold's ownership | the template's own: its two most-owned starters |
 | (system eleven, crowd captain) | the system cell's squad, eleven and bench, unchanged | its most-owned starter, vice its second most-owned starter |
-| (crowd eleven, system captain) | the crowd cell's squad, eleven and bench, unchanged | the starter the system forecasts highest, vice the next |
+| (crowd eleven, system captain) | the crowd cell's squad, eleven and bench, unchanged | the starter the arm forecasts highest, vice the next |
 
 Tie-breaks, fixed now:
 
@@ -106,24 +161,35 @@ Tie-breaks, fixed now:
   by `player_id` ascending. This is the order the template builder already uses for its own
   armband. Ownership is the fold's value under the timing in force (section 3), with a
   missing value read as zero as `benchmark_v2` reads it.
-- System armband on the crowd eleven: the starters ordered by the system's forecast
-  descending, ties by `player_id` ascending. The forecast is the `expected_points` column
-  handed to the optimizer in the same fold (the control projection clipped at zero). This is
-  the ranking `complete_optimization_decision` uses for the vice-captain.
+- System armband on the crowd eleven: the starters ordered by the arm's forecast descending,
+  ties by `player_id` ascending. The forecast is the `expected_points` column handed to the
+  optimizer for that arm in the same fold (the composed component projection, or the
+  form-window projection clipped at zero). This is the ranking
+  `complete_optimization_decision` uses for the vice-captain.
 - The uncrossed cells are never re-derived by these rules. They are the existing builders'
   outputs as they stand.
 
-The system cell does not read ownership, so it is one decision per fold and is the same
-under both timings.
+A system cell does not read ownership, so it is one decision per fold and arm and is the
+same under both timings.
 
-**Identity precondition.** Before any other number is computed, the two uncrossed cells
-under the same-week timing are scored and compared, fold by fold, with `system_v2` and
-`template_v2` in the rows of `docs/benchmark_v2.json`. The maximum absolute difference must
-be 0 for both, over all 147 folds. If it is not, the run stops, prints the number of folds
-that differ in each cell and their fold ids, writes no record, and reads nothing else. The
-record names the sha256 of the `docs/benchmark_v2.json` it compared against, taken over the
-file's bytes with line endings normalized to LF so that every checkout computes the same
-digest.
+**Identity precondition, form-window arm and template.** Before any other number is
+computed, the form-window arm's uncrossed cell and the crowd's own cell under the same-week
+timing are scored and compared, fold by fold, with `system_v2` and `template_v2` in the rows
+of `docs/benchmark_v2.json`. The maximum absolute difference must be 0 for both, over all
+147 folds. If it is not, the run stops, prints the number of folds that differ in each cell
+and their fold ids, writes no record, and reads nothing else. The record names the sha256 of
+the `docs/benchmark_v2.json` it compared against, taken over the file's bytes with line
+endings normalized to LF so that every checkout computes the same digest. Because the crowd
+cells are shared, this is also the component arm's check that the template reproduces
+`template_v2`.
+
+**Component arm, reported comparison.** The fold ids must equal the 147 of
+`docs/phase_c_component_evaluation.json` and the handoff digests must match (section 1), or
+the run stops. The component arm's uncrossed cell is then compared per fold with that
+record's `component_realized_score`, and the record reports the number of folds that differ
+and the maximum absolute difference. This comparison does not stop the run: the earlier
+record scored 33 unproved incumbents, and this protocol scores proved decisions where the
+ladder proves them, so exact identity is not a fair gate.
 
 ## 3. Two ownership timings
 
@@ -202,10 +268,13 @@ Each estimand is the mean of its per-fold values over the 147 folds. The clauses
 6 read those same means and intervals on those same means, so the quantity estimated and the
 quantity gated are one functional.
 
-**Primary estimands, two:** the lagged captain effect and the lagged eleven effect.
-Everything else, including every same-week number, the totals, the interaction, the single
-contrasts and the timing loss, is descriptive, except where section 6 names it as a guard
-that can withhold a reading and never grant one.
+Every estimand is computed for each system arm. The timing loss does not depend on the arm,
+because it involves only the crowd's own cell.
+
+**Primary estimands, two:** the lagged captain effect and the lagged eleven effect of the
+**component arm**. Everything else is descriptive: every number of the form-window arm,
+every same-week number, the totals, the interaction, the single contrasts and the timing
+loss, except where section 6 names a component-arm contrast or total as a clause.
 
 **Intervals.** `squadopt.evaluation.statistics.season_aware_moving_block_interval`, the
 helper the recent decision-side records use, with the settings of
@@ -238,14 +307,21 @@ vice-captain recoveries per cell. Between timings: shared starters and the share
 with the same captain between the same-week and the lagged template; the number of pool
 players per fold with no lagged value and with a lagged value older than one round.
 
+Selection optimism, per arm and descriptive: the arm's forecast minus the realized points,
+as a mean per starter over the eleven of the arm's uncrossed cell and for its captain (one
+copy of the captain, not the doubled score), so the record shows whether the component base
+carries the post-selection shortfall `selection_optimism` measured on the older control.
+Solver statuses per arm and step, and the component arm's comparison with its earlier record
+(section 2), are reported here too.
+
 Transfers and hits are not part of this measurement. Both sides are scored as one-gameweek
 squads built fresh in every fold, with no squad carried between folds, under the primary
 score of `benchmark_v2`, which excludes transfer costs and chips. A rule that leaned to the
 crowd inside a season would pay for the moves it makes, and nothing here prices that.
 
-## 6. Readings, fixed before any number
+## 6. Readings, fixed before any fold was scored
 
-All readings are on the lagged timing. Three numbers are used.
+All readings are on the component arm under the lagged timing. Two numbers are used.
 
 - **1.5 points a gameweek**: the noise floor the index states for a paired decision-side
   comparison (`research/rank_conditional_shrinkage`, `mean_reversion_discount`). Below it no
@@ -253,9 +329,7 @@ All readings are on the lagged timing. Three numbers are used.
 - **3.488499 points a gameweek**: the minimum detectable effect the index states for a
   paired decision comparison on these 147 folds (`measurement_instrument`). A mean below it
   **ranks and does not certify**, whatever its interval, and the record says so in those
-  words for every estimand it applies to. The whole same-week gap is +3.871, so a share of
-  it is expected to sit below this line.
-- **One half**: "mostly" in reading (c) means more than half of the same-week total.
+  words for every estimand it applies to.
 
 **(a) A later protocol for a captain rule that leans to the crowd's captain** is licensed
 when all of these hold:
@@ -280,29 +354,26 @@ licensed when all of these hold:
 
 (a) and (b) are read independently and both may hold.
 
-**(c) The crowd's edge is mostly a timing artefact of same-week ownership** when neither (a)
-nor (b) holds and all of these hold:
+**(c) The crowd holds no edge over the component system on these folds** when neither (a)
+nor (b) holds and the mean lagged total (crowd minus component system) is below +1.5. The
+clause reads the mean alone, as the review decided; the record prints the total's intervals
+beside it so a reader sees how far above the bar they reach.
 
-1. the mean lagged total is below one half of the mean same-week total of the same run
-   (that total equals the record's +3.871 once the identity precondition has passed, so the
-   bar is +1.9355; the runner computes it from the run, not from this sentence);
-2. the timing loss has a 90% interval with a lower end above zero at seeds 0, 1 and 2;
-3. the season mean of the timing loss is negative in at most one of the four seasons.
-
-Reading (c) closes the line for live use on archive evidence: no protocol for a captain rule
-or a template-distance term may cite these folds as its motivation. It does not show that
-ownership read minutes before a deadline is worthless, because the lagged value is a full
-round old; only prospectively captured pre-deadline ownership could reopen the question.
+Reading (c) closes the line for a crowd anchor motivated by these folds: no protocol for a
+captain rule or a template-distance term may cite them as its motivation. Two things would
+reopen it: prospectively captured pre-deadline ownership, since the lagged value here is a
+full round old, or a served model that falls behind the template.
 
 **(d) Otherwise inconclusive.** The record states the numbers and their ranking, licenses
 nothing and closes nothing. A negative captain or eleven effect has no reading of its own:
 no rule that leans away from the crowd is contemplated, and it is reported under (c) or (d)
-as the clauses fall.
+as the clauses fall. The timing loss is a descriptive number and enters no clause.
 
 Said plainly:
 
-- There are two primary estimands and each is read at 90%. No correction for reading two is
-  applied. That is one reason a reading licenses a protocol and never a change.
+- There are two primary estimands, both on the component arm, and each is read at 90%. No
+  correction for reading two is applied. That is one reason a reading licenses a protocol
+  and never a change.
 - An effect below 3.488499 ranks and does not certify. A reading (a) or (b) reached with a
   mean between 1.5 and 3.488499 licenses a protocol whose own evidence has to come from
   folds or weeks not read here.
@@ -328,15 +399,17 @@ Said plainly:
   the archive repository and `archive_commit`, the archive manifest sha256, the history
   seasons and row count, platform and dependency versions (through `artifact_metadata`), the
   LF-normalized sha256 of the `docs/benchmark_v2.json` used for the identity precondition
-  and that record's own `repository_commit`, the solver settings and status counts, the
-  three bootstrap seeds, start and finish times, `measurement_only: true`,
-  `promotes_anything: false` and `locked_holdout_accessed: false`.
-- The per-fold values of all cells under both timings are stored in the JSON record, so
-  every mean and interval can be recomputed from it.
+  and that record's own `repository_commit`, the three handoff digests and whether each
+  equals the one `docs/phase_c_component_evaluation.json` names, the solver settings, the
+  ladder and the status of every fold at every step, the three bootstrap seeds, start and
+  finish times, `measurement_only: true`, `promotes_anything: false` and
+  `locked_holdout_accessed: false`.
+- The per-fold values of all cells of both arms under both timings are stored in the JSON
+  record, so every mean and interval can be recomputed from it.
 
 ## What was run before this protocol, and what was not
 
-Two things, neither of which reads a point.
+Three things. None of them scores a fold with the new code.
 
 1. One structural read of the archive's ownership and transfer columns (section 3).
 2. One execution of the runner's `--dry-run` mode on the archive, on 2026-11-21, before this
@@ -349,12 +422,75 @@ Two things, neither of which reads a point.
    have a lagged value older than one round; one fold, `2022-23-gw08`, has every lagged
    value older than one round, as section 3 expects.
 
-No fold of the archive was scored by the new code, and no gap, effect, mean or interval was
-computed from it. The unit tests score synthetic folds only.
+3. For Amendment 1: a join of two committed records on `fold_id`, which gives the same-week
+   totals quoted in the first section, and a structural comparison of the handoff roster
+   with the `benchmark_v2` pool (players, club, position, price, name: identical in all
+   101,447 rows; no outcome column was read).
+
+No fold of the archive was scored by the new code before Amendment 1 was committed, and no
+gap, effect, mean or interval was computed by it. The unit tests score synthetic folds only.
+After the amendment the dry run also builds the component arm and prints its solver statuses
+by step. The existing fold builder attaches realized outcomes to the component folds, so
+they are in memory during a dry run; the dry run reads none of them and never calls the
+scorer.
 
 ## What is not measured
 
 Any lag other than the one declared; ownership from any other source; captaincy shares,
 which the archive does not carry; real managers or the Top-100 cohort; transfers, hits,
-chips and multi-week plans; any other projection than the control's; 2025-26; the live
-season; any rule, objective term or default.
+chips and multi-week plans; any projection other than the two arms', including the ridge
+control and the Top-100 uplift the live version adds; 2025-26; the live season; any rule,
+objective term or default.
+
+## Amendment 1, 2026-11-21, before any fold was scored
+
+Made after the protocol's review and before the measurement. At the time of the amendment
+the new code had built cells in one dry run and had scored no fold of the archive. The
+sections above were edited in place; this section says what changed and why.
+
+**Why.** The `benchmark_v2` system is an older control. The model that decides live squads
+is built on the Phase C component base, and two committed records already showed, on the
+same 147 fold ids and under the same scorer, that the template is behind that base on the
+pooled mean (-2.891 a gameweek; first section). A two-by-two against the older control
+alone would have answered a question about a system nobody is served.
+
+**What changed.**
+
+1. Two system arms (section 1). The component base is primary. The `benchmark_v2` system is
+   kept exactly as first written, as a secondary and descriptive arm, with its identity
+   precondition unchanged.
+2. The four cells are built for each arm; the crowd's own cell is shared (section 2).
+3. Component-arm preconditions: handoff digests, fold ids, the same pool and the same
+   outcomes as the other arm are refusals; the comparison of its uncrossed cell with the
+   earlier record is reported and does not stop the run (sections 1 and 2).
+4. Component-arm solver ladder: `OptimizationConfig()` first, then 5, 20, 80, 320
+   deterministic units for a fold not yet proved, with a declared treatment of a fold still
+   unproved at 320 (section 1).
+5. The two primary estimands are the lagged captain effect and the lagged eleven effect of
+   the component arm (section 4).
+6. Readings (a) and (b) keep their form and are read on the component arm. Reading (c) is
+   replaced: its first form compared the lagged total with half of the same-week total,
+   which means nothing when that total is negative. The timing loss stays as a descriptive
+   number (section 6).
+7. Selection optimism per arm is added as a descriptive figure (section 5).
+
+**What did not change.** The population, the scorer, the two ownership timings and the lag
+rule, the tie-breaks, the split of the gap, the bootstrap and its three seeds, the +1.5
+floor, the 3.488499 line, the season clause and the guards.
+
+**Decisions taken in review, recorded here.** The guards are accepted. The +1.5 bar is
+accepted as a licence for a protocol only. No correction for two primary estimands, as
+stated. A new arrival gets zero lagged ownership and is counted. The index row is added by
+hand when the record is committed. The dry run made before the protocol's first commit is
+accepted as disclosed.
+
+**A correction to the review's wording.** The review called the `benchmark_v2` system the
+historical ridge control. The code says otherwise: `build_control_residual_table` projects
+with the deterministic form-window baseline (form window 5, no training), and its pooled
+mean of 56.4014 is not the 58.5442 of the ridge control in `phase_c_component_evaluation`.
+The secondary arm is the `benchmark_v2` system under its own name. The ridge control enters
+this measurement only as the fallback projection of the handoff's 1,317 direct-control rows,
+as in the component record.
+
+**Known before the amendment.** The same-week totals of both arms (first section). Nothing
+else: no crossed cell, no lagged cell, no captain or eleven effect of either arm.
