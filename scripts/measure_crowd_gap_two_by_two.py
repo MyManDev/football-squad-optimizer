@@ -1,18 +1,26 @@
-"""Split the crowd's edge over the system into eleven and captain, under two ownership timings.
+"""Split the crowd's gap to two systems into eleven and captain, under two ownership timings.
 
-    python -m scripts.measure_crowd_gap_two_by_two --archive-root <archive> --dry-run
-    python -m scripts.measure_crowd_gap_two_by_two --archive-root <archive>
+    python -m scripts.measure_crowd_gap_two_by_two \
+        --archive-root <archive> --handoff-dir <component handoff> --dry-run
+    python -m scripts.measure_crowd_gap_two_by_two \
+        --archive-root <archive> --handoff-dir <component handoff>
 
-The protocol is `docs/research/crowd_gap_two_by_two_prereg.md` and the arithmetic is in
-`squadopt.experiments.crowd_gap_two_by_two`. This runner loads the development folds as the
-`benchmark_v2` runner does, builds the four cells of every fold under same-week and lagged
-ownership, checks the identity precondition against `docs/benchmark_v2.json` before any other
-number is computed, and writes the record once.
+The protocol is `docs/research/crowd_gap_two_by_two_prereg.md` with its Amendment 1 and the
+arithmetic is in `squadopt.experiments.crowd_gap_two_by_two`. This runner loads the
+development folds as the `benchmark_v2` runner does and the component base's projections as
+`evaluate_phase_c_components.py` does, builds the four cells of every fold for both system
+arms under same-week and lagged ownership, checks the preconditions before any other number
+is computed, and writes the record once.
+
+`--handoff-dir` holds `phase_c_component_oof_v1.csv`, its `.roster.csv` and its
+`.manifest.json`; their digests must be the ones `docs/phase_c_component_evaluation.json`
+names. Folds are built in worker processes (`--workers`), because a component solve that is
+not proved at once climbs a ladder of deterministic work limits; a proved decision does not
+depend on how many workers ran.
 
 `--dry-run` builds every cell and prints structural counts only: folds per season, cell
-sizes, solver statuses and how many pool players have no lagged ownership value. It drops the
-realized columns of the fold table before the loop and never calls the scorer, so it cannot
-print a point, and it writes nothing.
+sizes, solver statuses by step and how many pool players have no lagged ownership value. It
+never calls the scorer, so it cannot print a point, and it writes nothing.
 
 Measurement only. Nothing is promoted and the locked 2025-26 season is never read.
 """
@@ -26,6 +34,8 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import fmean
@@ -40,11 +50,13 @@ from scripts._experiment_cli import (
     write_text,
 )
 
+from squadopt.backtest import BacktestConfigurationError
 from squadopt.data.errors import DataError
-from squadopt.evaluation import EvaluationValidationError
+from squadopt.evaluation import EvaluationError
 from squadopt.evaluation.promotion import ExperimentConfigurationError, ExperimentExecutionError
 from squadopt.experiments.benchmark_v2 import DEVELOPMENT_SEASONS
 from squadopt.experiments.crowd_gap_two_by_two import (
+    ARMS,
     BOOTSTRAP_BLOCK_LENGTH,
     BOOTSTRAP_CANDIDATE_ID,
     BOOTSTRAP_CONFIDENCE,
@@ -52,47 +64,70 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     BOOTSTRAP_SEEDS,
     CAPTAIN,
     CELLS,
+    COMPONENT,
     CONTRACT_VERSION,
     CROWD_CROWD,
     ELEVEN,
     ESTIMANDS,
+    FIRST_SOLVER_STEP,
+    FORM_WINDOW_CONTROL,
     HISTORY_SEASON,
     INTERACTION,
+    LADDER_WALL_CAP_SECONDS,
+    PRIMARY_ARM,
     PRIMARY_ESTIMANDS,
     PRIMARY_TIMING,
     PROTOCOL,
+    SOLVER_LADDER,
     SYSTEM_SYSTEM,
     TIMINGS,
     TOTAL,
+    ComponentInputs,
     CrowdGapError,
     DevelopmentInputs,
     FoldBuild,
     OwnershipTiming,
-    build_fold,
+    build_fold_from_pools,
     cell_outcome_diagnostics,
     cell_scores,
     classify_readings,
     decision_time_folds,
     fold_decision_counts,
     fold_estimands,
+    fold_pools,
     fold_realized_outcomes,
     fold_structure,
+    handoff_identity,
     identity_precondition,
     iter_fold_blocks,
+    load_component_inputs,
     load_development_inputs,
+    outcomes_agree,
+    reported_comparison,
     score_cell,
     score_fold_cells,
+    selection_optimism,
     summarize_estimand,
 )
 from squadopt.optimization import OptimizationConfig
 
 DEFAULT_JSON_OUTPUT: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_gap_two_by_two.json"
 DEFAULT_BENCHMARK_RECORD: Final = REPOSITORY_ROOT / "docs" / "benchmark_v2.json"
+DEFAULT_COMPONENT_RECORD: Final = REPOSITORY_ROOT / "docs" / "phase_c_component_evaluation.json"
+HANDOFF_TABLE: Final = "phase_c_component_oof_v1.csv"
+HANDOFF_ROSTER: Final = "phase_c_component_oof_v1.roster.csv"
+HANDOFF_MANIFEST: Final = "phase_c_component_oof_v1.manifest.json"
+DEFAULT_WORKERS: Final = 12
 TIMING_LOSS: Final = "timing_loss"
+ARM_TITLES: Final = {
+    COMPONENT: "Component system (primary)",
+    FORM_WINDOW_CONTROL: "Form-window control system, the `benchmark_v2` system (descriptive)",
+}
 _REFUSALS: Final = (
     CrowdGapError,
     DataError,
-    EvaluationValidationError,
+    EvaluationError,
+    BacktestConfigurationError,
     ExperimentConfigurationError,
     ExperimentExecutionError,
     OSError,
@@ -100,12 +135,28 @@ _REFUSALS: Final = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class Prepared:
+    """Everything loaded and built before an outcome is read."""
+
+    inputs: DevelopmentInputs
+    component: ComponentInputs
+    handoff: Mapping[str, object]
+    component_record_folds: Sequence[Mapping[str, object]]
+    builds: Sequence[FoldBuild]
+    seconds_loading: float
+    seconds_building: float
+
+
 def _parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive-root", type=Path, required=True)
+    parser.add_argument("--handoff-dir", type=Path, required=True)
     parser.add_argument("--benchmark-record", type=Path, default=DEFAULT_BENCHMARK_RECORD)
+    parser.add_argument("--component-record", type=Path, default=DEFAULT_COMPONENT_RECORD)
     parser.add_argument("--json-output", type=Path, default=DEFAULT_JSON_OUTPUT)
     parser.add_argument("--markdown-output", type=Path, default=None)
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -114,71 +165,16 @@ def _parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _build_all(
-    inputs: DevelopmentInputs,
-    folds: pd.DataFrame,
-    config: OptimizationConfig,
-) -> list[FoldBuild]:
-    return [
-        build_fold(block, inputs.panel, inputs.ownership, config)
-        for block in iter_fold_blocks(folds)
-    ]
+def _mapping(value: object) -> Mapping[str, object]:
+    if not isinstance(value, Mapping):
+        raise CrowdGapError("Expected a mapping in the record under construction.")
+    return value
 
 
-def structural_report(builds: Sequence[FoldBuild]) -> dict[str, object]:
-    """Counts of what was built, and nothing that an outcome could have produced."""
-
-    structures = [fold_structure(build) for build in builds]
-    seasons = Counter(str(item["season"]) for item in structures)
-    sizes = sorted({tuple(size) for item in structures for size in _sizes(item)})
-    pool = [_integer(item["pool_players"]) for item in structures]
-    missing = [_integer(item["lagged_ownership_missing"]) for item in structures]
-    older = [_integer(item["lagged_ownership_older_than_one_round"]) for item in structures]
-    same_week_missing = [_integer(item["same_week_ownership_missing"]) for item in structures]
-    by_season: dict[str, dict[str, int]] = {}
-    for item in structures:
-        entry = by_season.setdefault(
-            str(item["season"]),
-            {
-                "folds": 0,
-                "pool_players": 0,
-                "lagged_ownership_missing": 0,
-                "lagged_ownership_older_than_one_round": 0,
-                "same_week_ownership_missing": 0,
-            },
-        )
-        entry["folds"] += 1
-        for key in (
-            "pool_players",
-            "lagged_ownership_missing",
-            "lagged_ownership_older_than_one_round",
-            "same_week_ownership_missing",
-        ):
-            entry[key] += _integer(item[key])
-    return {
-        "folds": len(structures),
-        "folds_per_season": {season: seasons[season] for season in sorted(seasons)},
-        "cells_per_fold": len(CELLS) * len(TIMINGS),
-        "cell_sizes_squad_eleven_bench": [list(size) for size in sizes],
-        "system_solver_status_counts": dict(
-            sorted(Counter(str(item["system_solver_status"]) for item in structures).items())
-        ),
-        "pool_players_total": sum(pool),
-        "pool_players_min": min(pool),
-        "pool_players_max": max(pool),
-        "lagged_ownership_missing_total": sum(missing),
-        "lagged_ownership_missing_max_in_a_fold": max(missing),
-        "lagged_ownership_older_than_one_round_total": sum(older),
-        "folds_with_every_lagged_value_older_than_one_round": [
-            str(item["fold_id"])
-            for item in structures
-            if _integer(item["lagged_ownership_older_than_one_round"])
-            + _integer(item["lagged_ownership_missing"])
-            == _integer(item["pool_players"])
-        ],
-        "same_week_ownership_missing_total": sum(same_week_missing),
-        "per_season": {season: by_season[season] for season in sorted(by_season)},
-    }
+def _number(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise CrowdGapError(f"Expected a number, got {value!r}.")
+    return float(value)
 
 
 def _integer(value: object) -> int:
@@ -187,27 +183,177 @@ def _integer(value: object) -> int:
     return value
 
 
-def _sizes(item: Mapping[str, object]) -> list[tuple[int, ...]]:
-    sizes = item["cell_sizes"]
-    if not isinstance(sizes, list):
-        raise CrowdGapError("A fold structure must list its cell sizes.")
-    return [tuple(size) for size in sizes]
+def _component_record(path: Path) -> tuple[Mapping[str, object], list[Mapping[str, object]]]:
+    document = json.loads(path.read_text(encoding="utf-8"))
+    source = document.get("source") if isinstance(document, dict) else None
+    comparison = document.get("decision_comparison") if isinstance(document, dict) else None
+    folds = comparison.get("folds") if isinstance(comparison, dict) else None
+    if not isinstance(source, dict) or not isinstance(folds, list) or not folds:
+        raise CrowdGapError(f"{path} carries no handoff source or decision folds.")
+    return source, folds
+
+
+def _benchmark_rows(path: Path) -> tuple[list[Mapping[str, object]], str]:
+    document = json.loads(path.read_text(encoding="utf-8"))
+    historical = document.get("historical") if isinstance(document, dict) else None
+    rows = historical.get("rows") if isinstance(historical, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise CrowdGapError(f"{path} carries no historical rows to compare against.")
+    return rows, str(document.get("repository_commit", ""))
+
+
+def build_all(
+    inputs: DevelopmentInputs,
+    component: ComponentInputs,
+    folds: pd.DataFrame,
+    *,
+    workers: int,
+) -> list[FoldBuild]:
+    """Build every fold's cells, in fold order, in ``workers`` processes."""
+
+    tasks = []
+    for block in iter_fold_blocks(folds):
+        fold_id, season, gameweek, pools = fold_pools(block, inputs.panel, inputs.ownership)
+        tasks.append((fold_id, season, gameweek, pools, component.projections[fold_id]))
+    if workers <= 1:
+        return [build_fold_from_pools(*task) for task in tasks]
+    with ProcessPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(build_fold_from_pools, *task) for task in tasks]
+        return [future.result() for future in futures]
+
+
+def prepare(arguments: argparse.Namespace) -> Prepared:
+    """Load both arms' inputs, check the handoff and the fold ids, and build every cell.
+
+    Nothing here scores a decision. The handoff digests and the fold ids are refusals: a
+    handoff that is not the record's, or a fold set that is not the record's 147, stops the
+    run before a single solve.
+    """
+
+    started = time.perf_counter()
+    record_source, record_folds = _component_record(arguments.component_record)
+    inputs = load_development_inputs(arguments.archive_root, seasons=DEVELOPMENT_SEASONS)
+    component = load_component_inputs(
+        arguments.handoff_dir / HANDOFF_TABLE,
+        arguments.handoff_dir / HANDOFF_ROSTER,
+        arguments.handoff_dir / HANDOFF_MANIFEST,
+        inputs.panel,
+        seasons=DEVELOPMENT_SEASONS,
+    )
+    handoff = handoff_identity(component, record_source)
+    if not bool(handoff["passed"]):
+        raise CrowdGapError(
+            "The component handoff is not the one docs/phase_c_component_evaluation.json "
+            f"names: {handoff['matches_record']!r}. No other projection is substituted."
+        )
+    fold_ids = {str(value) for value in inputs.residuals["fold_id"].unique()}
+    record_ids = {str(row["fold_id"]) for row in record_folds}
+    if not fold_ids == set(component.projections) == record_ids:
+        raise CrowdGapError(
+            "The fold ids of the fold table, the component handoff and the component record "
+            "are not the same set."
+        )
+    loaded = time.perf_counter()
+    builds = build_all(
+        inputs, component, decision_time_folds(inputs.residuals), workers=arguments.workers
+    )
+    built = time.perf_counter()
+    return Prepared(
+        inputs=inputs,
+        component=component,
+        handoff=handoff,
+        component_record_folds=record_folds,
+        builds=builds,
+        seconds_loading=loaded - started,
+        seconds_building=built - loaded,
+    )
+
+
+def _solver_report(structures: Sequence[Mapping[str, object]], arm: str) -> dict[str, object]:
+    entries = [_mapping(_mapping(item["solver"])[arm]) for item in structures]
+    first: Counter[str] = Counter()
+    proved_at: Counter[str] = Counter()
+    unproved: list[str] = []
+    for item, entry in zip(structures, entries, strict=True):
+        steps = entry["steps"]
+        if not isinstance(steps, list) or not steps:
+            raise CrowdGapError("A solved arm must list its solver steps.")
+        first[str(steps[0][1])] += 1
+        if bool(entry["proved"]):
+            proved_at[str(steps[-1][0])] += 1
+        else:
+            unproved.append(str(item["fold_id"]))
+    return {
+        "first_step": FIRST_SOLVER_STEP,
+        "first_step_status_counts": dict(sorted(first.items())),
+        "final_status_counts": dict(
+            sorted(Counter(str(entry["final_status"]) for entry in entries).items())
+        ),
+        "proved_at_step_counts": dict(sorted(proved_at.items())),
+        "proved_folds": sum(proved_at.values()),
+        "unproved_folds": unproved,
+    }
+
+
+def structural_report(builds: Sequence[FoldBuild]) -> dict[str, object]:
+    """Counts of what was built, and nothing that an outcome could have produced."""
+
+    structures = [fold_structure(build) for build in builds]
+    seasons = Counter(str(item["season"]) for item in structures)
+    sizes: set[tuple[int, ...]] = set()
+    for item in structures:
+        cell_sizes = item["cell_sizes"]
+        if not isinstance(cell_sizes, list):
+            raise CrowdGapError("A fold structure must list its cell sizes.")
+        sizes.update(tuple(size) for size in cell_sizes)
+    keys = (
+        "pool_players",
+        "lagged_ownership_missing",
+        "lagged_ownership_older_than_one_round",
+        "same_week_ownership_missing",
+    )
+    by_season: dict[str, dict[str, int]] = {}
+    for item in structures:
+        entry = by_season.setdefault(str(item["season"]), {"folds": 0, **dict.fromkeys(keys, 0)})
+        entry["folds"] += 1
+        for key in keys:
+            entry[key] += _integer(item[key])
+    totals = {key: sum(_integer(item[key]) for item in structures) for key in keys}
+    return {
+        "folds": len(structures),
+        "folds_per_season": {season: seasons[season] for season in sorted(seasons)},
+        "cells_per_fold": len(CELLS) * len(TIMINGS) * len(ARMS),
+        "cell_sizes_squad_eleven_bench": [list(size) for size in sorted(sizes)],
+        "solver": {arm: _solver_report(structures, arm) for arm in ARMS},
+        "pool_players_total": totals["pool_players"],
+        "lagged_ownership_missing_total": totals["lagged_ownership_missing"],
+        "lagged_ownership_missing_max_in_a_fold": max(
+            _integer(item["lagged_ownership_missing"]) for item in structures
+        ),
+        "lagged_ownership_older_than_one_round_total": totals[
+            "lagged_ownership_older_than_one_round"
+        ],
+        "folds_with_every_lagged_value_older_than_one_round": [
+            str(item["fold_id"])
+            for item in structures
+            if _integer(item["lagged_ownership_older_than_one_round"])
+            + _integer(item["lagged_ownership_missing"])
+            == _integer(item["pool_players"])
+        ],
+        "same_week_ownership_missing_total": totals["same_week_ownership_missing"],
+        "per_season": {season: by_season[season] for season in sorted(by_season)},
+    }
 
 
 def dry_run(arguments: argparse.Namespace) -> int:
     """Build every cell and print structure. No score is computed anywhere on this path."""
 
-    started = time.perf_counter()
-    inputs = load_development_inputs(arguments.archive_root, seasons=DEVELOPMENT_SEASONS)
-    loaded = time.perf_counter()
-    folds = decision_time_folds(inputs.residuals)
-    builds = _build_all(inputs, folds, OptimizationConfig())
-    built = time.perf_counter()
-    report = structural_report(builds)
+    prepared = prepare(arguments)
+    report = structural_report(prepared.builds)
     print("Dry run: structural counts only. No cell was scored and nothing was written.")
-    print(json.dumps(report, indent=2, sort_keys=True))
-    print(f"seconds_loading_folds {loaded - started:.1f}")
-    print(f"seconds_building_cells {built - loaded:.1f}")
+    print(json.dumps({"handoff": prepared.handoff, **report}, indent=2, sort_keys=True))
+    print(f"seconds_loading_inputs {prepared.seconds_loading:.1f}")
+    print(f"seconds_building_cells {prepared.seconds_building:.1f}")
     return 0
 
 
@@ -221,31 +367,26 @@ def _sha256_lf(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def _benchmark_rows(path: Path) -> tuple[list[Mapping[str, object]], str]:
-    document = json.loads(path.read_text(encoding="utf-8"))
-    historical = document.get("historical") if isinstance(document, dict) else None
-    rows = historical.get("rows") if isinstance(historical, dict) else None
-    if not isinstance(rows, list) or not rows:
-        raise CrowdGapError(f"{path} carries no historical rows to compare against.")
-    return rows, str(document.get("repository_commit", ""))
-
-
 def _share(flags: Sequence[bool]) -> float:
     return sum(1 for flag in flags if flag) / len(flags)
 
 
 def _descriptive(
     rows: Sequence[Mapping[str, object]],
+    arm: str,
     timing: OwnershipTiming,
 ) -> dict[str, object]:
-    counts = [_mapping(_mapping(row["decision_counts"])[timing.value]) for row in rows]
-    estimands = [_mapping(_mapping(row["estimands"])[timing.value]) for row in rows]
+    def per_fold(field: str) -> list[Mapping[str, object]]:
+        return [_mapping(_mapping(_mapping(row[field])[arm])[timing.value]) for row in rows]
+
+    counts = per_fold("decision_counts")
+    estimands = per_fold("estimands")
+    diagnostics = per_fold("cell_diagnostics")
     differing = [
         _number(estimand[CAPTAIN])
         for count, estimand in zip(counts, estimands, strict=True)
         if not bool(count["same_captain"])
     ]
-    diagnostics = [_mapping(_mapping(row["cell_diagnostics"])[timing.value]) for row in rows]
     per_cell: dict[str, dict[str, float]] = {}
     for cell in CELLS:
         entries = [_mapping(item[cell]) for item in diagnostics]
@@ -279,16 +420,29 @@ def _descriptive(
     }
 
 
-def _mapping(value: object) -> Mapping[str, object]:
-    if not isinstance(value, Mapping):
-        raise CrowdGapError("Expected a mapping in the record under construction.")
-    return value
+def _summaries(
+    rows: Sequence[Mapping[str, object]], arm: str, timing: OwnershipTiming
+) -> dict[str, object]:
+    per_fold = [
+        (str(row["season"]), _mapping(_mapping(_mapping(row["estimands"])[arm])[timing.value]))
+        for row in rows
+    ]
+    return {
+        name: summarize_estimand([(season, _number(values[name])) for season, values in per_fold])
+        for name in ESTIMANDS
+    }
 
 
-def _number(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise CrowdGapError(f"Expected a number, got {value!r}.")
-    return float(value)
+def _selection_optimism(rows: Sequence[Mapping[str, object]], arm: str) -> dict[str, float]:
+    entries = [_mapping(_mapping(row["selection_optimism"])[arm]) for row in rows]
+    return {
+        "mean_forecast_minus_realized_per_starter": fmean(
+            _number(entry["mean_forecast_minus_realized_per_starter"]) for entry in entries
+        ),
+        "mean_captain_forecast_minus_realized": fmean(
+            _number(entry["captain_forecast_minus_realized"]) for entry in entries
+        ),
+    }
 
 
 def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
@@ -297,27 +451,37 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
     started = datetime.now(UTC)
     revision, dirty = _git_revision()
     record_rows, record_commit = _benchmark_rows(arguments.benchmark_record)
-    config = OptimizationConfig()
-    inputs = load_development_inputs(arguments.archive_root, seasons=DEVELOPMENT_SEASONS)
-    builds = _build_all(inputs, decision_time_folds(inputs.residuals), config)
+    prepared = prepare(arguments)
+    inputs, builds = prepared.inputs, prepared.builds
     blocks = {str(block["fold_id"].iloc[0]): block for block in iter_fold_blocks(inputs.residuals)}
     realized = {
         build.fold_id: fold_realized_outcomes(blocks[build.fold_id], inputs.panel)
         for build in builds
     }
+    disagreeing = [
+        build.fold_id
+        for build in builds
+        if not outcomes_agree(realized[build.fold_id], prepared.component.realized[build.fold_id])
+    ]
+    if disagreeing:
+        raise CrowdGapError(
+            f"The two arms' realized outcomes differ in {len(disagreeing)} folds, first "
+            f"{disagreeing[:5]!r}."
+        )
 
-    # The identity precondition comes before any other number: only the two uncrossed
-    # same-week cells are scored here, and a mismatch ends the run with fold ids alone.
+    # The identity precondition comes before any other number: only the form-window arm's
+    # uncrossed cell and the crowd's own cell are scored here, under same-week ownership,
+    # and a mismatch ends the run with fold ids alone.
+    same_week = OwnershipTiming.SAME_WEEK
     uncrossed: dict[str, tuple[float, float]] = {}
     for build in builds:
-        cells = build.cells[OwnershipTiming.SAME_WEEK]
         outcomes = realized[build.fold_id]
         try:
             uncrossed[build.fold_id] = (
-                score_cell(cells.system_system, outcomes).total_points,
-                score_cell(cells.crowd_crowd, outcomes).total_points,
+                score_cell(build.systems[FORM_WINDOW_CONTROL].decision, outcomes).total_points,
+                score_cell(build.crowds[same_week], outcomes).total_points,
             )
-        except EvaluationValidationError as error:
+        except EvaluationError as error:
             raise CrowdGapError(f"Fold {build.fold_id}: {error}") from error
     identity = identity_precondition(uncrossed, record_rows)
     if not bool(identity["passed"]):
@@ -328,55 +492,95 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
     rows: list[dict[str, object]] = []
     for build in builds:
         outcomes = realized[build.fold_id]
-        scores: dict[str, dict[str, float]] = {}
-        estimands: dict[str, dict[str, float]] = {}
-        diagnostics: dict[str, dict[str, object]] = {}
-        for timing in TIMINGS:
-            cells = build.cells[timing]
-            try:
-                scored = score_fold_cells(cells, outcomes)
-            except EvaluationValidationError as error:
-                raise CrowdGapError(f"Fold {build.fold_id}: {error}") from error
-            scores[timing.value] = {cell: scored[cell].total_points for cell in CELLS}
-            estimands[timing.value] = fold_estimands(cell_scores(scored))
-            decisions = cells.by_name()
-            diagnostics[timing.value] = {
-                cell: cell_outcome_diagnostics(decisions[cell], scored[cell], outcomes)
-                for cell in CELLS
-            }
-        same_week = OwnershipTiming.SAME_WEEK.value
-        lagged = OwnershipTiming.LAGGED.value
-        if scores[same_week][SYSTEM_SYSTEM] != scores[lagged][SYSTEM_SYSTEM]:
-            raise CrowdGapError(f"Fold {build.fold_id}: the system cell differs between timings.")
+        scores: dict[str, dict[str, dict[str, float]]] = {}
+        estimands: dict[str, dict[str, dict[str, float]]] = {}
+        diagnostics: dict[str, dict[str, dict[str, object]]] = {}
+        for arm in ARMS:
+            scores[arm], estimands[arm], diagnostics[arm] = {}, {}, {}
+            for timing in TIMINGS:
+                cells = build.cells[arm][timing]
+                try:
+                    scored = score_fold_cells(cells, outcomes)
+                except EvaluationError as error:
+                    raise CrowdGapError(f"Fold {build.fold_id}: {error}") from error
+                scores[arm][timing.value] = {cell: scored[cell].total_points for cell in CELLS}
+                estimands[arm][timing.value] = fold_estimands(cell_scores(scored))
+                decisions = cells.by_name()
+                diagnostics[arm][timing.value] = {
+                    cell: cell_outcome_diagnostics(decisions[cell], scored[cell], outcomes)
+                    for cell in CELLS
+                }
+        crowd_same = scores[PRIMARY_ARM][same_week.value][CROWD_CROWD]
+        crowd_lagged = scores[PRIMARY_ARM][OwnershipTiming.LAGGED.value][CROWD_CROWD]
         rows.append(
             {
                 **fold_structure(build),
                 "scores": scores,
                 "estimands": estimands,
-                TIMING_LOSS: scores[same_week][CROWD_CROWD] - scores[lagged][CROWD_CROWD],
+                TIMING_LOSS: crowd_same - crowd_lagged,
                 "decision_counts": fold_decision_counts(build),
                 "cell_diagnostics": diagnostics,
+                "selection_optimism": {
+                    arm: selection_optimism(build.systems[arm], outcomes) for arm in ARMS
+                },
             }
         )
 
-    summaries: dict[str, dict[str, object]] = {}
-    for timing in TIMINGS:
-        per_fold = [
-            (str(row["season"]), _mapping(_mapping(row["estimands"])[timing.value])) for row in rows
-        ]
-        summaries[timing.value] = {
-            name: summarize_estimand(
-                [(season, _number(values[name])) for season, values in per_fold]
+    component_comparison = reported_comparison(
+        {
+            str(row["fold_id"]): _number(
+                _mapping(_mapping(_mapping(row["scores"])[COMPONENT])[same_week.value])[
+                    SYSTEM_SYSTEM
+                ]
             )
-            for name in ESTIMANDS
+            for row in rows
+        },
+        prepared.component_record_folds,
+        score_field="component_realized_score",
+    )
+    structure = structural_report(builds)
+    solver = _mapping(structure["solver"])
+    arms: dict[str, dict[str, object]] = {}
+    for arm in ARMS:
+        arms[arm] = {
+            "role": "primary" if arm == PRIMARY_ARM else "secondary_descriptive",
+            "cell_means": {
+                timing.value: {
+                    cell: fmean(
+                        _number(
+                            _mapping(_mapping(_mapping(row["scores"])[arm])[timing.value])[cell]
+                        )
+                        for row in rows
+                    )
+                    for cell in CELLS
+                }
+                for timing in TIMINGS
+            },
+            "estimands": {timing.value: _summaries(rows, arm, timing) for timing in TIMINGS},
+            "descriptive": {timing.value: _descriptive(rows, arm, timing) for timing in TIMINGS},
+            "selection_optimism": _selection_optimism(rows, arm),
+            "solver": solver[arm],
         }
+    arms[COMPONENT]["comparison_with_phase_c_component_evaluation"] = component_comparison
+    unproved_folds = _mapping(solver[COMPONENT])["unproved_folds"]
+    if not isinstance(unproved_folds, list):
+        raise CrowdGapError("The solver report must list its unproved folds.")
+    unproved = {str(fold_id) for fold_id in unproved_folds}
+    proved_rows = [row for row in rows if str(row["fold_id"]) not in unproved]
+    arms[COMPONENT]["proved_folds_only"] = (
+        {
+            "folds": len(proved_rows),
+            "note": "descriptive sensitivity; the readings read all folds",
+            "estimands": {PRIMARY_TIMING.value: _summaries(proved_rows, COMPONENT, PRIMARY_TIMING)},
+        }
+        if unproved
+        else None
+    )
     timing_loss = summarize_estimand(
         [(str(row["season"]), _number(row[TIMING_LOSS])) for row in rows]
     )
-    primary = {name: _mapping(summaries[PRIMARY_TIMING.value][name]) for name in ESTIMANDS}
-    readings = classify_readings(
-        primary, _mapping(summaries[OwnershipTiming.SAME_WEEK.value][TOTAL]), timing_loss
-    )
+    primary = _mapping(_mapping(arms[PRIMARY_ARM]["estimands"])[PRIMARY_TIMING.value])
+    readings = classify_readings({name: _mapping(primary[name]) for name in ESTIMANDS})
     between = [_mapping(_mapping(row["decision_counts"])["between_timings"]) for row in rows]
     finished = datetime.now(UTC)
     stamp = finished.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -385,6 +589,7 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
         created_utc=stamp,
         history_seasons=[HISTORY_SEASON, *DEVELOPMENT_SEASONS],
     )
+    default = OptimizationConfig()
     return {
         "contract_version": CONTRACT_VERSION,
         "protocol": PROTOCOL,
@@ -399,20 +604,35 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
         "environment": metadata["environment"],
         "population": {
             "seasons": list(DEVELOPMENT_SEASONS),
-            "structure": structural_report(builds),
+            "structure": structure,
             "scorer": "official_autosub_captain_v2",
         },
         "solver": {
-            "solver_time_limit_seconds": config.solver_time_limit_seconds,
-            "solver_deterministic_time_limit": config.solver_deterministic_time_limit,
-            "binding_limit": "wall_clock",
-            "note": "the settings benchmark_v2 ran under, so the uncrossed cells reproduce it",
+            "first_step": {
+                "label": FIRST_SOLVER_STEP,
+                "solver_time_limit_seconds": default.solver_time_limit_seconds,
+                "solver_deterministic_time_limit": default.solver_deterministic_time_limit,
+                "applies_to": "both arms and the ownership template",
+            },
+            "component_ladder_deterministic_limits": list(SOLVER_LADDER),
+            "ladder_wall_cap_seconds": LADDER_WALL_CAP_SECONDS,
+            "workers": arguments.workers,
         },
-        "identity_precondition": {
-            **identity,
-            "benchmark_record": "docs/benchmark_v2.json",
-            "benchmark_record_sha256_lf": _sha256_lf(arguments.benchmark_record),
-            "benchmark_record_repository_commit": record_commit,
+        "preconditions": {
+            "benchmark_v2_identity": {
+                **identity,
+                "benchmark_record": "docs/benchmark_v2.json",
+                "benchmark_record_sha256_lf": _sha256_lf(arguments.benchmark_record),
+                "benchmark_record_repository_commit": record_commit,
+            },
+            "component_handoff": {
+                **prepared.handoff,
+                "component_record": "docs/phase_c_component_evaluation.json",
+                "component_record_sha256_lf": _sha256_lf(arguments.component_record),
+            },
+            "fold_ids_equal_both_records": True,
+            "same_pool_in_every_fold": True,
+            "same_outcomes_in_every_fold": True,
         },
         "bootstrap": {
             "method": "squadopt.evaluation.statistics.season_aware_moving_block_interval",
@@ -422,29 +642,18 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
             "base_seeds": list(BOOTSTRAP_SEEDS),
             "candidate_id": BOOTSTRAP_CANDIDATE_ID,
         },
+        "primary_arm": PRIMARY_ARM,
         "primary_timing": PRIMARY_TIMING.value,
         "primary_estimands": list(PRIMARY_ESTIMANDS),
-        "cell_means": {
-            timing.value: {
-                cell: fmean(
-                    _number(_mapping(_mapping(row["scores"])[timing.value])[cell]) for row in rows
-                )
-                for cell in CELLS
-            }
-            for timing in TIMINGS
-        },
-        "estimands": summaries,
+        "arms": arms,
         TIMING_LOSS: timing_loss,
-        "descriptive": {
-            **{timing.value: _descriptive(rows, timing) for timing in TIMINGS},
-            "between_timings": {
-                "mean_template_shared_starters": fmean(
-                    _number(item["template_shared_starters"]) for item in between
-                ),
-                "template_same_captain_share": _share(
-                    [bool(item["template_same_captain"]) for item in between]
-                ),
-            },
+        "between_timings": {
+            "mean_template_shared_starters": fmean(
+                _number(item["template_shared_starters"]) for item in between
+            ),
+            "template_same_captain_share": _share(
+                [bool(item["template_same_captain"]) for item in between]
+            ),
         },
         "readings": readings,
         "rows": rows,
@@ -475,6 +684,91 @@ def _estimand_line(label: str, summary: Mapping[str, object]) -> str:
     )
 
 
+_ESTIMAND_LABELS: Final = {
+    TOTAL: "Total gap",
+    CAPTAIN: "Captain effect",
+    ELEVEN: "Eleven effect",
+    INTERACTION: "Interaction",
+}
+_CELL_LABELS: Final = {
+    "system_eleven_system_captain": "system eleven, system captain",
+    "system_eleven_crowd_captain": "system eleven, crowd captain",
+    "crowd_eleven_system_captain": "crowd eleven, system captain",
+    "crowd_eleven_crowd_captain": "crowd eleven, crowd captain",
+}
+
+
+def _estimand_header() -> list[str]:
+    season_header = " | ".join(DEVELOPMENT_SEASONS)
+    interval_header = " | ".join(f"90% interval, seed {seed}" for seed in BOOTSTRAP_SEEDS)
+    return [
+        f"| Estimand | Mean | {interval_header} | {season_header} | Detectable at own spread |",
+        "| --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+
+
+def _arm_section(arm: str, block: Mapping[str, object]) -> list[str]:
+    means = _mapping(block["cell_means"])
+    estimands = _mapping(block["estimands"])
+    descriptive = _mapping(block["descriptive"])
+    optimism = _mapping(block["selection_optimism"])
+    solver = _mapping(block["solver"])
+    lines = [
+        f"## {ARM_TITLES[arm]}",
+        "",
+        "| Cell mean, points a gameweek | Lagged ownership | Same-week ownership |",
+        "| --- | ---: | ---: |",
+    ]
+    lagged_means = _mapping(means[OwnershipTiming.LAGGED.value])
+    same_means = _mapping(means[OwnershipTiming.SAME_WEEK.value])
+    lines += [
+        f"| {_CELL_LABELS[cell]} | {_number(lagged_means[cell]):.3f} "
+        f"| {_number(same_means[cell]):.3f} |"
+        for cell in CELLS
+    ]
+    lines.append("")
+    for timing in (PRIMARY_TIMING, OwnershipTiming.SAME_WEEK):
+        summaries = _mapping(estimands[timing.value])
+        lines += [f"### {timing.value.replace('_', ' ').capitalize()} ownership", ""]
+        lines += _estimand_header()
+        lines += [
+            _estimand_line(label, _mapping(summaries[name]))
+            for name, label in _ESTIMAND_LABELS.items()
+        ]
+        lines += [
+            _estimand_line(f"Single contrast `{name}`", _mapping(summaries[name]))
+            for name in ESTIMANDS
+            if name not in _ESTIMAND_LABELS
+        ]
+        counts = _mapping(descriptive[timing.value])
+        lines += [
+            "",
+            f"- Same captain in {_number(counts['same_captain_share']):.1%} of folds; the "
+            "crowd's captain is in the system's eleven in "
+            f"{_number(counts['crowd_captain_in_system_eleven_share']):.1%}; shared starters "
+            f"{_number(counts['mean_shared_starters']):.2f}, shared squad players "
+            f"{_number(counts['mean_shared_squad_players']):.2f}.",
+            "",
+        ]
+    lines += [
+        "- Selection optimism, forecast minus realized: "
+        f"{_signed(optimism['mean_forecast_minus_realized_per_starter'])} a starter, "
+        f"{_signed(optimism['mean_captain_forecast_minus_realized'])} for the captain.",
+        f"- Solver: first step {solver['first_step_status_counts']}; proved at "
+        f"{solver['proved_at_step_counts']}; unproved folds {solver['unproved_folds']}.",
+    ]
+    comparison = block.get("comparison_with_phase_c_component_evaluation")
+    if isinstance(comparison, Mapping):
+        lines.append(
+            "- Against `docs/phase_c_component_evaluation.json`, uncrossed cell: "
+            f"{comparison['folds_that_differ']} of {comparison['folds_compared']} folds "
+            f"differ, maximum absolute difference {comparison['max_absolute_difference']}, "
+            f"mean run minus record {_signed(comparison['mean_difference_run_minus_record'])}."
+        )
+    lines.append("")
+    return lines
+
+
 def to_markdown(document: Mapping[str, object]) -> str:
     """Render the record from the in-memory document, in the protocol's own order."""
 
@@ -482,24 +776,30 @@ def to_markdown(document: Mapping[str, object]) -> str:
     names = readings["readings"]
     if not isinstance(names, list):
         raise CrowdGapError("The readings must be a list.")
-    estimands = _mapping(document["estimands"])
-    identity = _mapping(document["identity_precondition"])
+    arms = _mapping(document["arms"])
+    preconditions = _mapping(document["preconditions"])
+    identity = _mapping(preconditions["benchmark_v2_identity"])
+    handoff = _mapping(preconditions["component_handoff"])
     population = _mapping(document["population"])
     structure = _mapping(population["structure"])
     thresholds = _mapping(readings["thresholds"])
     lines = [
         "# Crowd gap two by two: eleven or captain, same-week or lagged ownership",
         "",
-        f"Reading on the lagged timing: **{', '.join(str(name) for name in names)}**. "
-        "Measurement only; nothing is promoted and no default changes.",
+        "Reading on the component arm under lagged ownership: "
+        f"**{', '.join(str(name) for name in names)}**. Measurement only; nothing is promoted "
+        "and no default changes.",
         "",
-        f"- Protocol: `{document['protocol']}`; contract `{document['contract_version']}`.",
+        f"- Protocol: `{document['protocol']}` with its Amendment 1; contract "
+        f"`{document['contract_version']}`.",
         f"- Population: {structure['folds']} folds, seasons "
         f"{', '.join(str(season) for season in DEVELOPMENT_SEASONS)}; scorer "
         f"`{population['scorer']}`. The locked 2025-26 season was not read.",
         f"- Identity precondition against `{identity['benchmark_record']}`: passed, maximum "
-        "absolute difference 0 in both uncrossed cells over "
-        f"{identity['measured_folds']} folds.",
+        "absolute difference 0 in the form-window arm's uncrossed cell and in the crowd's own "
+        f"cell over {identity['measured_folds']} folds.",
+        f"- Component handoff: table `{str(handoff['table_sha256'])[:12]}`, digests equal to "
+        f"the component record's: {handoff['matches_record']}.",
         f"- Commit `{document['repository_commit']}`; working tree dirty: "
         f"{document['working_tree_dirty']}.",
         "- Differences are crowd minus system, points a gameweek. Intervals are the 90% "
@@ -507,55 +807,30 @@ def to_markdown(document: Mapping[str, object]) -> str:
         f"{', '.join(str(seed) for seed in BOOTSTRAP_SEEDS)}.",
         "",
     ]
-    labels = {
-        TOTAL: "Total gap",
-        CAPTAIN: "Captain effect",
-        ELEVEN: "Eleven effect",
-        INTERACTION: "Interaction",
-    }
-    season_header = " | ".join(DEVELOPMENT_SEASONS)
-    interval_header = " | ".join(f"90% interval, seed {seed}" for seed in BOOTSTRAP_SEEDS)
-    for timing in (PRIMARY_TIMING, OwnershipTiming.SAME_WEEK):
-        role = "primary" if timing is PRIMARY_TIMING else "descriptive"
-        block = _mapping(estimands[timing.value])
-        lines += [
-            f"## {timing.value.replace('_', ' ').capitalize()} ownership ({role})",
-            "",
-            f"| Estimand | Mean | {interval_header} | {season_header} | Detectable at own spread |",
-            "| --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
-        ]
-        lines += [_estimand_line(labels[name], _mapping(block[name])) for name in labels]
-        lines += [
-            _estimand_line(f"Single contrast `{name}`", _mapping(block[name]))
-            for name in ESTIMANDS
-            if name not in labels
-        ]
-        lines.append("")
+    for arm in ARMS:
+        lines += _arm_section(arm, _mapping(arms[arm]))
     lines += [
-        "## Timing loss (same-week total minus lagged total)",
+        "## Timing loss (same-week crowd cell minus lagged crowd cell, descriptive)",
         "",
-        f"| Estimand | Mean | {interval_header} | {season_header} | Detectable at own spread |",
-        "| --- | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        *_estimand_header(),
         _estimand_line("Timing loss", _mapping(document[TIMING_LOSS])),
         "",
-        "## Readings",
+        "## Readings (component arm, lagged ownership)",
         "",
         f"- Licence floor {thresholds['licence_floor_points']} points; index detectable effect "
-        f"{thresholds['index_detectable_effect_points']} points; timing artefact bar "
-        f"{_signed(thresholds['timing_artefact_bar_points'])}.",
+        f"{thresholds['index_detectable_effect_points']} points.",
     ]
     clauses = _mapping(readings["clauses"])
     for reading, entries in clauses.items():
         rendered = "; ".join(f"{name}: {value}" for name, value in _mapping(entries).items())
         lines.append(f"- `{reading}`: {rendered}.")
-    ranks = readings["ranks_and_does_not_certify"]
-    fragile = readings["seed_fragile_intervals"]
     lines += [
-        f"- Below the index detectable effect, so ranks and does not certify: {ranks}.",
-        f"- Seed-fragile intervals: {fragile}.",
+        "- Below the index detectable effect, so ranks and does not certify: "
+        f"{readings['ranks_and_does_not_certify']}.",
+        f"- Seed-fragile intervals: {readings['seed_fragile_intervals']}.",
         "",
-        "The descriptive counts, the per-cell means and every per-fold value are in the JSON "
-        "record.",
+        "Every per-fold value, the solver steps of every fold and the remaining descriptive "
+        "counts are in the JSON record.",
         "",
     ]
     return "\n".join(lines)
@@ -563,9 +838,10 @@ def to_markdown(document: Mapping[str, object]) -> str:
 
 def main() -> int:
     arguments = _parse_arguments()
-    if not arguments.archive_root.is_dir():
-        print(f"Archive not found at {arguments.archive_root}.")
-        return 1
+    for path in (arguments.archive_root, arguments.handoff_dir):
+        if not path.is_dir():
+            print(f"Directory not found: {path}.")
+            return 1
     if arguments.dry_run:
         try:
             return dry_run(arguments)

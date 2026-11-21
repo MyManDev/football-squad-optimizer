@@ -1,30 +1,33 @@
-"""Where the crowd's edge sits: eleven or captain, under same-week and lagged ownership.
+"""Where the crowd's gap to a system sits: eleven or captain, same-week or lagged ownership.
 
-`benchmark_v2` measured that the feasible ownership template outscores the system's squad
-over the development folds. This module splits that gap. For one fold it builds four
-complete decisions, the two `benchmark_v2` already scores and the two that cross them
-(the system's eleven under the crowd's armband, the crowd's eleven under the system's),
-under two ownership timings: the archive's value for the target gameweek, and the latest
-value strictly before it. The existing builders and the existing official scorer do the
-work; what is new here is the crossing, the lag and the arithmetic of the split.
+`benchmark_v2` measured the feasible ownership template against an older control, and
+`phase_c_component_evaluation` scored the Phase C component base on the same folds. This
+module splits the template's gap to each of those two systems. For one fold and one system
+arm it builds four complete decisions, the two uncrossed ones the existing builders already
+produce and the two that cross them (the system's eleven under the crowd's armband, the
+crowd's eleven under the system's), under two ownership timings: the archive's value for the
+target gameweek, and the latest value strictly before it. The existing builders and the
+existing official scorer do the work; what is new here is the crossing, the lag, the solver
+ladder of the component arm and the arithmetic of the split.
 
-The protocol is `docs/research/crowd_gap_two_by_two_prereg.md`. Every rule in this module is
-a sentence there: the tie-breaks of the crossed armbands, what a missing lagged value means,
-the estimands, the three bootstrap seeds and the clauses of the four readings. The readings
-are predicates over computed numbers and never literals.
+The protocol is `docs/research/crowd_gap_two_by_two_prereg.md`, with its Amendment 1. Every
+rule in this module is a sentence there: the two system arms, the tie-breaks of the crossed
+armbands, what a missing lagged value means, the ladder a component solve climbs until it is
+proved, the estimands, the three bootstrap seeds and the clauses of the four readings. The
+readings are predicates over computed numbers and never literals.
 
-Decision-time inputs and realized outcomes are built by separate functions on purpose. A
-dry run builds every cell from `fold_decision_pool` alone and never calls
-`fold_realized_outcomes` or the scorer, so it cannot print a point.
+Decision-time inputs and realized outcomes are handled by separate functions on purpose. A
+dry run builds every cell from decision-time inputs and never calls the scorer, so it cannot
+print a point.
 
 Measurement only. Nothing here promotes a rule or changes an optimizer default, and the
-locked 2025-26 season is refused by the loader before a file is opened.
+locked 2025-26 season is refused by the loaders before a file is opened.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -33,6 +36,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.backtest import build_walk_forward_folds, make_ridge_projection_builder
 from squadopt.contracts import identifier_sort_key
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.evaluation import (
@@ -41,6 +45,8 @@ from squadopt.evaluation import (
     RealizedSquadScore,
     build_constrained_ownership_template,
     complete_optimization_decision,
+    prepare_phase_c_component_folds,
+    read_phase_c_component_handoff,
     score_frozen_squad_decision,
 )
 from squadopt.evaluation.live_series import detectable_effect
@@ -50,12 +56,27 @@ from squadopt.experiments.benchmark_v2 import DEVELOPMENT_SEASONS
 from squadopt.experiments.control_residuals import build_control_residual_table
 from squadopt.experiments.policy_objective import PolicyObjectiveConfig
 from squadopt.experiments.residual_signal_scan import load_enrichment_rows
-from squadopt.optimization import OptimizationConfig, optimize_squad
+from squadopt.features import CrossSeasonConfig
+from squadopt.optimization import OptimizationConfig, OptimizationResult, optimize_squad
 
 CONTRACT_VERSION: Final = "crowd_gap_two_by_two_v1"
 PROTOCOL: Final = "docs/research/crowd_gap_two_by_two_prereg.md"
 HISTORY_SEASON: Final = "2020-21"
 LOCKED_HOLDOUT_SEASON: Final = "2025-26"
+
+#: The two system arms. The component base is primary; the `benchmark_v2` system, the
+#: deterministic form-window control, is secondary and descriptive.
+COMPONENT: Final = "component"
+FORM_WINDOW_CONTROL: Final = "form_window_control"
+ARMS: Final = (COMPONENT, FORM_WINDOW_CONTROL)
+PRIMARY_ARM: Final = COMPONENT
+
+#: A component solve not proved under `OptimizationConfig()` climbs these deterministic work
+#: limits and stops at the first that proves it. The wall clock is a cap far above them.
+SOLVER_LADDER: Final = (5.0, 20.0, 80.0, 320.0)
+LADDER_WALL_CAP_SECONDS: Final = 3_600.0
+FIRST_SOLVER_STEP: Final = "default_wall_clock"
+PROVED_STATUS: Final = "OPTIMAL"
 
 SYSTEM_ELEVEN_CROWD_ARMBAND: Final = "crowd_gap_system_eleven_crowd_armband_v1"
 CROWD_ELEVEN_SYSTEM_ARMBAND: Final = "crowd_gap_crowd_eleven_system_armband_v1"
@@ -65,8 +86,6 @@ LICENCE_FLOOR_POINTS: Final = 1.5
 #: The index's minimum detectable effect for a paired decision comparison on these 147 folds
 #: (`measurement_instrument`). A mean below it ranks and does not certify.
 DETECTABLE_EFFECT_POINTS: Final = 3.488499
-#: "Mostly" a timing artefact: the lagged total keeps less than this share of the same-week one.
-TIMING_ARTEFACT_SHARE: Final = 0.5
 MAX_NEGATIVE_SEASONS: Final = 1
 
 BOOTSTRAP_SEEDS: Final = (0, 1, 2)
@@ -103,7 +122,7 @@ PRIMARY_ESTIMANDS: Final = (CAPTAIN, ELEVEN)
 
 READING_CAPTAIN_PROTOCOL: Final = "a_captain_rule_protocol_licensed"
 READING_TEMPLATE_PROTOCOL: Final = "b_template_distance_protocol_licensed"
-READING_TIMING_ARTEFACT: Final = "c_timing_artefact_line_closed"
+READING_NO_CROWD_EDGE: Final = "c_no_crowd_edge_line_closed"
 READING_INCONCLUSIVE: Final = "d_inconclusive"
 
 _POOL_COLUMNS: Final = (
@@ -118,6 +137,9 @@ _POOL_COLUMNS: Final = (
 )
 _PROJECTION_COLUMNS: Final = ("player_id", "name", "team_id", "position", "price_tenths")
 _TEMPLATE_COLUMNS: Final = (*_PROJECTION_COLUMNS, "ownership")
+_SAME_POOL_COLUMNS: Final = ("team_id", "position", "price_tenths")
+
+Solve = Callable[[pd.DataFrame, OptimizationConfig], OptimizationResult]
 
 
 class CrowdGapError(Exception):
@@ -145,8 +167,35 @@ class DevelopmentInputs:
 
 
 @dataclass(frozen=True, slots=True)
+class ComponentInputs:
+    """The component arm's per-fold projections and outcomes, with the handoff's identity."""
+
+    projections: Mapping[str, pd.DataFrame]
+    realized: Mapping[str, pd.DataFrame]
+    table_sha256: str
+    roster_sha256: str
+    manifest_sha256: str
+    model_version: str
+    producer_repository_commit: str
+
+
+@dataclass(frozen=True, slots=True)
+class SystemDecision:
+    """One arm's decision for one fold, the forecast it was made on and how it was solved.
+
+    ``solver_steps`` pairs each step the solve took with the status it returned there, in
+    order; ``proved`` says whether the scored decision is a proved optimum.
+    """
+
+    decision: FrozenSquadDecision
+    forecast: Mapping[object, float]
+    solver_steps: tuple[tuple[str, str], ...]
+    proved: bool
+
+
+@dataclass(frozen=True, slots=True)
 class FoldCells:
-    """The four complete decisions of one fold under one ownership timing."""
+    """The four complete decisions of one fold for one arm under one ownership timing."""
 
     system_system: FrozenSquadDecision
     system_crowd: FrozenSquadDecision
@@ -164,14 +213,15 @@ class FoldCells:
 
 @dataclass(frozen=True, slots=True)
 class FoldBuild:
-    """Everything decided before the outcome for one fold: pools and cells per timing."""
+    """Everything decided before the outcome for one fold: pools, systems, crowds and cells."""
 
     fold_id: str
     season: str
     gameweek: int
-    system_solver_status: str
     pools: Mapping[OwnershipTiming, pd.DataFrame]
-    cells: Mapping[OwnershipTiming, FoldCells]
+    systems: Mapping[str, SystemDecision]
+    crowds: Mapping[OwnershipTiming, FrozenSquadDecision]
+    cells: Mapping[str, Mapping[OwnershipTiming, FoldCells]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +288,64 @@ def load_development_inputs(
     return DevelopmentInputs(residuals=residuals, panel=panel, ownership=ownership)
 
 
+def load_component_inputs(
+    table_path: Path,
+    roster_path: Path,
+    manifest_path: Path,
+    panel: pd.DataFrame,
+    *,
+    seasons: Sequence[str] = DEVELOPMENT_SEASONS,
+) -> ComponentInputs:
+    """Compose the component base's per-fold projections as its evaluation record does.
+
+    The frozen v1 reader verifies the handoff's digests, schema and chronology and refuses
+    any trace of the locked season. The ridge control folds are built on the same panel and
+    supply the projection of the handoff's direct-control rows, and
+    `prepare_phase_c_component_folds` composes one projection table per fold. Nothing is
+    fitted or changed here.
+    """
+
+    development = require_development_seasons(seasons)
+    handoff = read_phase_c_component_handoff(table_path, roster_path, manifest_path)
+    _require_only(handoff.rows, development, "The component handoff")
+    controls = build_walk_forward_folds(
+        panel,
+        seasons=development,
+        projection_builder=make_ridge_projection_builder(cross_season=CrossSeasonConfig()),
+    )
+    folds = prepare_phase_c_component_folds(handoff, controls)
+    return ComponentInputs(
+        projections={fold.fold_id: fold.projections for fold in folds},
+        realized={fold.fold_id: fold.realized_points for fold in folds},
+        table_sha256=handoff.table_sha256,
+        roster_sha256=handoff.roster_sha256,
+        manifest_sha256=handoff.manifest_sha256,
+        model_version=handoff.model_version,
+        producer_repository_commit=handoff.repository_commit,
+    )
+
+
+def handoff_identity(
+    component: ComponentInputs,
+    record_source: Mapping[str, object],
+) -> dict[str, object]:
+    """Whether the handoff read is the one the component evaluation record names."""
+
+    read = {
+        "table_sha256": component.table_sha256,
+        "roster_sha256": component.roster_sha256,
+        "manifest_sha256": component.manifest_sha256,
+    }
+    matches = {name: record_source.get(name) == digest for name, digest in read.items()}
+    return {
+        **read,
+        "model_version": component.model_version,
+        "producer_repository_commit": component.producer_repository_commit,
+        "matches_record": matches,
+        "passed": all(matches.values()),
+    }
+
+
 def decision_time_folds(residuals: pd.DataFrame) -> pd.DataFrame:
     """The fold table without its realized columns, for a run that must not see a point."""
 
@@ -296,10 +404,11 @@ def fold_decision_pool(
 ) -> pd.DataFrame:
     """The fold's player pool with everything known before the decision, and nothing after.
 
-    Rows keep the order of the fold block and the projection is the control's, clipped at
-    zero, exactly as `measure_historical_v1_v2` hands it to the optimizer. A player with no
-    ownership value under the timing is given zero, the `benchmark_v2` convention, and the
-    pool says so in ``ownership_source_gameweek`` (missing).
+    Rows keep the order of the fold block and ``expected_points`` is the form-window
+    control's projection, clipped at zero, exactly as `measure_historical_v1_v2` hands it
+    to the optimizer. A player with no ownership value under the timing is given zero, the
+    `benchmark_v2` convention, and the pool says so in ``ownership_source_gameweek``
+    (missing).
     """
 
     season, gameweek = _fold_key(block)
@@ -340,33 +449,107 @@ def fold_realized_outcomes(block: pd.DataFrame, panel: pd.DataFrame) -> pd.DataF
     return realized.rename(columns={"realized_points": "total_points"})
 
 
-def build_system_decision(
-    pool: pd.DataFrame,
-    config: OptimizationConfig,
-) -> tuple[FrozenSquadDecision, str]:
-    """The system's decision as `benchmark_v2` scores it, and its solver status."""
+def outcomes_agree(left: pd.DataFrame, right: pd.DataFrame) -> bool:
+    """Whether two realized-outcome frames hold the same points and minutes per player."""
+
+    columns = ["player_id", "total_points", "minutes"]
+    first = left.loc[:, columns].sort_values("player_id", kind="stable").reset_index(drop=True)
+    second = right.loc[:, columns].sort_values("player_id", kind="stable").reset_index(drop=True)
+    if len(first) != len(second):
+        return False
+    return all(
+        first[column].astype("float64").equals(second[column].astype("float64"))
+        for column in columns
+    )
+
+
+def form_window_projection(pool: pd.DataFrame) -> pd.DataFrame:
+    """The projection table `benchmark_v2` hands the optimizer, from the decision pool."""
 
     projection = pool.loc[:, list(_PROJECTION_COLUMNS)].copy()
     projection["expected_points"] = pool["expected_points"]
-    result = optimize_squad(projection, config)
-    if not result.has_solution or result.captain is None:
+    return projection
+
+
+def require_same_pool(pool: pd.DataFrame, component_projection: pd.DataFrame) -> None:
+    """Refuse a component projection that is not on the fold's own players and prices."""
+
+    left = pool.set_index("player_id").sort_index()
+    right = component_projection.set_index("player_id").sort_index()
+    if not left.index.equals(right.index):
+        raise CrowdGapError("The component roster and the fold pool hold different players.")
+    for column in _SAME_POOL_COLUMNS:
+        if not bool((left[column] == right[column]).all()):
+            raise CrowdGapError(f"The component roster and the fold pool differ in {column!r}.")
+    if bool(right["expected_points"].isna().any()):
+        raise CrowdGapError("The component projection has players without a forecast.")
+
+
+def solve_system_decision(
+    projection: pd.DataFrame,
+    *,
+    ladder: Sequence[float] = (),
+    solve: Solve = optimize_squad,
+) -> SystemDecision:
+    """Solve one arm's squad, climbing the ladder until the solve is proved.
+
+    The first step is `OptimizationConfig()`, the settings `benchmark_v2` ran under. A solve
+    not proved there is repeated under each deterministic work limit of ``ladder`` in turn
+    and stops at the first that proves it. The decision kept is the last one solved, so it
+    is the proved one where a step proved it and the top rung's incumbent where none did.
+    """
+
+    steps: list[tuple[str, str]] = []
+    configs: list[tuple[str, OptimizationConfig]] = [(FIRST_SOLVER_STEP, OptimizationConfig())]
+    configs += [
+        (
+            f"deterministic_{limit:g}",
+            OptimizationConfig(
+                solver_time_limit_seconds=LADDER_WALL_CAP_SECONDS,
+                solver_deterministic_time_limit=limit,
+            ),
+        )
+        for limit in ladder
+    ]
+    kept: OptimizationResult | None = None
+    for label, config in configs:
+        result = solve(projection, config)
+        status = result.solver_status.value
+        steps.append((label, status))
+        if result.has_solution and result.captain is not None:
+            kept = result
+        if status == PROVED_STATUS:
+            break
+    if kept is None:
         raise CrowdGapError("The fold has no feasible system squad.")
-    return complete_optimization_decision(result), result.solver_status.value
+    forecast = dict(
+        zip(
+            projection["player_id"].tolist(),
+            (float(value) for value in projection["expected_points"].tolist()),
+            strict=True,
+        )
+    )
+    return SystemDecision(
+        decision=complete_optimization_decision(kept),
+        forecast=forecast,
+        solver_steps=tuple(steps),
+        proved=steps[-1][1] == PROVED_STATUS,
+    )
 
 
-def build_crowd_decision(pool: pd.DataFrame, config: OptimizationConfig) -> FrozenSquadDecision:
+def build_crowd_decision(pool: pd.DataFrame) -> FrozenSquadDecision:
     """The feasible ownership template on the pool's ownership, as `benchmark_v2` builds it."""
 
     return build_constrained_ownership_template(
-        pool.loc[:, list(_TEMPLATE_COLUMNS)], config
+        pool.loc[:, list(_TEMPLATE_COLUMNS)], OptimizationConfig()
     ).decision
 
 
 def armband_order(starters: Sequence[object], values: Mapping[object, float]) -> list[object]:
     """Starters by value descending, ties by player id ascending.
 
-    The one order both crossed armbands use: ownership for the crowd's armband, the
-    system's forecast for the system's. A starter without a finite value is a refusal.
+    The one order both crossed armbands use: ownership for the crowd's armband, the arm's
+    forecast for the system's. A starter without a finite value is a refusal.
     """
 
     ranked: list[tuple[float, tuple[int, str], object]] = []
@@ -408,59 +591,105 @@ def _column_map(pool: pd.DataFrame, column: str) -> dict[object, float]:
 
 def build_fold_cells(
     pool: pd.DataFrame,
-    system: FrozenSquadDecision,
-    config: OptimizationConfig,
+    system: SystemDecision,
+    crowd: FrozenSquadDecision,
 ) -> FoldCells:
-    """The four cells of one fold under the ownership the pool carries.
+    """The four cells of one fold for one arm under the ownership the pool carries.
 
     The uncrossed cells are the existing builders' outputs untouched. The crossed cells
-    keep a squad, eleven and bench and change only the armband pair.
+    keep a squad, eleven and bench and change only the armband pair: the system's eleven
+    takes its two most-owned starters, the crowd's eleven the two the arm forecasts highest.
     """
 
-    crowd = build_crowd_decision(pool, config)
     return FoldCells(
-        system_system=system,
+        system_system=system.decision,
         system_crowd=with_armband(
-            system, _column_map(pool, "ownership"), policy=SYSTEM_ELEVEN_CROWD_ARMBAND
+            system.decision, _column_map(pool, "ownership"), policy=SYSTEM_ELEVEN_CROWD_ARMBAND
         ),
-        crowd_system=with_armband(
-            crowd, _column_map(pool, "expected_points"), policy=CROWD_ELEVEN_SYSTEM_ARMBAND
-        ),
+        crowd_system=with_armband(crowd, system.forecast, policy=CROWD_ELEVEN_SYSTEM_ARMBAND),
         crowd_crowd=crowd,
     )
 
 
-def build_fold(
-    block: pd.DataFrame,
-    panel: pd.DataFrame,
-    ownership: pd.DataFrame,
-    config: OptimizationConfig,
+def build_fold_from_pools(
+    fold_id: str,
+    season: str,
+    gameweek: int,
+    pools: Mapping[OwnershipTiming, pd.DataFrame],
+    component_projection: pd.DataFrame,
+    *,
+    ladder: Sequence[float] = SOLVER_LADDER,
+    solve: Solve = optimize_squad,
 ) -> FoldBuild:
-    """Build both timings' cells for one fold from decision-time inputs only.
+    """Build both arms' cells under both timings for one fold, from decision-time inputs.
 
-    The system decision does not read ownership, so it is solved once and shared by both
-    timings. A lagged pool in which no player has a value is a refusal: the fold would
-    have a template built from nothing.
+    A system decision does not read ownership, so each arm is solved once and shared by
+    both timings; the crowd's template is solved once per timing and shared by both arms.
+    The form-window arm is solved under `OptimizationConfig()` alone, as `benchmark_v2`
+    solved it, and the component arm climbs ``ladder``. A lagged pool in which no player
+    has a value is a refusal: the fold would have a template built from nothing.
     """
 
-    season, gameweek = _fold_key(block)
-    fold_id = str(block["fold_id"].iloc[0])
-    pools = {timing: fold_decision_pool(block, panel, ownership, timing) for timing in TIMINGS}
+    same_week = pools[OwnershipTiming.SAME_WEEK]
     lagged = pools[OwnershipTiming.LAGGED]
     if not bool(lagged["ownership_source_gameweek"].notna().any()):
         raise CrowdGapError(f"Fold {fold_id} has no lagged ownership for any player.")
     try:
-        system, status = build_system_decision(pools[OwnershipTiming.SAME_WEEK], config)
-        cells = {timing: build_fold_cells(pools[timing], system, config) for timing in TIMINGS}
+        require_same_pool(same_week, component_projection)
+        systems = {
+            FORM_WINDOW_CONTROL: solve_system_decision(
+                form_window_projection(same_week), solve=solve
+            ),
+            COMPONENT: solve_system_decision(component_projection, ladder=ladder, solve=solve),
+        }
+        crowds = {timing: build_crowd_decision(pools[timing]) for timing in TIMINGS}
+        cells = {
+            arm: {
+                timing: build_fold_cells(pools[timing], systems[arm], crowds[timing])
+                for timing in TIMINGS
+            }
+            for arm in ARMS
+        }
     except (CrowdGapError, EvaluationValidationError) as error:
         raise CrowdGapError(f"Fold {fold_id}: {error}") from error
     return FoldBuild(
         fold_id=fold_id,
         season=season,
         gameweek=gameweek,
-        system_solver_status=status,
-        pools=pools,
+        pools=dict(pools),
+        systems=systems,
+        crowds=crowds,
         cells=cells,
+    )
+
+
+def fold_pools(
+    block: pd.DataFrame,
+    panel: pd.DataFrame,
+    ownership: pd.DataFrame,
+) -> tuple[str, str, int, dict[OwnershipTiming, pd.DataFrame]]:
+    """The fold's id, season, gameweek and its decision pool under each timing."""
+
+    season, gameweek = _fold_key(block)
+    fold_id = str(block["fold_id"].iloc[0])
+    pools = {timing: fold_decision_pool(block, panel, ownership, timing) for timing in TIMINGS}
+    return fold_id, season, gameweek, pools
+
+
+def build_fold(
+    block: pd.DataFrame,
+    panel: pd.DataFrame,
+    ownership: pd.DataFrame,
+    component_projection: pd.DataFrame,
+    *,
+    ladder: Sequence[float] = SOLVER_LADDER,
+    solve: Solve = optimize_squad,
+) -> FoldBuild:
+    """`fold_pools` then `build_fold_from_pools`, for one fold block."""
+
+    fold_id, season, gameweek, pools = fold_pools(block, panel, ownership)
+    return build_fold_from_pools(
+        fold_id, season, gameweek, pools, component_projection, ladder=ladder, solve=solve
     )
 
 
@@ -479,7 +708,8 @@ def fold_structure(build: FoldBuild) -> dict[str, object]:
     source = lagged["ownership_source_gameweek"]
     sizes = {
         (len(decision.squad), len(decision.starting_xi), len(decision.bench))
-        for cells in build.cells.values()
+        for arm_cells in build.cells.values()
+        for cells in arm_cells.values()
         for decision in cells.by_name().values()
     }
     return {
@@ -487,7 +717,14 @@ def fold_structure(build: FoldBuild) -> dict[str, object]:
         "season": build.season,
         "gameweek": build.gameweek,
         "pool_players": len(lagged),
-        "system_solver_status": build.system_solver_status,
+        "solver": {
+            arm: {
+                "steps": [list(step) for step in system.solver_steps],
+                "final_status": system.solver_steps[-1][1],
+                "proved": system.proved,
+            }
+            for arm, system in build.systems.items()
+        },
         "cell_sizes": sorted(sizes),
         "same_week_ownership_missing": int(same_week["ownership_source_gameweek"].isna().sum()),
         "lagged_ownership_missing": int(source.isna().sum()),
@@ -498,35 +735,38 @@ def fold_structure(build: FoldBuild) -> dict[str, object]:
 def fold_decision_counts(build: FoldBuild) -> dict[str, dict[str, object]]:
     """How the cells of one fold relate to each other, before any outcome.
 
-    Per timing: whether the two uncrossed cells share a captain, whether the crowd's
+    Per arm and timing: whether the two uncrossed cells share a captain, whether the crowd's
     captain is in the system's eleven, whether a crossed armband lands on the eleven's own
-    captain (so that single captain contrast is zero by construction), and how many
-    starters and squad players the two sides share. Between timings: how far the lagged
-    template is from the same-week one.
+    captain (so that single captain contrast can differ only through the vice-captain), and
+    how many starters and squad players the two sides share. Between timings: how far the
+    lagged template is from the same-week one.
     """
 
     counts: dict[str, dict[str, object]] = {}
-    for timing, cells in build.cells.items():
-        system = cells.system_system
-        crowd = cells.crowd_crowd
-        system_eleven = set(system.starting_xi)
-        crowd_eleven = set(crowd.starting_xi)
-        counts[timing.value] = {
-            "same_captain": bool(system.captain_id == crowd.captain_id),
-            "crowd_captain_in_system_eleven": bool(crowd.captain_id in system_eleven),
-            "system_eleven_crowd_armband_is_system_captain": bool(
-                cells.system_crowd.captain_id == system.captain_id
-            ),
-            "crowd_eleven_system_armband_is_crowd_captain": bool(
-                cells.crowd_system.captain_id == crowd.captain_id
-            ),
-            "shared_starters": len(system_eleven & crowd_eleven),
-            "shared_squad_players": len(
-                set(system.squad["player_id"].tolist()) & set(crowd.squad["player_id"].tolist())
-            ),
-        }
-    same_week = build.cells[OwnershipTiming.SAME_WEEK].crowd_crowd
-    lagged = build.cells[OwnershipTiming.LAGGED].crowd_crowd
+    for arm, arm_cells in build.cells.items():
+        per_timing: dict[str, object] = {}
+        for timing, cells in arm_cells.items():
+            system = cells.system_system
+            crowd = cells.crowd_crowd
+            system_eleven = set(system.starting_xi)
+            crowd_eleven = set(crowd.starting_xi)
+            per_timing[timing.value] = {
+                "same_captain": bool(system.captain_id == crowd.captain_id),
+                "crowd_captain_in_system_eleven": bool(crowd.captain_id in system_eleven),
+                "system_eleven_crowd_armband_is_system_captain": bool(
+                    cells.system_crowd.captain_id == system.captain_id
+                ),
+                "crowd_eleven_system_armband_is_crowd_captain": bool(
+                    cells.crowd_system.captain_id == crowd.captain_id
+                ),
+                "shared_starters": len(system_eleven & crowd_eleven),
+                "shared_squad_players": len(
+                    set(system.squad["player_id"].tolist()) & set(crowd.squad["player_id"].tolist())
+                ),
+            }
+        counts[arm] = per_timing
+    same_week = build.crowds[OwnershipTiming.SAME_WEEK]
+    lagged = build.crowds[OwnershipTiming.LAGGED]
     counts["between_timings"] = {
         "template_shared_starters": len(set(same_week.starting_xi) & set(lagged.starting_xi)),
         "template_same_captain": bool(same_week.captain_id == lagged.captain_id),
@@ -577,6 +817,31 @@ def cell_outcome_diagnostics(
     }
 
 
+def selection_optimism(system: SystemDecision, realized: pd.DataFrame) -> dict[str, float]:
+    """Forecast minus realized points of an arm's own starters and of its captain.
+
+    The starters are the named eleven of the arm's uncrossed cell, before any automatic
+    substitution, and the captain counts once. Positive means the arm forecast more than
+    happened.
+    """
+
+    points = dict(
+        zip(
+            realized["player_id"].tolist(),
+            (float(value) for value in realized["total_points"].tolist()),
+            strict=True,
+        )
+    )
+    starters = system.decision.starting_xi
+    captain = system.decision.captain_id
+    return {
+        "mean_forecast_minus_realized_per_starter": fmean(
+            system.forecast[player_id] - points[player_id] for player_id in starters
+        ),
+        "captain_forecast_minus_realized": system.forecast[captain] - points[captain],
+    }
+
+
 def fold_estimands(scores: CellScores) -> dict[str, float]:
     """The split of one fold's gap, crowd minus system.
 
@@ -606,10 +871,10 @@ def identity_precondition(
 ) -> dict[str, object]:
     """Compare the uncrossed same-week cells with the `benchmark_v2` record, fold by fold.
 
-    ``measured`` maps a fold id to its (system, crowd) scores. The fold ids must be the
-    record's, and both scores must equal the record's ``system_v2`` and ``template_v2``
-    with a maximum absolute difference of zero. The result names the folds that differ
-    and carries no score.
+    ``measured`` maps a fold id to its (form-window system, crowd) scores. The fold ids must
+    be the record's, and both scores must equal the record's ``system_v2`` and
+    ``template_v2`` with a maximum absolute difference of zero. The result names the folds
+    that differ and carries no score.
     """
 
     recorded = {str(row["fold_id"]): row for row in record_rows}
@@ -634,6 +899,41 @@ def identity_precondition(
         "system_cell_differs": system_differs,
         "crowd_cell_differs": crowd_differs,
         "max_absolute_difference_required": 0.0,
+    }
+
+
+def reported_comparison(
+    measured: Mapping[str, float],
+    record_folds: Sequence[Mapping[str, object]],
+    *,
+    score_field: str,
+) -> dict[str, object]:
+    """How one arm's uncrossed scores compare with an earlier record's, without a gate.
+
+    The fold ids must be the record's; that part is a refusal the caller acts on. The
+    scores are compared and the count of differing folds and the largest difference are
+    reported.
+    """
+
+    recorded = {str(row["fold_id"]): float(str(row[score_field])) for row in record_folds}
+    if set(recorded) != set(measured):
+        return {
+            "fold_ids_match": False,
+            "folds_missing_from_run": sorted(set(recorded) - set(measured)),
+            "folds_not_in_record": sorted(set(measured) - set(recorded)),
+        }
+    differing = sorted(fold_id for fold_id in recorded if measured[fold_id] != recorded[fold_id])
+    return {
+        "fold_ids_match": True,
+        "folds_compared": len(recorded),
+        "folds_that_differ": len(differing),
+        "differing_fold_ids": differing,
+        "max_absolute_difference": max(
+            (abs(measured[fold_id] - recorded[fold_id]) for fold_id in differing), default=0.0
+        ),
+        "mean_difference_run_minus_record": fmean(
+            measured[fold_id] - recorded[fold_id] for fold_id in recorded
+        ),
     }
 
 
@@ -711,64 +1011,46 @@ def _licence_clauses(
     }
 
 
-def classify_readings(
-    lagged: Mapping[str, Mapping[str, object]],
-    same_week_total: Mapping[str, object],
-    timing_loss: Mapping[str, object],
-) -> dict[str, object]:
-    """The protocol's four readings, as predicates over the summaries.
+def classify_readings(lagged: Mapping[str, Mapping[str, object]]) -> dict[str, object]:
+    """The protocol's four readings, as predicates over the component arm's lagged summaries.
 
-    ``lagged`` maps estimand names to their lagged-timing summaries. Readings (a) and (b)
-    are read independently; (c) is read only when neither holds; (d) is what is left. A
-    clause that holds at seed 0 and not at every seed is reported as seed-fragile and does
-    not hold.
+    ``lagged`` maps estimand names to the primary arm's summaries under lagged ownership.
+    Readings (a) and (b) are read independently; (c) holds when neither does and the mean
+    lagged total is below the floor; (d) is what is left. An interval clause that holds at
+    seed 0 and not at every seed is reported as seed-fragile and does not hold.
     """
 
     captain = _licence_clauses(lagged[CAPTAIN], lagged[CAPTAIN_ON_SYSTEM_ELEVEN])
     eleven = _licence_clauses(lagged[ELEVEN], lagged[ELEVEN_UNDER_SYSTEM_CAPTAIN])
     captain_holds = all(captain.values())
     eleven_holds = all(eleven.values())
-    lagged_total = _mean(lagged[TOTAL])
-    same_week_mean = _mean(same_week_total)
-    artefact = {
+    no_edge = {
         "neither_licence_holds": not (captain_holds or eleven_holds),
-        "lagged_total_below_half_of_same_week_total": (
-            same_week_mean > 0.0 and lagged_total < TIMING_ARTEFACT_SHARE * same_week_mean
-        ),
-        "timing_loss_interval_lower_end_above_zero_at_every_seed": bool(
-            timing_loss["lower_end_above_zero_at_every_seed"]
-        ),
-        "timing_loss_negative_in_at_most_one_season": (
-            _negative_seasons(timing_loss) <= MAX_NEGATIVE_SEASONS
-        ),
+        "lagged_total_mean_below_floor": _mean(lagged[TOTAL]) < LICENCE_FLOOR_POINTS,
     }
-    artefact_holds = all(artefact.values())
     readings: list[str] = []
     if captain_holds:
         readings.append(READING_CAPTAIN_PROTOCOL)
     if eleven_holds:
         readings.append(READING_TEMPLATE_PROTOCOL)
-    if artefact_holds:
-        readings.append(READING_TIMING_ARTEFACT)
+    if all(no_edge.values()):
+        readings.append(READING_NO_CROWD_EDGE)
     if not readings:
         readings.append(READING_INCONCLUSIVE)
     seed_fragile = sorted(
         name
-        for name, summary in (
-            (CAPTAIN, lagged[CAPTAIN]),
-            (ELEVEN, lagged[ELEVEN]),
-            ("timing_loss", timing_loss),
-        )
-        if bool(summary["lower_end_above_zero_at_seed_0"])
-        and not bool(summary["lower_end_above_zero_at_every_seed"])
+        for name in PRIMARY_ESTIMANDS
+        if bool(lagged[name]["lower_end_above_zero_at_seed_0"])
+        and not bool(lagged[name]["lower_end_above_zero_at_every_seed"])
     )
     return {
         "readings": readings,
+        "arm": PRIMARY_ARM,
         "primary_timing": PRIMARY_TIMING.value,
         "clauses": {
             READING_CAPTAIN_PROTOCOL: captain,
             READING_TEMPLATE_PROTOCOL: eleven,
-            READING_TIMING_ARTEFACT: artefact,
+            READING_NO_CROWD_EDGE: no_edge,
         },
         "seed_fragile_intervals": seed_fragile,
         "ranks_and_does_not_certify": sorted(
@@ -779,8 +1061,6 @@ def classify_readings(
         "thresholds": {
             "licence_floor_points": LICENCE_FLOOR_POINTS,
             "index_detectable_effect_points": DETECTABLE_EFFECT_POINTS,
-            "timing_artefact_share": TIMING_ARTEFACT_SHARE,
-            "timing_artefact_bar_points": TIMING_ARTEFACT_SHARE * same_week_mean,
             "max_negative_seasons": MAX_NEGATIVE_SEASONS,
         },
         "promotes_anything": False,
@@ -788,6 +1068,7 @@ def classify_readings(
 
 
 __all__ = [
+    "ARMS",
     "BOOTSTRAP_BLOCK_LENGTH",
     "BOOTSTRAP_CANDIDATE_ID",
     "BOOTSTRAP_CONFIDENCE",
@@ -797,6 +1078,7 @@ __all__ = [
     "CAPTAIN_ON_CROWD_ELEVEN",
     "CAPTAIN_ON_SYSTEM_ELEVEN",
     "CELLS",
+    "COMPONENT",
     "CONTRACT_VERSION",
     "CROWD_CROWD",
     "CROWD_ELEVEN_SYSTEM_ARMBAND",
@@ -806,35 +1088,42 @@ __all__ = [
     "ELEVEN_UNDER_CROWD_CAPTAIN",
     "ELEVEN_UNDER_SYSTEM_CAPTAIN",
     "ESTIMANDS",
+    "FIRST_SOLVER_STEP",
+    "FORM_WINDOW_CONTROL",
     "HISTORY_SEASON",
     "INTERACTION",
+    "LADDER_WALL_CAP_SECONDS",
     "LICENCE_FLOOR_POINTS",
     "LOCKED_HOLDOUT_SEASON",
     "MAX_NEGATIVE_SEASONS",
+    "PRIMARY_ARM",
     "PRIMARY_ESTIMANDS",
     "PRIMARY_TIMING",
     "PROTOCOL",
+    "PROVED_STATUS",
     "READING_CAPTAIN_PROTOCOL",
     "READING_INCONCLUSIVE",
+    "READING_NO_CROWD_EDGE",
     "READING_TEMPLATE_PROTOCOL",
-    "READING_TIMING_ARTEFACT",
+    "SOLVER_LADDER",
     "SYSTEM_CROWD",
     "SYSTEM_ELEVEN_CROWD_ARMBAND",
     "SYSTEM_SYSTEM",
     "TIMINGS",
-    "TIMING_ARTEFACT_SHARE",
     "TOTAL",
     "CellScores",
+    "ComponentInputs",
     "CrowdGapError",
     "DevelopmentInputs",
     "FoldBuild",
     "FoldCells",
     "OwnershipTiming",
+    "SystemDecision",
     "armband_order",
     "build_crowd_decision",
     "build_fold",
     "build_fold_cells",
-    "build_system_decision",
+    "build_fold_from_pools",
     "cell_outcome_diagnostics",
     "cell_scores",
     "classify_readings",
@@ -843,14 +1132,23 @@ __all__ = [
     "fold_decision_pool",
     "fold_estimands",
     "fold_ownership",
+    "fold_pools",
     "fold_realized_outcomes",
     "fold_structure",
+    "form_window_projection",
+    "handoff_identity",
     "identity_precondition",
     "iter_fold_blocks",
+    "load_component_inputs",
     "load_development_inputs",
+    "outcomes_agree",
+    "reported_comparison",
     "require_development_seasons",
+    "require_same_pool",
     "score_cell",
     "score_fold_cells",
+    "selection_optimism",
+    "solve_system_decision",
     "summarize_estimand",
     "with_armband",
 ]
