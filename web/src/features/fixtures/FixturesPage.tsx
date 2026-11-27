@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 
 import { recordUsage } from "../../data/usage";
@@ -6,6 +7,9 @@ import { EmptyState } from "../../design/components/EmptyState";
 import { useLanguage } from "../../i18n/context";
 import { useMinuteClock } from "../../lib/useMinuteClock";
 import { weekState } from "../../lib/weekState";
+import { useLeagueIdentity } from "../league/identity/useLeagueIdentity";
+import { leagueKeys } from "../league/queries";
+import type { LeagueViewEnvelope, Scoreboard } from "../league/types";
 import { useFixtures } from "./data";
 import { DeadlineCalendar } from "./DeadlineCalendar";
 import { FixtureChoice } from "./FixtureChoice";
@@ -27,10 +31,25 @@ export function FixturesPage() {
   const { language, messages } = useLanguage();
   const copy = FIXTURES_COPY[language];
   const { data, isPending } = useFixtures();
+  const { leagueId } = useLeagueIdentity();
+  const client = useQueryClient();
+  // Join the same held flags as LIVE without issuing another scoreboard request.
+  const held = useSyncExternalStore(
+    (notify) => client.getQueryCache().subscribe(() => notify()),
+    () =>
+      leagueId === null
+        ? null
+        : (client.getQueryData<LeagueViewEnvelope<Scoreboard>>(leagueKeys.scoreboard(leagueId)) ??
+          null),
+  );
+  const events =
+    held !== null && held.payload.league_id === leagueId && held.payload.season === data?.season
+      ? held.payload.gameweeks
+      : [];
   const [searchParams, setSearchParams] = useSearchParams();
   const [boundary, setBoundary] = useState<number | null>(null);
   const now = useMinuteClock(Date.now, boundary);
-  const state = weekState({ treeGameweek: null, events: [], fixtures: data ?? null, now });
+  const state = weekState({ treeGameweek: null, events, fixtures: data ?? null, now });
   const nextBoundary = state.changesIn === null ? null : state.clock + state.changesIn;
   useEffect(() => {
     if (boundary === nextBoundary) return undefined;
@@ -51,7 +70,7 @@ export function FixturesPage() {
       { replace: true },
     );
 
-  const ahead = weeksAhead(data, now);
+  const ahead = weeksAhead(data, now, events);
   const clubs = fixtureClubs(data);
   const club = clubs.find((team) => team.short_name === searchParams.get("team")) ?? clubs[0];
   const view = searchParams.get("view") === "team" ? "team" : "general";
@@ -86,6 +105,7 @@ export function FixturesPage() {
               onChoose={(code) => choose("team", code)}
               copy={copy}
               now={now}
+              events={events}
             />
           ) : (
             <FixtureMatrix payload={data} weeks={generalWeeks(ahead)} copy={copy} now={now} />

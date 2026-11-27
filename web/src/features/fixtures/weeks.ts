@@ -103,9 +103,10 @@ export function clubWeeksAhead(
   payload: FixturesPayload,
   code: string,
   now = Date.now(),
+  events: readonly WeekEvent[] = [],
 ): ClubWeekAhead[] {
   const clock = calendarClock(payload, now);
-  return weeksAhead(payload, now).flatMap((week) => {
+  return weeksAhead(payload, now, events).flatMap((week) => {
     const own = clubFixtures(week, code, clock);
     const matches = own.filter((match) => !match.behind);
     return own.length > 0 && matches.length === 0 ? [] : [{ gameweek: week.gameweek, matches }];
