@@ -23,6 +23,8 @@ from squadopt.application.advice_record import (
     MEMBER_ADVICE_RECORD_CONTRACT_VERSION,
     MEMBER_BASELINE_RECORD_CONTRACT_VERSION,
     RECORD_FILE,
+    AdviceRecordError,
+    mark_rebuilt_baseline,
     record_member_advice,
 )
 from squadopt.application.league_publication import records_advice_for
@@ -1794,3 +1796,87 @@ def test_a_settled_week_without_its_provenance_is_refused_rather_than_named() ->
     ):
         with pytest.raises(review.SuggestionEvaluationError):
             review.settled_member_week_comparisons({101: (broken,)}, season=SEASON)
+
+
+SOLVER = "1" * 40
+SITE = "2" * 40
+LATE = "2026-11-28T15:00:00Z"
+
+
+def _rebuilt(**kwargs: Any) -> dict[str, Any]:
+    record = _baseline(published=LATE, **kwargs)
+    record["provenance"] = {"repository_commit": SOLVER}
+    return mark_rebuilt_baseline(
+        record, shown_capture=record["capture"]["snapshot_id"], site_commit=SITE
+    )
+
+
+def _read_rebuilt(tmp_path: Path, published: dict[tuple[int, int], str]) -> Any:
+    return review.select_record(
+        tmp_path / "records",
+        baseline_record_root=tmp_path / "baselines",
+        season=SEASON,
+        gameweek=4,
+        entry_id=101,
+        league_id=352490,
+        deadline_utc=DEADLINE,
+        published=published,
+    )
+
+
+def test_a_baseline_rebuilt_after_the_deadline_stands_for_an_unrecorded_week(tmp_path):
+    """The week's page was never recorded, so the tree names no capture for it; the rebuilt
+    baseline names the published capture and its solving commit, and is read."""
+    record = _rebuilt()
+    record_member_advice(tmp_path / "baselines", record)
+    assert _read_rebuilt(tmp_path, {}) == record
+
+
+def test_a_late_baseline_without_the_rebuild_block_is_not_read(tmp_path):
+    record = _baseline(published=LATE)
+    record["provenance"] = {"repository_commit": SOLVER}
+    record_member_advice(tmp_path / "baselines", record)
+    assert _read_rebuilt(tmp_path, {}) is None
+
+
+def test_a_rebuilt_baseline_of_another_capture_than_the_published_one_is_refused(tmp_path):
+    record_member_advice(tmp_path / "baselines", _rebuilt())
+    with pytest.raises(review.SuggestionEvaluationError, match="not_published"):
+        _read_rebuilt(tmp_path, {(101, 4): "capture-b"})
+
+
+def test_a_rebuild_block_that_disagrees_with_its_record_is_not_read(tmp_path):
+    record = _rebuilt()
+    record["provenance"] = {"repository_commit": "3" * 40}
+    record_member_advice(tmp_path / "baselines", record)
+    assert _read_rebuilt(tmp_path, {}) is None
+
+
+def test_a_rebuilt_legacy_record_is_never_read_after_the_deadline(tmp_path):
+    """Only the baseline store can hold a rebuild; a late legacy record stays refused."""
+    record = _rebuilt()
+    record_member_advice(tmp_path / "records", record)
+    assert _read_rebuilt(tmp_path, {}) is None
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        pytest.param({"provenance": {"repository_commit": None}}, "commit", id="no-solver"),
+        pytest.param(
+            {"contract_version": MEMBER_ADVICE_RECORD_CONTRACT_VERSION},
+            "server",
+            id="not-a-baseline",
+        ),
+    ],
+)
+def test_marking_a_rebuild_refuses_what_it_cannot_stand_behind(change, message):
+    record = {**_baseline(published=LATE), "provenance": {"repository_commit": SOLVER}, **change}
+    with pytest.raises(AdviceRecordError, match=message):
+        mark_rebuilt_baseline(record, shown_capture="capture-a", site_commit=SITE)
+    with pytest.raises(AdviceRecordError):
+        mark_rebuilt_baseline(
+            {**_baseline(), "provenance": {"repository_commit": SOLVER}},
+            shown_capture="capture-b",
+            site_commit=SITE,
+        )

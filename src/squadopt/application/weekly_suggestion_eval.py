@@ -3,7 +3,10 @@
 The archive proves recorded bytes, not that a member viewed or adopted them. A run that
 records advice and never publishes it writes a record too, so a member's history counts
 only the record whose capture the published tree names for that member and week, and both
-that capture and the record's stamp must precede the deadline. Scores are descriptive
+that capture and the record's stamp must precede the deadline. The one exception is a
+server baseline rebuilt after the deadline for a week whose published page was never
+recorded: it names the capture that page was built from and the code that solved it, and
+it is read only for that capture. Scores are descriptive
 counterfactuals; a difference against the member's actual score is not a causal gain.
 """
 
@@ -24,6 +27,7 @@ from squadopt.application.advice_record import (
     MEMBER_ADVICE_RECORD_CONTRACT_VERSION,
     MEMBER_BASELINE_RECORD_CONTRACT_VERSION,
     load_member_advice_record,
+    rebuilt_shown_capture,
     recorded_captures,
 )
 from squadopt.application.settled_member import ActualMemberDetails, settled_member_details
@@ -412,7 +416,7 @@ def _select_record(
         # That league shows it without advice; for this league it is no week at all.
         raise _AnotherLeaguesWeek
     others = 0
-    held: dict[str, tuple[datetime, str, dict[str, Any]] | None] = {}
+    held: dict[str, tuple[datetime, str, dict[str, Any], bool] | None] = {}
     for store, captures in listed:
         for capture in captures:
             record = load_member_advice_record(
@@ -449,14 +453,22 @@ def _select_record(
             if stamped < capture.instant:
                 raise SuggestionEvaluationError("Recorded publication precedes its capture.")
             candidate = None
-            if capture.instant < deadline and stamped < deadline:
+            # A baseline solved after the deadline counts only when it names the capture
+            # the published page was built from and the code that solved it: the week's
+            # page was never recorded, and the rebuild says so instead of borrowing a clock.
+            rebuilt = (
+                store == baseline_record_root
+                and stamped >= deadline
+                and rebuilt_shown_capture(record) == capture.snapshot_id
+            )
+            if capture.instant < deadline and (stamped < deadline or rebuilt):
                 try:
                     _advice(record)
                 except SuggestionEvaluationError as error:
                     if str(error) != "missing_advice":
                         raise
                 else:
-                    candidate = (stamped, capture.snapshot_id, record)
+                    candidate = (stamped, capture.snapshot_id, record, rebuilt)
             # Check every input before merging stores. A valid legacy record must not hide
             # a broken baseline; a late legacy publication must not borrow the earlier
             # baseline's clock. Its original digest remains authoritative.
@@ -468,7 +480,13 @@ def _select_record(
         return None
     if published is not None:
         shown = published.get((entry_id, gameweek))
-        candidates = [candidate for candidate in candidates if candidate[1] == shown]
+        # A tree that names no capture for the week lost the name with the unrecorded
+        # page; only a rebuilt baseline, which names it itself, can stand for that week.
+        candidates = [
+            candidate
+            for candidate in candidates
+            if (candidate[1] == shown if shown is not None else candidate[3])
+        ]
         if not candidates:
             raise SuggestionEvaluationError("not_published")
     candidates.sort(key=lambda candidate: candidate[0])
