@@ -716,7 +716,14 @@ def _evaluate_week(
             baseline_record_root=baseline_record_root,
         )
         if record is None:
-            return WeekReview(**base, status="unavailable", reason="no_pre_deadline_record")
+            return no_advice_week(
+                base,
+                reason="no_pre_deadline_record",
+                captures=captures,
+                gameweek=gameweek,
+                entry_id=entry_id,
+                deadline_utc=deadline_utc,
+            )
         advice = _advice(record)
         base.update(
             advice_snapshot_id=record["capture"]["snapshot_id"],
@@ -737,6 +744,15 @@ def _evaluate_week(
             if str(error) in ("ambiguous_record", "missing_advice", "not_published")
             else "invalid_record"
         )
+        if reason in NO_ADVICE_REASONS:
+            return no_advice_week(
+                base,
+                reason=reason,
+                captures=captures,
+                gameweek=gameweek,
+                entry_id=entry_id,
+                deadline_utc=deadline_utc,
+            )
         return WeekReview(**base, status="unavailable", reason=reason)
     return score_selected_week(
         record,
@@ -746,6 +762,67 @@ def _evaluate_week(
         gameweek=gameweek,
         entry_id=entry_id,
         deadline_utc=deadline_utc,
+    )
+
+
+#: The reasons that mean no advice was given for the week: no record at all, none before
+#: the deadline, none for the capture the page was built from, or a record without the plan.
+#: Such a week still carries the member's own score once it settles, and the page says that
+#: no advice was given.
+NO_ADVICE_REASONS: Final = frozenset(
+    {"no_record", "no_pre_deadline_record", "not_published", "missing_advice"}
+)
+
+
+def no_advice_week(
+    base: Mapping[str, Any],
+    *,
+    reason: str,
+    captures: Sequence[CapturedSnapshot],
+    gameweek: int,
+    entry_id: int,
+    deadline_utc: str,
+) -> WeekReview:
+    """A week the system gave no advice for, with the member's own score once it settled."""
+    if reason not in NO_ADVICE_REASONS:
+        raise SuggestionEvaluationError(f"{reason!r} is not a no-advice reason.")
+    base = dict(base)
+    try:
+        settled = [
+            capture
+            for capture in captures
+            if as_instant(capture.metadata.captured_at_utc) >= as_instant(deadline_utc)
+            and gameweek in scored_gameweeks(capture.payloads[BOOTSTRAP_PAYLOAD])
+        ]
+    except (DataError, ValueError, TypeError, KeyError):
+        settled = []
+    actual = None
+    actual_reason: str | None = None
+    for capture in sorted(
+        settled, key=lambda item: as_instant(item.metadata.captured_at_utc), reverse=True
+    ):
+        history = capture.payloads.get(entry_history_payload(entry_id))
+        if history is None:
+            continue
+        try:
+            rows = fpl_entry_history_points(history, entry_id=entry_id)
+        except (DataError, ValueError, TypeError):
+            actual_reason = "actual_score_invalid"
+            break
+        row = next((row for row in rows if row.gameweek == gameweek), None)
+        if row is not None and row.transfer_cost is not None and row.transfer_cost >= 0:
+            base.update(
+                outcome_snapshot_id=capture.metadata.snapshot_id,
+                outcome_captured_at_utc=capture.metadata.captured_at_utc,
+            )
+            actual = ActualScore(
+                float(row.points), float(row.transfer_cost), float(row.points - row.transfer_cost)
+            )
+        else:
+            actual_reason = "actual_score_missing"
+        break
+    return WeekReview(
+        **base, status="unavailable", reason=reason, actual=actual, actual_reason=actual_reason
     )
 
 
@@ -932,6 +1009,31 @@ def review_member_weeks(
                     other_league_weeks.add((entry_id, week))
                 continue
             weeks.append(reviewed)
+        # Every week from the first one this league tracked the member to the last whose
+        # deadline has passed gets a row, so a week the system gave no advice for says so
+        # instead of disappearing and leaving the page on an older week. A week only
+        # another league recorded is a week this league gave no advice for.
+        tracked = {week.gameweek for week in weeks}
+        passed = [
+            week
+            for week, deadline in deadlines.items()
+            if as_instant(normalize_utc_timestamp(deadline, label="deadline_utc")) <= cutoff
+        ]
+        if tracked and passed:
+            for week in range(min(tracked), max(passed) + 1):
+                if week in tracked:
+                    continue
+                weeks.append(
+                    no_advice_week(
+                        {"gameweek": week, "deadline_utc": deadlines[week]},
+                        reason="no_record",
+                        captures=captures,
+                        gameweek=week,
+                        entry_id=entry_id,
+                        deadline_utc=deadlines[week],
+                    )
+                )
+        weeks.sort(key=lambda week: week.gameweek, reverse=True)
         reviews[entry_id] = tuple(weeks)
     return reviews
 
@@ -1240,7 +1342,16 @@ def publish_suggestion_histories(
             if row.get("advice_snapshot_id") is None
             and (entry_id, row["gameweek"]) in other_league_weeks
         }
-        dropped = sorted(old_weeks - withdrawn - {week.gameweek for week in reviews[entry_id]})
+        # A week that named advice and would now name none has lost its record too.
+        advised = {week.gameweek for week in reviews[entry_id] if week.advice_snapshot_id}
+        lost = {
+            row["gameweek"]
+            for row in old["weeks"]
+            if row.get("advice_snapshot_id") is not None and row["gameweek"] not in advised
+        }
+        dropped = sorted(
+            (old_weeks - withdrawn - {week.gameweek for week in reviews[entry_id]}) | lost
+        )
         if dropped:
             raise SuggestionEvaluationError(
                 f"Entry {entry_id} history would drop gameweeks {dropped}; restore the records."

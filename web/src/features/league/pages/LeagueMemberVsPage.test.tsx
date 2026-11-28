@@ -115,6 +115,43 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
   const copy = MESSAGES[language].vsSquadopt;
   const weekWord = MESSAGES[language].suggestionHistory.gameweek;
 
+  it("opens on the latest settled week and says when no advice was given for it", async () => {
+    const document = history();
+    const latest = Math.max(...document.payload.weeks.map((week) => week.gameweek));
+    const scored = document.payload.weeks.find((week) => week.gameweek === latest)!;
+    document.payload.weeks.unshift({
+      ...structuredClone(scored),
+      gameweek: latest + 1,
+      status: "unavailable",
+      reason: "no_record",
+      advice_snapshot_id: null,
+      advice_captured_at_utc: null,
+      advice_generated_at_utc: null,
+      advice_sha256: null,
+      expected_own_points: null,
+      suggested: null,
+      actual: { gross_points: 61, transfer_hit_points: 4, net_points: 57 },
+      actual_reason: null,
+      net_difference: null,
+      players: [],
+      recorded_plans: [],
+    });
+    open(language, document);
+    const noAdvice = MESSAGES[language].suggestionHistory.noAdvice;
+    const week = screen.getByTestId("vs-week");
+    expect(within(week).getByText(weekWord(latest + 1))).toBeInTheDocument();
+    expect(within(week).getByText(noAdvice)).toBeInTheDocument();
+    const strip = screen.getByTestId("vs-week-strip");
+    expect(
+      within(strip).getByRole("button", { name: `${weekWord(latest + 1)}, ${noAdvice}` }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const other = within(strip)
+      .getAllByRole("button")
+      .find((button) => button.getAttribute("aria-pressed") === "false")!;
+    await userEvent.click(other);
+    expect(within(screen.getByTestId("vs-week")).queryByText(noAdvice)).not.toBeInTheDocument();
+  });
+
   it("keeps C until its new comparison row arrives and preserves an explicit older week", async () => {
     const document = history();
     const old = document.payload.weeks.find((week) => week.gameweek === 5)!;

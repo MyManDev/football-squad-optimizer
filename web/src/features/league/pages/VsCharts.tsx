@@ -138,15 +138,18 @@ export function WeekStrip({
   label,
   weekName,
   format,
+  noAdvice,
 }: {
-  weeks: { gameweek: number; difference: number }[];
+  /** ``difference`` is null for a week the system gave no advice for: no bar is drawn. */
+  weeks: { gameweek: number; difference: number | null }[];
   chosen: number;
   onSelect: (gameweek: number) => void;
   label: string;
   weekName: (gameweek: number) => string;
   format: (value: number) => string;
+  noAdvice: string;
 }) {
-  const max = Math.max(1, ...weeks.map((week) => Math.abs(week.difference)));
+  const max = Math.max(1, ...weeks.map((week) => Math.abs(week.difference ?? 0)));
   return (
     <div
       className={styles.strip}
@@ -158,22 +161,25 @@ export function WeekStrip({
       {[...weeks]
         .sort((a, b) => a.gameweek - b.gameweek)
         .map((week) => {
-          const share = Math.abs(week.difference) / max;
-          const positive = week.difference >= 0;
+          const difference = week.difference;
+          const share = Math.abs(difference ?? 0) / max;
+          const positive = (difference ?? 0) >= 0;
           return (
             <button
               key={week.gameweek}
               type="button"
               className={styles.stripWeek}
               aria-pressed={week.gameweek === chosen}
-              aria-label={`${weekName(week.gameweek)}, ${format(week.difference)}`}
+              aria-label={`${weekName(week.gameweek)}, ${difference === null ? noAdvice : format(difference)}`}
               onClick={() => onSelect(week.gameweek)}
             >
               <span className={styles.stripBars} aria-hidden="true">
-                <span
-                  className={`${styles.stripBar} ${positive ? styles.squadoptFill : styles.youFill} ${positive ? styles.up : styles.down}`}
-                  style={{ height: `${Math.max(6, share * 40)}px` }}
-                />
+                {difference === null ? null : (
+                  <span
+                    className={`${styles.stripBar} ${positive ? styles.squadoptFill : styles.youFill} ${positive ? styles.up : styles.down}`}
+                    style={{ height: `${Math.max(6, share * 40)}px` }}
+                  />
+                )}
               </span>
               <span className={styles.stripLabel} aria-hidden="true">
                 {week.gameweek}

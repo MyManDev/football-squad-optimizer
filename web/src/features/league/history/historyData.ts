@@ -5,6 +5,25 @@ import { isMemberStrategy } from "../types";
 import { isMemberChip } from "../advice/chipChoice";
 import { isTop100Weight } from "../advice/top100";
 
+/**
+ * The reasons a week carries when the system gave no advice for it: no record at all, none
+ * before the deadline, none for the capture the page was built from, or a record without
+ * the plan. Such a week still carries the member's own score once it settles.
+ */
+export const NO_ADVICE_REASONS: ReadonlySet<string> = new Set([
+  "no_record",
+  "no_pre_deadline_record",
+  "not_published",
+  "missing_advice",
+]);
+
+/** Whether the system gave no advice for this week. */
+export function isNoAdvice(week: Pick<WeekReview, "status" | "reason">): boolean {
+  return (
+    week.status === "unavailable" && week.reason !== null && NO_ADVICE_REASONS.has(week.reason)
+  );
+}
+
 export interface WeeklyScore {
   gross_points: number;
   transfer_hit_points: number;
@@ -254,10 +273,20 @@ export function checkedHistory(
       requireThat(
         text(row.reason) &&
           row.suggested === null &&
-          row.actual === null &&
           row.net_difference === null &&
           row.players.length === 0,
       );
+      if (row.actual !== null) {
+        // Only a week with no advice carries the member's own settled score.
+        requireThat(
+          row.status === "unavailable" &&
+            NO_ADVICE_REASONS.has(row.reason as string) &&
+            row.actual_reason === null &&
+            text(row.outcome_snapshot_id) &&
+            stamp(row.outcome_captured_at_utc),
+        );
+        score(row.actual);
+      }
       continue;
     }
     requireThat(
@@ -368,9 +397,10 @@ export async function loadSuggestionHistory(
   // Recorded plans and refusals take precedence; an explicitly absent record is a gap.
   const weeks = new Map(requested.payload.weeks.map((week) => [week.gameweek, week]));
   for (const week of published.payload.weeks) {
+    // A week with no record at all; a refusal such as not_published stays visible.
     const absent =
       week.status === "unavailable" &&
-      week.reason === "no_pre_deadline_record" &&
+      (week.reason === "no_pre_deadline_record" || week.reason === "no_record") &&
       week.advice_snapshot_id === null &&
       week.advice_sha256 === null &&
       week.advice_captured_at_utc === null &&
