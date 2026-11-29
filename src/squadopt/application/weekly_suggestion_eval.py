@@ -3,7 +3,10 @@
 The archive proves recorded bytes, not that a member viewed or adopted them. A run that
 records advice and never publishes it writes a record too, so a member's history counts
 only the record whose capture the published tree names for that member and week, and both
-that capture and the record's stamp must precede the deadline. Scores are descriptive
+that capture and the record's stamp must precede the deadline. The one exception is a
+server baseline rebuilt after the deadline for a week whose published page was never
+recorded: it names the capture that page was built from and the code that solved it, and
+it is read only for that capture. Scores are descriptive
 counterfactuals; a difference against the member's actual score is not a causal gain.
 """
 
@@ -24,6 +27,7 @@ from squadopt.application.advice_record import (
     MEMBER_ADVICE_RECORD_CONTRACT_VERSION,
     MEMBER_BASELINE_RECORD_CONTRACT_VERSION,
     load_member_advice_record,
+    rebuilt_shown_capture,
     recorded_captures,
 )
 from squadopt.application.settled_member import ActualMemberDetails, settled_member_details
@@ -412,7 +416,7 @@ def _select_record(
         # That league shows it without advice; for this league it is no week at all.
         raise _AnotherLeaguesWeek
     others = 0
-    held: dict[str, tuple[datetime, str, dict[str, Any]] | None] = {}
+    held: dict[str, tuple[datetime, str, dict[str, Any], bool] | None] = {}
     for store, captures in listed:
         for capture in captures:
             record = load_member_advice_record(
@@ -449,14 +453,22 @@ def _select_record(
             if stamped < capture.instant:
                 raise SuggestionEvaluationError("Recorded publication precedes its capture.")
             candidate = None
-            if capture.instant < deadline and stamped < deadline:
+            # A baseline solved after the deadline counts only when it names the capture
+            # the published page was built from and the code that solved it: the week's
+            # page was never recorded, and the rebuild says so instead of borrowing a clock.
+            rebuilt = (
+                store == baseline_record_root
+                and stamped >= deadline
+                and rebuilt_shown_capture(record) == capture.snapshot_id
+            )
+            if capture.instant < deadline and (stamped < deadline or rebuilt):
                 try:
                     _advice(record)
                 except SuggestionEvaluationError as error:
                     if str(error) != "missing_advice":
                         raise
                 else:
-                    candidate = (stamped, capture.snapshot_id, record)
+                    candidate = (stamped, capture.snapshot_id, record, rebuilt)
             # Check every input before merging stores. A valid legacy record must not hide
             # a broken baseline; a late legacy publication must not borrow the earlier
             # baseline's clock. Its original digest remains authoritative.
@@ -468,7 +480,13 @@ def _select_record(
         return None
     if published is not None:
         shown = published.get((entry_id, gameweek))
-        candidates = [candidate for candidate in candidates if candidate[1] == shown]
+        # A tree that names no capture for the week lost the name with the unrecorded
+        # page; only a rebuilt baseline, which names it itself, can stand for that week.
+        candidates = [
+            candidate
+            for candidate in candidates
+            if (candidate[1] == shown if shown is not None else candidate[3])
+        ]
         if not candidates:
             raise SuggestionEvaluationError("not_published")
     candidates.sort(key=lambda candidate: candidate[0])
@@ -698,7 +716,14 @@ def _evaluate_week(
             baseline_record_root=baseline_record_root,
         )
         if record is None:
-            return WeekReview(**base, status="unavailable", reason="no_pre_deadline_record")
+            return no_advice_week(
+                base,
+                reason="no_pre_deadline_record",
+                captures=captures,
+                gameweek=gameweek,
+                entry_id=entry_id,
+                deadline_utc=deadline_utc,
+            )
         advice = _advice(record)
         base.update(
             advice_snapshot_id=record["capture"]["snapshot_id"],
@@ -719,6 +744,15 @@ def _evaluate_week(
             if str(error) in ("ambiguous_record", "missing_advice", "not_published")
             else "invalid_record"
         )
+        if reason in NO_ADVICE_REASONS:
+            return no_advice_week(
+                base,
+                reason=reason,
+                captures=captures,
+                gameweek=gameweek,
+                entry_id=entry_id,
+                deadline_utc=deadline_utc,
+            )
         return WeekReview(**base, status="unavailable", reason=reason)
     return score_selected_week(
         record,
@@ -728,6 +762,67 @@ def _evaluate_week(
         gameweek=gameweek,
         entry_id=entry_id,
         deadline_utc=deadline_utc,
+    )
+
+
+#: The reasons that mean no advice was given for the week: no record at all, none before
+#: the deadline, none for the capture the page was built from, or a record without the plan.
+#: Such a week still carries the member's own score once it settles, and the page says that
+#: no advice was given.
+NO_ADVICE_REASONS: Final = frozenset(
+    {"no_record", "no_pre_deadline_record", "not_published", "missing_advice"}
+)
+
+
+def no_advice_week(
+    base: Mapping[str, Any],
+    *,
+    reason: str,
+    captures: Sequence[CapturedSnapshot],
+    gameweek: int,
+    entry_id: int,
+    deadline_utc: str,
+) -> WeekReview:
+    """A week the system gave no advice for, with the member's own score once it settled."""
+    if reason not in NO_ADVICE_REASONS:
+        raise SuggestionEvaluationError(f"{reason!r} is not a no-advice reason.")
+    base = dict(base)
+    try:
+        settled = [
+            capture
+            for capture in captures
+            if as_instant(capture.metadata.captured_at_utc) >= as_instant(deadline_utc)
+            and gameweek in scored_gameweeks(capture.payloads[BOOTSTRAP_PAYLOAD])
+        ]
+    except (DataError, ValueError, TypeError, KeyError):
+        settled = []
+    actual = None
+    actual_reason: str | None = None
+    for capture in sorted(
+        settled, key=lambda item: as_instant(item.metadata.captured_at_utc), reverse=True
+    ):
+        history = capture.payloads.get(entry_history_payload(entry_id))
+        if history is None:
+            continue
+        try:
+            rows = fpl_entry_history_points(history, entry_id=entry_id)
+        except (DataError, ValueError, TypeError):
+            actual_reason = "actual_score_invalid"
+            break
+        row = next((row for row in rows if row.gameweek == gameweek), None)
+        if row is not None and row.transfer_cost is not None and row.transfer_cost >= 0:
+            base.update(
+                outcome_snapshot_id=capture.metadata.snapshot_id,
+                outcome_captured_at_utc=capture.metadata.captured_at_utc,
+            )
+            actual = ActualScore(
+                float(row.points), float(row.transfer_cost), float(row.points - row.transfer_cost)
+            )
+        else:
+            actual_reason = "actual_score_missing"
+        break
+    return WeekReview(
+        **base, status="unavailable", reason=reason, actual=actual, actual_reason=actual_reason
     )
 
 
@@ -914,6 +1009,31 @@ def review_member_weeks(
                     other_league_weeks.add((entry_id, week))
                 continue
             weeks.append(reviewed)
+        # Every week from the first one this league tracked the member to the last whose
+        # deadline has passed gets a row, so a week the system gave no advice for says so
+        # instead of disappearing and leaving the page on an older week. A week only
+        # another league recorded is a week this league gave no advice for.
+        tracked = {week.gameweek for week in weeks}
+        passed = [
+            week
+            for week, deadline in deadlines.items()
+            if as_instant(normalize_utc_timestamp(deadline, label="deadline_utc")) <= cutoff
+        ]
+        if tracked and passed:
+            for week in range(min(tracked), max(passed) + 1):
+                if week in tracked:
+                    continue
+                weeks.append(
+                    no_advice_week(
+                        {"gameweek": week, "deadline_utc": deadlines[week]},
+                        reason="no_record",
+                        captures=captures,
+                        gameweek=week,
+                        entry_id=entry_id,
+                        deadline_utc=deadlines[week],
+                    )
+                )
+        weeks.sort(key=lambda week: week.gameweek, reverse=True)
         reviews[entry_id] = tuple(weeks)
     return reviews
 
@@ -1222,7 +1342,16 @@ def publish_suggestion_histories(
             if row.get("advice_snapshot_id") is None
             and (entry_id, row["gameweek"]) in other_league_weeks
         }
-        dropped = sorted(old_weeks - withdrawn - {week.gameweek for week in reviews[entry_id]})
+        # A week that named advice and would now name none has lost its record too.
+        advised = {week.gameweek for week in reviews[entry_id] if week.advice_snapshot_id}
+        lost = {
+            row["gameweek"]
+            for row in old["weeks"]
+            if row.get("advice_snapshot_id") is not None and row["gameweek"] not in advised
+        }
+        dropped = sorted(
+            (old_weeks - withdrawn - {week.gameweek for week in reviews[entry_id]}) | lost
+        )
         if dropped:
             raise SuggestionEvaluationError(
                 f"Entry {entry_id} history would drop gameweeks {dropped}; restore the records."
