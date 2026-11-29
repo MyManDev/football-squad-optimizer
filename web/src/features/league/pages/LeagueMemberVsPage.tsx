@@ -8,7 +8,7 @@ import { useLanguage } from "../../../i18n/context";
 import { points, signedPoints } from "../../../lib/format";
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { LeagueDataMissing } from "../dataErrors";
-import type { SuggestionHistory, WeekReview } from "../history/historyData";
+import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
 import { summarizeHistory } from "../history/historySummary";
 import { useSuggestionHistory } from "../queries";
 import { useLeague, useLeagueId } from "../useLeague";
@@ -60,15 +60,14 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
   const copy = messages.vsSquadopt;
   const { entry_id: entryId, weeks } = history.payload;
   const summary = summarizeHistory(weeks);
+  // Every settled week the member can look at: the compared ones, and the ones the system
+  // gave no advice for, which say so. The latest of them opens first.
   const compared = summary.rows
-    .filter((row) => row.comparable)
+    .filter((row) => row.comparable || (row.scored && isNoAdvice(row.week)))
     .map(({ week }) => week)
     .reverse();
   const [chosen, setChosen] = useState<number | null>(null);
-  const week =
-    compared.find((item) => item.gameweek === chosen) ??
-    compared.find((item) => item.gameweek === summary.throughGameweek) ??
-    null;
+  const week = compared.find((item) => item.gameweek === chosen) ?? compared[0] ?? null;
   const fmt = (value: number | null | undefined) =>
     value == null ? "—" : points(value, Number.isInteger(value) ? 0 : 1, locale);
   const signed = (value: number | null) =>
@@ -88,18 +87,47 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
           <WeekStrip
             weeks={compared.map((item) => ({
               gameweek: item.gameweek,
-              difference: item.net_difference!,
+              difference: isNoAdvice(item) ? null : item.net_difference!,
             }))}
             chosen={week.gameweek}
             onSelect={setChosen}
             label={messages.suggestionHistory.week}
             weekName={messages.suggestionHistory.gameweek}
             format={(value) => signed(value)}
+            noAdvice={messages.suggestionHistory.noAdvice}
           />
-          <WeekAnalysis week={week} fmt={fmt} signed={signed} />
+          {isNoAdvice(week) ? (
+            <NoAdviceWeek week={week} fmt={fmt} />
+          ) : (
+            <WeekAnalysis week={week} fmt={fmt} signed={signed} />
+          )}
         </>
       )}
     </div>
+  );
+}
+
+function NoAdviceWeek({
+  week,
+  fmt,
+}: {
+  week: WeekReview;
+  fmt: (value: number | null | undefined) => string;
+}) {
+  const { messages } = useLanguage();
+  const history = messages.suggestionHistory;
+  return (
+    <section
+      className={styles.week}
+      aria-labelledby={`vs-week-${week.gameweek}`}
+      data-testid="vs-week"
+    >
+      <h2 id={`vs-week-${week.gameweek}`}>{history.gameweek(week.gameweek)}</h2>
+      <p>{history.noAdvice}</p>
+      <p>
+        {history.memberNet}: {fmt(week.actual?.net_points)}
+      </p>
+    </section>
   );
 }
 

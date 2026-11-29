@@ -67,6 +67,7 @@ column is the author date of the file's last commit when this catalogue was last
 | `prepare_football_bundle.py` | operational | seals already produced football inputs with one ready marker under `--artifact-root` (`squadopt.platform.football_bundle`); no fetch, fit or activation; `docs/weekly_runbook.md`, `docs/backend_runbook.md` | 2026-10-04 |
 | `publish_gameweek_site.py` | shim | `squadopt.platform.weekly_publish`; `docs/weekly_runbook.md` | 2026-09-10 |
 | `recommend_current_squad.py` | operational | `docs/opening_week_runbook.md`, `docs/gw1_run_sheet.md`, `docs/gw2_run_sheet.md` | 2026-09-19 |
+| `rebuild_week_baselines.py` | operational | `data/member_baselines`: one week's member baselines solved again with the commit that published the week, each marked `rebuilt_after_deadline`; `solve` writes a JSON file, `record` stores it create-once | 2026-11-28 |
 | `run_artifact_preflight.py` | operational | `docs/recalibration_runbook.md`; validates, writes nothing by default | 2026-08-15 |
 | `run_calendar_recalibration.py` | operational | `docs/recalibration_runbook.md`; `--json-output` only | 2026-08-15 |
 | `run_measurement_preflight.py` | operational | validates a `docs/*.json` record; ADR 0003, `docs/measurements_index.md` | 2026-08-16 |

@@ -12,7 +12,7 @@ import { points, signedPoints } from "../../../lib/format";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
 import { useOpenRows } from "../components/useOpenRows";
 import { LeagueDataMissing } from "../dataErrors";
-import type { SuggestionHistory, WeekReview } from "../history/historyData";
+import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
 import styles from "./LeagueMemberHistoryPage.module.css";
 import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
@@ -166,6 +166,9 @@ function HistoryOverview({
                       {week.status === "unsettled" && (
                         <span className={styles.rowStatus}>{copy.unsettled}</span>
                       )}
+                      {isNoAdvice(week) && (
+                        <span className={styles.rowStatus}>{copy.noAdvice}</span>
+                      )}
                       {week.advice_source === "requested_server" && (
                         <span className={styles.rowStatus}>{copy.requested}</span>
                       )}
@@ -246,7 +249,15 @@ function WeekResult({ week, settled }: { week: WeekReview; settled: boolean }) {
         {week.advice_source === "requested_server" && (
           <span className={styles.rowStatus}>{copy.requested}</span>
         )}
-        {!settled || !suggested ? (
+        {isNoAdvice(week) ? (
+          <EmptyState title={copy.noAdvice}>
+            {settled && actual ? (
+              <p>
+                {copy.memberNet}: {format(actual.net_points)}
+              </p>
+            ) : null}
+          </EmptyState>
+        ) : !settled || !suggested ? (
           <EmptyState title={week.status === "unsettled" ? copy.unsettled : copy.unavailable} />
         ) : (
           <>
@@ -306,7 +317,7 @@ function WeekResult({ week, settled }: { week: WeekReview; settled: boolean }) {
         )}
       </Card>
       <SuggestedMove week={week} />
-      {settled && (
+      {settled && week.players.length > 0 && (
         <Card title={copy.players}>
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.players}>
             <table className={styles.players}>
