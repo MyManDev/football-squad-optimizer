@@ -1,15 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { recordUsage } from "../../data/usage";
 import { EmptyState } from "../../design/components/EmptyState";
 import { useLanguage } from "../../i18n/context";
 import { useMinuteClock } from "../../lib/useMinuteClock";
-import { weekState } from "../../lib/weekState";
-import { useLeagueIdentity } from "../league/identity/useLeagueIdentity";
-import { leagueKeys } from "../league/queries";
-import type { LeagueViewEnvelope, Scoreboard } from "../league/types";
+import { weekState, type WeekEvent } from "../../lib/weekState";
 import { useFixtures } from "./data";
 import { DeadlineCalendar } from "./DeadlineCalendar";
 import { FixtureChoice } from "./FixtureChoice";
@@ -26,26 +22,16 @@ import styles from "./Fixtures.module.css";
  * the same view, and they replace it rather than add to it, so Back leaves the page. Beside the
  * title the deadlines still ahead can be taken into a calendar app as a file.
  */
-export function FixturesPage() {
+export function FixturesPage({
+  heldEvents = null,
+}: {
+  heldEvents?: { season: string; events: readonly WeekEvent[] } | null;
+}) {
   useEffect(() => recordUsage({ step: "tool" }), []);
   const { language, messages } = useLanguage();
   const copy = FIXTURES_COPY[language];
   const { data, isPending } = useFixtures();
-  const { leagueId } = useLeagueIdentity();
-  const client = useQueryClient();
-  // Join the same held flags as LIVE without issuing another scoreboard request.
-  const held = useSyncExternalStore(
-    (notify) => client.getQueryCache().subscribe(() => notify()),
-    () =>
-      leagueId === null
-        ? null
-        : (client.getQueryData<LeagueViewEnvelope<Scoreboard>>(leagueKeys.scoreboard(leagueId)) ??
-          null),
-  );
-  const events =
-    held !== null && held.payload.league_id === leagueId && held.payload.season === data?.season
-      ? held.payload.gameweeks
-      : [];
+  const events = heldEvents?.season === data?.season ? (heldEvents?.events ?? []) : [];
   const [searchParams, setSearchParams] = useSearchParams();
   const [boundary, setBoundary] = useState<number | null>(null);
   const now = useMinuteClock(Date.now, boundary);

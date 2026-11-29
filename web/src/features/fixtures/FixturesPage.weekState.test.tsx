@@ -18,7 +18,7 @@ import { LeagueMemberPage } from "../league/pages/LeagueMemberPage";
 import { leagueKeys } from "../league/queries";
 import type { LeagueViewEnvelope, Scoreboard } from "../league/types";
 import { FIXTURES_QUERY } from "./data";
-import { FixturesPage } from "./FixturesPage";
+import { FixtureCalendarPage as FixturesPage } from "../league/pages/FixtureCalendarPage";
 import { FIXTURES_COPY } from "./fixturesCopy";
 import type { Fixture, FixturesPayload } from "./types";
 import { clubWeeksAhead, weeksAhead } from "./weeks";
