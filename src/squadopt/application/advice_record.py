@@ -658,6 +658,81 @@ def build_member_baseline_record(
     }
 
 
+#: The block a baseline carries when it was solved after the week's deadline, for a week
+#: whose published page was never recorded. It names the capture the published page was
+#: built from, the site commit that published that page, and the code that solved the
+#: baseline, so the late clock is a stated fact rather than a hidden one.
+REBUILT_AFTER_DEADLINE: Final = "rebuilt_after_deadline"
+
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+
+
+def mark_rebuilt_baseline(
+    record: Mapping[str, object], *, shown_capture: str, site_commit: str
+) -> dict[str, object]:
+    """A baseline solved after the deadline, marked with what makes it the week's answer.
+
+    The record keeps its own clock, so it says when it was solved. The block says which
+    capture the published page was built from and which site commit published that page.
+    The baseline must be keyed by that capture and must name the commit that solved it.
+    """
+    if record.get("contract_version") != MEMBER_BASELINE_RECORD_CONTRACT_VERSION:
+        raise AdviceRecordError("Only a server baseline can be rebuilt after the deadline.")
+    if REBUILT_AFTER_DEADLINE in record:
+        raise AdviceRecordError("The baseline is already marked as rebuilt.")
+    solved_from = _record_capture(record).snapshot_id
+    if solved_from != shown_capture:
+        raise AdviceRecordError(
+            f"The baseline was solved from {solved_from!r}, "
+            f"not from the published capture {shown_capture!r}."
+        )
+    provenance = record.get("provenance")
+    solver = provenance.get("repository_commit") if isinstance(provenance, Mapping) else None
+    if not isinstance(solver, str) or not _COMMIT.fullmatch(solver):
+        raise AdviceRecordError("A rebuilt baseline must name the commit that solved it.")
+    if not _COMMIT.fullmatch(site_commit):
+        raise AdviceRecordError("A rebuilt baseline must name the site commit as a full SHA.")
+    return {
+        **record,
+        REBUILT_AFTER_DEADLINE: {
+            "shown_capture": shown_capture,
+            "site_commit": site_commit,
+            "solver_commit": solver,
+        },
+    }
+
+
+def rebuilt_shown_capture(record: Mapping[str, object]) -> str | None:
+    """The capture a rebuilt baseline says the published page was built from.
+
+    ``None`` unless the record is a baseline whose block is complete and agrees with the
+    record's own capture and solving commit.
+    """
+    block = record.get(REBUILT_AFTER_DEADLINE)
+    if record.get("contract_version") != MEMBER_BASELINE_RECORD_CONTRACT_VERSION or not isinstance(
+        block, Mapping
+    ):
+        return None
+    shown = block.get("shown_capture")
+    site = block.get("site_commit")
+    solver = block.get("solver_commit")
+    provenance = record.get("provenance")
+    capture = record.get("capture")
+    if (
+        not isinstance(shown, str)
+        or not isinstance(site, str)
+        or not _COMMIT.fullmatch(site)
+        or not isinstance(solver, str)
+        or not _COMMIT.fullmatch(solver)
+        or not isinstance(provenance, Mapping)
+        or provenance.get("repository_commit") != solver
+        or not isinstance(capture, Mapping)
+        or capture.get("snapshot_id") != shown
+    ):
+        return None
+    return shown
+
+
 def _member_record(
     picks: EntryPicks,
     projection: Projection,
@@ -763,6 +838,9 @@ def _policy_values() -> dict[str, object]:
     for name, value in sorted(MEMBER_PLANNING_POLICY.items()):
         if isinstance(value, Mapping):
             values[name] = {str(k): float(str(v)) for k, v in sorted(value.items())}
+        elif isinstance(value, tuple):
+            # A table, such as the carried free transfers' values by decisions left.
+            values[name] = [[float(str(cell)) for cell in row] for row in value]
         else:
             values[name] = float(str(value))
     return values
