@@ -125,7 +125,9 @@ const ReminderPage = lazy(() =>
   import("../features/reminder/ReminderPage").then((m) => ({ default: m.ReminderPage })),
 );
 const FixturesPage = lazy(() =>
-  import("../features/fixtures/FixturesPage").then((m) => ({ default: m.FixturesPage })),
+  import("../features/league/pages/FixtureCalendarPage").then((m) => ({
+    default: m.FixtureCalendarPage,
+  })),
 );
 const ContributePage = lazy(() =>
   import("../features/contributions/ContributePage").then((m) => ({ default: m.ContributePage })),

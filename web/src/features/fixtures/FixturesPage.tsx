@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { recordUsage } from "../../data/usage";
 import { EmptyState } from "../../design/components/EmptyState";
 import { useLanguage } from "../../i18n/context";
 import { useMinuteClock } from "../../lib/useMinuteClock";
+import { weekState, type WeekEvent } from "../../lib/weekState";
 import { useFixtures } from "./data";
 import { DeadlineCalendar } from "./DeadlineCalendar";
 import { FixtureChoice } from "./FixtureChoice";
@@ -21,13 +22,26 @@ import styles from "./Fixtures.module.css";
  * the same view, and they replace it rather than add to it, so Back leaves the page. Beside the
  * title the deadlines still ahead can be taken into a calendar app as a file.
  */
-export function FixturesPage() {
+export function FixturesPage({
+  heldEvents = null,
+}: {
+  heldEvents?: { season: string; events: readonly WeekEvent[] } | null;
+}) {
   useEffect(() => recordUsage({ step: "tool" }), []);
   const { language, messages } = useLanguage();
   const copy = FIXTURES_COPY[language];
   const { data, isPending } = useFixtures();
+  const events = heldEvents?.season === data?.season ? (heldEvents?.events ?? []) : [];
   const [searchParams, setSearchParams] = useSearchParams();
-  const now = useMinuteClock();
+  const [boundary, setBoundary] = useState<number | null>(null);
+  const now = useMinuteClock(Date.now, boundary);
+  const state = weekState({ treeGameweek: null, events, fixtures: data ?? null, now });
+  const nextBoundary = state.changesIn === null ? null : state.clock + state.changesIn;
+  useEffect(() => {
+    if (boundary === nextBoundary) return undefined;
+    const timer = window.setTimeout(() => setBoundary(nextBoundary), 0);
+    return () => window.clearTimeout(timer);
+  }, [boundary, nextBoundary]);
   if (isPending) return <EmptyState title={messages.common.loading} />;
   if (!data) return <EmptyState page title={copy.notPublished} />;
 
@@ -42,7 +56,7 @@ export function FixturesPage() {
       { replace: true },
     );
 
-  const ahead = weeksAhead(data, now);
+  const ahead = weeksAhead(data, now, events);
   const clubs = fixtureClubs(data);
   const club = clubs.find((team) => team.short_name === searchParams.get("team")) ?? clubs[0];
   const view = searchParams.get("view") === "team" ? "team" : "general";
@@ -77,6 +91,7 @@ export function FixturesPage() {
               onChoose={(code) => choose("team", code)}
               copy={copy}
               now={now}
+              events={events}
             />
           ) : (
             <FixtureMatrix payload={data} weeks={generalWeeks(ahead)} copy={copy} now={now} />
