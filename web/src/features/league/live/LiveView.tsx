@@ -285,13 +285,13 @@ function ScoreCardPart({
   return (
     <section
       className={styles.score}
-      aria-label={copy.livePoints}
+      aria-label={board.pointsFinal ? copy.weekPoints : copy.livePoints}
       data-live-head
       data-zone="live-score"
     >
       <dl className={styles.scoreGrid}>
         <div className={styles.total}>
-          <dt>{copy.livePoints}</dt>
+          <dt>{board.pointsFinal ? copy.weekPoints : copy.livePoints}</dt>
           <dd>
             <span className={styles.totalFigure} data-live-total>
               <LiveNumber
@@ -352,7 +352,11 @@ function FreshnessPart({
   const copy = messages.live;
   return (
     <div className={styles.fresh} data-zone="live-refresh">
-      <p className={styles.bonus}>{board.final ? copy.bonusAdded : copy.bonusPending}</p>
+      {/* The member's bonus is in once FPL has finished their matches, as the head's Puan
+        says, though another club's match may still be on and read. */}
+      <p className={styles.bonus}>
+        {board.final || board.pointsFinal ? copy.bonusAdded : copy.bonusPending}
+      </p>
       <div className={styles.freshEnd}>
         <p className={styles.updated}>
           {copy.updated}{" "}

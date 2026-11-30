@@ -231,7 +231,7 @@ def test_football_api_worker_windows_and_top100(tmp_path, monkeypatch, window, w
             )
             assert explanation["expected_net_points"] == pytest.approx(rescored.expected_net_points)
     other = client.get(route, params={**body, "model": "current"})
-    assert other.status_code == 404  # football must not fill current model's address
+    assert other.status_code == 204  # football must not fill current model's address
 
 
 def test_the_site_holds_the_share_limit_verbatim_and_it_passes_the_honesty_guard() -> None:

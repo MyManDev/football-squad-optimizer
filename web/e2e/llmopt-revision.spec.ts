@@ -7,7 +7,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
 import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
@@ -176,8 +176,7 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
         return answer(route, { job_id: JOB, status: "queued" }, 202);
     } else {
       cacheReads.push(kind);
-      if (kind === "with" && !completed)
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+      if (kind === "with" && !completed) return adviceNotStored(route, CORS);
     }
     const variant = variants[kind];
     const departures = replacements.slice(0, variant.arrivals.length);

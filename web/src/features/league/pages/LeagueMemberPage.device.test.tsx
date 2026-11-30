@@ -374,10 +374,10 @@ describe("the device solve on the member page", () => {
       );
       expect(screen.getByText(copy.toolNeedsPlan)).toBeVisible();
       expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-      expect(screen.getByRole("link", { name: copy.decisionTitle })).toHaveAttribute(
-        "href",
-        `/league/352490/members/${ENTRY}`,
-      );
+      const decision = screen.getByRole("link", { name: copy.decisionTitle });
+      expect(decision).toHaveAttribute("href", `/league/352490/members/${ENTRY}`);
+      // A link on its own line, so it is a whole target.
+      expect(decision).toHaveClass("tap-target");
       cleanup();
     }
   });

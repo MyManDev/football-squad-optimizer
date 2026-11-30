@@ -7,7 +7,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
 import { startQueuedJob } from "./queuedAdviceJob";
 
@@ -109,8 +109,7 @@ for (const failure of ["proven", "witnessed", "interrupted"] as const) {
     await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS") return answer(route, null);
-      if (request.method() !== "POST")
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+      if (request.method() !== "POST") return adviceNotStored(route, CORS);
       const body = request.postDataJSON() as { window: number; preferences: DecisionPreferences };
       expect(body.window).toBe(1);
       const preferences = body.preferences;
@@ -266,7 +265,7 @@ test("LLMOPT names the player and gameweek of a local rule conflict before submi
   );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() === "POST") advicePosts += 1;
-    return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+    return adviceNotStored(route, CORS);
   });
 
   await page.goto(PAGE);

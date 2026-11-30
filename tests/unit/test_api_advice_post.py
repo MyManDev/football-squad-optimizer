@@ -25,6 +25,7 @@ from squadopt.platform.advice_queue import (
     run_advice_worker_once,
 )
 from squadopt.platform.advice_read import (
+    AdviceInputsNotPreparedError,
     AdviceReadStore,
     AdviceRequestContext,
     FileLeagueDirectory,
@@ -493,7 +494,7 @@ def test_saved_answer_without_plan_provenance_remains_readable_after_changing_mo
         assert len(queue.jobs()) == 1
 
 
-def test_the_whole_story_get_404_post_202_worker_poll_second_post_200(
+def test_the_whole_story_get_204_post_202_worker_poll_second_post_200(
     tmp_path: Path,
 ) -> None:
     """Plan §13.4, as a test: miss, job, work, completed, hit."""
@@ -501,7 +502,7 @@ def test_the_whole_story_get_404_post_202_worker_poll_second_post_200(
     client, cache, queue = _world(tmp_path)
     get_url = f"{ADVICE_URL}?strategy=saf-puan&window=1"
 
-    assert client.get(get_url).status_code == 404  # nothing computed
+    assert client.get(get_url).status_code == 204  # nothing computed
 
     first = client.post(ADVICE_URL, json=BODY)
     assert first.status_code == 202
@@ -1584,8 +1585,8 @@ def test_a_torn_cache_entry_is_computed_again_not_an_error_for_good(tmp_path: Pa
     path.write_bytes(b"")  # what a power loss before the fsync could leave behind
 
     missed = client.get(ADVICE_URL, params=BODY)
-    assert missed.status_code == 404
-    assert missed.json()["error"]["code"] == "NOT_COMPUTED"
+    assert missed.status_code == 204
+    assert missed.content == b""
     assert [p.name.startswith(f"{path.name}.damaged-") for p in path.parent.iterdir()] == [True]
     again = client.post(ADVICE_URL, json=BODY)
     assert again.status_code == 202
@@ -1594,6 +1595,27 @@ def test_a_torn_cache_entry_is_computed_again_not_an_error_for_good(tmp_path: Pa
         queue, cache, lambda _job: _valid_advice_document(), at_utc="2026-08-27T18:05:00Z"
     )
     assert client.get(ADVICE_URL, params=BODY).content == _valid_advice_document()
+
+
+def test_only_the_get_answers_nothing_computed_with_204(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The POST that meets the same refusal, here with no way to prepare inputs, keeps 404."""
+
+    services: list[AdviceSubmitService] = []
+    client, _cache, queue = _world(tmp_path, submit_services=services)
+
+    def not_prepared(**_selection: object) -> None:
+        raise AdviceInputsNotPreparedError(CONTEXT)
+
+    monkeypatch.setattr(services[0]._reader, "resolve", not_prepared)
+    read = client.get(ADVICE_URL, params=BODY)
+    assert read.status_code == 204
+    assert read.content == b""
+    posted = client.post(ADVICE_URL, json=BODY)
+    assert posted.status_code == 404
+    assert posted.json()["error"]["code"] == "NOT_COMPUTED"
+    assert not queue.jobs()
 
 
 def test_a_torn_job_spec_is_written_again_not_a_conflict_for_good(tmp_path: Path) -> None:

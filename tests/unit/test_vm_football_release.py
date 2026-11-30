@@ -156,6 +156,39 @@ def test_activation_and_automatic_recovery_reread_current_controls(tmp_path, mon
     )
 
 
+@pytest.mark.parametrize("uncached", [204, 404])
+def test_an_uncached_probe_is_asked_for_and_read_once_computed(monkeypatch, uncached):
+    """Nothing stored is 204 from a backend with that answer, 404 from one before it."""
+
+    route = f"/api/v1/leagues/{release.LEAGUE_ID}/entries/{release.PROBE_ENTRY}/advice"
+    read = f"{route}?strategy=saf-puan&window=1"
+    document = json.dumps({"payload": {"entry_id": release.PROBE_ENTRY}}).encode()
+    answers = iter(
+        [
+            (uncached, b""),
+            (202, json.dumps({"job_id": "job-1"}).encode()),
+            (200, json.dumps({"status": "completed"}).encode()),
+            (200, document),
+        ]
+    )
+    asked: list[str] = []
+
+    def http(port, path, body=None, timeout=30):
+        asked.append(path if body is None else f"POST {path}")
+        return next(answers)
+
+    monkeypatch.setattr(release, "_http", http)
+    monkeypatch.setattr(release.time, "sleep", lambda seconds: None)
+    result = release._advice_job(8000, {"strategy": "saf-puan", "window": 1})
+    assert asked == [read, f"POST {route}", "/api/v1/advice-jobs/job-1", read]
+    assert result["status"] == "computed"
+    assert result["sha256"] == release.sha256_bytes(document)
+
+    monkeypatch.setattr(release, "_http", lambda *args, **kwargs: (500, b""))
+    with pytest.raises(release.ReleaseError, match="Unexpected status 500"):
+        release._advice_job(8000, {"strategy": "saf-puan", "window": 1})
+
+
 def test_override_reads_a_news_capture_inside_the_snapshot_root() -> None:
     text = release.render_override(
         PurePosixPath("/r/payload/artifact_root"), (f"/mnt/snapshots/{NEWS}", None)

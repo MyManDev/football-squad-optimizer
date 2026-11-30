@@ -17,6 +17,7 @@ import {
   checkButton,
   installMember,
   instructions,
+  notStored,
 } from "./llmoptRepairMocks";
 
 test("an explicit main retry closes its failed run and submits the unchanged rules", async ({
@@ -34,8 +35,7 @@ test("an explicit main retry closes its failed run and submits the unchanged rul
     return answer(route, {});
   });
   await page.route(ADVICE, (route) => {
-    if (route.request().method() !== "POST")
-      return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+    if (route.request().method() !== "POST") return notStored(route);
     const request = route.request().postDataJSON() as AdviceRequest;
     submissions.push(request);
     events.push(`submit:${request.run?.run_id}`);
@@ -90,8 +90,7 @@ test("a transient candidate failure and a mismatched replay preserve checked cha
   let retrySecond = false;
   let mismatch = true;
   await page.route(ADVICE, (route) => {
-    if (route.request().method() !== "POST")
-      return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+    if (route.request().method() !== "POST") return notStored(route);
     const body = route.request().postDataJSON() as AdviceRequest;
     submissions.push(body);
     const rules = checkedPreferences(body.preferences);

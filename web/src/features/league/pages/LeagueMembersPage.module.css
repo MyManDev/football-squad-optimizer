@@ -120,13 +120,23 @@
   white-space: nowrap;
 }
 
+/* In the step's column the link is a block, so the tap target's padding would take room
+   there; the margin gives that room back and the names keep their places. Under keyboard
+   focus both go, as the tap target's padding does (tokens.css). */
 .podiumManager {
   max-width: 100%;
   overflow: hidden;
+  padding-block: 4px;
+  margin-block: -4px;
   color: inherit;
   font-size: var(--step--1);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.podiumManager:focus-visible {
+  padding-block: 0;
+  margin-block: 0;
 }
 
 .podiumTotal {

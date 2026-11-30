@@ -381,8 +381,9 @@ test("published league and member journey works without submitting a solve", asy
       // The release moves the backend only after this site gate. Its old routes
       // and transient failures must not decide whether the new site is published.
       if (isBackendRead(response.request()) && process.env.LIVE_SMOKE_COMPUTE !== "1") return;
+      // Nothing stored: 204, or 404 NOT_COMPUTED from a backend released before that answer.
       if (
-        response.status() === 404 &&
+        (response.status() === 204 || response.status() === 404) &&
         response.request().method() === "GET" &&
         /^\/api\/v1\/leagues\/\d+\/entries\/\d+\/advice$/.test(new URL(response.url()).pathname)
       )
@@ -534,7 +535,8 @@ test("published league and member journey works without submitting a solve", asy
 
     if (process.env.LIVE_SMOKE_COMPUTE === "1") {
       stage = "cache-only backend checks";
-      // GET is cache-only: NOT_COMPUTED is valid absence, never a reason to POST.
+      // GET is cache-only: nothing stored (204 with no body, or 404 NOT_COMPUTED from a
+      // backend released before that answer) is valid absence, never a reason to POST.
       // A published plan need not cause a page-level cache read. Use the backend
       // actually contacted by this page, never an invented endpoint or a POST.
       await expect.poll(() => capabilitiesUrl).toBeTruthy();
@@ -549,10 +551,12 @@ test("published league and member journey works without submitting a solve", asy
       // Use the browser's fetch so the public backend's CORS policy is exercised too.
       const cached = await page.evaluate(async (url) => {
         const response = await fetch(url);
-        return { status: response.status, body: await response.json() };
+        const text = await response.text();
+        return { status: response.status, text, body: text ? JSON.parse(text) : null };
       }, cacheRead.toString());
-      if (cached.status === 404) {
-        expect(cached.body.error?.code).toBe("NOT_COMPUTED");
+      if (cached.status === 204 || cached.status === 404) {
+        if (cached.status === 204) expect(cached.text).toBe("");
+        else expect(cached.body?.error?.code).toBe("NOT_COMPUTED");
         cacheMissUrls.add(cacheRead.toString());
         console.log(
           `backend reachable, selection not computed: ${safeAddress(cacheRead.toString())}`,
@@ -606,7 +610,8 @@ test("published league and member journey works without submitting a solve", asy
         "a device menu must not read old published plans",
       ).toEqual([]);
     // The model comparison also performs a cache-only GET. Admit only this member's
-    // exact baseline settings and a typed NOT_COMPUTED response from the discovered API.
+    // exact baseline settings and a typed absence (204, or an older backend's 404
+    // NOT_COMPUTED) from the discovered API.
     stage = "typed cache-miss validation";
     for (const response of process.env.LIVE_SMOKE_COMPUTE === "1" ? adviceMisses : []) {
       expect(capabilitiesUrl, "cache reads must use the discovered backend").toBeTruthy();
@@ -618,7 +623,8 @@ test("published league and member journey works without submitting a solve", asy
       expect(url.searchParams.get("strategy")).toBe("saf-puan");
       expect(url.searchParams.get("window")).toBe("1");
       expect([null, "current", "football"]).toContain(url.searchParams.get("model"));
-      expect((await response.json()).error?.code).toBe("NOT_COMPUTED");
+      if (response.status() === 404)
+        expect((await response.json()).error?.code).toBe("NOT_COMPUTED");
       cacheMissUrls.add(response.url());
     }
     await page.close();

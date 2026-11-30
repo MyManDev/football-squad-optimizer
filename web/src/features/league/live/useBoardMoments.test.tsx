@@ -38,6 +38,7 @@ function live(
   } as unknown as MemberLiveScore;
   return {
     shown,
+    firstReading: false,
     refreshing: false,
     reading: false,
     refresh: () => undefined,

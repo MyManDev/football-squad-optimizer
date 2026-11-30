@@ -5,7 +5,7 @@ import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { MESSAGES, type Language } from "../src/i18n/messages";
 import { atRest } from "./atRest";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 
 const apiOrigin = process.env.VITE_ADVICE_API_ORIGIN;
 const NO_SERVICE =
@@ -57,6 +57,10 @@ async function installService(page: Page, view: object): Promise<{ says: object 
       return;
     }
     const url = route.request().url();
+    if (route.request().method() === "GET" && new URL(url).pathname.endsWith("/advice")) {
+      await adviceNotStored(route, headers);
+      return;
+    }
     const [status, body] = url.endsWith("/capabilities")
       ? [
           200,
