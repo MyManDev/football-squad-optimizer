@@ -202,3 +202,40 @@ export function MemberLiveScoreCard({
     </div>
   );
 }
+
+/**
+ * The card's place while the member's first live read is on its way: its parts as quiet
+ * blocks in the card's own layout (the heading row, the four figures, the bonus line, room for
+ * `players` players in the players' own grid, the captain and the time, the substitutions with
+ * none to name), so the card arrives where the page already left room for it instead of
+ * pushing everything under it down. Nothing in it is read to a screen reader, and nothing in
+ * it moves.
+ */
+export function MemberLiveScoreHold({ players = 1 }: { players?: number }) {
+  return (
+    <div className={styles.hold} aria-hidden="true" data-member-live-hold>
+      <span className={styles.holdHeader}>
+        <span className={`${styles.bone} ${styles.holdTitle}`} />
+        <span className={`${styles.bone} ${styles.holdRefresh}`} />
+      </span>
+      <span className={styles.holdFigures}>
+        {Array.from({ length: 4 }, (_, cell) => (
+          <span key={cell} className={`${styles.bone} ${styles.holdFigure}`} />
+        ))}
+      </span>
+      <span className={`${styles.bone} ${styles.holdBonus}`} />
+      {players > 0 ? (
+        <span className={styles.holdPlayers} data-hold-players={players}>
+          {Array.from({ length: players }, (_, cell) => (
+            <span key={cell} className={`${styles.bone} ${styles.holdPlayer}`} />
+          ))}
+        </span>
+      ) : null}
+      <span className={styles.holdDetails}>
+        <span className={`${styles.bone} ${styles.holdDetail}`} />
+        <span className={`${styles.bone} ${styles.holdDetail}`} />
+      </span>
+      <span className={`${styles.bone} ${styles.holdSubstitutions}`} />
+    </div>
+  );
+}

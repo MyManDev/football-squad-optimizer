@@ -29,6 +29,7 @@ import { isDevicePlanEntry } from "../device/types";
 import { advisedFifteen } from "../device/whatIf";
 import { WhatIfPanel } from "../device/WhatIfPanel";
 import { MemberLiveWeekView } from "../live/MemberLiveWeek";
+import { useLiveCardPlace } from "../live/liveCardPlace";
 import { cachedBundle } from "../live/liveSources";
 import { useMemberLiveScore, type MemberLiveDependencies } from "../live/useMemberLiveScore";
 import { forwarder as siteForwarder } from "../forwarder/client";
@@ -319,6 +320,9 @@ function LeagueMemberContent({
   // While the board plays, the page draws the read from before its first moment: the card and
   // the pitch take the newest one together once its last moment has landed.
   const drawnLive = useSettledRead(liveWeek.shown, hold.waiting, String(view.entry.entry_id));
+  // Whether the live week's card is to be expected, by what the page holds before its first
+  // read: the card's place is kept only then (liveCardPlace.ts).
+  const livePlace = useLiveCardPlace(view, fixtures, now ?? initialNow);
   // One squad object for each read the page draws, so what is drawn from it (the squad card's
   // image among them) is not taken for new on the page's next render.
   const playedLineup = drawnLive?.lineup ?? null;
@@ -702,6 +706,7 @@ function LeagueMemberContent({
               squad={view}
               live={{ ...liveWeek, shown: drawnLive }}
               brought={drawnLive === liveWeek.shown ? 0 : hold.brought}
+              place={livePlace}
             />
           ) : null}
 
