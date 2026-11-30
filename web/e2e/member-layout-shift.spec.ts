@@ -29,9 +29,9 @@ import {
  * closes the week and, on a published league, the scoreboard and history the latest week's card
  * is drawn from; a forwarded league's scoreboard, one read per member, is never waited for. The
  * live week's card has its place kept while its first read is on its way, where what the page
- * holds says a card is coming. Before this, on a local preview of the published tree with the
- * live reads from the site (30 Nov 2026), the card and the latest week's card arriving above
- * the decision brought the Cumulative Layout Shift to 0.17 to 0.59; the guard here is the
+ * holds says a card is coming. Before this, measured on the site itself on 30 Nov 2026, the
+ * live card, the calendar and the latest week's card arriving above the decision brought the
+ * Cumulative Layout Shift of the member page and /entry to 0.17 to 0.68; the guard here is the
  * metric's own "good" bound.
  */
 
