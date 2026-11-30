@@ -63,14 +63,18 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
   const columns = scoreboardColumns(copy, locale, through === null ? null : total).filter(
     (column) => column.total !== null || finished.some((week) => column.cell(week) !== null),
   );
+  // The table is named by the columns it shows, never by one it left out.
+  const caption = copy.caption(columns.map((column) => column.figure));
+  // A cell without a figure is empty on screen; a screen reader says so in a word.
+  const noFigure = <span className="visually-hidden">{copy.noFigure}</span>;
   return (
     <Card title={copy.title}>
       {finished.length === 0 ? (
         <p className={styles.notice}>{copy.noGameweek}</p>
       ) : (
-        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.caption}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={caption}>
           <table className={styles.table}>
-            <caption className="visually-hidden">{copy.caption}</caption>
+            <caption className="visually-hidden">{caption}</caption>
             <thead>
               <tr>
                 <th scope="col">{copy.gameweek}</th>
@@ -89,7 +93,7 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
                   </th>
                   {columns.map((column) => (
                     <td key={column.key} className={`${styles.right} num`}>
-                      {column.cell(week) ?? "—"}
+                      {column.cell(week) ?? noFigure}
                     </td>
                   ))}
                 </tr>
@@ -101,7 +105,7 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
                   <th scope="row">{copy.cumulative(through)}</th>
                   {columns.map((column) => (
                     <td key={column.key} className={`${styles.right} num`}>
-                      {column.total ?? "—"}
+                      {column.total ?? noFigure}
                     </td>
                   ))}
                 </tr>
@@ -116,18 +120,25 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
 
 type ScoreboardCopy = Messages["leagueScoreboard"];
 
-/** One figure column of the table: its heading, its text for a week, its cumulative text. */
+/**
+ * One figure column of the table: its heading, the words the table's name gives it, its
+ * text for a week and its cumulative text.
+ */
 interface ScoreboardColumn {
   key: string;
   heading: string;
+  figure: string;
   cell: (week: ScoreboardGameweek) => string | null;
   total: string | null;
 }
 
 /**
- * The table's figure columns, in order; `total` is the cumulative row when the table draws
- * one. A column without a figure in any week shown and without a total is left out by the caller, so a capture the producer did not take (the
- * Top-100 in most weeks) does not draw a column of dashes.
+ * The table's figure columns, in order; `total` is the cumulative row's figure when the table
+ * draws that row. The caller leaves out a column with no figure in any week shown and no
+ * total: a forwarded league's table has no Top-100 column, as no Top-100 capture is taken
+ * for it. A column with a figure in some of the weeks stays, its other cells empty: the listed
+ * league's Top-100 column carries the GW11 mean and nothing for the weeks before that capture
+ * began.
  */
 function scoreboardColumns(
   copy: ScoreboardCopy,
@@ -140,24 +151,28 @@ function scoreboardColumns(
     {
       key: "members",
       heading: copy.members,
+      figure: copy.figures.members,
       cell: (week) => shown(week.members_mean_net, 1),
       total: total === null ? null : shown(total.members_mean_total_points, 1),
     },
     {
       key: "top100",
       heading: copy.top100,
+      figure: copy.figures.top100,
       cell: (week) => shown(week.top100?.mean_score ?? null, 1),
       total: null,
     },
     {
       key: "average",
       heading: copy.average,
+      figure: copy.figures.average,
       cell: (week) => shown(week.average_entry_score, 0),
       total: total === null ? null : shown(total.average_entry_score, 0),
     },
     {
       key: "highest",
       heading: copy.highest,
+      figure: copy.figures.highest,
       cell: (week) => shown(week.highest_score, 0),
       total: null,
     },

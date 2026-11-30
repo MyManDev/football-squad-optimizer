@@ -6,9 +6,6 @@ import { mockSuggestionOverview } from "../src/fixtures/weeklySuggestionOverview
 import type { Scoreboard } from "../src/features/league/types";
 import { MESSAGES } from "../src/i18n/messages";
 
-// What the card draws for a figure its document leaves empty.
-const NO_FIGURE = "\u2014";
-
 for (const language of ["en", "tr"] as const) {
   test(`the weekly scoreboard draws its five columns and fits a 390 px phone in ${language}`, async ({
     page,
@@ -83,7 +80,15 @@ for (const language of ["en", "tr"] as const) {
     );
     await page.goto("/league/352490");
     const copy = MESSAGES[language];
-    const scoreboard = page.getByRole("table", { name: copy.leagueScoreboard.caption });
+    // The table is named by the four figures it shows.
+    const { figures } = copy.leagueScoreboard;
+    const name = copy.leagueScoreboard.caption([
+      figures.members,
+      figures.top100,
+      figures.average,
+      figures.highest,
+    ]);
+    const scoreboard = page.getByRole("table", { name });
     await expect(scoreboard.getByRole("columnheader")).toHaveText([
       copy.leagueScoreboard.gameweek,
       copy.leagueScoreboard.members,
@@ -96,16 +101,21 @@ for (const language of ["en", "tr"] as const) {
       "5",
       copy.leagueScoreboard.cumulative(5),
     ]);
-    await expect(scoreboard.locator("tbody tr").first().locator("td")).toHaveText([
+    // The week without a Top-100 figure has an empty cell, which a screen reader names.
+    const firstWeek = scoreboard.locator("tbody tr").first().locator("td");
+    await expect(firstWeek).toHaveText([
       language === "tr" ? "22,0" : "22.0",
-      NO_FIGURE,
+      copy.leagueScoreboard.noFigure,
       "50",
       "120",
     ]);
+    await expect(firstWeek.nth(1).locator(".visually-hidden")).toHaveText(
+      copy.leagueScoreboard.noFigure,
+    );
     await atRest(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.setViewportSize({ width: 390, height: 844 });
-    const scrollRegion = page.getByRole("region", { name: copy.leagueScoreboard.caption });
+    const scrollRegion = page.getByRole("region", { name });
     // Resizing returns before the responsive layout and focus scrolling settle.
     await scrollRegion.scrollIntoViewIfNeeded();
     await expect(scrollRegion).toBeInViewport();
