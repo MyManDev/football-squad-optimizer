@@ -3,15 +3,16 @@
 Everything here is a read. The api process serves these without importing a solver:
 league connection state comes from the published league tree (the same
 ``members.json`` the static site serves), and an advice lookup is a cache ``get``
-under the complete key — a miss is an honest 404, never a computation. The compute
-path lives with the queue and the worker; this module cannot start one.
+under the complete key. A miss is an honest absence, never a computation: the advice
+GET answers it with 204 and no body. The compute path lives with the queue and the
+worker; this module cannot start one.
 
 The context provider is the seam that keeps the api stateless: which capture, which
 handoff, which commit and configuration answer requests *now* is operational state
 owned by the deployment, injected here, and recorded in every key. Without a context
-the advice read is honestly "not ready" — a backend that has never seen a capture has
-no answers, and pretending otherwise would 404 in a way that reads as "not computed",
-which is a different fact.
+the advice read is honestly "not ready". A backend that has never seen a capture has
+no answers, and treating that as a miss would answer the advice GET with a 204, which
+reads as "not computed" and is a different fact.
 """
 
 from __future__ import annotations

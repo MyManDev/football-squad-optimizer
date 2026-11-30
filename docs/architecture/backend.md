@@ -176,6 +176,8 @@ The API version and a document's contract version are different:
 
 Breaking a document shape requires a new contract. Breaking route semantics requires a new
 route version. Adding an optional endpoint without changing existing documents does neither.
+One change of route semantics stays on `v1` as a recorded exception: the advice GETs' `204`
+when nothing is stored ([the reasons](#implemented-advice-commands-and-jobs)).
 
 ## Read side
 
@@ -223,6 +225,18 @@ selection opens. Any other route that meets the same state, such as a POST that 
 prepare a public team's inputs, still answers `404 NOT_COMPUTED`. The website reads `204`
 and `404 NOT_COMPUTED` alike as not computed, so it works with a backend from before the
 change.
+
+Before that change both GETs answered a miss with `404 NOT_COMPUTED`, so the rule in
+[Version and media type](#version-and-media-type) would put the `204` on a new route
+version. It stays on `v1` as a deliberate exception. The website is the only browser client
+of these GETs: a browser reads them only from an origin in `SQUADOPT_BACKEND_ALLOWED_ORIGINS`,
+which names the website's origins. The website is released before the backend and reads
+both answers alike. The two checks that tell a miss from a failure accept both answers too:
+`scripts/release/vm_football_release.py`, which is copied to the host for every step it runs
+there, and the live smoke (`web/e2e/live-smoke.spec.ts`). A copy of the website from before
+the change, still open in a browser, reads the `204` as an answer it cannot read. The read
+it makes as a selection opens ignores that, as it ignores any failed read; a read after a
+finished job meets the `204` only when that job's answer cannot be found.
 
 ### The job view
 
