@@ -13,6 +13,7 @@
 
 import {
   cancellableDelay,
+  discardBody,
   isAbortError,
   withRequestDeadline,
   type RequestOptions,
@@ -407,9 +408,14 @@ export class HttpAdviceClient implements AdviceClient {
   async readAdvice(request: AdviceRequest, options?: RequestOptions): Promise<AdviceReadResult> {
     return withRequestDeadline(async (signal) => {
       const response = await this.fetcher(this.adviceUrl(request), { cache: "no-cache", signal });
-      // Nothing is stored for this request: 204 with no body, so nothing is read from it. A
-      // service released before that answer said the same with 404 NOT_COMPUTED, below.
-      if (response.status === 204) return { kind: "not-computed" };
+      // Nothing is stored for this request: 204 with no body, so nothing is parsed from it.
+      // The empty body is still read to its end: Chromium records a fetch whose body is
+      // never read as a cancelled request, and the read would show as failed. A service
+      // released before that answer said the same with 404 NOT_COMPUTED, below.
+      if (response.status === 204) {
+        await discardBody(response);
+        return { kind: "not-computed" };
+      }
       if (response.status === 404) {
         const body = (await response.json()) as { error?: { code?: string } };
         if (body?.error?.code === "NOT_COMPUTED") return { kind: "not-computed" };

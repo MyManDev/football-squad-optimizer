@@ -31,6 +31,28 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+/**
+ * A 204 as a browser hands it to the page: an empty body stream, open until it is read.
+ * `new Response` gives a 204 no stream at all, so the status is laid over an empty answer.
+ * `drained` says the stream was read to its close. `bodyUsed` alone is also true for a body
+ * cancelled unread, which Chromium still records as a cancelled request.
+ */
+function browserNoContent() {
+  let drained = false;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        drained = true;
+        controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const response = new Response(body);
+  Object.defineProperty(response, "status", { value: 204 });
+  return { response, json: vi.spyOn(response, "json"), drained: () => drained };
+}
+
 describe("createAdviceClient", () => {
   it("an empty origin (the default) is the static client — today's site", () => {
     expect(createAdviceClient(exampleTree.entryAdvice, "")).toBeInstanceOf(StaticOnlyAdviceClient);
@@ -231,15 +253,23 @@ describe("HttpAdviceClient", () => {
     );
   });
 
-  it("204 means not computed, and its empty body is never read", async () => {
-    const response = new Response(null, { status: 204 });
-    const json = vi.spyOn(response, "json");
-    const client = new HttpAdviceClient("https://api.example", async () => response);
+  it("204 means not computed; its empty body is read to its end and never parsed as JSON", async () => {
+    const answers: ReturnType<typeof browserNoContent>[] = [];
+    const client = new HttpAdviceClient("https://api.example", async () => {
+      const answer = browserNoContent();
+      answers.push(answer);
+      return answer.response;
+    });
     await expect(client.readAdvice(REQUEST)).resolves.toEqual({ kind: "not-computed" });
     await expect(client.readAdvice({ ...REQUEST, publicEntry: true })).resolves.toEqual({
       kind: "not-computed",
     });
-    expect(json).not.toHaveBeenCalled();
+    expect(answers).toHaveLength(2);
+    for (const { response, json, drained } of answers) {
+      expect(drained()).toBe(true);
+      expect(response.bodyUsed).toBe(true);
+      expect(json).not.toHaveBeenCalled();
+    }
   });
 
   it("an older service's 404 NOT_COMPUTED still means not computed; 202 means a job", async () => {
