@@ -196,10 +196,11 @@ Pop-Location
 ```
 
 This manual browser check covers desktop and phone. The optional compute check is a
-GET only: a matching cached answer or `NOT_COMPUTED` is reported without starting a
-solve. It does not prove that the new worker can finish a real request. Do not set
-`SQUADOPT_BROWSER_SMOKE=1` for this recipe. Keep the commands' exit codes and reports as
-recovery evidence. A complete restored-machine end-to-end run is **never exercised**;
-accept it only after these checks pass on that machine and the owner verifies the
-required inputs. Oracle provisioning remains a separate decision about account
+GET only: a matching cached answer, or the answer that nothing is stored (`204` with no
+body, or `404 NOT_COMPUTED` from a backend released before that answer), is reported
+without starting a solve. It does not prove that the new worker can finish a real
+request. Do not set `SQUADOPT_BROWSER_SMOKE=1` for this recipe. Keep the commands' exit
+codes and reports as recovery evidence. A complete restored-machine end-to-end run is
+**never exercised**; accept it only after these checks pass on that machine and the owner
+verifies the required inputs. Oracle provisioning remains a separate decision about account
 availability and architecture parity.

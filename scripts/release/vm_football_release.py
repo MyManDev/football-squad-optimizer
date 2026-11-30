@@ -1003,7 +1003,8 @@ def _advice_job(port: int, selection: dict[str, Any]) -> dict[str, Any]:
     code, raw = _http(port, route + "?" + urllib.parse.urlencode(selection))
     if code == 200:
         return {"selection": selection, "status": "cached", "sha256": sha256_bytes(raw)}
-    require(code == 404, f"Unexpected status {code} for an uncached request {selection}")
+    # Nothing stored: 204 with no body, or 404 NOT_COMPUTED from a backend released before it.
+    require(code in (204, 404), f"Unexpected status {code} for an uncached request {selection}")
     code, raw = _http(port, route, selection)
     require(code in (200, 202), f"Advice request refused ({code}): {raw[:200]!r}")
     if code == 202:

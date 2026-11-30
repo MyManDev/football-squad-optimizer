@@ -346,7 +346,8 @@ Public teams can use the existing API/worker queue with
 to both API and worker before enabling the flag; rollback disables the flag or restores
 the previous release.
 
-`GET /api/v1/public/leagues/{league}/entries/{entry}/advice` only reads an existing result.
+`GET /api/v1/public/leagues/{league}/entries/{entry}/advice` only reads an existing result,
+and answers `204` with no body when there is none, for a team no `POST` has pinned yet too.
 `POST` fetches and pins that one team's FPL bundle, then joins or creates a durable job.
 League 0 denotes a standalone `/entry/{entry}` page; regular league endpoints still require
 a positive league id. Only the plain one-week plan is accepted. Country leagues are never
