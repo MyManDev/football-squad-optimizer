@@ -25,8 +25,8 @@ import {
 import { LeagueMembersPage, LeagueMembersView } from "../pages/LeagueMembersPage";
 import { LeagueDataMissing } from "../dataErrors";
 import type { EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
-import { leagueRace } from "./leagueRace";
-import { LeagueRaceCard, RACE_COLUMN, RACE_ROW } from "./LeagueRaceCard";
+import { leagueRace, RACE_COLUMN, RACE_COLUMN_MAX, raceColumn } from "./leagueRace";
+import { LeagueRaceCard, RACE_ROW } from "./LeagueRaceCard";
 
 afterEach(cleanup);
 beforeEach(() => forgetIdentity());
@@ -224,6 +224,53 @@ describe("a league of fifty over a season", () => {
     const gaps = rows.slice(1).map((value, index) => value - rows[index]!);
     expect(new Set(gaps)).toEqual(new Set([RACE_ROW]));
     expect(Number(svg.getAttribute("width"))).toBe(32 + 37 * RACE_COLUMN + 18);
+  });
+});
+
+describe("a chart as wide as its page", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** A chart region `width` pixels wide, as a browser's layout would report it. */
+  function laidOut(width: number) {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  }
+
+  it("keeps the narrowest column where the weeks do not fit, so a phone scrolls as before", () => {
+    expect(raceColumn(12, 358)).toBe(RACE_COLUMN);
+    expect(raceColumn(12, null)).toBe(RACE_COLUMN);
+    expect(raceColumn(1, 1100)).toBe(RACE_COLUMN);
+  });
+
+  it("stretches the weeks to fill a wide page, up to the widest column", () => {
+    // Twelve weeks across the members page's 1100 px content column at 1440 px.
+    expect(raceColumn(12, 1100)).toBe(95);
+    expect(raceColumn(3, 1100)).toBe(RACE_COLUMN_MAX);
+  });
+
+  it("draws the wide chart with the same row height and unscaled labels", () => {
+    laidOut(1100);
+    const { container } = show();
+    const svg = container.querySelector("svg")!;
+    const column = raceColumn(3, 1100);
+    expect(Number(svg.getAttribute("width"))).toBe(32 + 2 * column + 18);
+    expect(svg.getAttribute("viewBox")).toBe(
+      `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
+    );
+    const weeks = [...container.querySelectorAll("text:not([data-place])")].map((label) =>
+      Number(label.getAttribute("x")),
+    );
+    expect(weeks).toEqual([32, 32 + column, 32 + 2 * column]);
+    expect(container.querySelector("rect")!.getAttribute("width")).toBe(String(column));
   });
 });
 

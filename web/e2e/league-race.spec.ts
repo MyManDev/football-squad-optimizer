@@ -53,3 +53,27 @@ for (const width of [320, 360]) {
     }
   });
 }
+
+// On a desktop the chart's weeks stretch across the content column instead of stopping at
+// its left half, each between 48 and 96 px wide (RACE_COLUMN, RACE_COLUMN_MAX); the labels
+// keep their 12 px.
+const column = (weeks: number, chart: number) =>
+  weeks < 2 ? 48 : Math.min(96, Math.max(48, Math.floor((chart - 50) / (weeks - 1))));
+
+test("the race chart fills the content column at 1440 px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installLeagueMocks(page, { claim: shippedClaim() });
+  await page.goto("/league/352490/members");
+  const race = page.getByRole("region", { name: MESSAGES.tr.leagueMembers.raceTitle });
+  await expect(race).toBeVisible();
+  const svg = race.locator("svg[role=img]");
+  const measured = await svg.evaluate((element) => ({
+    chart: element.parentElement!.clientWidth,
+    weeks: element.querySelectorAll("text:not([data-place])").length,
+    label: getComputedStyle(element.querySelector("text")!).fontSize,
+  }));
+  await expect
+    .poll(() => svg.evaluate((element) => Number(element.getAttribute("width"))))
+    .toBe(32 + (measured.weeks - 1) * column(measured.weeks, measured.chart) + 18);
+  expect(measured.label).toBe("12px");
+});

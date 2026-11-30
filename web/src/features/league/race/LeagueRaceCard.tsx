@@ -1,24 +1,41 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 
 import { useLanguage } from "../../../i18n/context";
 import type { EntryView } from "../types";
-import { placesMoved, type LeagueRace, type RaceLine } from "./leagueRace";
+import {
+  placesMoved,
+  RACE_LEFT as LEFT,
+  RACE_RIGHT as RIGHT,
+  raceColumn,
+  type LeagueRace,
+  type RaceLine,
+} from "./leagueRace";
 import styles from "./LeagueRaceCard.module.css";
 
 /** Every place has its own row this many pixels apart, whatever the league's size. */
 export const RACE_ROW = 20;
-/** Every gameweek has its own column; a long season scrolls inside the chart. */
-export const RACE_COLUMN = 48;
-const LEFT = 32;
 const TOP = 14;
 const BOTTOM = 26;
-const RIGHT = 18;
 
-const x = (index: number) => LEFT + index * RACE_COLUMN;
 const y = (place: number) => TOP + (place - 1) * RACE_ROW;
 
+/** The inner width of the element the ref points at, kept current as it resizes. */
+function useInnerWidth(element: RefObject<HTMLElement | null>): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const node = element.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const measure = () => setWidth(node.clientWidth || null);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
+}
+
 /** The line through a member's places, broken where a week has no place. */
-function path(line: RaceLine): string {
+function path(line: RaceLine, x: (index: number) => number): string {
   let d = "";
   let drawing = false;
   line.ranks.forEach((place, index) => {
@@ -64,6 +81,8 @@ export function LeagueRaceCard({
     race.lines.find((line) => line.entryId === initialEntry) ??
     race.lines[0]!;
   const week = Math.min(weekIndex, race.gameweeks.length - 1);
+  const column = raceColumn(race.gameweeks.length, useInnerWidth(chart));
+  const x = (index: number) => LEFT + index * column;
 
   // The latest weeks are the ones a member comes back for, so the chart opens on them.
   useEffect(() => {
@@ -78,7 +97,7 @@ export function LeagueRaceCard({
     ]),
   );
   const name = (entryId: number) => names.get(entryId) ?? copy.unknownMember;
-  const width = LEFT + (race.gameweeks.length - 1) * RACE_COLUMN + RIGHT;
+  const width = LEFT + (race.gameweeks.length - 1) * column + RIGHT;
   const height = TOP + (race.places - 1) * RACE_ROW + BOTTOM;
   const moves = race.lines
     .map((line) => ({ line, moved: placesMoved(line, week) }))
@@ -150,9 +169,9 @@ export function LeagueRaceCard({
         >
           <rect
             className={styles.guide}
-            x={-RACE_COLUMN / 2}
+            x={-column / 2}
             y={0}
-            width={RACE_COLUMN}
+            width={column}
             height={height - BOTTOM + 6}
             style={{ transform: `translateX(${x(week)}px)` }}
           />
@@ -180,8 +199,8 @@ export function LeagueRaceCard({
               data-highlighted={line === highlighted ? "" : undefined}
               onClick={() => setChosen(line.entryId)}
             >
-              <path className={styles.hit} d={path(line)} />
-              <path className={styles.line} d={path(line)} />
+              <path className={styles.hit} d={path(line, x)} />
+              <path className={styles.line} d={path(line, x)} />
             </g>
           ))}
           {highlighted.ranks.map((place, index) => {

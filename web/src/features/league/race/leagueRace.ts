@@ -9,6 +9,26 @@ export interface RaceLine {
   totals: (number | null)[];
 }
 
+/** Every gameweek has a column at least this wide; a long season scrolls inside the chart. */
+export const RACE_COLUMN = 48;
+/** A wide page stretches the columns to its width, up to this much per gameweek. */
+export const RACE_COLUMN_MAX = 96;
+/** The chart's margins beside the first and the last gameweek: the place labels, the end mark. */
+export const RACE_LEFT = 32;
+export const RACE_RIGHT = 18;
+
+/**
+ * The width of one gameweek's column in a chart `available` pixels wide: wide enough to fill
+ * it, never narrower than {@link RACE_COLUMN} (the chart scrolls instead) nor wider than
+ * {@link RACE_COLUMN_MAX}. The geometry stretches, not the drawing, so the labels keep their
+ * size on every screen.
+ */
+export function raceColumn(gameweeks: number, available: number | null): number {
+  if (available === null || gameweeks < 2) return RACE_COLUMN;
+  const fill = Math.floor((available - RACE_LEFT - RACE_RIGHT) / (gameweeks - 1));
+  return Math.min(RACE_COLUMN_MAX, Math.max(RACE_COLUMN, fill));
+}
+
 export interface LeagueRace {
   /** The settled gameweeks, in order. */
   gameweeks: number[];
