@@ -5,7 +5,10 @@
   font-size: var(--step--1);
 }
 
+/* Positioned, the scroll region holds the empty cells' hidden words (absolutely positioned),
+   so they scroll with the table instead of widening a narrow phone's page. */
 .tableWrap {
+  position: relative;
   overflow-x: auto;
 }
 
