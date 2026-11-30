@@ -391,6 +391,18 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* A link standing on its own, out of running text, is a target at least 24 px tall
+   (WCAG 2.2, 2.5.8). The padding grows the hit area and the negative margin gives the space
+   back, so the text sits where it did and its line keeps its height. It weighs nothing, so
+   a rule of the link's own that sets a larger area, such as a thumb-sized one on a phone,
+   wins wherever the bundle puts it. */
+:where(.tap-target) {
+  display: inline-block;
+  min-inline-size: 24px;
+  padding-block: 4px;
+  margin-block: -4px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

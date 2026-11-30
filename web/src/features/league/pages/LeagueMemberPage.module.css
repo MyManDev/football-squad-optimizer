@@ -806,11 +806,15 @@
   font-size: var(--step--1);
 }
 
+/* Under 1180 px the link is a thumb's height in its own right, so the tap-target's
+   borrowed padding is not needed there. */
 @media (max-width: 1179.98px) {
   .historyLink a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    padding-block: 0;
+    margin-block: 0;
   }
 }
 

@@ -277,6 +277,14 @@ it.each([
   },
 );
 
+describe("the way back to the team", () => {
+  it("is a link with the shared tap target", async () => {
+    open();
+    await ready();
+    expect(screen.getByRole("link", { name: en.back })).toHaveClass("tap-target");
+  });
+});
+
 describe("chat keyboard focus", () => {
   it.each(["clarification", "refusal"])("returns to the chat after a %s", async (outcome) => {
     let release!: () => void;
