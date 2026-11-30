@@ -128,3 +128,17 @@ export function deadlineShort(iso: string, locale = "en-GB", timeZone?: string):
     ? `${parts.day} ${parts.month} ${parts.weekday} ${parts.time}`
     : `${parts.weekday} ${parts.day} ${parts.month} ${parts.time}`;
 }
+
+/**
+ * The long deadline inside a sentence a phone may wrap. The day keeps its month and the time
+ * the word before it (no-break spaces), so the deadline breaks only between the date and the
+ * weekday, never after the dot: '10 Ekim Cumartesi · 13:00' only after 'Ekim', 'Saturday
+ * 10 October · 13:00' only after 'Saturday'.
+ */
+export function deadlineLongInText(iso: string, locale = "en-GB", timeZone?: string): string {
+  const parts = deadlineParts(iso, locale, "long", timeZone);
+  if (parts === null) return iso;
+  const day = `${parts.day}\u00a0${parts.month}`;
+  const time = `\u00a0·\u00a0${parts.time}`;
+  return isTurkish(locale) ? `${day} ${parts.weekday}${time}` : `${parts.weekday} ${day}${time}`;
+}

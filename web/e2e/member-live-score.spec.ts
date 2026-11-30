@@ -97,7 +97,7 @@ for (const language of ["tr", "en"] as const) {
     await page.goto(`/league/352490/members/${ENTRY}`);
 
     const notice = page.getByTestId("deadline-passed");
-    await expect(notice).toContainText(COMPUTE_COPY[language].deadlinePassedTitle);
+    await expect(notice).toContainText(COMPUTE_COPY[language].deadlinePassedTitle(gameweek));
     const card = page.locator("[data-member-live-score]");
     await expect(card).toContainText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending");
     await expect(card.getByRole("heading", { level: 2 })).toContainText(String(gameweek));

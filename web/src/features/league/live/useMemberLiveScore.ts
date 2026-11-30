@@ -49,6 +49,11 @@ export interface LiveMomentBatch {
 export interface MemberLive {
   /** The week to show, or null while it is read and whenever there is none. */
   shown: MemberLiveScore | null;
+  /**
+   * Whether the first read is on its way and has not yet answered, shown or not: the page
+   * keeps the card's place while it is, so the card does not push the page down on arrival.
+   */
+  firstReading: boolean;
   /** Whether a refresh is being read; the shown week stays until it answers. */
   refreshing: boolean;
   /** Whether any read is on its way: a refresh, or a followed read (a tick's, a return's). */
@@ -204,6 +209,8 @@ function picksOf(shown: MemberLiveScore, member: MemberWeek) {
 interface State {
   identity: string;
   shown: MemberLiveScore | null;
+  /** The page's first read has answered, with a week or without one. */
+  answered: boolean;
   refreshing: boolean;
   /** A followed read is on its way: a tick's, or the one made on coming back to the page. */
   following: boolean;
@@ -260,6 +267,7 @@ export function useMemberLiveScore(
   const [state, setState] = useState<State>({
     identity,
     shown: null,
+    answered: false,
     refreshing: false,
     following: false,
     moments: null,
@@ -270,6 +278,7 @@ export function useMemberLiveScore(
     setState({
       identity,
       shown: null,
+      answered: false,
       refreshing: false,
       following: false,
       moments: null,
@@ -386,6 +395,7 @@ export function useMemberLiveScore(
         return {
           identity,
           shown,
+          answered: true,
           refreshing: kept && current.refreshing,
           following: kept && current.following,
           moments: moments ?? (kept ? current.moments : null),
@@ -405,7 +415,13 @@ export function useMemberLiveScore(
       first(read)
         .catch(() => false)
         .then((shown) => {
-          if (!read.signal.aborted) firstFailures.current = shown ? 0 : firstFailures.current + 1;
+          if (read.signal.aborted) return;
+          firstFailures.current = shown ? 0 : firstFailures.current + 1;
+          setState((current) =>
+            current.identity !== identity || current.answered
+              ? current
+              : { ...current, answered: true },
+          );
         })
         .finally(() => {
           if (firstReading.current === read) {
@@ -443,6 +459,7 @@ export function useMemberLiveScore(
         return {
           identity,
           shown,
+          answered: true,
           refreshing,
           following: current.identity === identity && current.following,
           moments: moments ?? (current.identity === identity ? current.moments : null),
@@ -558,6 +575,7 @@ export function useMemberLiveScore(
   const current = ready && state.identity === identity;
   return {
     shown: current ? state.shown : null,
+    firstReading: current && !state.answered,
     refreshing: state.identity === identity && state.refreshing,
     reading: state.identity === identity && (state.refreshing || state.following),
     refresh,

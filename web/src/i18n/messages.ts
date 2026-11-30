@@ -116,6 +116,7 @@ const en = {
   live: {
     title: "LIVE",
     livePoints: "Live Points",
+    weekPoints: "Points",
     matches: "Matches",
     transferHit: "Transfer Hit",
     bonusAdded: "Bonus Added",
@@ -444,6 +445,8 @@ const en = {
     backToMembers: "← League members",
     memberSquad: "Your Current Squad",
     toolEmpty: "Nothing here for this week.",
+    toolNextWeek: (gameweek: number, deadline: string) =>
+      `Gameweek ${gameweek} deadline: ${deadline}.`,
     toolNeedsPlan: "This starts from this week's plan. Compute it first.",
     decisionCompute: "Compute this week's plan",
     bench: "Bench",
@@ -482,7 +485,7 @@ const en = {
     // what the published suggestion scored, the rank movement, the league's mean and the
     // game's average, each only where a published file states it.
     lastWeekTitle: "Last Week's Result",
-    latestWeekTitle: "Latest Finished Week",
+    weekResultTitle: (gameweek: number) => `Gameweek ${gameweek} result`,
     lastWeekNet: "net points",
     lastWeekAgainstMean: (difference: string) => `${difference} against the league mean`,
     lastWeekMovement: "Standing",
@@ -523,6 +526,7 @@ const en = {
     cardShare: "Share",
     cardShareFailed: "The card could not be shared.",
     cardWeekTitle: (gameweek: number) => `Gameweek ${gameweek} plan`,
+    cardPlayedTitle: (gameweek: number) => `Gameweek ${gameweek} squad`,
     cardTransfers: "Transfers",
     cardNoTransfers: "No Transfers",
     cardExpectedPoints: "Expected Points",
@@ -807,6 +811,7 @@ const tr: MessageSchema<typeof en> = {
   live: {
     title: "LIVE",
     livePoints: "Canlı puan",
+    weekPoints: "Puan",
     matches: "Maçlar",
     transferHit: "Transfer cezası",
     bonusAdded: "Bonus eklendi",
@@ -1118,6 +1123,7 @@ const tr: MessageSchema<typeof en> = {
     backToMembers: "← Lig üyeleri",
     memberSquad: "Şu anki kadron",
     toolEmpty: "Bu hafta için burada bir şey yok.",
+    toolNextWeek: (gameweek, deadline) => `${gameweek}. hafta için son karar: ${deadline}.`,
     toolNeedsPlan: "Bu araç haftanın planından başlar. Önce planı hesapla.",
     decisionCompute: "Haftanın planını çıkar",
     bench: "Yedekler",
@@ -1148,7 +1154,7 @@ const tr: MessageSchema<typeof en> = {
     storyMoves: (count) => `${count} değişiklik`,
     storyDetail: "Ayrıntı",
     lastWeekTitle: "Geçen haftanın sonucu",
-    latestWeekTitle: "Son biten hafta",
+    weekResultTitle: (gameweek) => `${gameweek}. haftanın sonucu`,
     lastWeekNet: "net puan",
     lastWeekAgainstMean: (difference) => `Lig ortalamasına göre ${difference}`,
     lastWeekMovement: "Sıralama",
@@ -1186,6 +1192,7 @@ const tr: MessageSchema<typeof en> = {
     cardShare: "Paylaş",
     cardShareFailed: "Kart paylaşılamadı.",
     cardWeekTitle: (gameweek) => `${gameweek}. hafta planı`,
+    cardPlayedTitle: (gameweek) => `${gameweek}. hafta kadrosu`,
     cardTransfers: "Transferler",
     cardNoTransfers: "Transfer yok",
     cardExpectedPoints: "Beklenen puan",
