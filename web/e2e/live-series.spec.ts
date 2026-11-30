@@ -150,6 +150,11 @@ for (const language of ["en", "tr"] as const) {
     await expect(scoreboard.getByRole("rowheader").last()).toHaveText(
       MESSAGES[language].leagueScoreboard.cumulative(5),
     );
+    // Measured in the page's own fonts, never in a fallback that happens to be narrower.
+    await page.evaluate(async () => {
+      await Promise.allSettled([...document.fonts].map((face) => face.load()));
+      await document.fonts.ready;
+    });
     await atRest(page);
     // The table is wider than the phone, so it scrolls in its region, and the words a screen
     // reader hears for the cumulative row's empty cells lie past the region's right edge.
