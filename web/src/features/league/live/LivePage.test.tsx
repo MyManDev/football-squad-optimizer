@@ -359,6 +359,11 @@ describe("the LIVE page's reads", () => {
     expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
     expect(loadTable).toHaveBeenCalledTimes(1);
     expect(forwarder.h2hMatches).not.toHaveBeenCalled();
+    // The member's matches are on, so the points are live.
+    expect(document.querySelector("[data-live-head]")).toHaveAttribute(
+      "aria-label",
+      copy.live.livePoints,
+    );
     // Labels and values only.
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(AS_A_CHANCE);
@@ -536,7 +541,42 @@ describe("the LIVE page's reads", () => {
     });
     expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("img", { name: copy.live.matchInProgress })).toBeNull();
+    // The member's matches are over, so the week's points are no longer called live.
+    const head = document.querySelector<HTMLElement>("[data-live-head]")!;
+    expect(head).toHaveAttribute("aria-label", copy.live.weekPoints);
+    expect(within(head).getByText(copy.live.weekPoints, { exact: true })).toBeInTheDocument();
+    expect(within(head).queryByText(copy.live.livePoints)).toBeNull();
   });
+
+  it.each(["tr", "en"] as const)(
+    "says the bonus is added beside the week's points while another club's match is on, in %s",
+    async (language) => {
+      // FPL has finished the member's three matches; clubs 7 and 8, none of the member's, play.
+      vi.setSystemTime(Date.parse("2026-11-21T20:00:00Z"));
+      const fixtures = [
+        ...testFixtures().map((fixture) => ({ ...fixture, finished: true })),
+        { id: 104, home: 7, away: 8, kickoff: "2026-11-21T19:30:00Z", finished: false },
+      ];
+      const input = testWeek({ sourceTime: "2026-11-21T20:00:00Z", fixtures });
+      const forwarder = fakeForwarder([
+        answered({
+          contract_version: "week_activity_v1",
+          week: input.live,
+          activity: testActivity(input, { inPlay: [104] }),
+        }),
+      ]);
+      renderLive({ forwarder, calendar: input.fixtures, language });
+      await vi.waitFor(() => expect(document.querySelectorAll("[data-live-row]")).toHaveLength(15));
+      const words = MESSAGES[language].live;
+      const head = document.querySelector<HTMLElement>("[data-live-head]")!;
+      expect(within(head).getByText(words.weekPoints, { exact: true })).toBeInTheDocument();
+      const fresh = document.querySelector<HTMLElement>('[data-zone="live-refresh"]')!;
+      expect(within(fresh).getByText(words.bonusAdded, { exact: true })).toBeInTheDocument();
+      expect(screen.queryByText(words.bonusPending)).toBeNull();
+      // The week itself is not over, so it can still be read again.
+      expect(within(fresh).getByRole("button", { name: words.refresh })).toBeInTheDocument();
+    },
+  );
 
   it("holds what changed through a quiet followed read, until the visitor looks again", async () => {
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));

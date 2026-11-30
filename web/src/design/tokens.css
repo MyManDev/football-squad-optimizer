@@ -391,6 +391,21 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* A link standing on its own, out of running text, is a target at least 24 px tall
+   (WCAG 2.2, 2.5.8). Padding on an inline link grows its hit area above and below the text
+   and takes no room in the line, so the text stays where it is and wraps as it did. While
+   the keyboard is on the link the padding goes, which moves nothing either, and the focus ring
+   is drawn close around the text as on any link, clear of the line above. It weighs nothing,
+   so a rule of the link's own that sets a larger area, such as a thumb-sized one on a phone,
+   wins wherever the bundle puts it. */
+:where(.tap-target) {
+  padding-block: 4px;
+}
+
+:where(.tap-target):focus-visible {
+  padding-block: 0;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

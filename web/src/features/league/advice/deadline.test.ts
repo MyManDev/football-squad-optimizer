@@ -42,8 +42,9 @@ describe("the deadline of the advised gameweek", () => {
 
   it("is told to the member without any wording of chance", () => {
     for (const copy of Object.values(COMPUTE_COPY)) {
-      expect(copy.deadlinePassedTitle).not.toMatch(AS_A_CHANCE);
-      expect(copy.deadlinePassedTitle).not.toContain(String.fromCharCode(0x2014));
+      expect(copy.deadlinePassedTitle(12)).toContain("12");
+      expect(copy.deadlinePassedTitle(12)).not.toMatch(AS_A_CHANCE);
+      expect(copy.deadlinePassedTitle(12)).not.toContain(String.fromCharCode(0x2014));
     }
   });
 });

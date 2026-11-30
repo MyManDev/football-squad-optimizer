@@ -86,21 +86,26 @@ function renderView(
 
 describe("a member page whose gameweek has closed", () => {
   it("says the deadline passed and names the gameweek", () => {
+    const gameweek = SQUAD.payload.gameweek;
+    const said = {
+      tr: `${gameweek}. haftanın son kararı geçti`,
+      en: `Gameweek ${gameweek} deadline has passed`,
+    };
     for (const language of ["tr", "en"] as const) {
-      const copy = COMPUTE_COPY[language];
+      expect(COMPUTE_COPY[language].deadlinePassedTitle(gameweek)).toBe(said[language]);
       renderView(DEADLINE, language);
-      expect(screen.getByText(copy.deadlinePassedTitle)).toBeInTheDocument();
-      expect(screen.getByTestId("deadline-passed")).toHaveTextContent(copy.deadlinePassedTitle);
+      expect(screen.getByText(said[language])).toBeInTheDocument();
+      expect(screen.getByTestId("deadline-passed")).toHaveTextContent(said[language]);
       cleanup();
     }
   });
 
   it("says it as one statement, not as a region and a heading with nothing under them", () => {
-    const copy = COMPUTE_COPY.tr;
+    const title = COMPUTE_COPY.tr.deadlinePassedTitle(SQUAD.payload.gameweek);
     renderView(DEADLINE, "tr");
     expect(screen.getByTestId("deadline-passed")).toHaveAttribute("role", "status");
-    expect(screen.queryByRole("region", { name: copy.deadlinePassedTitle })).toBeNull();
-    expect(screen.queryByRole("heading", { name: copy.deadlinePassedTitle })).toBeNull();
+    expect(screen.queryByRole("region", { name: title })).toBeNull();
+    expect(screen.queryByRole("heading", { name: title })).toBeNull();
   });
 
   it.each(["tr", "en"] as const)(

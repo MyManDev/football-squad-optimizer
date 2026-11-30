@@ -32,8 +32,8 @@ export interface ComputeCopy {
   workersBusy: (busy: number, total: number) => string;
   /** The service is down and nothing is published here, but the member's device solves it. */
   serviceUnreachableDevice: string;
-  /** The gameweek this page advises on has closed. */
-  deadlinePassedTitle: string;
+  /** The gameweek this page advises on has closed, named by its number. */
+  deadlinePassedTitle: (gameweek: number) => string;
   rateLimitedFor: (seconds: number) => string;
   failures: Record<string, string> & { unknown: string };
 }
@@ -54,7 +54,7 @@ const en: ComputeCopy = {
     count === 1 ? "1 computation ahead of yours" : `${count} computations ahead of yours`,
   workersBusy: (busy, total) => `Workers busy: ${busy}/${total}`,
   serviceUnreachableDevice: "This selection can be computed on this device.",
-  deadlinePassedTitle: "This gameweek's deadline has passed",
+  deadlinePassedTitle: (gameweek) => `Gameweek ${gameweek} deadline has passed`,
   rateLimitedFor: (seconds) =>
     `Too many requests arrived in a short time. Try again in about ${seconds} seconds.`,
   failures: {
@@ -110,7 +110,7 @@ const tr: ComputeCopy = {
   queueAhead: (count) => `önünde ${count} hesap var`,
   workersBusy: (busy, total) => `Çalışan işçi: ${busy}/${total}`,
   serviceUnreachableDevice: "Bu seçim bu cihazda hesaplanabilir.",
-  deadlinePassedTitle: "Bu oyun haftasının son tarihi geçti",
+  deadlinePassedTitle: (gameweek) => `${gameweek}. haftanın son kararı geçti`,
   rateLimitedFor: (seconds) =>
     `Kısa sürede çok fazla istek geldi. Yaklaşık ${seconds} saniye sonra yeniden dene.`,
   failures: {

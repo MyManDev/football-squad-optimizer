@@ -1,0 +1,50 @@
+{
+  "bebas-neue-turkish-400-normal.woff2": {
+    "package": "@fontsource/bebas-neue",
+    "version": "5.2.7",
+    "source": "files/bebas-neue-latin-ext-400-normal.woff2",
+    "sha256": "16c95ce45a2922f52551d38d565d14c92cf257b8f219c89613407d81fdd21a39"
+  },
+  "space-grotesk-turkish-400-normal.woff2": {
+    "package": "@fontsource/space-grotesk",
+    "version": "5.2.10",
+    "source": "files/space-grotesk-latin-ext-400-normal.woff2",
+    "sha256": "a6658ce608a36f9ece7a65842725deebeb5f01df2debeb696b79c8536bf2ddc8"
+  },
+  "space-grotesk-turkish-500-normal.woff2": {
+    "package": "@fontsource/space-grotesk",
+    "version": "5.2.10",
+    "source": "files/space-grotesk-latin-ext-500-normal.woff2",
+    "sha256": "ed7e064eda944f88ce2f40101ec20e214004decdf5c0b9ad9219ae21be2dbf13"
+  },
+  "space-grotesk-turkish-600-normal.woff2": {
+    "package": "@fontsource/space-grotesk",
+    "version": "5.2.10",
+    "source": "files/space-grotesk-latin-ext-600-normal.woff2",
+    "sha256": "0bdc872e2806e0eb2ecca08221ea0b49d36efd9b9239a5744b81afbc0376e9cf"
+  },
+  "space-grotesk-turkish-700-normal.woff2": {
+    "package": "@fontsource/space-grotesk",
+    "version": "5.2.10",
+    "source": "files/space-grotesk-latin-ext-700-normal.woff2",
+    "sha256": "7ce350b706d79c955ebf91314295f39fa82999f980b7e9beee743c2f3580a15e"
+  },
+  "ibm-plex-mono-turkish-500-normal.woff2": {
+    "package": "@fontsource/ibm-plex-mono",
+    "version": "5.3.0",
+    "source": "files/ibm-plex-mono-latin-ext-500-normal.woff2",
+    "sha256": "6bb06407c97584b0867a959e05e8874693bfeb8c317de190811c51598f2d99ea"
+  },
+  "ibm-plex-mono-turkish-600-normal.woff2": {
+    "package": "@fontsource/ibm-plex-mono",
+    "version": "5.3.0",
+    "source": "files/ibm-plex-mono-latin-ext-600-normal.woff2",
+    "sha256": "32057cf50dd14bdb21a2c93766c4a2c43e4abe688ea3922df3203cac7751a98b"
+  },
+  "allura-signature-400-normal.woff2": {
+    "package": "@fontsource/allura",
+    "version": "5.3.0",
+    "source": "files/allura-latin-400-normal.woff2",
+    "sha256": "203583457d9c8cc90309f580dbf27a5fa9ed2893f06b8404ebb4c05e909c18e5"
+  }
+}

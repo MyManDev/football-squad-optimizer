@@ -1,79 +1,104 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { installLeagueMocks } from "./leagueMocks";
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
 import { mockSuggestionOverview } from "../src/fixtures/weeklySuggestionOverview";
 import type { Scoreboard } from "../src/features/league/types";
-import { MESSAGES } from "../src/i18n/messages";
+import { MESSAGES, type Language } from "../src/i18n/messages";
 
-// What the card draws for a figure its document leaves empty.
-const NO_FIGURE = "\u2014";
+/**
+ * Two finished weeks, GW4 and GW5. The Top-100 capture exists for GW5 only and the cumulative
+ * row has no figure, so the table draws its five columns with empty cells in them.
+ */
+function weeklyScoreboard() {
+  const history = mockSuggestionOverview();
+  history.payload.weeks = history.payload.weeks.slice(0, 2);
+  const view: Scoreboard = {
+    season: history.payload.season,
+    league_id: 352490,
+    source_snapshot_id: history.payload.as_of_snapshot_id,
+    captured_at_utc: history.generated_at_utc,
+    cohort_snapshot_id: null,
+    cohort_picks_snapshot_id: null,
+    gameweeks: history.payload.weeks.map((week) => ({
+      gameweek: week.gameweek,
+      deadline_utc: week.deadline_utc!,
+      finished: true,
+      data_checked: true,
+      average_entry_score: 50,
+      highest_score: 120,
+      ours: {
+        net: 26,
+        xi: 26,
+        hits: 0,
+        projected: 50,
+        scoring_basis:
+          week.gameweek === 4 ? "named_eleven_no_autosubs" : "official_autosub_captain_v2",
+        vice_captain_named: week.gameweek !== 4,
+      },
+      // The Top-100 capture exists for the later week only; its column stays for it.
+      top100:
+        week.gameweek === 4
+          ? null
+          : {
+              gameweek: week.gameweek,
+              basis: "net",
+              mean_score: 60,
+              cohort_size: 100,
+              final: true,
+            },
+      members: [
+        {
+          entry_id: 101,
+          points: week.actual!.gross_points,
+          net: week.actual!.net_points,
+          hit_cost: week.actual!.transfer_hit_points,
+          total_points: week.actual!.net_points,
+        },
+      ],
+      members_mean_net: week.actual!.net_points,
+      members_counted: 1,
+    })),
+    cumulative: {
+      through_gameweek: 5,
+      gameweeks: [4, 5],
+      members_mean_total_points: null,
+      members_counted: 1,
+      average_entry_score: null,
+    },
+  };
+  return {
+    contract_version: "provisional_league_ui_v1",
+    generated_at_utc: history.generated_at_utc,
+    source_kind: "live",
+    payload: view,
+  };
+}
+
+/** The league page in `language`, its table drawn from `weeklyScoreboard()`. */
+async function openScoreboard(page: Page, language: Language) {
+  await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
+  await installLeagueMocks(page);
+  await page.route("**/data/league/scoreboard.json", (route) =>
+    route.fulfill({ json: weeklyScoreboard() }),
+  );
+  await page.goto("/league/352490");
+}
+
+/** The table is named by the four figures it shows. */
+function tableName(language: Language) {
+  const { caption, figures } = MESSAGES[language].leagueScoreboard;
+  return caption([figures.members, figures.top100, figures.average, figures.highest]);
+}
 
 for (const language of ["en", "tr"] as const) {
   test(`the weekly scoreboard draws its five columns and fits a 390 px phone in ${language}`, async ({
     page,
   }) => {
-    const history = mockSuggestionOverview();
-    history.payload.weeks = history.payload.weeks.slice(0, 2);
-    const view: Scoreboard = {
-      season: history.payload.season,
-      league_id: 352490,
-      source_snapshot_id: history.payload.as_of_snapshot_id,
-      captured_at_utc: history.generated_at_utc,
-      cohort_snapshot_id: null,
-      cohort_picks_snapshot_id: null,
-      gameweeks: history.payload.weeks.map((week) => ({
-        gameweek: week.gameweek,
-        deadline_utc: week.deadline_utc!,
-        finished: true,
-        data_checked: true,
-        average_entry_score: null,
-        highest_score: null,
-        ours: {
-          net: 26,
-          xi: 26,
-          hits: 0,
-          projected: 50,
-          scoring_basis:
-            week.gameweek === 4 ? "named_eleven_no_autosubs" : "official_autosub_captain_v2",
-          vice_captain_named: week.gameweek !== 4,
-        },
-        top100: null,
-        members: [
-          {
-            entry_id: 101,
-            points: week.actual!.gross_points,
-            net: week.actual!.net_points,
-            hit_cost: week.actual!.transfer_hit_points,
-            total_points: week.actual!.net_points,
-          },
-        ],
-        members_mean_net: week.actual!.net_points,
-        members_counted: 1,
-      })),
-      cumulative: {
-        through_gameweek: 5,
-        gameweeks: [4, 5],
-        members_mean_total_points: null,
-        members_counted: 1,
-        average_entry_score: null,
-      },
-    };
-    await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
-    await installLeagueMocks(page);
-    await page.route("**/data/league/scoreboard.json", (route) =>
-      route.fulfill({
-        json: {
-          contract_version: "provisional_league_ui_v1",
-          generated_at_utc: history.generated_at_utc,
-          source_kind: "live",
-          payload: view,
-        },
-      }),
-    );
-    await page.goto("/league/352490");
+    await openScoreboard(page, language);
     const copy = MESSAGES[language];
-    const scoreboard = page.getByRole("table", { name: copy.leagueScoreboard.caption });
+    const name = tableName(language);
+    const scoreboard = page.getByRole("table", { name });
     await expect(scoreboard.getByRole("columnheader")).toHaveText([
       copy.leagueScoreboard.gameweek,
       copy.leagueScoreboard.members,
@@ -86,16 +111,21 @@ for (const language of ["en", "tr"] as const) {
       "5",
       copy.leagueScoreboard.cumulative(5),
     ]);
-    await expect(scoreboard.locator("tbody tr").first().locator("td")).toHaveText([
+    // The week without a Top-100 figure has an empty cell, which a screen reader names.
+    const firstWeek = scoreboard.locator("tbody tr").first().locator("td");
+    await expect(firstWeek).toHaveText([
       language === "tr" ? "22,0" : "22.0",
-      NO_FIGURE,
-      NO_FIGURE,
-      NO_FIGURE,
+      copy.leagueScoreboard.noFigure,
+      "50",
+      "120",
     ]);
+    await expect(firstWeek.nth(1).locator(".visually-hidden")).toHaveText(
+      copy.leagueScoreboard.noFigure,
+    );
     await atRest(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.setViewportSize({ width: 390, height: 844 });
-    const scrollRegion = page.getByRole("region", { name: copy.leagueScoreboard.caption });
+    const scrollRegion = page.getByRole("region", { name });
     // Resizing returns before the responsive layout and focus scrolling settle.
     await scrollRegion.scrollIntoViewIfNeeded();
     await expect(scrollRegion).toBeInViewport();
@@ -108,5 +138,48 @@ for (const language of ["en", "tr"] as const) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+  });
+
+  test(`the weekly scoreboard scrolls inside its region and never widens a 320 px page in ${language}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await openScoreboard(page, language);
+    const region = page.getByRole("region", { name: tableName(language) });
+    const scoreboard = region.getByRole("table");
+    await expect(scoreboard.getByRole("rowheader").last()).toHaveText(
+      MESSAGES[language].leagueScoreboard.cumulative(5),
+    );
+    // Measured in the page's own fonts, never in a fallback that happens to be narrower.
+    await page.evaluate(async () => {
+      await Promise.allSettled([...document.fonts].map((face) => face.load()));
+      await document.fonts.ready;
+    });
+    await atRest(page);
+    // The table is wider than the phone, so it scrolls in its region, and the words a screen
+    // reader hears for the cumulative row's empty cells lie past the region's right edge.
+    const table = await region.evaluate((node) => {
+      const edge = node.getBoundingClientRect().right;
+      const words = [...node.querySelectorAll("tfoot .visually-hidden")];
+      return {
+        overflow: node.scrollWidth - node.clientWidth,
+        pastEdge: words.filter((word) => word.getBoundingClientRect().left >= edge).length,
+      };
+    });
+    expect(table.overflow).toBeGreaterThan(0);
+    expect(table.pastEdge).toBeGreaterThan(0);
+    // Those words scroll with the table; the page itself never scrolls sideways.
+    const pageOverflow = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+    expect(await pageOverflow()).toBe(0);
+    // Scrolled to its end, the region shows the last column and the page stays where it was.
+    await region.evaluate((node) => {
+      node.scrollLeft = node.scrollWidth;
+    });
+    await expect(scoreboard.getByRole("columnheader").last()).toBeInViewport();
+    expect(await pageOverflow()).toBe(0);
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
   });
 }
