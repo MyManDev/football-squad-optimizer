@@ -34,12 +34,8 @@ import { sharedTable } from "./liveSources";
 import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
 
 export interface MemberLiveDependencies {
-  /**
-   * The forwarder's bundle and live reads, and the game's events the member page reads a
-   * finished week's average from; the site's own client unless a test injects one.
-   */
-  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity"> &
-    Partial<Pick<ForwarderClient, "events">>;
+  /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
+  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity">;
   /** Reads the capture's table; the tree's own read unless a test injects one. */
   loadTable?: (signal: AbortSignal) => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
 }
@@ -53,12 +49,15 @@ export interface LiveMomentBatch {
 export interface MemberLive {
   /** The week to show, or null while it is read and whenever there is none. */
   shown: MemberLiveScore | null;
+  /**
+   * Whether the first read is on its way and has not yet answered, shown or not: the page
+   * keeps the card's place while it is, so the card does not push the page down on arrival.
+   */
+  firstReading: boolean;
   /** Whether a refresh is being read; the shown week stays until it answers. */
   refreshing: boolean;
   /** Whether any read is on its way: a refresh, or a followed read (a tick's, a return's). */
   reading: boolean;
-  /** The first read is on its way and nothing is shown yet; absent where no read is made. */
-  pending?: boolean;
   refresh: () => void;
   /** The newest read's goals, assists and cards, or null when no read has brought any. */
   moments: LiveMomentBatch | null;
@@ -210,14 +209,14 @@ function picksOf(shown: MemberLiveScore, member: MemberWeek) {
 interface State {
   identity: string;
   shown: MemberLiveScore | null;
+  /** The page's first read has answered, with a week or without one. */
+  answered: boolean;
   refreshing: boolean;
   /** A followed read is on its way: a tick's, or the one made on coming back to the page. */
   following: boolean;
   moments: LiveMomentBatch | null;
   matches: LiveWindowFilter | null;
   start: number;
-  /** The first read has ended, with a week shown or without. */
-  firstTried: boolean;
 }
 
 /** A tick reads only when the last read is at least this old. */
@@ -268,23 +267,23 @@ export function useMemberLiveScore(
   const [state, setState] = useState<State>({
     identity,
     shown: null,
+    answered: false,
     refreshing: false,
     following: false,
     moments: null,
     matches: null,
     start: 0,
-    firstTried: false,
   });
   if (state.identity !== identity) {
     setState({
       identity,
       shown: null,
+      answered: false,
       refreshing: false,
       following: false,
       moments: null,
       matches: null,
       start: state.start,
-      firstTried: false,
     });
   }
   // Whether the next week shown is a first read's after the marks were set afresh.
@@ -396,12 +395,12 @@ export function useMemberLiveScore(
         return {
           identity,
           shown,
+          answered: true,
           refreshing: kept && current.refreshing,
           following: kept && current.following,
           moments: moments ?? (kept ? current.moments : null),
           matches,
           start: current.start + (begins ? 1 : 0),
-          firstTried: true,
         };
       });
       return true;
@@ -419,9 +418,9 @@ export function useMemberLiveScore(
           if (read.signal.aborted) return;
           firstFailures.current = shown ? 0 : firstFailures.current + 1;
           setState((current) =>
-            current.identity !== identity || current.firstTried
+            current.identity !== identity || current.answered
               ? current
-              : { ...current, firstTried: true },
+              : { ...current, answered: true },
           );
         })
         .finally(() => {
@@ -460,12 +459,12 @@ export function useMemberLiveScore(
         return {
           identity,
           shown,
+          answered: true,
           refreshing,
           following: current.identity === identity && current.following,
           moments: moments ?? (current.identity === identity ? current.moments : null),
           matches,
           start: current.start,
-          firstTried: true,
         };
       });
     },
@@ -576,9 +575,9 @@ export function useMemberLiveScore(
   const current = ready && state.identity === identity;
   return {
     shown: current ? state.shown : null,
+    firstReading: current && !state.answered,
     refreshing: state.identity === identity && state.refreshing,
     reading: state.identity === identity && (state.refreshing || state.following),
-    pending: current && !state.firstTried && state.shown === null,
     refresh,
     moments: current ? state.moments : null,
     matches: current ? state.matches : null,

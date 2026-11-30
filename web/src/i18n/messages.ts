@@ -476,7 +476,7 @@ const en = {
     // what the published suggestion scored, the rank movement, the league's mean and the
     // game's average, each only where a published file states it.
     lastWeekTitle: "Last Week's Result",
-    latestWeekTitle: "Latest Finished Week",
+    weekResultTitle: (gameweek: number) => `Gameweek ${gameweek} result`,
     lastWeekNet: "net points",
     lastWeekAgainstMean: (difference: string) => `${difference} against the league mean`,
     lastWeekMovement: "Standing",
@@ -1136,7 +1136,7 @@ const tr: MessageSchema<typeof en> = {
     storyMoves: (count) => `${count} değişiklik`,
     storyDetail: "Ayrıntı",
     lastWeekTitle: "Geçen haftanın sonucu",
-    latestWeekTitle: "Son biten hafta",
+    weekResultTitle: (gameweek) => `${gameweek}. haftanın sonucu`,
     lastWeekNet: "net puan",
     lastWeekAgainstMean: (difference) => `Lig ortalamasına göre ${difference}`,
     lastWeekMovement: "Sıralama",

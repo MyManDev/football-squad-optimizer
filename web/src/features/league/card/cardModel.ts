@@ -1,10 +1,11 @@
 /**
- * The shareable squad card (#1135 part 3): the plan on screen drawn as one image.
+ * The shareable squad card (#1135 part 3): the plan on screen, or past the deadline the squad
+ * the member played that week, drawn as one image.
  *
- * `squadCardSvg` is pure: the plan's facts and the fields the member picked give one SVG
+ * `squadCardSvg` is pure: the card's facts and the fields the member picked give one SVG
  * document, which the device turns into a PNG (`drawCard`). Nothing is fetched or uploaded.
- * Every value comes from the advice document the page already shows; the card adds no
- * figure of its own and no probability or caveat wording.
+ * Every value comes from what the page already shows (the advice document, or the squad the
+ * live read names); the card adds no figure of its own and no probability or caveat wording.
  */
 import type { AdviceChip, AdvicePlayer, EntryAdvice, EntrySquad, EntrySquadPlayer } from "../types";
 
@@ -119,6 +120,16 @@ export function playedCardData(squad: EntrySquad): SquadCardData | null {
     expectedPoints: null,
     chip: chip !== null && CHIPS.includes(chip) ? (chip as AdviceChip) : null,
   };
+}
+
+/**
+ * What the card draws, as one string: its week, the players in their order, the armbands, the
+ * chip and every other fact it prints. Two facts that draw the same card have the same key,
+ * whichever objects they came in, so a card already drawn stays while its page draws the
+ * same squad again.
+ */
+export function cardKey(data: SquadCardData): string {
+  return JSON.stringify(data);
 }
 
 /**

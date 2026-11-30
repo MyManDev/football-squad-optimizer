@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
@@ -82,7 +82,7 @@ const expected = (name: LiveExample) => {
   return result.live.score;
 };
 
-// The net's own figure: its label is the plain points word once the member's matches are over.
+// The net's own figure: its label is the plain points word once FPL has finished its matches.
 const net = () => document.querySelector("[data-live-total]");
 
 it("reads and refreshes realized activity through the real opt-in client without extra live requests", async () => {
@@ -172,6 +172,9 @@ it("does not replace a newer visible score with an older last-good refresh", asy
 });
 
 describe.each(["tr", "en"] as const)("the member's live week in %s", (language) => {
+  const liveWord = language === "tr" ? "Canlı puan" : "Live Points";
+  const plainWord = language === "tr" ? "Puan" : "Points";
+
   it("shows a week in progress, read once on open", async () => {
     const forwarder = forwarderAnswering(okBundle(), okLive("in_progress"));
     const loadTable = tableLoader();
@@ -184,6 +187,10 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
     // bonus of one, which is why the bonus still waits.
     expect(score.fixtures_finished).toBe(1);
     expect(container).toHaveTextContent(`${score.fixtures_total} / ${score.fixtures_total}`);
+    // Past their windows but not all finished by FPL, the member's points are still live: a
+    // figure without its bonus is never called the week's.
+    expect(screen.getByText(liveWord, { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText(plainWord, { exact: true })).toBeNull();
     expect(container.querySelector("time")).toHaveAttribute("datetime", score.source_time);
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(String(WEEK));
     expect(container.textContent).not.toMatch(AS_A_CHANCE);
@@ -202,6 +209,10 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
       await screen.findByText(language === "tr" ? "Bonus eklendi" : "Bonus Added"),
     ).toBeInTheDocument();
     expect(container).toHaveTextContent(`${score.fixtures_total} / ${score.fixtures_total}`);
+    // FPL has finished every match of the member's clubs: the points are the week's own.
+    const card = container.querySelector<HTMLElement>("[data-member-live-score]")!;
+    expect(within(card).getByText(plainWord, { exact: true })).toBeInTheDocument();
+    expect(within(card).queryByText(liveWord, { exact: true })).toBeNull();
   });
 });
 

@@ -34,14 +34,15 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     await page.goto(`/league/352490/members/${ENTRY}`);
 
-    const copy = COMPUTE_COPY[language];
-    // One statement: no region and no heading of its own, both saying the same sentence.
-    await expect(
-      page.getByRole("status").filter({ hasText: copy.deadlinePassedTitle }),
-    ).toBeVisible();
-    await expect(page.getByRole("region", { name: copy.deadlinePassedTitle })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: copy.deadlinePassedTitle })).toHaveCount(0);
-    await expect(page.getByTestId("deadline-passed")).toContainText(copy.deadlinePassedTitle);
+    // One statement naming the closed week: no region and no heading of its own, both saying
+    // the same sentence.
+    const notice = COMPUTE_COPY[language].deadlinePassedTitle(
+      calendar.payload.gameweeks[0]!.gameweek,
+    );
+    await expect(page.getByRole("status").filter({ hasText: notice })).toBeVisible();
+    await expect(page.getByRole("region", { name: notice })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: notice })).toHaveCount(0);
+    await expect(page.getByTestId("deadline-passed")).toContainText(notice);
     // The current team stays visible; the closed week's computation remains locked.
     const member = MESSAGES[language].leagueMembers;
     await expect(page.getByRole("heading", { name: member.memberSquad })).toBeVisible();
@@ -51,9 +52,57 @@ for (const language of ["tr", "en"] as const) {
     await expect(page.getByRole("button", { name: member.computeButton, exact: true })).toHaveCount(
       0,
     );
-    // A closed week counts down to nothing and offers nothing to apply.
+    // With no week after it in the calendar (the season's end), a closed week counts down to
+    // nothing and offers nothing to apply.
     await expect(page.getByTestId("deadline-countdown")).toHaveCount(0);
     await expect(page.getByRole("link", { name: member.applyOnFpl })).toHaveCount(0);
+  });
+
+  // Mid-season the calendar names the week after the closed one. Once LIVE waits for it, the
+  // bar names that week and counts down to its deadline beside the team's name, which still
+  // prints whole, and the page has no sideways scroll at a phone's widths.
+  test(`a closed gameweek's bar counts down to the coming week on a phone in ${language}`, async ({
+    page,
+  }) => {
+    const next = "2999-01-01T00:00:00Z";
+    // Six days and 23 hours before the coming week's deadline, a day after the closed one's.
+    const now = Date.parse(next) - (6 * 24 + 23) * 3_600_000;
+    await page.clock.install({ time: now });
+    await installLeagueMocks(page);
+    const calendar = openCalendar();
+    const closed = calendar.payload.gameweeks[0]!;
+    // The closed week has no match left to follow, so LIVE waits for the week after.
+    closed.deadline_utc = new Date(now - 24 * 3_600_000).toISOString();
+    calendar.payload.gameweeks.push({
+      gameweek: closed.gameweek + 1,
+      deadline_utc: next,
+      fixtures: [],
+    });
+    await page.route("**/data/fixtures.json", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(calendar) }),
+    );
+    await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
+    await page.goto(`/league/352490/members/${ENTRY}`);
+
+    const member = MESSAGES[language].leagueMembers;
+    const bar = page.locator('header[data-zone="topbar"]');
+    await expect(
+      bar.getByText(member.weekLabel(closed.gameweek + 1), { exact: true }),
+    ).toBeVisible();
+    await expect(bar.getByTestId("deadline-countdown")).toHaveAttribute("datetime", next);
+    await expect(page.getByTestId("deadline-passed")).toContainText(
+      COMPUTE_COPY[language].deadlinePassedTitle(closed.gameweek),
+    );
+    const name = page.getByRole("heading", { level: 1 });
+    for (const width of [320, 340, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      const whole = await name.evaluate((element) => element.scrollWidth <= element.clientWidth);
+      expect(whole, `the name at ${width} px`).toBe(true);
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(sideways, `sideways scroll at ${width} px`).toBe(false);
+    }
   });
 
   // On a rival's page the phone's top bar is the only place the team is named.

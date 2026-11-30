@@ -12,13 +12,18 @@ import styles from "./LastWeekCard.module.css";
  * the member's net that week and how it stands against the league's mean, what the
  * published suggestion scored beside it, then a row of the other figures the published
  * files state for it (the rank movement, the league's mean and the game's average). A
- * figure no file states has no line; nothing stands in for it.
+ * figure no file states has no line; nothing stands in for it. The card is last week's only
+ * when its week is the one before the week the page's top bar names; otherwise its title
+ * names its own week.
  */
 export function LastWeekCard({
   result,
+  barWeek,
   historyHref,
 }: {
   result: LastWeekResult;
+  /** The week the page's top bar names. */
+  barWeek: number;
   /** The member's history page, offered when the history holds this week's score. */
   historyHref: string | null;
 }) {
@@ -63,7 +68,11 @@ export function LastWeekCard({
   return (
     <div className={`${styles.enter} board`} data-last-week={result.gameweek} data-zone="last-week">
       <Card
-        title={result.previous ? copy.lastWeekTitle : copy.latestWeekTitle}
+        title={
+          result.gameweek === barWeek - 1
+            ? copy.lastWeekTitle
+            : copy.weekResultTitle(result.gameweek)
+        }
         aside={
           <span className={styles.week}>{messages.common.gameweekShort(result.gameweek)}</span>
         }

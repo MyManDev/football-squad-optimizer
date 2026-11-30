@@ -51,7 +51,7 @@ export function MemberLiveWeekView({
       refreshing={refreshing}
       activity={shown.activity}
       matchesOver={shown.matchesOver}
-      matchesDone={shown.matchesDone}
+      pointsFinal={shown.pointsFinal}
     />
   );
 }

@@ -97,8 +97,8 @@ export interface LiveBoard {
   /** The week's fixtures that are over (FPL's finished, or past the window), and all of them. */
   matchesOver: number;
   matchesTotal: number;
-  /** Every match of the member's clubs this week is over: the points are no longer live. */
-  matchesDone: boolean;
+  /** FPL has finished every match of the member's clubs this week: the points are final. */
+  pointsFinal: boolean;
   /** Every fixture finished by FPL: the bonus is in, and nothing is left to read. */
   final: boolean;
   /** The read had event detail: its goals and assists are FPL's, not a read's lack of them. */
@@ -308,7 +308,7 @@ export function liveBoard(input: LiveBoardInput): LiveBoard | null {
     transferCost: score.transfer_cost,
     matchesOver: result.live.matchesOver,
     matchesTotal: live.fixtures.length,
-    matchesDone: result.live.matchesDone,
+    pointsFinal: result.live.pointsFinal,
     final: score.bonus_confirmed,
     detailed: activity !== null,
     inPlay: live.fixtures.some((fixture) => phaseOf(fixture, null) === "playing"),

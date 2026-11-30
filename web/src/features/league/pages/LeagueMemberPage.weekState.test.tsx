@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("rolls the open tab's closed rail at the exact module boundary while the top bar names the coming week", async () => {
+it("rolls the open tab's closed rail and the top bar's week at the exact module boundary, as LIVE moves on", async () => {
   const entry = 35249001;
   const squad = mockEntrySquadEnvelopes[entry]!;
   const p = squad.payload.gameweek;
@@ -104,8 +104,14 @@ it("rolls the open tab's closed rail at the exact module boundary while the top 
         name: MESSAGES.en.leagueMembers.railWeekColumn(week),
       }).length > 0;
     const bar = shown.container.querySelector<HTMLElement>('header[data-zone="topbar"]')!;
-    // Past P's deadline the bar names the calendar's coming week and counts down to its
-    // deadline, as LIVE names the week to come; the rank and points stay the published ones.
+    // While LIVE follows P's match the bar names P and says its deadline has passed.
+    const played = () => {
+      expect(bar.querySelector("p")).toHaveTextContent(MESSAGES.en.leagueMembers.weekLabel(p));
+      expect(bar).toHaveTextContent(MESSAGES.en.leagueMembers.deadlinePassedLabel);
+      expect(bar.querySelector('[data-testid="deadline-countdown"]')).toBeNull();
+    };
+    // Once LIVE waits for the week after, the bar names that week and counts down to its
+    // deadline; the rank and points stay the published ones.
     const coming = () => {
       expect(bar.querySelector("p")).toHaveTextContent(MESSAGES.en.leagueMembers.weekLabel(p + 1));
       expect(bar).toHaveTextContent(MESSAGES.en.leagueMembers.deadlineLabel);
@@ -116,11 +122,12 @@ it("rolls the open tab's closed rail at the exact module boundary while the top 
       );
     };
     expect(hasWeek(p)).toBe(true);
-    coming();
+    played();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(999);
     });
     expect(hasWeek(p)).toBe(true);
+    played();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });

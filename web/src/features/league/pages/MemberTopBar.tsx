@@ -4,11 +4,11 @@ import { useLanguage } from "../../../i18n/context";
 import { deadlineLong, deadlineShort } from "../../../lib/format";
 import { liveAddress } from "../../../lib/leagueAddresses";
 import type { FixturesPayload } from "../../fixtures/types";
-import { gameweekDeadline, minutesLeft } from "../advice/deadline";
-import type { EntrySquad, EntryView, LeagueViewEnvelope } from "../types";
+import { minutesLeft } from "../advice/deadline";
+import type { EntrySquad, EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
 import { useLeagueId } from "../useLeague";
-import { scoreBugCells, type ScoreCell } from "./scoreBug";
-import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
+import { scoreBugCells, weekFigureLabel, type ScoreCell } from "./scoreBug";
+import { memberTopBar } from "./memberWeekPolicy";
 import styles from "./LeagueMemberPage.module.css";
 
 /**
@@ -16,14 +16,16 @@ import styles from "./LeagueMemberPage.module.css";
  * capitals with its deadline, and the score bug.
  *
  * Every cell of the score bug is a published number or arithmetic the league table already
- * does: the rank among the league's members, the season total, last week net of the hits
- * taken (as the member list nets it; with the hit unknown there is no number), the bank and
- * the free transfers. A cell whose number is absent is left out, never shown as 0. The
- * deadline is the fixture calendar's. Once it has passed, the bar names the calendar's coming
- * week and counts down to its deadline, as LIVE names the week to come, while the page's
- * passed-deadline statement explains the published week; with no coming week in the calendar
- * the bar says the deadline has passed, and with no calendar it says nothing about it. While a
- * deadline is open, the page's minute clock counts down to it.
+ * does: the rank among the league's members, the season total, the scored week net of the
+ * hits taken (as the member list nets it; with the hit unknown there is no number), the bank
+ * and the free transfers. A cell whose number is absent is left out, never shown as 0. The
+ * scored week is called last week only while it is the week before the one the bar names;
+ * otherwise the cell names it by its own week.
+ *
+ * The bar names the week LIVE names once LIVE has moved past the published week
+ * (`topBarWeek`): until then the published week, and afterwards LIVE's week. The deadline is
+ * the fixture calendar's: while it is ahead, the page's minute clock counts down to it, and
+ * once it has passed the bar says so; with no calendar the bar says nothing about it.
  *
  * LIVE opens this member's live week, whoever's page it is: the visitor's own, a rival's, a
  * forwarded league's member or a team on its own. It follows the score bug and shares its
@@ -33,12 +35,15 @@ export function MemberTopBar({
   squad,
   members,
   fixtures,
+  scoreboard = null,
   deadlinePassed,
   now,
 }: {
   squad: LeagueViewEnvelope<EntrySquad>;
   members: EntryView[];
   fixtures: FixturesPayload | null;
+  /** The league's published scoreboard, which LIVE reads the played weeks from as well. */
+  scoreboard?: Scoreboard | null;
   deadlinePassed: string | null;
   now?: number;
 }) {
@@ -46,10 +51,7 @@ export function MemberTopBar({
   const copy = messages.leagueMembers;
   const view = squad.payload;
   const entry = view.entry;
-  // Without a supplied clock this is a presentation of the caller's closed/open state.
-  const state = memberWeekPolicy(view, now === undefined ? null : fixtures, null, now ?? 0);
-  const deadline =
-    deadlinePassed ?? state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
+  const { state, week } = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now);
   const humans = members.filter((member) => member.member_kind === "human").length;
   // The bank and the free transfers are what the member had for this deadline. Once it has
   // passed they describe a decision that is over, so the bug leaves them out.
@@ -59,13 +61,12 @@ export function MemberTopBar({
     deadlinePassed !== null || state.weeks.resources === null ? null : view,
     locale,
     copy,
+    weekFigureLabel(view.scored_gameweek, week.gameweek, {
+      lastWeek: copy.lastWeekLabel,
+      gameweekShort: messages.common.gameweekShort,
+    }),
   );
   const leagueId = useLeagueId();
-  const week = topBarWeek(state, fixtures, view.season, {
-    gameweek: state.weeks.topBar ?? view.gameweek,
-    deadline,
-    passed: deadlinePassed !== null,
-  });
   return (
     <header
       className={styles.topBar}

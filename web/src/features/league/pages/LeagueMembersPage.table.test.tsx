@@ -8,10 +8,13 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { exampleCalendar } from "../../../fixtures/forwarder";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
+import { deadlineLong } from "../../../lib/format";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
+import { livePhase, liveWindow } from "../../liveScore/liveWindow";
 import { LeagueMembersView } from "./LeagueMembersPage";
 import { claimIn, forgetIdentity, withLeague } from "../../../testSupport/league";
 
@@ -246,3 +249,64 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(scoreBug()).not.toHaveTextContent(copy.bankLabel);
   });
 });
+
+describe.each(["tr", "en"] as const)(
+  "the top bar between the deadline and the next publish in %s",
+  (language) => {
+    const copy = MESSAGES[language].leagueMembers;
+    const { season, gameweek, scored_gameweek: scored } = mockLeagueMembersEnvelope.payload;
+    const deadline = "2026-08-21T17:30:00Z";
+    const next = "2026-08-28T17:30:00Z";
+    // The week's matches all kick off at its deadline; the calendar names the week after.
+    const oneWeek = exampleCalendar({ season, gameweek, deadline });
+    const calendar = {
+      ...oneWeek,
+      gameweeks: [
+        ...oneWeek.gameweeks,
+        { gameweek: gameweek + 1, deadline_utc: next, fixtures: [] },
+      ],
+    };
+    const playing = Date.parse(deadline) + 60 * 60_000;
+    const after = Date.parse("2026-08-25T12:00:00Z");
+    const live = (now: number) => {
+      const phase = livePhase(calendar, now);
+      return phase.on ? liveWindow(calendar, now).gameweek : phase.nextGameweek;
+    };
+    const bar = () => document.querySelector<HTMLElement>('header[data-zone="topbar"]')!;
+    const weekHeader = () => screen.getAllByRole("columnheader")[3]!;
+
+    it("names the published week while its matches are played, with last week beside it", () => {
+      claimIn(leader.entry_id);
+      show({ fixtures: calendar, now: playing, deadlinePassed: true }, language);
+      expect(live(playing)).toBe(gameweek);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlinePassedLabel);
+      expect(within(scoreBug()!).getByText(copy.lastWeekLabel)).toBeInTheDocument();
+      expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
+    });
+
+    it("names the coming week and its deadline once LIVE waits for it, and the scored week by itself", () => {
+      claimIn(leader.entry_id);
+      show({ fixtures: calendar, now: after, deadlinePassed: true }, language);
+      expect(live(after)).toBe(gameweek + 1);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek + 1))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlineLabel);
+      expect(bar()).not.toHaveTextContent(copy.deadlinePassedLabel);
+      expect(bar()).toHaveTextContent(deadlineLong(next, language === "tr" ? "tr-TR" : "en-GB"));
+      // The members' week figures are the scored week's, two weeks before the bar's.
+      const short = MESSAGES[language].common.gameweekShort(scored!);
+      expect(within(scoreBug()!).getByText(short)).toBeInTheDocument();
+      expect(within(scoreBug()!).queryByText(copy.lastWeekLabel)).toBeNull();
+      expect(weekHeader()).toHaveTextContent(short);
+      expect(weekHeader()).not.toHaveTextContent(copy.lastWeekLabel);
+      expect(weekHeader()).toHaveAccessibleName(copy.gameweekNetPointsFor(scored!));
+    });
+
+    it("keeps the passed week where the calendar names none after it", () => {
+      show({ fixtures: oneWeek, now: after, deadlinePassed: true }, language);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlinePassedLabel);
+      expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
+    });
+  },
+);

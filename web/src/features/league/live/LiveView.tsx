@@ -285,13 +285,13 @@ function ScoreCardPart({
   return (
     <section
       className={styles.score}
-      aria-label={board.matchesDone ? copy.weekPoints : copy.livePoints}
+      aria-label={board.pointsFinal ? copy.weekPoints : copy.livePoints}
       data-live-head
       data-zone="live-score"
     >
       <dl className={styles.scoreGrid}>
         <div className={styles.total}>
-          <dt>{board.matchesDone ? copy.weekPoints : copy.livePoints}</dt>
+          <dt>{board.pointsFinal ? copy.weekPoints : copy.livePoints}</dt>
           <dd>
             <span className={styles.totalFigure} data-live-total>
               <LiveNumber

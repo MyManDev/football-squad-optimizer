@@ -74,10 +74,10 @@ describe.each(["tr", "en"] as const)("member live score in %s", (language) => {
     expect(screen.getByText(language === "tr" ? "61,3" : "61.3")).toBeInTheDocument();
   });
 
-  it("drops the live label once the member's matches are all over, keeping the figure", () => {
-    const score = result("transfer-hit", true);
+  it("drops the live label once FPL has finished the member's matches, keeping the figure", () => {
+    const score = result("transfer-hit");
     if (score.refused) throw new Error(score.reason);
-    const { container } = show(score, language, { matchesDone: true });
+    const { container } = show(score, language, { pointsFinal: true });
     const liveWord = language === "tr" ? "Canlı puan" : "Live Points";
     const plainWord = language === "tr" ? "Puan" : "Points";
     expect(screen.queryByText(liveWord)).toBeNull();

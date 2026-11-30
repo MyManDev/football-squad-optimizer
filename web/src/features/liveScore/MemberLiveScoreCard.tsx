@@ -56,7 +56,7 @@ export function MemberLiveScoreCard({
   refreshing = false,
   activity = null,
   matchesOver,
-  matchesDone = false,
+  pointsFinal = false,
 }: {
   /** Whose score it is: each member's figure counts from its own last value. */
   entryId?: number;
@@ -78,10 +78,10 @@ export function MemberLiveScoreCard({
    */
   matchesOver?: number;
   /**
-   * Every match of the member's clubs this week is over, by the same rule: the points are the
-   * week's, no longer live, and the figure takes the plain points label.
+   * FPL has finished every match of the member's clubs this week, their bonus checked: the
+   * points are the week's own, no longer live, and the figure takes the plain points label.
    */
-  matchesDone?: boolean;
+  pointsFinal?: boolean;
 }) {
   const { language, locale, messages } = useLanguage();
   const copy = COPY[language];
@@ -128,7 +128,7 @@ export function MemberLiveScoreCard({
             />
           )}
           <Stat
-            label={matchesDone ? messages.live.weekPoints : copy.net}
+            label={pointsFinal ? messages.live.weekPoints : copy.net}
             value={
               // The GOL moment's points run here; the figure counts to each new score.
               <span className={styles.total} data-live-total>

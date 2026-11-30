@@ -12,7 +12,7 @@ import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import { forecastSource } from "../device/chipForecast/member";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
-import { matchPhaseReader } from "./matchPhase";
+import { matchesOver } from "./matchPhase";
 import { memberLineup, type PlayedLineup } from "./memberLineup";
 
 const POSITIONS: readonly string[] = ["GK", "DEF", "MID", "FWD"];
@@ -58,11 +58,11 @@ export interface MemberLiveScore {
    */
   matchesOver: number;
   /**
-   * Whether every match the member's fifteen's clubs play this week is over, by the same
-   * rule: the member's points for the week are then no longer live, though FPL may still
-   * add the bonus.
+   * Whether FPL has finished every match the member's fifteen's clubs play this week. Its
+   * `finished` waits for a match's bonus to be checked, so the member's points are then the
+   * week's own: bonus, substitutions and captain settled, no longer live.
    */
-  matchesDone: boolean;
+  pointsFinal: boolean;
 }
 
 /** The forecast of the fielded eleven, on the same net basis as the live score. */
@@ -135,11 +135,7 @@ export function memberLiveScore({
     new Map(live.elements.map((element) => [element.element_id, element.points])),
   );
   if (lineup === null) return { ok: false, reason: "pick_not_in_table" };
-  const phaseOf = matchPhaseReader({ live, activity, table, fixtures });
   const clubs = new Set([...resolved.values()].map((pick) => pick.club));
-  const own = live.fixtures.filter(
-    (fixture) => clubs.has(fixture.home_club) || clubs.has(fixture.away_club),
-  );
   return {
     ok: true,
     live: {
@@ -148,8 +144,11 @@ export function memberLiveScore({
       names,
       lineup,
       forecast: forecastPoints(lineup, member),
-      matchesOver: live.fixtures.filter((fixture) => phaseOf(fixture, null) === "finished").length,
-      matchesDone: own.every((fixture) => phaseOf(fixture, null) === "finished"),
+      matchesOver: matchesOver({ live, activity, table, fixtures }),
+      pointsFinal: live.fixtures.every(
+        (fixture) =>
+          fixture.finished || (!clubs.has(fixture.home_club) && !clubs.has(fixture.away_club)),
+      ),
       activity: activity === null ? null : playerActivities(activity, member.pick_order),
     },
   };

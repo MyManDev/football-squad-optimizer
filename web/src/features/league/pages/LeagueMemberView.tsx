@@ -1,6 +1,5 @@
 import {
   entryAddress,
-  liveAddress,
   memberAddress,
   memberHistoryAddress,
   type MemberTool,
@@ -66,9 +65,8 @@ import { canDuel, duelRivalId } from "./duelSides";
 import { RivalDuel } from "./RivalDuel";
 import { SquadCard } from "../card/SquadCard";
 import { LastWeekCard } from "./LastWeekCard";
-import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
-import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
-import { useGameAverage } from "./useGameAverage";
+import { lastWeekResult } from "./lastWeekResult";
+import { memberTopBar, memberWeekPolicy, nextOpenWeek } from "./memberWeekPolicy";
 import { useWeekArrival } from "./weekArrival";
 import styles from "./LeagueMemberPage.module.css";
 
@@ -321,7 +319,13 @@ function LeagueMemberContent({
   // While the board plays, the page draws the read from before its first moment: the card and
   // the pitch take the newest one together once its last moment has landed.
   const drawnLive = useSettledRead(liveWeek.shown, hold.waiting, String(view.entry.entry_id));
-  const displayedSquad = closed ? squadWithPlayedWeek(view, drawnLive?.lineup ?? null) : view;
+  // One squad object for each read the page draws, so what is drawn from it (the squad card's
+  // image among them) is not taken for new on the page's next render.
+  const playedLineup = drawnLive?.lineup ?? null;
+  const displayedSquad = useMemo(
+    () => (closed ? squadWithPlayedWeek(view, playedLineup) : view),
+    [closed, view, playedLineup],
+  );
   // With the service answering, a selection it computes and nobody published is not a
   // dead end: the panel offers the computation and no "not listed" card stands beside it.
   // The same holds for a selection the member's device solves, until a run ends without a
@@ -373,20 +377,10 @@ function LeagueMemberContent({
     .join(" · ");
   const echo = computeEcho(copy, COMPUTE_COPY[language], job.state);
   const codes = useMemo(() => clubCodesFromFixtures(fixtures), [fixtures]);
-  // The member's latest finished week, from the scoreboard and their history; past the
-  // deadline, the week just played once its matches are over, ahead of the publish that adds
-  // it to the scoreboard. Null leaves the page without the card.
-  const publishedWeek = lastWeekResult(view, scoreboard, history);
-  const playedWeek =
-    closed && drawnLive !== null && drawnLive.matchesDone
-      ? { gameweek: drawnLive.gameweek, net: drawnLive.score.net, matchesDone: true }
-      : null;
-  const averageWeek =
-    playedWeek !== null && (publishedWeek === null || publishedWeek.gameweek < playedWeek.gameweek)
-      ? playedWeek.gameweek
-      : null;
-  const gameAverage = useGameAverage(averageWeek, liveReads?.forwarder ?? siteForwarder);
-  const lastWeek = playedWeekResult(publishedWeek, playedWeek, state.nextGameweek, gameAverage);
+  // The member's latest finished week, from the scoreboard and their history; null leaves
+  // the page without the card. It is called last week against the week the top bar names.
+  const lastWeek = lastWeekResult(view, scoreboard, history);
+  const barWeek = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now).week.gameweek;
   const plan = !adviceLoading && shown ? shown.envelope.payload : null;
   const onPitch = squadOnPitch(closed ? null : plan, displayedSquad);
   // The week can still be changed only while the calendar states a deadline that is ahead:
@@ -550,10 +544,11 @@ function LeagueMemberContent({
   );
 
   // The member's tools, each its own page that the sidebar links (lib/leagueAddresses.ts);
-  // a tool this member's week has nothing for is null and its page says so.
+  // a tool this member's week has nothing for is null and its page says so. One that waits for
+  // an open week names, past the deadline, the next week whose deadline is ahead.
   const tools: Record<
     MemberTool,
-    { title: string; body: ReactNode | null; startsFromPlan?: boolean }
+    { title: string; body: ReactNode | null; startsFromPlan?: boolean; waitsForWeek?: boolean }
   > = {
     "current-squad": {
       title: copy.memberSquad,
@@ -569,8 +564,10 @@ function LeagueMemberContent({
     "what-if": {
       title: copy.whatIfTitle,
       startsFromPlan: true,
+      waitsForWeek: true,
+      // A squad is tried for a week that can still be changed, so a closed week has none.
       body:
-        advised !== null && isDevicePlanEntry(view.device_plan) ? (
+        !closed && advised !== null && isDevicePlanEntry(view.device_plan) ? (
           <WhatIfPanel
             key={whatIfBasis(view, advised)}
             squad={view}
@@ -606,27 +603,22 @@ function LeagueMemberContent({
     card: {
       title: copy.cardTitle,
       startsFromPlan: true,
+      waitsForWeek: true,
       // Past the deadline the card is the squad as played that week, once the live read
       // names it; the closed week's plan stands only where that read brings nothing.
       body:
         closed && drawnLive !== null ? (
           <SquadCard squad={displayedSquad} />
-        ) : closed && liveWeek.pending ? (
+        ) : closed && liveWeek.firstReading ? (
           <EmptyState title={messages.common.loading} />
         ) : !adviceLoading && shown ? (
           <SquadCard view={shown.envelope.payload} squad={view} />
         ) : null,
     },
   };
-  // Past the deadline a tool with nothing for the closed week names the week to come and its
-  // deadline, as the top bar does, and sends the member to LIVE, where the week goes on.
-  const coming = closed
-    ? topBarWeek(state, fixtures, view.season, {
-        gameweek: view.gameweek,
-        deadline,
-        passed: true,
-      })
-    : null;
+  // Past the deadline a tool that waits for an open week names the next one whose deadline is
+  // ahead, with that deadline, and leads back to the member's page.
+  const nextWeek = closed ? nextOpenWeek(fixtures, view.season, state.clock) : null;
 
   if (tool !== undefined) {
     const page = tools[tool];
@@ -639,6 +631,7 @@ function LeagueMemberContent({
               squad={squad}
               members={members}
               fixtures={fixtures}
+              scoreboard={scoreboard}
               deadlinePassed={deadlinePassed}
               now={now}
             />
@@ -653,16 +646,21 @@ function LeagueMemberContent({
               {page.body ??
                 (page.startsFromPlan && toolNeedsPlan ? (
                   <EmptyState title={copy.toolNeedsPlan}>
-                    <Link to={decisionAddress}>{copy.decisionTitle}</Link>
+                    <Link className="tap-target" to={decisionAddress}>
+                      {copy.decisionTitle}
+                    </Link>
                   </EmptyState>
-                ) : coming !== null && !coming.passed && coming.deadline !== null ? (
+                ) : page.waitsForWeek && nextWeek !== null ? (
                   <EmptyState
                     title={copy.toolNextWeek(
-                      coming.gameweek,
-                      deadlineLong(coming.deadline, locale),
+                      nextWeek.gameweek,
+                      // The date and its time stay on one line.
+                      deadlineLong(nextWeek.deadline, locale).replace(/ /g, "\u00a0"),
                     )}
                   >
-                    <Link to={liveAddress(leagueId, entryId)}>{messages.shell.live}</Link>
+                    <Link className="tap-target" to={decisionAddress}>
+                      {messages.suggestionHistory.back}
+                    </Link>
                   </EmptyState>
                 ) : (
                   <EmptyState title={copy.toolEmpty} />
@@ -683,6 +681,7 @@ function LeagueMemberContent({
             squad={squad}
             members={members}
             fixtures={fixtures}
+            scoreboard={scoreboard}
             deadlinePassed={deadlinePassed}
             now={now}
           />
@@ -693,7 +692,7 @@ function LeagueMemberContent({
 
           {deadlinePassed !== null ? (
             <p className={styles.deadlineNotice} role="status" data-testid="deadline-passed">
-              {COMPUTE_COPY[language].deadlinePassedTitle}
+              {COMPUTE_COPY[language].deadlinePassedTitle(view.gameweek)}
             </p>
           ) : null}
           {/* The week being played (#1008), beside the notice that its deadline has passed. A
@@ -711,6 +710,7 @@ function LeagueMemberContent({
           {lastWeek ? (
             <LastWeekCard
               result={lastWeek}
+              barWeek={barWeek}
               historyHref={
                 lastWeek.suggested !== null && view.league_id === leagueId && leagueId > 0
                   ? memberHistoryAddress(leagueId, entryId)

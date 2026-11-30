@@ -10,7 +10,7 @@ import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import type { SuggestionHistory } from "../history/historyData";
 import type { EntrySquad, RankMovement, Scoreboard, ScoreboardGameweek } from "../types";
-import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
+import { lastWeekResult } from "./lastWeekResult";
 
 const ENTRY = 35249001;
 const SQUAD = mockEntrySquadEnvelopes[ENTRY]!.payload;
@@ -131,36 +131,5 @@ describe("the latest finished week", () => {
     const result = lastWeekResult(SQUAD, board([week(1, { members_counted: 0 })]), null);
     expect(result?.leagueMean).toBeNull();
     expect(result?.gameAverage).toBe(50);
-  });
-});
-
-describe("the week just played, ahead of the publish", () => {
-  const published = () => lastWeekResult(SQUAD, board([week(1)]), null);
-  const played = (gameweek: number, matchesDone = true) => ({ gameweek, net: 48, matchesDone });
-
-  it("takes the played week once the member's matches are over, with only what the page holds", () => {
-    expect(playedWeekResult(published(), played(2), 3, 47)).toEqual({
-      gameweek: 2,
-      previous: true,
-      net: 48,
-      movement: null,
-      leagueMean: null,
-      gameAverage: 47,
-      suggested: null,
-    });
-  });
-
-  it("keeps the published week while a match of the member's is still on", () => {
-    expect(playedWeekResult(published(), played(2, false), 3, 47)).toEqual(published());
-  });
-
-  it("keeps the published week once it holds the played one", () => {
-    expect(playedWeekResult(published(), played(1), 2, 47)).toEqual(published());
-  });
-
-  it("stands alone where the scoreboard has no week, and is not last week far from the coming one", () => {
-    const alone = playedWeekResult(null, played(2), null, null);
-    expect(alone).toMatchObject({ gameweek: 2, previous: false, net: 48, gameAverage: null });
-    expect(playedWeekResult(null, null, 3, 47)).toBeNull();
   });
 });

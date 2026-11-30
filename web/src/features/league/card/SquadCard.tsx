@@ -9,6 +9,7 @@ import {
   CARD_FIELDS,
   DEFAULT_CARD_FIELDS,
   cardData,
+  cardKey,
   playedCardData,
   squadCardSvg,
   type CardCopy,
@@ -31,8 +32,8 @@ type State =
       phase: "ready";
       url: string;
       file: File;
-      // What the card was drawn from; a new plan, choice or language makes it stale.
-      data: unknown;
+      // What the card drew (`cardKey`); new facts, choice or language make it stale.
+      key: string;
       fields: ReadonlySet<CardField>;
       language: string;
     }
@@ -53,6 +54,9 @@ export function SquadCard({ view, squad, draw = drawCard }: Props) {
     () => (view === undefined ? playedCardData(squad) : cardData(view, squad)),
     [view, squad],
   );
+  // The drawn card is kept by what it shows, not by the objects it came in: a page that
+  // renders the same squad again (its clock, a read with the same lineup) keeps it.
+  const key = useMemo(() => (data === null ? null : cardKey(data)), [data]);
   const preview = useRef<HTMLImageElement>(null);
   // False once the tool is gone (a plan switch unmounts it): a card that finishes drawing
   // after that gets no object URL, since nothing would be left to revoke it.
@@ -118,7 +122,14 @@ export function SquadCard({ view, squad, draw = drawCard }: Props) {
       const blob = await draw(card.svg, card.width, card.height);
       if (!mounted.current) return;
       const file = new File([blob], fileName, { type: "image/png" });
-      setState({ phase: "ready", url: URL.createObjectURL(blob), file, data, fields, language });
+      setState({
+        phase: "ready",
+        url: URL.createObjectURL(blob),
+        file,
+        key: cardKey(data),
+        fields,
+        language,
+      });
     } catch {
       if (mounted.current) setState({ phase: "failed" });
     }
@@ -137,7 +148,7 @@ export function SquadCard({ view, squad, draw = drawCard }: Props) {
 
   const drawn =
     state.phase === "ready" &&
-    state.data === data &&
+    state.key === key &&
     state.fields === fields &&
     state.language === language
       ? state
