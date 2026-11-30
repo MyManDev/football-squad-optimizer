@@ -79,7 +79,8 @@ export function MemberLiveScoreCard({
   matchesOver?: number;
   /**
    * FPL has finished every match of the member's clubs this week, their bonus checked: the
-   * points are the week's own, no longer live, and the figure takes the plain points label.
+   * points are the week's own, no longer live, so the figure takes the plain points label and
+   * the bonus reads as added, though another club's match may still be on.
    */
   pointsFinal?: boolean;
 }) {
@@ -147,7 +148,9 @@ export function MemberLiveScoreCard({
             value={`${integer(matchesOver ?? score.fixtures_finished)} / ${integer(score.fixtures_total)}`}
           />
         </StatRow>
-        <p className={styles.bonus}>{score.bonus_confirmed ? copy.bonusDone : copy.bonusPending}</p>
+        <p className={styles.bonus}>
+          {score.bonus_confirmed || pointsFinal ? copy.bonusDone : copy.bonusPending}
+        </p>
         <LivePlayerActivity
           identity={String(gameweek)}
           sourceTime={score.source_time}

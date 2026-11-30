@@ -340,8 +340,11 @@ describe("the member's tools between the deadline and the next publish", () => {
     renderPage({ liveDependencies: dependencies(), tool: "what-if" });
     const line = await screen.findByText(nextWeekLine());
     expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-    // The date and its time are kept on one line.
-    expect(line.textContent).toContain(deadlineLong(NEXT_DEADLINE, "tr-TR").replace(/ /g, " "));
+    // The day keeps its month and the time the weekday before it, so a phone breaks the line
+    // between the date and the weekday, never after the dot.
+    const [day, month, weekday, dot, time] = deadlineLong(NEXT_DEADLINE, "tr-TR").split(" ");
+    expect(dot).toBe("·");
+    expect(line.textContent).toContain(`${day}\u00a0${month} ${weekday}\u00a0·\u00a0${time}.`);
     const status = line.closest<HTMLElement>('[role="status"]')!;
     const link = within(status).getByRole("link", { name: MESSAGES.tr.suggestionHistory.back });
     expect(link).toHaveAttribute("href", memberPage);

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { deadlineLong, deadlineShort, figure, money, signedFigure, signedPoints } from "./format";
+import {
+  deadlineLong,
+  deadlineLongInText,
+  deadlineShort,
+  figure,
+  money,
+  signedFigure,
+  signedPoints,
+} from "./format";
 
 describe("format", () => {
   it("writes money in the reader's notation, one decimal, from tenths", () => {
@@ -45,8 +53,26 @@ describe("format", () => {
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
     expect(deadlineShort(deadline, "tr-TR")).toBe(deadlineShort(deadline, "tr-TR", device));
   });
+  it("keeps a deadline in a sentence from breaking after the dot or inside the day", () => {
+    const deadline = "2026-10-10T10:00:00Z";
+    const zone = "Europe/Istanbul";
+    // The one breakable space is between the date and the weekday.
+    expect(deadlineLongInText(deadline, "tr-TR", zone)).toBe(
+      "10\u00a0Ekim Cumartesi\u00a0·\u00a013:00",
+    );
+    expect(deadlineLongInText(deadline, "en-GB", zone)).toBe(
+      "Saturday 10\u00a0October\u00a0·\u00a013:00",
+    );
+    // Read aloud or copied, it is the deadline written out.
+    for (const locale of ["tr-TR", "en-GB"]) {
+      expect(deadlineLongInText(deadline, locale, zone).replace(/\u00a0/g, " ")).toBe(
+        deadlineLong(deadline, locale, zone),
+      );
+    }
+  });
   it("returns an unreadable deadline as it was given", () => {
     expect(deadlineLong("not a date", "tr-TR")).toBe("not a date");
+    expect(deadlineLongInText("not a date", "tr-TR")).toBe("not a date");
     expect(deadlineShort("", "en-GB")).toBe("");
   });
   it("signs points", () => {

@@ -18,7 +18,7 @@ import { useShellLayout } from "../../../design/shell/layout";
 import { useShell } from "../../../design/shell/ShellContext";
 import { useLanguage } from "../../../i18n/context";
 import { clubCodesFromFixtures } from "../../../lib/clubs";
-import { deadlineLong } from "../../../lib/format";
+import { deadlineLongInText } from "../../../lib/format";
 import { AdviceRequestPanel } from "../advice/AdviceRequestPanel";
 import { ChipTimingCard } from "../advice/ChipTimingCard";
 import { COMPUTE_COPY, jobStanding, type ComputeCopy } from "../advice/computeCopy";
@@ -654,8 +654,7 @@ function LeagueMemberContent({
                   <EmptyState
                     title={copy.toolNextWeek(
                       nextWeek.gameweek,
-                      // The date and its time stay on one line.
-                      deadlineLong(nextWeek.deadline, locale).replace(/ /g, "\u00a0"),
+                      deadlineLongInText(nextWeek.deadline, locale),
                     )}
                   >
                     <Link className="tap-target" to={decisionAddress}>

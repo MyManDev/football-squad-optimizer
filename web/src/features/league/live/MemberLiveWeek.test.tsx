@@ -13,15 +13,28 @@ import {
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { withLeague } from "../../../testSupport/league";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
+import { testFixtures, testPicks, testWeek } from "../../../testSupport/liveWeek";
 import { createForwarderClient, type ForwarderClient } from "../forwarder/client";
 import type { FplEntryBundle } from "../forwarder/documents";
-import { MemberLiveWeek } from "./MemberLiveWeek";
-import { memberLiveScore } from "./memberLiveScore";
-import type { MemberLiveDependencies } from "./useMemberLiveScore";
+import { MemberLiveWeek, MemberLiveWeekView } from "./MemberLiveWeek";
+import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
+import type { MemberLive, MemberLiveDependencies } from "./useMemberLiveScore";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+/** A week the page has read and draws, with nothing more on its way. */
+const drawn = (shown: MemberLiveScore): MemberLive => ({
+  shown,
+  firstReading: false,
+  refreshing: false,
+  reading: false,
+  refresh: () => {},
+  moments: null,
+  matches: null,
+  start: 1,
 });
 
 const ENTRY = 35249001;
@@ -213,6 +226,35 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
     const card = container.querySelector<HTMLElement>("[data-member-live-score]")!;
     expect(within(card).getByText(plainWord, { exact: true })).toBeInTheDocument();
     expect(within(card).queryByText(liveWord, { exact: true })).toBeNull();
+  });
+
+  it("says the bonus is added beside the week's points while another club's match is on", () => {
+    // FPL has finished the member's three matches; clubs 7 and 8, none of the member's, play.
+    const result = memberLiveScore(
+      testWeek({
+        picks: testPicks().map((pick) => ({ ...pick, minutes: 90, points: 2 })),
+        fixtures: [
+          ...testFixtures().map((fixture) => ({ ...fixture, finished: true })),
+          { id: 104, home: 7, away: 8, kickoff: "2026-11-21T20:00:00Z", finished: false },
+        ],
+        sourceTime: "2026-11-21T20:30:00Z",
+      }),
+    );
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.live.score.bonus_confirmed).toBe(false);
+    const { container } = render(
+      <LanguageProvider initialLanguage={language}>
+        <MemberLiveWeekView squad={SQUAD} live={drawn(result.live)} />
+      </LanguageProvider>,
+    );
+    const card = container.querySelector<HTMLElement>("[data-member-live-score]")!;
+    expect(within(card).getByText(plainWord, { exact: true })).toBeInTheDocument();
+    expect(
+      within(card).getByText(language === "tr" ? "Bonus eklendi" : "Bonus Added"),
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending"),
+    ).toBeNull();
   });
 });
 

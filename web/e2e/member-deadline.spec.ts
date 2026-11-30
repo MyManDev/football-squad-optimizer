@@ -128,6 +128,87 @@ for (const language of ["tr", "en"] as const) {
   });
 }
 
+// Past the deadline a tool with nothing for the closed week names the next week's deadline.
+// On a phone the line breaks only between the date and the weekday: the day keeps its month,
+// the time keeps the word before it, and the text stays inside its own box.
+test.describe("the coming week's line on a tool page", () => {
+  // The deadlines are read where the visitor is; London keeps these dates and hours.
+  test.use({ timezoneId: "Europe/London" });
+  // The longest weekday with a long month, in each language: the date, and what is kept whole.
+  const LONGEST = {
+    tr: {
+      deadline: "2026-08-29T12:30:00Z",
+      date: "29 Ağustos Cumartesi · 13:30",
+      kept: ["29\u00a0Ağustos", "Cumartesi\u00a0·\u00a013:30"],
+    },
+    en: {
+      deadline: "2026-09-30T17:30:00Z",
+      date: "Wednesday 30 September · 18:30",
+      kept: ["30\u00a0September\u00a0·\u00a018:30"],
+    },
+  } as const;
+
+  for (const language of ["tr", "en"] as const) {
+    test(`a tool's coming-week line stays inside a phone's width in ${language}`, async ({
+      page,
+    }) => {
+      const { deadline: next, date, kept } = LONGEST[language];
+      // A day after the closed week's deadline, and six days and 23 hours before the next one.
+      const now = Date.parse(next) - (6 * 24 + 23) * 3_600_000;
+      await page.clock.install({ time: now });
+      await installLeagueMocks(page);
+      const calendar = openCalendar();
+      const closed = calendar.payload.gameweeks[0]!;
+      closed.deadline_utc = new Date(now - 24 * 3_600_000).toISOString();
+      calendar.payload.gameweeks.push({
+        gameweek: closed.gameweek + 1,
+        deadline_utc: next,
+        fixtures: [],
+      });
+      await page.route("**/data/fixtures.json", (route) =>
+        route.fulfill({ contentType: "application/json", body: JSON.stringify(calendar) }),
+      );
+      await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(`/league/352490/members/${ENTRY}/what-if`);
+
+      const member = MESSAGES[language].leagueMembers;
+      const line = page.getByText(member.toolNextWeek(closed.gameweek + 1, date), { exact: true });
+      await expect(line).toBeVisible();
+      for (const width of [320, 340, 360, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        const drawn = await line.evaluate((element, parts) => {
+          const box = element.getBoundingClientRect();
+          const text = element.firstChild!;
+          const words = document.createRange();
+          words.selectNodeContents(element);
+          const inside = [...words.getClientRects()].every(
+            (rect) => rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+          );
+          // Each kept part is drawn on one line.
+          const whole = parts.every((part) => {
+            const start = (text.textContent ?? "").indexOf(part);
+            if (start < 0) return false;
+            const range = document.createRange();
+            range.setStart(text, start);
+            range.setEnd(text, start + part.length);
+            return (
+              new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size === 1
+            );
+          });
+          return { inside, whole };
+        }, kept);
+        expect(drawn.inside, `the line inside its box at ${width} px`).toBe(true);
+        expect(drawn.whole, `the date and time kept whole at ${width} px`).toBe(true);
+        const sideways = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(sideways, `sideways scroll at ${width} px`).toBe(false);
+      }
+    });
+  }
+});
+
 // The LIVE tag ends the score bug's line, so the team keeps the first line's room.
 test("an open gameweek keeps the team's name its first line beside the LIVE tag on a phone", async ({
   page,
