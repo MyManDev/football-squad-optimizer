@@ -231,7 +231,18 @@ describe("HttpAdviceClient", () => {
     );
   });
 
-  it("404 means not computed; 202 means a job", async () => {
+  it("204 means not computed, and its empty body is never read", async () => {
+    const response = new Response(null, { status: 204 });
+    const json = vi.spyOn(response, "json");
+    const client = new HttpAdviceClient("https://api.example", async () => response);
+    await expect(client.readAdvice(REQUEST)).resolves.toEqual({ kind: "not-computed" });
+    await expect(client.readAdvice({ ...REQUEST, publicEntry: true })).resolves.toEqual({
+      kind: "not-computed",
+    });
+    expect(json).not.toHaveBeenCalled();
+  });
+
+  it("an older service's 404 NOT_COMPUTED still means not computed; 202 means a job", async () => {
     const notComputed = new HttpAdviceClient("https://api.example", async () =>
       jsonResponse(404, { error: { code: "NOT_COMPUTED" } }),
     );
@@ -279,19 +290,21 @@ describe("FallbackAdviceClient", () => {
     });
   });
 
-  it.each([404, 503])(
+  it.each([204, 404, 503])(
     "an on-open read never guesses a static file after HTTP %s",
     async (status) => {
       const fallback = vi.fn(async () => mockEntryAdviceEnvelope(101, "saf-puan", 1));
       const client = new FallbackAdviceClient(
         new HttpAdviceClient("https://api.example", async () =>
-          jsonResponse(status, { error: { code: "NOT_COMPUTED", message: "missing" } }),
+          status === 204
+            ? new Response(null, { status })
+            : jsonResponse(status, { error: { code: "NOT_COMPUTED", message: "missing" } }),
         ),
         new StaticOnlyAdviceClient(fallback),
       );
       const read = client.readAdvice(REQUEST, { publishedFallback: false });
-      if (status === 404) await expect(read).resolves.toEqual({ kind: "not-computed" });
-      else await expect(read).rejects.toBeDefined();
+      if (status === 503) await expect(read).rejects.toBeDefined();
+      else await expect(read).resolves.toEqual({ kind: "not-computed" });
       expect(fallback).not.toHaveBeenCalled();
     },
   );
@@ -313,7 +326,7 @@ describe("FallbackAdviceClient", () => {
     if (requested.kind === "advice") expect(requested.source).toBe("static-fallback");
   });
 
-  it("a healthy backend's cache hit wins; its honest 404 still lets the baseline answer", async () => {
+  it("a healthy backend's cache hit wins; its honest 204 or 404 still lets the baseline answer", async () => {
     const envelope = mockEntryAdviceEnvelope(101, "saf-puan", 1);
     const healthy = new HttpAdviceClient("https://api.example", async () =>
       jsonResponse(200, envelope),
@@ -325,16 +338,20 @@ describe("FallbackAdviceClient", () => {
     const hit = await client.readAdvice(REQUEST);
     if (hit.kind === "advice") expect(hit.source).toBe("api-cache");
 
-    const empty = new HttpAdviceClient("https://api.example", async () =>
-      jsonResponse(404, { error: { code: "NOT_COMPUTED" } }),
-    );
-    const emptyClient = new FallbackAdviceClient(
-      empty,
-      new StaticOnlyAdviceClient(exampleTree.entryAdvice),
-    );
-    const baseline = await emptyClient.readAdvice(REQUEST);
-    expect(baseline.kind).toBe("advice");
-    if (baseline.kind === "advice") expect(baseline.source).toBe("static");
+    // Nothing stored, as the service says it now and as an older service said it.
+    for (const nothingStored of [
+      () => new Response(null, { status: 204 }),
+      () => jsonResponse(404, { error: { code: "NOT_COMPUTED" } }),
+    ]) {
+      const empty = new HttpAdviceClient("https://api.example", async () => nothingStored());
+      const emptyClient = new FallbackAdviceClient(
+        empty,
+        new StaticOnlyAdviceClient(exampleTree.entryAdvice),
+      );
+      const baseline = await emptyClient.readAdvice(REQUEST);
+      expect(baseline.kind).toBe("advice");
+      if (baseline.kind === "advice") expect(baseline.source).toBe("static");
+    }
   });
 });
 

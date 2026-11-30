@@ -20,7 +20,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks, openCalendar } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks, openCalendar } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
 import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
@@ -156,9 +156,7 @@ for (const language of ["tr", "en"] as const)
               ? JSON.parse(url.searchParams.get("preference_bundle")!)
               : undefined;
             const result = cache.get(key(preferences, bundle));
-            return result
-              ? answer(route, result)
-              : answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+            return result ? answer(route, result) : adviceNotStored(route, HEADERS);
           }
           const body = request.postDataJSON() as Body;
           posts.push(body);

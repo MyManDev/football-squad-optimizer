@@ -10,7 +10,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
 import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
@@ -190,7 +190,7 @@ for (const [kind, vNext] of [
             (isPrice && branch === "original") ||
             (!isPrice && branch === "reoptimized" && !completed)
           )
-            return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+            return adviceNotStored(route, CORS);
         }
         const changed = branch !== "baseline";
         const arrival = isPrice && changed ? budgetSigning : signing;

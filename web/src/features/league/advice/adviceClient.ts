@@ -350,7 +350,10 @@ export function adviceRequestBody(request: AdviceRequest): string {
   });
 }
 
-/** Talks to the advice backend; understands 200 (hit), 202 (job), and 404 (not computed). */
+/**
+ * Talks to the advice backend; understands 200 (hit), 202 (job), and 204 or an older
+ * service's 404 NOT_COMPUTED (not computed).
+ */
 export class HttpAdviceClient implements AdviceClient {
   private readonly origin: string;
   private readonly fetcher: FetchLike;
@@ -404,6 +407,9 @@ export class HttpAdviceClient implements AdviceClient {
   async readAdvice(request: AdviceRequest, options?: RequestOptions): Promise<AdviceReadResult> {
     return withRequestDeadline(async (signal) => {
       const response = await this.fetcher(this.adviceUrl(request), { cache: "no-cache", signal });
+      // Nothing is stored for this request: 204 with no body, so nothing is read from it. A
+      // service released before that answer said the same with 404 NOT_COMPUTED, below.
+      if (response.status === 204) return { kind: "not-computed" };
       if (response.status === 404) {
         const body = (await response.json()) as { error?: { code?: string } };
         if (body?.error?.code === "NOT_COMPUTED") return { kind: "not-computed" };
@@ -555,10 +561,11 @@ export class HttpAdviceClient implements AdviceClient {
 }
 
 /**
- * The degradation rule as a client: try the backend, and when it cannot answer —
- * network failure, 5xx — serve the static tree and say so in `source`. A backend 404
- * is not a failure: it honestly says "not computed", and the static tree still gets
- * to answer, because the published baseline may exist where the cache is empty.
+ * The degradation rule as a client: try the backend, and when it cannot answer (network
+ * failure, 5xx), serve the static tree and say so in `source`. A backend that has nothing
+ * stored (204, or an older backend's 404 NOT_COMPUTED) has not failed: it honestly says
+ * "not computed", and the static tree still gets to answer, because the published baseline
+ * may exist where the cache is empty.
  */
 export class FallbackAdviceClient implements AdviceClient {
   async cancelRun(runId: string): Promise<void> {

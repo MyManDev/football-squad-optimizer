@@ -20,6 +20,7 @@ import {
   checkButton,
   installMember,
   instructions,
+  notStored,
 } from "./llmoptRepairMocks";
 
 type Family = "club" | "bank" | "hit" | "frozen" | "chip";
@@ -99,7 +100,7 @@ for (const language of ["en", "tr"] as const) {
       page.on("worker", () => workers++);
       await page.route(ADVICE, (route) => {
         if (route.request().method() === "POST") posts++;
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+        return notStored(route);
       });
       await page.goto(PAGE);
       await holdModel(page);
@@ -163,7 +164,7 @@ for (const language of ["en", "tr"] as const) {
     let posts = 0;
     await page.route(ADVICE, (route) => {
       if (route.request().method() === "POST") posts++;
-      return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+      return notStored(route);
     });
     await page.goto(PAGE);
     await holdModel(page);
@@ -199,8 +200,7 @@ for (const language of ["tr", "en"] as const) {
     let posts = 0;
     let polls = 0;
     await page.route(ADVICE, (route) => {
-      if (route.request().method() !== "POST")
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+      if (route.request().method() !== "POST") return notStored(route);
       posts++;
       if (posts === 1) return answer(route, { job_id: jobId, status: "queued" }, 202);
       expect(route.request().postDataJSON().preferences.min_bank).toEqual({ tenths: 26, week: 2 });
@@ -256,7 +256,7 @@ for (const language of ["tr", "en"] as const) {
       let posts = 0;
       await page.route(ADVICE, (route) => {
         if (route.request().method() === "POST") posts++;
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+        return notStored(route);
       });
       await page.goto(PAGE);
       await holdModel(page);
@@ -336,7 +336,7 @@ for (const language of ["en", "tr"] as const) {
       );
       await page.route(ADVICE, (route) => {
         const req = route.request();
-        if (req.method() !== "POST") return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+        if (req.method() !== "POST") return notStored(route);
         const body = req.postDataJSON() as (typeof submitted)[number];
         submitted.push(body);
         const rules = checkedPreferences(body.preferences);
