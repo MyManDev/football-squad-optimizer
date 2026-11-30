@@ -1,6 +1,6 @@
 {
   "contract_version": "league_directory_v1",
-  "generated_at_utc": "2026-11-27T10:37:54Z",
+  "generated_at_utc": "2026-11-30T15:04:57Z",
   "source_kind": "live",
   "payload": {
     "leagues": [
@@ -8,10 +8,10 @@
         "league_id": 352490,
         "league_name": "iyi olan kazans\u0131n v4",
         "season": "2026-27",
-        "gameweek": 12,
+        "gameweek": 13,
         "path": "leagues/352490",
-        "device_plan": "device/fpl-live-20261127T103417Z-2907c387f11f/device-plan.json",
-        "device_plan_sha256": "cb9a1cd1c5a260aca0fcbf16b2c5088129bea86ba01260e9d7048b4e956fb56e"
+        "device_plan": "device/fpl-live-20261130T150111Z-9cb538e158c9/device-plan.json",
+        "device_plan_sha256": "2d3be4f2b76d2918c49b26ccfcb3619bb478ce2caab28464f73f144cc093526b"
       }
     ]
   }
