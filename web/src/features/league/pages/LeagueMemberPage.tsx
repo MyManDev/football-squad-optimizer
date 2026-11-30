@@ -79,8 +79,14 @@ export function LeagueMemberPage() {
   }
   if (!validEntryId) return <EmptyState page title={copy.invalidEntry} />;
   // The squad is the page's first read and its longest wait on a cold visit: the page's
-  // shape stands in for it, its words read to a screen reader only.
-  if (squad.isPending) return <MemberPageSkeleton />;
+  // shape stands in for it, its words read to a screen reader only. It also stands in while
+  // the reads that decide what stands above the decision are on their way (the calendar,
+  // which tells a closed week from an open one, and the scoreboard and history the latest
+  // week's card is drawn from), so the page is drawn once and nothing on it moves down when
+  // they arrive. A read that fails or is not made does not hold it.
+  if (squad.isPending || fixtures.isLoading || scoreboard.isLoading || history.isLoading) {
+    return <MemberPageSkeleton />;
+  }
   if (squad.isError) {
     const missing = squad.error instanceof LeagueDataMissing;
     return (

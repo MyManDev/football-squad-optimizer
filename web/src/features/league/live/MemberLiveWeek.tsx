@@ -1,5 +1,5 @@
 import type { FixturesPayload } from "../../fixtures/types";
-import { MemberLiveScoreCard } from "../../liveScore/MemberLiveScoreCard";
+import { MemberLiveScoreCard, MemberLiveScoreHold } from "../../liveScore/MemberLiveScoreCard";
 import type { EntrySquad } from "../types";
 import {
   useMemberLiveScore,
@@ -9,7 +9,8 @@ import {
 
 /**
  * The member's live week on their page (#1008): the card of #1204, with its refresh, once a
- * week is read and scored. Nothing at all while it is read or when there is none.
+ * week is read and scored; the card's place, kept by quiet blocks, while the first read is on
+ * its way; nothing when there is none.
  */
 export function MemberLiveWeek({
   squad,
@@ -36,8 +37,10 @@ export function MemberLiveWeekView({
   /** What the GOL board's moments that have landed brought to that read's score. */
   brought?: number;
 }) {
-  const { shown, refreshing, refresh } = live;
-  if (shown === null) return null;
+  const { shown, firstReading, refreshing, refresh } = live;
+  // While the first read is on its way the card's place is kept, so it does not push the
+  // page down when it arrives; a read that brings no week leaves nothing.
+  if (shown === null) return firstReading ? <MemberLiveScoreHold /> : null;
   return (
     <MemberLiveScoreCard
       key={`${squad.entry.entry_id}:${squad.season}:${shown.gameweek}`}

@@ -63,3 +63,87 @@
 .total {
   display: inline-block;
 }
+
+/*
+ * The card's place while its first read is on its way (MemberLiveScoreHold): Card's region
+ * (a hairline, then its parts a gap apart) with each part the height the card draws it, in
+ * the same grids, so a phone's one-column details and figures take the room they will.
+ */
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.bone {
+  display: block;
+  border-radius: var(--radius-s);
+  background: var(--color-surface-2);
+}
+
+.holdHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  block-size: 44px;
+}
+
+.holdTitle {
+  inline-size: min(60%, 12rem);
+  block-size: 24px;
+}
+
+/* The refresh button's own size. */
+.holdRefresh {
+  inline-size: 5rem;
+  block-size: 44px;
+}
+
+/* StatRow's grid: three across, two on a phone; each figure a label and its value. */
+.holdFigures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.holdFigure {
+  block-size: 53.5px;
+}
+
+@media (max-width: 480px) {
+  .holdFigures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The bonus line with its margins. */
+.holdBonus {
+  inline-size: 9rem;
+  block-size: 24px;
+  margin: 0.5rem 0 1rem;
+}
+
+/* One row of LivePlayerActivity's players, with its margin. */
+.holdPlayers {
+  block-size: 41px;
+  margin-block-end: 1rem;
+}
+
+/* The details' grid: the captain and the time side by side, one under the other on a phone. */
+.holdDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
+.holdDetail {
+  block-size: 46px;
+}
+
+/* The substitutions' heading and its one line, with their margins. */
+.holdSubstitutions {
+  block-size: 96px;
+}

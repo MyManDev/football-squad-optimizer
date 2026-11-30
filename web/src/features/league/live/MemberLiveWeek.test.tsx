@@ -315,6 +315,25 @@ describe("refresh", () => {
   });
 });
 
+it("keeps the card's place while the first read is on its way, and hands it to the card", async () => {
+  const forwarder = forwarderAnswering(okBundle(), okLive("in_progress"));
+  let answer!: (value: Awaited<ReturnType<ForwarderClient["entryBundle"]>>) => void;
+  forwarder.entryBundle.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  const { container } = show({ forwarder, loadTable: tableLoader() });
+  const hold = container.querySelector("[data-member-live-hold]");
+  expect(hold).not.toBeNull();
+  expect(hold).toHaveAttribute("aria-hidden", "true");
+  expect(hold).toHaveTextContent("");
+  await act(async () => answer(okBundle()));
+  await screen.findByText("Bonus bekleniyor");
+  expect(container.querySelector("[data-member-live-hold]")).toBeNull();
+});
+
 it.each(["entry", "capture"] as const)(
   "drops the previous score and ignores its pending refresh when the %s changes",
   async (changed) => {
@@ -343,7 +362,10 @@ it.each(["entry", "capture"] as const)(
         ? { ...SQUAD, entry: { ...SQUAD.entry, entry_id: ENTRY + 1 } }
         : { ...SQUAD, source_snapshot_id: CAPTURE + "-next" };
     view.rerender(draw(next));
-    expect(view.container).toBeEmptyDOMElement();
+    // The previous score goes at once; the card's place is kept while the new first read is
+    // on its way, and given back when it brings no week.
+    expect(view.container.querySelector("[data-member-live-score]")).toBeNull();
+    expect(view.container.querySelector("[data-member-live-hold]")).not.toBeNull();
     await act(async () => finishRefresh(okLive("finished")));
     expect(view.container).toBeEmptyDOMElement();
     expect(forwarder.entryBundle).toHaveBeenCalledTimes(2);
