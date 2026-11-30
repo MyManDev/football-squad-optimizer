@@ -1,12 +1,36 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
+import {
+  RACE_COLUMN,
+  RACE_LEFT,
+  RACE_RIGHT,
+  raceColumn,
+} from "../src/features/league/race/leagueRace";
 import { MESSAGES } from "../src/i18n/messages";
 import { shippedTrees } from "../src/testSupport/shippedTrees";
+import { atRest } from "./atRest";
 import { shippedClaim } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
+
+const COPY = MESSAGES.tr.leagueMembers;
+
+/** The shipped tree's member table: the one the shipped scoreboard the mocks serve belongs to. */
+function shippedMembers() {
+  return JSON.parse(readFileSync(join(shippedTrees()[0]!.root, "members.json"), "utf-8"));
+}
+
+/**
+ * Serves `table` as the league's member list in place of the example league's, whose members
+ * the shipped scoreboard does not name: without it the page has no race to draw.
+ */
+async function serveMembers(page: Page, table: unknown) {
+  await page.route("**/data/league/members.json", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(table) }),
+  );
+}
 
 // The league race (#1135) on the narrowest phones of the matrix, with a manager name of 64
 // characters, the longest a published name may be: the card stays inside its column, so every
@@ -23,19 +47,15 @@ for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 800 });
     // The viewer is the shipped league's first member, the table served below being its own.
     await installLeagueMocks(page, { claim: shippedClaim() });
-    // The shipped tree's table, the one the shipped scoreboard the mocks serve belongs to.
-    const root = shippedTrees()[0]!.root;
-    const table = JSON.parse(readFileSync(join(root, "members.json"), "utf-8"));
+    const table = shippedMembers();
     const first = table.payload.members.find(
       (member: { member_kind: string }) => member.member_kind === "human",
     );
     expect(LONG).toHaveLength(64);
     first.manager_name = LONG;
-    await page.route("**/data/league/members.json", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(table) }),
-    );
+    await serveMembers(page, table);
     await page.goto("/league/352490/members");
-    const race = page.getByRole("region", { name: MESSAGES.tr.leagueMembers.raceTitle });
+    const race = page.getByRole("region", { name: COPY.raceTitle });
     await expect(race).toBeVisible();
     const sizes = await race.evaluate((element) => ({
       scroll: element.scrollWidth,
@@ -54,26 +74,57 @@ for (const width of [320, 360]) {
   });
 }
 
-// On a desktop the chart's weeks stretch across the content column instead of stopping at
-// its left half, each between 48 and 96 px wide (RACE_COLUMN, RACE_COLUMN_MAX); the labels
-// keep their 12 px.
-const column = (weeks: number, chart: number) =>
-  weeks < 2 ? 48 : Math.min(96, Math.max(48, Math.floor((chart - 50) / (weeks - 1))));
-
-test("the race chart fills the content column at 1440 px", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installLeagueMocks(page, { claim: shippedClaim() });
-  await page.goto("/league/352490/members");
-  const race = page.getByRole("region", { name: MESSAGES.tr.leagueMembers.raceTitle });
-  await expect(race).toBeVisible();
-  const svg = race.locator("svg[role=img]");
-  const measured = await svg.evaluate((element) => ({
-    chart: element.parentElement!.clientWidth,
-    weeks: element.querySelectorAll("text:not([data-place])").length,
-    label: getComputedStyle(element.querySelector("text")!).fontSize,
-  }));
-  await expect
-    .poll(() => svg.evaluate((element) => Number(element.getAttribute("width"))))
-    .toBe(32 + (measured.weeks - 1) * column(measured.weeks, measured.chart) + 18);
-  expect(measured.label).toBe("12px");
-});
+// On a desktop the chart's weeks stretch across its region instead of stopping at the left
+// half, and the chart is drawn one to one, so every label is 12 px on screen. The band of the
+// week shown opens where it belongs: it slides only when the visitor steps to another week.
+for (const width of [1024, 1440]) {
+  test(`the race chart fills its region at ${width} px and opens without moving`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    // Every transition an SVG shape starts, from the page's first frame on.
+    await page.addInitScript(() => {
+      const runs: string[] = [];
+      Object.assign(window, { shapeTransitions: runs });
+      document.addEventListener("transitionrun", (event) => {
+        if (event.target instanceof SVGRectElement) runs.push(event.propertyName);
+      });
+    });
+    await installLeagueMocks(page, { claim: shippedClaim() });
+    await serveMembers(page, shippedMembers());
+    await page.goto("/league/352490/members");
+    const race = page.getByRole("region", { name: COPY.raceTitle });
+    await expect(race).toBeVisible();
+    const svg = race.locator("svg[role=img]");
+    // The drawn width against the one the chart's region allows, both read on every poll.
+    const layout = () =>
+      svg.evaluate((element) => ({
+        drawn: Number(element.getAttribute("width")),
+        region: element.parentElement!.clientWidth,
+        weeks: element.querySelectorAll("text:not([data-place])").length,
+      }));
+    await expect
+      .poll(async () => {
+        const { drawn, region, weeks } = await layout();
+        return drawn - (RACE_LEFT + (weeks - 1) * raceColumn(weeks, region) + RACE_RIGHT);
+      })
+      .toBe(0);
+    const { region, weeks } = await layout();
+    expect(raceColumn(weeks, region)).toBeGreaterThan(RACE_COLUMN);
+    // Every text at its 12 px on screen, at rest: its size times the drawing's scale.
+    await atRest(page);
+    const sizes = await svg.evaluate((element) =>
+      [...element.querySelectorAll("text")].map(
+        (text) => parseFloat(getComputedStyle(text).fontSize) * text.getScreenCTM()!.a,
+      ),
+    );
+    expect(sizes.length).toBeGreaterThan(weeks);
+    for (const size of sizes) expect(size).toBeCloseTo(12, 3);
+    // Nothing slid while the chart opened; a step to the week before slides the band.
+    const transitions = () =>
+      page.evaluate(() => (window as unknown as { shapeTransitions: string[] }).shapeTransitions);
+    expect(await transitions()).toEqual([]);
+    await race.getByRole("button", { name: COPY.racePrevious }).click();
+    await expect.poll(transitions).toEqual(["transform"]);
+  });
+}

@@ -4,7 +4,7 @@
  * stepped through with whose place changed, no list of point gaps under the table, fifty members on fixed rows that never meet, and the
  * stylesheet's motion tokens and thumb-sized controls.
  */
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryRouter } from "react-router";
@@ -25,7 +25,14 @@ import {
 import { LeagueMembersPage, LeagueMembersView } from "../pages/LeagueMembersPage";
 import { LeagueDataMissing } from "../dataErrors";
 import type { EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
-import { leagueRace, RACE_COLUMN, RACE_COLUMN_MAX, raceColumn } from "./leagueRace";
+import {
+  leagueRace,
+  RACE_COLUMN,
+  RACE_COLUMN_MAX,
+  RACE_LEFT,
+  RACE_RIGHT,
+  raceColumn,
+} from "./leagueRace";
 import { LeagueRaceCard, RACE_ROW } from "./LeagueRaceCard";
 
 afterEach(cleanup);
@@ -57,6 +64,9 @@ const highlightedEntry = (container: HTMLElement) =>
 const marks = (container: HTMLElement) =>
   [...container.querySelectorAll("circle")].map((mark) => mark.getAttribute("data-move"));
 const step = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** The selected week's band, drawn inside the plot's clip. */
+const bandOf = (container: HTMLElement) =>
+  container.querySelector("g[clip-path] rect") as SVGRectElement;
 
 describe("one timeline with a rank change", () => {
   it("keeps the current timeline endpoint when a new checked week has no member rows", () => {
@@ -116,7 +126,7 @@ describe("one timeline with a rank change", () => {
 
   it("moves the week's band to the gameweek stepped to", () => {
     const { container } = show();
-    const band = () => (container.querySelector("rect") as SVGRectElement).style.transform;
+    const band = () => bandOf(container).style.transform;
     const last = band();
     step(COPY.racePrevious);
     expect(band()).not.toBe(last);
@@ -233,16 +243,29 @@ describe("a chart as wide as its page", () => {
     vi.restoreAllMocks();
   });
 
-  /** A chart region `width` pixels wide, as a browser's layout would report it. */
+  /**
+   * A chart region `width` pixels wide, as a browser's layout would report it. The function
+   * it returns resizes the region to another width.
+   */
   function laidOut(width: number) {
+    let resized = () => {};
     vi.stubGlobal(
       "ResizeObserver",
       class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
         observe() {}
         disconnect() {}
       },
     );
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(width);
+    return (next: number) => {
+      clientWidth.mockReturnValue(next);
+      act(() => resized());
+    };
   }
 
   it("keeps the narrowest column where the weeks do not fit, so a phone scrolls as before", () => {
@@ -257,20 +280,69 @@ describe("a chart as wide as its page", () => {
     expect(raceColumn(3, 1100)).toBe(RACE_COLUMN_MAX);
   });
 
-  it("draws the wide chart with the same row height and unscaled labels", () => {
+  it("draws every row, line, mark and the week's band on the stretched column, unscaled", () => {
     laidOut(1100);
     const { container } = show();
     const svg = container.querySelector("svg")!;
     const column = raceColumn(3, 1100);
-    expect(Number(svg.getAttribute("width"))).toBe(32 + 2 * column + 18);
+    const weeks = [0, 1, 2].map((index) => RACE_LEFT + index * column);
+    expect(Number(svg.getAttribute("width"))).toBe(weeks[2]! + RACE_RIGHT);
     expect(svg.getAttribute("viewBox")).toBe(
       `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
     );
-    const weeks = [...container.querySelectorAll("text:not([data-place])")].map((label) =>
+    // Each week's label, each of the brought-forward line's marks and every point of every
+    // line stand on the stretched column.
+    const labels = [...container.querySelectorAll("text:not([data-place])")].map((label) =>
       Number(label.getAttribute("x")),
     );
-    expect(weeks).toEqual([32, 32 + column, 32 + 2 * column]);
-    expect(container.querySelector("rect")!.getAttribute("width")).toBe(String(column));
+    expect(labels).toEqual(weeks);
+    const marks = [...container.querySelectorAll("circle")].map((mark) =>
+      Number(mark.getAttribute("cx")),
+    );
+    expect(marks).toEqual(weeks);
+    const lines = [...container.querySelectorAll("path")];
+    expect(lines).toHaveLength(6);
+    for (const line of lines) {
+      const points = [...line.getAttribute("d")!.matchAll(/[ML](\S+) /g)].map((point) =>
+        Number(point[1]),
+      );
+      expect(points).toEqual(weeks);
+    }
+    // The rows keep their height.
+    const rows = [...container.querySelectorAll("text[data-place]")].map((label) =>
+      Number(label.getAttribute("y")),
+    );
+    expect(rows.slice(1).map((value, index) => value - rows[index]!)).toEqual([RACE_ROW, RACE_ROW]);
+    // The band keeps the narrowest column's width, centred on the last week, inside a clip
+    // that starts right of the place numbers and ends with the chart.
+    const band = bandOf(container);
+    expect(band.getAttribute("width")).toBe(String(RACE_COLUMN));
+    expect(Number(band.getAttribute("x"))).toBe(-RACE_COLUMN / 2);
+    expect(band.style.transform).toBe(`translateX(${weeks[2]}px)`);
+    const plot = [...container.querySelectorAll("rect")].find((rect) => rect !== band)!;
+    expect(band.parentElement!.getAttribute("clip-path")).toBe(`url(#${plot.parentElement!.id})`);
+    const placesEnd = Number(container.querySelector("text[data-place]")!.getAttribute("x"));
+    expect(Number(plot.getAttribute("x"))).toBeGreaterThan(placesEnd);
+    expect(Number(plot.getAttribute("x")) + Number(plot.getAttribute("width"))).toBe(
+      Number(svg.getAttribute("width")),
+    );
+  });
+
+  it("draws a new band for a new column width, and slides the same band through the weeks", () => {
+    const resize = laidOut(1100);
+    const { container } = show();
+    const wide = bandOf(container);
+    // A resize redraws the band where it belongs; nothing slides without a step.
+    resize(200);
+    const column = raceColumn(3, 200);
+    expect(column).not.toBe(raceColumn(3, 1100));
+    const narrow = bandOf(container);
+    expect(narrow).not.toBe(wide);
+    expect(narrow.style.transform).toBe(`translateX(${RACE_LEFT + 2 * column}px)`);
+    // A step moves the same band, so the browser slides it to the week stepped to.
+    step(COPY.racePrevious);
+    expect(bandOf(container)).toBe(narrow);
+    expect(narrow.style.transform).toBe(`translateX(${RACE_LEFT + column}px)`);
   });
 });
 
