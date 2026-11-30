@@ -2,15 +2,21 @@
    page's ink. SquadOpt is the page's good green, the member the chart's own blue (a pair the
    palette check passes on both surfaces); every bar also carries its label and number. */
 
+/* A bar chart takes the width its place gives it, up to 420 px, and is drawn one to one at
+   that width (VsCharts.tsx), so its text is set in real pixels: nothing under the page's
+   smallest step (tokens.css), the figures at the body size. Only a drawing made before the
+   page is laid out is scaled down to fit. */
+.frame {
+  max-width: 420px;
+}
+
 .chart {
   display: block;
-  width: 100%;
-  max-width: 420px;
+  max-width: 100%;
   height: auto;
   font-family: var(--font-body);
 }
 
-/* Nothing is set under the page's smallest step (tokens.css), the bars' labels included. */
 .rowLabel {
   fill: var(--color-text-muted);
   font-size: var(--step--2);
@@ -19,7 +25,7 @@
 
 .value {
   fill: var(--color-text);
-  font-size: var(--step--2);
+  font-size: var(--step-0);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   dominant-baseline: middle;
