@@ -780,7 +780,7 @@ function LeagueMemberContent({
             {/* One team on its own (league 0) has no league address for its history. */}
             {view.league_id === leagueId && leagueId > 0 ? (
               <p className={styles.historyLink}>
-                <Link to={memberHistoryAddress(leagueId, entryId)}>
+                <Link className="tap-target" to={memberHistoryAddress(leagueId, entryId)}>
                   {messages.suggestionHistory.title}
                 </Link>
               </p>

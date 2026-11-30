@@ -111,6 +111,9 @@ const scoreboard: LeagueViewEnvelope<Scoreboard> = {
   },
 };
 
+/** What a screen reader hears for a cell the English table leaves empty. */
+const NO_FIGURE = MESSAGES.en.leagueScoreboard.noFigure;
+
 /** The pipeline's own English words, as whole words. */
 const PIPELINE_WORDS = /\b(capture|ledger|live|replay|bench|snapshot|GW)\b/i;
 
@@ -187,7 +190,10 @@ describe("scoreboard card", () => {
     (language) => {
       const copy = MESSAGES[language].leagueScoreboard;
       renderCard(scoreboard, language);
-      const table = screen.getByRole("table", { name: copy.caption });
+      const { members, top100, average, highest } = copy.figures;
+      const table = screen.getByRole("table", {
+        name: copy.caption([members, top100, average, highest]),
+      });
       expect(
         within(table)
           .getAllByRole("columnheader")
@@ -200,8 +206,77 @@ describe("scoreboard card", () => {
     renderCard(scoreboard);
     const rows = screen.getAllByRole("row");
     expect(cellsOf(rows[3])).toEqual(["3", "58.7", "68.8", "51", "119"]);
-    // The Top-100 capture describes one week; the others carry a dash, not a copy.
-    expect(cellsOf(rows[1])).toEqual(["1", "54.3", "—", "50", "131"]);
+    // The Top-100 capture describes one week; the others are left empty, not given a copy.
+    expect(cellsOf(rows[1])).toEqual(["1", "54.3", NO_FIGURE, "50", "131"]);
+  });
+
+  it.each(["en", "tr"] as const)(
+    "leaves a cell without a figure empty on screen and names it for a screen reader, in %s",
+    (language) => {
+      const copy = MESSAGES[language].leagueScoreboard;
+      const { container } = renderCard(scoreboard, language);
+      const empty = screen.getAllByRole("row")[1]!.querySelectorAll("td")[1]!;
+      expect(empty).toHaveTextContent(copy.noFigure);
+      expect(empty.children).toHaveLength(1);
+      expect(empty.firstElementChild).toHaveClass("visually-hidden");
+      // No dash stands in for a figure anywhere in the table, its cumulative row included.
+      expect(container.querySelector("table")!.textContent).not.toMatch(/[‒-―]/);
+    },
+  );
+
+  it.each(["en", "tr"] as const)(
+    "leaves out a column with no figure in any week shown, in %s",
+    (language) => {
+      const copy = MESSAGES[language].leagueScoreboard;
+      const value = structuredClone(scoreboard);
+      value.payload.gameweeks = value.payload.gameweeks.map((week) => ({
+        ...week,
+        top100: null,
+        highest_score: null,
+      }));
+      renderCard(value, language);
+      // The table and its scrolling region are named by the two figures left, not by four.
+      const name = copy.caption([copy.figures.members, copy.figures.average]);
+      const table = screen.getByRole("table", { name });
+      expect(screen.getByRole("region", { name })).toContainElement(table);
+      expect(name).not.toContain(copy.figures.top100);
+      expect(name).not.toContain(copy.figures.highest);
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual([copy.gameweek, copy.members, copy.average]);
+      const rows = within(table).getAllByRole("row");
+      expect(cellsOf(rows[1]).slice(1)).toEqual(
+        language === "en" ? ["54.3", "50"] : ["54,3", "50"],
+      );
+      expect(cellsOf(rows[4]).slice(1)).toEqual(
+        language === "en" ? ["199.2", "182"] : ["199,2", "182"],
+      );
+    },
+  );
+
+  it("keeps a column that has a figure in only some of the weeks shown", () => {
+    renderCard(scoreboard);
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers).toContain(MESSAGES.en.leagueScoreboard.top100);
+    expect(cellsOf(screen.getAllByRole("row")[2])).toEqual(["2", "86.3", NO_FIGURE, "81", "161"]);
+  });
+
+  it("judges a column by the weeks shown, not by a week still to finish", () => {
+    const value = structuredClone(scoreboard);
+    value.payload.gameweeks[2]!.top100 = null;
+    value.payload.gameweeks[3]!.top100 = {
+      gameweek: 4,
+      basis: "net",
+      mean_score: 70,
+      cohort_size: 100,
+      final: false,
+    };
+    renderCard(value);
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).not.toContain(
+      MESSAGES.en.leagueScoreboard.top100,
+    );
   });
 
   it("shows a qualified figure on its own", () => {
@@ -212,7 +287,7 @@ describe("scoreboard card", () => {
   it("totals the members and the FPL average in the cumulative row", () => {
     renderCard(scoreboard);
     const foot = screen.getByRole("rowheader", { name: /cumulative through GW3/ }).closest("tr")!;
-    expect(cellsOf(foot).slice(1)).toEqual(["199.2", "—", "182", "—"]);
+    expect(cellsOf(foot).slice(1)).toEqual(["199.2", NO_FIGURE, "182", NO_FIGURE]);
   });
 
   it("speaks Turkish to a Turkish reader, the hidden caption included", () => {
@@ -231,12 +306,22 @@ describe("scoreboard card", () => {
 
   it("names the table and words its empty states in the reader's terms", () => {
     const { tr, en } = MESSAGES;
-    expect(tr.leagueScoreboard.caption).toBe(
+    const all = (copy: typeof tr.leagueScoreboard) => [
+      copy.figures.members,
+      copy.figures.top100,
+      copy.figures.average,
+      copy.figures.highest,
+    ];
+    expect(tr.leagueScoreboard.caption(all(tr.leagueScoreboard))).toBe(
       "Biten her oyun haftası için: lig üyelerinin ortalama neti, Top-100 ortalaması, FPL ortalaması, en yüksek puan",
     );
-    expect(en.leagueScoreboard.caption).toBe(
+    expect(en.leagueScoreboard.caption(all(en.leagueScoreboard))).toBe(
       "Per finished gameweek: the league members' mean net, the Top-100 mean, the FPL average, the highest score",
     );
+    expect(tr.leagueScoreboard.caption([])).toBe("Biten oyun haftaları");
+    expect(en.leagueScoreboard.caption([])).toBe("Finished gameweeks");
+    expect(tr.leagueScoreboard.noFigure).toBe("veri yok");
+    expect(en.leagueScoreboard.noFigure).toBe("no figure");
     expect(tr.leagueScoreboard.noGameweek).toBe("Henüz biten oyun haftası yok.");
     expect(en.leagueScoreboard.noGameweek).toBe("No gameweek has finished yet.");
     expect(tr.leagueScoreboard.notPublished).toBe("Skor tablosu henüz yayımlanmadı.");

@@ -138,7 +138,10 @@ function Podium({
             {member.rank}
           </span>
           <span className={styles.podiumTeam}>{member.team_name ?? copy.unknownTeam}</span>
-          <Link className={styles.podiumManager} to={memberAddress(leagueId, member.entry_id!)}>
+          <Link
+            className={`${styles.podiumManager} tap-target`}
+            to={memberAddress(leagueId, member.entry_id!)}
+          >
             {member.manager_name ?? copy.unknownMember}
           </Link>
           <span className={`${styles.podiumTotal} num`}>
@@ -304,7 +307,7 @@ export function LeagueMembersView({
                           </span>
                           <span className={styles.manager}>
                             <Link
-                              className={styles.memberLink}
+                              className={`${styles.memberLink} tap-target`}
                               to={memberAddress(leagueId, member.entry_id!)}
                             >
                               {member.manager_name ?? copy.unknownMember}

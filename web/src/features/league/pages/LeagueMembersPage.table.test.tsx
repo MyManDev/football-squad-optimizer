@@ -67,6 +67,15 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(cells[2]).toHaveTextContent(`${second.team_name}${second.manager_name}`);
   });
 
+  it("gives every member's link, in the podium and in the table, the shared tap target", () => {
+    show({}, language);
+    const links = screen
+      .getAllByRole("link")
+      .filter((link) => /\/league\/352490\/members\/\d+$/.test(link.getAttribute("href") ?? ""));
+    expect(links.length).toBeGreaterThanOrEqual(humans.length);
+    for (const link of links) expect(link).toHaveClass("tap-target");
+  });
+
   it("measures each gap from the leader's total, and the leader reads 'leader'", () => {
     show({}, language);
     const gap = (managerName: string) =>
