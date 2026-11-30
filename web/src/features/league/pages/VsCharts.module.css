@@ -10,15 +10,16 @@
   font-family: var(--font-body);
 }
 
+/* Nothing is set under the page's smallest step (tokens.css), the bars' labels included. */
 .rowLabel {
   fill: var(--color-text-muted);
-  font-size: 11px;
+  font-size: var(--step--2);
   dominant-baseline: middle;
 }
 
 .value {
   fill: var(--color-text);
-  font-size: 12px;
+  font-size: var(--step--2);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   dominant-baseline: middle;

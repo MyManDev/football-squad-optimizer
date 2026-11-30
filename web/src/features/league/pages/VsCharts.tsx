@@ -77,8 +77,11 @@ export function DifferenceBars({
       ["lineup", labels.lineup, parts.lineup],
     ] as const
   ).map(([key, label, value]) => ({ key, label, value }));
-  const width = 320;
-  const labelWidth = 120;
+  // The longest label ("Kadronun kalanı ve yedekler", "Rest of the Squad and Bench") at the
+  // page's smallest step needs about 165 units; the plot keeps the rest, so a 360 px phone
+  // draws the chart at its own size or a little larger.
+  const width = 352;
+  const labelWidth = 180;
   const plot = width - labelWidth - 16;
   const zero = labelWidth + plot / 2;
   const max = Math.max(1, ...rows.map((row) => Math.abs(row.value)));

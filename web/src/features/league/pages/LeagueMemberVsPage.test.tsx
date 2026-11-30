@@ -7,6 +7,8 @@
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -264,5 +266,15 @@ describe("where the difference came from", () => {
 
   it("is nothing without the member's details", () => {
     expect(breakdown(history().payload.weeks[2]!)).toBeNull();
+  });
+});
+
+describe("the bars' stylesheet", () => {
+  const css = readFileSync(join(__dirname, "VsCharts.module.css"), "utf-8");
+
+  it("sets every text of the bars in a step of the type scale, none under the smallest", () => {
+    const sizes = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((match) => match[1]!.trim());
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) expect(size).toMatch(/^var\(--step-(-[12]|\d)\)$/);
   });
 });
