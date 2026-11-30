@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 
 import { MOTION_MS, prefersReducedMotion } from "../motion";
 import styles from "./OpeningMark.module.css";
+// The signature's script face. Imported here, it is declared with the page's own stylesheet,
+// so its file is requested as soon as the cover first lays out the signature, and never by a
+// page whose opening does not play: a face no text uses is not fetched. The file holds only
+// the signature's letters, 4.6 kB where the package's latin file is 26.5 kB.
+import "./signatureFace.css";
 
 /** Set once the opening has played in this tab, so a reload or a new page does not replay it. */
 export const OPENING_STORAGE_KEY = "squadopt.openingShown";
@@ -26,17 +31,6 @@ function shouldOpen(): boolean {
 }
 
 /**
- * The signature's script face, fetched only for an opening that plays: every later page of
- * the tab, and every visit under reduced motion, used to download the file for a mark it never
- * drew. The file holds only the signature's letters (4.6 kB, not the package's 26.5 kB). The
- * stylesheet declares the face with `font-display: swap`, so a signature drawn before the file
- * lands shows in the fallback and swaps.
- */
-function loadSignatureFace(): void {
-  void import("./signatureFace.css");
-}
-
-/**
  * The brand's opening, once per tab: the two bars stand side by side, red on the left and
  * green on the right, then turn a quarter clockwise into the SquadOpt mark (red over green)
  * beside SquadOpt. The maker's signature sits in the lower right as the cover fades.
@@ -47,9 +41,6 @@ function loadSignatureFace(): void {
  */
 export function OpeningMark() {
   const [open, setOpen] = useState(shouldOpen);
-  useEffect(() => {
-    if (open) loadSignatureFace();
-  }, [open]);
   useEffect(() => {
     try {
       window.sessionStorage.setItem(OPENING_STORAGE_KEY, "1");

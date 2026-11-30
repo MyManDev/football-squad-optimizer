@@ -19,10 +19,15 @@
    runs this site's module scripts reads it.
 
    The files come from @fontsource/bebas-neue, @fontsource/space-grotesk and
-   @fontsource/ibm-plex-mono (SIL Open Font License 1.1, see each package's LICENSE; no family
-   reserves a font name, so a cut keeps its name). The build copies them into assets/ under
-   hashed names, which _headers caches as immutable. fonts.test.ts checks this file against
-   the packages and the cut files. */
+   @fontsource/ibm-plex-mono (SIL Open Font License 1.1, see each package's LICENSE). Under that
+   license a cut is a Modified Version, which may not carry a Reserved Font Name. IBM Plex Mono
+   reserves "Plex": IBM's license says so, although the package's LICENSE, made from the fonts'
+   copyright lines, leaves that line out. Its two cuts are therefore named SquadOpt Mono inside
+   the file, and the rules below still call the face IBM Plex Mono. Bebas Neue and Space
+   Grotesk reserve no name, so their cuts keep theirs. The build copies the files into assets/
+   under hashed names, which _headers caches as immutable. fonts.test.ts checks this file
+   against the packages and the cut files, and each cut against the package file it was cut
+   from. */
 
 /* Bebas Neue */
 @font-face {

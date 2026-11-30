@@ -1,8 +1,10 @@
 /* Allura, the opening signature's script face, holding only the signature's letters
    (scripts/subset_web_fonts.py cuts them from @fontsource/allura, SIL Open Font License 1.1,
    with their outlines, spacing and features unchanged: 4.6 kB where the package's latin file
-   is 26.5 kB). OpeningMark.tsx imports this file only for an opening that plays, and
-   fonts.test.ts checks that the file holds every letter the signature shows. */
+   is 26.5 kB). OpeningMark.tsx imports this file, so the face is declared with the page's
+   stylesheet and its file is fetched as soon as the cover lays out the signature; a page
+   whose opening does not play sets no text in it and never fetches the file. fonts.test.ts
+   checks that the file holds every letter the signature shows. */
 @font-face {
   font-family: "Allura";
   font-style: normal;
