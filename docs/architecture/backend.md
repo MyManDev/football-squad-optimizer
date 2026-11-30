@@ -205,7 +205,7 @@ Static JSON and HTTP must validate against the same `ui_view_v1` schema.
 | --- | --- |
 | `GET /api/v1/leagues/{league_id}` | Published league connection state |
 | `GET /api/v1/leagues/{league_id}/capabilities` | `league_capabilities_v1`: strategies, windows, available switch inputs and each member's held chips |
-| `GET /api/v1/leagues/{league_id}/entries/{entry_id}/advice` | Cache lookup for strategy, window, optional rival and switches; never starts a solve |
+| `GET /api/v1/leagues/{league_id}/entries/{entry_id}/advice` | Cache lookup for strategy, window, optional rival and switches: the cached answer (`200`), or `204` with no body when nothing is stored; never starts a solve |
 | `POST /api/v1/leagues/{league_id}/entries/{entry_id}/advice` | Cached answer (`200`) or accepted job (`202`) |
 | `GET /api/v1/advice-jobs/{job_id}` | `advice_job_view_v1`: queued, running, completed or failed, with the job's place in line, the documents it has solved and the workers busy ([the job view](#the-job-view)) |
 | `GET /ready` | Injected readiness checks, or static data-root readiness in the default app |
@@ -214,6 +214,15 @@ Static JSON and HTTP must validate against the same `ui_view_v1` schema.
 Advice routes return `503 ADVICE_BACKEND_DISABLED` when their required injected service is
 absent. A missing current capture context is a readiness failure; a valid context with no
 cached answer is a cache miss. These are different states.
+
+A cache miss is an answer, not a refusal: both advice GETs, this one and
+`GET /api/v1/public/leagues/{league_id}/entries/{entry_id}/advice`, answer it with `204` and
+an empty body, and so does the public GET for a team whose inputs no POST has prepared yet.
+A browser logs a `404` as a failed load, and the member pages read the store each time a
+selection opens. Any other route that meets the same state, such as a POST that cannot
+prepare a public team's inputs, still answers `404 NOT_COMPUTED`. The website reads `204`
+and `404 NOT_COMPUTED` alike as not computed, so it works with a backend from before the
+change.
 
 ### The job view
 
@@ -437,7 +446,7 @@ The advice routes add their own codes:
 
 | HTTP | Stable code | Use |
 | ---: | --- | --- |
-| 404 | `LEAGUE_NOT_CONNECTED`, `UNKNOWN_ENTRY`, `UNKNOWN_STRATEGY`, `NOT_COMPUTED` | The league, member or strategy is not served here, or nothing is cached at the address |
+| 404 | `LEAGUE_NOT_CONNECTED`, `UNKNOWN_ENTRY`, `UNKNOWN_STRATEGY`, `NOT_COMPUTED` | The league, member or strategy is not served here, or a route other than the advice GET met an address with nothing cached (the GET answers that with `204` and no body) |
 | 409 | `IDEMPOTENCY_CONFLICT` | One `Idempotency-Key` reused for a different request |
 | 409 | `REQUEST_CONFLICT` | The address already records a different request; a defect, logged |
 | 413 | `PAYLOAD_TOO_LARGE` | The POST body is over 4096 bytes (`ADVICE_BODY_MAX_BYTES`); it is refused before it is parsed |

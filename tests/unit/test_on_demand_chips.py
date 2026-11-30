@@ -60,7 +60,7 @@ def test_post_get_cache_and_capabilities_carry_each_chip(
         assert spec.switch("chip")["chip"] == chip
         keys.add(job.cache_key)
         params = {"strategy": "saf-puan", "window": 1, "chip": chip}
-        assert client.get(chip_http["url"], params=params).status_code == 404
+        assert client.get(chip_http["url"], params=params).status_code == 204
         payload = chip_http["payload"]
         FileAdviceCache(tmp_path / "cache").put(job.cache_key, payload)
         assert client.get(chip_http["url"], params=params).content == payload

@@ -13,6 +13,7 @@ from squadopt.platform.advice_read import (
     AdviceRequestContext,
     FileLeagueDirectory,
 )
+from squadopt.platform.backend_runtime import CANONICAL_SITE_ORIGIN
 
 LEAGUE_ID = 352490
 CONTEXT = AdviceRequestContext(
@@ -71,13 +72,17 @@ def _publish_members(root: Path) -> None:
     path.write_text(json.dumps(document), encoding="utf-8", newline="\n")
 
 
-def _client(tmp_path: Path) -> tuple[TestClient, FileAdviceCache]:
+def _client(
+    tmp_path: Path, *, allowed_origins: tuple[str, ...] = ()
+) -> tuple[TestClient, FileAdviceCache]:
     _publish_members(tmp_path / "site")
     cache = FileAdviceCache(tmp_path / "cache")
     store = AdviceReadStore(
         FileLeagueDirectory(tmp_path / "site"), cache, _Context(), {"saf-puan": False}
     )
-    application = create_app(data_root=tmp_path / "site", advice_store=store)
+    application = create_app(
+        data_root=tmp_path / "site", advice_store=store, allowed_origins=allowed_origins
+    )
     return TestClient(application, raise_server_exceptions=False), cache
 
 
@@ -102,8 +107,8 @@ def test_advice_is_a_pure_cache_read(tmp_path: Path) -> None:
     url = f"/api/v1/leagues/{LEAGUE_ID}/entries/313686/advice?strategy=saf-puan&window=1"
 
     miss = client.get(url)
-    assert miss.status_code == 404
-    assert miss.json()["error"]["code"] == "NOT_COMPUTED"
+    assert miss.status_code == 204  # nothing stored is an answer, with no body to read
+    assert miss.content == b""
 
     key = advice_cache_key(
         advice_contract_version=CONTEXT.advice_contract_version,
@@ -123,6 +128,35 @@ def test_advice_is_a_pure_cache_read(tmp_path: Path) -> None:
     hit = client.get(url)
     assert hit.status_code == 200
     assert hit.content == _valid_advice_document()  # the exact cached bytes
+
+
+def test_nothing_stored_is_204_with_no_body_and_the_site_may_read_it(tmp_path: Path) -> None:
+    """A member page reads the store on open; its browser logged a 404 as a failed load."""
+
+    site = CANONICAL_SITE_ORIGIN
+    client, _cache = _client(tmp_path, allowed_origins=(site,))
+    url = f"/api/v1/leagues/{LEAGUE_ID}/entries/313686/advice"
+    selection = {"strategy": "saf-puan", "window": 1}
+
+    miss = client.get(url, params=selection, headers={"Origin": site})
+    assert miss.status_code == 204
+    assert miss.content == b""
+    assert "content-type" not in miss.headers
+    assert miss.headers["cache-control"] == "no-cache"
+    assert miss.headers["access-control-allow-origin"] == site
+
+    elsewhere = client.get(url, params=selection, headers={"Origin": "https://elsewhere.example"})
+    assert elsewhere.status_code == 204
+    assert "access-control-allow-origin" not in elsewhere.headers
+
+    # The schema names the answer on both GETs; the POST never gives it.
+    paths = client.app.openapi()["paths"]
+    for path in (
+        "/api/v1/leagues/{league_id}/entries/{entry_id}/advice",
+        "/api/v1/public/leagues/{league_id}/entries/{entry_id}/advice",
+    ):
+        assert "204" in paths[path]["get"]["responses"]
+        assert "204" not in paths[path]["post"]["responses"]
 
 
 def test_refusals_map_onto_status_codes(tmp_path: Path) -> None:

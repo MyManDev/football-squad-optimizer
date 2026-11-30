@@ -81,6 +81,10 @@ ADVICE_BODY_MAX_BYTES: Final = 4096
 # A queue transaction holds its lock for milliseconds and gives up after five seconds, so
 # a client told to come back in a couple of seconds finds it free.
 _QUEUE_BUSY_RETRY_AFTER_SECONDS: Final = 2
+# The advice GET's answer when nothing is stored for the request, as its schema states it.
+_NOTHING_STORED: Final[dict[int | str, dict[str, Any]]] = {
+    204: {"description": "Nothing is stored for this request. The body is empty."}
+}
 _LOGGER = logging.getLogger(__name__)
 
 SeasonPath = Annotated[str, ApiPath(pattern=_SEASON_PATTERN)]
@@ -534,11 +538,14 @@ def create_app(
         )
 
     @application.get(
-        "/api/v1/public/leagues/{league_id}/entries/{entry_id}/advice", response_class=Response
+        "/api/v1/public/leagues/{league_id}/entries/{entry_id}/advice",
+        response_class=Response,
+        responses=_NOTHING_STORED,
     )
     @application.get(
         "/api/v1/leagues/{league_id}/entries/{entry_id}/advice",
         response_class=Response,
+        responses=_NOTHING_STORED,
     )
     def read_advice(
         request: Request,
@@ -596,9 +603,13 @@ def create_app(
                 preference_bundle=selection.preference_bundle,
             )
         except AdviceNotComputedError:
+            # Nothing stored for this request, a public team whose inputs are not prepared
+            # yet included, is an answer and not a failure: 204 with no body. The browser
+            # logged the 404 this used to be as a failed load on every member tool page that
+            # reads the store on open. Every other route that meets this error keeps its 404.
             if metrics is not None:
                 metrics.cache_miss()
-            raise
+            return Response(status_code=204, headers={"Cache-Control": "no-cache"})
         except (LeagueNotConnectedError, UnknownEntryError, UnknownStrategyError) as error:
             if metrics is not None:
                 metrics.rejected(type(error).__name__)

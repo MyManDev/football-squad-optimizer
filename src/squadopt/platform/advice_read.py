@@ -83,7 +83,11 @@ class UnknownStrategyError(AdviceReadError):
 
 
 class AdviceNotComputedError(AdviceReadError):
-    """Nothing cached under the complete key: 404, never a computation."""
+    """Nothing cached under the complete key, and never a computation.
+
+    The advice GET answers it with 204 and no body; any other route that meets it answers
+    404 ``NOT_COMPUTED``.
+    """
 
 
 class AdviceBackendNotReadyError(AdviceReadError):

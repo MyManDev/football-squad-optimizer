@@ -331,12 +331,12 @@ def test_a_switched_post_files_its_own_job_and_records_what_it_was_accepted_agai
     assert world["specs"].get(plain_job.cache_key).switches == {}
     # The GET addresses the same key the POST filed the job under.
     read = client.get(ADVICE_URL, params={**BODY, "top100_weight": 20})
-    assert read.status_code == 404 and read.json()["error"]["code"] == "NOT_COMPUTED"
+    assert read.status_code == 204 and read.content == b""
     world["reader"]._cache.put(job.cache_key, _document(top100_weight=20))
     served = client.get(ADVICE_URL, params={**BODY, "top100_weight": 20})
     assert served.status_code == 200
     assert served.json()["payload"]["top100"]["weight"] == 20
-    assert client.get(ADVICE_URL, params=BODY).status_code == 404
+    assert client.get(ADVICE_URL, params=BODY).status_code == 204
 
 
 def _document(**payload: object) -> bytes:
