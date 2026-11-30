@@ -34,8 +34,12 @@ import { sharedTable } from "./liveSources";
 import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
 
 export interface MemberLiveDependencies {
-  /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
-  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity">;
+  /**
+   * The forwarder's bundle and live reads, and the game's events the member page reads a
+   * finished week's average from; the site's own client unless a test injects one.
+   */
+  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity"> &
+    Partial<Pick<ForwarderClient, "events">>;
   /** Reads the capture's table; the tree's own read unless a test injects one. */
   loadTable?: (signal: AbortSignal) => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
 }
@@ -53,6 +57,8 @@ export interface MemberLive {
   refreshing: boolean;
   /** Whether any read is on its way: a refresh, or a followed read (a tick's, a return's). */
   reading: boolean;
+  /** The first read is on its way and nothing is shown yet; absent where no read is made. */
+  pending?: boolean;
   refresh: () => void;
   /** The newest read's goals, assists and cards, or null when no read has brought any. */
   moments: LiveMomentBatch | null;
@@ -210,6 +216,8 @@ interface State {
   moments: LiveMomentBatch | null;
   matches: LiveWindowFilter | null;
   start: number;
+  /** The first read has ended, with a week shown or without. */
+  firstTried: boolean;
 }
 
 /** A tick reads only when the last read is at least this old. */
@@ -265,6 +273,7 @@ export function useMemberLiveScore(
     moments: null,
     matches: null,
     start: 0,
+    firstTried: false,
   });
   if (state.identity !== identity) {
     setState({
@@ -275,6 +284,7 @@ export function useMemberLiveScore(
       moments: null,
       matches: null,
       start: state.start,
+      firstTried: false,
     });
   }
   // Whether the next week shown is a first read's after the marks were set afresh.
@@ -391,6 +401,7 @@ export function useMemberLiveScore(
           moments: moments ?? (kept ? current.moments : null),
           matches,
           start: current.start + (begins ? 1 : 0),
+          firstTried: true,
         };
       });
       return true;
@@ -405,7 +416,13 @@ export function useMemberLiveScore(
       first(read)
         .catch(() => false)
         .then((shown) => {
-          if (!read.signal.aborted) firstFailures.current = shown ? 0 : firstFailures.current + 1;
+          if (read.signal.aborted) return;
+          firstFailures.current = shown ? 0 : firstFailures.current + 1;
+          setState((current) =>
+            current.identity !== identity || current.firstTried
+              ? current
+              : { ...current, firstTried: true },
+          );
         })
         .finally(() => {
           if (firstReading.current === read) {
@@ -448,6 +465,7 @@ export function useMemberLiveScore(
           moments: moments ?? (current.identity === identity ? current.moments : null),
           matches,
           start: current.start,
+          firstTried: true,
         };
       });
     },
@@ -560,6 +578,7 @@ export function useMemberLiveScore(
     shown: current ? state.shown : null,
     refreshing: state.identity === identity && state.refreshing,
     reading: state.identity === identity && (state.refreshing || state.following),
+    pending: current && !state.firstTried && state.shown === null,
     refresh,
     moments: current ? state.moments : null,
     matches: current ? state.matches : null,

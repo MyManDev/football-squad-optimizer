@@ -8,7 +8,7 @@ import { gameweekDeadline, minutesLeft } from "../advice/deadline";
 import type { EntrySquad, EntryView, LeagueViewEnvelope } from "../types";
 import { useLeagueId } from "../useLeague";
 import { scoreBugCells, type ScoreCell } from "./scoreBug";
-import { memberWeekPolicy } from "./memberWeekPolicy";
+import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import styles from "./LeagueMemberPage.module.css";
 
 /**
@@ -19,9 +19,11 @@ import styles from "./LeagueMemberPage.module.css";
  * does: the rank among the league's members, the season total, last week net of the hits
  * taken (as the member list nets it; with the hit unknown there is no number), the bank and
  * the free transfers. A cell whose number is absent is left out, never shown as 0. The
- * deadline is the fixture calendar's; once it has passed the bar says so and the page's
- * passed-deadline statement explains, and with no calendar the bar says nothing about it.
- * While it is open, the page's minute clock counts down to it.
+ * deadline is the fixture calendar's. Once it has passed, the bar names the calendar's coming
+ * week and counts down to its deadline, as LIVE names the week to come, while the page's
+ * passed-deadline statement explains the published week; with no coming week in the calendar
+ * the bar says the deadline has passed, and with no calendar it says nothing about it. While a
+ * deadline is open, the page's minute clock counts down to it.
  *
  * LIVE opens this member's live week, whoever's page it is: the visitor's own, a rival's, a
  * forwarded league's member or a team on its own. It follows the score bug and shares its
@@ -59,6 +61,11 @@ export function MemberTopBar({
     copy,
   );
   const leagueId = useLeagueId();
+  const week = topBarWeek(state, fixtures, view.season, {
+    gameweek: state.weeks.topBar ?? view.gameweek,
+    deadline,
+    passed: deadlinePassed !== null,
+  });
   return (
     <header
       className={styles.topBar}
@@ -66,12 +73,7 @@ export function MemberTopBar({
       data-closed={deadlinePassed !== null ? "" : undefined}
     >
       <h1 className={styles.teamName}>{entry.team_name ?? copy.unknownTeam}</h1>
-      <TopWeek
-        gameweek={state.weeks.topBar ?? view.gameweek}
-        deadline={deadline}
-        passed={deadlinePassed !== null}
-        now={now}
-      />
+      <TopWeek gameweek={week.gameweek} deadline={week.deadline} passed={week.passed} now={now} />
       <ScoreBug cells={cells} />
       <Link to={liveAddress(leagueId, entry.entry_id)} className={styles.liveLink} data-live-link>
         <span className={styles.liveLinkDot} aria-hidden="true" />

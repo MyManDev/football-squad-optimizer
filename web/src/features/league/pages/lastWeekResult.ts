@@ -118,3 +118,33 @@ export function lastWeekResult(
     suggested,
   };
 }
+
+/**
+ * The member's week as played, once every match of their clubs that week is over (the rule
+ * the live card drops its live label by), when it is newer than the published week: the
+ * scoreboard only gains that week at the next publish, so until then the card shows what the
+ * page already holds for it. The member's net is the live read's, scored as the game scores
+ * it; the game's average is FPL's own once it calls the week finished. The league's mean, the
+ * rank movement and the suggestion's score come only with the publish, so they stay null and
+ * the card leaves their lines out.
+ */
+export function playedWeekResult(
+  published: LastWeekResult | null,
+  played: { gameweek: number; net: number; matchesDone: boolean } | null,
+  coming: number | null,
+  gameAverage: number | null,
+): LastWeekResult | null {
+  if (played === null || !played.matchesDone || !Number.isSafeInteger(played.net)) {
+    return published;
+  }
+  if (published !== null && published.gameweek >= played.gameweek) return published;
+  return {
+    gameweek: played.gameweek,
+    previous: coming !== null && played.gameweek === coming - 1,
+    net: played.net,
+    movement: null,
+    leagueMean: null,
+    gameAverage: gameAverage !== null && Number.isFinite(gameAverage) ? gameAverage : null,
+    suggested: null,
+  };
+}

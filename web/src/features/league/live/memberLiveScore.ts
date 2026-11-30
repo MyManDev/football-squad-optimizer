@@ -12,7 +12,7 @@ import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import { forecastSource } from "../device/chipForecast/member";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
-import { matchesOver } from "./matchPhase";
+import { matchPhaseReader } from "./matchPhase";
 import { memberLineup, type PlayedLineup } from "./memberLineup";
 
 const POSITIONS: readonly string[] = ["GK", "DEF", "MID", "FWD"];
@@ -57,6 +57,12 @@ export interface MemberLiveScore {
    * and this says how far the week has been played.
    */
   matchesOver: number;
+  /**
+   * Whether every match the member's fifteen's clubs play this week is over, by the same
+   * rule: the member's points for the week are then no longer live, though FPL may still
+   * add the bonus.
+   */
+  matchesDone: boolean;
 }
 
 /** The forecast of the fielded eleven, on the same net basis as the live score. */
@@ -129,6 +135,11 @@ export function memberLiveScore({
     new Map(live.elements.map((element) => [element.element_id, element.points])),
   );
   if (lineup === null) return { ok: false, reason: "pick_not_in_table" };
+  const phaseOf = matchPhaseReader({ live, activity, table, fixtures });
+  const clubs = new Set([...resolved.values()].map((pick) => pick.club));
+  const own = live.fixtures.filter(
+    (fixture) => clubs.has(fixture.home_club) || clubs.has(fixture.away_club),
+  );
   return {
     ok: true,
     live: {
@@ -137,7 +148,8 @@ export function memberLiveScore({
       names,
       lineup,
       forecast: forecastPoints(lineup, member),
-      matchesOver: matchesOver({ live, activity, table, fixtures }),
+      matchesOver: live.fixtures.filter((fixture) => phaseOf(fixture, null) === "finished").length,
+      matchesDone: own.every((fixture) => phaseOf(fixture, null) === "finished"),
       activity: activity === null ? null : playerActivities(activity, member.pick_order),
     },
   };

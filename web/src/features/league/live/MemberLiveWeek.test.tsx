@@ -82,7 +82,8 @@ const expected = (name: LiveExample) => {
   return result.live.score;
 };
 
-const net = () => screen.getByText("Canlı puan", { exact: true }).nextElementSibling;
+// The net's own figure: its label is the plain points word once the member's matches are over.
+const net = () => document.querySelector("[data-live-total]");
 
 it("reads and refreshes realized activity through the real opt-in client without extra live requests", async () => {
   const live = forwardedLive("in_progress", WEEK);

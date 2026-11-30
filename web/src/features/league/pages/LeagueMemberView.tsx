@@ -1,5 +1,6 @@
 import {
   entryAddress,
+  liveAddress,
   memberAddress,
   memberHistoryAddress,
   type MemberTool,
@@ -18,6 +19,7 @@ import { useShellLayout } from "../../../design/shell/layout";
 import { useShell } from "../../../design/shell/ShellContext";
 import { useLanguage } from "../../../i18n/context";
 import { clubCodesFromFixtures } from "../../../lib/clubs";
+import { deadlineLong } from "../../../lib/format";
 import { AdviceRequestPanel } from "../advice/AdviceRequestPanel";
 import { ChipTimingCard } from "../advice/ChipTimingCard";
 import { COMPUTE_COPY, jobStanding, type ComputeCopy } from "../advice/computeCopy";
@@ -64,8 +66,9 @@ import { canDuel, duelRivalId } from "./duelSides";
 import { RivalDuel } from "./RivalDuel";
 import { SquadCard } from "../card/SquadCard";
 import { LastWeekCard } from "./LastWeekCard";
-import { lastWeekResult } from "./lastWeekResult";
-import { memberWeekPolicy } from "./memberWeekPolicy";
+import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
+import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
+import { useGameAverage } from "./useGameAverage";
 import { useWeekArrival } from "./weekArrival";
 import styles from "./LeagueMemberPage.module.css";
 
@@ -193,7 +196,7 @@ function LeagueMemberContent({
   tool,
 }: LeagueMemberViewProps) {
   useEffect(() => recordUsage({ step: "tool" }), [tool]);
-  const { language, messages } = useLanguage();
+  const { language, locale, messages } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.leagueMembers;
   const layout = useShellLayout();
@@ -284,7 +287,7 @@ function LeagueMemberContent({
     liveReads,
     (closed || liveMatch.open || liveMatch.slow) &&
       view.league_id === leagueId &&
-      (!tool || tool === "current-squad"),
+      (!tool || tool === "current-squad" || tool === "card"),
     // The replay stands in for the page's own reads: nothing follows while it plays. A match
     // that may still be played (stalled) is read now and then until its limit.
     replaying || !(liveMatch.open || liveMatch.slow) ? null : liveMatch.gameweek,
@@ -370,9 +373,20 @@ function LeagueMemberContent({
     .join(" · ");
   const echo = computeEcho(copy, COMPUTE_COPY[language], job.state);
   const codes = useMemo(() => clubCodesFromFixtures(fixtures), [fixtures]);
-  // The member's latest finished week, from the scoreboard and their history; null leaves
-  // the page without the card.
-  const lastWeek = lastWeekResult(view, scoreboard, history);
+  // The member's latest finished week, from the scoreboard and their history; past the
+  // deadline, the week just played once its matches are over, ahead of the publish that adds
+  // it to the scoreboard. Null leaves the page without the card.
+  const publishedWeek = lastWeekResult(view, scoreboard, history);
+  const playedWeek =
+    closed && drawnLive !== null && drawnLive.matchesDone
+      ? { gameweek: drawnLive.gameweek, net: drawnLive.score.net, matchesDone: true }
+      : null;
+  const averageWeek =
+    playedWeek !== null && (publishedWeek === null || publishedWeek.gameweek < playedWeek.gameweek)
+      ? playedWeek.gameweek
+      : null;
+  const gameAverage = useGameAverage(averageWeek, liveReads?.forwarder ?? siteForwarder);
+  const lastWeek = playedWeekResult(publishedWeek, playedWeek, state.nextGameweek, gameAverage);
   const plan = !adviceLoading && shown ? shown.envelope.payload : null;
   const onPitch = squadOnPitch(closed ? null : plan, displayedSquad);
   // The week can still be changed only while the calendar states a deadline that is ahead:
@@ -592,10 +606,27 @@ function LeagueMemberContent({
     card: {
       title: copy.cardTitle,
       startsFromPlan: true,
+      // Past the deadline the card is the squad as played that week, once the live read
+      // names it; the closed week's plan stands only where that read brings nothing.
       body:
-        !adviceLoading && shown ? <SquadCard view={shown.envelope.payload} squad={view} /> : null,
+        closed && drawnLive !== null ? (
+          <SquadCard squad={displayedSquad} />
+        ) : closed && liveWeek.pending ? (
+          <EmptyState title={messages.common.loading} />
+        ) : !adviceLoading && shown ? (
+          <SquadCard view={shown.envelope.payload} squad={view} />
+        ) : null,
     },
   };
+  // Past the deadline a tool with nothing for the closed week names the week to come and its
+  // deadline, as the top bar does, and sends the member to LIVE, where the week goes on.
+  const coming = closed
+    ? topBarWeek(state, fixtures, view.season, {
+        gameweek: view.gameweek,
+        deadline,
+        passed: true,
+      })
+    : null;
 
   if (tool !== undefined) {
     const page = tools[tool];
@@ -623,6 +654,15 @@ function LeagueMemberContent({
                 (page.startsFromPlan && toolNeedsPlan ? (
                   <EmptyState title={copy.toolNeedsPlan}>
                     <Link to={decisionAddress}>{copy.decisionTitle}</Link>
+                  </EmptyState>
+                ) : coming !== null && !coming.passed && coming.deadline !== null ? (
+                  <EmptyState
+                    title={copy.toolNextWeek(
+                      coming.gameweek,
+                      deadlineLong(coming.deadline, locale),
+                    )}
+                  >
+                    <Link to={liveAddress(leagueId, entryId)}>{messages.shell.live}</Link>
                   </EmptyState>
                 ) : (
                   <EmptyState title={copy.toolEmpty} />

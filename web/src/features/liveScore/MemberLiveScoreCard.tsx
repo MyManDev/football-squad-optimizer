@@ -56,6 +56,7 @@ export function MemberLiveScoreCard({
   refreshing = false,
   activity = null,
   matchesOver,
+  matchesDone = false,
 }: {
   /** Whose score it is: each member's figure counts from its own last value. */
   entryId?: number;
@@ -76,8 +77,13 @@ export function MemberLiveScoreCard({
    * the count would stay at zero through a whole match day.
    */
   matchesOver?: number;
+  /**
+   * Every match of the member's clubs this week is over, by the same rule: the points are the
+   * week's, no longer live, and the figure takes the plain points label.
+   */
+  matchesDone?: boolean;
 }) {
-  const { language, locale } = useLanguage();
+  const { language, locale, messages } = useLanguage();
   const copy = COPY[language];
   if (
     score === null ||
@@ -122,7 +128,7 @@ export function MemberLiveScoreCard({
             />
           )}
           <Stat
-            label={copy.net}
+            label={matchesDone ? messages.live.weekPoints : copy.net}
             value={
               // The GOL moment's points run here; the figure counts to each new score.
               <span className={styles.total} data-live-total>

@@ -9,6 +9,7 @@ import {
   CARD_FIELDS,
   DEFAULT_CARD_FIELDS,
   cardData,
+  playedCardData,
   squadCardSvg,
   type CardCopy,
   type CardField,
@@ -16,7 +17,8 @@ import {
 import styles from "./SquadCard.module.css";
 
 type Props = {
-  view: EntryAdvice;
+  /** The plan on screen; absent, the card is the squad as played in `squad`'s week. */
+  view?: EntryAdvice;
   squad: EntrySquad;
   /** The SVG-to-PNG step; tests replace the browser's canvas with their own. */
   draw?: typeof drawCard;
@@ -38,8 +40,8 @@ type State =
 
 /**
  * The shareable squad card (#1135 part 3): the member picks the fields, and the card is drawn
- * on this device from the plan on screen. It is saved or shared from here; the page uploads
- * nothing.
+ * on this device from the plan on screen, or, once the week's deadline has passed, from the
+ * squad the member played in it. It is saved or shared from here; the page uploads nothing.
  */
 export function SquadCard({ view, squad, draw = drawCard }: Props) {
   const { language, locale } = useLanguage();
@@ -47,7 +49,10 @@ export function SquadCard({ view, squad, draw = drawCard }: Props) {
   const [fields, setFields] = useState<ReadonlySet<CardField>>(new Set(DEFAULT_CARD_FIELDS));
   const [state, setState] = useState<State>({ phase: "idle" });
   const [shareFailed, setShareFailed] = useState(false);
-  const data = useMemo(() => cardData(view, squad), [view, squad]);
+  const data = useMemo(
+    () => (view === undefined ? playedCardData(squad) : cardData(view, squad)),
+    [view, squad],
+  );
   const preview = useRef<HTMLImageElement>(null);
   // False once the tool is gone (a plan switch unmounts it): a card that finishes drawing
   // after that gets no object URL, since nothing would be left to revoke it.
@@ -78,7 +83,7 @@ export function SquadCard({ view, squad, draw = drawCard }: Props) {
   // The page's own labels, and its figures as it prints the same plan: the expected points
   // as the squad heading does, the hit as the gain strip says it.
   const cardCopy: CardCopy = {
-    title: copy.cardWeekTitle,
+    title: data.played ? copy.cardPlayedTitle : copy.cardWeekTitle,
     captain: copy.captainLabel,
     viceCaptain: copy.viceCaptainLabel,
     captainMark: copy.captainMark,
@@ -147,7 +152,11 @@ export function SquadCard({ view, squad, draw = drawCard }: Props) {
     <div className={styles.card} data-zone="squad">
       <fieldset className={styles.fields}>
         <legend>{copy.cardFieldsLegend}</legend>
-        {CARD_FIELDS.map((field) => (
+        {CARD_FIELDS.filter(
+          // A field the card states nothing for is not offered.
+          (field) =>
+            (field !== "transfers" || data.moves !== null) && (field !== "points" || !data.played),
+        ).map((field) => (
           <label key={field} className={styles.field}>
             <input
               type="checkbox"

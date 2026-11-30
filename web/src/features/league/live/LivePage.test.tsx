@@ -359,6 +359,11 @@ describe("the LIVE page's reads", () => {
     expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
     expect(loadTable).toHaveBeenCalledTimes(1);
     expect(forwarder.h2hMatches).not.toHaveBeenCalled();
+    // The member's matches are on, so the points are live.
+    expect(document.querySelector("[data-live-head]")).toHaveAttribute(
+      "aria-label",
+      copy.live.livePoints,
+    );
     // Labels and values only.
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(AS_A_CHANCE);
@@ -536,6 +541,11 @@ describe("the LIVE page's reads", () => {
     });
     expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("img", { name: copy.live.matchInProgress })).toBeNull();
+    // The member's matches are over, so the week's points are no longer called live.
+    const head = document.querySelector<HTMLElement>("[data-live-head]")!;
+    expect(head).toHaveAttribute("aria-label", copy.live.weekPoints);
+    expect(within(head).getByText(copy.live.weekPoints, { exact: true })).toBeInTheDocument();
+    expect(within(head).queryByText(copy.live.livePoints)).toBeNull();
   });
 
   it("holds what changed through a quiet followed read, until the visitor looks again", async () => {

@@ -33,7 +33,7 @@ import type {
 } from "../types";
 import { ScoreBug, TopWeek } from "./MemberTopBar";
 import { scoreBugCells } from "./scoreBug";
-import { memberWeekPolicy } from "./memberWeekPolicy";
+import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
 
@@ -225,9 +225,11 @@ export function LeagueMembersView({
     <div className={styles.page}>
       <header className={barStyles.topBar} data-zone="topbar">
         <TopWeek
-          gameweek={state.weeks.topBar ?? view.gameweek}
-          deadline={deadline}
-          passed={deadlinePassed}
+          {...topBarWeek(state, fixtures, view.season, {
+            gameweek: state.weeks.topBar ?? view.gameweek,
+            deadline,
+            passed: deadlinePassed,
+          })}
         />
         <ScoreBug cells={cells} />
       </header>
