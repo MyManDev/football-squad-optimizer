@@ -1,5 +1,5 @@
 import { isMemberTool, membersAddress } from "../../../lib/leagueAddresses";
-import { useLeagueId } from "../useLeague";
+import { useLeague } from "../useLeague";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 
@@ -9,6 +9,7 @@ import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { useFixtures } from "../../fixtures/data";
 import { LeagueDataMissing } from "../data";
 import { useLeagueScoreboard, useSuggestionHistory } from "../queries";
+import { FIRST_DRAW_WAIT_MS, unanswered } from "./firstDraw";
 import { lastWeekResult } from "./lastWeekResult";
 import { memberWeekPolicy } from "./memberWeekPolicy";
 import { LeagueMemberView } from "./LeagueMemberView";
@@ -21,7 +22,10 @@ export type { AdviceIssue } from "./memberPageTypes";
 
 export function LeagueMemberPage() {
   const { messages } = useLanguage();
-  const leagueId = useLeagueId();
+  const {
+    league: { leagueId },
+    forwarded,
+  } = useLeague();
   const copy = messages.leagueMembers;
   const params = useParams();
   const entryParam = params.entryId;
@@ -52,8 +56,9 @@ export function LeagueMemberPage() {
   const fixtures = useFixtures();
   // The card of the member's latest finished week reads the league's scoreboard, under the
   // key /league reads it by, and only once that holds a finished week for this member, the
-  // member's history, under the key their history page reads it by. Neither holds the page
-  // back: missing or unreadable, the card or its line is left out.
+  // member's history, under the key their history page reads it by. Missing or unreadable,
+  // the card or its line is left out. Until each has answered once, the page's first draw
+  // may wait for it (below).
   const ownSquad = squad.data?.payload;
   const scoreboard = useLeagueScoreboard(ownSquad !== undefined);
   const scoreboardView = scoreboard.isError ? null : (scoreboard.data?.payload ?? null);
@@ -69,24 +74,45 @@ export function LeagueMemberPage() {
     return () => window.clearTimeout(timer);
   }, [boundary, nextBoundary]);
   const deadlinePassed = state?.planClosed === true ? state.planDeadline : null;
-  const history = useSuggestionHistory(
-    ownSquad?.entry.entry_id ?? 0,
-    ownSquad !== undefined && lastWeekResult(ownSquad, scoreboardView, null) !== null,
-  );
+  const historyWanted =
+    ownSquad !== undefined && lastWeekResult(ownSquad, scoreboardView, null) !== null;
+  const history = useSuggestionHistory(ownSquad?.entry.entry_id ?? 0, historyWanted);
+
+  // The page's first draw for a member: once drawn, the page never goes back to its skeleton
+  // for that member, whatever a later read, a read made again or a prefetch does.
+  const pageKey = `${leagueId}:${entryParam ?? ""}`;
+  const [drawnFor, setDrawnFor] = useState<ReadonlySet<string>>(() => new Set());
+  const drawn = drawnFor.has(pageKey);
+  // The first draw waits at most FIRST_DRAW_WAIT_MS once the squad is held.
+  const [waitedFor, setWaitedFor] = useState<string | null>(null);
+  const squadHeld = squad.data !== undefined;
+  useEffect(() => {
+    if (!squadHeld || drawn || waitedFor === pageKey) return undefined;
+    const timer = window.setTimeout(() => setWaitedFor(pageKey), FIRST_DRAW_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [squadHeld, drawn, waitedFor, pageKey]);
+  // What the first draw waits for, among the reads this page makes itself, each only until it
+  // has answered once: the calendar, which tells a closed week from an open one; and on the
+  // decision page of a published league, the scoreboard and, where the page reads it, the
+  // history, which the latest week's card above the decision is drawn from. A forwarded
+  // league builds its scoreboard from one season read per member of its standings page, and
+  // the forwarder starts at most 25 reads in every ten seconds (requestBudget.ts); a tool page
+  // draws no such card. Neither waits for them.
+  const lastWeekWait = tool === undefined && forwarded !== true;
+  const firstReads =
+    unanswered(fixtures) ||
+    (lastWeekWait && (unanswered(scoreboard) || (historyWanted && unanswered(history))));
+  const holding = !drawn && waitedFor !== pageKey && firstReads;
 
   if (toolParam !== undefined && tool === undefined) {
     return <EmptyState page title={messages.shell.notFound} />;
   }
   if (!validEntryId) return <EmptyState page title={copy.invalidEntry} />;
   // The squad is the page's first read and its longest wait on a cold visit: the page's
-  // shape stands in for it, its words read to a screen reader only. It also stands in while
-  // the reads that decide what stands above the decision are on their way (the calendar,
-  // which tells a closed week from an open one, and the scoreboard and history the latest
-  // week's card is drawn from), so the page is drawn once and nothing on it moves down when
-  // they arrive. A read that fails or is not made does not hold it.
-  if (squad.isPending || fixtures.isLoading || scoreboard.isLoading || history.isLoading) {
-    return <MemberPageSkeleton />;
-  }
+  // shape stands in for it, its words read to a screen reader only. On the first draw it also
+  // stands in while the reads above are on their way, so the page is drawn once and nothing
+  // on it moves down when they arrive.
+  if (squad.isPending || holding) return <MemberPageSkeleton />;
   if (squad.isError) {
     const missing = squad.error instanceof LeagueDataMissing;
     return (
@@ -116,6 +142,7 @@ export function LeagueMemberPage() {
           ? "published-missing"
           : "unavailable"
         : undefined;
+  if (!drawn) setDrawnFor((current) => new Set(current).add(pageKey));
   return (
     <LeagueMemberView
       squad={squad.data}
