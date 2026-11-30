@@ -15,6 +15,9 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? "/",
   build: {
     sourcemap: false,
+    // A font is always its own file: the policy's font-src is 'self', which refuses a data:
+    // URL, so the small Turkish cuts (under Vite's 4 kB inlining limit) would never draw.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
     rollupOptions: {
       output: {
         // Only vendor code is grouped by hand. Application modules follow their lazy()
