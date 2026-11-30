@@ -111,7 +111,11 @@ deadlines from the public bootstrap and starts at most one weekly run
   then is mid-gameweek, which the handoff refuses.
 - **The final run** once a gameweek, with club news, which its manager's word reads
   (`--rotation --rotation-capture <its capture>`). It starts 8 h before the deadline on this
-  host (`--final-lead-hours 8`). D2 chose 4 h, but the first run here, on 2026-11-04, took
+  host (`--final-lead-hours 8`), once the gameweek before is finished and checked; until then
+  it waits tick by tick while a run still fits before the deadline (`--run-hours`), and a
+  week that is checked too late for that is reported as a missed final run. A midweek round
+  closes soon after the week before: GW14 of 2026-27 has its final run 31 h after GW13's last
+  kickoff, and GW11 took 21 h to be checked. D2 chose 4 h, but the first run here, on 2026-11-04, took
   4 h 29 min and its release 1 h 40 min; with the backend's move after it, 4 h does not reach
   the deadline (#1243, 2026-11-04).
 - **A fixture gap** (D4): while the next deadline is more than 9 days away at the morning time

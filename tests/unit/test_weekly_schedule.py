@@ -988,16 +988,37 @@ MIDWEEK = {11: "2026-11-21T11:00:00Z", 12: "2026-11-27T18:30:00Z"}
             "morning 12 morning-2026-11-25",
             "today's morning run for gameweek 12",
         ),
-        # The final run does not wait: it is the decision, and it starts 8 h before the deadline.
+        # The final run starts 8 h before the deadline once the week before is settled.
         (
             "2026-11-27T10:30Z",
-            set(),
+            {11},
             "final 12 final-2026-27-gw12",
             "the final run for gameweek 12",
         ),
+        # Before that it waits, as long as a 3.5 h run still fits before the deadline.
+        (
+            "2026-11-27T10:30Z",
+            set(),
+            "none 12",
+            "gameweek 11 is not finished and checked yet; the final run for gameweek 12 waits "
+            "for it until 2026-11-27T15:00Z",
+        ),
+        (
+            "2026-11-27T15:00Z",
+            {11},
+            "final 12 final-2026-27-gw12",
+            "the final run for gameweek 12",
+        ),
+        (
+            "2026-11-27T15:01Z",
+            set(),
+            "missed 12",
+            "the final run for gameweek 12 did not start: gameweek 11 is not finished and "
+            "checked, the deadline is 209 min away and a run takes about 3.5 h",
+        ),
     ],
 )
-def test_a_morning_run_waits_for_the_gameweek_before_to_be_finished_and_checked(
+def test_a_run_waits_for_the_gameweek_before_to_be_finished_and_checked(
     now: str, settled: set[int], expected: str, reason: str
 ) -> None:
     """Each morning between GW11's and GW12's deadlines started a run that stopped at the
@@ -1009,3 +1030,79 @@ def test_a_morning_run_waits_for_the_gameweek_before_to_be_finished_and_checked(
     )
     said = " ".join((decision.action, str(decision.gameweek), decision.marker)).strip()
     assert (said, decision.reason) == (expected, reason)
+
+
+#: The midweek round of 2026-27 as the game published it: GW13 closes on a Tuesday, two days
+#: after GW12's last kickoff (Sunday 29 November 16:30Z), and GW14 on a Saturday morning, 39 h
+#: after GW13's last kickoff (Thursday 3 December 20:00Z).
+MIDWEEK_ROUND = {
+    12: "2026-11-27T18:30:00Z",
+    13: "2026-12-01T18:30:00Z",
+    14: "2026-12-05T11:00:00Z",
+    15: "2026-12-12T13:30:00Z",
+}
+
+
+@pytest.mark.parametrize(
+    "gw13_checked,starts",
+    [
+        # GW11 was checked 21 h after its last kickoff; the same for GW13 leaves a morning run
+        # on Friday evening and the final run at its own time.
+        (
+            "2026-12-04T17:00Z",
+            [
+                "2026-11-30T14:00Z morning 13",
+                "2026-12-01T02:00Z morning 13",
+                "2026-12-01T10:30Z final 13",
+                "2026-12-04T17:00Z morning 14",
+                "2026-12-05T03:00Z final 14",
+            ],
+        ),
+        # Checked after the final run's own start: no morning run fits, and the final run
+        # starts on the first tick after the check instead of stopping at the handoff.
+        (
+            "2026-12-05T03:40Z",
+            [
+                "2026-11-30T14:00Z morning 13",
+                "2026-12-01T02:00Z morning 13",
+                "2026-12-01T10:30Z final 13",
+                "2026-12-05T03:45Z final 14",
+            ],
+        ),
+    ],
+)
+def test_every_tick_of_the_midweek_round_starts_each_final_run_once_its_week_before_settles(
+    gw13_checked: str, starts: list[str]
+) -> None:
+    events = gate.schedule_events(_bootstrap(MIDWEEK_ROUND))
+    checked = {
+        12: datetime.fromisoformat("2026-11-30T13:00Z"),
+        13: datetime.fromisoformat(gw13_checked),
+    }
+    markers: set[str] = set()
+    started = []
+    now = datetime.fromisoformat("2026-11-30T14:00Z")
+    while now < datetime.fromisoformat(MIDWEEK_ROUND[14]):
+        settled = {week for week, at in checked.items() if now >= at} | {11}
+        decision = gate.decide(
+            events, now, "2026-27", markers, settled=settled, lead_hours=8.0, run_hours=7.0
+        )
+        assert decision.action != "missed", decision.reason
+        if decision.marker:
+            markers.add(decision.marker)
+            started.append(f"{now:%Y-%m-%dT%H:%MZ} {decision.action} {decision.gameweek}")
+        now += timedelta(minutes=15)
+    assert started == starts
+
+
+def test_a_final_run_missed_while_its_week_before_was_unsettled_says_so() -> None:
+    events = gate.schedule_events(_bootstrap(MIDWEEK_ROUND))
+    now = datetime.fromisoformat("2026-12-05T04:15Z")
+    decision = gate.decide(events, now, "2026-27", [], settled={12}, lead_hours=8.0, run_hours=7.0)
+    assert decision.action == "missed" and decision.unsettled == 13
+    assert gate.missed_alarm(decision, "2026-27", now, 7.0) == (
+        "Alarm: the final run for gameweek 14 (`final-2026-27-gw14`) was missed at stage `gate`. "
+        "At 2026-12-05T04:15Z gameweek 13 was still not finished and checked, the deadline "
+        "2026-12-05T11:00Z was 405 min away and a run takes about 7 h, so no run was started. "
+        f"{STAYS}"
+    )
