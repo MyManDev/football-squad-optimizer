@@ -204,6 +204,56 @@ describe("scoreboard card", () => {
     expect(cellsOf(rows[1])).toEqual(["1", "54.3", "—", "50", "131"]);
   });
 
+  it.each(["en", "tr"] as const)(
+    "leaves out a column with no figure in any week shown, in %s",
+    (language) => {
+      const copy = MESSAGES[language].leagueScoreboard;
+      const value = structuredClone(scoreboard);
+      value.payload.gameweeks = value.payload.gameweeks.map((week) => ({
+        ...week,
+        top100: null,
+        highest_score: null,
+      }));
+      renderCard(value, language);
+      const table = screen.getByRole("table", { name: copy.caption });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual([copy.gameweek, copy.members, copy.average]);
+      const rows = within(table).getAllByRole("row");
+      expect(cellsOf(rows[1]).slice(1)).toEqual(
+        language === "en" ? ["54.3", "50"] : ["54,3", "50"],
+      );
+      expect(cellsOf(rows[4]).slice(1)).toEqual(
+        language === "en" ? ["199.2", "182"] : ["199,2", "182"],
+      );
+    },
+  );
+
+  it("keeps a column that has a figure in only some of the weeks shown", () => {
+    renderCard(scoreboard);
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers).toContain(MESSAGES.en.leagueScoreboard.top100);
+    expect(cellsOf(screen.getAllByRole("row")[2])).toEqual(["2", "86.3", "—", "81", "161"]);
+  });
+
+  it("judges a column by the weeks shown, not by a week still to finish", () => {
+    const value = structuredClone(scoreboard);
+    value.payload.gameweeks[2]!.top100 = null;
+    value.payload.gameweeks[3]!.top100 = {
+      gameweek: 4,
+      basis: "net",
+      mean_score: 70,
+      cohort_size: 100,
+      final: false,
+    };
+    renderCard(value);
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).not.toContain(
+      MESSAGES.en.leagueScoreboard.top100,
+    );
+  });
+
   it("shows a qualified figure on its own", () => {
     renderCard(qualified());
     expect(cellsOf(screen.getAllByRole("row")[3])).toEqual(["3", "58.7", "68.8", "51", "119"]);

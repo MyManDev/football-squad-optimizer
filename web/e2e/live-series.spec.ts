@@ -27,8 +27,8 @@ for (const language of ["en", "tr"] as const) {
         deadline_utc: week.deadline_utc!,
         finished: true,
         data_checked: true,
-        average_entry_score: null,
-        highest_score: null,
+        average_entry_score: 50,
+        highest_score: 120,
         ours: {
           net: 26,
           xi: 26,
@@ -38,7 +38,17 @@ for (const language of ["en", "tr"] as const) {
             week.gameweek === 4 ? "named_eleven_no_autosubs" : "official_autosub_captain_v2",
           vice_captain_named: week.gameweek !== 4,
         },
-        top100: null,
+        // The Top-100 capture exists for the later week only; its column stays for it.
+        top100:
+          week.gameweek === 4
+            ? null
+            : {
+                gameweek: week.gameweek,
+                basis: "net",
+                mean_score: 60,
+                cohort_size: 100,
+                final: true,
+              },
         members: [
           {
             entry_id: 101,
@@ -89,8 +99,8 @@ for (const language of ["en", "tr"] as const) {
     await expect(scoreboard.locator("tbody tr").first().locator("td")).toHaveText([
       language === "tr" ? "22,0" : "22.0",
       NO_FIGURE,
-      NO_FIGURE,
-      NO_FIGURE,
+      "50",
+      "120",
     ]);
     await atRest(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
