@@ -84,7 +84,8 @@ def test_the_scrape_reads_true_counts_and_live_queue_depth(tmp_path: Path) -> No
     assert scrape.status_code == 200
     body = scrape.text
     assert "advice_queue_depth 1" in body  # read from the store at scrape time
-    assert "advice_cache_misses_total" in body
+    # The GET's miss and the POST's own lookup before it files the job.
+    assert "advice_cache_misses_total 2" in body
     assert 'advice_rejected_total{reason="UnknownEntryError"} 1' in body
     assert "advice_jobs_submitted_total 1" in body
 

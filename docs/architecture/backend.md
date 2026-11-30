@@ -232,8 +232,9 @@ version. It stays on `v1` as a deliberate exception. The website is the only bro
 of these GETs: a browser reads them only from an origin in `SQUADOPT_BACKEND_ALLOWED_ORIGINS`,
 which names the website's origins. The website is released before the backend and reads
 both answers alike. The two checks that tell a miss from a failure accept both answers too:
-`scripts/release/vm_football_release.py`, which is copied to the host for every step it runs
-there, and the live smoke (`web/e2e/live-smoke.spec.ts`). A copy of the website from before
+`scripts/release/vm_football_release.py`, which every release runs at its own commit (the
+host's release service reads it from the release tag, and a release from the PC copies it over
+for each step), and the live smoke (`web/e2e/live-smoke.spec.ts`). A copy of the website from before
 the change, still open in a browser, reads the `204` as an answer it cannot read. The read
 it makes as a selection opens ignores that, as it ignores any failed read; a read after a
 finished job meets the `204` only when that job's answer cannot be found.
