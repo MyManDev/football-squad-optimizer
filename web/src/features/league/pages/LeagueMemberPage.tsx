@@ -109,10 +109,9 @@ export function LeagueMemberPage() {
   }
   if (!validEntryId) return <EmptyState page title={copy.invalidEntry} />;
   // The squad is the page's first read and its longest wait on a cold visit: the page's
-  // shape stands in for it, its words read to a screen reader only. On the first draw it also
-  // stands in while the reads above are on their way, so the page is drawn once and nothing
-  // on it moves down when they arrive.
-  if (squad.isPending || holding) return <MemberPageSkeleton />;
+  // shape stands in for it, its words read to a screen reader only. A squad that cannot be
+  // read is said at once, whatever else is still on its way.
+  if (squad.isPending) return <MemberPageSkeleton />;
   if (squad.isError) {
     const missing = squad.error instanceof LeagueDataMissing;
     return (
@@ -127,6 +126,10 @@ export function LeagueMemberPage() {
       </EmptyState>
     );
   }
+  // On the first draw of a squad that has arrived, the page's shape also stands in while the
+  // reads above are on their way, so the page is drawn once and nothing on it moves down when
+  // they arrive.
+  if (holding) return <MemberPageSkeleton />;
   // Published advice that is missing or unloadable does not close the page: the member
   // context is valid, so the squad and the compute control stay, and the advice card says
   // what is missing. Only this pair is solved per member, so an unpublished combination

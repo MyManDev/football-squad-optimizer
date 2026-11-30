@@ -4,8 +4,9 @@
  * on a published league's decision page the scoreboard and the history the latest week's card
  * is drawn from), so the page is drawn once and nothing on it moves down when they arrive. It
  * never waits for a read it does not make, for a forwarded league's scoreboard or on a tool's
- * page, nor longer than FIRST_DRAW_WAIT_MS once the squad is held; and once drawn for a member
- * it never goes back to the skeleton, whatever a read made again or a prefetch does.
+ * page, nor longer than FIRST_DRAW_WAIT_MS once the squad is held, nor at all for a squad that
+ * cannot be read; and once drawn for a member it never goes back to the skeleton, whatever a
+ * read made again or a prefetch does.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -115,6 +116,7 @@ function history(): SuggestionHistory {
 
 /** The page's reads; each test makes the one it is about wait, fail or answer. */
 const reads = {
+  squad: vi.fn<LeagueTree["entrySquad"]>(),
   scoreboard: vi.fn<LeagueTree["scoreboard"]>(),
   raw: vi.fn<LeagueTree["raw"]>(),
 };
@@ -127,6 +129,7 @@ beforeEach(() => {
   vi.useFakeTimers({
     toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
   });
+  reads.squad.mockReset().mockResolvedValue(SQUAD);
   reads.scoreboard.mockReset().mockResolvedValue(scoreboard());
   reads.raw.mockReset().mockImplementation(async (relative) => {
     if (relative === `history/${ENTRY}.json`) return history();
@@ -141,7 +144,7 @@ beforeEach(() => {
   );
   tree = stubTree({
     members: async () => mockLeagueMembersEnvelope,
-    entrySquad: async () => SQUAD,
+    entrySquad: reads.squad,
     entryAdviceIndex: async () => mockEntryAdviceIndex(ENTRY),
     entryAdvice: async () => mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1),
     scoreboard: reads.scoreboard,
@@ -315,6 +318,28 @@ describe("the first draw", () => {
     expect(skeleton()).toBeNull();
     expect(screen.getByRole("region", { name: copy.chipsAndTransfers })).toBeInTheDocument();
   });
+
+  const failures: [string, () => Error, string][] = [
+    ["not published", () => new LeagueDataMissing(`entries/${ENTRY}.json`), copy.entryNotAvailable],
+    ["unreadable", () => new Error("The squad could not be read."), copy.entryUnreadable],
+  ];
+  it.each(failures)(
+    "says at once that the squad is %s, while the calendar and the scoreboard are on their way",
+    async (_, failure, title) => {
+      holdBack("calendar");
+      reads.squad.mockRejectedValue(failure());
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      // The league gate's read of the scoreboard, on its way.
+      void client.prefetchQuery({
+        queryKey: leagueKeys.scoreboard(LEAGUE),
+        queryFn: () => new Promise<never>(() => undefined),
+      });
+      open({ client });
+      await settle();
+      expect(skeleton()).toBeNull();
+      expect(screen.getByText(title)).toBeInTheDocument();
+    },
+  );
 });
 
 describe("once drawn", () => {
