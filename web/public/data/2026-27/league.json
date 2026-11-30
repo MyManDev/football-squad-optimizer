@@ -1,8 +1,8 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-11-27T10:40:32Z",
+  "generated_at_utc": "2026-11-30T15:08:04Z",
   "payload": {
-    "captured_at_utc": "2026-11-27T10:34:17.394541Z",
+    "captured_at_utc": "2026-11-30T15:01:11.503486Z",
     "league_total_average_score": 167.0,
     "our_total_realized_net_score": 168.0,
     "ownership": {
@@ -13,27 +13,27 @@
         437730,
         503139
       ],
-      "effective_ownership": 346.5,
+      "effective_ownership": 344.4,
       "gameweek": 5,
       "least_owned_starter": 503139,
-      "mean_starter_ownership": 24.59090909090909,
+      "mean_starter_ownership": 24.436363636363637,
       "most_owned_starter": 223094,
       "ownership_percent": {
-        "204936": 6.8,
+        "204936": 6.7,
         "216616": 2.6,
-        "219168": 28.4,
-        "223094": 76.0,
-        "226182": 12.4,
-        "244723": 4.4,
-        "244850": 54.5,
-        "437730": 5.2,
-        "446008": 17.0,
+        "219168": 29.8,
+        "223094": 75.6,
+        "226182": 12.1,
+        "244723": 4.2,
+        "244850": 53.7,
+        "437730": 5.1,
+        "446008": 15.4,
         "490145": 0.7,
         "494521": 3.5,
         "503139": 2.1,
-        "60307": 49.7,
-        "67089": 14.2,
-        "97032": 14.9
+        "60307": 49.6,
+        "67089": 13.7,
+        "97032": 15.2
       },
       "squad": [
         {
@@ -235,14 +235,14 @@
     },
     "scored_gameweeks": 3,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261127T103417Z-2907c387f11f",
+    "source_snapshot_id": "fpl-live-20261130T150111Z-9cb538e158c9",
     "total_difference_to_average": 1.0,
-    "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 25% ownership.",
+    "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 24% ownership.",
     "verdict_code": "standing",
     "verdict_params": {
       "caveat": "noise",
       "difference": 1.0,
-      "mean_starter_ownership": 24.6,
+      "mean_starter_ownership": 24.4,
       "scored": 3
     },
     "weeks": [
@@ -368,12 +368,12 @@
         "our_realized_score": null
       },
       {
-        "average_entry_score": null,
+        "average_entry_score": 46.0,
         "deadline_utc": "2026-11-27T18:30:00Z",
         "difference_to_average": null,
-        "finished": false,
+        "finished": true,
         "gameweek": 12,
-        "highest_score": null,
+        "highest_score": 115.0,
         "our_projected_score": null,
         "our_realized_net_score": null,
         "our_realized_score": null
