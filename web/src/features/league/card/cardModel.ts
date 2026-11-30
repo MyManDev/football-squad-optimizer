@@ -1,12 +1,13 @@
 /**
- * The shareable squad card (#1135 part 3): the plan on screen drawn as one image.
+ * The shareable squad card (#1135 part 3): the plan on screen, or past the deadline the squad
+ * the member played that week, drawn as one image.
  *
- * `squadCardSvg` is pure: the plan's facts and the fields the member picked give one SVG
+ * `squadCardSvg` is pure: the card's facts and the fields the member picked give one SVG
  * document, which the device turns into a PNG (`drawCard`). Nothing is fetched or uploaded.
- * Every value comes from the advice document the page already shows; the card adds no
- * figure of its own and no probability or caveat wording.
+ * Every value comes from what the page already shows (the advice document, or the squad the
+ * live read names); the card adds no figure of its own and no probability or caveat wording.
  */
-import type { AdviceChip, AdvicePlayer, EntryAdvice, EntrySquad } from "../types";
+import type { AdviceChip, AdvicePlayer, EntryAdvice, EntrySquad, EntrySquadPlayer } from "../types";
 
 export const CARD_FIELDS = ["team", "lineup", "captain", "transfers", "points"] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
@@ -22,6 +23,8 @@ export interface CardPlayer {
 }
 
 export interface SquadCardData {
+  /** The squad the member played that week, rather than a plan for it. */
+  played: boolean;
   gameweek: number;
   teamName: string | null;
   managerName: string | null;
@@ -29,7 +32,8 @@ export interface SquadCardData {
   bench: CardPlayer[];
   captain: CardPlayer | null;
   viceCaptain: CardPlayer | null;
-  moves: { out: string; in: string }[];
+  /** The plan's transfers; null where the card does not state them (a played week). */
+  moves: { out: string; in: string }[] | null;
   hitPoints: number;
   expectedPoints: number | null;
   chip: AdviceChip | null;
@@ -51,7 +55,7 @@ export interface CardCopy {
   formatPoints: (value: number) => string;
 }
 
-const player = (value: AdvicePlayer): CardPlayer => ({
+const player = (value: AdvicePlayer | EntrySquadPlayer): CardPlayer => ({
   id: value.player_id,
   name: value.short_name || value.name,
   position: value.position,
@@ -64,6 +68,7 @@ export function cardData(view: EntryAdvice, squad: EntrySquad): SquadCardData | 
     return null;
   }
   return {
+    played: false,
     gameweek: view.gameweek,
     teamName: squad.entry.team_name,
     managerName: squad.entry.manager_name,
@@ -84,6 +89,47 @@ export function cardData(view: EntryAdvice, squad: EntrySquad): SquadCardData | 
         : null,
     chip: view.chip ?? null,
   };
+}
+
+const CHIPS: readonly string[] = ["bboost", "3xc", "wildcard", "freehit"];
+
+/**
+ * The card's facts from the squad the member played in its week, as the live read names it:
+ * the eleven, the bench, the armbands and the chip. The week's transfers and points are not
+ * the card's to state, so it states none; null without a whole eleven, bench and captain.
+ */
+export function playedCardData(squad: EntrySquad): SquadCardData | null {
+  const fifteen = [...squad.starting_xi, ...squad.bench];
+  const captain = fifteen.find((row) => row.is_captain);
+  if (squad.starting_xi.length !== 11 || squad.bench.length !== 4 || captain === undefined) {
+    return null;
+  }
+  const vice = fifteen.find((row) => row.is_vice_captain === true);
+  const chip = squad.active_chip ?? null;
+  return {
+    played: true,
+    gameweek: squad.gameweek,
+    teamName: squad.entry.team_name,
+    managerName: squad.entry.manager_name,
+    starters: squad.starting_xi.map(player),
+    bench: squad.bench.map(player),
+    captain: player(captain),
+    viceCaptain: vice ? player(vice) : null,
+    moves: null,
+    hitPoints: 0,
+    expectedPoints: null,
+    chip: chip !== null && CHIPS.includes(chip) ? (chip as AdviceChip) : null,
+  };
+}
+
+/**
+ * What the card draws, as one string: its week, the players in their order, the armbands, the
+ * chip and every other fact it prints. Two facts that draw the same card have the same key,
+ * whichever objects they came in, so a card already drawn stays while its page draws the
+ * same squad again.
+ */
+export function cardKey(data: SquadCardData): string {
+  return JSON.stringify(data);
 }
 
 /**
@@ -363,7 +409,7 @@ export function squadCardSvg(
     );
     y += LINE;
   }
-  if (fields.has("transfers")) {
+  if (fields.has("transfers") && data.moves !== null) {
     body.push(text(PAD, y + 34, copy.transfers, { size: 26, weight: 700, fill: BOARD_MUTED }));
     y += 52;
     if (data.moves.length === 0) {

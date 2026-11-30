@@ -10,7 +10,10 @@ public bootstrap's deadlines (cached under ``data/runtime/weekly-schedule`` for 
 clock and the markers of the runs it has already started, it starts at most one weekly run, for
 the first gameweek whose deadline is still ahead:
 
-- the final run, once per gameweek, from the deadline minus the lead;
+- the final run, once per gameweek, from the deadline minus the lead, once the gameweek before
+  is finished and checked: a midweek round can close a day after the one before it, and a
+  capture taken while that week is unsettled is mid-gameweek, which the handoff refuses. It
+  waits tick by tick while a run still fits before the deadline;
 - a morning run, once per UTC day, from the morning time, unless the final run would start
   before a morning run could finish;
 - inside a fixture gap, where that deadline is more than the lead-time window away at the
@@ -181,6 +184,8 @@ class Decision:
     final_start: datetime
     marker: str
     reason: str
+    #: The gameweek before, when it was not finished and checked: what a final run waited for.
+    unsettled: int | None = None
 
 
 def utc_text(instant: datetime) -> str:
@@ -238,8 +243,9 @@ def decide(
     """Pure: the action of this tick, from the deadlines, the clock and the runs started.
 
     `settled` holds the gameweeks the bootstrap says are finished and checked. A fixture gap
-    reads it for the settled view, and a morning run inside the window waits for the gameweek
-    before to be in it: until then a capture is mid-gameweek and the handoff refuses it.
+    reads it for the settled view, and both a morning run inside the window and the final run
+    wait for the gameweek before to be in it: until then a capture is mid-gameweek and the
+    handoff refuses it. The final run waits while a run still fits before the deadline.
     """
 
     if lead_hours < run_hours:
@@ -259,8 +265,11 @@ def decide(
     morning = f"morning-{now.astimezone(UTC):%Y-%m-%d}"
     morning_from = morning_start(now, morning_utc)
 
+    listed = {week for week, _ in events}
+    unsettled = gameweek - 1 if gameweek - 1 in listed and gameweek - 1 not in settled else None
+
     def chosen(action: Action, reason: str, marker: str = "") -> Decision:
-        return Decision(action, gameweek, deadline, final_start, marker, reason)
+        return Decision(action, gameweek, deadline, final_start, marker, reason, unsettled)
 
     if now >= final_start:
         if final in markers:
@@ -268,10 +277,22 @@ def decide(
         if deadline - now < run:
             # Rounded half away from zero, as .NET's "0" format rounds.
             minutes = math.floor((deadline - now).total_seconds() / 60 + 0.5)
+            cause = (
+                "" if unsettled is None else f"gameweek {unsettled} is not finished and checked, "
+            )
             return chosen(
                 "missed",
-                f"the final run for gameweek {gameweek} did not start: the deadline is "
+                f"the final run for gameweek {gameweek} did not start: {cause}the deadline is "
                 f"{minutes} min away and a run takes about {_hours(run_hours)} h",
+            )
+        if unsettled is not None:
+            # GW14 of 2026-27 has its final run 31 h after GW13's last kickoff, and GW11 took
+            # 21 h to be checked: a final run started before the check stops at the handoff
+            # and the week has no advice, so waiting loses nothing that starting would give.
+            return chosen(
+                "none",
+                f"gameweek {unsettled} is not finished and checked yet; the final run for "
+                f"gameweek {gameweek} waits for it until {utc_text(deadline - run)}",
             )
         return chosen("final", f"the final run for gameweek {gameweek}", final)
     if now < morning_from:
@@ -306,14 +327,12 @@ def decide(
         )
     if morning in markers:
         return chosen("none", "today's morning run has already started")
-    previous = gameweek - 1
-    listed = {week for week, _ in events}
-    if previous in listed and previous not in settled:
+    if unsettled is not None:
         # GW12 of 2026-27 closed six days after GW11, inside the window while GW11 was still
         # being played; each morning run then stopped at the handoff and raised an alarm.
         return chosen(
             "none",
-            f"gameweek {previous} is not finished and checked yet; morning runs for gameweek "
+            f"gameweek {unsettled} is not finished and checked yet; morning runs for gameweek "
             f"{gameweek} wait for it",
         )
     if final_start - now < run:
@@ -682,13 +701,18 @@ def alarm_text(subject: str, verb: str, stage: str, detail: str) -> str:
 
 def missed_alarm(decision: Decision, season: str, now: datetime, run_hours: float) -> str:
     minutes = math.floor((decision.deadline - now).total_seconds() / 60 + 0.5)
+    waited = (
+        ""
+        if decision.unsettled is None
+        else f"gameweek {decision.unsettled} was still not finished and checked, "
+    )
     return alarm_text(
         f"the final run for gameweek {decision.gameweek} "
         f"(`final-{season}-gw{decision.gameweek:02d}`)",
         "was missed",
         "gate",
-        f"At {utc_text(now)} the deadline {utc_text(decision.deadline)} was {minutes} min "
-        f"away and a run takes about {_hours(run_hours)} h, so no run was started.",
+        f"At {utc_text(now)} {waited}the deadline {utc_text(decision.deadline)} was {minutes} "
+        f"min away and a run takes about {_hours(run_hours)} h, so no run was started.",
     )
 
 

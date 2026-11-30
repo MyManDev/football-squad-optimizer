@@ -56,6 +56,7 @@ export function MemberLiveScoreCard({
   refreshing = false,
   activity = null,
   matchesOver,
+  pointsFinal = false,
 }: {
   /** Whose score it is: each member's figure counts from its own last value. */
   entryId?: number;
@@ -76,8 +77,14 @@ export function MemberLiveScoreCard({
    * the count would stay at zero through a whole match day.
    */
   matchesOver?: number;
+  /**
+   * FPL has finished every match of the member's clubs this week, their bonus checked: the
+   * points are the week's own, no longer live, so the figure takes the plain points label and
+   * the bonus reads as added, though another club's match may still be on.
+   */
+  pointsFinal?: boolean;
 }) {
-  const { language, locale } = useLanguage();
+  const { language, locale, messages } = useLanguage();
   const copy = COPY[language];
   if (
     score === null ||
@@ -122,7 +129,7 @@ export function MemberLiveScoreCard({
             />
           )}
           <Stat
-            label={copy.net}
+            label={pointsFinal ? messages.live.weekPoints : copy.net}
             value={
               // The GOL moment's points run here; the figure counts to each new score.
               <span className={styles.total} data-live-total>
@@ -141,7 +148,9 @@ export function MemberLiveScoreCard({
             value={`${integer(matchesOver ?? score.fixtures_finished)} / ${integer(score.fixtures_total)}`}
           />
         </StatRow>
-        <p className={styles.bonus}>{score.bonus_confirmed ? copy.bonusDone : copy.bonusPending}</p>
+        <p className={styles.bonus}>
+          {score.bonus_confirmed || pointsFinal ? copy.bonusDone : copy.bonusPending}
+        </p>
         <LivePlayerActivity
           identity={String(gameweek)}
           sourceTime={score.source_time}

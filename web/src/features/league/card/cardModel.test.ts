@@ -9,6 +9,7 @@ import {
   CARD_WIDTH,
   cardData,
   fitText,
+  playedCardData,
   squadCardSvg,
   textWidth,
   type CardCopy,
@@ -129,6 +130,7 @@ describe("squadCardSvg", () => {
   it("draws only the transfers and the expected points when those two are picked", () => {
     const { data } = plan();
     const { svg } = svgOf(["transfers", "points"]);
+    if (data.moves === null) throw new Error("a plan states its transfers");
     expect(svg).toContain(">Transfers<");
     if (data.moves.length === 0) expect(svg).toContain(">No Transfers<");
     for (const move of data.moves) {
@@ -339,5 +341,51 @@ describe("the card's colours", () => {
   it.each(Object.entries(CARD_COLOURS))("draws %s as tokens.css sets it", (token, value) => {
     const set = root.match(new RegExp(`\\s${token}:\\s*(#[0-9a-fA-F]{6});`))?.[1];
     expect(set?.toLowerCase()).toBe(value);
+  });
+});
+
+describe("the card of the squad played in a week", () => {
+  const squad = () => {
+    const held = mockEntrySquadEnvelopes[ENTRY]!.payload;
+    return {
+      ...held,
+      gameweek: 12,
+      active_chip: "3xc",
+      starting_xi: held.starting_xi.map((row, index) => ({ ...row, is_captain: index === 1 })),
+      bench: held.bench.map((row) => ({ ...row, is_captain: false })),
+    };
+  };
+
+  it("names the week, the eleven, the bench, the captain and the chip, and no transfers", () => {
+    const data = playedCardData(squad())!;
+    expect(data).toMatchObject({
+      played: true,
+      gameweek: 12,
+      moves: null,
+      expectedPoints: null,
+      chip: "3xc",
+    });
+    expect(data.starters).toHaveLength(11);
+    expect(data.bench).toHaveLength(4);
+    expect(data.captain?.id).toBe(squad().starting_xi[1]!.player_id);
+    const { svg } = squadCardSvg(
+      data,
+      new Set<CardField>(["lineup", "captain", "transfers"]),
+      copy,
+    );
+    expect(svg).not.toContain(">Transfers<");
+    expect(svg).not.toContain(">No Transfers<");
+    expect(svg).toContain(`Captain: ${data.captain!.name}`);
+  });
+
+  it("is not drawn without a whole eleven or a captain", () => {
+    const held = squad();
+    expect(playedCardData({ ...held, starting_xi: held.starting_xi.slice(1) })).toBeNull();
+    expect(
+      playedCardData({
+        ...held,
+        starting_xi: held.starting_xi.map((row) => ({ ...row, is_captain: false })),
+      }),
+    ).toBeNull();
   });
 });

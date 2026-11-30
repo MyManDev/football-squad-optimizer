@@ -124,8 +124,9 @@ const number = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 const nullableNumber = (value: unknown) => value === null || number(value);
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+/** A UTC instant, written with "Z" or with the explicit "+00:00" offset. */
 const stamp = (value: unknown): value is string =>
-  text(value) && /Z$/.test(value) && Number.isFinite(Date.parse(value));
+  text(value) && /(Z|\+00:00)$/.test(value) && Number.isFinite(Date.parse(value));
 const same = (left: number, right: number) => Math.abs(left - right) < 1e-8;
 
 function score(value: unknown): WeeklyScore {
@@ -295,9 +296,15 @@ export function checkedHistory(
         stamp(row.advice_generated_at_utc) &&
         stamp(row.advice_captured_at_utc),
     );
+    // The advice is built from a capture taken before the deadline. A plan a member
+    // requested is also generated before it. The server's own baseline may be generated
+    // later: a week whose published page was never recorded is solved again after the
+    // deadline, from the capture that page was built from.
     requireThat(
       Date.parse(row.advice_captured_at_utc) <= Date.parse(row.advice_generated_at_utc) &&
-        Date.parse(row.advice_generated_at_utc) < Date.parse(row.deadline_utc),
+        Date.parse(row.advice_captured_at_utc) < Date.parse(row.deadline_utc) &&
+        (row.advice_source !== "requested_server" ||
+          Date.parse(row.advice_generated_at_utc) < Date.parse(row.deadline_utc)),
     );
     requireThat(
       stamp(row.outcome_captured_at_utc) &&

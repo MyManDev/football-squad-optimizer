@@ -1,24 +1,32 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useLanguage } from "../../../i18n/context";
+import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { EntryView } from "../types";
-import { placesMoved, type LeagueRace, type RaceLine } from "./leagueRace";
+import {
+  placesMoved,
+  RACE_COLUMN,
+  RACE_LEFT as LEFT,
+  RACE_RIGHT as RIGHT,
+  raceColumn,
+  type LeagueRace,
+  type RaceLine,
+} from "./leagueRace";
 import styles from "./LeagueRaceCard.module.css";
 
 /** Every place has its own row this many pixels apart, whatever the league's size. */
 export const RACE_ROW = 20;
-/** Every gameweek has its own column; a long season scrolls inside the chart. */
-export const RACE_COLUMN = 48;
-const LEFT = 32;
 const TOP = 14;
 const BOTTOM = 26;
-const RIGHT = 18;
+/** Where the place numbers end, right-aligned left of the first gameweek. */
+const PLACES_END = LEFT - 12;
+/** The plot starts a little right of the place numbers; the week's band is cut there. */
+const PLOT_LEFT = PLACES_END + 4;
 
-const x = (index: number) => LEFT + index * RACE_COLUMN;
 const y = (place: number) => TOP + (place - 1) * RACE_ROW;
 
 /** The line through a member's places, broken where a week has no place. */
-function path(line: RaceLine): string {
+function path(line: RaceLine, x: (index: number) => number): string {
   let d = "";
   let drawing = false;
   line.ranks.forEach((place, index) => {
@@ -56,6 +64,7 @@ export function LeagueRaceCard({
   const copy = messages.leagueMembers;
   const titleId = useId();
   const memberId = useId();
+  const plotId = useId();
   const chart = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [weekIndex, setWeekIndex] = useState(race.gameweeks.length - 1);
@@ -64,6 +73,8 @@ export function LeagueRaceCard({
     race.lines.find((line) => line.entryId === initialEntry) ??
     race.lines[0]!;
   const week = Math.min(weekIndex, race.gameweeks.length - 1);
+  const column = raceColumn(race.gameweeks.length, useInnerWidth(chart));
+  const x = (index: number) => LEFT + index * column;
 
   // The latest weeks are the ones a member comes back for, so the chart opens on them.
   useEffect(() => {
@@ -78,8 +89,9 @@ export function LeagueRaceCard({
     ]),
   );
   const name = (entryId: number) => names.get(entryId) ?? copy.unknownMember;
-  const width = LEFT + (race.gameweeks.length - 1) * RACE_COLUMN + RIGHT;
+  const width = LEFT + (race.gameweeks.length - 1) * column + RIGHT;
   const height = TOP + (race.places - 1) * RACE_ROW + BOTTOM;
+  const bandHeight = height - BOTTOM + 6;
   const moves = race.lines
     .map((line) => ({ line, moved: placesMoved(line, week) }))
     .filter(
@@ -148,19 +160,29 @@ export function LeagueRaceCard({
           role="img"
           aria-label={copy.raceChart(name(highlighted.entryId))}
         >
-          <rect
-            className={styles.guide}
-            x={-RACE_COLUMN / 2}
-            y={0}
-            width={RACE_COLUMN}
-            height={height - BOTTOM + 6}
-            style={{ transform: `translateX(${x(week)}px)` }}
-          />
+          {/* The selected week's band: the narrowest column wide, centred on its week, and cut
+              where the plot starts so it never runs under the place numbers. Every column
+              width draws a band of its own, so the first measurement of the page and a resize
+              move nothing; only a step to another week slides it. */}
+          <clipPath id={plotId}>
+            <rect x={PLOT_LEFT} y={0} width={width - PLOT_LEFT} height={bandHeight} />
+          </clipPath>
+          <g clipPath={`url(#${plotId})`}>
+            <rect
+              key={column}
+              className={styles.guide}
+              x={-RACE_COLUMN / 2}
+              y={0}
+              width={RACE_COLUMN}
+              height={bandHeight}
+              style={{ transform: `translateX(${x(week)}px)` }}
+            />
+          </g>
           {Array.from({ length: race.places }, (_, index) => (
             <text
               key={index}
               className={styles.place}
-              x={LEFT - 12}
+              x={PLACES_END}
               y={y(index + 1)}
               data-place={index + 1}
             >
@@ -180,8 +202,8 @@ export function LeagueRaceCard({
               data-highlighted={line === highlighted ? "" : undefined}
               onClick={() => setChosen(line.entryId)}
             >
-              <path className={styles.hit} d={path(line)} />
-              <path className={styles.line} d={path(line)} />
+              <path className={styles.hit} d={path(line, x)} />
+              <path className={styles.line} d={path(line, x)} />
             </g>
           ))}
           {highlighted.ranks.map((place, index) => {

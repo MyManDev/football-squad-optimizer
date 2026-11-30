@@ -240,6 +240,7 @@ do not move.
 | `generate_club_news_fixture.py` | fixture generator | committed club-news fixture | 2026-09-08 |
 | `generate_honesty_stems.py` | code generator | `src/squadopt/contracts/honesty_stems.py` from `docs/contracts/honesty_words.json`, so an installed wheel needs no `docs/` folder | 2026-09-19 |
 | `generate_sample_data.py` | fixture generator | `data/sample/`; `docs/data_pipeline.md` | 2026-08-11 |
+| `subset_web_fonts.py` | code generator | `web/src/design/fonts/`: `*-turkish-*-normal.woff2`, the Ğ ğ İ Ş ş of each face `fonts.css` declares; `allura-signature-400-normal.woff2`, the opening signature's letters; and `sources.json`, the package version and sha256 of the file each was cut from. Cut from the `@fontsource` packages after `npm ci` in `web/`; needs fontTools and brotli (`pip install fonttools brotli`), which the project's dependencies leave out; checked by `web/src/design/fonts.test.ts` | 2026-11-30 |
 
 After exporting official scoring vectors, run
 `npx prettier --write src/features/liveScore/officialScoring.vectors.json` from

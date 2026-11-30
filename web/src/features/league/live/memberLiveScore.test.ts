@@ -9,6 +9,7 @@ import {
   type LiveExample,
 } from "../../../fixtures/forwarder";
 import { scoreMemberWeek } from "../../liveScore/officialScoring";
+import { testFixtures, testPicks, testWeek } from "../../../testSupport/liveWeek";
 import { memberLiveScore } from "./memberLiveScore";
 
 const SEASON = "2026-27";
@@ -121,5 +122,47 @@ describe("the member's live week from the forwarder and the capture's table", ()
       reason: "score_refused",
       detail: "missing_pick",
     });
+  });
+});
+
+describe("the member's points being the week's own", () => {
+  // The evening of a played day: every match is past its window and every pick has played.
+  const played = (finished: readonly number[]) =>
+    testWeek({
+      picks: testPicks().map((pick) => ({ ...pick, minutes: 90 })),
+      fixtures: testFixtures().map((fixture) => ({
+        ...fixture,
+        finished: finished.includes(fixture.id),
+      })),
+      sourceTime: "2026-11-21T22:00:00Z",
+    });
+  const final = (input: ReturnType<typeof played>) => {
+    const result = memberLiveScore(input);
+    if (!result.ok) throw new Error(result.reason);
+    return result.live;
+  };
+
+  it("waits for FPL to finish every match of the member's clubs, whatever the windows say", () => {
+    // Over by the window, but FPL has checked no bonus: the points are still live.
+    expect(final(played([]))).toMatchObject({ matchesOver: 3, pointsFinal: false });
+    expect(final(played([101, 102])).pointsFinal).toBe(false);
+    const done = final(played([101, 102, 103]));
+    expect(done.score.bonus_confirmed).toBe(true);
+    expect(done.pointsFinal).toBe(true);
+  });
+
+  it("leaves out a match none of the member's clubs plays", () => {
+    // A fourth match of two other clubs, still to be finished by FPL.
+    const input = testWeek({
+      picks: testPicks().map((pick) => ({ ...pick, minutes: 90 })),
+      fixtures: [
+        ...testFixtures().map((fixture) => ({ ...fixture, finished: true })),
+        { id: 104, home: 7, away: 8, kickoff: "2026-11-21T20:00:00Z", finished: false },
+      ],
+      sourceTime: "2026-11-21T20:30:00Z",
+    });
+    const live = final(input);
+    expect(live.score.bonus_confirmed).toBe(false);
+    expect(live.pointsFinal).toBe(true);
   });
 });

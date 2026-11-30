@@ -566,6 +566,11 @@ describe("the reading order around the squad", () => {
     expect(before(decision, toggle)).toBe(true);
     expect(before(toggle, history)).toBe(true);
   });
+
+  it("makes the way to the history a link with the shared tap target", () => {
+    show("tr");
+    expect(parts().history).toHaveClass("tap-target");
+  });
 });
 
 function resizableViewport(initialWidth: number) {
