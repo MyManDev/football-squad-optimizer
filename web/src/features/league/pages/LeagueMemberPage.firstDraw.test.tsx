@@ -366,7 +366,13 @@ describe("once drawn", () => {
     expect(skeleton()).toBeNull();
     expect(decision()).toBe(drawn);
 
+    // The scoreboard answers first. Its finished week makes the history wanted while that
+    // read is still on its way, so only the page's own latch keeps the decision drawn.
     again.answer();
+    await settle();
+    expect(skeleton()).toBeNull();
+    expect(decision()).toBe(drawn);
+
     historyAgain.answer();
     await settle();
     expect(skeleton()).toBeNull();
