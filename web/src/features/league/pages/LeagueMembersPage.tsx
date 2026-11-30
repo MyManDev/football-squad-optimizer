@@ -1,7 +1,7 @@
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { useLeagueId } from "../useLeague";
 import { Link } from "react-router";
-import { Fragment, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { EmptyState } from "../../../design/components/EmptyState";
@@ -10,7 +10,7 @@ import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { useFixtures } from "../../fixtures/data";
 import type { FixturesPayload } from "../../fixtures/types";
-import { gameweekDeadline, useDeadlineClock } from "../advice/deadline";
+import { gameweekDeadline, useMinuteClock } from "../advice/deadline";
 import { viewerChipLines } from "../chipShape";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
 import { useOpenRows } from "../components/useOpenRows";
@@ -32,8 +32,8 @@ import type {
   Scoreboard,
 } from "../types";
 import { ScoreBug, TopWeek } from "./MemberTopBar";
-import { scoreBugCells } from "./scoreBug";
-import { memberWeekPolicy } from "./memberWeekPolicy";
+import { scoreBugCells, weekFigureLabel } from "./scoreBug";
+import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
 
@@ -48,17 +48,21 @@ export function LeagueMembersPage() {
   const fixtures = useFixtures();
   // The scoreboard the league race is drawn from; a missing or failed read draws no race.
   const scoreboard = useLeagueScoreboard();
-  // Re-read once a minute, so an open page notices its deadline passing.
-  const deadline = gameweekDeadline(
-    fixtures.data,
-    query.data?.payload.season,
-    query.data?.payload.gameweek,
-  );
-  const now = useDeadlineClock(deadline);
+  // Re-read once a minute and at the week policy's next boundary (a deadline, a kickoff, the
+  // end of a match's window), so an open page notices its deadline passing, and its top bar
+  // moves on with LIVE, at the moment they come.
+  const [boundary, setBoundary] = useState<number | null>(null);
+  const now = useMinuteClock(Date.now, boundary);
   const state =
     query.data === undefined
       ? null
       : memberWeekPolicy(query.data.payload, fixtures.data, scoreboard.data?.payload, now);
+  const nextBoundary = state?.changesIn == null ? null : state.clock + state.changesIn;
+  useEffect(() => {
+    if (boundary === nextBoundary) return undefined;
+    const timer = window.setTimeout(() => setBoundary(nextBoundary), 0);
+    return () => window.clearTimeout(timer);
+  }, [boundary, nextBoundary]);
   const deadlinePassed = state?.planClosed === true ? state.planDeadline : null;
   // The viewer's chips are published from before the deadline. Once it has passed, the bundle
   // the member's page and the LIVE pill read names the chip played at it: one read, held under
@@ -138,7 +142,10 @@ function Podium({
             {member.rank}
           </span>
           <span className={styles.podiumTeam}>{member.team_name ?? copy.unknownTeam}</span>
-          <Link className={styles.podiumManager} to={memberAddress(leagueId, member.entry_id!)}>
+          <Link
+            className={`${styles.podiumManager} tap-target`}
+            to={memberAddress(leagueId, member.entry_id!)}
+          >
             {member.manager_name ?? copy.unknownMember}
           </Link>
           <span className={`${styles.podiumTotal} num`}>
@@ -198,6 +205,18 @@ export function LeagueMembersView({
     : null;
   const state = memberWeekPolicy(view, now === undefined ? null : fixtures, scoreboard, now ?? 0);
   const deadline = state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
+  // The week LIVE names once it has moved past the published one, as on the member's page.
+  const week = topBarWeek(state, fixtures, view.season, {
+    gameweek: state.weeks.topBar ?? view.gameweek,
+    deadline,
+    passed: deadlinePassed,
+  });
+  // The members' week figures are the scored week's: last week only while that is the week
+  // before the one the bar names, and otherwise named by its own week.
+  const scoredLabel = weekFigureLabel(view.scored_gameweek, week.gameweek, {
+    lastWeek: copy.lastWeekLabel,
+    gameweekShort: messages.common.gameweekShort,
+  });
   // As on the member's page: past the deadline the bank and the free transfers are left out.
   const cells = viewerRow
     ? scoreBugCells(
@@ -206,6 +225,7 @@ export function LeagueMembersView({
         deadlinePassed || state.weeks.resources === null ? null : squad,
         locale,
         copy,
+        scoredLabel,
       )
     : [];
   const count = (value: number) => points(value, 0, locale);
@@ -224,11 +244,7 @@ export function LeagueMembersView({
   return (
     <div className={styles.page}>
       <header className={barStyles.topBar} data-zone="topbar">
-        <TopWeek
-          gameweek={state.weeks.topBar ?? view.gameweek}
-          deadline={deadline}
-          passed={deadlinePassed}
-        />
+        <TopWeek {...week} />
         <ScoreBug cells={cells} />
       </header>
 
@@ -253,7 +269,7 @@ export function LeagueMembersView({
                 <th scope="col">{copy.team}</th>
                 {phone ? null : (
                   <th scope="col" className={styles.week}>
-                    <span aria-hidden="true">{copy.lastWeekLabel}</span>
+                    <span aria-hidden="true">{scoredLabel}</span>
                     <span className="visually-hidden">{weekHeading}</span>
                   </th>
                 )}
@@ -304,7 +320,7 @@ export function LeagueMembersView({
                           </span>
                           <span className={styles.manager}>
                             <Link
-                              className={styles.memberLink}
+                              className={`${styles.memberLink} tap-target`}
                               to={memberAddress(leagueId, member.entry_id!)}
                             >
                               {member.manager_name ?? copy.unknownMember}

@@ -57,6 +57,12 @@ export interface MemberLiveScore {
    * and this says how far the week has been played.
    */
   matchesOver: number;
+  /**
+   * Whether FPL has finished every match the member's fifteen's clubs play this week. Its
+   * `finished` waits for a match's bonus to be checked, so the member's points are then the
+   * week's own: bonus, substitutions and captain settled, no longer live.
+   */
+  pointsFinal: boolean;
 }
 
 /** The forecast of the fielded eleven, on the same net basis as the live score. */
@@ -129,6 +135,7 @@ export function memberLiveScore({
     new Map(live.elements.map((element) => [element.element_id, element.points])),
   );
   if (lineup === null) return { ok: false, reason: "pick_not_in_table" };
+  const clubs = new Set([...resolved.values()].map((pick) => pick.club));
   return {
     ok: true,
     live: {
@@ -138,6 +145,10 @@ export function memberLiveScore({
       lineup,
       forecast: forecastPoints(lineup, member),
       matchesOver: matchesOver({ live, activity, table, fixtures }),
+      pointsFinal: live.fixtures.every(
+        (fixture) =>
+          fixture.finished || (!clubs.has(fixture.home_club) && !clubs.has(fixture.away_club)),
+      ),
       activity: activity === null ? null : playerActivities(activity, member.pick_order),
     },
   };

@@ -231,7 +231,9 @@ function PageHeader({ squad }: { squad: EntrySquad }) {
       : memberAddress(squad.league_id, squad.entry.entry_id);
   return (
     <header className={styles.header}>
-      <Link to={teamPath}>{copy.back}</Link>
+      <Link className="tap-target" to={teamPath}>
+        {copy.back}
+      </Link>
       <h1>{copy.title}</h1>
       <p>
         {team ? `${team} · ` : ""}

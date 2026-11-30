@@ -3,7 +3,7 @@ import { atRest } from "./atRest";
 import { expect, test, type Page } from "@playwright/test";
 import { MESSAGES } from "../src/i18n/messages";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 
 const apiOrigin = process.env.VITE_ADVICE_API_ORIGIN;
 
@@ -306,6 +306,10 @@ for (const language of ["tr", "en"] as const) {
       }
       if (route.request().method() === "POST") submissions.push(route.request().postDataJSON());
       const url = route.request().url();
+      if (route.request().method() === "GET" && new URL(url).pathname.endsWith("/advice")) {
+        await adviceNotStored(route, headers);
+        return;
+      }
       const [status, body] = url.endsWith("/capabilities")
         ? [
             200,

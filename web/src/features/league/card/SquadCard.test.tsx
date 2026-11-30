@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
-import type { EntryAdvice } from "../types";
+import type { EntryAdvice, EntrySquad } from "../types";
 import { SquadCard } from "./SquadCard";
 
 const ENTRY = 35249001;
@@ -228,4 +228,73 @@ it("offers no card for a plan without an eleven", () => {
   );
   expect(screen.getByText("This plan carries no eleven for a card.")).toBeInTheDocument();
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+describe("the card of the squad played in a closed week", () => {
+  // The fifteen as the live read names them, with the armbands the member set.
+  const played: EntrySquad = {
+    ...squad,
+    starting_xi: squad.starting_xi.map((row, index) => ({
+      ...row,
+      is_captain: index === 1,
+      is_vice_captain: index === 2,
+    })),
+    bench: squad.bench.map((row) => ({ ...row, is_captain: false, is_vice_captain: false })),
+  };
+  const captain = played.starting_xi[1]!;
+
+  function renderPlayed(draw = vi.fn(png)) {
+    const shown = render(
+      <LanguageProvider initialLanguage="tr">
+        <SquadCard squad={played} draw={draw} />
+      </LanguageProvider>,
+    );
+    const again = (value: EntrySquad) =>
+      shown.rerender(
+        <LanguageProvider initialLanguage="tr">
+          <SquadCard squad={value} draw={draw} />
+        </LanguageProvider>,
+      );
+    return { draw, again };
+  }
+
+  it("is titled as the week's squad and states no transfers or points", async () => {
+    const { draw } = renderPlayed();
+    expect(screen.queryByRole("checkbox", { name: "Transferler" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Beklenen puan" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Kartı oluştur" }));
+    await screen.findByRole("img", { name: `${played.gameweek}. hafta kadro kartı` });
+    const [svg] = draw.mock.calls[0]!;
+    expect(svg).toContain(`${played.gameweek}. hafta kadrosu`);
+    expect(svg).not.toContain(`${played.gameweek}. hafta planı`);
+    expect(svg).toContain(`Kaptan: ${captain.short_name || captain.name}`);
+    expect(svg).not.toContain(">Transferler<");
+    expect(svg).not.toContain(">Beklenen puan<");
+  });
+
+  it("keeps the drawn card while the page hands it the same squad again", async () => {
+    offerShare(async () => undefined);
+    const { draw, again } = renderPlayed();
+    fireEvent.click(screen.getByRole("button", { name: "Kartı oluştur" }));
+    await screen.findByRole("img");
+    // An equal squad in new objects, as a page's next render or a read with the same lineup
+    // brings it: the card stays, with its save and share.
+    again({
+      ...played,
+      starting_xi: played.starting_xi.map((row) => ({ ...row })),
+      bench: played.bench.map((row) => ({ ...row })),
+    });
+    expect(screen.getByRole("img")).toHaveAttribute("src", "blob:card-1");
+    expect(screen.getByRole("link", { name: "Kaydet" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Paylaş" })).toBeInTheDocument();
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    // Another armband is another card: the one drawn goes.
+    again({
+      ...played,
+      starting_xi: played.starting_xi.map((row, index) => ({ ...row, is_captain: index === 0 })),
+    });
+    await waitFor(() => expect(screen.queryByRole("img")).toBeNull());
+    expect(screen.queryByRole("link", { name: "Kaydet" })).toBeNull();
+  });
 });

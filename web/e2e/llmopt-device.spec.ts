@@ -10,7 +10,7 @@ import {
   preferenceScope,
   preferencesKey,
 } from "../src/features/league/advice/decisionPreferences";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 import { EXAMPLE_CLAIM, pickMember } from "./identity";
 import { dismissOpening } from "./dismissOpening";
 import { MESSAGES } from "../src/i18n/messages";
@@ -341,7 +341,7 @@ for (const enabled of [false, true]) {
     await page.route(`${advice}**`, (route) =>
       route.request().method() === "POST"
         ? answer(route, { job_id: "member-preference-job", status: "queued" }, 202)
-        : answer(route, { error: { code: "NOT_COMPUTED" } }, 404),
+        : adviceNotStored(route, CORS),
     );
     let workers = 0;
     page.on("worker", () => workers++);
@@ -420,9 +420,7 @@ for (const unavailable of ["blocked", "full"] as const) {
       if (request.method() === "GET") {
         const prefs = new URL(request.url()).searchParams.get("preferences");
         const result = answers.get(preferencesKey(checkedPreferences(JSON.parse(prefs ?? "{}"))));
-        return result
-          ? answer(route, result)
-          : answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+        return result ? answer(route, result) : adviceNotStored(route, CORS);
       }
       const body = request.postDataJSON();
       expect(body.window).toBe(1);

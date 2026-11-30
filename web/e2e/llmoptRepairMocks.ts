@@ -2,7 +2,7 @@ import { type Page, type Route } from "@playwright/test";
 import fixture from "../src/fixtures/device-plan/instances.json" with { type: "json" };
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks, openCalendar } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks, openCalendar } from "./leagueMocks";
 
 export const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 export const ENTRY = EXAMPLE_CLAIM.entryId;
@@ -20,6 +20,8 @@ export const answer = (route: Route, json: unknown, status = 200) =>
   route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: CORS })
     : route.fulfill({ json, status, headers: CORS });
+/** The service's answer to a GET for a plan it has not stored. */
+export const notStored = (route: Route) => adviceNotStored(route, CORS);
 type Language = "tr" | "en";
 
 export async function installMember(page: Page, language: Language, chipHistory = true) {

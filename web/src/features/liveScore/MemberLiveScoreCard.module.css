@@ -63,3 +63,100 @@
 .total {
   display: inline-block;
 }
+
+/*
+ * The card's place while its first read is on its way (MemberLiveScoreHold): Card's region
+ * (a hairline, then its parts a gap apart) with each part as tall as the card draws it, from
+ * the same tokens and units and in the same grids, so a phone's one-column details and
+ * two-column figures take the room they will, and a larger text size grows both alike.
+ */
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.bone {
+  display: block;
+  border-radius: var(--radius-s);
+  background: var(--color-surface-2);
+}
+
+/* Card's heading row: the title's line beside the refresh button. */
+.holdHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Card's title: --step-1 on a 1.2 line. */
+.holdTitle {
+  inline-size: min(60%, 12rem);
+  block-size: calc(1.2 * var(--step-1));
+}
+
+/* The refresh button's own least height. */
+.holdRefresh {
+  inline-size: 5rem;
+  block-size: 44px;
+}
+
+/* StatRow's grid: three across, two on a phone. */
+.holdFigures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+/* One figure as Stat draws it: its hairline and padding, the label's 16 px line, the 2 px gap
+   and the value, --step-2 on a 1.1 line. */
+.holdFigure {
+  block-size: calc(1px + var(--space-2) + 16px + 2px + 1.1 * var(--step-2));
+}
+
+@media (max-width: 480px) {
+  .holdFigures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The bonus line, a body line (--step-0 on 1.5), with its margins. */
+.holdBonus {
+  inline-size: 9rem;
+  block-size: calc(1.5 * var(--step-0));
+  margin: 0.5rem 0 1rem;
+}
+
+/* LivePlayerActivity's grid of players, with its margin: each player a --step--1 line on 1.5
+   inside its padding and border. */
+.holdPlayers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.holdPlayer {
+  block-size: calc(2 * 0.55rem + 2px + 1.5 * var(--step--1));
+}
+
+/* The details' grid: the captain and the time side by side, one under the other on a phone;
+   each a 0.8rem term on 1.5, the value's 0.2rem margin and a body line. */
+.holdDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
+.holdDetail {
+  block-size: calc(1.5 * 0.8rem + 0.2rem + 1.5 * var(--step-0));
+}
+
+/* The substitutions with none to name: the heading's 1em margin and its body line, then the
+   line that says none between 1em margins. */
+.holdSubstitutions {
+  block-size: calc(3 * var(--step-0) + 2 * 1.5 * var(--step-0));
+}

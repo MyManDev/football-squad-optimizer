@@ -12,8 +12,6 @@ export type LastWeekMovement =
  */
 export interface LastWeekResult {
   gameweek: number;
-  /** The week right before the one this page advises, so the card may call it last week. */
-  previous: boolean;
   /** The member's week net of the hits taken, from the scoreboard's own row for them. */
   net: number;
   movement: LastWeekMovement | null;
@@ -105,7 +103,6 @@ export function lastWeekResult(
 
   return {
     gameweek: week.gameweek,
-    previous: week.gameweek === squad.gameweek - 1,
     net,
     movement: moved,
     leagueMean:
