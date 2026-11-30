@@ -27,12 +27,13 @@ function shouldOpen(): boolean {
 
 /**
  * The signature's script face, fetched only for an opening that plays: every later page of
- * the tab, and every visit under reduced motion, used to download the 25 kB file for a mark
- * it never drew. The stylesheet declares the face with `font-display: swap`, so a signature
- * drawn before the file lands shows in the fallback and swaps.
+ * the tab, and every visit under reduced motion, used to download the file for a mark it never
+ * drew. The file holds only the signature's letters (4.6 kB, not the package's 26.5 kB). The
+ * stylesheet declares the face with `font-display: swap`, so a signature drawn before the file
+ * lands shows in the fallback and swaps.
  */
 function loadSignatureFace(): void {
-  void import("@fontsource/allura/latin-400.css");
+  void import("./signatureFace.css");
 }
 
 /**

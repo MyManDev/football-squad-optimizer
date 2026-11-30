@@ -8,15 +8,21 @@
    smeared. Plex Mono text that sets no weight of its own asks for 400 and is drawn with the
    500 face.
 
-   Each weight comes in two subsets: latin, and latin-ext for the Turkish letters (ğ ş İ).
-   The unicode ranges are the ones the @fontsource packages publish, so a page with no
-   latin-ext letter never downloads that file. Only woff2 is declared: every browser that runs
-   this site's module scripts reads it.
+   Each weight comes in three files, and a page downloads only those whose range holds a
+   letter it shows. latin carries English and every Turkish letter but five (ç ö ü ı â î û
+   are in it). The Turkish file carries those five, Ğ ğ İ Ş ş, cut from the package's
+   latin-ext file by scripts/subset_web_fonts.py with their outlines, spacing and features
+   unchanged: 1.5 to 3.5 kB where the whole latin-ext file is 9 to 14 kB. latin-ext carries
+   the rest of its package range (Č, ł, ő in a player's name) and is not fetched for Turkish
+   text. The latin and latin-ext ranges are the ones the @fontsource packages publish, with
+   the five Turkish letters taken out of latin-ext. Only woff2 is declared: every browser that
+   runs this site's module scripts reads it.
 
    The files come from @fontsource/bebas-neue, @fontsource/space-grotesk and
-   @fontsource/ibm-plex-mono (SIL Open Font License 1.1, see each package's LICENSE). The
-   build copies them into assets/ under hashed names, which _headers caches as immutable.
-   fonts.test.ts checks this file against the packages. */
+   @fontsource/ibm-plex-mono (SIL Open Font License 1.1, see each package's LICENSE; no family
+   reserves a font name, so a cut keeps its name). The build copies them into assets/ under
+   hashed names, which _headers caches as immutable. fonts.test.ts checks this file against
+   the packages and the cut files. */
 
 /* Bebas Neue */
 @font-face {
@@ -26,9 +32,17 @@
   font-display: swap;
   src: url("@fontsource/bebas-neue/files/bebas-neue-latin-ext-400-normal.woff2") format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bebas Neue";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/bebas-neue-turkish-400-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "Bebas Neue";
@@ -50,9 +64,17 @@
   src: url("@fontsource/space-grotesk/files/space-grotesk-latin-ext-400-normal.woff2")
     format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/space-grotesk-turkish-400-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "Space Grotesk";
@@ -72,9 +94,17 @@
   src: url("@fontsource/space-grotesk/files/space-grotesk-latin-ext-500-normal.woff2")
     format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/space-grotesk-turkish-500-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "Space Grotesk";
@@ -94,9 +124,17 @@
   src: url("@fontsource/space-grotesk/files/space-grotesk-latin-ext-600-normal.woff2")
     format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/space-grotesk-turkish-600-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "Space Grotesk";
@@ -116,9 +154,17 @@
   src: url("@fontsource/space-grotesk/files/space-grotesk-latin-ext-700-normal.woff2")
     format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/space-grotesk-turkish-700-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "Space Grotesk";
@@ -140,9 +186,17 @@
   src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-500-normal.woff2")
     format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-mono-turkish-500-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "IBM Plex Mono";
@@ -162,9 +216,17 @@
   src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-600-normal.woff2")
     format("woff2");
   unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/ibm-plex-mono-turkish-600-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
 }
 @font-face {
   font-family: "IBM Plex Mono";
