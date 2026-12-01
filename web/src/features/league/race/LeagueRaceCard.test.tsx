@@ -67,9 +67,9 @@ const highlightedEntry = (container: HTMLElement) =>
 const marks = (container: HTMLElement) =>
   [...container.querySelectorAll("circle")].map((mark) => mark.getAttribute("data-move"));
 const step = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-/** The selected week's band, drawn inside the plot's clip. */
+/** The selected week's band, the one rect the weeks' drawing holds. */
 const bandOf = (container: HTMLElement) =>
-  container.querySelector("g[clip-path] rect") as SVGRectElement;
+  container.querySelector("svg[role='img'] > rect") as SVGRectElement;
 
 describe("one timeline with a rank change", () => {
   it("keeps the current timeline endpoint when a new checked week has no member rows", () => {
@@ -333,19 +333,16 @@ describe("a chart as wide as its page", () => {
       Number(label.getAttribute("y")),
     );
     expect(rows.slice(1).map((value, index) => value - rows[index]!)).toEqual([RACE_ROW, RACE_ROW]);
-    // The band keeps the narrowest column's width, centred on the last week, inside a clip
-    // that starts right of the place numbers and ends with the chart.
+    // The band keeps the narrowest column's width, centred on the last week, in the weeks'
+    // drawing, which starts right of the place numbers and ends with the chart.
     const band = bandOf(container);
     expect(band.getAttribute("width")).toBe(String(RACE_COLUMN));
     expect(Number(band.getAttribute("x"))).toBe(-RACE_COLUMN / 2);
     expect(band.style.transform).toBe(`translateX(${weeks[2]}px)`);
-    const plot = [...container.querySelectorAll("rect")].find((rect) => rect !== band)!;
-    expect(band.parentElement!.getAttribute("clip-path")).toBe(`url(#${plot.parentElement!.id})`);
+    const [start, , drawn] = band.ownerSVGElement!.getAttribute("viewBox")!.split(" ").map(Number);
     const placesEnd = Number(container.querySelector("text[data-place]")!.getAttribute("x"));
-    expect(Number(plot.getAttribute("x"))).toBeGreaterThan(placesEnd);
-    expect(Number(plot.getAttribute("x")) + Number(plot.getAttribute("width"))).toBe(
-      weeks[2]! + RACE_RIGHT,
-    );
+    expect(start!).toBeGreaterThan(placesEnd);
+    expect(start! + drawn!).toBe(weeks[2]! + RACE_RIGHT);
   });
 
   it("draws a new band for a new column width, and slides the same band through the weeks", () => {

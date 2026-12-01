@@ -64,7 +64,6 @@ export function LeagueRaceCard({
   const copy = messages.leagueMembers;
   const titleId = useId();
   const memberId = useId();
-  const plotId = useId();
   /** The place numbers and the weeks together, as wide as the card: the weeks fill it. */
   const frame = useRef<HTMLDivElement>(null);
   /** The weeks alone, which scroll sideways where the season is longer than the card. */
@@ -187,24 +186,19 @@ export function LeagueRaceCard({
             role="img"
             aria-label={copy.raceChart(name(highlighted.entryId))}
           >
-            {/* The selected week's band: the narrowest column wide, centred on its week, and cut
-                where the plot starts so it never runs under the place numbers. Every column
-                width draws a band of its own, so the first measurement of the page and a resize
-                move nothing; only a step to another week slides it. */}
-            <clipPath id={plotId}>
-              <rect x={PLOT_LEFT} y={0} width={width - PLOT_LEFT} height={bandHeight} />
-            </clipPath>
-            <g clipPath={`url(#${plotId})`}>
-              <rect
-                key={column}
-                className={styles.guide}
-                x={-RACE_COLUMN / 2}
-                y={0}
-                width={RACE_COLUMN}
-                height={bandHeight}
-                style={{ transform: `translateX(${x(week)}px)` }}
-              />
-            </g>
+            {/* The selected week's band: the narrowest column wide, centred on its week. This
+                drawing starts where the place numbers end, so the band never runs under them.
+                Every column width draws a band of its own, so the first measurement of the page
+                and a resize move nothing; only a step to another week slides it. */}
+            <rect
+              key={column}
+              className={styles.guide}
+              x={-RACE_COLUMN / 2}
+              y={0}
+              width={RACE_COLUMN}
+              height={bandHeight}
+              style={{ transform: `translateX(${x(week)}px)` }}
+            />
             {race.gameweeks.map((gameweek, index) => (
               <text key={gameweek} className={styles.gameweek} x={x(index)} y={height - 6}>
                 {gameweek}
