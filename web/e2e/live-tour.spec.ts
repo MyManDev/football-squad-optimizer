@@ -17,6 +17,7 @@ import {
   membersAddress,
   MEMBER_TOOLS,
 } from "../src/lib/leagueAddresses";
+import { sidewaysOverflow } from "./sidewaysOverflow";
 
 // This check reads the current publication only, never a historical season store.
 const LIVE_SEASON = "2026-27";
@@ -313,15 +314,10 @@ async function visit(
       if ((await key.count()) !== 1 || (await key.inputValue()) !== "")
         issues.push({ check: "key-step", reason: "LLMOPT did not reach the empty key step" });
     }
-    const width = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      content: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-    }));
-    if (width.content > width.viewport + 1)
-      issues.push({
-        check: "overflow",
-        reason: `horizontal overflow: ${width.content}px > ${width.viewport}px`,
-      });
+    // A live page's words can name people, so the lines leave them out.
+    const crossing = await sidewaysOverflow(page, { words: false });
+    if (crossing.length > 0)
+      issues.push({ check: "overflow", reason: `past the screen's edge: ${crossing.join("; ")}` });
   } catch (error) {
     issues.push({
       check: "content",

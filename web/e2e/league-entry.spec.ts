@@ -5,6 +5,7 @@ import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { atRest } from "./atRest";
 import { NO_LEAGUE } from "./leagueState";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 // This is the first visit: no league remembered.
 test.use({ storageState: NO_LEAGUE });
@@ -119,9 +120,7 @@ for (const language of ["tr", "en"] as const) {
     expect((await site.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await atRest(page);
     expect(await onFirstScreen()).toBe(true);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
 
     const results = await new AxeBuilder({ page }).analyze();
     expect(
@@ -162,7 +161,7 @@ for (const viewport of [
 
     const size = await title.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
     expect(size).toBeGreaterThanOrEqual(48);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    await expectNoSidewaysOverflow(page);
   });
 }
 

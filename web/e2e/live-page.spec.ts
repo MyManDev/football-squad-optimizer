@@ -31,6 +31,7 @@ import {
   rivalFifteen,
   serveCalendar,
 } from "./liveWeek";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * LIVE (the synthesis of 2026-11-11 and the owner's decisions of that day) in its five
@@ -358,10 +359,7 @@ for (const context of CONTEXTS) {
         const end = (await fixtures.boundingBox())!;
         expect(end.x + end.width).toBeLessThanOrEqual(width);
       }
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        `${width}px scrolls sideways`,
-      ).toBe(true);
+      await expectNoSidewaysOverflow(page, `${width}px: nothing crosses the screen's edge`);
       expect(await smallControls(page), `${width}px`).toEqual([]);
       if (width === WIDTHS[0]) {
         // The pill and the page read each bundle once, under the one key they share.

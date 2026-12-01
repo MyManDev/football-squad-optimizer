@@ -18,6 +18,8 @@ export default defineConfig({
     "**/live-page.spec.ts",
     "**/live-motion-engines.spec.ts",
     "**/opening-signature.spec.ts",
+    // The edge reader the sideways checks above share, tested on each engine itself.
+    "**/sideways-overflow.spec.ts",
   ],
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

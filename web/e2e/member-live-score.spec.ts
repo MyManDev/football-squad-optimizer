@@ -14,6 +14,7 @@ import {
 } from "../src/fixtures/forwarder";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { closedWeek, MARKED } from "./liveWeek";
+import { expectNoSidewaysOverflow, sidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * The member's live week (#1008, source A) with a mocked FPL forwarder: once the page's
@@ -186,9 +187,7 @@ for (const width of [375, 1280]) {
       await refresh.click();
       await expect(card.getByLabel("Asist: 1", { exact: true })).toBeVisible();
       await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "2");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
+      await expectNoSidewaysOverflow(page);
       await card.evaluate((node) =>
         Promise.all(
           node
@@ -304,17 +303,15 @@ for (const width of [320, 375, 390]) {
         await expect(page.getByRole("status").filter({ hasText: "Gol:" })).toHaveText(
           `Gol: ${SCORER.name}, ${SCORER.goal} puan`,
         );
-        // Once risen, the board sits inside the screen, in its middle, and the page does not
-        // scroll sideways.
+        // Once risen, the board sits inside the screen, in its middle, and nothing on the page
+        // crosses the screen's edge while it stands.
         await page.waitForTimeout(600);
         const box = (await board.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(width);
         expect(box.y).toBeGreaterThan(800 * 0.2);
         expect(box.y + box.height).toBeLessThan(800 * 0.85);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        expect(await sidewaysOverflow(page), "nothing crosses the screen's edge").toEqual([]);
         await page.screenshot({ path: testInfo.outputPath(`goal-board-${width}.png`) });
         // It goes down by itself.
         await expect(board).toHaveCount(0, { timeout: 6_000 });

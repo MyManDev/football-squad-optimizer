@@ -5,6 +5,7 @@ import { mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
+import { expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const PAGE = `/league/${EXAMPLE_CLAIM.leagueId}/members/${EXAMPLE_CLAIM.entryId}/llmopt`;
@@ -114,6 +115,8 @@ for (const language of ["en", "tr"] as const) {
         await expect(input).toBeFocused();
         await expect.poll(async () => (await listPosition(conversation)).remaining).toBeLessThan(1);
       }
+      // The conversation scrolls up and down only: nothing in it scrolls sideways.
+      await expectNothingScrollsSidewaysInside(conversation);
 
       // A reader who scrolls back keeps that position when another answer arrives.
       await conversation.evaluate((list) => {

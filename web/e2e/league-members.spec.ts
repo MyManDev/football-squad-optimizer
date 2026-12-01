@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { atRest } from "./atRest";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import type { LeagueMembers, LeagueViewEnvelope } from "../src/features/league/types";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
@@ -28,9 +29,7 @@ for (const language of ["tr", "en"] as const) {
       ).toBeVisible();
     }
     await expect(settings.getByRole("group", { name: copy.windowLegend })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
-      false,
-    );
+    await expectNoSidewaysOverflow(page);
     await settings.screenshot({ path: testInfo.outputPath(`approved-names-${language}-360.png`) });
   });
 }
