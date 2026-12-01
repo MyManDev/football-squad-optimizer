@@ -34,7 +34,7 @@ it("pins neighbours to standings order and refuses unknown, own and malformed ID
   expect(boundedRivalIds(members, 10_999, null, null)).toEqual([10_998]);
 });
 
-it("reads at most four rival squads in a 1000-member league and one new typed selection", async () => {
+it("reads at most four rival squads in a 1000-member league, and one more for a newly linked rival", async () => {
   const base = mockEntrySquadEnvelopes[EXAMPLE_MEMBER.entry_id]!;
   const snapshot = "fpl-live-bounded-rivals";
   const index = mockEntryAdviceIndex(EXAMPLE_MEMBER.entry_id);
@@ -73,16 +73,20 @@ it("reads at most four rival squads in a 1000-member league and one new typed se
   );
   const { result, rerender, unmount } = renderHook(
     ({ search }) => useLeagueMemberData(String(OWN), new URLSearchParams(search)),
-    { wrapper, initialProps: { search: "mode=ortak-koru&rival=10999" } },
+    { wrapper, initialProps: { search: "rival=10999" } },
   );
   await waitFor(() => expect(result.current.deviceRivals.squads).toHaveLength(4));
   await waitFor(() => expect(query.isFetching()).toBe(0));
   expect(load.mock.calls.map(([id]) => id).sort()).toEqual([10_001, 10_499, OWN, 10_501, 10_999]);
-  rerender({ search: "mode=ortak-koru&rival=10998" });
-  await waitFor(() => expect(result.current.selection.request.rivalEntryId).toBe(10_998));
+  rerender({ search: "rival=10998" });
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith(10_998));
   await waitFor(() => expect(query.isFetching()).toBe(0));
   expect(load).toHaveBeenCalledTimes(6);
-  expect(load).toHaveBeenLastCalledWith(10_998);
+  // The squad is read, yet the plan names no rival: it is the most-points plan.
+  expect(result.current.selection.request).toMatchObject({
+    strategy: "saf-puan",
+    rivalEntryId: null,
+  });
   unmount();
   query.clear();
 });

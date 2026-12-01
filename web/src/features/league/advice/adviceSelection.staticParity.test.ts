@@ -12,6 +12,10 @@
  * themselves run to several hundred kilobytes); a mismatch prints the selection that
  * moved. Recording again (`RECORD_STATIC_PARITY=1`) is a deliberate change to
  * what the static site shows, never a way to make this test pass.
+ *
+ * It was recorded again once, when the member page came to plan for the most points only: a
+ * link that names a `mode` or a `rival` no longer chooses a strategy or a rival, so those
+ * entries now hold what the same link answers without them, and no other entry moved.
  */
 
 import { createHash } from "node:crypto";
@@ -205,6 +209,23 @@ describe("the resolver with no compute service", () => {
       const request = (selection as { request: object }).request;
       expect(Object.keys(request), name).not.toContain("top100Weight");
       expect(Object.keys(request), name).not.toContain("managersWord");
+    }
+  });
+
+  it("answers a link that names a mode or a rival as it answers the link without them", () => {
+    for (const [name, index] of Object.entries(INDEXES)) {
+      for (const link of LINKS.filter((link) => /(^|&)(mode|rival)=/.test(link))) {
+        const without = new URLSearchParams(link);
+        without.delete("mode");
+        without.delete("rival");
+        for (const context of [undefined, { season: BASE.season, gameweek: BASE.gameweek }]) {
+          const args = [BASE.league_id, ENTRY, MEMBERS, index, context] as const;
+          expect(
+            resolvePublishedAdvice(new URLSearchParams(link), ...args),
+            `${name} | ${link}`,
+          ).toStrictEqual(resolvePublishedAdvice(without, ...args));
+        }
+      }
     }
   });
 

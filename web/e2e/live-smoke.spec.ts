@@ -521,11 +521,7 @@ test("published league and member journey works without submitting a solve", asy
     const closed = deadline !== undefined && Date.now() >= Date.parse(deadline);
     if (closed) await expect(page.getByTestId("deadline-passed")).toBeVisible();
     if (deviceMenu && !closed) await expect(page.locator("[data-device-compute]")).toBeEnabled();
-    for (const selector of [
-      'input[name="strategy"][value="saf-puan"]',
-      'input[name="window"][value="1"]',
-      'input[name="chip"][value=""]',
-    ])
+    for (const selector of ['input[name="window"][value="1"]', 'input[name="chip"][value=""]'])
       if (closed) await expect(page.locator(selector)).toHaveCount(0);
       else await expect(page.locator(selector)).toBeEnabled();
     // The Top 100 menu is offered by the compute service; with the PC backend down the page

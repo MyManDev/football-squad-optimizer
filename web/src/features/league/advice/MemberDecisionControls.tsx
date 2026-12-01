@@ -1,21 +1,10 @@
 /**
- * The member's own decision controls: strategy, rival, window.
+ * The member's own decision controls: the plan's window, then its settings.
  *
- * The strategies are the catalogue's computable ones: the producer publishes a file per
- * (strategy, rival) and an index that says which exist, so every option here names
- * something that was actually solved from this member's squad, and one that was not is
- * shown disabled. The rival list is the league's other members; the standings neighbour the
- * producer chose is the default and is labelled as such. Where it named no default, no
- * rival is shown as chosen: the request would name none, and a control that displayed
- * one would demand a choice the member appeared to have made. Windows are enabled only
- * where the index lists them (pure points at three and five weeks when this publish
- * solved them); a rival strategy stays at one week, and a window nobody computed is
- * shown disabled rather than hidden. A window carried in from another strategy falls
- * back to one the index lists.
- *
- * One option may carry the producer's declared rule as a label: the rule reads the
- * member's points gap to their rival and the gameweeks left, and names one of the three.
- * It marks, it does not choose: the checked option is still whatever the URL says.
+ * The plan is always the most expected points; the member chooses only how many weeks it
+ * looks ahead, one, three or five. A window is enabled where the index lists it, the
+ * service computes it or the device solves it, and a window nobody computed is shown
+ * disabled rather than hidden.
  *
  * The Top 100 influence is a row of weights beside the manager's word. Each one is a
  * file the producer solved for this member on the one-week pure-points plan; a weight
@@ -29,31 +18,24 @@
  *
  * With a compute service answering (`capabilities`), an option the publish did not solve
  * is still offered wherever the service computes it: any window the service lists, any
- * other member as the rival, any Top 100 setting and the manager's word when the current
- * capture has their inputs. The published file is shown where there is one and the compute
- * panel takes over where there is none. Without capabilities nothing here changes.
+ * Top 100 setting and the manager's word when the current capture has their inputs. The
+ * published file is shown where there is one and the compute panel takes over where there
+ * is none. Without capabilities nothing here changes.
  *
- * Selection lives in the URL (`mode`, `rival`, `window`, `llm`, `top100`, `chip`), the same
- * parameters the templates set and the compute panel reads, so the whole state stays shareable.
+ * Selection lives in the URL (`window`, `model`, `llm`, `top100`, `chip`), the same
+ * parameters the compute panel reads, so the whole state stays shareable.
  *
- * The member page shows the plan (strategy, rival, window) with its presets at the top, so
- * the choice is made in one place, and the Top 100 influence just under it; the model, the
- * manager's word and the chips wait folded under the advanced settings of the same section
- * (#1248). Each part renders once and shares the URL selection; changing layout never resets
- * the user's choices.
+ * The member page shows the plan's window at the top and the Top 100 influence just under
+ * it; the model, the manager's word and the chips wait folded under the advanced settings of
+ * the same section (#1248). Each part renders once and shares the URL selection; changing
+ * layout never resets the user's choices.
  */
 
-import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
 import { useLanguage } from "../../../i18n/context";
 import { WINDOWS } from "../../../lib/decisionVocabulary";
-import {
-  isMemberStrategy,
-  strategyNeedsRival,
-  type EntryAdviceIndex,
-  type EntryView,
-} from "../types";
+import { isMemberStrategy, type EntryAdviceIndex, type EntryView } from "../types";
 import { CHIP_NAMES } from "../chipShape";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import {
@@ -67,7 +49,6 @@ import { EVIDENCE_COPY } from "./evidenceCopy";
 import { TOP100_PARAMETER, TOP100_WEIGHTS } from "./top100";
 import { TOP100_COPY } from "./top100Copy";
 import styles from "./MemberDecisionControls.module.css";
-import { RivalEntryInput } from "./RivalEntryInput";
 
 /** Which part of the controls to render; all of them, in turn, when none is named. */
 export type DecisionControlsPart = "plan" | "model" | "top100" | "advanced";
@@ -79,7 +60,6 @@ export function MemberDecisionControls({
   capabilities = null,
   onDevice,
   part,
-  presets,
 }: {
   entryId: number;
   members: EntryView[];
@@ -88,8 +68,6 @@ export function MemberDecisionControls({
   /** What the member's device computes from this publish's inputs, beside the service. */
   onDevice?: DeviceComputable;
   part?: DecisionControlsPart;
-  /** The page's one-tap selections, a row of their own under the plan's heading. */
-  presets?: ReactNode;
 }) {
   const { language, messages } = useLanguage();
   const copy = messages.leagueMembers;
@@ -108,19 +86,7 @@ export function MemberDecisionControls({
   const selection = resolve(searchParams);
   // What the service adds to the published menu; nothing at all on a static build.
   const computable = selection.computable;
-  const { strategy, window: windowSize, rivalEntryId: chosenRival } = selection.request;
-  const candidates = members.filter(
-    (member) => member.member_kind === "human" && member.entry_id !== entryId,
-  );
-  const rivalIds = [
-    ...new Set([
-      ...selection.rivals.map((rival) => rival.entryId),
-      ...(computable?.rivals ?? []),
-      ...(onDevice?.rivals ?? []),
-      ...(onDevice?.invalidRivals ?? []),
-    ]),
-  ];
-  const defaultRival = index?.default_rival_entry_id ?? null;
+  const { strategy, window: windowSize } = selection.request;
   const windows = [
     ...new Set([
       ...selection.windows,
@@ -130,72 +96,6 @@ export function MemberDecisionControls({
         : []),
     ]),
   ];
-  const strategies = [
-    ...new Set([
-      ...selection.strategies,
-      ...(computable?.strategies ?? []),
-      ...(onDevice?.strategies ?? []),
-    ]),
-  ];
-  // The rival a link names stays the choice while the device cannot judge them yet: the
-  // rivals' documents are still being read, or theirs could not be.
-  const rivalHeld = (rivalId: number) =>
-    rivalId === chosenRival &&
-    (onDevice?.loading === true || onDevice?.unreadRivals?.includes(rivalId) === true);
-  const rivalsUnread = (onDevice?.unreadRivals?.length ?? 0) > 0;
-  // A rival can be chosen where its file was published or, for a window the service or
-  // the device computes, against any member either lists.
-  const rivalSelectable = (rivalId: number) =>
-    !!selection.rivals.find((rival) => rival.entryId === rivalId)?.path ||
-    (!!computable &&
-      computable.windows.includes(windowSize) &&
-      computable.rivals.includes(rivalId) &&
-      // A pair the producer declared impossible stays off: the service solves the same band.
-      !selection.rivals.find((rival) => rival.entryId === rivalId)?.reason) ||
-    (!!onDevice &&
-      isMemberStrategy(strategy) &&
-      onDevice.strategies.includes(strategy) &&
-      onDevice.windows.includes(windowSize) &&
-      (onDevice.rivals.includes(rivalId) || rivalHeld(rivalId)) &&
-      !selection.rivals.find((rival) => rival.entryId === rivalId)?.reason);
-
-  function strategySelection(slug: string) {
-    const next = new URLSearchParams(searchParams);
-    next.set("mode", slug);
-    const offered = resolve(next);
-    const offeredWindows = [
-      ...offered.windows,
-      ...(offered.computable?.windows ?? []),
-      ...(offered.onDevice && isMemberStrategy(slug) && offered.onDevice.strategies.includes(slug)
-        ? offered.onDevice.windows
-        : []),
-    ];
-    if (!offeredWindows.includes(offered.request.window) && offeredWindows[0]) {
-      next.set("window", String(offeredWindows[0]));
-    }
-    return { next, offered: resolve(next) };
-  }
-
-  /** A strategy is offered where the publish solved it, the service or the device computes it. */
-  function strategyOffered(slug: string): boolean {
-    const { offered } = strategySelection(slug);
-    const publishedHere =
-      offered.windows.length > 0 &&
-      (!strategyNeedsRival(slug) || offered.rivals.some((rival) => rival.path));
-    const computedHere =
-      !!offered.computable &&
-      offered.computable.windows.length > 0 &&
-      (!strategyNeedsRival(slug) || offered.computable.rivals.length > 0);
-    const onDeviceHere =
-      !!offered.onDevice &&
-      isMemberStrategy(slug) &&
-      offered.onDevice.strategies.includes(slug) &&
-      (!strategyNeedsRival(slug) ||
-        offered.onDevice.rivals.length > 0 ||
-        offered.onDevice.loading === true);
-    return publishedHere || computedHere || onDeviceHere;
-  }
-
   function update(changes: Record<string, string | null>): void {
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(changes)) {
@@ -205,26 +105,15 @@ export function MemberDecisionControls({
     setSearchParams(next);
   }
 
-  function nameOf(rivalId: number): string {
-    const member = candidates.find((candidate) => candidate.entry_id === rivalId);
-    return member?.team_name ?? member?.manager_name ?? `#${rivalId}`;
-  }
-
-  const needsRival = strategyNeedsRival(strategy);
   // The word is solved for the one-week pure-points plan only.
   const evidenceApplies =
     selection.evidence.available && strategy === "saf-puan" && windowSize === 1;
   // The service applies it to the same plan, from the capture's own club news.
   const evidenceComputable = computable?.word === true;
   const evidenceCopy = EVIDENCE_COPY[language];
-  // The producer's declared rule marks one of the three from the member's points gap
-  // and the weeks left. It is a label on an option the member may ignore, never a
-  // preselection: the checked strategy is still whatever the URL says.
-  const suggested = index?.suggested_strategy ?? null;
   const top100Copy = TOP100_COPY[language];
   const top100 = selection.top100;
-  // A setting exists wherever the producer solved one: every pure-points window, and a
-  // strategy's windows against the default rival.
+  // A setting exists wherever the producer solved one for the plan's window.
   const top100Applies = top100.available && top100.offered.length > 1;
   const top100Service = (computable?.top100Weights.length ?? 0) > 1;
   // The device solves a weight for the one-week pure-points plan only.
@@ -286,17 +175,10 @@ export function MemberDecisionControls({
   const showModel =
     capabilities?.models?.includes("football") === true || searchParams.get("model") === "football";
   const chosenModel = searchParams.get("model") === "football" ? "football" : "current";
-  const strategyName = isMemberStrategy(strategy)
-    ? copy.strategies[strategy].name
-    : {
-        garantici: messages.decision.modes.safe,
-        agresif: messages.decision.modes.aggressive,
-        "asiri-agresif": messages.decision.modes.extreme,
-      }[strategy];
-  // The plan in force, as D-Bu-Hafta writes it beside the heading: the strategy and the
-  // window. The model is chosen under the advanced settings, and the decision's own heading
-  // row names all three.
-  const now = [strategyName, messages.decision.week(windowSize)].filter(Boolean).join(" · ");
+  // The plan in force, as D-Bu-Hafta writes it beside the heading: the most points over the
+  // chosen window. The model is chosen under the advanced settings, and the decision's own
+  // heading row names it too.
+  const now = [copy.strategies["saf-puan"].name, messages.decision.week(windowSize)].join(" · ");
 
   const plan = (
     <div className={styles.plan}>
@@ -309,86 +191,6 @@ export function MemberDecisionControls({
           {copy.viewPlan}
         </a>
       </div>
-      {presets ? <div className={styles.presets}>{presets}</div> : null}
-      <fieldset className={styles.field}>
-        <legend>{copy.strategyLegend}</legend>
-        <div className={styles.rows}>
-          {strategies.map((slug) => (
-            <label className={styles.row} key={slug}>
-              <input
-                type="radio"
-                className={styles.radio}
-                name="strategy"
-                value={slug}
-                checked={
-                  strategy === slug &&
-                  (!searchParams.has("mode") || searchParams.get("mode") === slug)
-                }
-                disabled={!strategyOffered(slug)}
-                onChange={() => setSearchParams(strategySelection(slug).next)}
-              />
-              <span className={styles.rowName}>{copy.strategies[slug].name}</span>
-              {suggested?.strategy === slug ? (
-                <span className={styles.tag}>{copy.rulePickBadge}</span>
-              ) : null}
-            </label>
-          ))}
-        </div>
-        {isMemberStrategy(strategy) ? (
-          <p className={styles.line}>{copy.strategies[strategy].short}</p>
-        ) : null}
-      </fieldset>
-
-      {needsRival ? (
-        <div className={styles.field}>
-          {rivalIds.length === 0 ? (
-            // Absent squads are said to be unpublished only once every read has answered.
-            <p className={styles.line}>
-              {onDevice?.loading
-                ? copy.rivalsLoading
-                : rivalsUnread
-                  ? copy.rivalsUnreadable
-                  : copy.rivalNone}
-            </p>
-          ) : (
-            <label className={styles.rivalField}>
-              <span className={styles.label}>{copy.rivalLabel}</span>
-              <select
-                value={chosenRival ?? ""}
-                onChange={(event) =>
-                  update({
-                    rival: Number(event.target.value) === defaultRival ? null : event.target.value,
-                  })
-                }
-              >
-                {chosenRival === null ? (
-                  <option value="" disabled>
-                    {copy.rivalChoose}
-                  </option>
-                ) : null}
-                {rivalIds.map((rivalId) => (
-                  <option key={rivalId} value={rivalId} disabled={!rivalSelectable(rivalId)}>
-                    {nameOf(rivalId)}
-                    {rivalId === defaultRival ? ` ${copy.rivalDefaultSuffix}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {rivalIds.length > 0 && rivalsUnread ? (
-            <p className={styles.line}>{copy.rivalsUnreadable}</p>
-          ) : null}
-          {onDevice ? (
-            <RivalEntryInput
-              key={entryId}
-              members={members}
-              entryId={entryId}
-              onSelect={(id) => update({ rival: String(id) })}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
       <fieldset className={styles.field}>
         <legend>{copy.windowLegend}</legend>
         <div className={styles.segments}>

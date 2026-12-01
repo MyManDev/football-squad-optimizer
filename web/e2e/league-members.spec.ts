@@ -17,17 +17,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const language of ["tr", "en"] as const) {
-  test(`approved strategy names at 360 pixels (${language})`, async ({ page }, testInfo) => {
-    const copy = MESSAGES[language].leagueMembers;
+  test(`approved plan names at 360 pixels (${language})`, async ({ page }, testInfo) => {
+    const { leagueMembers: copy, decision } = MESSAGES[language];
     await page.setViewportSize({ width: 360, height: 800 });
     await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
     await page.goto("/league/352490/members/35249001");
     const settings = page.getByRole("region", { name: copy.planTitle });
-    for (const strategy of Object.values(copy.strategies)) {
-      await expect(
-        settings.getByRole("radio", { name: new RegExp(`^${strategy.name}`) }),
-      ).toBeVisible();
-    }
+    // The plan is the most points, named beside the heading; its length is the one choice.
+    const plan = copy.planNow(`${copy.strategies["saf-puan"].name} · ${decision.week(1)}`);
+    await expect(settings.getByText(plan, { exact: true })).toBeVisible();
     await expect(settings.getByRole("group", { name: copy.windowLegend })).toBeVisible();
     await expectNoSidewaysOverflow(page);
     await settings.screenshot({ path: testInfo.outputPath(`approved-names-${language}-360.png`) });
@@ -51,24 +49,15 @@ test("member list links to point-labelled advice and preserves its URL state", a
   await expect(page).toHaveURL(/window=3/);
   await expect(page.getByRole("region", { name: "3 haftalık pencere" })).toBeVisible();
   await expect(page.getByText(/Bu pencerenin varsaydıkları/)).toHaveCount(0);
-  await page.getByRole("radio", { name: /1 hafta/ }).click();
-  // A rival strategy stays at one week: the longer windows are shown disabled.
-  await page.getByRole("radio", { name: /^Farkı koru/ }).click();
-  await expect(page).toHaveURL(/mode=ortak-koru/);
-  await expect(page.getByRole("radio", { name: /3 hafta/ })).toBeDisabled();
-  const rival = page.getByRole("combobox", { name: "Karşısında oynadığın üye" });
-  await expect(rival).toBeVisible();
-  await rival.selectOption({ index: 1 });
-  await expect(page).toHaveURL(/rival=\d+/);
   // The week's hit is a fact beside the gain.
   await expect(page.getByText("0 ceza puanı")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Kaydedilen puan farkı" })).toHaveCount(0);
-  await expect(page.getByText(/rakibe karşı beklenen fark/)).toBeVisible();
   await expect(page.locator('[aria-labelledby="entry-advice-title"]')).not.toContainText("%");
 
   await page.reload();
-  await expect(page.getByRole("radio", { name: /^Farkı koru/ })).toBeChecked();
-  await expect(page).toHaveURL(/rival=\d+/);
+  await expect(page.getByRole("radio", { name: /3 hafta/ })).toBeChecked();
+  await expect(page).toHaveURL(/window=3/);
+  await expect(page.getByRole("region", { name: "3 haftalık pencere" })).toBeVisible();
 });
 
 test("member navigation is keyboard operable with reduced motion", async ({ page }) => {
@@ -82,10 +71,13 @@ test("member navigation is keyboard operable with reduced motion", async ({ page
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/league\/352490\/members\/35249001$/);
 
-  const mode = page.getByRole("radio", { name: /^Farkı kapat/ });
-  await mode.focus();
+  // A window is offered once the member's index lists it.
+  const threeWeeks = page.getByRole("radio", { name: /3 hafta/ });
+  await expect(threeWeeks).toBeEnabled();
+  await threeWeeks.focus();
   await page.keyboard.press("Space");
-  await expect(mode).toBeChecked();
+  await expect(threeWeeks).toBeChecked();
+  await expect(page).toHaveURL(/window=3/);
 
   const motion = await page.locator("main").evaluate((main) => {
     const probe = document.createElement("div");
