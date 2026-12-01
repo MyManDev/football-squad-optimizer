@@ -256,6 +256,33 @@ describe("scoreboard card", () => {
     },
   );
 
+  it.each(["en", "tr"] as const)(
+    "shows each week's own Top-100 mean when several weeks carry one, in %s",
+    (language) => {
+      // A week the store fills names its own captures beside the figure, which the page
+      // does not draw; the run's own week is as the named captures give it.
+      const stored = (gameweek: number, mean_score: number, basis: "net" | "gross") => ({
+        gameweek,
+        basis,
+        mean_score,
+        cohort_size: 100,
+        final: true,
+        hit_points: basis === "net" ? 412 : null,
+        picks_snapshot_id: basis === "net" ? `fpl-elite-picks-gw${gameweek}` : null,
+        cohort_snapshot_id: `fpl-top100-gw${gameweek}`,
+      });
+      const value = structuredClone(scoreboard);
+      value.payload.gameweeks[0]!.top100 = stored(1, 62.34, "net");
+      value.payload.gameweeks[1]!.top100 = stored(2, 88.06, "gross");
+      renderCard(value, language);
+      const rows = screen.getAllByRole("row");
+      const decimal = (text: string) => (language === "tr" ? text.replace(".", ",") : text);
+      expect(cellsOf(rows[1])).toEqual(["1", decimal("54.3"), decimal("62.3"), "50", "131"]);
+      expect(cellsOf(rows[2])).toEqual(["2", decimal("86.3"), decimal("88.1"), "81", "161"]);
+      expect(cellsOf(rows[3])).toEqual(["3", decimal("58.7"), decimal("68.8"), "51", "119"]);
+    },
+  );
+
   it("keeps a column that has a figure in only some of the weeks shown", () => {
     renderCard(scoreboard);
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);

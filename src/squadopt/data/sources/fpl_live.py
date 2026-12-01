@@ -40,6 +40,12 @@ from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 
 # Recorded in a snapshot's metadata as the source of its payloads.
 FPL_LIVE_SOURCE: Final = "fpl-live"
+# The Overall league's first two standings pages with the bootstrap: the Top-100 cohort.
+FPL_TOP100_SOURCE: Final = "fpl-top100"
+# The first four standings pages with the bootstrap. Its ranks 1..100 are the same Top-100.
+FPL_TOP200_SOURCE: Final = "fpl-top200"
+# One cohort's picks of the gameweek before the deadline they were captured for.
+FPL_ELITE_PICKS_SOURCE: Final = "fpl-elite-picks"
 
 # Payload names inside a snapshot. They name the endpoint each document came from so
 # a snapshot stays readable without this module.
