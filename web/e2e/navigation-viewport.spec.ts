@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { atRest } from "./atRest";
 import { installLeagueMocks } from "./leagueMocks";
-import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
+import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 
 for (const width of [320, 390, 1280]) {
   test(`navigation starts at the heading and back keeps the reading position at ${width}px`, async ({
@@ -55,14 +55,7 @@ test("the phone drawer contains keyboard focus and Escape returns to its opener"
   const close = page.getByRole("button", { name: "Menüyü kapat", exact: true });
   await expect(close).toBeFocused();
   // The drawer scrolls up and down only: nothing in it scrolls sideways.
-  expect(
-    await page.locator("#sidebar").evaluate((drawer) =>
-      [drawer, ...drawer.querySelectorAll("*")]
-        .filter((node) => /^(auto|scroll)$/.test(getComputedStyle(node).overflowX))
-        .filter((node) => node.scrollWidth > node.clientWidth)
-        .map((node) => `${node.getAttribute("class")} ${node.scrollWidth} > ${node.clientWidth}`),
-    ),
-  ).toEqual([]);
+  await expectNothingScrollsSidewaysInside(page.locator("#sidebar"));
   // The drawer's first stop is the brand's link home, before the close button.
   const brand = page.locator("#sidebar").getByRole("link", { name: "SquadOpt ana sayfa" });
   await page.keyboard.press("Shift+Tab");

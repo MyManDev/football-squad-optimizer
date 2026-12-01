@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { MESSAGES } from "../src/i18n/messages";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
-import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
+import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 
 const apiOrigin = process.env.VITE_ADVICE_API_ORIGIN;
 
@@ -429,9 +429,7 @@ for (const language of ["tr", "en"] as const) {
     expect(await sheetBody.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
-    expect(await sheetBody.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-      true,
-    );
+    await expectNothingScrollsSidewaysInside(sheetBody);
     for (const to of ["bottom", "top"] as const) {
       await sheetBody.evaluate((element, where) => {
         element.scrollTop = where === "top" ? 0 : element.scrollHeight;

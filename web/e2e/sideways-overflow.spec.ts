@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { installLeagueMocks } from "./leagueMocks";
-import { sidewaysOverflow } from "./sidewaysOverflow";
+import { sidewaysOverflow, sidewaysScrollsInside } from "./sidewaysOverflow";
 
 /** Each line the reader gives, as the tag it names and its words. */
 const named = (lines: string[]) =>
@@ -58,6 +58,18 @@ test("what can be scrolled to or is not drawn is passed over, and what leaves it
       <div style="overflow-x: clip">
         <p>On the screen</p>
         <div style="overflow-x: auto"><p style="width: 900px">Scrolled to</p></div>
+        <div class="along" style="overflow-x: auto"><p style="width: 900px">Scrolled along</p></div>
+        <div style="overflow-x: auto; padding-left: 16px">
+          <p style="margin-left: -16px; width: 900px">Into its padding</p>
+        </div>
+        <div dir="rtl" style="overflow-x: auto"><p style="width: 900px">Scrolled to leftwards</p></div>
+        <div style="overflow-x: auto"><p style="margin-left: -40px; width: 200px">Before its start</p></div>
+        <div style="overflow-x: auto">
+          <p style="width: 200px; transform: translateX(-80px)">Moved before its start</p>
+        </div>
+        <div dir="rtl" style="overflow-x: auto">
+          <p style="margin-right: -40px; width: 200px">Before its right start</p>
+        </div>
         <div style="overflow-x: auto; width: 500px"><p style="width: 900px">Too wide</p></div>
         <div style="overflow-x: auto">
           <p style="position: fixed; top: 0; left: 250px; width: 200px">Fixed</p>
@@ -88,7 +100,50 @@ test("what can be scrolled to or is not drawn is passed over, and what leaves it
       </div>
     </body>
   `);
+  // What a scroller has scrolled past its start edge is still reached by scrolling back.
+  await page.locator(".along").evaluate((scroller) => (scroller.scrollLeft = 200));
   expect(named(await sidewaysOverflow(page)).sort()).toEqual(
-    ["circle: ", "div: Too wide", "p: Too wide", "p: Fixed", "p: Outside"].sort(),
+    [
+      "circle: ",
+      "div: Too wide",
+      "p: Too wide",
+      "p: Fixed",
+      "p: Outside",
+      "p: Before its start",
+      "text in p: Before its start",
+      "p: Moved before its start",
+      "text in p: Moved before its start",
+      "p: Before its right start",
+      "text in p: Before its right start",
+    ].sort(),
   );
+});
+
+test("a box that scrolls only up and down keeps a sideways scroll from the edge reader, and its own check reads it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent(`
+    <body style="margin: 0">
+      <div class="list" style="overflow-y: auto; max-height: 60px">
+        <p style="height: 100px">Taller than its list</p>
+        <p style="width: 600px">Wider than its list</p>
+      </div>
+      <div class="column" style="overflow-y: auto; max-height: 60px">
+        <p style="height: 100px">Taller than its column</p>
+        <div class="inner" style="overflow-x: auto; width: 200px"><p style="width: 300px">Wider</p></div>
+      </div>
+      <div class="plain" style="overflow-y: auto; max-height: 60px">
+        <p style="height: 100px">Only taller than its box</p>
+      </div>
+    </body>
+  `);
+  expect(await sidewaysOverflow(page)).toEqual([]);
+  const list = await sidewaysScrollsInside(page.locator(".list"));
+  expect(list).toHaveLength(1);
+  expect(list[0]).toMatch(/^div class="list" scrollWidth=600 clientWidth=\d+$/);
+  expect(await sidewaysScrollsInside(page.locator(".column"))).toEqual([
+    'div class="inner" scrollWidth=300 clientWidth=200',
+  ]);
+  expect(await sidewaysScrollsInside(page.locator(".plain"))).toEqual([]);
 });

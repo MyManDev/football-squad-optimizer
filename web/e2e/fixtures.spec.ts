@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import fixtures from "../public/data/fixtures.json" with { type: "json" };
 import { dismissOpening } from "./dismissOpening";
 import { claimMember, shippedClaim } from "./identity";
-import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
+import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 import { contrastRatio } from "../src/design/contrastRatio";
 import { FIXTURES_COPY } from "../src/features/fixtures/fixturesCopy";
 import type { FixturesPayload } from "../src/features/fixtures/types";
@@ -104,6 +104,8 @@ for (const width of [1280, 1600])
     expect(main.x).toBeGreaterThanOrEqual(sidebar.x + sidebar.width);
     expect(main.x + main.width).toBeLessThanOrEqual(width);
     await expectNoSidewaysOverflow(page);
+    // The sidebar scrolls up and down only: nothing in it scrolls sideways.
+    await expectNothingScrollsSidewaysInside(page.locator("#sidebar"));
 
     await dismissOpening(page);
     await page.getByRole("navigation").getByRole("link", { name: "Fikstür", exact: true }).click();
