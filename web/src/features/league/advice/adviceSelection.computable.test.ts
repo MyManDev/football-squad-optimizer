@@ -17,10 +17,6 @@ const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const HUMANS = MEMBERS.filter((member) => member.member_kind === "human");
 const ENTRY = HUMANS[0]!.entry_id;
 const BASE = mockEntryAdviceIndex(ENTRY).payload;
-const DEFAULT_RIVAL = BASE.default_rival_entry_id!;
-const OTHER_RIVAL = BASE.rival_entry_ids.find(
-  (id) => id !== DEFAULT_RIVAL && !BASE.unavailable.some((row) => row.rival_entry_id === id),
-)!;
 const DECLARED = BASE.unavailable[0]!;
 const WEIGHTS = TOP100_WEIGHTS.filter((weight) => weight !== 0);
 
@@ -65,6 +61,18 @@ const WHOLE_MENU: AdviceCapabilities = {
   managersWord: true,
 };
 const NO_SWITCHES: AdviceCapabilities = { ...WHOLE_MENU, top100Weights: [0], managersWord: false };
+/** A service that computes every strategy but pure points. */
+const NO_PURE_POINTS: AdviceCapabilities = {
+  ...WHOLE_MENU,
+  strategies: Object.fromEntries(
+    Object.entries(WHOLE_MENU.strategies).filter(([slug]) => slug !== "saf-puan"),
+  ),
+};
+/** A publish that solved pure points at one week only. */
+const ONE_WEEK_PUBLISH: EntryAdviceIndex = {
+  ...INDEX,
+  windows: { ...INDEX.windows, "saf-puan": [1] },
+};
 
 it("offers a held unpublished chip without mistaking the plain file for its answer", () => {
   const caps: AdviceCapabilities = { ...WHOLE_MENU, chipsByEntry: { [ENTRY]: ["bboost"] } };
@@ -115,29 +123,6 @@ const TABLE: [string, string, AdviceCapabilities, Expected][] = [
     "",
     WHOLE_MENU,
     { status: "ready", path: `advice/${ENTRY}/saf-puan/1.json`, computable: true },
-  ],
-  [
-    "a rival strategy at three weeks against a non-default rival is computable, not listed",
-    `mode=ortak-koru&window=3&rival=${OTHER_RIVAL}`,
-    WHOLE_MENU,
-    { status: "not-listed", path: null, computable: true, rival: OTHER_RIVAL },
-  ],
-  [
-    "a published pair stays published, and the service can redo it",
-    `mode=ortak-koru&rival=${OTHER_RIVAL}`,
-    WHOLE_MENU,
-    {
-      status: "ready",
-      path: `advice/${ENTRY}/ortak-koru/1/vs-${OTHER_RIVAL}.json`,
-      computable: true,
-      rival: OTHER_RIVAL,
-    },
-  ],
-  [
-    "a Top 100 setting against a non-default rival is computable, and the setting is kept",
-    `mode=ortak-koru&rival=${OTHER_RIVAL}&top100=20`,
-    WHOLE_MENU,
-    { status: "not-listed", path: null, computable: true, rival: OTHER_RIVAL, weight: 20 },
   ],
   [
     "a published setting is read from its file",
@@ -205,22 +190,22 @@ const TABLE: [string, string, AdviceCapabilities, Expected][] = [
     },
   ],
   [
-    "a pair the producer declared impossible stays impossible",
+    "an older link naming a pair the producer declared impossible shows the most-points plan",
     `mode=${DECLARED.strategy}&rival=${DECLARED.rival_entry_id}`,
     WHOLE_MENU,
-    { status: "declared-unavailable", path: null, computable: false },
+    { status: "ready", path: `advice/${ENTRY}/saf-puan/1.json`, computable: true, rival: null },
   ],
   [
-    "a rival strategy with nobody named cannot be asked",
+    "an older link naming nobody in the league shows the most-points plan",
     "mode=fark-yarat&rival=99999999",
     WHOLE_MENU,
-    { status: "not-listed", path: null, computable: false, rival: null },
+    { status: "ready", path: `advice/${ENTRY}/saf-puan/1.json`, computable: true, rival: null },
   ],
   [
-    "a legacy play mode is not something the service computes",
+    "an older link's legacy play mode shows the most-points plan, which the service can redo",
     "mode=garantici",
     WHOLE_MENU,
-    { status: "not-listed", path: null, computable: false },
+    { status: "ready", path: `advice/${ENTRY}/saf-puan/1.json`, computable: true, rival: null },
   ],
   [
     "a window that is not one of the three is not computable",
@@ -230,9 +215,9 @@ const TABLE: [string, string, AdviceCapabilities, Expected][] = [
   ],
   [
     "a strategy the service does not list is published-only",
-    `mode=ortak-koru&window=3&rival=${OTHER_RIVAL}`,
-    { ...WHOLE_MENU, strategies: { "saf-puan": WHOLE_MENU.strategies["saf-puan"]! } },
-    { status: "not-listed", path: null, computable: false },
+    "window=3",
+    NO_PURE_POINTS,
+    { status: "ready", path: `advice/${ENTRY}/saf-puan/3.json`, computable: false },
   ],
 ];
 
@@ -255,22 +240,33 @@ describe("the resolver with the service's capabilities", () => {
   });
 
   it("lists what the controls may enable, beside what was published", () => {
-    const selection = resolve("mode=ortak-koru", WHOLE_MENU);
+    const selection = resolve("", WHOLE_MENU, ONE_WEEK_PUBLISH);
     expect(selection.windows).toEqual([1]); // published
     expect(selection.computable).toMatchObject({
       strategies: ["saf-puan", "ortak-koru", "fark-yarat"],
       windows: [1, 3, 5],
       top100Weights: [...TOP100_WEIGHTS],
-      word: false,
+      word: true,
+      rivals: [],
     });
-    expect(selection.computable?.rivals).toEqual(
-      expect.arrayContaining(HUMANS.slice(1).map((member) => member.entry_id)),
-    );
-    expect(selection.computable?.rivals).not.toContain(ENTRY);
-    expect(resolve("", WHOLE_MENU).computable).toMatchObject({ word: true, rivals: [] });
+    expect(resolve("window=3", WHOLE_MENU).computable).toMatchObject({ word: false, rivals: [] });
     expect(resolve("", NO_SWITCHES).computable).toMatchObject({
       word: false,
       top100Weights: [0],
+    });
+  });
+
+  it("offers a pure-points window the publish did not list to the service", () => {
+    expect(resolve("window=3", WHOLE_MENU, ONE_WEEK_PUBLISH)).toMatchObject({
+      status: "not-listed",
+      path: null,
+      request: { strategy: "saf-puan", window: 3, rivalEntryId: null },
+      computable: { selection: true, windows: [1, 3, 5] },
+    });
+    expect(resolve("window=3", NO_PURE_POINTS, ONE_WEEK_PUBLISH)).toMatchObject({
+      status: "not-listed",
+      path: null,
+      computable: { selection: false },
     });
   });
 
@@ -349,7 +345,7 @@ describe("the resolver with the service's capabilities", () => {
     ["another gameweek", { ...WHOLE_MENU, gameweek: BASE.gameweek + 1 }],
     ["another season", { ...WHOLE_MENU, season: "1999-00" }],
   ])("ignores capabilities that speak about %s", (_name, capabilities) => {
-    const link = `mode=ortak-koru&window=3&rival=${OTHER_RIVAL}&top100=20`;
+    const link = "window=3&top100=20";
     expect(resolve(link, capabilities)).toStrictEqual(resolve(link, null));
     expect(resolve(link, capabilities).computable).toBeUndefined();
   });

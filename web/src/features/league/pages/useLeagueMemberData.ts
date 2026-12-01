@@ -220,7 +220,7 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
   });
 
   const controlSelection = resolvePublishedAdvice(
-    new URLSearchParams(`mode=saf-puan&window=${request.window}`),
+    new URLSearchParams(`window=${request.window}`),
     leagueId ?? 0,
     entryId,
     members,

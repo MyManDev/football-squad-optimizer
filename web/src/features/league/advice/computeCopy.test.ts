@@ -55,6 +55,13 @@ const GENERAL_CODES = [
   ANSWER_MISMATCH,
 ];
 
+/** Every sentence the catalogue holds as text, however deep; its functions are left out. */
+function sentencesOf(entry: unknown): string[] {
+  if (typeof entry === "string") return [entry];
+  if (entry !== null && typeof entry === "object") return Object.values(entry).flatMap(sentencesOf);
+  return [];
+}
+
 describe.each(["tr", "en"] as const)("failure sentences in %s", (language) => {
   const copy = COMPUTE_COPY[language];
 
@@ -92,15 +99,16 @@ describe.each(["tr", "en"] as const)("failure sentences in %s", (language) => {
     expect(failureSentence(copy, "RATE_LIMITED")).not.toMatch(/\d/);
   });
 
-  it("words every duration as about, without a promise or a measurement caveat", () => {
-    expect(copy.duration[3]).toMatch(language === "tr" ? /yaklaşık/ : /about/);
-    expect(copy.duration[5]).toMatch(language === "tr" ? /yaklaşık/ : /about/);
-    expect(copy.duration[1]).not.toMatch(/\d/);
-    for (const text of Object.values(copy.duration)) {
-      expect(text).not.toMatch(/ölçülmedi|not measured/i);
-    }
-    for (const text of [...Object.values(copy.duration), copy.leaveOpen]) {
-      expect(text).not.toMatch(/guarantee|always|never more|garanti|kesin|mutlaka/i);
+  it("says the page can be left open without a promise", () => {
+    expect(copy.leaveOpen).not.toMatch(/guarantee|always|never more|garanti|kesin|mutlaka/i);
+  });
+
+  it("says nothing of how long a computation takes", () => {
+    const sentences = sentencesOf(copy);
+    expect(sentences).toContain(copy.notPrecomputed);
+    expect(sentences).toContain(copy.failures.unknown);
+    for (const sentence of sentences) {
+      expect(sentence).not.toMatch(/saniye|dakika|\bseconds?\b|\bminutes?\b/i);
     }
   });
 });

@@ -102,9 +102,7 @@ export function DecisionPreferencesPanel({
   const conflict =
     !selected.valid ||
     (selected.value &&
-      ((params.get("mode") ?? "saf-puan") !== "saf-puan" ||
-        params.get("llm") === "on" ||
-        (preferences.save_chips && params.has("chip"))));
+      (params.get("llm") === "on" || (preferences.save_chips && params.has("chip"))));
   const nameOf = (id: number) =>
     catalog.find((p) => p.id === id)?.name ??
     owned.find((p) => p.player_id === id)?.name ??
@@ -126,13 +124,13 @@ export function DecisionPreferencesPanel({
       {conflict && (
         <p role="alert">
           {tr
-            ? "Tercihler geçersiz veya seçiminizle çelişiyor. En çok puanı seçin, teknik direktör yorumunu kapatın; çipleri saklarken başka çip seçmeyin."
-            : "Invalid or conflicting preferences. Select most points, turn manager news off and do not choose a chip while saving chips."}
+            ? "Tercihler geçersiz veya seçiminizle çelişiyor. Teknik direktör yorumunu kapatın; çipleri saklarken başka çip seçmeyin."
+            : "Invalid or conflicting preferences. Turn manager news off and do not choose a chip while saving chips."}
         </p>
       )}
       <fieldset className={styles.fieldset} disabled={!available || !selected.valid}>
         <legend>{tr ? "Oyuncular" : "Players"}</legend>
-        <label className={styles.rivalField}>
+        <label className={styles.selectField}>
           {tr ? "Kadroda tut" : "Keep in squad"}
           <select
             value=""
@@ -162,7 +160,7 @@ export function DecisionPreferencesPanel({
             ? "Kadroya alma seçimi, oyuncu zaten kadrodaysa ilk hafta çıkarılmasını da gerektirir."
             : "Avoid also requires selling an already owned player in the first week."}
         </p>
-        <label className={styles.rivalField}>
+        <label className={styles.selectField}>
           {tr ? "Alınmayacak oyuncunun takımı" : "Avoid player's team"}
           <select
             value={team}
@@ -177,7 +175,7 @@ export function DecisionPreferencesPanel({
             ))}
           </select>
         </label>
-        <label className={styles.rivalField}>
+        <label className={styles.selectField}>
           {tr ? "Pozisyon" : "Position"}
           <select value={position} disabled={!team} onChange={(e) => setPosition(e.target.value)}>
             <option value="">{tr ? "Pozisyon seç" : "Choose position"}</option>
@@ -193,7 +191,7 @@ export function DecisionPreferencesPanel({
             )}
           </select>
         </label>
-        <label className={styles.rivalField}>
+        <label className={styles.selectField}>
           {tr ? "Kadroya alma" : "Avoid player"}
           <select
             value=""

@@ -188,11 +188,6 @@ const en = {
   },
   decision: {
     week: (count: number) => `${count} week${count === 1 ? "" : "s"}`,
-    modes: {
-      safe: "Cautious",
-      aggressive: "Aggressive",
-      extreme: "Very Aggressive",
-    },
   },
   league: {
     season: "season",
@@ -331,7 +326,6 @@ const en = {
     deviceSolving: "Computing on this device…",
     deviceRefused: "This device found no plan for this selection.",
     deviceFailed: "The computation on this device did not run.",
-    computeRivalNearest: "Nearest Above in the Standings",
     computeButton: "Compute",
     computeRequesting: "Sending the request…",
     computeQueued: "Queued",
@@ -343,22 +337,11 @@ const en = {
       "This is the published pure-points, one-week plan; the requested combination is not ready yet.",
     adviceRequestHint: "You can ask for it with Compute in the plan.",
     viewerYouBadge: "you",
-    strategyLegend: "Strategy",
     strategies: {
       "saf-puan": {
         name: "Most Points",
-        short: "Points alone, no rival in the equation.",
       },
-      "ortak-koru": {
-        name: "Hold the Gap",
-        short: "Asks for at least 9 of your 15 in the rival's eleven.",
-      },
-      "fark-yarat": {
-        name: "Close the Gap",
-        short: "Asks for at most 5 of your 15 in the rival's eleven.",
-      },
-    } as Record<"saf-puan" | "ortak-koru" | "fark-yarat", { name: string; short: string }>,
-    rulePickBadge: "Recommended",
+    },
     publicationStates: {
       "published-missing": {
         title: "This advice could not be found.",
@@ -374,7 +357,7 @@ const en = {
       },
       "not-listed": {
         title: "There is no plan for this selection.",
-        body: "Choose another strategy, window or rival.",
+        body: "Choose another plan length.",
       },
       "declared-unavailable": {
         title: "No plan could be produced for this selection.",
@@ -387,15 +370,6 @@ const en = {
       rivalOnly: "Rival XI Only",
     },
     rivalPlayersNone: "None",
-    rivalLabel: "The member you are playing against",
-    rivalChoose: "Choose a Rival",
-    rivalEntryLabel: "Another Member's Entry ID",
-    rivalEntryChoose: "Choose Member",
-    rivalEntryNotListed: "Enter another member's ID from this league.",
-    rivalDefaultSuffix: "(nearest above in the standings)",
-    rivalNone: "No other member's squad is published for this week.",
-    rivalsLoading: "Reading the other members' squads…",
-    rivalsUnreadable: "Some members' squads could not be read. Reload the page to read them again.",
     windowLegend: "Plan Length",
     windowTitle: (weeks: number) => `The ${weeks}-week window`,
     windowWeek: "Week",
@@ -405,12 +379,6 @@ const en = {
     overlapLine: (count: number) => `${count} of the rival's eleven in your fifteen`,
     gapLine: (points: string) => `expected gap vs rival ${points}`,
     captainShared: "same captain",
-    templatesTitle: "Game Templates",
-    templateMeta: (strategy: string, window: number, rival: string | null) =>
-      rival === null ? `${strategy} · ${window}w` : `${strategy} · ${window}w · ${rival}`,
-    templateNamePlaceholder: "Name This Combination",
-    templateSave: "Save Current",
-    templateRemove: (name: string) => `Remove template ${name}`,
     notAvailable: "The member list is not published.",
     membersUnreadable: "The member list could not be read.",
     retryPublishedRead: "Try Reading Again",
@@ -870,11 +838,6 @@ const tr: MessageSchema<typeof en> = {
   },
   decision: {
     week: (count) => `${count} hafta`,
-    modes: {
-      safe: "Garantici",
-      aggressive: "Agresif",
-      extreme: "Aşırı Agresif",
-    },
   },
   league: {
     season: "sezon",
@@ -1010,7 +973,6 @@ const tr: MessageSchema<typeof en> = {
     deviceSolving: "Bu cihazda hesaplanıyor…",
     deviceRefused: "Bu cihaz bu seçim için plan bulamadı.",
     deviceFailed: "Bu cihazdaki hesap çalışmadı.",
-    computeRivalNearest: "Sıralamada hemen üstündeki",
     computeButton: "Hesapla",
     computeRequesting: "İstek gönderiliyor…",
     computeQueued: "Kuyrukta",
@@ -1022,22 +984,11 @@ const tr: MessageSchema<typeof en> = {
       "Bu, yayınlanmış saf puan / 1 hafta planı; istenen kombinasyon henüz hazır değil.",
     adviceRequestHint: "Plandaki Hesapla ile isteyebilirsin.",
     viewerYouBadge: "sen",
-    strategyLegend: "Strateji",
     strategies: {
       "saf-puan": {
         name: "En çok puan",
-        short: "Yalnız puan; denklemde rakip yok.",
-      },
-      "ortak-koru": {
-        name: "Farkı koru",
-        short: "15'inle rakibin ilk 11'i arasında en az 9 ortak oyuncu ister.",
-      },
-      "fark-yarat": {
-        name: "Farkı kapat",
-        short: "15'inle rakibin ilk 11'i arasında en fazla 5 ortak oyuncu ister.",
       },
     },
-    rulePickBadge: "Önerilen",
     publicationStates: {
       "published-missing": {
         title: "Bu öneri bulunamadı.",
@@ -1053,7 +1004,7 @@ const tr: MessageSchema<typeof en> = {
       },
       "not-listed": {
         title: "Bu seçim için plan yok.",
-        body: "Başka bir strateji, pencere veya rakip seç.",
+        body: "Başka bir plan süresi seç.",
       },
       "declared-unavailable": {
         title: "Bu seçim için plan üretilemedi.",
@@ -1066,15 +1017,6 @@ const tr: MessageSchema<typeof en> = {
       rivalOnly: "Yalnız rakibin ilk 11'inde",
     },
     rivalPlayersNone: "Yok",
-    rivalLabel: "Karşısında oynadığın üye",
-    rivalChoose: "Bir rakip seç",
-    rivalEntryLabel: "Başka bir üyenin takım numarası",
-    rivalEntryChoose: "Üyeyi seç",
-    rivalEntryNotListed: "Bu ligdeki başka bir üyenin takım numarasını gir.",
-    rivalDefaultSuffix: "(sıralamada hemen üstün)",
-    rivalNone: "Bu hafta için başka bir üyenin kadrosu yayınlanmamış.",
-    rivalsLoading: "Diğer üyelerin kadroları okunuyor…",
-    rivalsUnreadable: "Bazı üyelerin kadroları okunamadı. Yeniden okumak için sayfayı yenile.",
     windowLegend: "Plan süresi",
     windowTitle: (weeks) => `${weeks} haftalık pencere`,
     windowWeek: "Hafta",
@@ -1084,12 +1026,6 @@ const tr: MessageSchema<typeof en> = {
     overlapLine: (count: number) => `rakibin on birinden ${count} tanesi senin on beşinde`,
     gapLine: (pointsValue: string) => `rakibe karşı beklenen fark ${pointsValue}`,
     captainShared: "aynı kaptan",
-    templatesTitle: "Oyun şablonları",
-    templateMeta: (strategy: string, window: number, rival: string | null) =>
-      rival === null ? `${strategy} · ${window}h` : `${strategy} · ${window}h · ${rival}`,
-    templateNamePlaceholder: "Bu kombinasyonu adlandır",
-    templateSave: "Seçimi kaydet",
-    templateRemove: (name: string) => `${name} şablonunu kaldır`,
     loading: "Lig üyeleri yükleniyor…",
     notAvailable: "Üye listesi yayımlanmamış.",
     membersUnreadable: "Üye listesi okunamadı.",

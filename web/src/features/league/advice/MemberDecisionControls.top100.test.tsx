@@ -99,8 +99,9 @@ describe("the Top 100 influence control", () => {
     expect(settings().every((input) => input.disabled)).toBe(true);
   });
 
-  it("offers a window's and a rival strategy's settings where the index names them", () => {
+  it("offers a window's settings where the index names them, whatever strategy a link names", () => {
     const rival = mockEntryAdviceIndex(ENTRY).payload.default_rival_entry_id!;
+    // The producer still publishes a rival strategy's settings; no link reaches them.
     const documents = [
       {
         strategy: "saf-puan",
@@ -133,18 +134,20 @@ describe("the Top 100 influence control", () => {
     fireEvent.click(settings()[3]!);
     expect(query().get("top100")).toBe("20");
     first.unmount();
-    renderControls(`/league/352490/members/${ENTRY}?mode=ortak-koru&window=1`, {
+    // A link that still names the rival strategy shows the one-week most-points plan, so the
+    // row offers that plan's seven settings rather than the rival document's 5 beside 0.
+    renderControls(`/league/352490/members/${ENTRY}?mode=ortak-koru&rival=${rival}&window=1`, {
       ...SOLVED!,
       documents,
     } as EntryAdviceIndex["top100"]);
     expect(settings().map((input) => !input.disabled)).toEqual([
       true,
       true,
-      false,
-      false,
-      false,
-      false,
-      false,
+      true,
+      true,
+      true,
+      true,
+      true,
     ]);
   });
 
