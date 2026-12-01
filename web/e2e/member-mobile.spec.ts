@@ -4,14 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { MESSAGES } from "../src/i18n/messages";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const apiOrigin = process.env.VITE_ADVICE_API_ORIGIN;
-
-async function noSidewaysScroll(page: Page): Promise<boolean> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-  );
-}
 
 async function blocking(page: Page) {
   await atRest(page);
@@ -104,6 +99,17 @@ test("a bench row cut on the narrowest phone ends in an ellipsis", async ({ page
   expect(new Set(ends)).toEqual(new Set(["ellipsis"]));
 });
 
+test("the page's skeleton fits the narrowest phone while the squad is read", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  await installLeagueMocks(page);
+  // The squad's read is left unanswered, so the page stays on its skeleton.
+  await page.route(new RegExp(`/data/league/entries/${ENTRY}\\.json(?:\\?.*)?$`), () => undefined);
+  await page.goto(`/league/352490/members/${ENTRY}`);
+  const waiting = MESSAGES.tr.leagueMembers.loadingEntry;
+  await expect(page.getByRole("status").filter({ hasText: waiting })).toBeVisible();
+  await expectNoSidewaysOverflow(page);
+});
+
 for (const language of ["tr", "en"] as const) {
   test(`member page fits a phone, with all primary plan settings on the page, in ${language}`, async ({
     page,
@@ -135,14 +141,14 @@ for (const language of ["tr", "en"] as const) {
     await expect(advanced).not.toHaveAttribute("open");
     await advanced.locator(":scope > summary").click();
     await expect(advanced).toHaveAttribute("open", "");
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await advanced.locator(":scope > summary").click();
     // The squad section draws the plan's eleven upright on a phone, with the bench under it.
     const pitch = page.getByRole("list", { name: copy.squad.pitchLabel });
     await pitch.scrollIntoViewIfNeeded();
     await expect(pitch).toBeVisible();
     await expect(page.getByRole("region", { name: members.bench })).toBeVisible();
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
 
     // The window plan lays each week out as a block instead of scrolling sideways, and
     // stays a table with its column names for a screen reader.
@@ -169,7 +175,7 @@ for (const language of ["tr", "en"] as const) {
     for (const row of await plan.locator("tbody tr").all()) {
       expect((await row.boundingBox())!.height).toBeLessThan(120);
     }
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await page.screenshot({ path: testInfo.outputPath(`member-window-${language}.png`) });
 
     const settings = page.getByRole("region", { name: members.planTitle });
@@ -182,7 +188,7 @@ for (const language of ["tr", "en"] as const) {
     await expect(compute).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await blocking(page)).toEqual([]);
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await page.screenshot({ path: testInfo.outputPath(`member-settings-${language}.png`) });
 
     // Resizing preserves the same controls and selection without a second instance.
@@ -210,7 +216,7 @@ for (const language of ["tr", "en"] as const) {
     for (const [tool, title] of Object.entries(titles)) {
       await page.goto(`/league/352490/members/35249001/${tool}?mode=saf-puan&window=1`);
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
-      expect(await noSidewaysScroll(page)).toBe(true);
+      await expectNoSidewaysOverflow(page);
     }
   });
 
@@ -278,7 +284,7 @@ for (const language of ["tr", "en"] as const) {
         return button.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
       }),
     ).toBe(true);
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     expect(await blocking(page)).toEqual([]);
   });
 
@@ -370,7 +376,7 @@ for (const language of ["tr", "en"] as const) {
         exact: true,
       }),
     ).toBeVisible();
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 
   test(`the fixtures open as a sheet over the page from the phone bar in ${language}`, async ({
@@ -468,6 +474,6 @@ for (const language of ["tr", "en"] as const) {
     await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toBeVisible();
     await page.locator("[class*=scrim]").click({ position: { x: 16, y: 300 } });
     await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toHaveCount(0);
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 }

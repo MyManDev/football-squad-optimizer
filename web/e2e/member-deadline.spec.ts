@@ -4,6 +4,7 @@ import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { mockEntryAdviceEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const ENTRY = 35249001;
 
@@ -98,10 +99,7 @@ for (const language of ["tr", "en"] as const) {
       await page.setViewportSize({ width, height: 800 });
       const whole = await name.evaluate((element) => element.scrollWidth <= element.clientWidth);
       expect(whole, `the name at ${width} px`).toBe(true);
-      const sideways = await page.evaluate(
-        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      );
-      expect(sideways, `sideways scroll at ${width} px`).toBe(false);
+      await expectNoSidewaysOverflow(page, `nothing crosses the screen's edge at ${width} px`);
     }
   });
 
@@ -200,10 +198,7 @@ test.describe("the coming week's line on a tool page", () => {
         }, kept);
         expect(drawn.inside, `the line inside its box at ${width} px`).toBe(true);
         expect(drawn.whole, `the date and time kept whole at ${width} px`).toBe(true);
-        const sideways = await page.evaluate(
-          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        );
-        expect(sideways, `sideways scroll at ${width} px`).toBe(false);
+        await expectNoSidewaysOverflow(page, `nothing crosses the screen's edge at ${width} px`);
       }
     });
   }

@@ -5,6 +5,7 @@ import { MESSAGES } from "../src/i18n/messages";
 import { EXAMPLE_CLAIM, exampleMember, pickMember } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
 import { NO_LEAGUE, rememberedLeague } from "./leagueState";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * "Ligini bul", then "Sen kimsin?": nothing of a league opens before both steps, the
@@ -392,9 +393,7 @@ test.describe("Değiştir", () => {
         const box = (await control.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
       }
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      ).toBe(true);
+      await expectNoSidewaysOverflow(page);
     });
   }
 
@@ -411,9 +410,7 @@ test.describe("Değiştir", () => {
     const retry = page.getByRole("button", { name: TR.leagueEntry.retry, exact: true });
     await expect(retry).toBeVisible();
     expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 });
 

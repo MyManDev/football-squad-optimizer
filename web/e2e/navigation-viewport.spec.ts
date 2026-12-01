@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { atRest } from "./atRest";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 for (const width of [320, 390, 1280]) {
   test(`navigation starts at the heading and back keeps the reading position at ${width}px`, async ({
@@ -38,9 +39,7 @@ for (const width of [320, 390, 1280]) {
     await expect
       .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - original))
       .toBeLessThan(3);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 }
 

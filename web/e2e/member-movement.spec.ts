@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installLeagueMocks } from "./leagueMocks";
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { AS_A_CHANCE } from "../src/testSupport/honesty";
@@ -71,9 +72,7 @@ for (const language of ["en", "tr"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     // The shell takes its phone layout once the resize reaches it; measure the page then.
     await expect(page.locator('[data-layout="phone"]')).toHaveCount(1);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     // The table itself fits the phone: nothing in it scrolls sideways.
     const fit = await page.locator("#league-member-list").evaluate((table) => ({
       table: table.scrollWidth,

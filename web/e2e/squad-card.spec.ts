@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 // #1135 part 3: the squad card is drawn on the device from the plan on screen and saved as a
 // PNG; making it sends no request.
@@ -49,9 +50,6 @@ for (const includePoints of [true, false]) {
     expect(png.readUInt32BE(16)).toBe(1080);
 
     expect(requests).toEqual([]);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    await expectNoSidewaysOverflow(page);
   });
 }

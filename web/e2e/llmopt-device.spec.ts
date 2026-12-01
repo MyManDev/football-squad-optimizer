@@ -16,6 +16,7 @@ import { dismissOpening } from "./dismissOpening";
 import { MESSAGES } from "../src/i18n/messages";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import { holdModel, routeChat } from "./llmoptChat";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const ENTRY = EXAMPLE_CLAIM.entryId;
@@ -285,9 +286,7 @@ for (const language of ["en", "tr"] as const)
         for (const identity of identities)
           expect(JSON.parse(identity!)[1]).toContain(block.held[0]);
         expect(jobs).toBe(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        await expectNoSidewaysOverflow(page);
         await page.reload();
         await holdModel(page);
         await expect(cards).toHaveCount(expectedCards);
@@ -309,9 +308,7 @@ for (const language of ["en", "tr"] as const)
           expect(workers).toBe(beforeRollback);
         }
         expect(jobs).toBe(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        await expectNoSidewaysOverflow(page);
       });
   }
 
