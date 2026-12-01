@@ -137,8 +137,8 @@ interface ScoreboardColumn {
  * draws that row. The caller leaves out a column with no figure in any week shown and no
  * total: a forwarded league's table has no Top-100 column, as no Top-100 capture is taken
  * for it. A column with a figure in some of the weeks stays, its other cells empty: the listed
- * league's Top-100 column carries the GW11 mean and nothing for the weeks before that capture
- * began.
+ * league's Top-100 column carries the mean of each week its stored Top-100 captures cover and
+ * is empty for the rest.
  */
 function scoreboardColumns(
   copy: ScoreboardCopy,

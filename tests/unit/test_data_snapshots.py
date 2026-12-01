@@ -7,6 +7,7 @@ meaning, so exercising it needs no live source and no network.
 import json
 import logging
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ from squadopt.data.snapshots import (
     payload_checksum,
     read_snapshot,
     snapshot_fingerprint,
+    snapshot_id_second,
     write_snapshot,
 )
 
@@ -77,6 +79,25 @@ def test_identifier_sorts_by_capture_time_and_names_its_source(tmp_path: Path) -
     identifier = _write(tmp_path)
 
     assert identifier.startswith(f"{SOURCE}-20260821T160000Z-")
+
+
+def test_an_identifier_gives_back_its_capture_time_to_the_second(tmp_path: Path) -> None:
+    """A listing is placed in time without opening a capture, a source with hyphens too."""
+
+    identifier = _write(tmp_path, source="fpl-elite-picks", captured_at="2026-10-30T07:00:40.33Z")
+
+    assert snapshot_id_second(identifier) == datetime(2026, 10, 30, 7, 0, 40, tzinfo=UTC)
+    assert read_snapshot(tmp_path, identifier).metadata.captured_at_utc.startswith(
+        "2026-10-30T07:00:40.33"
+    )
+
+
+@pytest.mark.parametrize(
+    "identifier", ["fpl-live", "fpl-live-20261030-abc", "fpl-live-2026103OT070040Z-abc", ""]
+)
+def test_a_name_without_a_capture_stamp_is_refused(identifier: str) -> None:
+    with pytest.raises(DataSourceError, match="carries no capture stamp"):
+        snapshot_id_second(identifier)
 
 
 # --- determinism ------------------------------------------------------------

@@ -41,10 +41,22 @@ Where each number comes from, and what it is:
   and its number is not the same measurement as the weeks that follow. ``ours_net`` is
   null while no week is on the series basis, which reads as "nothing to total" and never
   as zero.
-- ``top100``: the Top-100 cohort's mean week, for the cohort capture's current gameweek
-  only. The cohort is re-ranked every week, so a total is never differenced across
-  captures; ``final`` says whether the gameweek was finished and checked in the cohort
-  capture's own bootstrap. ``basis`` says what the mean is:
+- ``top100``: the Top-100 cohort's mean week, one cell per gameweek, each from captures of
+  that week alone. The cohort is re-ranked every week, so a total is never differenced
+  across captures. The week of the cohort capture the run names comes from that capture
+  and its picks capture, strictly: one that does not read, or is not of the live
+  capture's season and played weeks, refuses the scoreboard. Every other played week is
+  read from the store, best effort (``top100_history``): its latest elite-picks capture
+  taken no later than the live capture, with its cohort, the latest standings capture of
+  the same season and gameweek taken no later than the picks that ranks every manager
+  they hold. A week with no such pair takes its latest standings capture alone. A stored
+  capture that does not read or does not check out is left out with one printed line and
+  never stops the scoreboard, and a week nothing covers stays ``null``. Every cell names
+  its cohort capture in ``cohort_snapshot_id`` and, when its mean is net, its picks
+  capture in ``picks_snapshot_id``; the payload's ``cohort_snapshot_id`` and
+  ``cohort_picks_snapshot_id`` name the run's. ``final`` says whether the gameweek was
+  finished and checked in the cohort capture's own bootstrap. ``basis`` says what the
+  mean is:
 
   - ``net`` — every one of ranks 1..100 was found in the elite-picks capture for that same
     gameweek, so the mean is over each member's ``entry_history.points`` minus their
@@ -59,7 +71,8 @@ Where each number comes from, and what it is:
 
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -78,8 +91,18 @@ from squadopt.contracts.league_tree import (
 )
 from squadopt.data._long_paths import addressable
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
+from squadopt.data.snapshots import (
+    CapturedSnapshot,
+    list_snapshot_ids,
+    read_snapshot,
+    snapshot_id_second,
+)
+from squadopt.data.sources import (
+    FPL_ELITE_PICKS_SOURCE,
+    FPL_LIVE_SOURCE,
+    FPL_TOP100_SOURCE,
+    FPL_TOP200_SOURCE,
+)
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
@@ -120,6 +143,9 @@ SERIES_SCORING_BASIS: Final = str(ScoringBasis.OFFICIAL_AUTOSUB_CAPTAIN_V2)
 _COHORT_PAGE = re.compile(r"^league-314-standings-page-(\d+)\.json$")
 #: One cohort member's picks inside an elite-picks capture.
 _COHORT_PICKS = re.compile(r"^entry-(\d+)-picks-gw(\d+)\.json$")
+#: The captures whose Overall standings hold the Top-100: the two pages the weekly run
+#: takes, and the four of a Top-200 capture, whose ranks 1..100 are the same cohort.
+_COHORT_SOURCES: Final = (FPL_TOP100_SOURCE, FPL_TOP200_SOURCE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +287,19 @@ def top100_week(
     }
 
 
+def _top100_cell(
+    cohort: CohortCapture, picks: CohortPicks | None = None
+) -> dict[str, object] | None:
+    """The scoreboard's Top-100 cell: ``top100_week``, naming its cohort capture.
+
+    Every cell is built here, the run's own week from the captures it names and every other
+    week from the store, so each one says which standings capture its mean came from.
+    """
+
+    week = top100_week(cohort, picks)
+    return None if week is None else {**week, "cohort_snapshot_id": cohort.snapshot_id}
+
+
 def _ours(entry: LedgerEntry) -> dict[str, object]:
     decision = entry.decision
     transfers = decision.get("transfers")
@@ -393,11 +432,17 @@ def scoreboard_payload(
     generated_at_utc: str,
     baseline_entries: Sequence[LedgerEntry] = (),
     human_baselines: Mapping[int, Mapping[str, Mapping[str, object]]] | None = None,
+    top100_weeks: Mapping[int, Mapping[str, object]] | None = None,
 ) -> dict[str, object]:
     """The scoreboard envelope, from bytes and ledger entries alone; pure, so testable.
 
     ``published_ours`` is our row per gameweek as already published, used only for a
     gameweek ``ledger_entries`` does not cover; the ledger entry wins where there is one.
+
+    ``top100_weeks`` is the Top-100 cell of other gameweeks, by gameweek, as
+    ``top100_history`` reads them from the store. The week ``cohort`` describes always
+    takes the cell ``cohort`` and ``cohort_picks`` give, and a played week neither covers
+    stays ``null``.
     """
 
     events = _events(bootstrap)
@@ -420,7 +465,7 @@ def scoreboard_payload(
                 f"The cohort capture {cohort.snapshot_id} describes season {cohort_season}, "
                 f"not {season}; its mean would sit in another season's row unmarked."
             )
-    top100 = top100_week(cohort, cohort_picks) if cohort is not None else None
+    top100 = _top100_cell(cohort, cohort_picks) if cohort is not None else None
     if top100 is not None and top100["gameweek"] not in played:
         raise DataError(
             f"The cohort capture describes gameweek {top100['gameweek']}, which the live "
@@ -524,6 +569,11 @@ def scoreboard_payload(
                 "source_average",
             ):
                 raise DataError("A measured scoreboard row must name its scoring basis.")
+        if top100 is not None and top100["gameweek"] == gameweek:
+            week_top100: dict[str, object] | None = top100
+        else:
+            stored = (top100_weeks or {}).get(gameweek)
+            week_top100 = None if stored is None else dict(stored)
         rows.append(
             {
                 "gameweek": gameweek,
@@ -535,7 +585,7 @@ def scoreboard_payload(
                 ),
                 "highest_score": _number(event.get("highest_score")) if finished else None,
                 "ours": our_row,
-                "top100": top100 if top100 is not None and top100["gameweek"] == gameweek else None,
+                "top100": week_top100,
                 "members": members,
                 "members_mean_net": _mean(nets),
                 "members_counted": len(nets),
@@ -651,7 +701,10 @@ def read_cohort(
 ) -> CohortCapture:
     """A Top-100 capture's bootstrap and its Overall standings pages, in page order."""
 
-    snapshot = (read_capture or read_snapshot)(root, snapshot_id)
+    return _cohort_capture((read_capture or read_snapshot)(root, snapshot_id), snapshot_id)
+
+
+def _cohort_capture(snapshot: CapturedSnapshot, snapshot_id: str) -> CohortCapture:
     payloads = snapshot.payloads
     if BOOTSTRAP_PAYLOAD not in payloads:
         raise DataError(f"Cohort capture {snapshot_id} carries no bootstrap.")
@@ -683,7 +736,10 @@ def read_cohort_picks(
     from some rows and not others would be neither gross nor net.
     """
 
-    snapshot = (read_capture or read_snapshot)(root, snapshot_id)
+    return _cohort_picks((read_capture or read_snapshot)(root, snapshot_id), snapshot_id)
+
+
+def _cohort_picks(snapshot: CapturedSnapshot, snapshot_id: str) -> CohortPicks:
     net: dict[int, int] = {}
     hits: dict[int, int] = {}
     gameweeks: set[int] = set()
@@ -715,6 +771,278 @@ def read_cohort_picks(
             "describes one week."
         )
     return CohortPicks(snapshot_id=snapshot_id, gameweek=gameweeks.pop(), net=net, hits=hits)
+
+
+@dataclass(frozen=True, slots=True)
+class _StoredCohort:
+    """A stored standings capture the history can use: when, and every manager it ranks."""
+
+    capture: CohortCapture
+    taken: datetime
+    managers: frozenset[int]
+
+
+class _LeftOut(Exception):
+    """Why the Top-100 history passes over a stored capture, in words naming no manager."""
+
+
+def _leave_out(identifier: str, reason: str) -> None:
+    # One line per capture the history passes over. The reason never quotes an error's
+    # own text: a picks capture's payload names carry the managers' entry ids.
+    print(f"Top-100 history leaves out {identifier}: {reason}.")
+
+
+@contextmanager
+def _fails_as(reason: str) -> Iterator[None]:
+    """One check of a stored capture: any failure inside it becomes ``_LeftOut(reason)``.
+
+    Each check names itself, so the line printed for a capture left out says which check
+    failed, with the exception's type and never its text.
+    """
+
+    try:
+        yield
+    except _LeftOut:
+        raise
+    except Exception as error:
+        raise _LeftOut(f"{reason} ({type(error).__name__})") from error
+
+
+def _taken_at(snapshot: CapturedSnapshot) -> datetime:
+    """When a stored capture was taken, as its metadata records it, in UTC."""
+
+    return as_instant(
+        normalize_utc_timestamp(snapshot.metadata.captured_at_utc, label="captured_at_utc")
+    )
+
+
+def _ranked_managers(cohort: CohortCapture) -> frozenset[int]:
+    """Every manager a cohort capture's standings pages rank, at any rank."""
+
+    managers: set[int] = set()
+    for page in cohort.pages:
+        document = json.loads(page.decode("utf-8"))
+        section = document.get("standings") if isinstance(document, dict) else None
+        results = section.get("results") if isinstance(section, dict) else None
+        for row in results if isinstance(results, list) else ():
+            entry = row.get("entry") if isinstance(row, dict) else None
+            if isinstance(entry, int) and not isinstance(entry, bool):
+                managers.add(entry)
+    return frozenset(managers)
+
+
+def _windows(
+    root: Path,
+    sources: Sequence[str],
+    deadlines: Sequence[tuple[int, datetime]],
+    as_of: datetime,
+) -> dict[int, list[tuple[datetime, str]]]:
+    """Stored captures by the gameweek they were taken in, newest first, none opened.
+
+    A capture belongs to the last gameweek whose deadline had passed at the second its
+    identifier carries, and to none when no deadline had, which is where every capture of
+    an earlier season falls. A capture whose second is after ``as_of`` is not listed.
+    """
+
+    windows: dict[int, list[tuple[datetime, str]]] = {}
+    for source in sources:
+        try:
+            identifiers = list_snapshot_ids(root, source=source)
+        except Exception as error:
+            _leave_out(f"every {source} capture", f"they cannot be listed ({type(error).__name__})")
+            continue
+        for identifier in identifiers:
+            try:
+                second = snapshot_id_second(identifier)
+            except Exception as error:
+                _leave_out(identifier, f"its name carries no capture time ({type(error).__name__})")
+                continue
+            passed = [gameweek for gameweek, deadline in deadlines if deadline <= second]
+            if passed and second <= as_of:
+                windows.setdefault(max(passed), []).append((second, identifier))
+    for held in windows.values():
+        held.sort(reverse=True)
+    return windows
+
+
+def _open_cohort(
+    read: Callable[[Path, str], CapturedSnapshot],
+    root: Path,
+    identifier: str,
+    *,
+    season: str,
+    gameweek: int,
+    as_of: datetime,
+) -> _StoredCohort | None:
+    """A standings capture of ``season`` whose own bootstrap puts it in ``gameweek``.
+
+    ``None`` for a capture taken after ``as_of``, which is passed over without a line, and
+    for one that fails a check, which is left out with a line naming that check.
+    """
+
+    try:
+        with _fails_as("it does not read"):
+            snapshot = read(root, identifier)
+        with _fails_as("its capture time does not read"):
+            taken = _taken_at(snapshot)
+        if taken > as_of:
+            return None
+        with _fails_as("it carries no bootstrap or no Overall standings pages"):
+            capture = _cohort_capture(snapshot, identifier)
+        with _fails_as("its bootstrap does not name a season"):
+            described = season_from_bootstrap(capture.bootstrap)
+        if described != season:
+            raise _LeftOut(f"it describes season {described}, not {season}")
+        with _fails_as("its own deadlines do not read"):
+            played = played_gameweeks(capture.bootstrap, as_of_utc=capture.captured_at_utc)
+        if not played or played[-1] != gameweek:
+            raise _LeftOut(f"its own deadlines do not place it in gameweek {gameweek}")
+        with _fails_as("it is not one week's standings of ranks 1..100"):
+            cohort_standings(capture)
+            managers = _ranked_managers(capture)
+    except _LeftOut as reason:
+        _leave_out(identifier, str(reason))
+        return None
+    return _StoredCohort(capture, taken, managers)
+
+
+def _open_picks(
+    read: Callable[[Path, str], CapturedSnapshot],
+    root: Path,
+    identifier: str,
+    *,
+    gameweek: int,
+    as_of: datetime,
+) -> tuple[datetime, CohortPicks] | None:
+    """An elite-picks capture of ``gameweek``'s picks, with when it was taken.
+
+    ``None`` for a capture taken after ``as_of``, which is passed over without a line, and
+    for one that fails a check, which is left out with a line naming that check.
+    """
+
+    try:
+        with _fails_as("it does not read"):
+            snapshot = read(root, identifier)
+        with _fails_as("its capture time does not read"):
+            taken = _taken_at(snapshot)
+        if taken > as_of:
+            return None
+        with _fails_as("its picks are not one gameweek's points and transfer cost per manager"):
+            picks = _cohort_picks(snapshot, identifier)
+        if picks.gameweek != gameweek:
+            raise _LeftOut(f"it holds gameweek {picks.gameweek} picks and was taken in {gameweek}")
+    except _LeftOut as reason:
+        _leave_out(identifier, str(reason))
+        return None
+    return taken, picks
+
+
+def _stored_week(cohort: CohortCapture, picks: CohortPicks | None) -> dict[str, object] | None:
+    """The cell of stored captures, as ``_top100_cell`` builds it; ``None`` on failure."""
+
+    try:
+        return _top100_cell(cohort, picks)
+    except Exception as error:
+        _leave_out(
+            cohort.snapshot_id if picks is None else picks.snapshot_id,
+            f"its Top-100 week cannot be computed ({type(error).__name__})",
+        )
+        return None
+
+
+def top100_history(
+    root: Path,
+    *,
+    season: str,
+    bootstrap: bytes,
+    as_of_utc: str,
+    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+) -> dict[int, dict[str, object]]:
+    """The Top-100 cell of every played gameweek the stored captures cover, best effort.
+
+    ``bootstrap`` and ``as_of_utc`` are the live capture's. A stored capture is placed in
+    the gameweek it was taken in by the second its identifier carries, before it is opened,
+    so a week only ever opens captures taken in it. A capture of an earlier season falls in
+    no gameweek and one from a later second than the live capture is not listed, so neither
+    is opened. One from the live capture's own second is opened, and not used when the time
+    its metadata records is later than the live capture's. In each gameweek the latest
+    elite-picks capture is paired with its cohort: the latest standings capture of
+    ``season`` and that gameweek, taken no later than the picks, that ranks every manager
+    they hold. That is the capture the weekly run took seconds before the picks; a picks
+    capture records no link to it, so the pairing is proved from the bytes. The cell is
+    ``top100_week`` of the pair, net when the picks cover all hundred and gross otherwise,
+    and names its cohort capture in ``cohort_snapshot_id`` as the run's own cell does. When
+    no picks capture of the week pairs, its latest standings capture alone gives the gross
+    mean.
+
+    Never fatal: a capture that cannot be listed, read or checked is left out with one
+    printed line naming it and the check that failed, and a week nothing covers is absent.
+    Each capture is opened at most once per call.
+    """
+
+    read = read_capture or read_snapshot
+    try:
+        as_of = as_instant(normalize_utc_timestamp(as_of_utc, label="as_of_utc"))
+        deadlines = [
+            (deadline.gameweek, as_instant(deadline.deadline_utc))
+            for deadline in gameweek_deadlines(bootstrap)
+        ]
+    except Exception as error:
+        _leave_out(
+            "every stored capture",
+            f"the live capture's deadlines do not read ({type(error).__name__})",
+        )
+        return {}
+    picks_windows = _windows(root, (FPL_ELITE_PICKS_SOURCE,), deadlines, as_of)
+    cohort_windows = _windows(root, _COHORT_SOURCES, deadlines, as_of)
+    opened: dict[str, _StoredCohort | None] = {}
+
+    def stored_cohort(identifier: str, gameweek: int) -> _StoredCohort | None:
+        if identifier not in opened:
+            opened[identifier] = _open_cohort(
+                read, root, identifier, season=season, gameweek=gameweek, as_of=as_of
+            )
+        return opened[identifier]
+
+    weeks: dict[int, dict[str, object]] = {}
+    for gameweek in sorted(picks_windows.keys() | cohort_windows.keys()):
+        cohorts = cohort_windows.get(gameweek, [])
+        for second, identifier in picks_windows.get(gameweek, []):
+            held = _open_picks(read, root, identifier, gameweek=gameweek, as_of=as_of)
+            if held is None:
+                continue
+            taken, picks = held
+            paired: _StoredCohort | None = None
+            for cohort_second, cohort_id in cohorts:
+                if cohort_second > second:
+                    continue
+                stored = stored_cohort(cohort_id, gameweek)
+                if (
+                    stored is not None
+                    and stored.taken <= taken
+                    and picks.net.keys() <= stored.managers
+                ):
+                    paired = stored
+                    break
+            if paired is None:
+                _leave_out(
+                    identifier,
+                    f"no stored standings capture of gameweek {gameweek}, taken no later "
+                    "than it, ranks every manager it holds",
+                )
+                continue
+            cell = _stored_week(paired.capture, picks)
+            if cell is not None:
+                weeks[gameweek] = cell
+                break
+        if gameweek not in weeks:
+            for _, cohort_id in cohorts:
+                stored = stored_cohort(cohort_id, gameweek)
+                cell = None if stored is None else _stored_week(stored.capture, None)
+                if cell is not None:
+                    weeks[gameweek] = cell
+                    break
+    return weeks
 
 
 @dataclass(frozen=True, slots=True)
@@ -775,6 +1103,22 @@ def _retained_publication_capture(tree: Path) -> str | None:
             f"Retained publication identity {identity_path} needs a nonempty source_snapshot_id."
         )
     return capture
+
+
+def _read_once(
+    read: Callable[[Path, str], CapturedSnapshot],
+) -> Callable[[Path, str], CapturedSnapshot]:
+    """``read``, opening each capture at most once while the returned reader is held."""
+
+    held: dict[tuple[Path, str], CapturedSnapshot] = {}
+
+    def read_once(root: Path, snapshot_id: str) -> CapturedSnapshot:
+        key = (root, snapshot_id)
+        if key not in held:
+            held[key] = read(root, snapshot_id)
+        return held[key]
+
+    return read_once
 
 
 def publish_scoreboard(
@@ -853,17 +1197,28 @@ def publish_scoreboard(
     # An empty ledger root beside a scoreboard that already publishes our rows: the
     # decisions were made, their local record is what is missing. Keep the rows.
     published_ours = _published_ours(target, season) if not entries else {}
+    # The named captures are the newest of their week, so the history opens them too.
+    top100_reader = _read_once(reader)
     cohort = (
-        read_cohort(request.snapshot_root, request.cohort_snapshot_id, read_capture=read_capture)
+        read_cohort(request.snapshot_root, request.cohort_snapshot_id, read_capture=top100_reader)
         if request.cohort_snapshot_id
         else None
     )
     cohort_picks = (
         read_cohort_picks(
-            request.snapshot_root, request.elite_snapshot_id, read_capture=read_capture
+            request.snapshot_root, request.elite_snapshot_id, read_capture=top100_reader
         )
         if request.elite_snapshot_id
         else None
+    )
+    # Read after the named captures, which stay strict: nothing the history meets in the
+    # store can stop the scoreboard.
+    top100_weeks = top100_history(
+        request.snapshot_root,
+        season=season,
+        bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
+        as_of_utc=snapshot.metadata.captured_at_utc,
+        read_capture=top100_reader,
     )
     document = scoreboard_payload(
         season=season,
@@ -878,6 +1233,7 @@ def publish_scoreboard(
         human_baselines=human_baselines,
         cohort=cohort,
         cohort_picks=cohort_picks,
+        top100_weeks=top100_weeks,
         published_ours=published_ours or None,
         generated_at_utc=request.now_utc
         or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),

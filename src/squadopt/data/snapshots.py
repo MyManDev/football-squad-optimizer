@@ -22,6 +22,7 @@ import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
@@ -148,6 +149,28 @@ def build_snapshot_id(*, source: str, captured_at_utc: str, fingerprint: str) ->
 
     stamp = as_instant(captured_at_utc).strftime(_ID_TIMESTAMP_FORMAT)
     return f"{source}-{stamp}-{fingerprint[:_ID_DIGEST_CHARACTERS]}"
+
+
+def snapshot_id_second(snapshot_id: str) -> datetime:
+    """The capture time an identifier carries, to the whole second.
+
+    ``build_snapshot_id`` writes the capture time between the source and the digest, so a
+    listing can be placed in time without opening any capture. The stamp is the capture time
+    truncated to the second: it orders exactly against a whole-second instant such as a
+    deadline, and anything finer needs the ``captured_at_utc`` that ``read_snapshot``
+    verifies.
+    """
+
+    parts = snapshot_id.rsplit("-", 2)
+    if len(parts) == 3:
+        try:
+            return datetime.strptime(parts[1], _ID_TIMESTAMP_FORMAT).replace(tzinfo=UTC)
+        except ValueError:
+            pass
+    raise DataSourceError(
+        f"{snapshot_id!r} is not a snapshot identifier: it carries no capture stamp between "
+        "its source and its digest."
+    )
 
 
 def _require_source(source: str) -> str:

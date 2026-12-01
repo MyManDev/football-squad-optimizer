@@ -34,10 +34,13 @@ Where each number comes from, and what it is:
   correction is computable from what such a decision holds, which is why it is a
   different measurement rather than a worse one. An unsettled row states no basis,
   because it has no number for a basis to describe.
-- ``top100``: the Top-100 cohort's mean week, for the cohort capture's current gameweek
-  only. The cohort is re-ranked every week, so a total is never differenced across
-  captures; ``final`` says whether the gameweek was finished and checked in the cohort
-  capture's own bootstrap. ``basis`` says what the mean is:
+- ``top100``: the Top-100 cohort's mean week, one per gameweek, each from captures of that
+  week alone. The cohort is re-ranked every week, so a total is never differenced across
+  captures. The week of ``--cohort-snapshot`` comes from it and ``--elite-snapshot``;
+  every other played week takes the latest pair the snapshot root holds for it, or its
+  latest standings capture alone, and a stored capture that does not read is left out
+  with a printed line. ``final`` says whether the gameweek was finished and checked in the
+  cohort capture's own bootstrap. ``basis`` says what the mean is:
 
   - ``net`` — every one of ranks 1..100 was found in the elite-picks capture for that same
     gameweek, so the mean is over each member's ``entry_history.points`` minus their
@@ -176,10 +179,12 @@ def main() -> int:
         f"ours recorded for {ours} ({', '.join(bases) or 'no scoring basis'}); "
         f"Top-100 for {cohort_line}"
     )
-    if any(week["basis"] == "gross" for week in top100):
+    gross = [f"GW{week['gameweek']}" for week in top100 if week["basis"] == "gross"]
+    if gross:
         print(
-            "  The Top-100 mean is gross of transfer costs: no elite-picks capture covered "
-            "every one of the hundred for that week. Pass --elite-snapshot to net it."
+            f"  The Top-100 mean of {', '.join(gross)} is gross of transfer costs: no "
+            "elite-picks capture covered every one of the hundred for that week. The named "
+            "cohort's week is netted by passing its picks capture as --elite-snapshot."
         )
     excluded = payload["cumulative"]["ours_excluded_gameweeks"]
     if excluded:
