@@ -8,6 +8,7 @@ import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * #983 step 4 with a mocked FPL forwarder: a classic league the site does not publish, typed
@@ -188,9 +189,7 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole("button", { name: COMPUTE_COPY.tr.serverButton })).toHaveCount(0);
     await expect(page.locator("[data-device-compute]")).toHaveCount(0);
     await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+    await expectNoSidewaysOverflow(page);
     expect(writes).toEqual([]);
   });
 }
@@ -359,7 +358,7 @@ test("a phone opens a team by ID and keeps the plan and navigation usable", asyn
   await page.getByRole("button", { name: copy.leagueEntry.entrySubmit, exact: true }).click();
   await expect(page).toHaveURL(`/entry/${ENTRY}`);
   await expectDevicePlan(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoSidewaysOverflow(page);
   await page.getByRole("button", { name: copy.shell.openMenu, exact: true }).click();
   await page
     .locator("#sidebar")
@@ -391,7 +390,7 @@ for (const width of [375, 1280]) {
       });
     });
     await page.goto("/");
-    await page.getByRole("link", { name: "Turkey", exact: true }).click();
+    await page.getByRole("link", { name: copy.leagueEntry.turkey, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Turkey" })).toBeVisible();
     const field = page.getByRole("textbox", { name: copy.forwarded.page, exact: true });
     await field.fill("406");
@@ -401,9 +400,7 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole("row")).toHaveCount(2);
     await expect(page.getByRole("button", { name: copy.forwarded.nextPage })).toBeDisabled();
     expect(pages).toEqual([1, 406]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+    await expectNoSidewaysOverflow(page);
     const controls = page
       .getByRole("form", { name: copy.forwarded.pagination })
       .locator("button, input");

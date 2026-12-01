@@ -26,6 +26,7 @@ from squadopt.data.cohorts import (
 from squadopt.data.errors import DataError, DataSourceError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.fpl_live import (
+    FPL_ELITE_PICKS_SOURCE,
     entry_picks_payload,
     fpl_league_standings_page,
     league_standings_page_payload,
@@ -33,7 +34,7 @@ from squadopt.data.sources.fpl_live import (
 from squadopt.platform.fpl_capture import BASE_URL, fetch
 
 OVERALL_LEAGUE_ID = 314
-SNAPSHOT_SOURCE = "fpl-elite-picks"
+SNAPSHOT_SOURCE = FPL_ELITE_PICKS_SOURCE
 REPOSITORY_ROOT = Path.cwd()
 
 

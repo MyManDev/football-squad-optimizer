@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { installLeagueMocks } from "./leagueMocks";
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockSuggestionOverview } from "../src/fixtures/weeklySuggestionOverview";
 import type { Scoreboard } from "../src/features/league/types";
 import { MESSAGES, type Language } from "../src/i18n/messages";
@@ -135,9 +136,7 @@ for (const language of ["en", "tr"] as const) {
     await expect(scoreboard.getByRole("columnheader").last()).toBeInViewport();
     await atRest(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 
   test(`the weekly scoreboard scrolls inside its region and never widens a 320 px page in ${language}`, async ({
@@ -168,18 +167,14 @@ for (const language of ["en", "tr"] as const) {
     });
     expect(table.overflow).toBeGreaterThan(0);
     expect(table.pastEdge).toBeGreaterThan(0);
-    // Those words scroll with the table; the page itself never scrolls sideways.
-    const pageOverflow = () =>
-      page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-    expect(await pageOverflow()).toBe(0);
+    // Those words scroll with the table; nothing else on the page crosses the screen's edge.
+    await expectNoSidewaysOverflow(page);
     // Scrolled to its end, the region shows the last column and the page stays where it was.
     await region.evaluate((node) => {
       node.scrollLeft = node.scrollWidth;
     });
     await expect(scoreboard.getByRole("columnheader").last()).toBeInViewport();
-    expect(await pageOverflow()).toBe(0);
+    await expectNoSidewaysOverflow(page);
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
   });
 }

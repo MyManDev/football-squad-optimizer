@@ -23,6 +23,7 @@ import { EXAMPLE_CLAIM } from "./identity";
 import { adviceNotStored, installLeagueMocks, openCalendar } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
 import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
@@ -288,11 +289,7 @@ for (const language of ["tr", "en"] as const)
           page.getByRole("heading", { name: copy.combinedPlan, exact: true }),
         ).toBeVisible();
         expect(posts).toHaveLength(2);
-        const size = await page.evaluate(() => ({
-          scroll: document.documentElement.scrollWidth,
-          width: globalThis.innerWidth,
-        }));
-        expect(size.scroll).toBeLessThanOrEqual(size.width);
+        await expectNoSidewaysOverflow(page);
         if (failed) {
           await expect(page.getByText(copy.combinedFailed, { exact: true })).toBeVisible();
           await page

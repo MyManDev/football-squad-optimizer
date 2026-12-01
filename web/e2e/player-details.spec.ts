@@ -5,6 +5,7 @@ import { mockEntryAdviceEnvelope } from "../src/fixtures/league";
 import type { FixturesPayload } from "../src/features/fixtures/types";
 import { atRest } from "./atRest";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
+import { expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 
 const ENTRY = 35249001;
 const PLAN = mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1);
@@ -76,7 +77,7 @@ for (const [language, width] of [
       language === "tr" ? "Beklenen dakika: 67,5" : "Expected Minutes: 67.5",
     );
     expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
-    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await expectNothingScrollsSidewaysInside(dialog);
     // The site's opening covers the page for its first seconds, so the picture waits it out.
     await atRest(page);
     if (width < 600) {

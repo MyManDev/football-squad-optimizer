@@ -5,6 +5,7 @@ import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtu
 import { installLeagueMocks } from "./leagueMocks";
 import { EXAMPLE_CLAIM } from "./identity";
 import { holdModel, routeChat, TEST_PROVIDER } from "./llmoptChat";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import type { PlanContext } from "../src/features/league/llmopt/planHistory";
 
@@ -398,8 +399,6 @@ for (const language of ["en", "tr"] as const)
         expect(workers).toBe(solved);
         expect(jobs).toBe(0);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
+      await expectNoSidewaysOverflow(page);
     });
   }

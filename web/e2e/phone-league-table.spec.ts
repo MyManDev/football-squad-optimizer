@@ -4,6 +4,7 @@ import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { atRest } from "./atRest";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const copy = MESSAGES.tr.leagueMembers;
 const humans = mockLeagueMembersEnvelope.payload.members.filter(
@@ -36,9 +37,7 @@ for (const width of [390, 414]) {
         column: element.parentElement!.clientWidth,
       }));
       expect(fit.table).toBeLessThanOrEqual(fit.column);
-      expect(
-        await page.locator("main").evaluate((main) => main.scrollWidth <= main.clientWidth),
-      ).toBe(true);
+      await expectNoSidewaysOverflow(page);
 
       for (const name of [copy.rank, copy.team, copy.total]) {
         await expect(table.getByRole("columnheader", { name, exact: true })).toBeInViewport();

@@ -59,14 +59,17 @@ function show(initialEntry: number | null = null, language: Language = "tr") {
 }
 
 const chart = () => screen.getByRole("img");
+/** The drawing of the place numbers, which stands beside the weeks and never scrolls. */
+const placesOf = (container: HTMLElement) =>
+  container.querySelector("text[data-place]")!.closest("svg")!;
 const highlightedEntry = (container: HTMLElement) =>
   Number(container.querySelector("[data-highlighted]")!.getAttribute("data-entry"));
 const marks = (container: HTMLElement) =>
   [...container.querySelectorAll("circle")].map((mark) => mark.getAttribute("data-move"));
 const step = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-/** The selected week's band, drawn inside the plot's clip. */
+/** The selected week's band, the one rect the weeks' drawing holds. */
 const bandOf = (container: HTMLElement) =>
-  container.querySelector("g[clip-path] rect") as SVGRectElement;
+  container.querySelector("svg[role='img'] > rect") as SVGRectElement;
 
 describe("one timeline with a rank change", () => {
   it("keeps the current timeline endpoint when a new checked week has no member rows", () => {
@@ -134,10 +137,14 @@ describe("one timeline with a rank change", () => {
   });
 
   it("names what scrolls sideways and lets the keyboard reach it: the chart and its table", () => {
-    show(22);
+    const { container } = show(22);
     const scrolling = screen.getByRole("region", { name: COPY.raceChart("M22") });
     expect(scrolling).toContainElement(chart());
     expect(scrolling).toHaveAttribute("tabindex", "0");
+    // The place numbers stand beside what scrolls, so they stay in view at any week.
+    expect(scrolling).not.toContainElement(
+      container.querySelector<SVGTextElement>("text[data-place]"),
+    );
     const table = screen.getByRole("region", { name: "M22" });
     expect(table).toContainElement(screen.getByRole("table", { name: "M22" }));
     expect(table).toHaveAttribute("tabindex", "0");
@@ -223,9 +230,15 @@ describe("a league of fifty over a season", () => {
         <LeagueRaceCard race={race} members={members} />
       </LanguageProvider>,
     );
-    const svg = container.querySelector("svg")!;
+    // The place numbers and the weeks beside them, each drawn one to one, the weeks from
+    // where the numbers end.
+    const places = placesOf(container);
+    const svg = chart();
+    expect(places.getAttribute("viewBox")).toBe(
+      `0 0 ${places.getAttribute("width")} ${places.getAttribute("height")}`,
+    );
     expect(svg.getAttribute("viewBox")).toBe(
-      `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
+      `${places.getAttribute("width")} 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
     );
     const rows = [...container.querySelectorAll("text[data-place]")].map((label) =>
       Number(label.getAttribute("y")),
@@ -233,7 +246,9 @@ describe("a league of fifty over a season", () => {
     expect(rows).toHaveLength(race.places);
     const gaps = rows.slice(1).map((value, index) => value - rows[index]!);
     expect(new Set(gaps)).toEqual(new Set([RACE_ROW]));
-    expect(Number(svg.getAttribute("width"))).toBe(32 + 37 * RACE_COLUMN + 18);
+    expect(Number(places.getAttribute("width")) + Number(svg.getAttribute("width"))).toBe(
+      32 + 37 * RACE_COLUMN + 18,
+    );
   });
 });
 
@@ -283,12 +298,17 @@ describe("a chart as wide as its page", () => {
   it("draws every row, line, mark and the week's band on the stretched column, unscaled", () => {
     laidOut(1100);
     const { container } = show();
-    const svg = container.querySelector("svg")!;
+    const places = placesOf(container);
+    const svg = chart();
     const column = raceColumn(3, 1100);
     const weeks = [0, 1, 2].map((index) => RACE_LEFT + index * column);
-    expect(Number(svg.getAttribute("width"))).toBe(weeks[2]! + RACE_RIGHT);
+    // The place numbers and the weeks beside them reach as far as the stretched columns, the
+    // weeks drawn one to one from where the numbers end.
+    expect(Number(places.getAttribute("width")) + Number(svg.getAttribute("width"))).toBe(
+      weeks[2]! + RACE_RIGHT,
+    );
     expect(svg.getAttribute("viewBox")).toBe(
-      `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
+      `${places.getAttribute("width")} 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
     );
     // Each week's label, each of the brought-forward line's marks and every point of every
     // line stand on the stretched column.
@@ -313,19 +333,16 @@ describe("a chart as wide as its page", () => {
       Number(label.getAttribute("y")),
     );
     expect(rows.slice(1).map((value, index) => value - rows[index]!)).toEqual([RACE_ROW, RACE_ROW]);
-    // The band keeps the narrowest column's width, centred on the last week, inside a clip
-    // that starts right of the place numbers and ends with the chart.
+    // The band keeps the narrowest column's width, centred on the last week, in the weeks'
+    // drawing, which starts right of the place numbers and ends with the chart.
     const band = bandOf(container);
     expect(band.getAttribute("width")).toBe(String(RACE_COLUMN));
     expect(Number(band.getAttribute("x"))).toBe(-RACE_COLUMN / 2);
     expect(band.style.transform).toBe(`translateX(${weeks[2]}px)`);
-    const plot = [...container.querySelectorAll("rect")].find((rect) => rect !== band)!;
-    expect(band.parentElement!.getAttribute("clip-path")).toBe(`url(#${plot.parentElement!.id})`);
+    const [start, , drawn] = band.ownerSVGElement!.getAttribute("viewBox")!.split(" ").map(Number);
     const placesEnd = Number(container.querySelector("text[data-place]")!.getAttribute("x"));
-    expect(Number(plot.getAttribute("x"))).toBeGreaterThan(placesEnd);
-    expect(Number(plot.getAttribute("x")) + Number(plot.getAttribute("width"))).toBe(
-      Number(svg.getAttribute("width")),
-    );
+    expect(start!).toBeGreaterThan(placesEnd);
+    expect(start! + drawn!).toBe(weeks[2]! + RACE_RIGHT);
   });
 
   it("draws a new band for a new column width, and slides the same band through the weeks", () => {

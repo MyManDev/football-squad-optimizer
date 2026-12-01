@@ -4,6 +4,7 @@ import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
@@ -162,8 +163,6 @@ test("a member's own key reads the chat at the provider, never reaches the site,
   });
   expect(stored).not.toContain(KEY);
   expect(carried).toEqual([`POST ${PROVIDER}`]);
-  // No page width scroll at phone width.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  // Nothing crosses the edge of a phone's screen.
+  await expectNoSidewaysOverflow(page);
 });

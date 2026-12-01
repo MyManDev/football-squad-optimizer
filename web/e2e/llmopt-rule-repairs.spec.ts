@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { mockEntryAdviceEnvelope } from "../src/fixtures/league";
 import {
   checkedPreferences,
@@ -22,6 +22,7 @@ import {
   instructions,
   notStored,
 } from "./llmoptRepairMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 type Family = "club" | "bank" | "hit" | "frozen" | "chip";
 
@@ -36,11 +37,6 @@ const statusText = {
       "Bu çalışmanın hesaplama hakkı doldu, kuralları gözden geçirip yeni bir hesaplama başlat.",
   },
 };
-async function noOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
-}
 
 for (const language of ["en", "tr"] as const) {
   for (const family of ["club", "bank", "hit", "frozen", "chip"] as Family[]) {
@@ -125,7 +121,7 @@ for (const language of ["en", "tr"] as const) {
       expect(id).toMatch(/^[0-9a-f]{64}$/);
       const net = Number(await option.getAttribute("data-repair-net"));
       expect(Number.isFinite(net)).toBe(true);
-      await noOverflow(page);
+      await expectNoSidewaysOverflow(page);
       const before = workers;
       await option.getByRole("button").click();
       const selected = page.locator(`article[data-plan-id="${id}"]`);
@@ -147,7 +143,7 @@ for (const language of ["en", "tr"] as const) {
       if (family === "frozen") expect(ids).toContain(targets[0]);
       if (family === "chip") expect(chip).toBeNull();
       expect(posts).toBe(0);
-      await noOverflow(page);
+      await expectNoSidewaysOverflow(page);
     });
   }
   test(`missing chip history has its own sentence and no repair in ${language} on a phone`, async ({
@@ -175,7 +171,7 @@ for (const language of ["en", "tr"] as const) {
     await expect(checkButton(page, language)).toHaveCount(0);
     await expect(page.locator("[data-repair-plan]")).toHaveCount(0);
     expect(posts).toBe(0);
-    await noOverflow(page);
+    await expectNoSidewaysOverflow(page);
   });
 }
 
@@ -240,7 +236,7 @@ for (const language of ["tr", "en"] as const) {
     await expect(region).toHaveCount(0);
     await expect(checkButton(page, language)).toHaveCount(0);
     expect({ posts, polls }).toEqual({ posts: 2, polls: 1 });
-    await noOverflow(page);
+    await expectNoSidewaysOverflow(page);
   });
 
   for (const removeCount of [2, 3]) {
@@ -280,7 +276,7 @@ for (const language of ["tr", "en"] as const) {
         removeCount === 2 ? 3 : 2,
       );
       expect(posts).toBe(0);
-      await noOverflow(page);
+      await expectNoSidewaysOverflow(page);
     });
   }
 }
@@ -457,7 +453,7 @@ for (const language of ["en", "tr"] as const) {
           await expect(region).toHaveCount(0);
           await expect(checkButton(page, language)).toHaveCount(0);
           expect(submitted).toHaveLength(selectionRefused ? 1 : 2);
-          await noOverflow(page);
+          await expectNoSidewaysOverflow(page);
           return;
         }
         await options.getByRole("button").click();
@@ -474,7 +470,7 @@ for (const language of ["en", "tr"] as const) {
         await expect(selected).toBeVisible();
         expect(submitted).toHaveLength(twoCandidates ? 3 : 2);
       }
-      await noOverflow(page);
+      await expectNoSidewaysOverflow(page);
     });
   }
 }

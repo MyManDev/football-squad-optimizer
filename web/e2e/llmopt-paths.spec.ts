@@ -9,6 +9,7 @@ import { preferenceScope } from "../src/features/league/advice/decisionPreferenc
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
 import { EXAMPLE_CLAIM } from "./identity";
 import { holdModel, routeChat } from "./llmoptChat";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
@@ -191,8 +192,6 @@ for (const [master, threeWeek, packages, paths] of [
         await expect(page.locator("[data-path-group]")).toHaveCount(0);
         expect(posts).toHaveLength(3);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
+      await expectNoSidewaysOverflow(page);
     });
   }

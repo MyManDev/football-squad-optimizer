@@ -10,6 +10,7 @@ import {
 import { PUBLIC_ROOT, shippedTrees } from "../src/testSupport/shippedTrees";
 import { dismissOpening } from "./dismissOpening";
 import { claimMember, shippedClaim } from "./identity";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * The decision's captain line on a phone, over the published tree rather than the example
@@ -149,14 +150,13 @@ for (const language of ["tr", "en"] as const) {
                   parseFloat(getComputedStyle(node).fontSize),
                 ),
               ),
-              sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
             };
           });
           const where = `${entry} ${strategy} ${window} at ${width} px`;
           expect(reading.oneLine, `${where}: the armbands share one line`).toBe(true);
           expect(reading.spill, `${where}: nothing spills past the line`).toBeLessThanOrEqual(0.5);
           expect(reading.smallest, `${where}: no type under 12 px`).toBeGreaterThanOrEqual(12);
-          expect(reading.sideways, `${where}: no sideways scroll`).toBe(false);
+          await expectNoSidewaysOverflow(page, `${where}: nothing crosses the screen's edge`);
         }
       }
     });
