@@ -391,7 +391,7 @@ for (const width of [375, 1280]) {
       });
     });
     await page.goto("/");
-    await page.getByRole("link", { name: "Turkey", exact: true }).click();
+    await page.getByRole("link", { name: copy.leagueEntry.turkey, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Turkey" })).toBeVisible();
     const field = page.getByRole("textbox", { name: copy.forwarded.page, exact: true });
     await field.fill("406");
