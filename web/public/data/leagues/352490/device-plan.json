@@ -1,13 +1,13 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-11-30T15:04:57Z",
+  "generated_at_utc": "2026-12-01T02:04:47Z",
   "source_kind": "live",
   "payload": {
     "contract_version": "league_device_plan_v1",
     "league_id": 352490,
     "season": "2026-27",
     "gameweek": 13,
-    "source_snapshot_id": "fpl-live-20261130T150111Z-9cb538e158c9",
+    "source_snapshot_id": "fpl-live-20261201T020056Z-abde764d066b",
     "policy_id": "member_planning_policy_v3",
     "rules": {
       "squad_size": 15,
@@ -63,9 +63,9 @@
           50
         ],
         "cohort_size": 100,
-        "cohort_snapshot_id": "fpl-top100-20261130T150053Z-61d804095a39",
-        "picks_snapshot_id": "fpl-elite-picks-20261130T150059Z-9825059901c8",
-        "table_sha256": "a00053434cb096d96f7e0f28f3a42c2b0ab38cb38586eb6d8c08d9e992ad4042",
+        "cohort_snapshot_id": "fpl-top100-20261201T020042Z-4712f2804eed",
+        "picks_snapshot_id": "fpl-elite-picks-20261201T020048Z-f4be85819c34",
+        "table_sha256": "5ca94ae0757ce63adc32e3fa667f406913ea671d698621c787c360321bd89042",
         "picks_gameweek": 12
       }
     },
@@ -168,21 +168,21 @@
         "short_name": "Button",
         "team": "Ipswich Town",
         "position": "GK",
-        "buy_tenths": 40,
-        "expected_points": 0.08206076680465298,
+        "buy_tenths": 39,
+        "expected_points": 0.07797659864353343,
         "coefficients": [
           8,
-          74,
-          82
+          70,
+          78
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 82,
-          "10": 82,
-          "20": 82,
-          "30": 82,
-          "40": 82,
-          "50": 82
+          "5": 78,
+          "10": 78,
+          "20": 78,
+          "30": 78,
+          "40": 78,
+          "50": 78
         }
       },
       {
@@ -2123,21 +2123,21 @@
         "short_name": "McBurnie",
         "team": "Hull City",
         "position": "FWD",
-        "buy_tenths": 55,
-        "expected_points": 4.193568606698871,
+        "buy_tenths": 56,
+        "expected_points": 4.2368416865255725,
         "coefficients": [
-          419,
-          3775,
-          4194
+          424,
+          3813,
+          4237
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 4194,
-          "10": 4194,
-          "20": 4194,
-          "30": 4194,
-          "40": 4194,
-          "50": 4194
+          "5": 4237,
+          "10": 4237,
+          "20": 4237,
+          "30": 4237,
+          "40": 4237,
+          "50": 4237
         }
       },
       {
@@ -2675,21 +2675,21 @@
         "short_name": "Kipr\u00e9",
         "team": "Ipswich Town",
         "position": "DEF",
-        "buy_tenths": 39,
-        "expected_points": 0.07797659864353343,
+        "buy_tenths": 38,
+        "expected_points": 0.07400971350860848,
         "coefficients": [
-          8,
-          70,
-          78
+          7,
+          67,
+          74
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 78,
-          "10": 78,
-          "20": 78,
-          "30": 78,
-          "40": 78,
-          "50": 78
+          "5": 74,
+          "10": 74,
+          "20": 74,
+          "30": 74,
+          "40": 74,
+          "50": 74
         }
       },
       {
@@ -3227,21 +3227,21 @@
         "short_name": "Tavernier",
         "team": "Bournemouth",
         "position": "MID",
-        "buy_tenths": 68,
-        "expected_points": 4.375173278331478,
+        "buy_tenths": 69,
+        "expected_points": 4.418348592607286,
         "coefficients": [
-          438,
-          3937,
-          4375
+          442,
+          3976,
+          4418
         ],
         "top100_count": 74,
         "top100_scaled": {
-          "5": 4537,
-          "10": 4699,
-          "20": 5023,
-          "30": 5346,
-          "40": 5670,
-          "50": 5994
+          "5": 4582,
+          "10": 4745,
+          "20": 5072,
+          "30": 5399,
+          "40": 5726,
+          "50": 6053
         }
       },
       {
@@ -3250,21 +3250,21 @@
         "short_name": "Barnes",
         "team": "Newcastle",
         "position": "MID",
-        "buy_tenths": 60,
-        "expected_points": 3.8284320348486864,
+        "buy_tenths": 61,
+        "expected_points": 3.871460528988999,
         "coefficients": [
-          383,
-          3445,
-          3828
+          387,
+          3484,
+          3871
         ],
         "top100_count": 1,
         "top100_scaled": {
-          "5": 3830,
-          "10": 3832,
-          "20": 3836,
-          "30": 3840,
-          "40": 3844,
-          "50": 3848
+          "5": 3873,
+          "10": 3875,
+          "20": 3879,
+          "30": 3883,
+          "40": 3887,
+          "50": 3891
         }
       },
       {
@@ -3274,20 +3274,20 @@
         "team": "Sunderland",
         "position": "DEF",
         "buy_tenths": 48,
-        "expected_points": 0.19716124730312792,
+        "expected_points": 0.14787093547734595,
         "coefficients": [
-          20,
-          177,
-          197
+          15,
+          133,
+          148
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 197,
-          "10": 197,
-          "20": 197,
-          "30": 197,
-          "40": 197,
-          "50": 197
+          "5": 148,
+          "10": 148,
+          "20": 148,
+          "30": 148,
+          "40": 148,
+          "50": 148
         }
       },
       {
@@ -4308,21 +4308,21 @@
         "short_name": "Isak",
         "team": "Liverpool",
         "position": "FWD",
-        "buy_tenths": 94,
-        "expected_points": 5.183953820753358,
+        "buy_tenths": 95,
+        "expected_points": 5.2271217435800486,
         "coefficients": [
-          518,
-          4666,
-          5184
+          523,
+          4704,
+          5227
         ],
         "top100_count": 25,
         "top100_scaled": {
-          "5": 5249,
-          "10": 5314,
-          "20": 5443,
-          "30": 5573,
-          "40": 5702,
-          "50": 5832
+          "5": 5292,
+          "10": 5358,
+          "20": 5488,
+          "30": 5619,
+          "40": 5750,
+          "50": 5881
         }
       },
       {
@@ -5114,20 +5114,20 @@
         "team": "Man Utd",
         "position": "DEF",
         "buy_tenths": 43,
-        "expected_points": 0.884889989484943,
+        "expected_points": 0.4424449947424715,
         "coefficients": [
-          89,
-          796,
-          885
+          44,
+          398,
+          442
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 885,
-          "10": 885,
-          "20": 885,
-          "30": 885,
-          "40": 885,
-          "50": 885
+          "5": 442,
+          "10": 442,
+          "20": 442,
+          "30": 442,
+          "40": 442,
+          "50": 442
         }
       },
       {
@@ -5964,21 +5964,21 @@
         "short_name": "Rogers",
         "team": "Chelsea",
         "position": "MID",
-        "buy_tenths": 83,
-        "expected_points": 4.495018867957085,
+        "buy_tenths": 82,
+        "expected_points": 4.451659767882923,
         "coefficients": [
-          450,
-          4045,
-          4495
+          445,
+          4007,
+          4452
         ],
         "top100_count": 58,
         "top100_scaled": {
-          "5": 4625,
-          "10": 4756,
-          "20": 5016,
-          "30": 5277,
-          "40": 5538,
-          "50": 5799
+          "5": 4581,
+          "10": 4710,
+          "20": 4968,
+          "30": 5226,
+          "40": 5484,
+          "50": 5743
         }
       },
       {
@@ -8609,21 +8609,21 @@
         "short_name": "Calafiori",
         "team": "Arsenal",
         "position": "DEF",
-        "buy_tenths": 59,
-        "expected_points": 2.6741478418527884,
+        "buy_tenths": 58,
+        "expected_points": 2.6321013800351363,
         "coefficients": [
-          267,
-          2407,
-          2674
+          263,
+          2369,
+          2632
         ],
         "top100_count": 4,
         "top100_scaled": {
-          "5": 2679,
-          "10": 2685,
-          "20": 2696,
-          "30": 2706,
-          "40": 2717,
-          "50": 2728
+          "5": 2637,
+          "10": 2643,
+          "20": 2653,
+          "30": 2664,
+          "40": 2674,
+          "50": 2685
         }
       },
       {
@@ -9392,20 +9392,20 @@
         "team": "Sunderland",
         "position": "MID",
         "buy_tenths": 57,
-        "expected_points": 0.8051280517646595,
+        "expected_points": 0.0,
         "coefficients": [
-          81,
-          724,
-          805
+          0,
+          0,
+          0
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 805,
-          "10": 805,
-          "20": 805,
-          "30": 805,
-          "40": 805,
-          "50": 805
+          "5": 0,
+          "10": 0,
+          "20": 0,
+          "30": 0,
+          "40": 0,
+          "50": 0
         }
       },
       {
@@ -10173,21 +10173,21 @@
         "short_name": "Wirtz",
         "team": "Liverpool",
         "position": "MID",
-        "buy_tenths": 76,
-        "expected_points": 5.023217824846041,
+        "buy_tenths": 77,
+        "expected_points": 5.065896540224156,
         "coefficients": [
-          502,
-          4521,
-          5023
+          507,
+          4559,
+          5066
         ],
         "top100_count": 42,
         "top100_scaled": {
-          "5": 5129,
-          "10": 5234,
-          "20": 5445,
-          "30": 5656,
-          "40": 5867,
-          "50": 6078
+          "5": 5172,
+          "10": 5279,
+          "20": 5491,
+          "30": 5704,
+          "40": 5917,
+          "50": 6130
         }
       },
       {
@@ -14014,21 +14014,21 @@
         "short_name": "Jacquet",
         "team": "Liverpool",
         "position": "DEF",
-        "buy_tenths": 51,
-        "expected_points": 3.303751548544228,
+        "buy_tenths": 52,
+        "expected_points": 3.346612981464951,
         "coefficients": [
-          330,
-          2974,
-          3304
+          335,
+          3012,
+          3347
         ],
         "top100_count": 6,
         "top100_scaled": {
-          "5": 3314,
-          "10": 3324,
-          "20": 3343,
-          "30": 3363,
-          "40": 3383,
-          "50": 3403
+          "5": 3357,
+          "10": 3367,
+          "20": 3387,
+          "30": 3407,
+          "40": 3427,
+          "50": 3447
         }
       },
       {
@@ -14612,21 +14612,21 @@
         "short_name": "Palestra",
         "team": "Chelsea",
         "position": "DEF",
-        "buy_tenths": 53,
-        "expected_points": 1.5150554575558133,
+        "buy_tenths": 52,
+        "expected_points": 1.4784054204013921,
         "coefficients": [
-          152,
-          1363,
-          1515
+          148,
+          1330,
+          1478
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 1515,
-          "10": 1515,
-          "20": 1515,
-          "30": 1515,
-          "40": 1515,
-          "50": 1515
+          "5": 1478,
+          "10": 1478,
+          "20": 1478,
+          "30": 1478,
+          "40": 1478,
+          "50": 1478
         }
       },
       {
@@ -15164,21 +15164,21 @@
         "short_name": "Kostoulas",
         "team": "Brighton",
         "position": "FWD",
-        "buy_tenths": 57,
-        "expected_points": 2.092703392390786,
+        "buy_tenths": 56,
+        "expected_points": 2.051721784698565,
         "coefficients": [
-          209,
-          1884,
-          2093
+          205,
+          1847,
+          2052
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 2093,
-          "10": 2093,
-          "20": 2093,
-          "30": 2093,
-          "40": 2093,
-          "50": 2093
+          "5": 2052,
+          "10": 2052,
+          "20": 2052,
+          "30": 2052,
+          "40": 2052,
+          "50": 2052
         }
       },
       {
