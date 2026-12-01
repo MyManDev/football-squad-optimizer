@@ -60,7 +60,8 @@ function show(initialEntry: number | null = null, language: Language = "tr") {
 
 const chart = () => screen.getByRole("img");
 /** The drawing of the place numbers, which stands beside the weeks and never scrolls. */
-const placesOf = (container: HTMLElement) => container.querySelector("svg[aria-hidden]")!;
+const placesOf = (container: HTMLElement) =>
+  container.querySelector("text[data-place]")!.closest("svg")!;
 const highlightedEntry = (container: HTMLElement) =>
   Number(container.querySelector("[data-highlighted]")!.getAttribute("data-entry"));
 const marks = (container: HTMLElement) =>

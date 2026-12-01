@@ -104,6 +104,20 @@
   display: block;
 }
 
+/* While the keyboard is on the weeks, its ring goes round the place numbers and the weeks
+   together, as it did when the numbers scrolled with the weeks, so it never runs between the
+   two. A browser that cannot tell the chart where the focus is keeps the weeks' own ring. */
+@supports selector(:has(*)) {
+  .chart:focus-visible {
+    outline: none;
+  }
+
+  .frame:has(> .chart:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
 .guide {
   fill: var(--color-surface-2);
   transition: transform var(--motion-data) var(--motion-ease);
