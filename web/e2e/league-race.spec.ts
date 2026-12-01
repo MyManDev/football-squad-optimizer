@@ -96,11 +96,17 @@ for (const width of [1024, 1440]) {
     const race = page.getByRole("region", { name: COPY.raceTitle });
     await expect(race).toBeVisible();
     const svg = race.locator("svg[role=img]");
-    // The drawn width against the one the chart's region allows, both read on every poll.
+    // The chart: the place numbers and, beside them, the weeks that scroll.
+    const chart = svg.locator("xpath=../..");
+    // The drawn width, the numbers' and the weeks' together, against the one the chart's
+    // region allows, both read on every poll.
     const layout = () =>
-      svg.evaluate((element) => ({
-        drawn: Number(element.getAttribute("width")),
-        region: element.parentElement!.clientWidth,
+      chart.evaluate((element) => ({
+        drawn: [...element.querySelectorAll("svg")].reduce(
+          (sum, drawing) => sum + Number(drawing.getAttribute("width")),
+          0,
+        ),
+        region: element.clientWidth,
         weeks: element.querySelectorAll("text:not([data-place])").length,
       }));
     await expect
@@ -113,7 +119,7 @@ for (const width of [1024, 1440]) {
     expect(raceColumn(weeks, region)).toBeGreaterThan(RACE_COLUMN);
     // Every text at its 12 px on screen, at rest: its size times the drawing's scale.
     await atRest(page);
-    const sizes = await svg.evaluate((element) =>
+    const sizes = await chart.evaluate((element) =>
       [...element.querySelectorAll("text")].map(
         (text) => parseFloat(getComputedStyle(text).fontSize) * text.getScreenCTM()!.a,
       ),
@@ -126,5 +132,62 @@ for (const width of [1024, 1440]) {
     expect(await transitions()).toEqual([]);
     await race.getByRole("button", { name: COPY.racePrevious }).click();
     await expect.poll(transitions).toEqual(["transform"]);
+  });
+}
+
+// On a phone the weeks scroll sideways and the chart opens on the latest of them. The place
+// numbers stand beside the weeks, not among them: they are in view on opening and wherever the
+// weeks are scrolled back to, and no week passes under them.
+for (const width of [390, 320]) {
+  test(`the race chart opens on the latest week with its places in view at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await installLeagueMocks(page, { claim: shippedClaim() });
+    await serveMembers(page, shippedMembers());
+    await page.goto("/league/352490/members");
+    const race = page.getByRole("region", { name: COPY.raceTitle });
+    await expect(race).toBeVisible();
+    const svg = race.locator("svg[role=img]");
+    // The box the weeks are seen in, how far they are scrolled out of how far they go, and
+    // the sides of the chart, of each place number and of the latest week's label.
+    const view = () =>
+      svg.evaluate((element) => {
+        const weeks = element.parentElement!;
+        const chart = weeks.parentElement!;
+        const sides = (node: Element) => {
+          const { left, right } = node.getBoundingClientRect();
+          return { left, right };
+        };
+        const seen = weeks.getBoundingClientRect().left + weeks.clientLeft;
+        return {
+          chart: sides(chart),
+          weeks: { left: seen, right: seen + weeks.clientWidth },
+          scrolled: weeks.scrollLeft,
+          end: weeks.scrollWidth - weeks.clientWidth,
+          places: [...chart.querySelectorAll("text[data-place]")].map(sides),
+          latest: sides([...element.querySelectorAll("text")].at(-1)!),
+        };
+      });
+    const placesInView = async () => {
+      const { chart, weeks, places } = await view();
+      expect(places.length).toBeGreaterThan(1);
+      for (const place of places) {
+        expect(place.left).toBeGreaterThanOrEqual(chart.left - 0.5);
+        expect(place.right).toBeLessThanOrEqual(weeks.left + 0.5);
+      }
+    };
+    const opened = await view();
+    expect(opened.scrolled).toBeCloseTo(opened.end, 0);
+    expect(opened.latest.left).toBeGreaterThanOrEqual(opened.weeks.left - 0.5);
+    expect(opened.latest.right).toBeLessThanOrEqual(opened.weeks.right + 0.5);
+    await placesInView();
+    for (const share of [0.5, 0]) {
+      await svg.evaluate((element, part) => {
+        const weeks = element.parentElement!;
+        weeks.scrollLeft = part * (weeks.scrollWidth - weeks.clientWidth);
+      }, share);
+      await placesInView();
+    }
   });
 }

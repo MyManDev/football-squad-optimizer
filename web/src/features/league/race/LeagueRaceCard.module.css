@@ -82,7 +82,20 @@
   text-align: center;
 }
 
+/* The place numbers beside the weeks: only the weeks scroll, so the places stay in view. */
+.frame {
+  display: flex;
+  align-items: flex-start;
+}
+
+.places {
+  display: block;
+  flex: none;
+}
+
 .chart {
+  flex: 1;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
 }
