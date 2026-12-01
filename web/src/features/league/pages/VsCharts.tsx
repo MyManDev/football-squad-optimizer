@@ -194,31 +194,57 @@ export function DifferenceBars({
 }
 
 /**
- * Keeps the chosen week in view where the weeks are wider than the strip, as on a phone. The
- * strip scrolls itself, never the page, so the week stands in its middle, or as near it as
- * the strip's ends allow. It is placed before the first paint, so the strip opens on it; a
- * later choice glides there, at once under reduced motion. Where every week fits, nothing moves.
+ * Scrolls the strip, never the page, so its pressed week stands in its middle, or as near it
+ * as the strip's ends allow. Where every week fits it moves nothing, and with `unlessInView` it
+ * moves nothing while the week is wholly in the strip.
  */
-function useChosenWeekInView(strip: RefObject<HTMLDivElement | null>, chosen: number) {
+function bringChosenWeekIn(strip: HTMLElement, behavior: ScrollBehavior, unlessInView: boolean) {
+  const week = strip.querySelector('[aria-pressed="true"]');
+  if (!week || strip.scrollWidth <= strip.clientWidth) return;
+  const start = strip.getBoundingClientRect().left + strip.clientLeft;
+  const weekBox = week.getBoundingClientRect();
+  const inView = weekBox.left >= start - 0.5 && weekBox.right <= start + strip.clientWidth + 0.5;
+  if (unlessInView && inView) return;
+  // The week's middle along everything the strip holds, wherever it is scrolled to now.
+  const middle = weekBox.left - start + strip.scrollLeft + weekBox.width / 2;
+  const left = Math.min(
+    strip.scrollWidth - strip.clientWidth,
+    Math.max(0, middle - strip.clientWidth / 2),
+  );
+  strip.scrollTo({ left, behavior });
+}
+
+/**
+ * Keeps the chosen week in view where the weeks are wider than the strip, as on a phone. It is
+ * placed before the first paint, so the strip opens on it; a later choice glides there, at once
+ * under reduced motion. When the strip's width or its weeks change, as when a phone turns from
+ * landscape to portrait, the week is brought back at once, before that change is painted, and
+ * only if it is no longer wholly in the strip, so a sideways scroll the viewer made stays.
+ */
+function useChosenWeekInView(
+  strip: RefObject<HTMLDivElement | null>,
+  chosen: number,
+  gameweeks: string,
+) {
   const shown = useRef<number | null>(null);
+  // `gameweeks` is not read here: it is named so that a change of the strip's weeks runs this.
   useLayoutEffect(() => {
     const before = shown.current;
     shown.current = chosen;
     const element = strip.current;
-    const week = element?.querySelector('[aria-pressed="true"]');
-    if (!element || !week || element.scrollWidth <= element.clientWidth) return;
-    const stripBox = element.getBoundingClientRect();
-    const weekBox = week.getBoundingClientRect();
-    // The week's middle along everything the strip holds, wherever it is scrolled to now.
-    const middle =
-      weekBox.left - stripBox.left - element.clientLeft + element.scrollLeft + weekBox.width / 2;
-    const left = Math.min(
-      element.scrollWidth - element.clientWidth,
-      Math.max(0, middle - element.clientWidth / 2),
-    );
-    const glide = before !== null && before !== chosen && !prefersReducedMotion();
-    element.scrollTo({ left, behavior: glide ? "smooth" : "instant" });
-  }, [strip, chosen]);
+    if (!element) return;
+    const choice = before !== chosen;
+    const glide = choice && before !== null && !prefersReducedMotion();
+    bringChosenWeekIn(element, glide ? "smooth" : "instant", !choice);
+  }, [strip, chosen, gameweeks]);
+  // A resize observer hears of a new width after layout and before the paint that shows it.
+  useLayoutEffect(() => {
+    const element = strip.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => bringChosenWeekIn(element, "instant", true));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [strip]);
 }
 
 export function WeekStrip({
@@ -241,7 +267,7 @@ export function WeekStrip({
 }) {
   const max = Math.max(1, ...weeks.map((week) => Math.abs(week.difference ?? 0)));
   const strip = useRef<HTMLDivElement>(null);
-  useChosenWeekInView(strip, chosen);
+  useChosenWeekInView(strip, chosen, weeks.map((week) => week.gameweek).join());
   return (
     <div
       ref={strip}
