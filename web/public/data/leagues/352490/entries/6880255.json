@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-11-30T15:04:57Z",
+  "generated_at_utc": "2026-12-01T02:04:47Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -139,8 +139,8 @@
         "short_name": "Isak",
         "position": "FWD",
         "team": "Liverpool",
-        "price_tenths": 94,
-        "expected_points": 5.183953820753358,
+        "price_tenths": 95,
+        "expected_points": 5.2271217435800486,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -305,7 +305,7 @@
     "purchase_prices_known": true,
     "squad_sell_value_tenths": 979,
     "spendable_budget_tenths": 987,
-    "source_snapshot_id": "fpl-live-20261130T150111Z-9cb538e158c9",
+    "source_snapshot_id": "fpl-live-20261201T020056Z-abde764d066b",
     "squadopt_comparison": null,
     "data_quality": "complete",
     "missing_fields": [],
