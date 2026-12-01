@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-11-30T15:04:57Z",
+  "generated_at_utc": "2026-12-01T02:04:47Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -47,7 +47,7 @@
     "computed": [],
     "unavailable": [],
     "menu": "device",
-    "source_snapshot_id": "fpl-live-20261130T150111Z-9cb538e158c9",
+    "source_snapshot_id": "fpl-live-20261201T020056Z-abde764d066b",
     "chip_states": {
       "known": true,
       "gameweek": 13,
