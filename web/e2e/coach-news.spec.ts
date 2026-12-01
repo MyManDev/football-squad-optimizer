@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { mockEntryAdviceIndex } from "../src/fixtures/league";
 import { coachNewsFixture, NEWS_ENTRY } from "../src/testSupport/coachNews";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 // Synthetic transport fixtures exercise the UI, never the live provider.
 for (const width of [360, 1280]) {
@@ -43,8 +44,6 @@ for (const width of [360, 1280]) {
     );
     await expect(page.locator("#kadro [data-coach-absence]")).toHaveCount(2);
     const geometry = await page.locator("#kadro").evaluate((section) => ({
-      width: document.documentElement.clientWidth,
-      scroll: document.documentElement.scrollWidth,
       links: [...section.querySelectorAll("[data-coach-absence]")].map((link) => {
         const box = link.getBoundingClientRect();
         const plate = link.parentElement!.parentElement!.getBoundingClientRect();
@@ -55,7 +54,7 @@ for (const width of [360, 1280]) {
         };
       }),
     }));
-    expect(geometry.scroll).toBeLessThanOrEqual(geometry.width);
+    await expectNoSidewaysOverflow(page);
     for (const link of geometry.links) {
       expect(link.width).toBeGreaterThanOrEqual(24);
       expect(link.height).toBeGreaterThanOrEqual(24);

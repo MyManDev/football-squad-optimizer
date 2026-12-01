@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 
 const LEAGUE_NAME = mockLeagueMembersEnvelope.payload.league_name;
@@ -158,20 +159,10 @@ test.describe("a visitor who has said who they are", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
 
-    // The shell clips what overflows it, so the main column is read as well as the document.
     for (const destination of PAGES) {
       await page.goto(destination.path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(destination.heading);
-      const dimensions = await page.evaluate(() => ({
-        clientWidth: document.documentElement.clientWidth,
-        scrollWidth: Math.max(
-          document.documentElement.scrollWidth,
-          document.querySelector("main")!.scrollWidth,
-        ),
-      }));
-      expect(dimensions.scrollWidth, `${destination.path} overflows at 390px`).toBeLessThanOrEqual(
-        dimensions.clientWidth,
-      );
+      await expectNoSidewaysOverflow(page, `${destination.path} overflows at 390px`);
     }
 
     for (const destination of [
@@ -183,16 +174,7 @@ test.describe("a visitor who has said who they are", () => {
     ]) {
       await page.goto(destination.path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(destination.heading);
-      const dimensions = await page.evaluate(() => ({
-        clientWidth: document.documentElement.clientWidth,
-        scrollWidth: Math.max(
-          document.documentElement.scrollWidth,
-          document.querySelector("main")!.scrollWidth,
-        ),
-      }));
-      expect(dimensions.scrollWidth, `${destination.path} overflows at 390px`).toBeLessThanOrEqual(
-        dimensions.clientWidth,
-      );
+      await expectNoSidewaysOverflow(page, `${destination.path} overflows at 390px`);
     }
   });
 });
@@ -264,10 +246,6 @@ test.describe("a visitor who has not said who they are", () => {
     await page.goto("/league/352490/members");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sen kimsin?");
     await expect(page.getByRole("group", { name: "Adını seç" })).toBeVisible();
-    const dimensions = await page.evaluate(() => ({
-      clientWidth: document.documentElement.clientWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-    }));
-    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+    await expectNoSidewaysOverflow(page);
   });
 });

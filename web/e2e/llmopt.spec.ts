@@ -11,6 +11,7 @@ import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
 import { holdModel, routeChat } from "./llmoptChat";
 import { reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
@@ -1196,9 +1197,7 @@ for (const locale of ["tr", "en"] as const) {
         hasText: locale === "tr" ? "Tüm tercihlerle plan" : "Plan with all preferences",
       }),
     ).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+    await expectNoSidewaysOverflow(page);
     expect(posts).toHaveLength(3);
   });
 }

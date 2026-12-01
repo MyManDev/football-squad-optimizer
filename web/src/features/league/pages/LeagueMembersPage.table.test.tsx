@@ -138,6 +138,19 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(bug).not.toHaveTextContent(copy.freeTransfersLabel);
   });
 
+  it("sets the viewer's mark after their name as a space, a word joiner and the mark", () => {
+    claimIn(leader.entry_id);
+    show({}, language);
+    // The joiner is where a line may end when the last word and the mark cannot share one; without
+    // it Firefox splits the word instead (see .viewerMark).
+    const mark = screen.getByRole("link", { name: leader.manager_name! }).nextElementSibling!;
+    expect([...mark.childNodes].map((node) => node.textContent)).toEqual([
+      " ",
+      "\u2060",
+      `· ${copy.viewerYouBadge}`,
+    ]);
+  });
+
   it("states a chip played at the passed deadline as used, from the viewer's played week", () => {
     claimIn(leader.entry_id);
     const squad = mockEntrySquadEnvelopes[leader.entry_id!]!;

@@ -20,6 +20,8 @@ import { LeagueEntryPage } from "./LeagueEntryPage";
 
 const published = { ...mockLeagueMembersEnvelope, source_kind: "live" };
 const LEAGUE = published.payload.league_id;
+/** The country's own name in each language, on the link beside the two modes. */
+const TURKEY: Record<Language, string> = { tr: "Türkiye", en: "Turkey" };
 
 /** A site from before the directory: no `leagues.json`, the one league under `data/league/`. */
 function legacySite() {
@@ -103,6 +105,16 @@ describe.each(["tr", "en"] as const)("league entry in %s", (language) => {
     await user.click(screen.getByRole("button", { name: copy.submit }));
     expect(await screen.findByRole("heading", { name: "Member destination" })).toBeInTheDocument();
     expect(readMemberClaim()).toBeNull();
+  });
+
+  it(`shows ${TURKEY[language]} beside the two modes, opening league 239`, () => {
+    open(language);
+    const link = screen.getByRole("link", { name: TURKEY[language] });
+    expect(link).toHaveAttribute("href", "/league/239");
+    expect(link.parentElement).toBe(
+      screen.getByRole("button", { name: copy.leagueMode }).parentElement,
+    );
+    expect(screen.queryByText(TURKEY[language === "tr" ? "en" : "tr"])).toBeNull();
   });
 
   it("keeps the ID help folded", () => {

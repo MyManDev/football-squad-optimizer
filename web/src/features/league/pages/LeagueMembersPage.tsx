@@ -325,7 +325,14 @@ export function LeagueMembersView({
                             >
                               {member.manager_name ?? copy.unknownMember}
                             </Link>
-                            {isViewer ? <span> · {copy.viewerYouBadge}</span> : null}
+                            {isViewer ? (
+                              // The space, a word joiner and the mark: see .viewerMark.
+                              <span className={styles.viewerMark}>
+                                <span> </span>
+                                {"\u2060"}
+                                <span>· {copy.viewerYouBadge}</span>
+                              </span>
+                            ) : null}
                           </span>
                         </div>
                       </td>

@@ -4,6 +4,7 @@ import fixture from "../src/fixtures/requestedSuggestionHistory.json" with { typ
 import { MESSAGES } from "../src/i18n/messages";
 import { installLeagueMocks } from "./leagueMocks";
 import { atRest } from "./atRest";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const unrecorded = {
   ...fixture,
@@ -55,9 +56,7 @@ for (const [language, width, height] of [
     await expect(page.getByRole("row", { name: /Player 8 MID/ })).toContainText(
       `${copy.captain} (x2)`,
     );
-    expect(
-      await page.locator("main").evaluate((node) => node.scrollWidth <= node.clientWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await atRest(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.screenshot({
