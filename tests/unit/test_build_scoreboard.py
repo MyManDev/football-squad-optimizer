@@ -385,7 +385,7 @@ def test_the_top100_mean_belongs_to_the_cohort_captures_own_week_only() -> None:
         "final": False,
     }
     rows = _rows(_payload(cohort=cohort))
-    assert rows[3]["top100"] == week
+    assert rows[3]["top100"] == {**week, "cohort_snapshot_id": "fpl-top100-test"}
     assert rows[1]["top100"] is None and rows[2]["top100"] is None
 
     checked = [*scored[:2], _event(3, finished=True), _event(4, finished=False)]
@@ -417,7 +417,7 @@ def test_the_standings_event_total_is_gross_so_the_picks_capture_is_what_nets_it
         "final": False,
     }
     payload = _payload(cohort=cohort, cohort_picks=_cohort_picks(cost=4))
-    assert _rows(payload)[3]["top100"] == net
+    assert _rows(payload)[3]["top100"] == {**net, "cohort_snapshot_id": "fpl-top100-test"}
     assert payload["cohort_picks_snapshot_id"] == "fpl-elite-picks-test"
 
 
@@ -711,6 +711,7 @@ def test_the_shell_writes_the_scoreboard_beside_the_league_tree(
         "mean_score": pytest.approx(50.5 - 1),
         "hit_points": 100.0,
         "picks_snapshot_id": elite.snapshot_id,
+        "cohort_snapshot_id": cohort.snapshot_id,
         "cohort_size": 100,
         "final": False,
     }

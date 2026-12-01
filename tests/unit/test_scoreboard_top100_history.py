@@ -5,9 +5,11 @@ so the column showed a single figure. ``top100_history`` reads every other playe
 the stored captures, best effort: the latest elite-picks capture taken in a week, paired
 with the standings capture it was taken from, gives that week's mean the way
 ``top100_week`` always has. What is pinned here is that each week takes its own latest
-pair, that nothing taken after the live capture or in another season is opened, that a
-capture which does not read or check out is left out with one line and never stops the
-scoreboard, and that the run's own week still comes from the captures it names.
+pair, that nothing from another season or from a later second than the live capture is
+opened and nothing taken after it is used, that a capture which does not read or check
+out is left out with one line naming the check it failed and never stops the scoreboard,
+that the run's own week still comes from the captures it names, and that every cell names
+its cohort capture.
 
 Every capture is synthetic and written through the real store.
 """
@@ -15,6 +17,7 @@ Every capture is synthetic and written through the real store.
 import json
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -205,7 +208,9 @@ def test_the_latest_pair_of_a_week_wins_and_the_older_ones_are_not_opened(
     assert set(spy.opened.values()) == {1}
 
 
-def test_a_capture_taken_after_the_live_capture_is_never_opened(tmp_path: Path) -> None:
+def test_a_capture_from_a_later_second_than_the_live_capture_is_never_opened(
+    tmp_path: Path,
+) -> None:
     cohort(tmp_path, "2026-09-13T10:00:00Z", finished_through=3)
     kept = picks(tmp_path, "2026-09-13T10:00:20Z", gameweek=4, cost=1)
     later_cohort = cohort(tmp_path, "2026-09-14T10:00:00Z", finished_through=3)
@@ -220,12 +225,23 @@ def test_a_capture_taken_after_the_live_capture_is_never_opened(tmp_path: Path) 
     assert history(tmp_path, as_of="2026-09-14T11:00:00Z")[4]["picks_snapshot_id"] == later
 
 
-def test_a_capture_in_the_live_captures_second_but_after_it_is_not_used(tmp_path: Path) -> None:
+def test_a_capture_in_the_live_captures_second_but_after_it_is_opened_and_not_used(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An identifier carries the whole second only, so a capture from the live capture's
+    own second is opened to read the time its metadata records, and passed over without a
+    line when that time is later."""
+
     cohort(tmp_path, "2026-09-13T10:00:00Z", finished_through=3)
     kept = picks(tmp_path, "2026-09-13T10:00:20Z", gameweek=4)
-    picks(tmp_path, "2026-09-14T09:00:00.700Z", gameweek=4, cost=9)
+    same_second = picks(tmp_path, "2026-09-14T09:00:00.700Z", gameweek=4, cost=9)
+    spy = Spy()
 
-    assert history(tmp_path, as_of="2026-09-14T09:00:00.500Z")[4]["picks_snapshot_id"] == kept
+    weeks = history(tmp_path, as_of="2026-09-14T09:00:00.500Z", read=spy)
+
+    assert weeks[4]["picks_snapshot_id"] == kept
+    assert spy.opened[same_second] == 1
+    assert capsys.readouterr().out == ""
 
 
 def test_another_seasons_captures_are_never_opened(tmp_path: Path) -> None:
@@ -285,6 +301,73 @@ def test_a_partial_standings_capture_is_left_out_and_its_week_stays_empty(
         "1..100 (DataError).",
         f"Top-100 history leaves out {orphan}: no stored standings capture of gameweek 3, "
         "taken no later than it, ranks every manager it holds.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("bootstrap", "reason"),
+    [
+        (None, "it carries no bootstrap or no Overall standings pages (DataError)"),
+        (b"{}", "its bootstrap does not name a season (DataSourceError)"),
+        (
+            # FPL moved the GW4 deadline forward after the identifier's second was stamped.
+            _bootstrap(3).replace(b"2026-09-12T12:30:00Z", b"2026-09-09T12:30:00Z"),
+            "its own deadlines do not place it in gameweek 3",
+        ),
+    ],
+    ids=["no-bootstrap", "no-season", "moved-deadline"],
+)
+def test_a_standings_capture_left_out_names_the_check_it_failed(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    bootstrap: bytes | None,
+    reason: str,
+) -> None:
+    """Every one of ranks 1..100 is on the pages, so a line blaming the standings would
+    send whoever reads it to the wrong payload: it names the check that failed."""
+
+    standings = write_snapshot(
+        tmp_path,
+        source=FPL_TOP100_SOURCE,
+        captured_at_utc="2026-09-10T10:00:00Z",
+        payloads={
+            **_pages(range(1, 101), lambda rank: rank, ENTRY),
+            **({} if bootstrap is None else {BOOTSTRAP_PAYLOAD: bootstrap}),
+        },
+    ).snapshot_id
+
+    assert history(tmp_path) == {}
+    assert capsys.readouterr().out.splitlines() == [
+        f"Top-100 history leaves out {standings}: {reason}."
+    ]
+
+
+def test_a_capture_whose_recorded_time_does_not_read_is_left_out_with_a_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A recorded time with no zone cannot be ordered against the live capture's. Both
+    captures are left out, each with its line, and the history goes on."""
+
+    standings = cohort(tmp_path, "2026-09-10T10:00:00Z", finished_through=3)
+    held = picks(tmp_path, "2026-09-10T10:00:20Z", gameweek=3)
+
+    def zoneless(root: Path, identifier: str) -> CapturedSnapshot:
+        snapshot = read_snapshot(root, identifier)
+        recorded = snapshot.metadata.captured_at_utc.removesuffix("Z")
+        return CapturedSnapshot(
+            metadata=replace(snapshot.metadata, captured_at_utc=recorded),
+            payloads=snapshot.payloads,
+        )
+
+    weeks = top100_history(
+        tmp_path, season=SEASON, bootstrap=_bootstrap(3), as_of_utc=LIVE_AT, read_capture=zoneless
+    )
+
+    assert weeks == {}
+    assert capsys.readouterr().out.splitlines() == [
+        f"Top-100 history leaves out {held}: its capture time does not read (DataSourceError).",
+        f"Top-100 history leaves out {standings}: its capture time does not read "
+        "(DataSourceError).",
     ]
 
 
@@ -395,7 +478,8 @@ def test_the_named_week_keeps_its_own_cell_and_stored_cells_fill_the_rest(
     tmp_path: Path,
 ) -> None:
     """``scoreboard_payload`` takes a stored cell only for a played week the named cohort
-    does not describe."""
+    does not describe, and the named week's cell names its cohort capture as a stored one
+    does."""
 
     named = read_cohort(tmp_path, cohort(tmp_path, "2026-09-13T10:00:00Z", finished_through=3))
     stored = {
@@ -420,7 +504,7 @@ def test_the_named_week_keeps_its_own_cell_and_stored_cells_fill_the_rest(
     assert isinstance(payload, dict)
     rows = {row["gameweek"]: row["top100"] for row in payload["gameweeks"]}
     assert sorted(rows) == [1, 2, 3, 4]
-    assert rows[4] == top100_week(named)
+    assert rows[4] == {**top100_week(named), "cohort_snapshot_id": named.snapshot_id}
     assert rows[2] == stored[2] and rows[2] is not stored[2]
     assert rows[1] is None and rows[3] is None
 
@@ -463,9 +547,9 @@ def _request(
 
 
 def test_the_publication_keeps_the_named_week_and_fills_the_others(tmp_path: Path) -> None:
-    """The run's own week is the named pair's, exactly as before; every other played week
-    carries its stored mean and names its own cohort capture, the payload's capture ids
-    stay the run's, and no capture is opened twice."""
+    """The run's own week is the named pair's mean, as before; every other played week
+    carries its stored mean, every cell names its own cohort capture, the payload's capture
+    ids stay the run's, and no capture is opened twice."""
 
     root = tmp_path / "snapshots"
     two = cohort(root, "2026-09-01T10:00:00Z", finished_through=2)
@@ -486,7 +570,10 @@ def test_the_publication_keeps_the_named_week_and_fills_the_others(tmp_path: Pat
     assert rows[1] is None
     assert (rows[2]["cohort_snapshot_id"], rows[2]["picks_snapshot_id"]) == (two, two_picks)
     assert rows[3]["picks_snapshot_id"] == three_picks
-    assert rows[4] == top100_week(read_cohort(root, named), read_cohort_picks(root, named_picks))
+    assert rows[4] == {
+        **top100_week(read_cohort(root, named), read_cohort_picks(root, named_picks)),
+        "cohort_snapshot_id": named,
+    }
     assert (payload["cohort_snapshot_id"], payload["cohort_picks_snapshot_id"]) == (
         named,
         named_picks,

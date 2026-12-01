@@ -259,8 +259,8 @@ describe("scoreboard card", () => {
   it.each(["en", "tr"] as const)(
     "shows each week's own Top-100 mean when several weeks carry one, in %s",
     (language) => {
-      // A week the store fills names its own captures beside the figure, which the page
-      // does not draw; the run's own week is as the named captures give it.
+      // Each week's cell names its own captures beside the figure, which the page does not
+      // draw; only the mean reaches the column.
       const stored = (gameweek: number, mean_score: number, basis: "net" | "gross") => ({
         gameweek,
         basis,
