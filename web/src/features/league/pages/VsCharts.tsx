@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 
+import { prefersReducedMotion } from "../../../design/motion";
 import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { Breakdown } from "./vsBreakdown";
 import styles from "./VsCharts.module.css";
@@ -192,6 +193,34 @@ export function DifferenceBars({
   );
 }
 
+/**
+ * Keeps the chosen week in view where the weeks are wider than the strip, as on a phone. The
+ * strip scrolls itself, never the page, so the week stands in its middle, or as near it as
+ * the strip's ends allow. It is placed before the first paint, so the strip opens on it; a
+ * later choice glides there, at once under reduced motion. Where every week fits, nothing moves.
+ */
+function useChosenWeekInView(strip: RefObject<HTMLDivElement | null>, chosen: number) {
+  const shown = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = chosen;
+    const element = strip.current;
+    const week = element?.querySelector('[aria-pressed="true"]');
+    if (!element || !week || element.scrollWidth <= element.clientWidth) return;
+    const stripBox = element.getBoundingClientRect();
+    const weekBox = week.getBoundingClientRect();
+    // The week's middle along everything the strip holds, wherever it is scrolled to now.
+    const middle =
+      weekBox.left - stripBox.left - element.clientLeft + element.scrollLeft + weekBox.width / 2;
+    const left = Math.min(
+      element.scrollWidth - element.clientWidth,
+      Math.max(0, middle - element.clientWidth / 2),
+    );
+    const glide = before !== null && before !== chosen && !prefersReducedMotion();
+    element.scrollTo({ left, behavior: glide ? "smooth" : "instant" });
+  }, [strip, chosen]);
+}
+
 export function WeekStrip({
   weeks,
   chosen,
@@ -211,8 +240,11 @@ export function WeekStrip({
   noAdvice: string;
 }) {
   const max = Math.max(1, ...weeks.map((week) => Math.abs(week.difference ?? 0)));
+  const strip = useRef<HTMLDivElement>(null);
+  useChosenWeekInView(strip, chosen);
   return (
     <div
+      ref={strip}
       className={styles.strip}
       role="group"
       aria-label={label}
