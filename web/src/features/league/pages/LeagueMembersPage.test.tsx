@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   mockEntryAdviceEnvelope,
+  mockEntryAdviceEvidenceEnvelope,
   mockEntryAdviceIndex,
   mockEntrySquadEnvelopes,
   mockLeagueMembersEnvelope,
@@ -301,18 +302,21 @@ describe("league member surfaces", () => {
 
   it("shows the chosen plan and no probability percentage on member advice", () => {
     const entryId = 35249001;
-    const advice = mockEntryAdviceEnvelope(entryId, "ortak-koru", 1);
+    const advice = mockEntryAdviceEnvelope(entryId, "saf-puan", 3);
     const { container } = renderPage(
       <LeagueMemberView
         index={mockEntryAdviceIndex(entryId).payload}
         squad={mockEntrySquadEnvelopes[entryId]!}
         advice={advice}
       />,
-      `/league/352490/members/${entryId}?mode=ortak-koru&window=1`,
+      `/league/352490/members/${entryId}?window=3`,
     );
 
-    expect(screen.getByDisplayValue("ortak-koru")).toBeChecked();
-    expect(screen.getByRole("radio", { name: /1 hafta/ })).toBeChecked();
+    // The plan is the most points; the link chose how many weeks it looks ahead.
+    expect(screen.getByRole("radio", { name: /3 hafta/ })).toBeChecked();
+    expect(screen.getByTestId("member-selection-summary")).toHaveTextContent(
+      "En çok puan · 3 hafta",
+    );
     // The member page carries the squad and the plan; the public-data notices left it.
     expect(screen.queryByText(/Satın alma fiyatları/)).toBeNull();
     expect(screen.queryByText(/herkese açık FPL verisidir/)).toBeNull();
@@ -328,7 +332,7 @@ describe("league member surfaces", () => {
         advice={advice}
         tool="chips"
       />,
-      `/league/352490/members/${entryId}/chips?mode=ortak-koru&window=1`,
+      `/league/352490/members/${entryId}/chips?window=3`,
     );
     expect(screen.queryByRole("heading", { name: "Ücretsiz transfer hakkı" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Çipler" })).toBeInTheDocument();
@@ -336,28 +340,42 @@ describe("league member surfaces", () => {
     expect(chips.container.textContent).not.toContain("%");
   });
 
-  it("prices the competitive plan, and saf-puan carries no price line", () => {
+  it("prices the manager's word, and saf-puan carries no price line", () => {
+    // Every price sentence the page prints says what is given up in expected points.
+    const priceLine = /beklenen puandan vazgeç/;
     const entryId = 35249001;
+    const index = mockEntryAdviceIndex(entryId).payload;
     renderPage(
       <LeagueMemberView
-        index={mockEntryAdviceIndex(entryId).payload}
+        index={{
+          ...index,
+          evidence: {
+            available: true,
+            path: `advice/${entryId}/saf-puan/1/hoca-sozu.json`,
+            applied_count: 0,
+            source_kind: "synthetic_fixture",
+            source_label: "club_news_v1.fixture.json",
+            clubs_covered: [],
+            rule_version: "managers_word_rule_v1",
+          },
+        }}
         squad={mockEntrySquadEnvelopes[entryId]!}
-        advice={mockEntryAdviceEnvelope(entryId, "ortak-koru", 1)}
+        advice={mockEntryAdviceEvidenceEnvelope(entryId)}
       />,
-      `/league/352490/members/${entryId}?mode=ortak-koru`,
+      `/league/352490/members/${entryId}?llm=on`,
     );
-    expect(screen.getByText(/beklenen puandan vazgeçiyor/)).toBeInTheDocument();
+    expect(screen.getByText(priceLine)).toBeInTheDocument();
 
     cleanup();
     renderPage(
       <LeagueMemberView
-        index={mockEntryAdviceIndex(entryId).payload}
+        index={index}
         squad={mockEntrySquadEnvelopes[entryId]!}
         advice={mockEntryAdviceEnvelope(entryId, "saf-puan", 1)}
       />,
       `/league/352490/members/${entryId}`,
     );
-    expect(screen.queryByText(/beklenen puandan vazgeçiyor/)).not.toBeInTheDocument();
+    expect(screen.queryByText(priceLine)).not.toBeInTheDocument();
   });
 
   it("renders the empty-squad branch without presenting advice", () => {
@@ -374,59 +392,6 @@ describe("league member surfaces", () => {
     expect(screen.getByText("Bu üye için kadro bulunmuyor.")).toBeInTheDocument();
     expect(
       screen.queryByRole("list", { name: "Pozisyona göre ilk on bir" }),
-    ).not.toBeInTheDocument();
-  });
-});
-
-describe.each(["tr", "en"] as const)("published overlap bounds in %s", (language) => {
-  it.each([
-    ["within_free_transfers", "OPTIMAL"],
-    ["within_free_transfers", "FEASIBLE"],
-    ["with_hits", "OPTIMAL"],
-    ["with_hits", "FEASIBLE"],
-  ] as const)("keeps %s / %s bounds separate from the measured player count", (kind, solver) => {
-    // Published GW4 member 313686 vs 5662073: the recommended 15 share four IDs
-    // with the rival XI, while fark-yarat's applied maximum remains five.
-    const recommendedIds = [
-      154561, 466075, 522047, 106760, 141746, 446008, 466052, 424876, 219168, 475168, 177815,
-      489639, 60307, 487676, 472769,
-    ];
-    const rivalXiIds = new Set([
-      116535, 106760, 606702, 465730, 441302, 141746, 176297, 466052, 209244, 219168, 223094,
-    ]);
-    const measuredOverlap = recommendedIds.filter((id) => rivalXiIds.has(id)).length;
-    expect(new Set(recommendedIds).size).toBe(15);
-    expect(rivalXiIds.size).toBe(11);
-    expect(measuredOverlap).toBe(4);
-    const entryId = 35249001;
-    const index = mockEntryAdviceIndex(entryId).payload;
-    const rivalId = index.default_rival_entry_id!;
-    const advice = mockEntryAdviceEnvelope(entryId, "fark-yarat", 1, rivalId);
-    advice.payload.overlap_count = measuredOverlap;
-    advice.payload.overlap_target = 5;
-    advice.payload.overlap_applied = 5;
-    advice.payload.transfer_cap = 1;
-    advice.payload.transfer_hit_points = 0;
-    advice.payload.expected_points_cost = 0;
-    advice.payload.expected_points_cost_ceiling = 0;
-    advice.payload.solver_status = solver;
-    advice.payload.plan_kind = kind;
-    advice.payload.alternative_plan = {
-      kind: kind === "with_hits" ? "within_free_transfers" : "with_hits",
-      overlap_applied: 5,
-      transfer_hit_points: 0,
-      expected_points_cost: 0,
-      expected_points_cost_ceiling: 0,
-    };
-    renderPage(
-      <LeagueMemberView squad={mockEntrySquadEnvelopes[entryId]!} advice={advice} index={index} />,
-      `/league/352490/members/${entryId}?mode=fark-yarat&rival=${rivalId}`,
-      language,
-    );
-    const copy = MESSAGES[language].leagueMembers;
-    expect(screen.getByText((text) => text.includes(copy.overlapLine(4)))).toBeInTheDocument();
-    expect(
-      screen.queryByText((text) => text.includes(copy.overlapLine(5))),
     ).not.toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   mockEntryAdviceEnvelope,
   mockEntryAdviceIndex,
+  mockEntryAdviceTop100Envelope,
   mockEntrySquadEnvelopes,
   mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
@@ -22,19 +23,26 @@ afterEach(() => {
 });
 const ENTRY = 35249001;
 it.each([
-  { published: true, valid: true, malformed: false },
-  { published: false, valid: true, malformed: false },
-  { published: true, valid: false, malformed: false },
-  { published: true, valid: true, malformed: true },
+  { published: true, computable: true, malformed: false },
+  { published: false, computable: true, malformed: false },
+  { published: true, computable: false, malformed: false },
+  { published: true, computable: true, malformed: true },
 ])(
   "the computed page reads only a valid published control: %j",
-  async ({ published, valid, malformed }) => {
+  async ({ published, computable, malformed }) => {
     const squad = mockEntrySquadEnvelopes[ENTRY];
     const index = mockEntryAdviceIndex(ENTRY);
     index.payload.windows = { ...index.payload.windows, "saf-puan": published ? [1, 3, 5] : [1] };
-    const rival = valid ? index.payload.default_rival_entry_id! : 99999999;
-    const selected = mockEntryAdviceEnvelope(ENTRY, "fark-yarat", 3, rival);
-    selected.payload.plan_weeks = mockEntryAdviceEnvelope(ENTRY, "saf-puan", 3).payload.plan_weeks;
+    // Three weeks with the Top 100 influence at 20, which nobody published: the service
+    // computes it, and the published pure-points plan over the same weeks is its control.
+    const selected = mockEntryAdviceTop100Envelope(ENTRY, 20, false, {
+      strategy: "saf-puan",
+      window: 3,
+      rivalEntryId: null,
+    });
+    // The service computes the current model only, so the football model's plan is a
+    // selection it cannot compute.
+    const search = computable ? "window=3&top100=20" : "window=3&top100=20&model=football";
     const api = {
       readCapabilities: vi.fn(async () => ({
         leagueId: squad.payload.league_id,
@@ -75,11 +83,7 @@ it.each([
     const { unmount, container } = render(
       <QueryClientProvider client={query}>
         <LanguageProvider initialLanguage="en">
-          <MemoryRouter
-            initialEntries={[
-              "/league/352490/members/" + ENTRY + "?mode=fark-yarat&window=3&rival=" + rival,
-            ]}
-          >
+          <MemoryRouter initialEntries={["/league/352490/members/" + ENTRY + "?" + search]}>
             {withLeague(
               <Routes>
                 <Route path="/league/:leagueId/members/:entryId" element={<LeagueMemberPage />} />
@@ -93,23 +97,25 @@ it.each([
     await act(async () => {
       await Promise.resolve();
     });
-    if (valid) {
+    if (computable) {
       await screen.findByText(MESSAGES.en.leagueMembers.computeDone, { exact: true });
       expect(api.readAdvice).toHaveBeenCalledTimes(1);
       expect(api.readAdvice.mock.calls[0]?.[0]).toMatchObject({
-        strategy: "fark-yarat",
+        strategy: "saf-puan",
         window: 3,
-        rivalEntryId: rival,
+        rivalEntryId: null,
+        top100Weight: 20,
       });
     } else expect(api.readAdvice).not.toHaveBeenCalled();
     expect(api.requestAdvice).not.toHaveBeenCalled();
     expect(api.readJob).not.toHaveBeenCalled();
     expect(
       load.mock.calls.filter(([, mode, window]) => mode === "saf-puan" && window === 3),
-    ).toHaveLength(published && valid ? 1 : 0);
+    ).toHaveLength(published && computable ? 1 : 0);
     const comparison = () =>
       screen.queryByRole("region", { name: TOP100_COPY.en.windowComparisonTitle });
-    if (published && valid && !malformed) await waitFor(() => expect(comparison()).toBeVisible());
+    if (published && computable && !malformed)
+      await waitFor(() => expect(comparison()).toBeVisible());
     else expect(comparison()).toBeNull();
     if (malformed) {
       const controlCall = load.mock.calls.findIndex(

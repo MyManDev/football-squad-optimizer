@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { createAdviceClient, type AdviceRequest } from "../advice/adviceClient";
 import { adviceRequestKey } from "../advice/adviceJobStore";
-import { canComputeAdvice } from "../advice/adviceSelection";
 import { AdviceContextError, checkedAdvice } from "../advice/adviceResponse";
 import {
   ANSWER_OTHER_CAPTURE,
@@ -94,11 +93,11 @@ export function useMemberAdviceView(
     indexReadable &&
     (selection.computable
       ? selection.computable.selection
-      : selection.status === "ready" && plainSelection && canComputeAdvice(request));
+      : selection.status === "ready" && plainSelection);
   const baselineAvailable =
     !request.preferences &&
     request.model !== "football" &&
-    resolve(new URLSearchParams("mode=saf-puan&window=1")).status === "ready";
+    resolve(new URLSearchParams("window=1")).status === "ready";
   const job = useAdviceJob(adviceClient, baselineAvailable, view.source_snapshot_id);
   // The chip the page shows is the selection's; without the service's capabilities the
   // request carries none, so the device is asked for the selection, chip included. A rival
@@ -274,7 +273,6 @@ export function useMemberAdviceView(
 
   return {
     entryId,
-    resolve,
     selection,
     indexReadable,
     selectionAvailable,

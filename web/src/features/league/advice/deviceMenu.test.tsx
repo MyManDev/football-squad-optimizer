@@ -110,7 +110,7 @@ describe("the device menu without published chip answers", () => {
     },
   );
 
-  it.each(["window=3", "mode=ortak-koru", "llm=on", "model=football", "top100=20"])(
+  it.each(["window=3", "llm=on", "model=football", "top100=20"])(
     "keeps the chip off for an incompatible selection: %s",
     (query) => {
       const selected = memberSelection({
@@ -143,44 +143,56 @@ describe("the device menu without published chip answers", () => {
     }
   });
 
-  it("retains the rival and its weight when neither has a published answer", () => {
-    const selected = memberSelection({
-      squad: SQUAD,
-      members: MEMBERS,
-      index: null,
-      capabilities: null,
-      deviceRivals: READS,
-    }).resolve(new URLSearchParams(`mode=ortak-koru&rival=${RIVAL}&top100=20`));
-    expect(selected.path).toBeNull();
-    expect(deviceSelection(deviceRequestFor(selected), SQUAD)).toEqual({
-      kind: "rival",
-      strategy: "ortak-koru",
-      rivalEntryId: RIVAL,
-      weight: 20,
-    });
-  });
+  it.each([
+    [`mode=ortak-koru&rival=${RIVAL}`, { kind: "plain" }],
+    [`mode=fark-yarat&rival=${RIVAL}&chip=3xc`, { kind: "chip", chip: "3xc" }],
+    [`mode=ortak-koru&rival=${RIVAL}&top100=20`, { kind: "top100", weight: 20 }],
+  ] as const)(
+    "asks the device for the most-points plan when an old link names a rival: %s",
+    (query, device) => {
+      // The rival's squad is read, so the device could play against them; the page plans
+      // for the most points only.
+      const selected = memberSelection({
+        squad: SQUAD,
+        members: MEMBERS,
+        index: null,
+        capabilities: null,
+        deviceRivals: READS,
+      }).resolve(new URLSearchParams(query));
+      expect(selected.request.strategy).toBe("saf-puan");
+      expect(selected.request.rivalEntryId).toBeNull();
+      expect(selected.path).toBeNull();
+      expect(deviceSelection(deviceRequestFor(selected), SQUAD)).toEqual(device);
+    },
+  );
 
-  it.each(["tr", "en"] as const)("offers the device's weight beside a rival in %s", (language) => {
-    render(
-      <LanguageProvider initialLanguage={language}>
-        <MemoryRouter
-          initialEntries={[`/league/352490/members/${ENTRY}?mode=ortak-koru&rival=${RIVAL}`]}
-        >
-          <MemberDecisionControls
-            entryId={ENTRY}
-            members={MEMBERS}
-            index={null}
-            onDevice={deviceComputable(SQUAD, MEMBERS, READS)}
-            part="top100"
-          />
-        </MemoryRouter>
-      </LanguageProvider>,
-    );
-    const weight = document.querySelector<HTMLInputElement>('input[name="top100"][value="20"]')!;
-    expect(weight).toBeEnabled();
-    fireEvent.click(weight);
-    expect(weight).toBeChecked();
-  });
+  it.each([
+    ["tr", "şu an: En çok puan · 1 hafta"],
+    ["en", "now: Most Points · 1 week"],
+  ] as const)(
+    "offers the device's weight on the most-points plan to an old link that names a rival, in %s",
+    (language, plan) => {
+      render(
+        <LanguageProvider initialLanguage={language}>
+          <MemoryRouter
+            initialEntries={[`/league/352490/members/${ENTRY}?mode=ortak-koru&rival=${RIVAL}`]}
+          >
+            <MemberDecisionControls
+              entryId={ENTRY}
+              members={MEMBERS}
+              index={null}
+              onDevice={deviceComputable(SQUAD, MEMBERS, READS)}
+            />
+          </MemoryRouter>
+        </LanguageProvider>,
+      );
+      expect(screen.getByText(plan)).toBeInTheDocument();
+      const weight = document.querySelector<HTMLInputElement>('input[name="top100"][value="20"]')!;
+      expect(weight).toBeEnabled();
+      fireEvent.click(weight);
+      expect(weight).toBeChecked();
+    },
+  );
 
   it("does not offer unknown, played or future chips", () => {
     for (const chip of ["wildcard", "freehit", "bboost", "auto", "unknown"]) {
