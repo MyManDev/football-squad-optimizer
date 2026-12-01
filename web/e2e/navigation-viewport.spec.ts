@@ -54,6 +54,15 @@ test("the phone drawer contains keyboard focus and Escape returns to its opener"
   await opener.click();
   const close = page.getByRole("button", { name: "Menüyü kapat", exact: true });
   await expect(close).toBeFocused();
+  // The drawer scrolls up and down only: nothing in it scrolls sideways.
+  expect(
+    await page.locator("#sidebar").evaluate((drawer) =>
+      [drawer, ...drawer.querySelectorAll("*")]
+        .filter((node) => /^(auto|scroll)$/.test(getComputedStyle(node).overflowX))
+        .filter((node) => node.scrollWidth > node.clientWidth)
+        .map((node) => `${node.getAttribute("class")} ${node.scrollWidth} > ${node.clientWidth}`),
+    ),
+  ).toEqual([]);
   // The drawer's first stop is the brand's link home, before the close button.
   const brand = page.locator("#sidebar").getByRole("link", { name: "SquadOpt ana sayfa" });
   await page.keyboard.press("Shift+Tab");

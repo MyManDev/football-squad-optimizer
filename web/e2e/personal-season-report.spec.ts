@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import fixture from "../src/fixtures/weeklySuggestionHistory.json" with { type: "json" };
 import { installLeagueMocks } from "./leagueMocks";
 import { atRest } from "./atRest";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 for (const language of ["tr", "en"] as const) {
   test(`the personal report shows two settled transfers on a phone in ${language}`, async ({
@@ -54,9 +55,7 @@ for (const language of ["tr", "en"] as const) {
     await expect(report).toContainText(/22[,.]0.*20[,.]0.*8[,.]0/);
     await expect(report).toContainText(/Captain.*6[,.]0/);
     await expect(report).toContainText(/Former two → Arrival two.*0[,.]0/);
-    expect(
-      await page.locator("main").evaluate((element) => element.scrollWidth <= element.clientWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await atRest(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await report.screenshot({ path: testInfo.outputPath("personal-report-mobile.png") });

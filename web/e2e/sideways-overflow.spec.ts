@@ -44,7 +44,9 @@ test("a box and a line the shell cuts off are found where the page's scroll widt
       `text in p: ${LONG_LINE.slice(0, 39)}…`,
     ].sort(),
   );
-  expect(found.every((line) => line.endsWith(" viewport=390"))).toBe(true);
+  // Each line names the width it was read against, less any scrollbar an engine draws.
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(found.every((line) => line.endsWith(` viewport=${width}`))).toBe(true);
 });
 
 test("what can be scrolled to or is not drawn is passed over, and what leaves its scroller is read", async ({

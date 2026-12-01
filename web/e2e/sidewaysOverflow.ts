@@ -28,6 +28,11 @@ const UNREAD = "[data-live-lane]";
  * - `svg` (overflow not visible): its shapes are a drawing, cut at the picture's box;
  * - `text-overflow: ellipsis` (overflow-x not visible): its words are cut short on purpose.
  * The boxes `unread` names are not read themselves (UNREAD says why).
+ *
+ * A box that scrolls only up and down computes overflow-x auto as well, so it counts as a
+ * sideways scroller here: what the sidebar, the fixture rail and its sheet and the player
+ * dialog hold is passed over, and a sideways scroll inside one of them shows only to a check
+ * of that box's own scroll width. Words a ::before or ::after rule draws are not read either.
  */
 function edgeCrossings({ words, unread }: { words: boolean; unread: string }): string[] {
   const width = document.documentElement.clientWidth;

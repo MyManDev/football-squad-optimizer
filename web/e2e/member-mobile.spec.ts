@@ -422,11 +422,14 @@ for (const language of ["tr", "en"] as const) {
         return [!!inside?.closest("#fixture-sheet"), String(beside?.className).includes("scrim")];
       }),
     ).toEqual([true, true]);
-    // On a screen shorter than its tables it scrolls inside itself and keeps its close
-    // button in view at either end.
+    // On a screen shorter than its tables it scrolls inside itself, up and down only, and keeps
+    // its close button in view at either end.
     await page.setViewportSize({ width: 390, height: 520 });
     const sheetBody = page.locator("#fixture-sheet");
     expect(await sheetBody.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+      true,
+    );
+    expect(await sheetBody.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
     );
     for (const to of ["bottom", "top"] as const) {
