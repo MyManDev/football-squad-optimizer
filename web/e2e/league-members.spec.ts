@@ -109,6 +109,12 @@ const ELEVEN_LETTERS = "Kepazesaray";
 const ONE_WORD = "Muvaffakiyetsizleştiricileştiriveremeyebileceklerimizdenmişsinizcesine";
 /** Letters to cut a word of any width from. */
 const LETTERS = "Abcdefghijklmnoprstuvyzabcdefghijklmnoprstuvyz";
+/**
+ * A manager name the shape of the published league's longest on 30 Nov 2026, three words of
+ * seven, five and seven letters, which wraps at 320 px. It is written here rather than read from
+ * the published tree, so a member who joins or renames cannot change what this test expects.
+ */
+const LONG_MANAGER = "Örnekçi Adsız Soyadlı";
 
 /** Waits for the page's own faces, so what is measured is what a visitor sees. */
 async function inPageFaces(page: Page) {
@@ -119,9 +125,8 @@ async function inPageFaces(page: Page) {
 }
 
 /**
- * The example league, its viewer wearing the published league's longest manager name over the
- * team name that broke, and the next two members the published longest team name and the word
- * no column holds.
+ * The example league, its viewer wearing a long manager name over the team name that broke, and
+ * the next two members the published longest team name and the word no column holds.
  */
 function narrowestNames() {
   const published = (
@@ -138,7 +143,7 @@ function narrowestNames() {
   const humans = league.payload.members.filter((member) => member.member_kind === "human");
   const viewer = humans.find((member) => member.entry_id === EXAMPLE_CLAIM.entryId)!;
   const [next, after] = humans.filter((member) => member !== viewer);
-  viewer.manager_name = longest(published.map((member) => member.manager_name));
+  viewer.manager_name = LONG_MANAGER;
   viewer.team_name = ELEVEN_LETTERS;
   next!.team_name = longest(published.map((member) => member.team_name));
   after!.team_name = ONE_WORD;
