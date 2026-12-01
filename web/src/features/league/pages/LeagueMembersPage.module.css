@@ -291,8 +291,13 @@ td.total {
   text-wrap: balance;
 }
 
-/* The viewer's mark ends the line the name ends on: the space before it is no place to break. */
-.manager > span {
+/* The viewer's mark ends the line the name ends on. The space before it and the mark each keep to
+   one line, so the name's last word moves down with the mark rather than leave it behind. Between
+   them a word joiner, in a box that wraps, is the one place left to end a line, used only when
+   the last word and the mark cannot share one: the word stays whole and the mark takes the next
+   line. Firefox ends a line in that case only inside a box that wraps; without the joiner it
+   split the last word in two instead. */
+.viewerMark > span {
   white-space: nowrap;
 }
 

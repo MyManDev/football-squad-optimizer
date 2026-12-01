@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { atRest } from "./atRest";
 import { EXAMPLE_CLAIM } from "./identity";
@@ -107,6 +107,16 @@ test("member navigation is keyboard operable with reduced motion", async ({ page
 const ELEVEN_LETTERS = "Kepazesaray";
 /** One word wider than a phone's whole team column: the only kind of word that may break. */
 const ONE_WORD = "Muvaffakiyetsizleştiricileştiriveremeyebileceklerimizdenmişsinizcesine";
+/** Letters to cut a word of any width from. */
+const LETTERS = "Abcdefghijklmnoprstuvyzabcdefghijklmnoprstuvyz";
+
+/** Waits for the page's own faces, so what is measured is what a visitor sees. */
+async function inPageFaces(page: Page) {
+  await page.evaluate(async () => {
+    await Promise.allSettled([...document.fonts].map((face) => face.load()));
+    await document.fonts.ready;
+  });
+}
 
 /**
  * The example league, its viewer wearing the published league's longest manager name over the
@@ -138,8 +148,8 @@ function narrowestNames() {
 /**
  * The table's names as drawn, read from each character's own box: a word whose characters stand
  * on more than one line is broken, and it fits when its unbroken width is no more than its
- * column's. Also every character drawn past its cell or the screen, and how far the viewer's
- * mark stands from the line their name ends on.
+ * column's. Also every character drawn past its cell or the screen, how far the viewer's mark
+ * stands from the line their name ends on, and how far it starts from its column's left edge.
  */
 function drawnNames(table: HTMLTableElement) {
   const glyphs = (root: Node) => {
@@ -173,6 +183,7 @@ function drawnNames(table: HTMLTableElement) {
   const broken: { word: string; fits: boolean }[] = [];
   const outside: string[] = [];
   let markOffset: number | null = null;
+  let markStart: number | null = null;
   for (const row of table.querySelectorAll("tbody tr")) {
     const link = row.querySelector("a")!;
     const manager = link.parentElement!;
@@ -209,10 +220,12 @@ function drawnNames(table: HTMLTableElement) {
     }
     const mark = link.nextElementSibling;
     if (mark !== null) {
-      markOffset = Math.abs(drawn(mark)[0]!.box.top - drawn(link).at(-1)!.box.top);
+      const first = drawn(mark)[0]!.box;
+      markOffset = Math.abs(first.top - drawn(link).at(-1)!.box.top);
+      markStart = first.left - manager.getBoundingClientRect().left;
     }
   }
-  return { broken, outside, markOffset };
+  return { broken, outside, markOffset, markStart };
 }
 
 test.describe("the member list at 320 px", () => {
@@ -233,11 +246,7 @@ test.describe("the member list at 320 px", () => {
       const viewer = page.locator("#league-member-list tbody tr[aria-current='true']");
       await expect(viewer).toContainText(`· ${copy.viewerYouBadge}`);
       await expect(page.locator("#league-member-list")).toContainText(ONE_WORD);
-      // Measured in the page's own faces, once the rows have come in.
-      await page.evaluate(async () => {
-        await Promise.allSettled([...document.fonts].map((face) => face.load()));
-        await document.fonts.ready;
-      });
+      await inPageFaces(page);
       await atRest(page);
 
       const names = await page.locator("#league-member-list").evaluate(drawnNames);
@@ -264,4 +273,56 @@ test.describe("the member list at 320 px", () => {
       }
     });
   }
+
+  // A last word that fits the column alone but not with the mark after it: the two cannot share
+  // a line, so the word stays whole and the mark starts the next line at the column's edge.
+  test("a last word too wide to share its line with the viewer's mark stays whole", async ({
+    page,
+  }) => {
+    const league = structuredClone(mockLeagueMembersEnvelope);
+    const viewer = league.payload.members.find(
+      (member) => member.entry_id === EXAMPLE_CLAIM.entryId,
+    )!;
+    await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
+    await page.route("**/data/league/members.json", (route) => route.fulfill({ json: league }));
+    await page.goto("/league/352490/members");
+    const row = page.locator("#league-member-list tbody tr[aria-current='true']");
+    await expect(row).toContainText(`· ${MESSAGES.tr.leagueMembers.viewerYouBadge}`);
+    await inPageFaces(page);
+
+    // The shortest run of letters that no longer fits the column with the mark after it.
+    const word = await row.evaluate((element, letters) => {
+      const link = element.querySelector("a")!;
+      const manager = link.parentElement!;
+      const mark = link.nextElementSibling!.textContent!;
+      const width = (text: string) => {
+        const probe = document.createElement("span");
+        probe.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap";
+        probe.textContent = text;
+        manager.append(probe);
+        const found = probe.getBoundingClientRect().width;
+        probe.remove();
+        return found;
+      };
+      const column = manager.getBoundingClientRect().width;
+      for (let length = 1; length <= letters.length; length += 1) {
+        const word = letters.slice(0, length);
+        if (width(`${word}${mark}`) > column) return width(word) <= column ? word : null;
+      }
+      return null;
+    }, LETTERS);
+    expect(word).not.toBeNull();
+
+    viewer.manager_name = `Ali ${word}`;
+    await page.reload();
+    await expect(row.getByRole("link")).toHaveText(`Ali ${word}`);
+    await inPageFaces(page);
+    await atRest(page);
+
+    const names = await page.locator("#league-member-list").evaluate(drawnNames);
+    expect(names.broken.filter(({ fits }) => fits)).toEqual([]);
+    expect(names.markOffset!).toBeGreaterThan(1);
+    expect(names.markStart!).toBeLessThan(1);
+    expect(names.outside).toEqual([]);
+  });
 });
