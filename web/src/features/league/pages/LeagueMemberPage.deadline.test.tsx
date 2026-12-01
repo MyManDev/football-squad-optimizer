@@ -17,6 +17,7 @@ import { MESSAGES } from "../../../i18n/messages";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import { COMPUTE_COPY } from "../advice/computeCopy";
+import type { EntryAdviceIndex } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
 import { withLeague } from "../../../testSupport/league";
@@ -30,6 +31,11 @@ afterEach(() => {
 const ENTRY = 35249001;
 const DEADLINE = "2026-09-18T17:30:00Z";
 const INDEX = mockEntryAdviceIndex(ENTRY).payload;
+/** The same publish with pure points solved for one week only: three weeks is unpublished. */
+const ONE_WEEK_INDEX: EntryAdviceIndex = {
+  ...INDEX,
+  windows: { ...INDEX.windows, "saf-puan": [1] },
+};
 const SQUAD = mockEntrySquadEnvelopes[ENTRY]!;
 
 /** What a closed week's heading reads while none of its matches is played. */
@@ -130,15 +136,17 @@ describe("a member page whose gameweek has closed", () => {
 
   it("draws no card beside a selection the service would compute, open or under LIVE WEEK", () => {
     const copy = MESSAGES.tr.leagueMembers;
-    // A rival strategy over three weeks: the publish solved one week, the service three.
-    const search = "?mode=ortak-koru&window=3";
+    // Pure points over three weeks: the publish solved one week, the service three.
+    const search = "?window=3";
     const props: Partial<LeagueMemberViewProps> = {
       advice: null,
       adviceIssue: "not-listed",
       computeService: "ready",
+      index: ONE_WEEK_INDEX,
     };
     renderView(null, "tr", search, props);
     // While the week is open the panel offers the computation and no card stands beside it.
+    expect(screen.getByRole("button", { name: copy.computeButton })).toBeEnabled();
     expect(screen.queryByText(copy.publicationStates["not-listed"].title)).toBeNull();
     cleanup();
 
@@ -171,11 +179,13 @@ describe("a member page whose gameweek has closed", () => {
     (language) => {
       const copy = MESSAGES[language].leagueMembers;
       const notListed = copy.publicationStates["not-listed"];
-      const search = "?mode=ortak-koru&window=3";
+      // Pure points over three weeks, which the publish did not solve, on a build with no service.
+      const search = "?window=3";
       const props: Partial<LeagueMemberViewProps> = {
         advice: null,
         adviceIssue: "not-listed",
         capabilities: null,
+        index: ONE_WEEK_INDEX,
       };
       renderView(null, language, search, props);
       // While the week is open the settings under the decision are where to choose.

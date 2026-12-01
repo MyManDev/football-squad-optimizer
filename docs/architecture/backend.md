@@ -346,14 +346,14 @@ renders returned advice and retains compute controls when published advice is ab
 Which selections may request a computation is decided in one place, the selection resolver in
 `web/src/features/league/advice/adviceSelection.ts`, in one of two modes:
 
-- **No origin configured (the static site).** `canComputeAdvice` mirrors `advise_entry`'s own
-  refusals: pure points at any window, or a member strategy (`ortak-koru`, `fark-yarat`) at
-  window 1 with a rival named, and only for a combination the published index lists with both
-  switches off. The page makes no request to any service.
+- **No origin configured (the static site).** The member page asks only for the most-points
+  plan (`saf-puan`) at one, three or five weeks, and offers a computation only for a window the
+  published index lists with both switches off. The page makes no request to any service.
 - **An origin configured.** The page reads `GET /api/v1/leagues/{league_id}/capabilities` once
-  and the resolver adds a `computable` facet to the same selection: a strategy, window, rival,
-  Top 100 setting or manager's word the capabilities allow can be chosen and computed even
-  where the published tree has no file for it. A published file is still shown at once with no
+  and the resolver adds a `computable` facet to the same selection: a window, Top 100 setting
+  or manager's word the capabilities allow can be chosen and computed even where the
+  published tree has no file for it. The page does not offer the rival strategies the service
+  still computes. A published file is still shown at once with no
   request. The request names a switch only when it is on (`top100_weight`, `managers_word`),
   so a plain request is byte for byte what it was. A chosen chip stays published-only. The
   contract names no windows per switch, so the web applies the service's two rules itself: a

@@ -8,8 +8,8 @@
 }
 
 /* The heading with the plan now in force at its right, as D-Bu-Hafta draws it; a plan too
-   long for that (a long strategy name) moves under the heading as a whole line of its own
-   and reads from the left, instead of leaving a word behind at the right. */
+   long for that moves under the heading as a whole line of its own and reads from the left,
+   instead of leaving a word behind at the right. */
 .planHead {
   display: flex;
   flex-wrap: wrap;
@@ -34,23 +34,19 @@
   text-wrap: pretty;
 }
 
-/* The presets row under the heading, as wide as the plan it sets. */
-.presets {
-  min-width: 0;
-}
-
+/* The plan length: as wide as the column on a phone, no wider than a short line elsewhere. */
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+  max-width: 24rem;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.field > legend,
-.label {
+.field > legend {
   padding: 0;
   margin-bottom: 2px;
   color: var(--color-text-muted);
@@ -117,54 +113,6 @@
 
 .rowName {
   min-width: 0;
-}
-
-/* A state tag inside the option's name: outlined, 12 px, never a pill. */
-.tag {
-  flex: none;
-  padding: 0 5px;
-  border: 1px solid var(--color-text-muted);
-  border-radius: var(--radius-s);
-  color: var(--color-text-muted);
-  font-size: var(--step--2);
-  font-weight: 500;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-.line {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--step--2);
-  line-height: 16px;
-}
-
-.rivalField {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 24rem;
-}
-
-.rivalField select,
-.rivalField input,
-.rivalField button {
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 8px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-s);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--step--1);
-}
-
-@media (max-width: 599.98px) {
-  .rivalField select,
-  .rivalField input {
-    font-size: 16px;
-  }
 }
 
 /* The window: three real radios drawn as one segmented control. */
@@ -234,7 +182,7 @@
   }
 
   .segment,
-  .rivalField select {
+  .selectField select {
     min-height: 44px;
   }
 }
@@ -294,23 +242,39 @@
   min-height: 44px;
 }
 
+/* A labelled select in the preferences panel: the label over a full-width control. */
+.selectField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 24rem;
+}
+
+.selectField select,
+.selectField input,
+.selectField button {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--step--1);
+}
+
+@media (max-width: 599.98px) {
+  .selectField select,
+  .selectField input {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 1179.98px) {
   .windowOption,
   .option {
     min-height: 44px;
-  }
-}
-
-@media (min-width: 720px) {
-  .plan {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  .planHead,
-  .presets {
-    grid-column: 1 / -1;
   }
 }
 

@@ -48,11 +48,9 @@ import { DecisionPreferencesPanel } from "../advice/DecisionPreferencesPanel";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { coachAbsences } from "../advice/coachAbsences";
 import type { AdviceJob } from "../advice/useAdviceJob";
-import { TemplatePicker } from "../templates/TemplatePicker";
 import { MemberResourceCards } from "../components/MemberResourceCards";
 import { MemberFixtureRail, type RailPlacement } from "../components/MemberFixtureRail";
 import { DisclosureIcon } from "../components/memberIcons";
-import { isMemberStrategy } from "../types";
 import { AdviceDecision, AdviceDetails, MissingAdviceCard, PlanLineup } from "./MemberAdviceCard";
 import { ApplyOnFpl } from "./ApplyOnFpl";
 import { HeldSquad, MemberSquad } from "./MemberSquad";
@@ -205,7 +203,6 @@ function LeagueMemberContent({
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     entryId,
-    resolve,
     selection,
     indexReadable,
     selectionAvailable,
@@ -355,24 +352,10 @@ function LeagueMemberContent({
   // The duel (#1133): the other human members, and the one `?duel=` names among them.
   const duelCandidates = rivalCandidates(members, view.entry.entry_id);
   const duelId = duelRivalId(searchParams, members, view.entry.entry_id);
-  // Looked up only for a plan with a rival: the list's system row has no entry id either, so a
-  // plan with none would otherwise name that row.
-  const selectedRival =
-    selection.request.rivalEntryId == null
-      ? undefined
-      : members.find((member) => member.entry_id === selection.request.rivalEntryId);
-  const rivalName = selectedRival?.team_name ?? selectedRival?.manager_name;
   const selectionSummary = [
-    isMemberStrategy(selection.request.strategy)
-      ? copy.strategies[selection.request.strategy].name
-      : {
-          garantici: messages.decision.modes.safe,
-          agresif: messages.decision.modes.aggressive,
-          "asiri-agresif": messages.decision.modes.extreme,
-        }[selection.request.strategy],
+    copy.strategies["saf-puan"].name,
     messages.decision.week(selection.request.window),
     selection.request.model === "football" ? copy.modelNames.football : null,
-    rivalName ? `${copy.rivalLabel}: ${rivalName}` : null,
     selection.top100.weight !== 0 ? copy.top100Weight(selection.top100.weight) : null,
     selection.evidence.on ? EVIDENCE_COPY[language].legend : null,
     selection.chip.chip ? copy.chipNames[selection.chip.chip] : null,
@@ -450,8 +433,7 @@ function LeagueMemberContent({
       // The decision's "change settings" link lands here; focus follows it.
       tabIndex={-1}
     >
-      {/* The plan is chosen in one place: the templates head it as presets that set the same
-          strategy and window as the controls under them. */}
+      {/* The plan is the most points; the member chooses how many weeks it looks ahead. */}
       <MemberDecisionControls
         entryId={entryId}
         members={members}
@@ -459,19 +441,6 @@ function LeagueMemberContent({
         capabilities={capabilities}
         onDevice={onDevice}
         part="plan"
-        presets={
-          <TemplatePicker
-            members={members}
-            canApply={(params) => {
-              const offered = resolve(params);
-              return (
-                !adviceLoading &&
-                indexReadable &&
-                (offered.status === "ready" || offered.computable?.selection === true)
-              );
-            }}
-          />
-        }
       />
       {/* The Top 100 influence stays in front, just after the plan: its options are useful
           enough not to fold away (#1248). */}

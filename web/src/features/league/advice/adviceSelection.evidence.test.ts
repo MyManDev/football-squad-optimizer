@@ -62,15 +62,18 @@ describe("the manager's word switch", () => {
     expect(on.evidence).toMatchObject({ available: true, on: true, appliedCount: 1 });
   });
 
-  it("stays off on a longer window and on a rival strategy, without hiding the availability", () => {
+  it("stays off on a longer window, without hiding the availability", () => {
     const window = resolve("mode=saf-puan&window=3&llm=on", SOLVED);
     expect(window.path).toBe(`advice/${ENTRY}/saf-puan/3.json`);
     expect(window.evidence).toMatchObject({ available: true, on: false });
+  });
 
-    const rival = resolve("mode=ortak-koru&window=1&llm=on", SOLVED);
-    expect(rival.status).toBe("ready");
-    expect(rival.path).not.toContain("hoca-sozu");
-    expect(rival.evidence).toMatchObject({ available: true, on: false });
+  it("points at the solved document on an older link that named a rival strategy", () => {
+    const older = resolve("mode=ortak-koru&window=1&llm=on", SOLVED);
+    expect(older.status).toBe("ready");
+    expect(older.request).toMatchObject({ strategy: "saf-puan", rivalEntryId: null });
+    expect(older.path).toBe(SOLVED && SOLVED.available ? SOLVED.path : null);
+    expect(older.evidence).toMatchObject({ available: true, on: true, appliedCount: 1 });
   });
 
   it("treats an index from before the word existed as no word", () => {

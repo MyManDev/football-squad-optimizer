@@ -252,12 +252,13 @@ it("reads a refused roster's body, so the request ends", async () => {
 });
 
 it.each([
-  ["tr", "En çok puanı seçin"],
-  ["en", "Select most points"],
+  ["tr", "Teknik direktör yorumunu kapatın", "En çok puan"],
+  ["en", "Turn manager news off", "most points"],
 ] as const)(
-  "names the approved strategy when preferences conflict in %s",
-  (language, instruction) => {
-    // Manager news with preferences conflicts; the sentence names the approved strategy.
+  "says what to change when preferences conflict in %s, and asks for no strategy",
+  (language, instruction, strategy) => {
+    // Manager news with preferences conflicts; the plan is always the most points, so the
+    // sentence names only the switch the member can change.
     const query = new URLSearchParams({ llm: "on", preferences: preferencesKey(p) });
     render(
       <LanguageProvider initialLanguage={language}>
@@ -267,8 +268,22 @@ it.each([
       </LanguageProvider>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent(instruction);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(new RegExp(strategy, "i"));
   },
 );
+
+it("reads no conflict from the strategy an older link names", () => {
+  // The page plans for the most points only; a `mode` left in a link is not read.
+  const query = new URLSearchParams({ mode: "fark-yarat", preferences: preferencesKey(p) });
+  render(
+    <LanguageProvider initialLanguage="tr">
+      <MemoryRouter initialEntries={[`/?${query.toString()}`]}>
+        <DecisionPreferencesPanel squad={squad} available={false} />
+      </MemoryRouter>
+    </LanguageProvider>,
+  );
+  expect(screen.queryByText(/çelişiyor/)).toBeNull();
+});
 
 it("draws no card without the service's preferences, unless the link has some to clear", () => {
   const panel = (search: string) =>
