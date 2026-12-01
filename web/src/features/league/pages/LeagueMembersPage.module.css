@@ -291,6 +291,11 @@ td.total {
   text-wrap: balance;
 }
 
+/* The viewer's mark ends the line the name ends on: the space before it is no place to break. */
+.manager > span {
+  white-space: nowrap;
+}
+
 .leader {
   font-family: var(--font-body);
   font-size: var(--step--2);
@@ -454,11 +459,16 @@ th.details {
     inset: 0 calc(-1 * var(--total-column)) 0 calc(-1 * (var(--rank-column) + var(--move-column)));
   }
 
-  /* The link's own box is a thumb's too; the margin takes the padding back from the line. */
+  /* The link's own box is a thumb's too. It stays inline: the padding grows the box above and
+     below the text and takes no room in the line, so the name wraps between its words like the
+     text around it and the viewer's mark follows its last word. Under the keyboard the padding
+     goes, as on any tap target, so the ring is drawn close around the name and nothing moves. */
   .memberLink {
-    display: inline-block;
     padding-block: 14px;
-    margin-block: -14px;
+  }
+
+  .memberLink:focus-visible {
+    padding-block: 0;
   }
 
   /* An open row and its figures read as one row, the figures under the team's name. */
@@ -486,6 +496,22 @@ th.details {
 
   .viewerRow dt {
     color: var(--color-mark-text);
+  }
+}
+
+/* ---- A phone under 360 px: the total gives the team's column the room its figure leaves ---- */
+
+/* A season's total is at most four figures, 45 px wide, so 56 px with 4 px a side still holds
+   it. The 12 px go to the team's column: 100 px at 320 px, where an eleven-letter team name of
+   98 px broke in two at 88. */
+@media (max-width: 359.98px) {
+  .table {
+    --total-column: 56px;
+  }
+
+  .table th.total,
+  .table td.total {
+    padding-inline: var(--space-1);
   }
 }
 
