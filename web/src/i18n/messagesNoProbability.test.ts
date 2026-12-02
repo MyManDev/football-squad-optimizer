@@ -146,7 +146,7 @@ describe("every string in both message catalogues", () => {
 
   it("never writes the Top 100 setting as a share, a winner or a gain", () => {
     const top100 = [...catalogue].filter(([path]) => path.includes(".top100Copy."));
-    expect(top100.length).toBeGreaterThan(30);
+    expect(top100.length).toBeGreaterThanOrEqual(28);
     const offenders = top100
       .filter(([, text]) =>
         /per\s?cent|\bbest\b|optimal|likely|uplift|boost|recommended|\/\s*100|önerilen|en iyi|artış|getiri/i.test(

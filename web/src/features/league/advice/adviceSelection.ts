@@ -3,7 +3,6 @@
 import { preferencesFromUrl, preferencesKey } from "./decisionPreferences";
 import type { WindowSize } from "../../../lib/decisionVocabulary";
 import {
-  MEMBER_STRATEGIES,
   isMemberStrategy,
   type AdviceStrategy,
   type EntryAdviceIndex,
@@ -54,7 +53,7 @@ export function availableWindows(
   ];
 }
 
-/** The members a rival can be chosen from: the league's other human entries. */
+/** The members a rival can be chosen from: the league's other human entries (the duel's). */
 export function rivalCandidates(members: EntryView[], entryId: number): EntryView[] {
   return members.filter((member) => member.member_kind === "human" && member.entry_id !== entryId);
 }
@@ -98,9 +97,7 @@ export interface PublishedAdviceSelection {
   status: PublishedAdviceStatus;
   path: string | null;
   reason: string | null;
-  strategies: MemberStrategy[];
   windows: WindowSize[];
-  rivals: { entryId: number; path: string | null; reason: string | null }[];
   /**
    * The manager's word: whether this publish solved the switched-on plan for the member
    * (`available`), whether the URL asked for it and the selection can honour it (`on`,
@@ -168,28 +165,17 @@ export interface PublishedAdviceSelection {
 export interface DeviceComputable {
   strategies: MemberStrategy[];
   windows: WindowSize[];
-  rivals: number[];
-  /** The Top 100 weights the device solves for either one-week strategy; zero always. */
+  /** The Top 100 weights the device solves for the one-week plan; zero always. */
   top100Weights: Top100Weight[];
   /** Chips playable this week according to the entry's captured chip states. */
   chips?: MemberChip[];
-  /** The rivals' entry documents are still being read, so `rivals` is not final. */
-  loading?: boolean;
-  /** Rivals whose entry document could not be read. */
-  unreadRivals?: number[];
-  /** Read rivals without a complete starting XI and exactly one captain in it. */
-  invalidRivals?: number[];
 }
 
 export interface ComputableAdvice {
   /** This exact selection, switches included, can be asked of the service now. */
   selection: boolean;
-  /** The strategies the service computes, in the catalogue's order. */
-  strategies: MemberStrategy[];
   /** The windows it computes for the strategy on screen. */
   windows: WindowSize[];
-  /** The rivals a rival strategy may name: the league's other members. */
-  rivals: number[];
   /** The Top 100 settings it would accept for this strategy and window; zero always. */
   top100Weights: Top100Weight[];
   /** Whether it would apply the manager's word to this strategy and window. */
@@ -327,7 +313,6 @@ export function resolvePublishedAdvice(
   searchParams: URLSearchParams,
   leagueId: number,
   entryId: number,
-  members: EntryView[],
   index: EntryAdviceIndex | null | undefined,
   context?: { season: string; gameweek: number },
   capabilities?: AdviceCapabilities | null,
@@ -352,11 +337,10 @@ export function resolvePublishedAdvice(
           status: published.status === "index-error" ? "index-error" : "not-listed",
           path: null,
           windows: [],
-          strategies: [],
         }
       : published;
   }
-  const result = withComputable(published, searchParams, entryId, members, index, capabilities);
+  const result = withComputable(published, searchParams, entryId, index, capabilities);
   if (!preferences.valid || preferences.value) {
     const compatible =
       preferences.valid &&
@@ -432,12 +416,10 @@ function linkKeepsDeviceChoices(searchParams: URLSearchParams): boolean {
   );
 }
 
-function notComputable(strategies: MemberStrategy[] = []): ComputableAdvice {
+function notComputable(): ComputableAdvice {
   return {
     selection: false,
-    strategies,
     windows: [],
-    rivals: [],
     top100Weights: [0],
     word: false,
     chips: [],
@@ -447,61 +429,38 @@ function notComputable(strategies: MemberStrategy[] = []): ComputableAdvice {
 /**
  * The published answer, widened by what the service computes.
  *
- * The index still has to be readable: it is where the member's rivals, default rival and
- * declared failures come from. A combination the producer tried and declared impossible
- * stays impossible; asking the same solver again would only make the member wait for the
- * same answer. Held chips are offered only when the service confirms them for this member.
+ * The index still has to be readable: it is where the member's declared failures come
+ * from. A combination the producer tried and declared impossible stays impossible; asking
+ * the same solver again would only make the member wait for the same answer. Held chips
+ * are offered only when the service confirms them for this member.
  */
 function withComputable(
   published: PublishedAdviceSelection,
   searchParams: URLSearchParams,
   entryId: number,
-  members: EntryView[],
   index: EntryAdviceIndex | null | undefined,
   capabilities: AdviceCapabilities,
 ): PublishedAdviceSelection {
   if (!index || published.status === "index-missing" || published.status === "index-error") {
     return { ...published, computable: notComputable() };
   }
-  const strategies = MEMBER_STRATEGIES.filter(
-    (slug) => (capabilities.strategies[slug]?.windows.length ?? 0) > 0,
-  );
   const { strategy, window } = published.request;
   const rawWindow = searchParams.get("window");
   const capability = isMemberStrategy(strategy) ? capabilities.strategies[strategy] : undefined;
   if (!capability || (rawWindow !== null && !["1", "3", "5"].includes(rawWindow))) {
-    return { ...published, computable: notComputable(strategies) };
+    return { ...published, computable: notComputable() };
   }
   const football = published.request.model === "football";
-  const declaredFor = (rivalEntryId: number | null, size: WindowSize) =>
+  const declaredFor = (size: WindowSize) =>
     football
       ? undefined
       : index.unavailable.find(
           (row) =>
             row.strategy === strategy &&
-            (row.rival_entry_id ?? null) === rivalEntryId &&
+            (row.rival_entry_id ?? null) === null &&
             (row.window ?? index.window) === size,
         );
-  const windows = capability.windows.filter(
-    (size) => capability.requiresRival || !declaredFor(null, size),
-  );
-  // Any other member of the league may be named, whether or not the producer paired them.
-  const rivals: number[] = capability.requiresRival
-    ? [
-        ...new Set([
-          ...published.rivals.map((rival) => rival.entryId),
-          ...rivalCandidates(members, entryId)
-            .map((member) => member.entry_id)
-            .filter((id): id is number => typeof id === "number"),
-        ]),
-      ]
-    : [];
-  const rawRival = searchParams.get("rival");
-  const askedRival = rawRival === null ? index.default_rival_entry_id : Number(rawRival);
-  const rivalEntryId =
-    capability.requiresRival && askedRival !== null && rivals.includes(askedRival)
-      ? askedRival
-      : null;
+  const windows = capability.windows.filter((size) => !declaredFor(size));
   const windowComputable = windows.includes(window);
   const baseline = strategy === "saf-puan" && window === 1;
   const word = capabilities.managersWord && baseline && windowComputable;
@@ -518,9 +477,7 @@ function withComputable(
       ? (capabilities.chipsByEntry?.[entryId] ?? [])
       : [];
   const computable = {
-    strategies,
     windows,
-    rivals,
     top100Weights: settings,
     word,
     chips,
@@ -533,7 +490,7 @@ function withComputable(
     baseline &&
     (published.evidence.available || word);
   const asked = parseTop100(searchParams).weight;
-  const target: Top100Target = { strategy, window, rivalEntryId };
+  const target: Top100Target = { strategy, window, rivalEntryId: null };
   // A weight the device computes for the selected one-week strategy stands even where the
   // service does not offer it; the selection then stays not listed until the device answers.
   const onDeviceWeight =
@@ -560,12 +517,11 @@ function withComputable(
       : published.chip.chip;
   const request: AdviceRequest = {
     ...published.request,
-    rivalEntryId,
     top100Weight: weight,
     managersWord: wordOn,
     chip,
   };
-  const declared = declaredFor(rivalEntryId, window);
+  const declared = declaredFor(window);
   if (declared) {
     return {
       ...published,
@@ -580,7 +536,6 @@ function withComputable(
     !preferencesKey(published.request.preferences) &&
     !football &&
     published.status === "ready" &&
-    (published.request.rivalEntryId ?? null) === rivalEntryId &&
     published.evidence.on === wordOn &&
     published.top100.weight === weight &&
     published.chip.chip === chip;
@@ -588,7 +543,6 @@ function withComputable(
     (!football || capabilities.models?.includes("football") === true) &&
     windowComputable &&
     (chip === null || (chip === "auto" ? automaticChip : chips.includes(chip))) &&
-    (!capability.requiresRival || rivalEntryId !== null) &&
     (weight === 0 || settings.includes(weight)) &&
     (!wordOn || word);
   if (sameAsPublished) {
@@ -628,9 +582,7 @@ function resolveFromIndex(
     status: "index-missing",
     path: null,
     reason: null,
-    strategies: [],
     windows: [],
-    rivals: [],
     evidence: { ...EVIDENCE_OFF },
     top100: { ...TOP100_OFF, weights: [0], offered: [0] },
     chip: { ...CHIP_OFF, held: [], options: [], reasons: {} },
@@ -698,13 +650,12 @@ function resolveFromIndex(
       chipAsked.chip === "auto" ||
       (chipAsked.chip !== null && !chips.options.includes(chipAsked.chip)),
   };
-  result.strategies = [...new Set(index.strategies.filter(isMemberStrategy))];
   result.windows = availableWindows(index, request.strategy);
   const { strategy, window } = request;
   const rawWindow = searchParams.get("window");
   if (
     !isMemberStrategy(strategy) ||
-    !result.strategies.includes(strategy) ||
+    !index.strategies.includes(strategy) ||
     (rawWindow !== null && !["1", "3", "5"].includes(rawWindow))
   )
     return result;

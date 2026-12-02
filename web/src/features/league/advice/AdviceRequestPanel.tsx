@@ -165,8 +165,8 @@ export function AdviceRequestPanel({
   chipChosen?: boolean;
   /**
    * The page has not learned yet what can be computed here: a configured service has not
-   * said what it computes, or the rivals' documents the device needs are still being read.
-   * A sentence about what Compute can do would be wrong a moment later, so it waits.
+   * said what it computes. A sentence about what Compute can do would be wrong a moment
+   * later, so it waits.
    */
   pending?: boolean;
   /** The page's class for the button's block. */

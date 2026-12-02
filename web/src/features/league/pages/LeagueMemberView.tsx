@@ -179,8 +179,6 @@ function LeagueMemberContent({
   deviceDependencies,
   whatIfDependencies,
   liveDependencies,
-  deviceRivals,
-  rivalSquad = null,
   duelSquad = null,
   duelIssue,
   windowControl = null,
@@ -210,7 +208,6 @@ function LeagueMemberContent({
     job,
     device,
     onDevice,
-    rivalsLoading,
     request,
     shown,
     rejectedContext,
@@ -221,13 +218,11 @@ function LeagueMemberContent({
       advice,
       adviceIssue,
       adviceLoading,
-      members,
       index,
       client,
       capabilities,
       computeService,
       deviceDependencies,
-      deviceRivals,
     },
     searchParams,
   );
@@ -380,7 +375,7 @@ function LeagueMemberContent({
     plan && weekOpen ? <ApplyOnFpl plan={plan} squad={view} canOpen={canStart} /> : null;
   // The page arrives once, and its decision once it is drawn (weekArrival.ts).
   const arrival = useRef<HTMLDivElement>(null);
-  useWeekArrival(arrival, !adviceLoading && !rivalsLoading && shown != null);
+  useWeekArrival(arrival, !adviceLoading && shown != null);
   // One fixture rail: its own column from 1180 px (and on a page rendered without the
   // shell), beside the squad on a tablet, and a sheet over the page on a phone.
   const railPlacement: RailPlacement = !shell
@@ -436,7 +431,6 @@ function LeagueMemberContent({
       {/* The plan is the most points; the member chooses how many weeks it looks ahead. */}
       <MemberDecisionControls
         entryId={entryId}
-        members={members}
         index={selection.status === "index-error" ? null : index}
         capabilities={capabilities}
         onDevice={onDevice}
@@ -446,7 +440,6 @@ function LeagueMemberContent({
           enough not to fold away (#1248). */}
       <MemberDecisionControls
         entryId={entryId}
-        members={members}
         index={selection.status === "index-error" ? null : index}
         capabilities={capabilities}
         onDevice={onDevice}
@@ -457,7 +450,6 @@ function LeagueMemberContent({
       <Tool title={copy.advancedSettings}>
         <MemberDecisionControls
           entryId={entryId}
-          members={members}
           index={selection.status === "index-error" ? null : index}
           capabilities={capabilities}
           onDevice={onDevice}
@@ -465,7 +457,6 @@ function LeagueMemberContent({
         />
         <MemberDecisionControls
           entryId={entryId}
-          members={members}
           index={selection.status === "index-error" ? null : index}
           capabilities={capabilities}
           onDevice={onDevice}
@@ -495,11 +486,9 @@ function LeagueMemberContent({
           selection.computable ? "ready" : computeService === "ready" ? "static" : computeService
         }
         computable={computeAvailable}
-        // While the rivals' documents are read, nothing is said yet about what can be
-        // computed or what was published for this selection.
-        pending={computePending || rivalsLoading}
+        pending={computePending}
         published={
-          adviceLoading || rivalsLoading || !indexReadable
+          adviceLoading || !indexReadable
             ? undefined
             : selection.status === "not-listed" || selection.status === "declared-unavailable"
               ? false
@@ -729,9 +718,9 @@ function LeagueMemberContent({
                 {layout === "phone" ? null : apply}
               </div>
               {/* Under LIVE WEEK nothing waits on the plan, which is not drawn there. */}
-              {adviceLoading || rivalsLoading ? (
+              {adviceLoading ? (
                 closed ? null : (
-                  <EmptyState title={adviceLoading ? copy.loadingAdvice : copy.loadingRivals} />
+                  <EmptyState title={copy.loadingAdvice} />
                 )
               ) : shown ? (
                 // Under LIVE WEEK the closed week's plan is not drawn: the week being played is.
@@ -805,12 +794,7 @@ function LeagueMemberContent({
                   view={shown.envelope.payload}
                   latest={closed ? undefined : capabilities?.decisionInformation}
                 />
-                <AdviceDetails
-                  shown={shown}
-                  squad={squad}
-                  rivalSquad={rivalSquad}
-                  windowControl={windowControl}
-                />
+                <AdviceDetails shown={shown} windowControl={windowControl} />
               </>
             ) : null}
           </section>

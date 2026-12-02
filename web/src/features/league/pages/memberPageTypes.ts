@@ -4,7 +4,6 @@ import type { ComputeService } from "../advice/AdviceRequestPanel";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { PublishedAdviceStatus } from "../advice/adviceSelection";
-import type { DeviceRivalReads } from "../device/computable";
 import type { DevicePlanDependencies } from "../device/useDevicePlan";
 import type { WhatIfDependencies } from "../device/useWhatIf";
 import type { SuggestionHistory } from "../history/historyData";
@@ -56,11 +55,6 @@ export interface LeagueMemberViewProps {
   whatIfDependencies?: WhatIfDependencies;
   /** The live week's forwarder reads and table loader; the page's own unless a test injects them. */
   liveDependencies?: MemberLiveDependencies;
-  /**
-   * What the page has read of the other members' entry documents. The device offers a
-   * rival strategy only against a rival among them it can use; none given, it offers no rival.
-   */
-  deviceRivals?: DeviceRivalReads;
   windowControl?: LeagueViewEnvelope<EntryAdvice> | null;
   /**
    * The advised gameweek's deadline once it has passed, from the published fixture
@@ -72,7 +66,6 @@ export interface LeagueMemberViewProps {
    * counts down to an open deadline from it. Absent, the bar states the deadline alone.
    */
   now?: number;
-  rivalSquad?: LeagueViewEnvelope<EntrySquad> | null;
   /** The entry document of the rival `?duel=` names (#1133); null while none is named or read. */
   duelSquad?: LeagueViewEnvelope<EntrySquad> | null;
   /** Why a named duel rival has no document yet: still being read, or a read that failed. */

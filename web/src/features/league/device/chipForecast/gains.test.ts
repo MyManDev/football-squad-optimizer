@@ -124,15 +124,6 @@ describe("the chip gains request", { timeout: 60_000 }, () => {
   it.each([
     ["a chip", { chip: "bboost" as const }],
     ["a weight", { top100Weight: 10 }],
-    [
-      "a rival strategy",
-      {
-        strategy: {
-          name: "ortak-koru" as const,
-          rival: { entry_id: 1, starting_xi: [], captain: 0 },
-        },
-      },
-    ],
   ])("combines with nothing: not with %s", (_, extra) => {
     expect(() =>
       solveRequest(highs, { document, entry, chipGains: CHIPS, ...extra }, clock),

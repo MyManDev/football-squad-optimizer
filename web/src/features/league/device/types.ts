@@ -20,13 +20,12 @@ export function isDeviceChip(value: unknown): value is DeviceChip {
   return typeof value === "string" && (DEVICE_CHIPS as readonly string[]).includes(value);
 }
 
-/** The strategies with a rival's eleven as a constraint, as the catalogue names them. */
+/**
+ * The strategies with a rival's eleven as a constraint, as the catalogue names them. The
+ * device solves neither; the published document still carries their bands.
+ */
 export const RIVAL_STRATEGIES = ["ortak-koru", "fark-yarat"] as const;
 export type RivalStrategy = (typeof RIVAL_STRATEGIES)[number];
-
-export function isRivalStrategy(value: unknown): value is RivalStrategy {
-  return typeof value === "string" && (RIVAL_STRATEGIES as readonly string[]).includes(value);
-}
 
 export interface DevicePlanPlayer {
   id: number;
@@ -105,50 +104,15 @@ export interface DevicePlanDocument {
   players: DevicePlanPlayer[];
 }
 
-/** The rival a strategy is played against: their public eleven and captain, from their entry document. */
-export interface DeviceRival {
-  entry_id: number;
-  starting_xi: number[];
-  captain: number;
-}
-
-export function hasCompleteStartingXi(playerIds: readonly number[]): boolean {
-  return playerIds.length === 11 && new Set(playerIds).size === 11;
-}
-
-export type DeviceRivalPlanKind = "within_free_transfers" | "with_hits";
-
-/** What a rival strategy publishes beyond the plan itself, as the server names it. */
-export interface DeviceRivalFields {
-  mode: RivalStrategy;
-  rival_entry_id: number;
-  expected_points_cost: number;
-  expected_points_cost_ceiling: number;
-  overlap_count: number;
-  transfer_cap: number;
-  overlap_target: number;
-  overlap_applied: number;
-  plan_kind: DeviceRivalPlanKind;
-  alternative_plan: {
-    kind: DeviceRivalPlanKind;
-    overlap_applied: number;
-    transfer_hit_points: number;
-    expected_points_cost: number;
-    expected_points_cost_ceiling: number;
-  } | null;
-  expected_gap_vs_rival: number;
-  captain_agreement: boolean;
-}
-
 /** What a Top 100 weight publishes beyond the plan: the price on base points and each row's reason. */
 export interface DeviceTop100Fields {
   weight: number;
-  /** Whether the weighted choice differs from the same strategy at zero in a move, the eleven or the captain. */
+  /** Whether the weighted choice differs from the plan at zero in a move, the eleven or the captain. */
   changed: boolean;
   expected_points_cost: number;
   expected_points_cost_ceiling: number;
-  /** One per move row, preserving the unweighted strategy's reason for a shared move. */
-  reasons: Array<"points_gain" | "mode_tradeoff" | "top100_preference">;
+  /** One per move row, preserving the unweighted plan's reason for a shared move. */
+  reasons: Array<"points_gain" | "top100_preference">;
 }
 
 /** One member's side of the problem, from `entries/<id>.json`. */
@@ -225,8 +189,6 @@ export interface DevicePlanAnswer {
    * null where its solve was refused. Absent otherwise.
    */
   chip_gains?: Partial<Record<DeviceChip, number | null>>;
-  /** With a rival strategy: the band's account. Absent for the plain plan and a chip. */
-  rival?: DeviceRivalFields;
   /** With a Top 100 weight: its account. */
   top100?: DeviceTop100Fields;
   seconds: number;

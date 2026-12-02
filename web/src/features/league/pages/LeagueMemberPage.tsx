@@ -42,10 +42,8 @@ export function LeagueMemberPage() {
     adviceEnabled,
     advice,
     coachNews,
-    rival,
     duel,
     duelId,
-    deviceRivals,
     windowControl,
     client,
     capabilities,
@@ -151,7 +149,6 @@ export function LeagueMemberPage() {
       squad={squad.data}
       advice={adviceEnabled && !advice.isError ? (advice.data ?? null) : null}
       coachNews={coachNews.isError ? null : (coachNews.data ?? null)}
-      rivalSquad={rival.data ?? null}
       duelSquad={duelId !== null && !duel.isError ? (duel.data ?? null) : null}
       duelIssue={
         duelId === null
@@ -162,7 +159,6 @@ export function LeagueMemberPage() {
               ? "loading"
               : undefined
       }
-      deviceRivals={deviceRivals}
       windowControl={windowControl.isError ? null : (windowControl.data ?? null)}
       adviceIssue={adviceIssue}
       adviceLoading={indexQuery.isPending || (adviceEnabled && advice.isPending)}

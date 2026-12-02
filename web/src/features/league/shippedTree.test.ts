@@ -73,7 +73,6 @@ function holdMemberIndex(
     new URLSearchParams("mode=saf-puan&window=1"),
     index.league_id,
     entryId,
-    members,
     index,
   );
   if (index.menu === "device") {
@@ -281,13 +280,7 @@ describe.each(shippedTrees())("the shipped league tree $path", ({ root: ROOT }) 
           top100: String(row.weight),
         });
         if (row.rival_entry_id !== null) query.set("rival", String(row.rival_entry_id));
-        const selection = resolvePublishedAdvice(
-          query,
-          index.league_id,
-          entryId,
-          members.members,
-          index,
-        );
+        const selection = resolvePublishedAdvice(query, index.league_id, entryId, index);
         expect(selection.path, row.path).toBe(row.path);
       }
     }

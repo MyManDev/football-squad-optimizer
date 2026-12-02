@@ -100,7 +100,6 @@ function resolve(
     new URLSearchParams(link),
     BASE.league_id,
     ENTRY,
-    MEMBERS,
     index,
     { season: BASE.season, gameweek: BASE.gameweek },
     capabilities,
@@ -243,13 +242,11 @@ describe("the resolver with the service's capabilities", () => {
     const selection = resolve("", WHOLE_MENU, ONE_WEEK_PUBLISH);
     expect(selection.windows).toEqual([1]); // published
     expect(selection.computable).toMatchObject({
-      strategies: ["saf-puan", "ortak-koru", "fark-yarat"],
       windows: [1, 3, 5],
       top100Weights: [...TOP100_WEIGHTS],
       word: true,
-      rivals: [],
     });
-    expect(resolve("window=3", WHOLE_MENU).computable).toMatchObject({ word: false, rivals: [] });
+    expect(resolve("window=3", WHOLE_MENU).computable).toMatchObject({ word: false });
     expect(resolve("", NO_SWITCHES).computable).toMatchObject({
       word: false,
       top100Weights: [0],
@@ -288,7 +285,7 @@ describe("the resolver with the service's capabilities", () => {
   it("computes nothing without a readable index, and says the mode is dynamic", () => {
     expect(resolve("", WHOLE_MENU, null)).toMatchObject({
       status: "index-missing",
-      computable: { selection: false, strategies: [] },
+      computable: { selection: false, windows: [] },
     });
     expect(resolve("", WHOLE_MENU, { ...INDEX, entry_id: ENTRY + 1 })).toMatchObject({
       status: "index-error",

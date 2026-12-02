@@ -7,11 +7,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;
 
@@ -27,7 +26,7 @@ const SOLVED: EntryAdviceIndex["evidence"] = {
 
 function resolve(query: string, evidence: EntryAdviceIndex["evidence"]) {
   const index = { ...mockEntryAdviceIndex(ENTRY).payload, evidence };
-  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, MEMBERS, index);
+  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, index);
 }
 
 describe("the manager's word switch", () => {
@@ -83,7 +82,6 @@ describe("the manager's word switch", () => {
       new URLSearchParams("mode=saf-puan&window=1&llm=on"),
       LEAGUE,
       ENTRY,
-      MEMBERS,
       index,
     );
     expect(selection.path).toBe(`advice/${ENTRY}/saf-puan/1.json`);
