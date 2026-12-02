@@ -7,13 +7,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
 import { chipPath, parseChip } from "./chipChoice";
 import { TOP100_WEIGHTS, top100Path } from "./top100";
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;
 
@@ -54,7 +53,7 @@ function index(chips: EntryAdviceIndex["chips"]): EntryAdviceIndex {
 }
 
 function resolve(query: string, chips: EntryAdviceIndex["chips"] = SOLVED) {
-  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, MEMBERS, index(chips));
+  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, index(chips));
 }
 
 describe("parseChip", () => {
@@ -158,7 +157,6 @@ describe("the chip selection", () => {
       new URLSearchParams("mode=saf-puan&window=1"),
       LEAGUE,
       ENTRY,
-      MEMBERS,
       index(undefined),
     );
     expect(before.chip).toMatchObject({ available: false, reason: null, options: [] });

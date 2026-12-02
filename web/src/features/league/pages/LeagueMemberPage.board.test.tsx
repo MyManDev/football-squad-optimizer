@@ -635,11 +635,7 @@ describe("a chip strategy the service planned", () => {
       const { container } = render(
         <LanguageProvider initialLanguage={language}>
           <MemoryRouter>
-            <AdviceDetails
-              shown={{ envelope: advice, origin: "computed" }}
-              squad={SQUAD}
-              rivalSquad={null}
-            />
+            <AdviceDetails shown={{ envelope: advice, origin: "computed" }} />
           </MemoryRouter>
         </LanguageProvider>,
       );
@@ -698,11 +694,7 @@ describe("the decision card", () => {
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter>
           <AdviceDecision shown={{ envelope: advice, origin: "published" }} squad={SQUAD} />
-          <AdviceDetails
-            shown={{ envelope: advice, origin: "published" }}
-            squad={SQUAD}
-            rivalSquad={null}
-          />
+          <AdviceDetails shown={{ envelope: advice, origin: "published" }} />
         </MemoryRouter>
       </LanguageProvider>,
     );

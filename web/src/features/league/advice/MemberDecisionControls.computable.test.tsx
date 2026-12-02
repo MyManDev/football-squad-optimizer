@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { EntryAdviceIndex } from "../types";
 import type { AdviceCapabilities } from "./adviceCapabilities";
@@ -21,7 +21,6 @@ import { TOP100_WEIGHTS } from "./top100";
 
 afterEach(cleanup);
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const BASE = mockEntryAdviceIndex(ENTRY).payload;
 // A publish whose most-points plan solved at one week only.
@@ -57,12 +56,7 @@ function renderControls(
   return render(
     <LanguageProvider initialLanguage="tr">
       <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?${search}`]}>
-        <MemberDecisionControls
-          entryId={ENTRY}
-          members={MEMBERS}
-          index={index}
-          capabilities={capabilities}
-        />
+        <MemberDecisionControls entryId={ENTRY} index={index} capabilities={capabilities} />
         <Location />
       </MemoryRouter>
     </LanguageProvider>,
