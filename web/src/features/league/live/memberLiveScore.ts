@@ -127,10 +127,17 @@ export function memberLiveScore({
     member,
   );
   if (score.refused) return { ok: false, reason: "score_refused", detail: score.reason };
+  // The pick that carries the armband is shown with what it brings, as the game shows it.
+  const armband = member.active_chip === "3xc" ? 3 : 2;
   const lineup = memberLineup(
     member,
     table,
-    new Map(live.elements.map((element) => [element.element_id, element.points])),
+    new Map(
+      live.elements.map((element) => [
+        element.element_id,
+        element.points * (element.element_id === score.captain ? armband : 1),
+      ]),
+    ),
   );
   if (lineup === null) return { ok: false, reason: "pick_not_in_table" };
   const clubs = new Set([...resolved.values()].map((pick) => pick.club));
