@@ -1843,6 +1843,37 @@ def scored_gameweeks(bootstrap: bytes) -> frozenset[int]:
     return frozenset(scored)
 
 
+def completed_gameweeks(fixtures: bytes) -> frozenset[int]:
+    """Return the gameweeks whose every match is over with its bonus in, by the fixtures.
+
+    A fixture's ``finished`` turns true once the match is over and its bonus is added, after
+    ``finished_provisional`` at the final whistle. It is the flag
+    ``LiveEventPoints.bonus_confirmed`` counts, so a week this names is one whose live
+    document the component history already accepts. The event flags :func:`scored_gameweeks`
+    reads turn true many hours later, after the game's own check of the week: on 4 December
+    2026 every fixture of gameweek 13 was finished, bonus included, while its event still
+    said ``finished: false, data_checked: false`` thirteen hours after the last kick-off.
+
+    The two answer different questions. A reader that only needs the week to be over, the
+    next week's projection and the gate that starts its run, asks this one. A reader that
+    publishes or records a final score still asks :func:`scored_gameweeks`, because the
+    check can still correct a point.
+
+    A match postponed out of its gameweek carries no ``event`` and belongs to no week, as in
+    the game, and a week with no fixture is not completed.
+    """
+
+    records = _array_records(fixtures, "Fixture")
+    _require_fields(records, ("event", "finished"), "Fixture")
+    over: dict[int, bool] = {}
+    for record in records:
+        if record.get("event") is None:
+            continue
+        week = _positive(_integer(record, "event", "Fixture"), "gameweek")
+        over[week] = _boolean(record, "finished", "Fixture") and over.get(week, True)
+    return frozenset(week for week, finished in over.items() if finished)
+
+
 def _chips_used(history: bytes, *, entry_id: int) -> Mapping[str, tuple[int, ...]]:
     """Chip name to the gameweeks it was played, from the entry's season history."""
 
