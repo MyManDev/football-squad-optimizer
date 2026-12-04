@@ -417,8 +417,11 @@ function Refresh({
   );
 }
 
+/** An assist's mark: the red square with a white A. */
+const ASSIST_MARK = "🅰️";
+
 /**
- * A ball per goal, an A per assist and a card: three drawn, then the count. A row's glyphs
+ * A ball per goal, a red A per assist and a card: three drawn, then the count. A row's glyphs
  * (`marked`) carry what its motion finds them by.
  */
 function Glyphs({
@@ -452,7 +455,7 @@ function Glyphs({
       ))}
       {repeat(assists, "assist", (index) => (
         <span key={`a${index}`} className={styles.assist} data-live-glyph={mark("assist")}>
-          A
+          {ASSIST_MARK}
         </span>
       ))}
       {card ? <span className={styles.card} data-live-glyph={mark("card")} /> : null}
