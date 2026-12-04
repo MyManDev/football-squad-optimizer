@@ -291,6 +291,7 @@ def test_build_site_writes_a_deterministic_validated_tree(
         f"schema/{UI_VIEW_CONTRACT_VERSION}.schema.json",
         "schema/live_score_v1.schema.json",
         "schema/fixtures_v1.schema.json",
+        "schema/forecast_record_v1.schema.json",
     }
     for relative in first.files:
         a = (tmp_path / "one" / "data" / relative).read_bytes()

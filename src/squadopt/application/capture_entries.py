@@ -17,6 +17,7 @@ from squadopt.application.entries import (
     EntryPicks,
     pre_free_hit_basis,
 )
+from squadopt.application.forecast_record import CaptureReading, WeekOutcome
 from squadopt.data.errors import DataError, format_examples
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -33,9 +34,11 @@ from squadopt.data.sources.fpl_live import (
     fpl_entry_picks,
     gameweek_deadlines,
     gameweek_is_checked,
+    gameweek_is_over,
     live_event_outcomes,
     live_payload,
 )
+from squadopt.live import season_from_bootstrap
 from squadopt.live.banking import BankedFreeTransfers, banked_free_transfers
 from squadopt.live.free_hit import FIRST_GAMEWEEK, FREE_HIT_CHIP, free_hit_basis_gameweek
 from squadopt.live.purchase_prices import RebuiltPurchasePrices, rebuild_purchase_prices
@@ -55,6 +58,58 @@ def capture_element_codes(payloads: object) -> dict[int, int]:
         for element in elements
         if isinstance(element, dict) and "id" in element and "code" in element
     }
+
+
+def forecast_capture_reading(
+    payloads: Mapping[str, bytes], *, snapshot_id: str, captured_at_utc: str
+) -> CaptureReading:
+    """What the season's forecast record reads from one capture.
+
+    The season and each gameweek's deadline come from the capture's event list, and a
+    gameweek's outcome from its live document, by persistent player code. A week has an
+    outcome once the capture shows it over: its event finished and checked, or every match
+    of it finished in the capture's fixture list, the rule the published points move by.
+    A week that is over and whose live document is missing or does not read has none, and
+    one printed line says so.
+    """
+
+    if BOOTSTRAP_PAYLOAD not in payloads:
+        raise DataError(f"Capture {snapshot_id} holds no bootstrap payload.")
+    bootstrap = payloads[BOOTSTRAP_PAYLOAD]
+
+    def outcome(gameweek: int) -> WeekOutcome | None:
+        try:
+            if not gameweek_is_over(payloads, gameweek):
+                return None
+            frame = live_event_outcomes(
+                payloads[live_payload(gameweek)], bootstrap, gameweek=gameweek
+            )
+            checked = gameweek_is_checked(payloads, gameweek)
+        except EARLY_SCORE_ERRORS as error:
+            print(
+                f"forecast record: gameweek {gameweek} keeps its actual column, its live "
+                f"document does not read from {snapshot_id} ({type(error).__name__}: {error})"
+            )
+            return None
+        points = dict(
+            zip(
+                frame["player_id"].astype("int64").tolist(),
+                frame["total_points"].astype("int64").tolist(),
+                strict=True,
+            )
+        )
+        return WeekOutcome(points=points, checked=checked)
+
+    return CaptureReading(
+        snapshot_id=snapshot_id,
+        captured_at_utc=captured_at_utc,
+        season=season_from_bootstrap(bootstrap),
+        deadlines={
+            deadline.gameweek: deadline.deadline_utc for deadline in gameweek_deadlines(bootstrap)
+        },
+        elements={code: element for element, code in capture_element_codes(payloads).items()},
+        outcome=outcome,
+    )
 
 
 def early_member_week(
