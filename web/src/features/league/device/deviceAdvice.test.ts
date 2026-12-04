@@ -4,8 +4,9 @@ import fixture from "../../../fixtures/device-plan/instances.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { deviceAdviceEnvelope } from "./deviceAdvice";
 import { checkedPreferences } from "../advice/decisionPreferences";
-import type { DevicePlanAnswer, DevicePlanDocument, DeviceRivalFields } from "./types";
+import type { DevicePlanAnswer, DevicePlanDocument } from "./types";
 
+// The fixture's rivals world carries a solved one-week plan with moves; only the plan is read.
 const world = fixture.rivals;
 const document = world.document as unknown as DevicePlanDocument;
 const squad = mockEntrySquadEnvelopes[35249001]!.payload;
@@ -23,8 +24,7 @@ type Reference = Pick<
   | "expected_own_points"
   | "moves"
   | "expected_gain_vs_hold"
-> &
-  Omit<DeviceRivalFields, "mode" | "rival_entry_id" | "alternative_plan">;
+>;
 const reference = world.cases.find(
   (c) => c.entry_id === 101 && c.rival_entry_id === 202 && c.strategy === "fark-yarat",
 )!.reference as unknown as Reference;
@@ -46,21 +46,6 @@ const plain: DevicePlanAnswer = {
   expected_gain_vs_hold: reference.expected_gain_vs_hold,
   chip: null,
   seconds: 0.1,
-};
-
-const rival: DeviceRivalFields = {
-  mode: "fark-yarat",
-  rival_entry_id: 35249002,
-  expected_points_cost: reference.expected_points_cost,
-  expected_points_cost_ceiling: reference.expected_points_cost_ceiling,
-  overlap_count: reference.overlap_count,
-  transfer_cap: reference.transfer_cap,
-  overlap_target: reference.overlap_target,
-  overlap_applied: reference.overlap_applied,
-  plan_kind: reference.plan_kind,
-  alternative_plan: null,
-  expected_gap_vs_rival: reference.expected_gap_vs_rival,
-  captain_agreement: reference.captain_agreement,
 };
 
 it("uses the same coefficient precision in both views of a net-points transfer", () => {
@@ -94,13 +79,8 @@ describe("the moves of a plan solved on the device", () => {
     expect(pure.moves.map((move) => move.reason_code)).toEqual(
       plain.moves.map(() => "points_gain"),
     );
-    // A rival strategy's are its trade-off, as build_advice_payload labels a mode's moves.
-    const banded = deviceAdviceEnvelope(document, squad, { ...plain, rival }, at, 352490).payload;
-    expect(banded.mode).toBe("fark-yarat");
+    expect(pure.mode).toBe("saf-puan");
     // The league is the tree's: the capture's table names none.
     expect(pure.league_id).toBe(352490);
-    expect(banded.moves.map((move) => move.reason_code)).toEqual(
-      plain.moves.map(() => "mode_tradeoff"),
-    );
   });
 });

@@ -511,22 +511,22 @@ base(
     await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
     const sidebar = page.locator("#sidebar");
     const navigation = page.getByRole("navigation");
+    // LIVE is listed only while the calendar's live week is played, which the clock decides.
+    const live = navigation.getByRole("link", { name: "LIVE", exact: true });
     const order = [
       sidebar.getByRole("link", { name: "SquadOpt ana sayfa" }),
       sidebar.getByRole("button", { name: "Kenar çubuğunu kapat" }),
       sidebar.getByRole("button", { name: "Değiştir" }),
       sidebar.getByRole("switch", { name: "Hatırlatma" }),
-      navigation.getByRole("link", { name: "LIVE", exact: true }),
+      ...((await live.count()) > 0 ? [live] : []),
       navigation.getByRole("link", { name: "LLMOPT", exact: true }),
       navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
       navigation.getByRole("link", { name: "Lig", exact: true }),
       ...[
-        "Şu anki kadron",
         "Kadroyu kendin dene",
         "Rakiple yan yana",
         "Çipler ve transferler",
-        "Kadro kartı",
         "Haftalık geçmiş",
       ].map((name) => navigation.getByRole("link", { name, exact: true })),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),

@@ -349,37 +349,34 @@ describe("the device solve on the member page", () => {
   });
 
   it("says what a tool needs before the plan is computed, and links the decision", () => {
-    for (const tool of ["what-if", "card"] as const) {
-      render(
-        <LanguageProvider initialLanguage="tr">
-          <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}/${tool}`]}>
-            {withLeague(
-              <LeagueMemberView
-                squad={squadWith(entryBlock)}
-                advice={null}
-                adviceIssue="not-listed"
-                members={MEMBERS}
-                index={DEVICE_INDEX}
-                client={new ServiceClient()}
-                tool={tool}
-                deviceDependencies={{
-                  loadDocument: deviceDocument,
-                  createSolver: () => new CannedSolver(),
-                  now: () => new Date("2026-10-03T01:02:03Z"),
-                }}
-              />,
-            )}
-          </MemoryRouter>
-        </LanguageProvider>,
-      );
-      expect(screen.getByText(copy.toolNeedsPlan)).toBeVisible();
-      expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-      const decision = screen.getByRole("link", { name: copy.decisionTitle });
-      expect(decision).toHaveAttribute("href", `/league/352490/members/${ENTRY}`);
-      // A link on its own line, so it is a whole target.
-      expect(decision).toHaveClass("tap-target");
-      cleanup();
-    }
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}/what-if`]}>
+          {withLeague(
+            <LeagueMemberView
+              squad={squadWith(entryBlock)}
+              advice={null}
+              adviceIssue="not-listed"
+              members={MEMBERS}
+              index={DEVICE_INDEX}
+              client={new ServiceClient()}
+              tool="what-if"
+              deviceDependencies={{
+                loadDocument: deviceDocument,
+                createSolver: () => new CannedSolver(),
+                now: () => new Date("2026-10-03T01:02:03Z"),
+              }}
+            />,
+          )}
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(screen.getByText(copy.toolNeedsPlan)).toBeVisible();
+    expect(screen.queryByText(copy.toolEmpty)).toBeNull();
+    const decision = screen.getByRole("link", { name: copy.decisionTitle });
+    expect(decision).toHaveAttribute("href", `/league/352490/members/${ENTRY}`);
+    // A link on its own line, so it is a whole target.
+    expect(decision).toHaveClass("tap-target");
   });
 
   it("says a device plan that holds the fifteen makes no transfer, without calling it published", async () => {

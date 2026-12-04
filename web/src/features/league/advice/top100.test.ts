@@ -6,12 +6,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
 import { TOP100_WEIGHTS, parseTop100, top100Path } from "./top100";
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;
 
@@ -47,13 +46,7 @@ function index(top100: EntryAdviceIndex["top100"], evidence = true): EntryAdvice
 }
 
 function resolve(query: string, top100: EntryAdviceIndex["top100"], evidence = true) {
-  return resolvePublishedAdvice(
-    new URLSearchParams(query),
-    LEAGUE,
-    ENTRY,
-    MEMBERS,
-    index(top100, evidence),
-  );
+  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, index(top100, evidence));
 }
 
 describe("parseTop100", () => {

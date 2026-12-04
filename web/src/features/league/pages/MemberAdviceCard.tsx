@@ -9,7 +9,6 @@ import { figure, points, signedFigure, signedPoints, utcShort } from "../../../l
 import type { FixturesPayload } from "../../fixtures/types";
 import { CHIP_COPY } from "../advice/chipCopy";
 import { EVIDENCE_COPY, QUOTE_WITHHELD } from "../advice/evidenceCopy";
-import { comparedRivalPlayers } from "../advice/rivalPlayers";
 import { modelChangeOf } from "../advice/modelSwitch";
 import { boardSlot, claimPair, playBoard, releasePair, releaseSlotsFrom } from "./boardMotion";
 import { publishedPrice } from "../advice/publishedPrice";
@@ -120,7 +119,7 @@ function anchorIsUnproven(view: EntryAdvice): boolean {
  * A price tag is a difference between two solved plans: the anchor and the priced one. It
  * is the cost itself only where both proofs finished. Where only the priced plan's proof is
  * missing, the producer publishes `expected_points_cost_ceiling` and this page states that
- * (the most the strategy can cost) instead of a figure it cannot stand behind. Where the
+ * (the most the switch can cost) instead of a figure it cannot stand behind. Where the
  * anchor's proof is missing, the solver's bound is on its objective and bounds no price, so
  * the producer publishes no ceiling and this page prints no price, even for an older
  * document that carries one. A document that is unproven and carries no ceiling has no
@@ -130,7 +129,6 @@ function anchorIsUnproven(view: EntryAdvice): boolean {
 function shownPrice(view: EntryAdvice): number | undefined {
   if (anchorIsUnproven(view)) return undefined;
   return publishedPrice({
-    strategy: view.mode,
     // The pure-points plan has no price of its own; switched on, the manager's word does,
     // and a Top 100 weight is priced the same way.
     word: view.mode === "saf-puan" && view.evidence !== undefined,
@@ -144,8 +142,8 @@ function shownPrice(view: EntryAdvice): number | undefined {
 /**
  * The decision itself, the card that leads the page: the gain strip as its headline with the
  * number of changes, one substitution board per move, the captain line, the chip the member
- * chose, and the sentences that change how the plan may be read (the price, the overlap with
- * the rival). Each transfer and the armband are said here once; the week's story that stood
+ * chose, and the sentence that changes how the plan may be read (the price). Each transfer
+ * and the armband are said here once; the week's story that stood
  * above the decision is folded into it (#1134). The detail sections a switch adds and the
  * lineup follow in `AdviceDetails`.
  */
@@ -167,12 +165,11 @@ export function AdviceDecision({
   // sentence around it.
   const unproven = view.solver_status === "FEASIBLE" || view.control_solver_status === "FEASIBLE";
   // The pure-points plan has no price of its own; switched on, the manager's word does,
-  // and it is priced against the same pure-points control a rival band is.
+  // priced against the pure-points control.
   const wordPriced = view.mode === "saf-puan" && view.evidence !== undefined;
   // A Top 100 weight is priced the same way, in base-model points against the plan at 0;
   // with the word on as well, the one number is the pair's.
   const top100Priced = view.top100 !== undefined;
-  const strategyPriced = top100Priced && view.mode !== "saf-puan";
   const price = shownPrice(view);
   const evidenceCopy = EVIDENCE_COPY[language];
   const top100Copy = TOP100_COPY[language];
@@ -234,33 +231,18 @@ export function AdviceDecision({
         {price != null ? (
           <p className={styles.planCost}>
             <strong className="num">
-              {strategyPriced
-                ? unproven
-                  ? top100Copy.strategyCostAtMost(points(price, 1, locale))
-                  : top100Copy.strategyCost(points(price, 1, locale))
-                : top100Priced
-                  ? wordPriced
-                    ? unproven
-                      ? top100Copy.combinedCostAtMost(points(price, 1, locale))
-                      : top100Copy.combinedCost(points(price, 1, locale))
-                    : unproven
-                      ? top100Copy.costAtMost(points(price, 1, locale))
-                      : top100Copy.cost(points(price, 1, locale))
-                  : wordPriced
-                    ? unproven
-                      ? evidenceCopy.costAtMost(points(price, 1, locale))
-                      : evidenceCopy.cost(points(price, 1, locale))
-                    : unproven
-                      ? copy.planCostAtMost(points(price, 1, locale))
-                      : copy.planCost(points(price, 1, locale))}
+              {top100Priced
+                ? wordPriced
+                  ? unproven
+                    ? top100Copy.combinedCostAtMost(points(price, 1, locale))
+                    : top100Copy.combinedCost(points(price, 1, locale))
+                  : unproven
+                    ? top100Copy.costAtMost(points(price, 1, locale))
+                    : top100Copy.cost(points(price, 1, locale))
+                : unproven
+                  ? evidenceCopy.costAtMost(points(price, 1, locale))
+                  : evidenceCopy.cost(points(price, 1, locale))}
             </strong>
-          </p>
-        ) : null}
-        {finiteNumber(view.overlap_count) && finiteNumber(view.expected_gap_vs_rival) ? (
-          <p className={styles.muted}>
-            {copy.overlapLine(view.overlap_count)} ·{" "}
-            {copy.gapLine(signedPoints(view.expected_gap_vs_rival, 1, locale))}
-            {view.captain_agreement ? ` · ${copy.captainShared}` : ""}
           </p>
         ) : null}
       </div>
@@ -269,25 +251,21 @@ export function AdviceDecision({
 }
 
 /**
- * What a switch adds to the plan (rival players, the club's word, the Top 100 weight, the
- * chip), and the window. Each renders only where the document carries it. The week's lineup is the squad section's list view (`PlanLineup`).
+ * What a switch adds to the plan (the club's word, the Top 100 weight, the chip), and the
+ * window. Each renders only where the document carries it. The week's lineup is the squad
+ * section's list view (`PlanLineup`).
  */
 export function AdviceDetails({
   shown,
-  squad,
-  rivalSquad,
   windowControl = null,
 }: {
   shown: ShownAdvice;
-  squad: LeagueViewEnvelope<EntrySquad>;
-  rivalSquad: LeagueViewEnvelope<EntrySquad> | null;
   windowControl?: LeagueViewEnvelope<EntryAdvice> | null;
 }) {
   const { envelope } = shown;
   const view = envelope.payload;
   return (
     <div className={board.details} data-zone="advice-details">
-      <RivalPlayers advice={envelope} squad={squad} rivalSquad={rivalSquad} />
       <EvidenceSection view={view} />
       <Top100Section view={view} />
       <ExpectedLineup view={view} />
@@ -342,7 +320,8 @@ function PlayerName({ player }: { player: AdvicePlayer | null }) {
 }
 
 /**
- * The club's next three gameweeks as one line, 'BOU E · EVE D · TOT E': every opponent in
+ * The club's next three gameweeks as one line, each opponent's code with the venue's mark
+ * (a house at home, a plane away), a dot between weeks: every opponent in
  * a double week, 'maç yok' in a blank one, and nothing at all when the calendar is absent
  * or does not list the weeks. The stylesheet shows it below 1180 px, where the fixture
  * rail is not beside the board.
@@ -736,36 +715,6 @@ function CaptainLine({ view, codes }: { view: EntryAdvice; codes: ClubCodes }) {
         </span>
       </span>
     </p>
-  );
-}
-
-function RivalPlayers({
-  advice,
-  squad,
-  rivalSquad,
-}: {
-  advice: LeagueViewEnvelope<EntryAdvice>;
-  squad: LeagueViewEnvelope<EntrySquad>;
-  rivalSquad: LeagueViewEnvelope<EntrySquad> | null;
-}) {
-  const copy = useLanguage().messages.leagueMembers;
-  if (advice.payload.rival_entry_id == null) return null;
-  const comparison = comparedRivalPlayers(advice, squad, rivalSquad);
-  if (!comparison) return null;
-  return (
-    <section className={styles.lineup} aria-label={copy.rivalPlayersTitle}>
-      <h3 className={styles.lineupTitle}>{copy.rivalPlayersTitle}</h3>
-      <dl>
-        {(["shared", "recommendedOnly", "rivalOnly"] as const).map((kind) => (
-          <div key={kind}>
-            <dt>{copy.rivalPlayerGroups[kind]}</dt>
-            <dd>
-              {comparison[kind].map((player) => player.name).join(", ") || copy.rivalPlayersNone}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }
 

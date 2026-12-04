@@ -11,7 +11,6 @@ import {
   type AdviceJob,
   type ComputePhase,
 } from "../advice/useAdviceJob";
-import { NO_DEVICE_RIVALS } from "../device/computable";
 import { useDevicePlan, type DevicePlan } from "../device/useDevicePlan";
 import { deviceRequestFor, memberSelection } from "./memberSelection";
 
@@ -20,7 +19,7 @@ function withoutEarlier(state: ComputePhase): ComputePhase {
   if (state.phase === "idle" || state.phase === "done") return state;
   return { ...state, earlier: null };
 }
-import { strategyNeedsRival, type EntryAdvice, type LeagueViewEnvelope } from "../types";
+import type { EntryAdvice, LeagueViewEnvelope } from "../types";
 import type { LeagueMemberViewProps, ShownAdvice } from "./memberPageTypes";
 
 /** Select/reset advice for the current URL while rejecting stale publication context. */
@@ -30,13 +29,11 @@ export function useMemberAdviceView(
     advice,
     adviceIssue,
     adviceLoading = false,
-    members = [],
     index = null,
     client,
     capabilities = null,
     computeService = "static",
     deviceDependencies,
-    deviceRivals = NO_DEVICE_RIVALS,
   }: LeagueMemberViewProps,
   searchParams: URLSearchParams,
 ) {
@@ -52,10 +49,8 @@ export function useMemberAdviceView(
   // resolve through the same function from the same inputs.
   const { onDevice, resolve: resolveSelection } = memberSelection({
     squad: view,
-    members,
     index,
     capabilities,
-    deviceRivals,
   });
   // A forwarded league's member is a public team to the service: the request names it so,
   // and the service fetches and pins that team's inputs only when the member asks.
@@ -67,14 +62,6 @@ export function useMemberAdviceView(
   };
   const selection = resolve(searchParams);
   const { request } = selection;
-  // A rival strategy nobody published, that the service does not answer, waits for the
-  // rivals' documents the device's statement is made from: until they are read the page
-  // cannot say whether the device answers it, so it reads as loading, not as unlisted.
-  const rivalsLoading =
-    onDevice?.loading === true &&
-    strategyNeedsRival(request.strategy) &&
-    selection.status === "not-listed" &&
-    selection.computable?.selection !== true;
   const indexReadable = adviceIssue !== "index-missing" && adviceIssue !== "index-error";
   const selectionAvailable = !adviceLoading && indexReadable && selection.status === "ready";
   // What Hesapla may be asked for. A static build computes the plain plan of a published
@@ -100,14 +87,8 @@ export function useMemberAdviceView(
     resolve(new URLSearchParams("window=1")).status === "ready";
   const job = useAdviceJob(adviceClient, baselineAvailable, view.source_snapshot_id);
   // The chip the page shows is the selection's; without the service's capabilities the
-  // request carries none, so the device is asked for the selection, chip included. A rival
-  // strategy is offered only against a rival the device's statement names.
-  const deviceJob = useDevicePlan(
-    view,
-    deviceRequestFor(selection),
-    deviceDependencies,
-    onDevice?.rivals ?? [],
-  );
+  // request carries none, so the device is asked for the selection, chip included.
+  const deviceJob = useDevicePlan(view, deviceRequestFor(selection), deviceDependencies);
   // What the member asked for, chip and Top 100 weight included.
   const selectionKey = [
     adviceRequestKey(request),
@@ -280,7 +261,6 @@ export function useMemberAdviceView(
     job: jobForPanel,
     device,
     onDevice,
-    rivalsLoading,
     request,
     shown,
     rejectedContext,

@@ -381,10 +381,14 @@ export function MemberBench({
                     size="small"
                   />
                   <span className={code ? styles.benchCode : undefined}>{code ?? player.team}</span>
-                  {Object.hasOwn(messages.positions, player.position) ? (
+                  {Object.hasOwn(messages.positionCodes, player.position) ? (
                     <span>
                       {" · "}
-                      {messages.positions[player.position as keyof typeof messages.positions]}
+                      {
+                        messages.positionCodes[
+                          player.position as keyof typeof messages.positionCodes
+                        ]
+                      }
                     </span>
                   ) : null}
                 </span>

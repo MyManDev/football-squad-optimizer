@@ -182,7 +182,7 @@ for (const width of [375, 1280]) {
     await typeLeague(page, LEAGUE);
     await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
     await sayWhoYouAre(page);
-    await expect(page.getByTestId("deadline-passed")).toBeVisible();
+    await expect(page.locator("[data-closed-week]")).toBeVisible();
     await expect(page.getByRole("heading", { name: copy.leagueMembers.memberSquad })).toBeVisible();
     await expect(page.locator("#kadro [data-player-motion]")).toHaveCount(15);
     // A closed week has no calculation to ask for, as on a published league's page.

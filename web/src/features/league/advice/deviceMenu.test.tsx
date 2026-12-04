@@ -2,13 +2,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  mockEntryAdviceIndex,
-  mockEntrySquadEnvelopes,
-  mockLeagueMembersEnvelope,
-} from "../../../fixtures/league";
+import { mockEntryAdviceIndex, mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
-import { deviceComputable, NO_DEVICE_RIVALS } from "../device/computable";
+import { deviceComputable } from "../device/computable";
 import { deviceSelection } from "../device/selection";
 import { deviceRequestFor, memberSelection } from "../pages/memberSelection";
 import type { EntryAdviceIndex, EntrySquad } from "../types";
@@ -20,7 +16,6 @@ import { TOP100_COPY } from "./top100Copy";
 afterEach(cleanup);
 
 const ENTRY = 35249001;
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const AVAILABLE = { state: "available", start_event: 1, stop_event: 19, gameweek: null } as const;
 const SQUAD: EntrySquad = {
   ...mockEntrySquadEnvelopes[ENTRY]!.payload,
@@ -44,7 +39,7 @@ const SQUAD: EntrySquad = {
     },
   },
 };
-const DEVICE = deviceComputable(SQUAD, MEMBERS, NO_DEVICE_RIVALS)!;
+const DEVICE = deviceComputable(SQUAD)!;
 const DEVICE_INDEX: EntryAdviceIndex = {
   ...mockEntryAdviceIndex(ENTRY).payload,
   gameweek: 7,
@@ -59,36 +54,22 @@ const DEVICE_INDEX: EntryAdviceIndex = {
   evidence: { available: false, reason: "on_device" },
 };
 const RIVAL = 35249002;
-const READS = {
-  ...NO_DEVICE_RIVALS,
-  squads: [
-    { ...mockEntrySquadEnvelopes[RIVAL]!.payload, source_snapshot_id: SQUAD.source_snapshot_id },
-  ],
-};
 
 function resolve(query: string, index: EntryAdviceIndex | null = null) {
   return memberSelection({
     squad: SQUAD,
-    members: MEMBERS,
     index,
     capabilities: null,
-    deviceRivals: NO_DEVICE_RIVALS,
   }).resolve(new URLSearchParams(`mode=saf-puan&${query}`));
 }
 
 describe("the device menu without published chip answers", () => {
   it("offers only a held chip whose window includes this week", () => {
     expect(DEVICE.chips).toEqual(["3xc"]);
-    expect(
-      deviceComputable({ ...SQUAD, chips: undefined }, MEMBERS, NO_DEVICE_RIVALS)?.chips,
-    ).toEqual([]);
-    expect(
-      deviceComputable(
-        { ...SQUAD, chips: { ...SQUAD.chips!, known: false } },
-        MEMBERS,
-        NO_DEVICE_RIVALS,
-      )?.chips,
-    ).toEqual([]);
+    expect(deviceComputable({ ...SQUAD, chips: undefined })?.chips).toEqual([]);
+    expect(deviceComputable({ ...SQUAD, chips: { ...SQUAD.chips!, known: false } })?.chips).toEqual(
+      [],
+    );
   });
 
   it.each([
@@ -115,10 +96,8 @@ describe("the device menu without published chip answers", () => {
     (query) => {
       const selected = memberSelection({
         squad: SQUAD,
-        members: MEMBERS,
         index: null,
         capabilities: null,
-        deviceRivals: NO_DEVICE_RIVALS,
       }).resolve(new URLSearchParams(`${query}&chip=3xc`));
       expect(selected.chip.chip).toBeNull();
     },
@@ -150,14 +129,11 @@ describe("the device menu without published chip answers", () => {
   ] as const)(
     "asks the device for the most-points plan when an old link names a rival: %s",
     (query, device) => {
-      // The rival's squad is read, so the device could play against them; the page plans
-      // for the most points only.
+      // The page plans for the most points only.
       const selected = memberSelection({
         squad: SQUAD,
-        members: MEMBERS,
         index: null,
         capabilities: null,
-        deviceRivals: READS,
       }).resolve(new URLSearchParams(query));
       expect(selected.request.strategy).toBe("saf-puan");
       expect(selected.request.rivalEntryId).toBeNull();
@@ -177,12 +153,7 @@ describe("the device menu without published chip answers", () => {
           <MemoryRouter
             initialEntries={[`/league/352490/members/${ENTRY}?mode=ortak-koru&rival=${RIVAL}`]}
           >
-            <MemberDecisionControls
-              entryId={ENTRY}
-              members={MEMBERS}
-              index={null}
-              onDevice={deviceComputable(SQUAD, MEMBERS, READS)}
-            />
+            <MemberDecisionControls entryId={ENTRY} index={null} onDevice={DEVICE} />
           </MemoryRouter>
         </LanguageProvider>,
       );
@@ -207,12 +178,7 @@ describe("the device menu without published chip answers", () => {
     render(
       <LanguageProvider initialLanguage={language}>
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?mode=saf-puan`]}>
-          <MemberDecisionControls
-            entryId={ENTRY}
-            members={MEMBERS}
-            index={null}
-            onDevice={DEVICE}
-          />
+          <MemberDecisionControls entryId={ENTRY} index={null} onDevice={DEVICE} />
           <Location />
         </MemoryRouter>
       </LanguageProvider>,
@@ -254,10 +220,8 @@ describe("a rejected advice index beside the device's choices", () => {
         const params = new URLSearchParams(`mode=saf-puan&${query}`);
         const selected = memberSelection({
           squad: SQUAD,
-          members: MEMBERS,
           index,
           capabilities,
-          deviceRivals: NO_DEVICE_RIVALS,
         }).resolve(params);
         expect(selected.status).toBe("index-error");
         expect(selected.path).toBeNull();
@@ -267,7 +231,6 @@ describe("a rejected advice index beside the device's choices", () => {
           params,
           0,
           ENTRY,
-          MEMBERS,
           null,
           undefined,
           capabilities,
@@ -290,13 +253,7 @@ describe("a device weight in the Top 100 row", () => {
     render(
       <LanguageProvider initialLanguage={language}>
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?mode=saf-puan&top100=20`]}>
-          <MemberDecisionControls
-            entryId={ENTRY}
-            members={MEMBERS}
-            index={index}
-            onDevice={DEVICE}
-            part="top100"
-          />
+          <MemberDecisionControls entryId={ENTRY} index={index} onDevice={DEVICE} part="top100" />
         </MemoryRouter>
       </LanguageProvider>,
     );
@@ -335,7 +292,6 @@ describe("a link that leaves the device's weight out", () => {
       params,
       index?.league_id ?? 0,
       ENTRY,
-      MEMBERS,
       index,
       undefined,
       service,

@@ -6,7 +6,6 @@ import {
   mockEntryAdviceEnvelope,
   mockEntryAdviceIndex,
   mockEntrySquadEnvelopes,
-  mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
 import { DecisionPreferencesPanel } from "./DecisionPreferencesPanel";
 import {
@@ -147,13 +146,7 @@ it("refuses conflicting or malformed URL constraints without displaying the ordi
     JSON.stringify(p),
   ]) {
     const params = new URLSearchParams({ preferences: raw, mode: "saf-puan", window: "3" });
-    const result = resolvePublishedAdvice(
-      params,
-      base.leagueId,
-      entry,
-      mockLeagueMembersEnvelope.payload.members,
-      index,
-    );
+    const result = resolvePublishedAdvice(params, base.leagueId, entry, index);
     expect(result.status).toBe("not-listed");
     expect(result.path).toBeNull();
     expect(result.computable?.selection).not.toBe(true);

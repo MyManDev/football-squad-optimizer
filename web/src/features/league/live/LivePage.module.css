@@ -409,7 +409,6 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.bonus,
 .updated {
   margin: 0;
   color: var(--color-text-muted);
@@ -789,11 +788,7 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--color-text);
-  border-radius: 3px;
-  font-family: var(--font-display);
-  font-size: var(--step--2);
-  font-weight: 800;
+  font-size: 14px;
   line-height: 1;
 }
 

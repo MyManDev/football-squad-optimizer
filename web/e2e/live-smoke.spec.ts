@@ -519,7 +519,7 @@ test("published league and member journey works without submitting a solve", asy
             ?.deadline_utc
         : undefined;
     const closed = deadline !== undefined && Date.now() >= Date.parse(deadline);
-    if (closed) await expect(page.getByTestId("deadline-passed")).toBeVisible();
+    if (closed) await expect(page.locator("[data-closed-week]")).toBeVisible();
     if (deviceMenu && !closed) await expect(page.locator("[data-device-compute]")).toBeEnabled();
     for (const selector of ['input[name="window"][value="1"]', 'input[name="chip"][value=""]'])
       if (closed) await expect(page.locator(selector)).toHaveCount(0);

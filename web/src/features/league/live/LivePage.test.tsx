@@ -571,8 +571,7 @@ describe("the LIVE page's reads", () => {
       const head = document.querySelector<HTMLElement>("[data-live-head]")!;
       expect(within(head).getByText(words.weekPoints, { exact: true })).toBeInTheDocument();
       const fresh = document.querySelector<HTMLElement>('[data-zone="live-refresh"]')!;
-      expect(within(fresh).getByText(words.bonusAdded, { exact: true })).toBeInTheDocument();
-      expect(screen.queryByText(words.bonusPending)).toBeNull();
+      expect(fresh.textContent).not.toMatch(/Bonus/);
       // The week itself is not over, so it can still be read again.
       expect(within(fresh).getByRole("button", { name: words.refresh })).toBeInTheDocument();
     },

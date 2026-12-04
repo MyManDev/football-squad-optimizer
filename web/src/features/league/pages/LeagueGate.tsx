@@ -83,15 +83,14 @@ export function LeagueGate({
     : isLLMOptAddress(location.pathname)
       ? "llmopt"
       : "member";
-  // The member page alone reads rivals' published squads.
+  // The member page alone reads another member's published squad: the duel's.
   const address = new URLSearchParams(location.search);
-  const rival = page === "member" ? address.get("rival") : null;
   const duel = page === "member" ? address.get("duel") : null;
   useEffect(() => {
     if (league === null) return;
-    const rivals = [entryIdInAddress(rival), entryIdInAddress(duel)];
+    const rivals = [entryIdInAddress(duel)];
     prefetchMemberReads(queryClient, createLeagueTree(league), entryId, rivals, page);
-  }, [league, entryId, rival, duel, page, queryClient]);
+  }, [league, entryId, duel, page, queryClient]);
   if (parameter === undefined) {
     // The old shape of the address: the current league's version of it, or the form.
     const legacy = current === null ? null : legacyLeagueAddress(location.pathname, current);

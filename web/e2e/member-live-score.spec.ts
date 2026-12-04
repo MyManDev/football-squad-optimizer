@@ -1,7 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { ASSIST_SHOUT, GOAL_SHOUT } from "../src/features/liveScore/goalMomentTiming";
 import { REPLAY_START_MS, REPLAY_STEP_MS } from "../src/features/liveScore/liveReplay";
 import {
@@ -14,7 +12,7 @@ import {
 } from "../src/fixtures/forwarder";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { closedWeek, MARKED } from "./liveWeek";
-import { expectNoSidewaysOverflow, sidewaysOverflow } from "./sidewaysOverflow";
+import { sidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * The member's live week (#1008, source A) with a mocked FPL forwarder: once the page's
@@ -89,7 +87,7 @@ const answersBundle = (route: Route) =>
   });
 
 for (const language of ["tr", "en"] as const) {
-  test(`the week being played is scored beside the closed week's notice in ${language}`, async ({
+  test(`the week being played is scored at the top of the closed week's page in ${language}`, async ({
     page,
   }) => {
     await closedWeek(page);
@@ -97,15 +95,26 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     await page.goto(`/league/352490/members/${ENTRY}`);
 
-    const notice = page.getByTestId("deadline-passed");
-    await expect(notice).toContainText(COMPUTE_COPY[language].deadlinePassedTitle(gameweek));
+    await expect(page.locator("[data-closed-week]")).toHaveAttribute(
+      "data-closed-week",
+      String(gameweek),
+    );
     const card = page.locator("[data-member-live-score]");
-    await expect(card).toContainText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending");
+    const liveWord = card.getByText(language === "tr" ? "Canlı puan" : "Live Points", {
+      exact: true,
+    });
+    await expect(liveWord).toBeVisible();
     await expect(card.getByRole("heading", { level: 2 })).toContainText(String(gameweek));
-    // The card is the notice's next sibling: it stands beside it, before the decision.
+    // The card is the figures alone, with when they were read beside the title.
+    await expect(card.locator("header [data-live-updated] time")).toBeVisible();
+    await expect(card).not.toContainText("Bonus");
+    // It stands before the decision.
     expect(
-      await notice.evaluate((element) =>
-        element.nextElementSibling?.hasAttribute("data-member-live-score"),
+      await card.evaluate(
+        (element) =>
+          (element.compareDocumentPosition(document.querySelector('[data-zone="decision"]')!) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
       ),
     ).toBe(true);
     expect(asked.bundle).toEqual([`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${gameweek}`]);
@@ -129,80 +138,12 @@ for (const language of ["tr", "en"] as const) {
     // new one once both have gone.
     await card.getByRole("button", { name: language === "tr" ? "Yenile" : "Refresh" }).click();
     await expect(page.locator("[data-goal-board='substitution']")).toBeVisible();
-    await expect(card).toContainText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending");
-    await expect(card).toContainText(language === "tr" ? "Bonus eklendi" : "Bonus Added", {
-      timeout: 15_000,
-    });
+    await expect(liveWord).toBeVisible();
+    await expect(liveWord).toHaveCount(0, { timeout: 15_000 });
     await assertPlayerPoints("finished");
     expect(asked.live).toHaveLength(2);
     expect(asked.bundle).toHaveLength(1);
   });
-}
-
-for (const width of [375, 1280]) {
-  for (const reduce of [false, true]) {
-    test(`realized events at ${width}px with reduced motion ${reduce}`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
-      await closedWeek(page);
-      await forwarder(
-        page,
-        answersBundle,
-        ["in_progress"],
-        [
-          { goals: 0, assists: 0 },
-          { goals: 1, assists: 0 },
-          { goals: 1, assists: 0 },
-          { goals: 1, assists: 1 },
-        ],
-      );
-      await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
-      await page.goto(`/league/352490/members/${ENTRY}`);
-      await expect(page.locator("[data-opening-mark]")).toHaveCount(0, { timeout: 10_000 });
-      const card = page.locator("[data-member-live-score]");
-      // The light needs the first read: a loaded machine (Firefox, one worker) gets its time.
-      await expect(card.getByRole("img", { name: "Maç sürüyor" }).first()).toBeVisible({
-        timeout: 15_000,
-      });
-      await card.evaluate((node) => {
-        node.setAttribute("data-test-animations", "0");
-        node.addEventListener("animationstart", (event) => {
-          if ((event as AnimationEvent).animationName.includes("live-event")) {
-            node.setAttribute(
-              "data-test-animations",
-              String(Number(node.getAttribute("data-test-animations")) + 1),
-            );
-          }
-        });
-      });
-      const refresh = card.getByRole("button", { name: "Yenile" });
-      await refresh.click();
-      await expect(card.getByLabel("Gol: 1", { exact: true })).toBeVisible();
-      await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "1");
-      await refresh.click();
-      await expect(refresh).not.toHaveAttribute("aria-disabled", "true");
-      await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "1");
-      await refresh.click();
-      await expect(card.getByLabel("Asist: 1", { exact: true })).toBeVisible();
-      await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "2");
-      await expectNoSidewaysOverflow(page);
-      await card.evaluate((node) =>
-        Promise.all(
-          node
-            .getAnimations({ subtree: true })
-            .map((animation) => animation.finished.catch(() => undefined)),
-        ),
-      );
-      expect(
-        (await new AxeBuilder({ page }).include("[data-member-live-score]").analyze()).violations,
-      ).toEqual([]);
-      await card.screenshot({
-        path: testInfo.outputPath(`live-activity-${width}-${reduce ? "reduced" : "motion"}.png`),
-      });
-    });
-  }
 }
 
 for (const [name, answer] of [
@@ -228,7 +169,7 @@ for (const [name, answer] of [
     const answered = page.waitForResponse((response) => response.url().includes("/bundle?gw="));
     await page.goto(`/league/352490/members/${ENTRY}`);
     await answered;
-    await expect(page.getByTestId("deadline-passed")).toBeVisible();
+    await expect(page.locator("[data-closed-week]")).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
     expect(asked.live).toEqual([]);
@@ -367,7 +308,7 @@ test("a moment already played does not play again after a tool and back", async 
   await expect(board).toBeVisible();
   await board.click();
   await expect(board).toHaveCount(0);
-  for (const tool of ["current-squad", "what-if"]) {
+  for (const tool of ["chips", "what-if"]) {
     await moveTo(page, `/league/352490/members/${ENTRY}/${tool}`);
     await expect(page.locator("#member-tool-title")).toBeVisible();
     await moveTo(page, `/league/352490/members/${ENTRY}`);
@@ -490,7 +431,7 @@ test("a goal of the week being played plays on the next week's open page", async
   await page.goto(`/league/352490/members/${ENTRY}`);
   // The page shows its own open week: no deadline notice and no live card.
   await expect(page.locator("#entry-advice-title")).toBeVisible();
-  await expect(page.getByTestId("deadline-passed")).toHaveCount(0);
+  await expect(page.locator("[data-closed-week]")).toHaveCount(0);
   await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
   await expect.poll(() => reads).toBe(1);
   await page.clock.fastForward(60_000);

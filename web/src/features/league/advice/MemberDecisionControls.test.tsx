@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter, useSearchParams } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import type { EntryAdviceIndex } from "../types";
@@ -18,7 +18,6 @@ import { MemberDecisionControls } from "./MemberDecisionControls";
 
 afterEach(cleanup);
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 
 function Selection() {
@@ -38,7 +37,7 @@ function renderControls(
   return render(
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter initialEntries={[initial]}>
-        <MemberDecisionControls entryId={ENTRY} members={MEMBERS} index={index} />
+        <MemberDecisionControls entryId={ENTRY} index={index} />
         <Selection />
       </MemoryRouter>
     </LanguageProvider>,
@@ -78,8 +77,7 @@ describe("member decision controls", () => {
     "offers no strategy, rival, rule's label or template in %s, even where a link names a rival strategy",
     (language) => {
       const base = mockEntryAdviceIndex(ENTRY).payload;
-      // The producer still pairs rivals and names a rule's pick, and the device still states
-      // the rivals it could play against; the page offers none of them.
+      // The producer still pairs rivals and names a rule's pick; the page offers none of them.
       const index: EntryAdviceIndex = {
         ...base,
         suggested_strategy: {
@@ -97,12 +95,10 @@ describe("member decision controls", () => {
           >
             <MemberDecisionControls
               entryId={ENTRY}
-              members={MEMBERS}
               index={index}
               onDevice={{
-                strategies: ["saf-puan", "ortak-koru", "fark-yarat"],
+                strategies: ["saf-puan"],
                 windows: [1],
-                rivals: [rival],
                 top100Weights: [0],
               }}
             />
@@ -285,7 +281,6 @@ describe("member decision controls", () => {
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?window=3`]}>
           <MemberDecisionControls
             entryId={ENTRY}
-            members={MEMBERS}
             index={mockEntryAdviceIndex(ENTRY).payload}
             part="plan"
           />
@@ -305,7 +300,6 @@ describe("member decision controls", () => {
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?window=3`]}>
           <MemberDecisionControls
             entryId={ENTRY}
-            members={MEMBERS}
             index={mockEntryAdviceIndex(ENTRY).payload}
             part="advanced"
           />
@@ -343,12 +337,10 @@ describe("the device's statement beside the publish", () => {
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}`]}>
           <MemberDecisionControls
             entryId={ENTRY}
-            members={MEMBERS}
             index={deviceIndex}
             onDevice={{
               strategies: ["saf-puan"],
               windows: [1],
-              rivals: [],
               top100Weights: [0],
             }}
             part="plan"
@@ -368,12 +360,10 @@ describe("the device's statement beside the publish", () => {
         <MemoryRouter initialEntries={[`/league/members/${ENTRY}`]}>
           <MemberDecisionControls
             entryId={ENTRY}
-            members={MEMBERS}
             index={plainIndex}
             onDevice={{
               strategies: ["saf-puan"],
               windows: [1],
-              rivals: [],
               top100Weights: [0, 20],
             }}
             part="top100"
@@ -389,12 +379,7 @@ describe("the device's statement beside the publish", () => {
     render(
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}`]}>
-          <MemberDecisionControls
-            entryId={ENTRY}
-            members={MEMBERS}
-            index={deviceIndex}
-            part="plan"
-          />
+          <MemberDecisionControls entryId={ENTRY} index={deviceIndex} part="plan" />
         </MemoryRouter>
       </LanguageProvider>,
     );

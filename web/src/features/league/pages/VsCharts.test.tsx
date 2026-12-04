@@ -21,7 +21,7 @@ afterEach(() => {
 
 const PARTS = { captain: -4, transfers: 7, hits: 4, lineup: -2 };
 
-function charts(language: "tr" | "en" = "tr") {
+function charts(language: "tr" | "en" = "tr", parts = PARTS) {
   const copy = MESSAGES[language].vsSquadopt;
   const format = (value: number) => `${value > 0 ? "+" : ""}${value}`;
   return render(
@@ -33,7 +33,7 @@ function charts(language: "tr" | "en" = "tr") {
         format={format}
       />
       <DifferenceBars
-        parts={PARTS}
+        parts={parts}
         labels={{
           captain: copy.captain,
           transfers: copy.transfers,
@@ -73,6 +73,14 @@ describe("the bars", () => {
       expect(width).toBe(328);
       expect(viewBox[2]).toBe(width);
     }
+  });
+
+  it("leave the penalty bar out of a week nobody paid one in", () => {
+    const copy = MESSAGES.tr.vsSquadopt;
+    charts("tr", { ...PARTS, hits: 0 });
+    const label = screen.getByTestId("vs-difference-bars").getAttribute("aria-label")!;
+    expect(label).not.toContain(copy.hits);
+    expect(label).toContain(copy.captain);
   });
 
   it("are drawn at a width of their own before the page is laid out", () => {

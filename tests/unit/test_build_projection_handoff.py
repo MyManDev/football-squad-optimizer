@@ -150,7 +150,7 @@ def _live(elements: list[dict[str, Any]] | None = None, *, unlisted: tuple[int, 
     ).encode("utf-8")
 
 
-def _fixtures() -> bytes:
+def _fixtures(*, finished: bool = True) -> bytes:
     return json.dumps(
         [
             {
@@ -161,7 +161,7 @@ def _fixtures() -> bytes:
                 "team_h_difficulty": 3,
                 "team_a_difficulty": 2,
                 "kickoff_time": FIRST_KICKOFF,
-                "finished": True,
+                "finished": finished,
                 "provisional_start_time": False,
             }
         ]
@@ -979,12 +979,15 @@ def _capture_with(
     world: dict[str, Any],
     events: list[dict[str, Any]],
     captured_at: str = "2026-08-28T15:31:00Z",
+    *,
+    matches_finished: bool = True,
 ) -> Any:
     """One capture whose bootstrap carries exactly the settlement flags given.
 
     ``captured_at`` chooses the target, because the target is the first deadline the capture
     instant has not reached. A test that needs more than one gameweek before the target has
-    to move the instant rather than the calendar.
+    to move the instant rather than the calendar. ``matches_finished`` is the fixture list's
+    word on gameweek 1's one match, the only match the capture holds.
     """
 
     document = {"events": events, "teams": TEAMS, "elements": _elements()}
@@ -994,7 +997,7 @@ def _capture_with(
         captured_at_utc=captured_at,
         payloads={
             BOOTSTRAP_PAYLOAD: json.dumps(document).encode("utf-8"),
-            FIXTURES_PAYLOAD: _fixtures(),
+            FIXTURES_PAYLOAD: _fixtures(finished=matches_finished),
         },
     )
 
@@ -1003,35 +1006,61 @@ def test_a_settled_predecessor_is_accepted(world: dict[str, Any]) -> None:
     """The ordinary case, and the one the refusal must stay silent on.
 
     Gameweek 2 is the open target and gameweek 1 is finished and checked, so the calendar's
-    count and the payload's own answer agree and nothing is raised.
+    count and the payload's own answer agree and nothing is raised. The fixture list is not
+    asked, so a checked capture's handoff says nothing new.
     """
 
     settled = [dict(EVENTS[0], finished=True, data_checked=True), *EVENTS[1:]]
-    snapshot = _capture_with(world, settled)
+    snapshot = _capture_with(world, settled, matches_finished=False)
 
-    projection, _, _ = _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
+    projection, _, report = _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
 
     assert projection.gameweek == 2
+    assert "gameweeks_played_before_the_check" not in report
 
 
-@pytest.mark.parametrize(
-    ("flags", "why"),
-    [
-        ({"finished": False, "data_checked": False}, "still being played"),
-        # Finished is the last kick-off; checked is bonus landing, and bonus is short by
-        # different amounts for different players, so the gap between them is not noise.
-        ({"finished": True, "data_checked": False}, "finished but bonus not yet added"),
-    ],
-)
-def test_an_unsettled_predecessor_is_refused(
+UNCHECKED = [
+    ({"finished": False, "data_checked": False}, "the event list has not caught up at all"),
+    ({"finished": True, "data_checked": False}, "finished and not yet checked"),
+]
+
+
+@pytest.mark.parametrize(("flags", "why"), UNCHECKED)
+def test_a_predecessor_still_being_played_is_refused(
     world: dict[str, Any], flags: dict[str, bool], why: str
 ) -> None:
     """A mid-gameweek capture looks complete to the calendar and is not (#224)."""
 
+    events = [dict(EVENTS[0], **flags), *EVENTS[1:]]
+    snapshot = _capture_with(world, events, matches_finished=False)
+
+    with pytest.raises(SystemExit, match=r"\[1\] are not over in this capture"):
+        _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
+
+
+@pytest.mark.parametrize(("flags", "why"), UNCHECKED)
+def test_a_predecessor_whose_matches_are_all_finished_is_played_before_its_check(
+    world: dict[str, Any], flags: dict[str, bool], why: str
+) -> None:
+    """The check follows the last match by many hours, and the projection needs the matches.
+
+    Gameweek 13 of 2026-27 had every fixture finished thirteen hours after its last
+    kick-off while its event said finished false and checked false, and the capture for
+    gameweek 14 was refused as mid-gameweek. The handoff names the week it counted before
+    its check, so a projection built in between can be told from one built after.
+    """
+
     snapshot = _capture_with(world, [dict(EVENTS[0], **flags), *EVENTS[1:]])
 
-    with pytest.raises(SystemExit, match=r"\[1\] are not finished and checked"):
-        _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
+    projection, written, report = _build(world, snapshot_id=snapshot.snapshot_id)
+
+    assert projection.gameweek == 2
+    assert report["gameweeks_played"] == 1
+    assert report["gameweeks_played_before_the_check"] == [1]
+    assert written is not None
+    reread = read_projection_handoff(written)
+    assert reread.fingerprint == projection.fingerprint
+    assert reread.diagnostics["gameweeks_played_before_the_check"] == [1]
 
 
 def test_the_refusal_reads_the_set_and_not_the_count(world: dict[str, Any]) -> None:
@@ -1040,7 +1069,8 @@ def test_the_refusal_reads_the_set_and_not_the_count(world: dict[str, Any]) -> N
     The target is gameweek 3, so two weeks precede it. Gameweek 1 is settled, gameweek 2 is
     not, and gameweek 3 itself is marked settled. So the count a naive rule would compare,
     `target - 1 = 2` against two settled weeks, **agrees**, while the set does not: the
-    settled weeks are {1, 3} and the ones that had to be are {1, 2}.
+    settled weeks are {1, 3} and the ones that had to be are {1, 2}. The fixture list holds
+    no match of gameweek 2, so it does not call that week over either.
     """
 
     events = [
@@ -1051,7 +1081,7 @@ def test_the_refusal_reads_the_set_and_not_the_count(world: dict[str, Any]) -> N
     # After gameweek 2's deadline, so the target is 3 and two weeks precede it.
     snapshot = _capture_with(world, events, captured_at="2026-09-01T09:00:00Z")
 
-    with pytest.raises(SystemExit, match=r"\[2\] are not finished and checked"):
+    with pytest.raises(SystemExit, match=r"\[2\] are not over in this capture"):
         _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
 
 

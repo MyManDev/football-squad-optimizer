@@ -6,13 +6,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-  mockEntryAdviceIndex,
-  mockEntrySquadEnvelopes,
-  mockLeagueMembersEnvelope,
-} from "../../../fixtures/league";
+import { mockEntryAdviceIndex, mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
-import { NO_DEVICE_RIVALS } from "../device/computable";
 import { deviceSelection } from "../device/selection";
 import type { EntryAdviceIndex } from "../types";
 import { deviceRequestFor, memberSelection } from "./memberSelection";
@@ -46,13 +41,7 @@ function selectionFor(
   index: EntryAdviceIndex = INDEX,
   capabilities: AdviceCapabilities | null = null,
 ) {
-  const { resolve } = memberSelection({
-    squad,
-    members: mockLeagueMembersEnvelope.payload.members,
-    index,
-    capabilities,
-    deviceRivals: NO_DEVICE_RIVALS,
-  });
+  const { resolve } = memberSelection({ squad, index, capabilities });
   return resolve(new URLSearchParams(link));
 }
 

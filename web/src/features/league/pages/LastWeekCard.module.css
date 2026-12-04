@@ -98,6 +98,23 @@
   line-height: 24px;
 }
 
+/* The rank's movement: the arrow and the places take the direction's colour; a level line
+   stays in the muted ink. */
+.move {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.move[data-movement="up"] {
+  color: var(--color-good);
+}
+
+.move[data-movement="down"] {
+  color: var(--color-bad);
+}
+
 /* The link's text is small and its target is not: 44 px for a thumb, with the negative
    margin keeping the card the height its text needs. */
 .more {

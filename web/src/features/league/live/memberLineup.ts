@@ -4,7 +4,7 @@ import type { EntrySquad, EntrySquadPlayer } from "../types";
 
 export type PlayedLineup = Pick<EntrySquad, "starting_xi" | "bench" | "gameweek" | "active_chip">;
 
-/** Actual picks and unmultiplied FPL points; absent scores stay absent. */
+/** Actual picks, each with the points handed in for it; absent scores stay absent. */
 export function memberLineup(
   member: MemberWeek,
   table: DevicePlanDocument,
