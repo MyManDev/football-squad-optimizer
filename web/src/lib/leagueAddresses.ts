@@ -75,10 +75,9 @@ export function liveAddress(leagueId: number, entryId: number | string): string 
 
 /**
  * The member's tools, each a page of its own under the member's page that the sidebar
- * links once the visitor has said who they are: the what-if squad, the duel, and the chips
- * and free transfers.
+ * links once the visitor has said who they are: the duel, and the chips and free transfers.
  */
-export const MEMBER_TOOLS = ["what-if", "duel", "chips"] as const;
+export const MEMBER_TOOLS = ["duel", "chips"] as const;
 
 export type MemberTool = (typeof MEMBER_TOOLS)[number];
 
@@ -87,13 +86,29 @@ export function isMemberTool(value: string | undefined): value is MemberTool {
 }
 
 /**
- * Tool pages the member's page no longer has. An address that still names one opens the
- * member's own page.
+ * Tool pages the member's page no longer has. An address that still names one opens another
+ * page of the same member (`retiredMemberToolAddress`).
  */
-export const RETIRED_MEMBER_TOOLS: readonly string[] = ["current-squad", "card"];
+export const RETIRED_MEMBER_TOOLS: readonly string[] = ["current-squad", "card", "what-if"];
 
 export function isRetiredMemberTool(value: string | undefined): boolean {
   return value !== undefined && RETIRED_MEMBER_TOOLS.includes(value);
+}
+
+/**
+ * Where an address of a retired tool page leads: the what-if squad's to the member's rules
+ * page, which carries no plan in its address; the others to the member's own page, with the
+ * plan the address carried. Null for a word that names no retired page.
+ */
+export function retiredMemberToolAddress(
+  leagueId: number,
+  entryId: number | string,
+  tool: string | undefined,
+  search = "",
+): string | null {
+  if (!isRetiredMemberTool(tool)) return null;
+  if (tool === "what-if") return llmoptAddress(leagueId, entryId);
+  return leagueId > 0 ? memberAddress(leagueId, entryId, search) : entryAddress(entryId);
 }
 
 /** A member's tool page; `search` carries the plan, as on the decision page. */

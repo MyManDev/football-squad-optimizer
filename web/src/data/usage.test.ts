@@ -30,7 +30,7 @@ const ORIGIN = window.location.origin;
 const LEAGUE = 352490;
 const ENTRY = 35249001;
 const SESSION_KEY = "squadopt.usage.session";
-const ADDRESS = `/league/${LEAGUE}/members/${ENTRY}/what-if`;
+const ADDRESS = `/league/${LEAGUE}/members/${ENTRY}/chips`;
 
 const beacon = vi.fn<(url: string, body: string) => boolean>();
 
@@ -89,7 +89,7 @@ describe("what is sent", () => {
     expect(typeof beacon.mock.calls[0]![1]).toBe("string");
     expect(sent()).toEqual({
       page: "member",
-      tool: "what-if",
+      tool: "chips",
       step: "tool",
       lang: "tr",
       device: "desktop",
@@ -245,7 +245,7 @@ const PLACES: [string, UsagePlace][] = [
   [`/league/members/${ENTRY}/llmopt`, { page: "llmopt", tool: "llmopt" }],
   [`${member}/reminder`, { page: "reminder", tool: "" }],
   [`${member}/nothing`, { page: "other", tool: "" }],
-  // A retired tool's address is no tool page: it opens the member's own page.
+  // A retired tool's address is no tool page: it opens another page of the member's.
   ...RETIRED_MEMBER_TOOLS.map((tool): [string, UsagePlace] => [
     `${member}/${tool}`,
     { page: "other", tool: "" },
