@@ -116,6 +116,13 @@ function withSchemaInText(call: ProviderCall) {
   return `${call.system}\n\nReply with one JSON object that matches this JSON schema:\n${JSON.stringify(call.schema)}`;
 }
 
+/** The system text for Anthropic: the answer is asked for as one call of the tool. */
+function withToolAsked(call: ProviderCall) {
+  return `${call.system}
+
+Answer only by calling the ${call.schema_name} tool, exactly once.`;
+}
+
 function endpointFor(credential: ProviderCredential): string {
   const spec = PROVIDERS[credential.provider];
   if (spec.endpoint) return spec.endpoint;
@@ -141,11 +148,20 @@ export function providerRequest(
       },
       body: {
         model: credential.model,
-        max_tokens: call.max_output_tokens,
-        system: call.system,
+        // A current model thinks before it answers, and its thinking counts against the limit.
+        max_tokens: Math.max(call.max_output_tokens, CHAT_REPLY_TOKENS),
+        system: withToolAsked(call),
         messages: [{ role: "user", content: call.user }],
-        tools: [{ name: call.schema_name, input_schema: call.schema }],
-        tool_choice: { type: "tool", name: call.schema_name },
+        tools: [
+          {
+            name: call.schema_name,
+            description: "Records the answer.",
+            input_schema: call.schema,
+          },
+        ],
+        // The current models refuse a request that forces a tool, so the system text asks for
+        // the call and the choice is left to the model, one call at most.
+        tool_choice: { type: "auto", disable_parallel_tool_use: true },
       },
     };
   const jsonObject = spec.output === "json_object";
@@ -177,7 +193,7 @@ export function providerRequest(
 
 /**
  * The model's answer in a provider's reply: the JSON text of a chat completion, or the input
- * of Anthropic's forced tool. A reply without one rejects as an invalid reply.
+ * of the tool Anthropic was asked to call. A reply without one rejects as an invalid reply.
  */
 export function providerReply(provider: OwnKeyProvider, call: ProviderCall, value: unknown) {
   if (!record(value)) throw refusal("PROVIDER_REPLY_INVALID");

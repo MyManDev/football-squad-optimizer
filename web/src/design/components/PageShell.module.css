@@ -320,6 +320,8 @@
 .who {
   flex: none;
   display: flex;
+  /* A control handed in after Değiştir may take a row of its own under the name. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -328,6 +330,8 @@
 }
 
 .whoText {
+  /* From nothing, so a long name shortens beside Değiştir and never pushes it to a new row. */
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   min-width: 0;

@@ -286,8 +286,8 @@ describe("the squad after the transfers, on the pitch", () => {
     const items = within(bench).getAllByRole("listitem");
     expect(items.map((item) => item.firstElementChild!.textContent)).toEqual(["1", "2", "3", "4"]);
     items.forEach((item, index) => expect(item).toHaveTextContent(BENCH[index]!.name));
-    // Club code and position word, never a first name alone.
-    expect(items[0]).toHaveTextContent("IPS · goalkeeper");
+    // Club code and position code, never a first name alone.
+    expect(items[0]).toHaveTextContent("IPS · GK");
   });
 
   it("switches between the pitch and the week's list", () => {

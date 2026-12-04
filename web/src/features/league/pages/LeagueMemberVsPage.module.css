@@ -1,6 +1,6 @@
 /*
  * VS SQUADOPT: one gameweek in detail. The week's sentence and difference first, then what
- * SquadOpt said beside what the member did, where the difference came from, and SquadOpt's
+ * SquadOpt chose beside what the member chose, where the difference came from, and SquadOpt's
  * squad with its points. The two cards stack on a phone.
  */
 
@@ -166,8 +166,16 @@
   font-weight: 700;
 }
 
-.benchWord {
-  font-size: var(--step--1);
+/* The bench starts under a dashed line; the eleven above it are the ones that counted. */
+.squad tr[data-role="starter"]:has(+ tr[data-role="bench"]) th,
+.squad tr[data-role="starter"]:has(+ tr[data-role="bench"]) td {
+  border-bottom: 2px dashed var(--color-text-muted);
+}
+
+.squad tfoot th,
+.squad tfoot td {
+  font-weight: 700;
+  border-bottom: 0;
 }
 
 .tableWrap {
