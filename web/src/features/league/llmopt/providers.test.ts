@@ -111,7 +111,7 @@ describe("the provider request", () => {
     expect(keyed.headers.Authorization).toBe(`Bearer ${KEY}`);
   });
 
-  it("sends Anthropic one forced tool whose input schema is the result schema", () => {
+  it("asks Anthropic for one call of a tool whose input schema is the result schema", () => {
     const request = providerRequest(credential("anthropic"), CALL);
     expect(request.url).toBe("https://api.anthropic.com/v1/messages");
     expect(request.headers).toEqual({
@@ -122,12 +122,19 @@ describe("the provider request", () => {
     });
     expect(request.body).toEqual({
       model: "some-model",
-      max_tokens: 1200,
-      system: CALL.system,
+      max_tokens: CHAT_REPLY_TOKENS,
+      system: `${CALL.system}
+
+Answer only by calling the llmopt_intent tool, exactly once.`,
       messages: [{ role: "user", content: CALL.user }],
-      tools: [{ name: "llmopt_intent", input_schema: SCHEMA }],
-      tool_choice: { type: "tool", name: "llmopt_intent" },
+      tools: [{ name: "llmopt_intent", description: "Records the answer.", input_schema: SCHEMA }],
+      tool_choice: { type: "auto", disable_parallel_tool_use: true },
     });
+  });
+
+  it("never forces Anthropic's tool, which the current models refuse", () => {
+    const { body } = providerRequest(credential("anthropic"), CALL);
+    expect((body.tool_choice as { type: string }).type).toBe("auto");
   });
 
   it("lists only the hosts the site's connect-src names", () => {
@@ -154,7 +161,7 @@ describe("the provider reply", () => {
     expect(providerReply("local", CALL, chatReply(ANSWER, undefined))).toBe(ANSWER);
   });
 
-  it("reads the input of Anthropic's forced tool", () => {
+  it("reads the input of the tool Anthropic called", () => {
     const input = { status: "draft" };
     expect(
       providerReply("anthropic", CALL, {

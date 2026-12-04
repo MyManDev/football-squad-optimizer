@@ -67,7 +67,8 @@ Three facts make that possible:
    the neutral call into that provider's request and reads its reply:
    - OpenAI-compatible chat completions with `response_format: json_schema`, which covers
      OpenAI, Gemini's OpenAI endpoint, OpenRouter and local servers;
-   - Anthropic Messages with one forced tool whose input schema is the result schema;
+   - Anthropic Messages with one tool whose input schema is the result schema; the system text
+     asks for the call, since the current models refuse a forced tool;
    - Gemini `generateContent` with `responseSchema`, if the OpenAI-compatible endpoint is not
      enough.
 

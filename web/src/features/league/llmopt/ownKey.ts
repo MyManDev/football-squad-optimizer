@@ -96,11 +96,21 @@ export function localBaseUrl(text: string): string | null {
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
+/**
+ * The model id as the provider takes it. Anthropic writes its ids in lower case with hyphens
+ * (`claude-opus-5-5`), while the model's name is read with a dot and spaces (Claude Opus 5.5),
+ * so a name typed that way is turned into the id. Every other provider's id stands as typed.
+ */
+export function modelId(provider: OwnKeyProvider, typed: string): string {
+  const name = typed.trim();
+  return provider === "anthropic" ? name.toLowerCase().replace(/[.\s_]+/g, "-") : name;
+}
+
 /** Holds the member's key for this tab. Returns false, holding nothing new, when invalid. */
 export function setOwnKey({ provider, model, key, baseUrl }: OwnKeyInput): boolean {
-  const name = model.trim();
   const secret = key.trim();
   if (!isOwnKeyProvider(provider)) return false;
+  const name = modelId(provider, model);
   if (!name || name.length > MAX_MODEL_LENGTH || !TOKEN.test(name)) return false;
   // A local server may take no key; every hosted provider needs one.
   if (secret.length > MAX_KEY_LENGTH || (secret && !TOKEN.test(secret))) return false;
