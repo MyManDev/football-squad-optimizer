@@ -174,7 +174,9 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
       );
     update({ ...next, actual: null, actual_reason: "not_available", net_difference: null });
     expect(screen.getByRole("heading", { level: 2, name: weekWord(5) })).toBeVisible();
-    expect(screen.getByTestId("vs-headline")).toHaveTextContent(copy.wouldHave("40", "35"));
+    expect(screen.getByTestId("vs-net-bars")).toHaveAccessibleName(
+      `${copy.squadopt} 40, ${copy.you} 35`,
+    );
     update(next);
     expect(screen.getByRole("heading", { level: 2, name: weekWord(6) })).toBeVisible();
     await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
@@ -189,8 +191,12 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     expect(screen.getByRole("heading", { level: 1, name: copy.title })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: weekWord(5) })).toBeInTheDocument();
     // Week 5: the plan 40, the member 35, in SquadOpt's favour.
-    expect(screen.getByTestId("vs-headline")).toHaveTextContent(copy.wouldHave("40", "35"));
-    expect(screen.getByText(copy.favoursSquadopt)).toBeInTheDocument();
+    expect(screen.getByTestId("vs-net-bars")).toHaveAccessibleName(
+      `${copy.squadopt} 40, ${copy.you} 35`,
+    );
+    // The bars say it; no sentence repeats the two scores under them.
+    expect(screen.queryByTestId("vs-headline")).toBeNull();
+    expect(screen.getByTestId("vs-week").querySelector("figcaption")).toBeNull();
     expect(screen.getByText(copy.noDetails)).toBeInTheDocument();
     expect(screen.queryByTestId("vs-breakdown")).toBeNull();
     expect(screen.getByTestId("vs-net-bars")).toBeInTheDocument();
@@ -208,8 +214,9 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     open(language, history());
     await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
     // Week 4: the plan 20, the member 22, in the member's favour.
-    expect(screen.getByTestId("vs-headline")).toHaveTextContent(copy.youBeat("22", "20"));
-    expect(screen.getByText(copy.favoursYou)).toBeInTheDocument();
+    expect(screen.getByTestId("vs-net-bars")).toHaveAccessibleName(
+      `${copy.squadopt} 20, ${copy.you} 22`,
+    );
     const said = within(screen.getByRole("heading", { name: copy.said }).closest("section")!);
     expect(said.getAllByText(/Player 20 →/).length).toBeGreaterThan(0);
     expect(said.getAllByText("Player 8").length).toBeGreaterThan(0);
