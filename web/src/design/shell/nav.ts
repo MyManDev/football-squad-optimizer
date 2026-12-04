@@ -5,7 +5,8 @@
  * league number, then the member the visitor said they are in it. Until then the first
  * item is 'Ligini bul': the league-number form with no league, or the "Sen kimsin?" step
  * of the league entered; 'Bu hafta' and 'Lig' are not there at all. Once both steps are
- * taken, LIVE, LLMOPT and VS SQUADOPT lead to the claimed member's tools. 'Bu hafta'
+ * taken, LIVE (while the live week is played), LLMOPT and VS SQUADOPT lead to the claimed
+ * member's tools. 'Bu hafta'
  * always means their own decision page (on a rival's page too). 'Lig' is the league's
  * member list, and each of the member's tools (the squad held now,
  * the what-if squad, the duel, the chips and the squad card) is a page of its own under
@@ -138,11 +139,14 @@ export function memberAt(
 /**
  * The sidebar's items. `lastSeen` is the claimed member's own page as last opened in this
  * visit: 'Bu hafta' and the tool pages keep its plan, only for that member in that league.
+ * `liveWeek` is whether the live week is being played now: LIVE is listed only then, and on
+ * the LIVE page itself, so the page a visitor is on is never missing from the list.
  */
 export function navItems(
   place: Place,
   identity: ShellIdentity,
   lastSeen: MemberContext | null = null,
+  liveWeek = true,
 ): NavItem[] {
   const pathname = path(place.pathname);
   const { leagueId, member } = identity;
@@ -196,5 +200,5 @@ export function navItems(
   if (import.meta.env.VITE_ADVICE_API_ORIGIN) {
     items.push({ key: "contribute", to: "/contribute", active: pathname === "/contribute" });
   }
-  return items;
+  return liveWeek ? items : items.filter((item) => item.key !== "live" || item.active);
 }

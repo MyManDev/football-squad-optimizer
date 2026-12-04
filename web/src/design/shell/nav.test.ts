@@ -108,6 +108,16 @@ describe("the sidebar's navigation with the member claimed", () => {
     expect(active(at(`${OWN}/live`))).toEqual(["live"]);
   });
 
+  it("lists LIVE only while the live week is played, and on the LIVE page itself", () => {
+    const keys = (place: Place, identity: ShellIdentity = CLAIMED) =>
+      navItems(place, identity, null, false).map((item) => item.key);
+    expect(keys(at(OWN))).not.toContain("live");
+    expect(keys(at(OWN))[0]).toBe("llmopt");
+    expect(keys(at(`${OWN}/live`))[0]).toBe("live");
+    expect(keys(at("/entry/12"), NO_IDENTITY)).not.toContain("live");
+    expect(keys(at("/entry/12/live"), NO_IDENTITY)[0]).toBe("live");
+  });
+
   it("puts the claimed member's own LIVE first even on a rival's live page", () => {
     expect(navItems(at(`${MEMBERS}/35249002/live`), CLAIMED)[0]).toEqual({
       key: "live",

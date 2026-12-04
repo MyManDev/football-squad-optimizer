@@ -49,13 +49,15 @@ test.describe("a visitor who has said who they are", () => {
   test("a member page's sidebar opens the league part for the claimed member", async ({ page }) => {
     await page.goto("/league/352490/members/35249001");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("North Stand Notes");
-    // The identity block carries Değiştir, a button above the member's navigation links.
+    // The identity block carries Değiştir, a button above the member's navigation links. LIVE
+    // is listed only while the calendar's live week is played, so the list is read without it.
     expect(
       await page
         .locator("#sidebar nav a")
-        .evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+        .evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href")).filter((href) => !href?.endsWith("/live")),
+        ),
     ).toEqual([
-      "/league/352490/members/35249001/live",
       "/league/352490/members/35249001/llmopt",
       "/league/352490/members/35249001/vs",
       "/league/352490/members/35249001",
