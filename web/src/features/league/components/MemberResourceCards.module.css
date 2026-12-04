@@ -3,31 +3,51 @@
   font-size: var(--step-2);
   font-variant-numeric: tabular-nums;
 }
+
+/* The chips' table keeps its own scroll on a phone too narrow for its five columns. */
+.wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .chips {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--space-4);
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
 }
-.name {
-  margin: 0 0 var(--space-2);
+
+.chips th,
+.chips td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
 }
-.windows {
-  margin: 0;
+
+.chips tbody tr:last-child th,
+.chips tbody tr:last-child td {
+  border-bottom: 0;
 }
-.windows > div {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-.windows dt {
+
+/* The halves name the rows in the muted ink; the chips name the columns. */
+.chips tbody th {
   color: var(--color-text-muted);
+  font-weight: 400;
 }
-.windows dd {
-  margin: 0;
-}
-.windows span {
-  display: block;
+
+.chips td {
   color: var(--color-text-muted);
   font-size: var(--step--1);
+}
+
+/* A chip that was played: the tick in the good colour, its week in the ink. */
+.chips td[data-state="used"] {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.tick {
+  color: var(--color-good);
 }
