@@ -323,9 +323,16 @@ describe("the substitution boards", () => {
   it("gives each side the club's next three gameweeks, a double week and a blank one", () => {
     show("tr");
     const [first, second] = boards();
-    expect(within(first!).getByText(/BOU E · EVE D · TOT E/)).toBeInTheDocument();
-    expect(within(first!).getByText(/TOT E · LEE D · maç yok/)).toBeInTheDocument();
-    expect(within(second!).getByText(/BHA E · BOU D \/ EVE E · LEE E/)).toBeInTheDocument();
+    const home = MESSAGES.tr.leagueMembers.fixtureHome;
+    const away = MESSAGES.tr.leagueMembers.fixtureAway;
+    const line = (text: string) => within(first!).getByText(text, { exact: false });
+    expect(line(`BOU ${home} · EVE ${away} · TOT ${home}`)).toBeInTheDocument();
+    expect(line(`TOT ${home} · LEE ${away} · maç yok`)).toBeInTheDocument();
+    expect(
+      within(second!).getByText(`BHA ${home} · BOU ${away} / EVE ${home} · LEE ${home}`, {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
     cleanup();
     // No calendar, no strip: never a guessed fixture.
     show("tr", { fixtures: null });

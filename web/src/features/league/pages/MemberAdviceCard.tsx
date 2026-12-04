@@ -320,7 +320,8 @@ function PlayerName({ player }: { player: AdvicePlayer | null }) {
 }
 
 /**
- * The club's next three gameweeks as one line, 'BOU E · EVE D · TOT E': every opponent in
+ * The club's next three gameweeks as one line, each opponent's code with the venue's mark
+ * (a house at home, a plane away), a dot between weeks: every opponent in
  * a double week, 'maç yok' in a blank one, and nothing at all when the calendar is absent
  * or does not list the weeks. The stylesheet shows it below 1180 px, where the fixture
  * rail is not beside the board.

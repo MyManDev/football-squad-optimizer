@@ -573,8 +573,8 @@ const en = {
     boardChange: (index: number, count: number) => `Change ${index}/${count}`,
     boardNew: "New",
     boardGainLabel: "expected points",
-    fixtureHome: "H",
-    fixtureAway: "A",
+    fixtureHome: "🏠",
+    fixtureAway: "✈️",
     fixtureNone: "no match",
     fixtureStrip: (first: number, last: number) => `Fixtures, gameweeks ${first} to ${last}`,
     gainCaptionBeforeCost: (cost: string) =>
@@ -1183,8 +1183,8 @@ const tr: MessageSchema<typeof en> = {
     boardChange: (index, count) => `Değişiklik ${index}/${count}`,
     boardNew: "Yeni",
     boardGainLabel: "beklenen puan",
-    fixtureHome: "E",
-    fixtureAway: "D",
+    fixtureHome: "🏠",
+    fixtureAway: "✈️",
     fixtureNone: "maç yok",
     fixtureStrip: (first, last) => `${first}-${last}. hafta fikstürü`,
     gainCaptionBeforeCost: (cost) =>
