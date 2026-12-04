@@ -35,6 +35,16 @@ describe("the own key holder", () => {
     });
   });
 
+  it("turns an Anthropic model name typed with a dot or spaces into the id", () => {
+    expect(setOwnKey({ provider: "anthropic", model: "claude-opus-5.5", key: KEY })).toBe(true);
+    expect(heldModel()).toEqual({ provider: "anthropic", model: "claude-opus-5-5" });
+    expect(setOwnKey({ provider: "anthropic", model: " Claude Opus 5.5 ", key: KEY })).toBe(true);
+    expect(heldModel()).toEqual({ provider: "anthropic", model: "claude-opus-5-5" });
+    // Another provider's id keeps its dot.
+    expect(setOwnKey({ provider: "gemini", model: "gemini-2.5-flash", key: KEY })).toBe(true);
+    expect(heldModel()).toEqual({ provider: "gemini", model: "gemini-2.5-flash" });
+  });
+
   it("deletes the key at once on clear", async () => {
     setOwnKey({ provider: "anthropic", model: "claude-sonnet-4-5", key: KEY });
     clearOwnKey();

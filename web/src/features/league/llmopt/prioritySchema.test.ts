@@ -40,7 +40,9 @@ it.each(Object.keys(PROVIDERS) as OwnKeyProvider[])(
         json_schema: { strict: true, schema },
       });
     else if (PROVIDERS[provider].output === "tool")
-      expect(request.body.tools).toEqual([{ name: "llmopt_intent_v1", input_schema: schema }]);
+      expect(request.body.tools).toEqual([
+        { name: "llmopt_intent_v1", description: "Records the answer.", input_schema: schema },
+      ]);
     else
       expect((request.body.messages as { content: string }[])[0]!.content).toContain(
         JSON.stringify(schema),
