@@ -205,6 +205,9 @@
               "advice_source": {
                 "const": "requested_server"
               },
+              "data_checked": {
+                "const": false
+              },
               "deadline_utc": {
                 "pattern": "Z$",
                 "type": [

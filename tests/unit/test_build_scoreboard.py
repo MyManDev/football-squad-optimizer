@@ -28,9 +28,15 @@ from scripts.build_scoreboard import (
     scoreboard_payload,
     top100_week,
 )
+from tests.unit.test_early_results import OFFICIAL, SHORT, early_payloads
 from tests.unit.test_scoreboard_diagnostics import decision_inputs
 
-from squadopt.application.scoreboard import ScoreboardPublicationRequest, publish_scoreboard
+from squadopt.application.scoreboard import (
+    EarlyResults,
+    ScoreboardPublicationRequest,
+    early_results,
+    publish_scoreboard,
+)
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import CapturedSnapshot, SnapshotMetadata, write_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_payload
@@ -786,7 +792,8 @@ def test_comparison_contract_accepts_the_producer_and_legacy_documents() -> None
 
 
 @pytest.mark.parametrize(
-    "failure", ["fractional_count", "wrong_kind", "missing_row", "missing_basis", "unchecked_score"]
+    "failure",
+    ["fractional_count", "wrong_kind", "missing_row", "missing_basis", "unfinished_score"],
 )
 def test_comparison_contract_rejects_misleading_or_incomplete_measurements(failure: str) -> None:
     week = deepcopy(_rows(_payload(ledger_entries=(_entry(1, mode="live", settled=True),)))[1])
@@ -799,9 +806,17 @@ def test_comparison_contract_rejects_misleading_or_incomplete_measurements(failu
     elif failure == "missing_basis":
         week["comparisons"][0]["scoring_basis"] = None
     else:
-        week["data_checked"] = False
+        week["finished"] = False
     with pytest.raises(ValidationError):
         _comparison_validator().validate(week)
+
+
+def test_comparison_contract_accepts_a_finished_week_the_game_has_not_checked() -> None:
+    """A week whose matches are over is published before the check, with its scores."""
+
+    week = deepcopy(_rows(_payload(ledger_entries=(_entry(1, mode="live", settled=True),)))[1])
+    week["data_checked"] = False
+    _comparison_validator().validate(week)
 
 
 def _settlement_world(
@@ -1034,3 +1049,237 @@ def test_both_publishers_render_the_same_persisted_score(tmp_path: Path) -> None
     assert persisted["ours"]["scoring_basis"] == "official_autosub_captain_v2"
     assert persisted["ours"]["net"] == 96
     assert {p.name: p.read_bytes() for p in ledger.iterdir()} == before
+
+
+# --- a week whose matches are over, before the game's check -------------------------------
+
+
+def _early_capture(at: str = "2026-08-31T09:00:00Z", **options: Any) -> CapturedSnapshot:
+    return CapturedSnapshot(
+        SnapshotMetadata("fpl-live-early", "fpl-live", at, "v1", {}, "test"),
+        early_payloads(**options),
+    )
+
+
+def _early_payload(source: CapturedSnapshot, **overrides: Any) -> dict[str, Any]:
+    histories = {
+        int(name.split("-")[1]): payload
+        for name, payload in source.payloads.items()
+        if name.endswith("-history.json")
+    }
+    fields: dict[str, Any] = {
+        "bootstrap": source.payloads[BOOTSTRAP_PAYLOAD],
+        "captured_at_utc": source.metadata.captured_at_utc,
+        "source_snapshot_id": source.metadata.snapshot_id,
+        "histories": histories,
+        "registered": sorted(histories),
+        "early": early_results(source, histories=histories),
+    }
+    fields.update(overrides)
+    return _payload(**fields)
+
+
+def test_a_week_whose_matches_are_over_is_published_before_the_games_check() -> None:
+    """The member's captain did not play: a bench player came on and the vice took the
+    armband. The history row still reads the eleven as named, 85; the board carries the
+    week as the game will score it, 100, less the 4-point cost, on the checked total."""
+
+    payload = _early_payload(_early_capture())
+
+    week = _rows(payload)[2]
+    assert week["finished"] is True and week["data_checked"] is False
+    assert week["members"] == [
+        {
+            "entry_id": 11,
+            "points": OFFICIAL,
+            "hit_cost": 4,
+            "net": OFFICIAL - 4,
+            "total_points": 60 + OFFICIAL - 4,
+        }
+    ]
+    assert week["members"][0]["points"] > SHORT
+    assert week["members_mean_net"] == OFFICIAL - 4 and week["members_counted"] == 1
+    assert week["average_entry_score"] == 55.0 and week["highest_score"] is None
+    league_mean, game_mean = week["comparisons"][4:]
+    assert (league_mean["net"], game_mean["net"]) == (OFFICIAL - 4, 55.0)
+    _comparison_validator().validate(week)
+    cumulative = payload["cumulative"]
+    assert cumulative["through_gameweek"] == 2 and cumulative["gameweeks"] == [1, 2]
+    assert cumulative["members_mean_total_points"] == 60 + OFFICIAL - 4
+    assert cumulative["average_entry_score"] == 50 + 55
+
+
+def test_an_early_week_states_no_average_while_the_source_still_carries_its_zero() -> None:
+    payload = _early_payload(_early_capture(average=0))
+
+    week = _rows(payload)[2]
+    assert week["finished"] is True and week["average_entry_score"] is None
+    assert week["comparisons"][5]["net"] is None
+    # A total missing a week is not a total.
+    assert payload["cumulative"]["average_entry_score"] is None
+
+
+def test_a_week_waits_for_the_event_when_a_members_picks_are_missing() -> None:
+    """One short number beside full ones would rank wrongly, so the week does not move."""
+
+    payload = _early_payload(_early_capture(entry_ids=(11, 22), without_picks=(22,)))
+
+    week = _rows(payload)[2]
+    assert week["finished"] is False and week["data_checked"] is False
+    assert [row["points"] for row in week["members"]] == [SHORT, SHORT], "as the history has it"
+    assert week["average_entry_score"] is None
+    assert all(row["net"] is None for row in week["comparisons"])
+    assert payload["cumulative"]["through_gameweek"] == 1
+
+
+@pytest.mark.parametrize("options", [{"matches_over": False}, {"early": None}])
+def test_a_week_still_being_played_is_not_published_as_finished(options: dict[str, Any]) -> None:
+    overrides = {"early": None} if "early" in options else {}
+    capture_options = {} if "early" in options else options
+    week = _rows(_early_payload(_early_capture(**capture_options), **overrides))[2]
+
+    assert week["finished"] is False
+    assert week["members"][0]["points"] == SHORT
+    assert all(row["net"] is None for row in week["comparisons"])
+
+
+def test_a_week_the_game_has_finalised_reads_the_histories_as_they_are() -> None:
+    """Finished by the event and not yet checked: the game has applied its substitutions,
+    so the history row is the week, and what waited for the check no longer does."""
+
+    payload = _early_payload(_early_capture(event_finished=True))
+
+    week = _rows(payload)[2]
+    assert week["finished"] is True and week["data_checked"] is False
+    assert week["members"][0]["points"] == SHORT
+    assert week["comparisons"][4]["net"] == SHORT - 4
+    _comparison_validator().validate(week)
+
+
+def test_a_checked_week_is_untouched_by_the_early_results() -> None:
+    source = _early_capture(event_finished=True, checked=True)
+
+    assert early_results(source, histories={}) == EarlyResults()
+    assert _early_payload(source) == _early_payload(source, early=None)
+
+
+def _early_world(
+    tmp_path: Path, **options: Any
+) -> tuple[ScoreboardPublicationRequest, Path, CapturedSnapshot]:
+    """Gameweek 1 with its matches over, our frozen decision unsettled in the ledger."""
+
+    source = _early_capture(at="2026-08-24T12:00:00Z", gameweek=1, **options)
+    snapshots = tmp_path / "snapshots"
+    metadata = write_snapshot(
+        snapshots,
+        source="fpl-live",
+        captured_at_utc=source.metadata.captured_at_utc,
+        payloads=source.payloads,
+    )
+    registry = tmp_path / "registry.json"
+    registry.write_text(
+        json.dumps(
+            {
+                "contract_version": "entry_registry_v1",
+                "entries": [{"entry_id": 11, "label": "member"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    ledger = tmp_path / "ledger" / SEASON / "gw01"
+    ledger.mkdir(parents=True)
+    decision = dict(entry_at(ledger).decision)
+    decision.update(
+        projected_score=56.1,
+        mode="live",
+        ordered_bench_player_ids=[2, 6, 7, 12],
+        vice_captain_player_id=9,
+        completion_policy="optimizer_completion_v1",
+    )
+    (ledger / "decision.json").write_text(json.dumps(decision), encoding="utf-8")
+    write_manifest(ledger)
+    request = ScoreboardPublicationRequest(
+        snapshot_root=snapshots,
+        snapshot_id=metadata.snapshot_id,
+        registry_path=registry,
+        ledger_root=tmp_path / "ledger",
+        out_dir=tmp_path / "site",
+        league_id=352490,
+        season=SEASON,
+    )
+    return request, ledger, source
+
+
+def test_our_row_is_scored_before_the_check_and_the_ledger_is_not_written(
+    tmp_path: Path,
+) -> None:
+    request, ledger, _ = _early_world(tmp_path)
+    before = {p.name: p.read_bytes() for p in ledger.iterdir()}
+
+    week = publish_scoreboard(request).document["payload"]["gameweeks"][0]
+
+    assert week["finished"] is True and week["data_checked"] is False
+    assert week["ours"]["net"] == 96 and week["ours"]["xi"] == 100
+    assert week["ours"]["scoring_basis"] == "official_autosub_captain_v2"
+    assert week["ours"]["outcome_snapshot_id"] == request.snapshot_id
+    assert week["comparisons"][0]["net"] == 96
+    assert week["comparisons"][0]["diagnostics"]["autosub_recovery"] == 6
+    assert week["members"][0]["net"] == OFFICIAL - 4
+    _comparison_validator().validate(week)
+    assert {p.name: p.read_bytes() for p in ledger.iterdir()} == before
+    assert not (ledger / "outcome.json").exists()
+
+
+def test_the_early_row_is_the_outcome_settlement_records_after_the_check(
+    tmp_path: Path,
+) -> None:
+    """Same bytes, checked: the ledger then records the number that was published early,
+    and the row no longer comes from the capture's own scoring."""
+
+    from squadopt.application import SettleRequest, settle
+
+    request, ledger, source = _early_world(tmp_path)
+    early = publish_scoreboard(request).document["payload"]["gameweeks"][0]["ours"]
+    bootstrap = json.loads(source.payloads[BOOTSTRAP_PAYLOAD])
+    bootstrap["events"][0].update(finished=True, data_checked=True)
+    checked = write_snapshot(
+        request.snapshot_root,
+        source="fpl-live",
+        captured_at_utc="2026-08-25T12:00:00Z",
+        payloads={**source.payloads, BOOTSTRAP_PAYLOAD: json.dumps(bootstrap).encode()},
+    )
+    settle(
+        SettleRequest(
+            snapshot_root=request.snapshot_root,
+            snapshot_id=checked.snapshot_id,
+            ledger_root=request.ledger_root,
+            gameweek=1,
+            season=SEASON,
+            summary_root=tmp_path / "summaries",
+        )
+    )
+
+    week = publish_scoreboard(replace(request, snapshot_id=checked.snapshot_id)).document[
+        "payload"
+    ]["gameweeks"][0]
+
+    assert week["finished"] is True and week["data_checked"] is True
+    assert week["ours"] == {**early, "outcome_snapshot_id": checked.snapshot_id}
+    assert json.loads((ledger / "outcome.json").read_text())["realized_net_score"] == 96
+
+
+def test_an_early_score_is_not_carried_when_the_ledger_is_lost(tmp_path: Path) -> None:
+    """The retention rule keeps our published rows when the local ledger is empty. A
+    score published before the check stood in for an outcome that was never recorded, so
+    the row is kept as the unsettled decision it was."""
+
+    request, _, _ = _early_world(tmp_path)
+    published = publish_scoreboard(request).document["payload"]["gameweeks"][0]["ours"]
+    assert published["net"] == 96
+
+    retained = publish_scoreboard(replace(request, ledger_root=tmp_path / "missing"))
+
+    ours = retained.document["payload"]["gameweeks"][0]["ours"]
+    assert ours["net"] is None and ours["scoring_basis"] is None
+    assert ours["outcome_snapshot_id"] is None
+    assert ours["projected"] == published["projected"] and ours["mode"] == published["mode"]

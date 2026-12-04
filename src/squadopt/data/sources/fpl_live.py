@@ -29,6 +29,7 @@ import pandas as pd
 
 from squadopt.data.cleaning import normalize_positions, to_price_tenths
 from squadopt.data.errors import (
+    DataError,
     DataSourceError,
     DuplicateRecordsError,
     InvalidValueError,
@@ -1854,10 +1855,12 @@ def completed_gameweeks(fixtures: bytes) -> frozenset[int]:
     2026 every fixture of gameweek 13 was finished, bonus included, while its event still
     said ``finished: false, data_checked: false`` thirteen hours after the last kick-off.
 
-    The two answer different questions. A reader that only needs the week to be over, the
-    next week's projection and the gate that starts its run, asks this one. A reader that
-    publishes or records a final score still asks :func:`scored_gameweeks`, because the
-    check can still correct a point.
+    The two answer different questions. A reader that only needs the week to be over asks
+    this one: the next week's projection, the gate that starts its run, and the published
+    points, league table and history, which move to a week once its matches are over
+    (:func:`gameweek_is_over`). A reader that records a final score, the season ledger and
+    every measurement, still asks :func:`scored_gameweeks`, because the check can still
+    correct a point.
 
     A match postponed out of its gameweek carries no ``event`` and belongs to no week, as in
     the game, and a week with no fixture is not completed.
@@ -1872,6 +1875,62 @@ def completed_gameweeks(fixtures: bytes) -> frozenset[int]:
         week = _positive(_integer(record, "event", "Fixture"), "gameweek")
         over[week] = _boolean(record, "finished", "Fixture") and over.get(week, True)
     return frozenset(week for week, finished in over.items() if finished)
+
+
+def gameweek_is_checked(payloads: Mapping[str, bytes], gameweek: int) -> bool:
+    """Whether a capture's event list says the week is finished and checked."""
+
+    return gameweek in scored_gameweeks(payloads[BOOTSTRAP_PAYLOAD])
+
+
+def gameweek_is_finalised(payloads: Mapping[str, bytes], gameweek: int) -> bool:
+    """Whether a capture's event list calls the week ``finished``, checked or not.
+
+    The game applies its automatic substitutions and vice-captains when it finalises a
+    week, so from here on an entry's own history row is the week as the game scores it.
+    Before it, with every match over, the row is short for an entry whose starter did not
+    play.
+    """
+
+    records = _records(_document(payloads[BOOTSTRAP_PAYLOAD], "Bootstrap"), "events", "Event")
+    return any(
+        record.get("id") == gameweek and record.get("finished") is True for record in records
+    )
+
+
+def captured_completed_gameweeks(payloads: Mapping[str, bytes]) -> frozenset[int]:
+    """The weeks every match of which is finished in a capture's own fixture list.
+
+    A capture that holds no fixture list, or one that does not read, names no week: the
+    reader then waits for the event flags, as it did before fixtures were read.
+    """
+
+    fixtures = payloads.get(FIXTURES_PAYLOAD)
+    if fixtures is None:
+        return frozenset()
+    try:
+        return completed_gameweeks(fixtures)
+    except DataError:
+        return frozenset()
+
+
+def gameweek_matches_are_over(payloads: Mapping[str, bytes], gameweek: int) -> bool:
+    """Whether every match of the week is finished in a capture's fixture list."""
+
+    return gameweek in captured_completed_gameweeks(payloads)
+
+
+def gameweek_is_over(payloads: Mapping[str, bytes], gameweek: int) -> bool:
+    """Whether a capture shows the week over by either answer: its check, or its fixtures.
+
+    The reader of a published result asks this one. The points, the league table and the
+    history move to a week once its matches are over and do not wait for the game's check;
+    a figure published in between can change by a few points when the check lands. A
+    reader that records a final score, the season ledger and every measurement, still asks
+    :func:`scored_gameweeks`.
+    """
+
+    return gameweek_is_checked(payloads, gameweek) or gameweek_matches_are_over(payloads, gameweek)
 
 
 def _chips_used(history: bytes, *, entry_id: int) -> Mapping[str, tuple[int, ...]]:
@@ -2337,6 +2396,98 @@ def entry_squad_from_picks(picks: bytes, *, entry_id: int, gameweek: int) -> Ent
         starting_xi=squad[:_STARTING_SIZE],
         captain=captains[0],
         vice_captain=vice_captains[0],
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class EntryWeekLineup:
+    """The lineup one entry named for one gameweek, as a scorer needs it.
+
+    Players are named by the persistent ``code``, the identity
+    :func:`live_event_outcomes` keys a week's outcome on, so the lineup and the outcome
+    meet without a translation table. ``squad`` keeps the game's order: the first eleven
+    start and the last four are the bench **in substitution order**.
+    """
+
+    entry_id: int
+    gameweek: int
+    squad: tuple[int, ...]
+    positions: tuple[str, ...]
+    """Each of the fifteen's position, in ``squad`` order."""
+    captain: int
+    vice_captain: int
+    chip: str | None
+    transfer_cost: int
+    """The ``event_transfers_cost`` the picks state: fixed at the deadline, so it is final
+    before any match of the week is played."""
+    finalised: EntryGameweekPoints | None
+    """The entry's own figures for the week when the picks list automatic substitutions.
+
+    The game lists them only once it has finalised the entry, and from then on the
+    document's order is the lineup after substitution rather than the one the member
+    named. Its own ``points`` and ``total_points`` are final at that moment, so a scorer
+    takes them as they stand instead of substituting a second time. ``None`` while the
+    game has applied nothing, which is when the lineup has to be scored.
+    """
+
+
+def entry_week_lineup(
+    picks: bytes, bootstrap: bytes, *, entry_id: int, gameweek: int
+) -> EntryWeekLineup:
+    """Read one entry's named lineup for a gameweek from its picks and the bootstrap.
+
+    The bootstrap is the capture's own: it maps the picks' element ids onto codes and gives
+    each player's position. The picks must carry their own ``entry_history`` for the same
+    gameweek, which is where the week's transfer cost is read.
+    """
+
+    named = entry_squad_from_picks(picks, entry_id=entry_id, gameweek=gameweek)
+    identifier, week = named.entry_id, named.gameweek
+    document = _document(picks, "Entry picks")
+    entry_history = document.get("entry_history")
+    if not isinstance(entry_history, dict) or entry_history.get("event") != week:
+        raise DataSourceError(
+            f"Entry {identifier} picks do not carry gameweek {week}'s own 'entry_history'."
+        )
+    cost = _integer(entry_history, "event_transfers_cost", "Entry history")
+    if cost < 0:
+        raise InvalidValueError(
+            f"Entry {identifier} gameweek {week} states a transfer cost of {cost}."
+        )
+    codes = player_codes(bootstrap)
+    positions: dict[int, str] = {}
+    for record in _records(_document(bootstrap, "Bootstrap"), "elements", "Element"):
+        kind = record.get("element_type")
+        if type(kind) is int and kind in POSITION_CODES:
+            positions[_integer(record, "id", "Element")] = POSITION_CODES[kind]
+    unknown = sorted(
+        element for element in named.squad if element not in codes or element not in positions
+    )
+    if unknown:
+        raise DataSourceError(
+            f"Entry {identifier} gameweek {week} picks name elements "
+            f"{format_examples(unknown)} the capture's bootstrap does not offer as players."
+        )
+    substitutions = document.get("automatic_subs")
+    finalised = None
+    if isinstance(substitutions, list) and substitutions:
+        finalised = EntryGameweekPoints(
+            entry_id=identifier,
+            gameweek=week,
+            points=_integer(entry_history, "points", "Entry history"),
+            total_points=_integer(entry_history, "total_points", "Entry history"),
+            transfer_cost=cost,
+        )
+    return EntryWeekLineup(
+        entry_id=identifier,
+        gameweek=week,
+        squad=tuple(codes[element] for element in named.squad),
+        positions=tuple(positions[element] for element in named.squad),
+        captain=codes[named.captain],
+        vice_captain=codes[named.vice_captain],
+        chip=entry_active_chip(picks, entry_id=identifier, gameweek=week),
+        transfer_cost=cost,
+        finalised=finalised,
     )
 
 

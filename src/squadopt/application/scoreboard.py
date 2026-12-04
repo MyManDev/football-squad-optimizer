@@ -12,15 +12,26 @@ ledger is read, never written.
 
 Where each number comes from, and what it is:
 
+- ``finished``: the week is over. The game's event says so, or every match of the week is
+  finished in the capture's fixture list while the event has not caught up (``early``,
+  below). ``data_checked`` stays the game's own flag, so a row with ``finished: true``
+  and ``data_checked: false`` is a week published before the game's check, and a figure
+  in it can change by a few points when the check lands.
 - ``average_entry_score`` and ``highest_score``: the game's own summary of every manager's
   week, from the live capture's bootstrap ``events[]``. Published for a finished gameweek
   only — before that the source carries ``0`` and ``null``, and a zero average is not a
-  measurement.
+  measurement. A week published before the check carries whatever the source already
+  states, and null where it states nothing yet.
 - ``members[]``: each registered member's week from that member's own
   ``entry-<id>-history.json`` in the same capture. The history's ``points`` is gross of the
   week's transfer cost (its ``total_points`` advances by ``points - event_transfers_cost``),
   so a row carries both and ``net`` is the difference — the same net our ledger records,
-  which is what makes the two columns comparable.
+  which is what makes the two columns comparable. For a week published before the check
+  the history row is short, because the game has applied no substitution yet, so each
+  member's week is scored from the picks they named and the week's live document with
+  the official rules, and the running total is the checked week before plus that net
+  (``capture_entries.early_member_week``). A week is published early only when every
+  member with a history row can be scored that way.
 - ``ours``: the ledger entry for the gameweek, when one exists: the settled net and named-
   eleven score, the hit points, the projection, and the mode the decision was made in
   (``live`` decided before its deadline from a capture that run took; ``replay`` recorded
@@ -29,6 +40,9 @@ Where each number comes from, and what it is:
   Frozen bench order and vice-captain permit ``official_autosub_captain_v2`` from
   finished, checked event-live captures at settlement time. Both publication paths
   render the persisted outcome without re-scoring. Missing inputs yield null diagnostics.
+  For a week published before the check the ledger holds no outcome yet, so our row
+  carries the outcome this capture would settle the frozen decision with, computed in
+  memory by the same scorer. The ledger is not written and still settles on the check.
   When the local ledger is empty, already published rows are retained as before,
   unless a retained row states a score without a basis, which is dropped instead.
   A row that is not settled carries ``net`` and ``scoring_basis`` both null: the basis
@@ -73,11 +87,14 @@ import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
+import pandas as pd
+
+from squadopt.application.capture_entries import early_member_weeks
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
 from squadopt.application.scoreboard_baselines import human_baseline_rows
@@ -106,8 +123,12 @@ from squadopt.data.sources import (
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
+    captured_completed_gameweeks,
     fpl_entry_history_points,
     gameweek_deadlines,
+    gameweek_is_finalised,
+    live_event_outcomes,
+    live_payload,
     scored_gameweeks,
 )
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
@@ -119,7 +140,7 @@ from squadopt.live import (
     load_ledger,
     season_from_bootstrap,
 )
-from squadopt.live.settlement import empty_diagnostics
+from squadopt.live.settlement import empty_diagnostics, score_recorded_decision
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 
 SCOREBOARD_FILE: Final = "scoreboard.json"
@@ -346,6 +367,11 @@ def _published_ours(path: Path, season: str) -> dict[int, dict[str, object]]:
     A row carrying a score but no stated basis is dropped rather than carried. Inertia is
     not evidence: a row that cannot say what produced its number does not earn a place in
     the series by having been published once before.
+
+    A score published before the game's check is not carried either. It is the one that
+    was scored from the publication's own capture in a week that capture had not checked,
+    and it stood in for a ledger outcome that did not exist yet. The row is kept as the
+    unsettled decision it was, without the number.
     """
 
     try:
@@ -358,13 +384,34 @@ def _published_ours(path: Path, season: str) -> dict[int, dict[str, object]]:
     rows = payload.get("gameweeks")
     if not isinstance(rows, list):
         return {}
+    source = payload.get("source_snapshot_id")
     return {
-        int(row["gameweek"]): dict(row["ours"])
+        int(row["gameweek"]): (
+            _without_score(row["ours"])
+            if row.get("data_checked") is False
+            and row["ours"].get("net") is not None
+            and isinstance(source, str)
+            and row["ours"].get("outcome_snapshot_id") == source
+            else dict(row["ours"])
+        )
         for row in rows
         if isinstance(row, dict)
         and isinstance(row.get("gameweek"), int)
         and isinstance(row.get("ours"), dict)
         and _states_its_basis(row["ours"])
+    }
+
+
+def _without_score(ours: Mapping[str, object]) -> dict[str, object]:
+    """A published row of ours as the unsettled decision it was before any score."""
+
+    return {
+        **ours,
+        "net": None,
+        "xi": None,
+        "scoring_basis": None,
+        "diagnostics": empty_diagnostics(),
+        "outcome_snapshot_id": None,
     }
 
 
@@ -376,6 +423,113 @@ def _member_row(entry_id: int, week: EntryGameweekPoints) -> dict[str, object]:
         "net": None if week.transfer_cost is None else week.points - week.transfer_cost,
         "total_points": week.total_points,
     }
+
+
+@dataclass(frozen=True, slots=True)
+class EarlyResults:
+    """What a live capture proves about weeks whose matches are over before their check.
+
+    The game's event flags turn true many hours after a week's last match, once the game
+    has checked it. The scoreboard moves to a week as soon as every match of it is
+    finished in the capture's fixture list, and this is what it publishes for such a week.
+    Everything here is computed in memory from the one capture; nothing is recorded.
+    """
+
+    completed: frozenset[int] = frozenset()
+    """The weeks every match of which is finished in the capture's fixture list while
+    its event list does not yet say finished and checked."""
+    members: Mapping[int, Mapping[int, EntryGameweekPoints]] = field(default_factory=dict)
+    """Gameweek to each member's week scored from picks with the official rules, for a
+    completed week the event does not call finished. A week is here only when every
+    member with a history row for it could be scored."""
+    ours: Mapping[int, Mapping[str, object]] = field(default_factory=dict)
+    """Gameweek to the outcome the capture would settle our frozen decision with."""
+    base: Mapping[int, Mapping[str, object]] = field(default_factory=dict)
+    """The same for the paired component-only decision."""
+
+
+def _early_outcome(entry: LedgerEntry, snapshot: CapturedSnapshot) -> dict[str, object] | None:
+    """The outcome ``snapshot`` would settle ``entry`` with, in memory only.
+
+    The scorer and its inputs are the ones settlement uses: the frozen decision, its own
+    frozen projections and the week's live document. ``None``, with one printed line, when
+    any of them does not read; our row then stays unsettled, as it was before.
+    """
+
+    payloads = snapshot.payloads
+    try:
+        outcomes = live_event_outcomes(
+            payloads[live_payload(entry.gameweek)],
+            payloads[BOOTSTRAP_PAYLOAD],
+            gameweek=entry.gameweek,
+        )
+        scored = score_recorded_decision(
+            entry.decision, pd.read_csv(entry.directory / "projections.csv"), outcomes
+        )
+    except (DataError, OSError, ValueError, TypeError, KeyError) as error:
+        print(
+            f"early results: our gameweek {entry.gameweek} stays unsettled, its frozen "
+            f"decision cannot be scored from {snapshot.metadata.snapshot_id} "
+            f"({type(error).__name__}: {error})"
+        )
+        return None
+    return {
+        "source_snapshot_id": snapshot.metadata.snapshot_id,
+        "realized_xi_score": scored["xi"],
+        "realized_net_score": scored["net"],
+        "scoring_basis": scored["scoring_basis"],
+        "diagnostics": scored["diagnostics"],
+    }
+
+
+def early_results(
+    snapshot: CapturedSnapshot,
+    *,
+    histories: Mapping[int, bytes],
+    ledger_entries: Sequence[LedgerEntry] = (),
+    baseline_entries: Sequence[LedgerEntry] = (),
+) -> EarlyResults:
+    """Read what ``snapshot`` proves about its played weeks that are over but unchecked."""
+
+    payloads = snapshot.payloads
+    bootstrap = payloads[BOOTSTRAP_PAYLOAD]
+    # The event list is read only when the fixture list names a played week at all.
+    completed = captured_completed_gameweeks(payloads) & frozenset(
+        played_gameweeks(bootstrap, as_of_utc=snapshot.metadata.captured_at_utc)
+    )
+    if completed:
+        completed -= scored_gameweeks(bootstrap)
+    members: dict[int, Mapping[int, EntryGameweekPoints]] = {}
+    for week in sorted(completed):
+        if gameweek_is_finalised(payloads, week):
+            # The game has finalised the week: its histories carry the substitutions.
+            continue
+        with_a_row = [
+            entry_id
+            for entry_id, payload in sorted(histories.items())
+            if any(
+                row.gameweek == week for row in fpl_entry_history_points(payload, entry_id=entry_id)
+            )
+        ]
+        scored = early_member_weeks(payloads, with_a_row, gameweek=week)
+        if scored is not None:
+            members[week] = scored
+
+    def outcomes(entries: Sequence[LedgerEntry]) -> dict[int, Mapping[str, object]]:
+        return {
+            entry.gameweek: outcome
+            for entry in entries
+            if entry.outcome is None
+            and entry.gameweek in completed
+            and (outcome := _early_outcome(entry, snapshot)) is not None
+        }
+
+    return EarlyResults(
+        completed=completed,
+        members=members,
+        ours=outcomes(ledger_entries),
+        base=outcomes(baseline_entries),
+    )
 
 
 def _mean(values: Sequence[float]) -> float | None:
@@ -433,8 +587,15 @@ def scoreboard_payload(
     baseline_entries: Sequence[LedgerEntry] = (),
     human_baselines: Mapping[int, Mapping[str, Mapping[str, object]]] | None = None,
     top100_weeks: Mapping[int, Mapping[str, object]] | None = None,
+    early: EarlyResults | None = None,
 ) -> dict[str, object]:
     """The scoreboard envelope, from bytes and ledger entries alone; pure, so testable.
+
+    ``early`` is what the live capture proves about weeks whose matches are over before
+    the game's check (``early_results``). Such a week is published as ``finished`` with
+    ``data_checked`` still false: the members' weeks scored from their picks, our row from
+    the outcome the capture would settle it with, and every comparison the row holds a
+    source for. Without ``early`` a week waits for the event flags, as it always did.
 
     ``published_ours`` is our row per gameweek as already published, used only for a
     gameweek ``ledger_entries`` does not cover; the ledger entry wins where there is one.
@@ -474,24 +635,57 @@ def scoreboard_payload(
         )
 
     rows: list[dict[str, object]] = []
+    # Each member's week as it is published, which the running totals below read: the
+    # history row, or the week scored from picks when it is published before the check.
+    member_weeks: dict[int, dict[int, EntryGameweekPoints]] = {}
     for gameweek in played:
         event = events.get(gameweek)
         if event is None:
             raise DataError(f"The bootstrap publishes no gameweek {gameweek}.")
-        finished = event.get("finished") is True
-        members = [
-            _member_row(entry_id, weeks[entry_id][gameweek])
+        event_finished = event.get("finished") is True
+        checked = event_finished and event.get("data_checked") is True
+        # Every match of the week is finished in the fixture list, ahead of the event.
+        complete = early is not None and gameweek in early.completed
+        from_history = {
+            entry_id: weeks[entry_id][gameweek]
             for entry_id in sorted(weeks)
             if gameweek in weeks[entry_id]
-        ]
+        }
+        from_picks = (
+            early.members.get(gameweek) if early is not None and not event_finished else None
+        )
+        # Before the event finishes, a history row is short for a member whose starter
+        # did not play. The week moves only when every such row has its scored twin.
+        promoted = complete and from_picks is not None and set(from_history) <= set(from_picks)
+        member_weeks[gameweek] = (
+            {entry_id: from_picks[entry_id] for entry_id in from_history}
+            if promoted and from_picks is not None
+            else from_history
+        )
+        finished = event_finished or promoted
+        members = [_member_row(entry_id, week) for entry_id, week in member_weeks[gameweek].items()]
         nets = [float(str(row["net"])) for row in members if row["net"] is not None]
+        settled = checked or (finished and complete)
         entry = ledger.get(gameweek)
+        if (
+            entry is not None
+            and entry.outcome is None
+            and early is not None
+            and settled
+            and not checked
+            and gameweek in early.ours
+        ):
+            entry = replace(entry, outcome=early.ours[gameweek])
         our_row: dict[str, object] | None = None
         if entry is not None:
             our_row = _ours(entry)
         elif published_ours is not None and gameweek in published_ours:
             our_row = dict(published_ours[gameweek])
-        settled = finished and event.get("data_checked") is True
+        average = _number(event.get("average_entry_score")) if finished else None
+        if not event_finished and not average:
+            # Before its event finishes the source can still carry its zero, which is
+            # not a measurement.
+            average = None
         comparisons: list[dict[str, object]] = [
             {
                 "kind": kind,
@@ -513,6 +707,14 @@ def scoreboard_payload(
             )
         control = baseline.get(gameweek)
         if control is not None:
+            if (
+                control.outcome is None
+                and early is not None
+                and settled
+                and not checked
+                and gameweek in early.base
+            ):
+                control = replace(control, outcome=early.base[gameweek])
             if (
                 entry is None
                 or control.season != season
@@ -554,7 +756,7 @@ def scoreboard_payload(
                     )
         for index, value, basis in (
             (4, _mean(nets), "net"),
-            (5, _number(event.get("average_entry_score")), "source_average"),
+            (5, average, "source_average"),
         ):
             comparisons[index].update(
                 net=value if settled else None,
@@ -580,9 +782,7 @@ def scoreboard_payload(
                 "deadline_utc": str(event.get("deadline_time", "")),
                 "finished": finished,
                 "data_checked": event.get("data_checked") is True,
-                "average_entry_score": (
-                    _number(event.get("average_entry_score")) if finished else None
-                ),
+                "average_entry_score": average,
                 "highest_score": _number(event.get("highest_score")) if finished else None,
                 "ours": our_row,
                 "top100": week_top100,
@@ -633,9 +833,8 @@ def scoreboard_payload(
     ours_nets = {week: float(str(ours["net"])) for week, ours in on_basis.items()}
     through = finished_gameweeks[-1] if finished_gameweeks else None
     totals = [
-        float(weeks[entry_id][through].total_points)
-        for entry_id in sorted(weeks)
-        if through is not None and through in weeks[entry_id]
+        float(week.total_points)
+        for week in (member_weeks[through].values() if through is not None else ())
     ]
     cumulative: dict[str, object] = {
         "through_gameweek": through,
@@ -1156,10 +1355,23 @@ def publish_scoreboard(
     # Publication reads the same persisted outcome as settled_publication.
     # A later capture must never silently change a recorded score or its basis.
     entries, baseline_entries = ledger, controls
+    # A week whose matches are over is published before the game's check, from this
+    # capture alone and in memory: the ledger is read here, never written.
+    early = early_results(
+        snapshot, histories=histories, ledger_entries=entries, baseline_entries=baseline_entries
+    )
+    # The human baselines replay against the capture an entry's outcome names, which for
+    # a week published before the check is this one.
+    scored_entries = tuple(
+        replace(entry, outcome=early.ours[entry.gameweek])
+        if entry.outcome is None and entry.gameweek in early.ours
+        else entry
+        for entry in entries
+    )
     # Retain only decision and selected outcome captures, not the entire archive.
     needed_ids = {
         str(identifier)
-        for entry in entries
+        for entry in scored_entries
         for identifier in (
             entry.decision.get("snapshot_id"),
             (entry.outcome or {}).get("source_snapshot_id"),
@@ -1171,7 +1383,7 @@ def publish_scoreboard(
         for name in sorted(needed_ids & set(snapshot_ids))
     )
     human_baselines = human_baseline_rows(
-        entries,
+        scored_entries,
         baseline_snapshots,
         evidence_root=request.evidence_root,
         as_of_utc=snapshot.metadata.captured_at_utc,
@@ -1234,6 +1446,7 @@ def publish_scoreboard(
         cohort=cohort,
         cohort_picks=cohort_picks,
         top100_weeks=top100_weeks,
+        early=early,
         published_ours=published_ours or None,
         generated_at_utc=request.now_utc
         or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),

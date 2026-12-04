@@ -28,7 +28,7 @@ One member's plan, the menu a request may ask for, and the record of what the me
 | `advice_variants.py` | The menu beyond the one-week plan: windows and rival strategies, each with the Top 100 influence. |
 | `advice_record.py` | The immutable record of what one member was told, for one gameweek. |
 | `entries.py` | The seam for advice by FPL entry id: the shapes of a team's picks and of the advice for it. |
-| `capture_entries.py` | Reads member picks from one captured response, by canonical player code. |
+| `capture_entries.py` | Reads member picks from one captured response, by canonical player code, and a member's week from them before the game's check. |
 | `lineup_publication.py` | Serializes a solved lineup with the deterministic completion rule. |
 | `mode_selection.py` | Per-mode plan choice for one league member, priced on shared scenario paths. |
 | `phase_e.py` | Reviewed calibration identities and internal member-transfer diagnostics. |
@@ -104,6 +104,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `settled_publication.py` | Publishes completed outcomes without producing another decision. |
 | `scoreboard.py` | The weekly scoreboard: our paper squad beside the league, the Top 100 and the field. |
 | `scoreboard_baselines.py` | Reconstructs labelled human baselines from decision-time information only. |
+| `early_results.py` | Scores a member's week from the lineup they named with the official rules, for a week published before the game's check. |
 | `live_score.py` | A replaceable live score view, never an immutable ledger outcome (`live_score_v1`). |
 | `live_price_honesty.py` | Stated price against realized cost, from recorded advice; solves nothing. |
 | `weekly_suggestion_eval.py` | Read-only, settled evaluation of recorded member advice; never invokes a solver. |

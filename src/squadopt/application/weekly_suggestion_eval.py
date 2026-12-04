@@ -8,6 +8,15 @@ server baseline rebuilt after the deadline for a week whose published page was n
 recorded: it names the capture that page was built from and the code that solved it, and
 it is read only for that capture. Scores are descriptive
 counterfactuals; a difference against the member's actual score is not a causal gain.
+
+A week is reviewed once it is over, by either answer a capture gives: the game's check of
+it, or every match of it finished in the fixture list, which comes many hours earlier. A
+week reviewed before the check carries ``data_checked: false``. Its figures can change by a
+few points when the check lands, the next publication carries the checked ones, and the
+measured series (``settled_member_week_comparisons``) leaves it out until then. Until the
+game finalises a week a member's own history row is short for anyone whose starter did not
+play, so the member's side of such a week is scored from the picks they named
+(``capture_entries.early_member_week``).
 """
 
 from __future__ import annotations
@@ -30,6 +39,8 @@ from squadopt.application.advice_record import (
     rebuilt_shown_capture,
     recorded_captures,
 )
+from squadopt.application.capture_entries import early_member_week
+from squadopt.application.early_results import EARLY_SCORE_ERRORS
 from squadopt.application.settled_member import ActualMemberDetails, settled_member_details
 from squadopt.contracts.league_list import (
     LEAGUE_LIST_FILE,
@@ -41,6 +52,7 @@ from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_sn
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FPL_LIVE_SOURCE,
+    EntryGameweekPoints,
     entry_history_payload,
     entry_picks_payload,
     entry_squad_from_picks,
@@ -48,6 +60,9 @@ from squadopt.data.sources.fpl_live import (
     entry_transfers_payload,
     fpl_entry_history_points,
     gameweek_deadlines,
+    gameweek_is_checked,
+    gameweek_is_finalised,
+    gameweek_is_over,
     live_event_outcomes,
     live_payload,
     player_codes,
@@ -180,6 +195,22 @@ class WeekReview:
     actual_reason: str | None = None
     net_difference: float | None = None
     players: tuple[PlayerReview, ...] = ()
+    data_checked: bool = True
+    """False for a week scored once its matches were over, before the game's check of
+    it. Such a figure can still change by a few points; a later review replaces it."""
+
+
+def week_document(week: WeekReview) -> dict[str, Any]:
+    """A week as the history publishes it.
+
+    ``data_checked`` is written only where it is false, on a week reviewed before the
+    game's check, so every checked week keeps the document it always had.
+    """
+
+    document = asdict(week)
+    if document.pop("data_checked"):
+        return document
+    return {**document, "data_checked": False}
 
 
 def _number(value: object) -> float:
@@ -792,15 +823,29 @@ def no_advice_week(
             capture
             for capture in captures
             if as_instant(capture.metadata.captured_at_utc) >= as_instant(deadline_utc)
-            and gameweek in scored_gameweeks(capture.payloads[BOOTSTRAP_PAYLOAD])
+            and gameweek_is_over(capture.payloads, gameweek)
         ]
     except (DataError, ValueError, TypeError, KeyError):
         settled = []
     actual = None
     actual_reason: str | None = None
+    checked = True
     for capture in sorted(
         settled, key=lambda item: as_instant(item.metadata.captured_at_utc), reverse=True
     ):
+        if not _history_is_final(capture, gameweek):
+            # The matches are over and the game has applied no substitution yet.
+            try:
+                early = early_member_week(capture.payloads, entry_id=entry_id, gameweek=gameweek)
+            except EARLY_SCORE_ERRORS:
+                continue
+            base.update(
+                outcome_snapshot_id=capture.metadata.snapshot_id,
+                outcome_captured_at_utc=capture.metadata.captured_at_utc,
+            )
+            actual, checked = _early_actual(early), False
+            break
+        checked = gameweek_is_checked(capture.payloads, gameweek)
         history = capture.payloads.get(entry_history_payload(entry_id))
         if history is None:
             continue
@@ -822,8 +867,34 @@ def no_advice_week(
             actual_reason = "actual_score_missing"
         break
     return WeekReview(
-        **base, status="unavailable", reason=reason, actual=actual, actual_reason=actual_reason
+        **base,
+        status="unavailable",
+        reason=reason,
+        actual=actual,
+        actual_reason=actual_reason,
+        data_checked=checked or actual is None,
     )
+
+
+def _history_is_final(capture: CapturedSnapshot, gameweek: int) -> bool:
+    """Whether a member's own history row is the week as the game scores it.
+
+    It is once the game has finalised the week, checked or not: the automatic
+    substitutions and the vice-captains are applied then. In a capture where only the
+    fixtures say the week is over, the row is short for a member whose starter did not
+    play, and the member's week is scored from their picks instead.
+    """
+
+    return gameweek_is_checked(capture.payloads, gameweek) or gameweek_is_finalised(
+        capture.payloads, gameweek
+    )
+
+
+def _early_actual(week: EntryGameweekPoints) -> ActualScore:
+    """A week scored from picks, as the member's side of a review: gross, cost and net."""
+
+    cost = float(week.transfer_cost or 0)
+    return ActualScore(float(week.points), cost, float(week.points) - cost)
 
 
 def score_selected_week(
@@ -847,7 +918,7 @@ def score_selected_week(
             capture
             for capture in captures
             if as_instant(capture.metadata.captured_at_utc) >= as_instant(deadline_utc)
-            and gameweek in scored_gameweeks(capture.payloads[BOOTSTRAP_PAYLOAD])
+            and gameweek_is_over(capture.payloads, gameweek)
         ]
     except (DataError, ValueError, TypeError, KeyError):
         return WeekReview(**base, status="unavailable", reason="invalid_outcomes")
@@ -857,11 +928,13 @@ def score_selected_week(
     if not with_outcomes:
         return WeekReview(**base, status="unavailable", reason="missing_outcomes")
     capture = max(with_outcomes, key=lambda item: as_instant(item.metadata.captured_at_utc))
+    unsettled = WeekReview(**base, status="unsettled", reason="not_settled")
     base.update(
         outcome_snapshot_id=capture.metadata.snapshot_id,
         outcome_captured_at_utc=capture.metadata.captured_at_utc,
     )
     try:
+        checked = gameweek_is_checked(capture.payloads, gameweek)
         outcomes = live_event_outcomes(
             capture.payloads[live_payload(gameweek)],
             capture.payloads[BOOTSTRAP_PAYLOAD],
@@ -875,6 +948,39 @@ def score_selected_week(
             else "invalid_outcomes"
         )
         return WeekReview(**base, status="unavailable", reason=reason)
+    newest_first = sorted(
+        settled, key=lambda item: as_instant(item.metadata.captured_at_utc), reverse=True
+    )
+    if not _history_is_final(capture, gameweek):
+        # The matches are over and the game has applied no substitution yet, so the
+        # member's own row is short. Their week is scored from the picks they named, in
+        # the newest such capture that holds them; without one the week waits.
+        for held_capture in newest_first:
+            if _history_is_final(held_capture, gameweek):
+                continue
+            try:
+                early = _early_actual(
+                    early_member_week(
+                        held_capture.payloads,
+                        entry_id=entry_id,
+                        gameweek=gameweek,
+                        outcomes=outcomes,
+                    )
+                )
+            except EARLY_SCORE_ERRORS:
+                continue
+            return WeekReview(
+                **base,
+                status="available",
+                reason=None,
+                suggested=suggested,
+                actual=early,
+                actual_reason=None,
+                net_difference=suggested.net_points - early.net_points,
+                players=players,
+                data_checked=False,
+            )
+        return unsettled
     actual = None
     actual_reason: str | None = "actual_score_missing"
     try:
@@ -889,9 +995,7 @@ def score_selected_week(
     except (DataError, ValueError, TypeError):
         actual_reason = "actual_score_invalid"
     if actual is not None:
-        for held_capture in sorted(
-            settled, key=lambda item: as_instant(item.metadata.captured_at_utc), reverse=True
-        ):
+        for held_capture in newest_first:
             if not all(
                 path in held_capture.payloads
                 for path in (
@@ -925,6 +1029,7 @@ def score_selected_week(
         actual_reason=actual_reason,
         net_difference=suggested.net_points - actual.net_points if actual else None,
         players=players,
+        data_checked=checked,
     )
 
 
@@ -1060,6 +1165,9 @@ def settled_member_week_comparisons(
     for entry_id, weeks in reviews.items():
         for week in weeks:
             if week.status != "available" or week.actual is None or week.net_difference is None:
+                continue
+            if not week.data_checked:
+                # Reviewed before the game's check: published, and not yet a measurement.
                 continue
             if week.advice_sha256 is None or week.outcome_snapshot_id is None:
                 raise SuggestionEvaluationError(
@@ -1214,7 +1322,7 @@ def live_series_reading(
 
 def _history_week(week: WeekReview, record: Mapping[str, Any] | None) -> dict[str, Any]:
     """Add only recorded decisions from the exact publication already selected for this week."""
-    result = asdict(week)
+    result = week_document(week)
     if record is None:
         return result
     documents = cast(list[dict[str, Any]], record.get("advice", []))
@@ -1364,7 +1472,7 @@ def publish_suggestion_histories(
                 weeks.append(_history_week(week, selected_records.get((entry_id, week.gameweek))))
             except (DataError, ValueError, TypeError, KeyError, OSError):
                 # Malformed optional rows cannot erase the independently reviewed baseline.
-                weeks.append(asdict(week))
+                weeks.append(week_document(week))
         document = {
             "contract_version": CONTRACT_VERSION,
             "generated_at_utc": as_of_snapshot.metadata.captured_at_utc,

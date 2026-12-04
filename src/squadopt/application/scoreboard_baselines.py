@@ -12,10 +12,10 @@ from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     gameweek_deadlines,
+    gameweek_is_over,
     live_event_outcomes,
     live_payload,
     player_snapshot,
-    scored_gameweeks,
 )
 from squadopt.data.timestamps import as_instant
 from squadopt.evaluation.benchmarks import build_constrained_ownership_template
@@ -85,7 +85,9 @@ def human_baseline_rows(
             or infer_season(settled) != entry.season
             or as_instant(pre.metadata.captured_at_utc) >= deadline_at
             or not deadline_at < as_instant(settled.metadata.captured_at_utc) <= cutoff
-            or entry.gameweek not in scored_gameweeks(settled.payloads[BOOTSTRAP_PAYLOAD])
+            # Over by either answer: the game's check, or every match of the week
+            # finished. The scoreboard publishes a week on the second without waiting.
+            or not gameweek_is_over(settled.payloads, entry.gameweek)
         ):
             continue
         deadlines = {
