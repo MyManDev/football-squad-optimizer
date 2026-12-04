@@ -130,6 +130,7 @@ export function DifferenceBars({
   labels: { captain: string; transfers: string; hits: string; lineup: string };
   format: (value: number) => string;
 }) {
+  // A week nobody paid a penalty in has no penalty bar.
   const rows = (
     [
       ["captain", labels.captain, parts.captain],
@@ -137,7 +138,9 @@ export function DifferenceBars({
       ["hits", labels.hits, parts.hits],
       ["lineup", labels.lineup, parts.lineup],
     ] as const
-  ).map(([key, label, value]) => ({ key, label, value }));
+  )
+    .filter(([key, , value]) => key !== "hits" || value !== 0)
+    .map(([key, label, value]) => ({ key, label, value }));
   const { frame, width } = useChartWidth();
   const plot = width - LABEL_COLUMN - 16;
   const zero = LABEL_COLUMN + plot / 2;

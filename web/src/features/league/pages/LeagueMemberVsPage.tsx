@@ -18,9 +18,10 @@ import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
 
 /**
  * VS SQUADOPT: one gameweek at a time, in detail. What the member would have scored with
- * SquadOpt's plan against what they scored; what the plan said (moves, captain, chip) beside
- * what the member did; where the difference came from (captain, transfers, hits, the rest of the squad); and SquadOpt's squad with every
- * player's points. The latest settled week opens first; a selector moves between weeks. The
+ * SquadOpt's plan against what they scored; SquadOpt's choice (moves, captain) beside the
+ * member's, with a chip or a transfer penalty named only where there was one; where the
+ * difference came from; and SquadOpt's squad, the eleven's points as they counted, the bench
+ * under a dashed line, and the total. The latest settled week opens first; a selector moves between weeks. The
  * owner asked for this page to analyse, so it is the one page that says things in sentences.
  */
 export function LeagueMemberVsPage() {
@@ -152,12 +153,14 @@ function WeekAnalysis({
   const captain = week.players.find((player) => player.captain) ?? null;
   const parts = breakdown(week);
   const favoursSystem = week.net_difference! >= 0;
-  const chipWord =
-    suggested.chip === "3xc"
-      ? history.triple
-      : suggested.chip
-        ? history[suggested.chip]
-        : history.noChip;
+  const suggestedChip =
+    suggested.chip === null
+      ? null
+      : suggested.chip === "3xc"
+        ? history.triple
+        : history[suggested.chip];
+  // The record names the member's chip only through the captain: a tripled captain is one.
+  const actualChip = detail?.captain.multiplier === 3 ? history.triple : null;
   const starters = week.players.filter((player) => player.role === "starter");
   const bench = week.players.filter((player) => player.role === "bench");
   return (
@@ -210,22 +213,19 @@ function WeekAnalysis({
               )}
             </dd>
             <dt>{copy.captain}</dt>
-            <dd>
-              {captain === null ? (
-                "—"
-              ) : (
-                <>
-                  <strong>{captain.name}</strong>
-                  <span className={styles.movePoints}>
-                    {copy.countedOf(fmt(captain.realized_points), fmt(captain.counted_points))}
-                  </span>
-                </>
-              )}
-            </dd>
-            <dt>{copy.chip}</dt>
-            <dd>{chipWord}</dd>
-            <dt>{copy.hits}</dt>
-            <dd>{fmt(suggested.transfer_hit_points)}</dd>
+            <dd>{captain === null ? "—" : <strong>{captain.name}</strong>}</dd>
+            {suggestedChip !== null ? (
+              <>
+                <dt>{copy.chip}</dt>
+                <dd>{suggestedChip}</dd>
+              </>
+            ) : null}
+            {suggested.transfer_hit_points !== 0 ? (
+              <>
+                <dt>{copy.hits}</dt>
+                <dd>{fmt(suggested.transfer_hit_points)}</dd>
+              </>
+            ) : null}
             <dt>{copy.net}</dt>
             <dd className={styles.net}>{fmt(suggested.net_points)}</dd>
           </dl>
@@ -256,14 +256,21 @@ function WeekAnalysis({
                 <dt>{copy.captain}</dt>
                 <dd>
                   <strong>{detail.captain.name}</strong>
-                  <span className={styles.movePoints}>
-                    {copy.countedOf(fmt(detail.captain.points), fmt(detail.captain.counted_points))}
-                  </span>
                 </dd>
               </>
             ) : null}
-            <dt>{copy.hits}</dt>
-            <dd>{fmt(actual.transfer_hit_points)}</dd>
+            {actualChip !== null ? (
+              <>
+                <dt>{copy.chip}</dt>
+                <dd>{actualChip}</dd>
+              </>
+            ) : null}
+            {actual.transfer_hit_points !== 0 ? (
+              <>
+                <dt>{copy.hits}</dt>
+                <dd>{fmt(actual.transfer_hit_points)}</dd>
+              </>
+            ) : null}
             <dt>{copy.net}</dt>
             <dd className={styles.net}>{fmt(actual.net_points)}</dd>
           </dl>
@@ -291,7 +298,7 @@ function WeekAnalysis({
                   [
                     [copy.captain, parts.captain],
                     [copy.transfers, parts.transfers],
-                    [copy.hits, parts.hits],
+                    ...(parts.hits !== 0 ? ([[copy.hits, parts.hits]] as const) : []),
                     [copy.lineup, parts.lineup],
                   ] as const
                 ).map(([label, value]) => (
@@ -322,9 +329,6 @@ function WeekAnalysis({
                   <th scope="col" className={styles.number}>
                     {copy.points}
                   </th>
-                  <th scope="col" className={styles.number}>
-                    {copy.counted}
-                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -334,14 +338,27 @@ function WeekAnalysis({
                       {player.name}
                       {player.captain ? <span className={styles.badge}> C</span> : null}
                       {player.role === "bench" ? (
-                        <span className={styles.benchWord}> {copy.bench}</span>
+                        <span className="visually-hidden"> {copy.bench}</span>
                       ) : null}
                     </th>
-                    <td className={styles.number}>{fmt(player.realized_points)}</td>
-                    <td className={styles.number}>{fmt(player.counted_points)}</td>
+                    {/* The eleven's points as they counted, the captain's doubled; a benched
+                        player's own points, which the total leaves out unless they counted. */}
+                    <td className={styles.number}>
+                      {fmt(
+                        player.role === "bench" && player.counted_points === 0
+                          ? player.realized_points
+                          : player.counted_points,
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{history.total}</th>
+                  <td className={styles.number}>{fmt(suggested.gross_points)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </Card>

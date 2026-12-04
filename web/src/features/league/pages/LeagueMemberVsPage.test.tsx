@@ -228,13 +228,57 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     expect(screen.getByTestId("vs-difference-bars")).toBeInTheDocument();
     const squad = screen.getByRole("region", { name: copy.squad });
     expect(within(squad).getAllByRole("row").length).toBeGreaterThan(11);
-    // The points headings and their figures share the right-aligned column class.
-    const [, points, counted] = within(squad).getAllByRole("columnheader");
+    // One points column: its heading and its figures share the right-aligned column class.
+    const headings = within(squad).getAllByRole("columnheader");
+    expect(headings).toHaveLength(2);
     const firstRow = within(squad).getAllByRole("row")[1]!;
-    const [realized, countedCell] = within(firstRow).getAllByRole("cell");
-    for (const cell of [points, counted, realized, countedCell]) {
-      expect(cell!.className).toMatch(/number/);
+    for (const cell of [headings[1]!, within(firstRow).getByRole("cell")]) {
+      expect(cell.className).toMatch(/number/);
     }
+    // The eleven first, then the bench, then the total the plan's points add up to.
+    const rows = within(squad).getAllByRole("row").slice(1);
+    expect(rows.slice(0, 11).every((row) => row.dataset.role === "starter")).toBe(true);
+    expect(rows.slice(11, 15).every((row) => row.dataset.role === "bench")).toBe(true);
+    const total = rows.at(-1)!;
+    expect(total).toHaveTextContent(MESSAGES[language].suggestionHistory.total);
+    const week = history().payload.weeks[0]!;
+    expect(within(total).getByRole("cell")).toHaveTextContent(String(week.suggested!.gross_points));
+    // The captain's points stand as they counted.
+    const captain = week.players.find((player) => player.captain)!;
+    const captainRow = rows.find((row) => row.textContent!.includes(`${captain.name} C`))!;
+    expect(within(captainRow).getByRole("cell")).toHaveTextContent(String(captain.counted_points));
+  });
+
+  it("names a chip or a transfer penalty only on the side that had one", async () => {
+    open(language, history());
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
+    // Week 4: both sides paid a penalty and nobody played a chip.
+    const side = (title: string) =>
+      within(screen.getByRole("heading", { name: title }).closest("section")!);
+    expect(side(copy.said).getByText(copy.hits)).toBeInTheDocument();
+    expect(side(copy.did).getByText(copy.hits)).toBeInTheDocument();
+    expect(screen.queryByText(copy.chip)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/sayıldı|counted/);
+    // Week 5: nobody paid one, so neither card nor the difference names it.
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[1]!);
+    expect(screen.queryByText(copy.hits)).toBeNull();
+  });
+
+  it("names the chip on each side that played one", () => {
+    const document = structuredClone(history());
+    const week = document.payload.weeks[0]!;
+    week.suggested!.chip = "bboost";
+    week.actual!.details!.captain = {
+      ...week.actual!.details!.captain,
+      multiplier: 3,
+      counted_points: 18,
+    };
+    open(language, { ...document, payload: { ...document.payload, weeks: [week] } });
+    const words = MESSAGES[language].suggestionHistory;
+    const side = (title: string) =>
+      within(screen.getByRole("heading", { name: title }).closest("section")!);
+    expect(side(copy.said).getByText(words.bboost)).toBeInTheDocument();
+    expect(side(copy.did).getByText(words.triple)).toBeInTheDocument();
   });
 
   it("says there is no record where no week has both sides", () => {
