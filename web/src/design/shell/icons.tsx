@@ -34,6 +34,13 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
     </>
   ),
   league: <path d="M2 15.5h14M3 15.5v-5h4v5M7 15.5v-9h4v9M11 15.5V12h4v3.5" />,
+  // A plate with a spine and three ribs: the league seen through.
+  xray: (
+    <>
+      <rect x="3" y="2.5" width="12" height="13" rx="2" />
+      <path d="M9 5v8M6.5 6.5h5M5.5 9h7M6.5 11.5h5" />
+    </>
+  ),
   whatIf: <path d="M3 6h11.5l-3-3M15 12H3.5l3 3" />,
   llmopt: (
     <>

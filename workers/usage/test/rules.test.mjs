@@ -150,7 +150,7 @@ describe("a version 2 event", () => {
   it("names exactly the kinds and words ADR 0015 lists", () => {
     const sorted = (set) => [...set].sort();
     assert.deepEqual(sorted(KINDS), ["arrival", "click", "error", "scroll", "vital"]);
-    assert.equal(ZONES.size, 76);
+    assert.equal(ZONES.size, 81);
     for (const zone of ["nav", "decision", "pitch", "member-picker", "llmopt", "contribute", "page"]) assert.ok(ZONES.has(zone));
     // Added on 2026-11-23 for smaller boxes; the words they replaced stay readable above.
     for (const zone of [
@@ -166,6 +166,8 @@ describe("a version 2 event", () => {
       "fixtures-header", "fixtures-view", "fixtures-clubs", "fixtures-team", "fixtures-matrix",
       "contribute-header", "contribute-team", "contribute-position", "contribute-player", "contribute-form", "contribute-comments",
     ]) assert.ok(ZONES.has(zone), zone);
+    // Added on 2026-12-04 with the Lig Röntgeni page.
+    for (const zone of ["xray-header", "xray-tabs", "xray-ownership", "xray-favourites", "xray-niche"]) assert.ok(ZONES.has(zone), zone);
     assert.deepEqual(sorted(TARGETS), ["control", "plain"]);
     assert.deepEqual(sorted(MARKS), ["dead", "none", "rage"]);
     assert.deepEqual(sorted(DWELLS), ["long", "s15", "s180", "s30", "s5", "s60", "s600"]);

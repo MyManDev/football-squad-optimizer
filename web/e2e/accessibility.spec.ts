@@ -523,6 +523,7 @@ base(
       navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
       navigation.getByRole("link", { name: "Lig", exact: true }),
+      navigation.getByRole("link", { name: "Lig Röntgeni", exact: true }),
       ...[
         "Kadroyu kendin dene",
         "Rakiple yan yana",
