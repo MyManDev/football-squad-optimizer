@@ -106,18 +106,25 @@ deadlines from the public bootstrap and starts at most one weekly run
   `no_evidence_this_run` and its pages offer no word. It is skipped when the final run would
   start before it could finish, and late after 7 h (`--run-hours 7`): the run itself, then,
   from GW11, its release and the backend's move in the same tick. It also waits until the
-  gameweek before is finished and checked: a deadline inside the window can come while the
-  previous gameweek is still being played (GW12 closed six days after GW11), and a capture
-  then is mid-gameweek, which the handoff refuses.
+  gameweek before is over: a deadline inside the window can come while the previous gameweek
+  is still being played (GW12 closed six days after GW11), and a capture then is
+  mid-gameweek, which the handoff refuses.
 - **The final run** once a gameweek, with club news, which its manager's word reads
   (`--rotation --rotation-capture <its capture>`). It starts 8 h before the deadline on this
-  host (`--final-lead-hours 8`), once the gameweek before is finished and checked; until then
-  it waits tick by tick while a run still fits before the deadline (`--run-hours`), and a
-  week that is checked too late for that is reported as a missed final run. A midweek round
-  closes soon after the week before: GW14 of 2026-27 has its final run 31 h after GW13's last
-  kickoff, and GW11 took 21 h to be checked. D2 chose 4 h, but the first run here, on 2026-11-04, took
-  4 h 29 min and its release 1 h 40 min; with the backend's move after it, 4 h does not reach
-  the deadline (#1243, 2026-11-04).
+  host (`--final-lead-hours 8`), once the gameweek before is over; until then it waits tick
+  by tick while a run still fits before the deadline (`--run-hours`), and a week that ends
+  too late for that is reported as a missed final run. D2 chose 4 h, but the first run here,
+  on 2026-11-04, took 4 h 29 min and its release 1 h 40 min; with the backend's move after
+  it, 4 h does not reach the deadline (#1243, 2026-11-04).
+- **A gameweek is over** once every match of it is finished in the game's fixture list
+  (`fixtures/?event=<week>`, read on a tick whose answer turns on it), or once the bootstrap
+  calls its event finished and checked. The check follows the last match by many hours: GW11
+  took 21 h, and GW13 was unchecked 13 h after its last kickoff with every fixture finished
+  and its bonus in. A run started in between reads the week's points as the game shows them
+  after the last match. What reads a final score (the scoreboard's nets, the league table's
+  week, the advice history, the settled outcomes) still waits for the check and takes it from
+  the first run after it. A fixtures read that fails leaves the week as not over for that
+  tick and raises no alarm.
 - **A fixture gap** (D4): while the next deadline is more than 9 days away at the morning time
   (`LEAD_WINDOW_DAYS`, `--lead-window-days`), one morning run starts, the first once the
   gameweek before is finished and checked, and publishes its settled view; the other mornings
