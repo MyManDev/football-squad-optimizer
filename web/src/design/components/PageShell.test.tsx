@@ -196,9 +196,9 @@ describe("the app shell on a desktop", () => {
     expect(location()).toBe("/fixtures");
     expect(screen.getByRole("link", { name: TR.fixtures })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: TR.thisWeek })).toHaveAttribute("href", path);
-    expect(screen.getByRole("link", { name: TR.whatIf })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: TR.chips })).toHaveAttribute(
       "href",
-      `${OWN}/what-if?mode=ortak-koru`,
+      `${OWN}/chips?mode=ortak-koru`,
     );
     expect(window.localStorage.getItem("squadopt.viewer")).toBeNull();
     expect(Object.keys(window.localStorage)).not.toContain("squadopt.member");
@@ -244,7 +244,6 @@ describe("the app shell on a desktop", () => {
       TR.thisWeek,
       TR.league,
       TR.xray,
-      TR.whatIf,
       TR.duel,
       TR.chips,
       TR.history,

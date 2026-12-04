@@ -9,7 +9,7 @@ import { planIdentity, retainedPlan } from "../src/features/league/llmopt/planHi
 import { MESSAGES } from "../src/i18n/messages";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
 import { reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
@@ -56,6 +56,18 @@ test("the mobile sidebar opens LLMOPT as a reloadable team page", async ({ page 
   await expect(sidebarLink).toHaveAttribute("aria-current", "page");
 });
 
+// The what-if squad's page is gone: its address leads here, for the same team.
+test("an address of the removed what-if page opens the team's rules page", async ({ page }) => {
+  await installLeagueMocks(page);
+  await page.goto(`/league/${LEAGUE}/members/${ENTRY}/what-if?mode=saf-puan&window=1`);
+  await expect(page).toHaveURL(PAGE);
+  await expect(
+    page.getByRole("heading", { level: 1, name: MESSAGES.tr.shell.llmopt }),
+  ).toBeVisible();
+  await expect(page.getByText(MESSAGES.tr.shell.notFound)).toHaveCount(0);
+  await expect(page.locator("#sidebar nav a[aria-current='page']")).toHaveAttribute("href", PAGE);
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`a new rule uses the page motion preference (${reducedMotion})`, async ({ page }) => {
     await installLeagueMocks(page);
@@ -79,7 +91,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
-test("interpretation previews the constraints before the two advice requests", async ({ page }) => {
+test("the chosen rules are listed before the two advice requests", async ({ page }) => {
   test.skip(!API, "API build required");
   await installLeagueMocks(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -90,7 +102,6 @@ test("interpretation previews the constraints before the two advice requests", a
     name: player.name,
     team: player.team,
   }));
-  const message = "No hits. Keep the free transfer if possible.";
   const posts: { preferences: Record<string, unknown>; window: number }[] = [];
   await page.route(`${API}/api/v1/contributions/players`, (route) =>
     answer(route, { season: squad.season, players }),
@@ -108,19 +119,6 @@ test("interpretation previews the constraints before the two advice requests", a
       preferences: { available: true },
     }),
   );
-  await routeChat(page, API, async (route) => {
-    if (route.request().method() === "POST") {
-      expect(route.request().postDataJSON()).toMatchObject({
-        message,
-        locale: "en",
-        draft: { hard: [], soft: [] },
-      });
-    }
-    await answer(route, {
-      status: "draft",
-      draft: { hard: [{ kind: "no_hits" }], soft: [{ kind: "hold_transfers" }] },
-    });
-  });
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, async (route) => {
     if (route.request().method() !== "POST") {
       await answer(route, {});
@@ -150,9 +148,7 @@ test("interpretation previews the constraints before the two advice requests", a
 
   await page.goto(PAGE);
 
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan instructions" }).fill(message);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await chooseRules(page, { hard: [{ kind: "no_hits" }], soft: [{ kind: "hold_transfers" }] });
   const compute = page.getByRole("button", { name: "Compute plans" });
   const rules = page.getByRole("main").getByRole("listitem");
   await expect(rules.filter({ hasText: "No transfer hits" })).toBeVisible();
@@ -175,72 +171,20 @@ test("interpretation previews the constraints before the two advice requests", a
     ]),
   );
   expect(posts.filter(({ preferences }) => preferences.hold_transfers === true)).toHaveLength(1);
-  expect(JSON.stringify(posts)).not.toContain(message);
   await expect(page.getByRole("heading", { name: "Base plan" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Preferred plan" })).toBeVisible();
   await expect(page.getByText("Difference from first plan", { exact: true })).toBeVisible();
-  const chat = page.getByRole("listitem").filter({ hasText: message });
   const preferred = page.getByRole("article").filter({ hasText: "Preferred plan" });
-  expect(await chat.evaluate((row) => getComputedStyle(row).animationDuration)).toBe("0.2s");
   expect(await preferred.evaluate((card) => getComputedStyle(card).animationDuration)).toBe("0.4s");
 });
 
-test("clarification keeps the first request and pauses calculation", async ({ page }) => {
-  test.skip(!API, "API build required");
-  await installLeagueMocks(page);
-  await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
-  const squad = mockEntrySquadEnvelopes[ENTRY]!.payload;
-  const requested = "Buy Smith.";
-  const question = "Which team does Smith play for?";
-  const reply = "Chelsea.";
-  const playerId = 999;
-  await page.route(`${API}/api/v1/contributions/players`, (route) =>
-    answer(route, {
-      season: squad.season,
-      players: [{ id: playerId, name: "Smith", team: "Chelsea" }],
-    }),
-  );
-  await routeChat(page, API, async (route) => {
-    if (route.request().method() === "OPTIONS") return answer(route, null);
-    const body = route.request().postDataJSON();
-    if (body.message === requested) {
-      return answer(route, { status: "clarification", message: question });
-    }
-    expect(body).toMatchObject({
-      message: reply,
-      clarification: { message: requested, question },
-    });
-    return answer(route, {
-      status: "draft",
-      draft: { hard: [{ kind: "include_player", player_id: playerId }], soft: [] },
-    });
-  });
-
-  await page.goto(PAGE);
-
-  await holdModel(page);
-  const input = page.getByRole("textbox", { name: "Plan instructions" });
-  const send = page.getByRole("button", { name: "Send", exact: true });
-  await input.fill(requested);
-  await send.click();
-  await expect(page.getByText(question, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Compute plans" })).toBeDisabled();
-  await input.fill(reply);
-  await send.click();
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "Include player · Smith" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Compute plans" })).toBeEnabled();
-});
-
 for (const wildcardHeld of [true, false]) {
-  test(`a preferred Wildcard in chat checks held chips (${wildcardHeld})`, async ({ page }) => {
+  test(`a preferred Wildcard checks held chips (${wildcardHeld})`, async ({ page }) => {
     test.skip(!API, "API build required");
     await installLeagueMocks(page);
     await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
     const squad = mockEntrySquadEnvelopes[ENTRY]!.payload;
     const player = squad.starting_xi[0]!;
-    const message = `Keep ${player.name} and play Wildcard if possible.`;
     const posts: { chip?: string; preferences: Record<string, unknown> }[] = [];
     await page.route(`${API}/api/v1/contributions/players`, (route) =>
       answer(route, {
@@ -260,15 +204,6 @@ for (const wildcardHeld of [true, false]) {
         managers_word: { available: false },
         preferences: { available: true },
         chips: { held_by_entry: { [ENTRY]: wildcardHeld ? ["wildcard"] : [] } },
-      }),
-    );
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: {
-          hard: [{ kind: "keep_player", player_id: player.player_id }],
-          soft: [{ kind: "wildcard" }],
-        },
       }),
     );
     await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
@@ -293,9 +228,10 @@ for (const wildcardHeld of [true, false]) {
 
     await page.goto(PAGE);
 
-    await holdModel(page);
-    await page.getByRole("textbox", { name: "Plan instructions" }).fill(message);
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await chooseRules(page, {
+      hard: [{ kind: "keep_player", player_id: player.player_id }],
+      soft: [{ kind: "wildcard" }],
+    });
     await expect(page.getByRole("button", { name: "Remove · Play Wildcard" })).toBeVisible();
     expect(posts).toHaveLength(0);
     await page.getByRole("button", { name: "Compute plans" }).click();
@@ -322,13 +258,12 @@ for (const wildcardHeld of [true, false]) {
   });
 }
 
-test("a Turkish club request lets the optimizer pick the three players", async ({ page }) => {
+test("a Turkish club count lets the optimizer pick the three players", async ({ page }) => {
   test.skip(!API, "API build required");
   await installLeagueMocks(page);
   await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
   const squad = mockEntrySquadEnvelopes[ENTRY]!.payload;
-  const message = "Wildcard kullan, Brighton'dan 3 oyuncu al. Oyuncuları sen seç.";
-  const clubCount = { club: "Brighton", count: 3, scope: "transfers_in" };
+  const clubCount = { club: "Brighton", count: 3, scope: "transfers_in" } as const;
   const posts: {
     chip: string;
     preferences: { club_counts?: unknown; include_players?: number[] };
@@ -357,15 +292,6 @@ test("a Turkish club request lets the optimizer pick the three players", async (
       chips: { available: ["wildcard"], held_by_entry: { [ENTRY]: ["wildcard"] } },
     }),
   );
-  await routeChat(page, API, (route) => {
-    if (route.request().method() === "POST") {
-      expect(route.request().postDataJSON()).toMatchObject({ message, locale: "tr" });
-    }
-    return answer(route, {
-      status: "draft",
-      draft: { hard: [{ kind: "wildcard" }, { kind: "club_count", ...clubCount }], soft: [] },
-    });
-  });
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() !== "POST") return answer(route, null);
     const body = route.request().postDataJSON() as (typeof posts)[number];
@@ -384,9 +310,7 @@ test("a Turkish club request lets the optimizer pick the three players", async (
 
   await page.goto(PAGE);
 
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan talimatların" }).fill(message);
-  await page.getByRole("button", { name: "Gönder", exact: true }).click();
+  await chooseRules(page, { hard: [{ kind: "wildcard" }, { kind: "club_count", ...clubCount }] });
   await expect(page.getByRole("button", { name: "Kaldır · Wildcard kullan" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Kaldır · Brighton · Gelen transferler · tam olarak 3" }),
@@ -407,8 +331,6 @@ test("a Turkish plan holds now, buys next week and caps three weeks of hits", as
   const squad = mockEntrySquadEnvelopes[ENTRY]!.payload;
   const outgoing = squad.starting_xi.find((player) => player.position === "MID")!;
   const incoming = { ...outgoing, player_id: 9081321, name: "Bukayo Saka", team: "Arsenal" };
-  const message =
-    "Bu hafta transferi sakla, haftaya Saka'yı al. Üç haftada en fazla 4 puan ceza öde.";
   const posts: { window: number; preferences: Record<string, unknown> }[] = [];
   await page.route(`${API}/api/v1/contributions/players`, (route) =>
     answer(route, {
@@ -429,23 +351,6 @@ test("a Turkish plan holds now, buys next week and caps three weeks of hits", as
       preferences: { available: true },
     }),
   );
-  await routeChat(page, API, (route) => {
-    if (route.request().method() === "POST") {
-      expect(route.request().postDataJSON()).toMatchObject({ message, locale: "tr" });
-    }
-    return answer(route, {
-      status: "draft",
-      draft: {
-        window: 3,
-        hard: [
-          { kind: "hold_transfers", week: 1 },
-          { kind: "buy_player", player_id: incoming.player_id, week: 2 },
-          { kind: "hit_budget", points: 4 },
-        ],
-        soft: [],
-      },
-    });
-  });
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() !== "POST") return answer(route, null);
     const body = route.request().postDataJSON() as (typeof posts)[number];
@@ -472,9 +377,14 @@ test("a Turkish plan holds now, buys next week and caps three weeks of hits", as
 
   await page.goto(PAGE);
 
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan talimatların" }).fill(message);
-  await page.getByRole("button", { name: "Gönder", exact: true }).click();
+  await chooseRules(page, {
+    window: 3,
+    hard: [
+      { kind: "hold_transfers", week: 1 },
+      { kind: "buy_player", player_id: incoming.player_id, week: 2 },
+      { kind: "hit_budget", points: 4 },
+    ],
+  });
   await expect(page.getByLabel("Plan süresi")).toHaveValue("3");
   await expect(
     page.getByRole("button", { name: "Kaldır · Transferi sakla · Bu hafta" }),
@@ -533,12 +443,6 @@ test("a future Wildcard is checked on its own week", async ({ page }) => {
       chips: { held_by_entry: { [ENTRY]: [] } },
     }),
   );
-  await routeChat(page, API, (route) =>
-    answer(route, {
-      status: "draft",
-      draft: { window: 3, hard: [{ kind: "wildcard", week: 2 }], soft: [] },
-    }),
-  );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() !== "POST") return answer(route, null);
     const body = route.request().postDataJSON();
@@ -573,9 +477,7 @@ test("a future Wildcard is checked on its own week", async ({ page }) => {
     });
   });
   await page.goto(PAGE);
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan talimatların" }).fill("Wildcard'ı haftaya kullan.");
-  await page.getByRole("button", { name: "Gönder", exact: true }).click();
+  await chooseRules(page, { window: 3, hard: [{ kind: "wildcard", week: 2 }] });
   await expect(
     page.getByRole("button", { name: "Kaldır · Wildcard kullan · 2. hafta" }),
   ).toBeVisible();
@@ -619,16 +521,6 @@ test("three-week alternatives preserve hard rules and offer different opening mo
       managers_word: { available: false },
     }),
   );
-  await routeChat(page, API, (route) =>
-    answer(route, {
-      status: "draft",
-      draft: {
-        window: 3,
-        hard: [{ kind: "keep_player", player_id: protectedPlayer.player_id }, { kind: "no_hits" }],
-        soft: [],
-      },
-    }),
-  );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() !== "POST") return answer(route, null);
     const body = route.request().postDataJSON() as (typeof posts)[number];
@@ -665,11 +557,10 @@ test("three-week alternatives preserve hard rules and offer different opening mo
 
   await page.goto(PAGE);
 
-  await holdModel(page);
-  await page
-    .getByRole("textbox", { name: "Plan talimatların" })
-    .fill("Üç haftalık plan yap. Kalecim kalsın ve puan cezası alma.");
-  await page.getByRole("button", { name: "Gönder", exact: true }).click();
+  await chooseRules(page, {
+    window: 3,
+    hard: [{ kind: "keep_player", player_id: protectedPlayer.player_id }, { kind: "no_hits" }],
+  });
   await expect(page.getByLabel("Plan süresi")).toHaveValue("3");
   expect(posts).toHaveLength(0);
   await page.getByRole("button", { name: "Planları hesapla" }).click();
@@ -714,8 +605,6 @@ test("preferred players are priced individually and only shown within their exac
     { ...outgoing, player_id: 9081321, name: "Bukayo Saka", team: "Arsenal" },
     { ...outgoing, player_id: 9081322, name: "Second Target" },
   ];
-  const message =
-    "Üç haftalık ve cezasız plan yap. Saka ve Second Target için ayrı ayrı 1,5 puana kadarlık farkı kabul ediyorum.";
   const posts: { window: number; preferences: Record<string, unknown> }[] = [];
   await page.route(`${API}/api/v1/contributions/players`, (route) =>
     answer(route, {
@@ -734,20 +623,6 @@ test("preferred players are priced individually and only shown within their exac
       preferences: { available: true },
       top100: { available: false, weights: [] },
       managers_word: { available: false },
-    }),
-  );
-  await routeChat(page, API, (route) =>
-    answer(route, {
-      status: "draft",
-      draft: {
-        window: 3,
-        hard: [{ kind: "no_hits" }],
-        soft: players.map(({ player_id }) => ({
-          kind: "include_player",
-          player_id,
-          max_cost_tenths: 15,
-        })),
-      },
     }),
   );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
@@ -787,9 +662,15 @@ test("preferred players are priced individually and only shown within their exac
 
   await page.goto(PAGE);
 
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan talimatların" }).fill(message);
-  await page.getByRole("button", { name: "Gönder", exact: true }).click();
+  await chooseRules(page, {
+    window: 3,
+    hard: [{ kind: "no_hits" }],
+    soft: players.map(({ player_id }) => ({
+      kind: "include_player" as const,
+      player_id,
+      max_cost_tenths: 15,
+    })),
+  });
   await expect(
     page.getByRole("button", {
       name: "Kaldır · Oyuncuyu kadroya al · Bukayo Saka · En fazla 1,5 puan",
@@ -870,20 +751,6 @@ async function checkCombinedPrices(page: Page, vNext: boolean) {
       managers_word: { available: false },
     }),
   );
-  await routeChat(page, API, (route) =>
-    answer(route, {
-      status: "draft",
-      draft: {
-        window: 3,
-        hard: [{ kind: "no_hits" }],
-        soft: players.map(({ player_id }, index) => ({
-          kind: "include_player",
-          player_id,
-          ...(index < 2 ? { max_cost_tenths: 15 } : {}),
-        })),
-      },
-    }),
-  );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() === "OPTIONS") return answer(route, null);
     const posted = route.request().method() === "POST";
@@ -925,14 +792,17 @@ async function checkCombinedPrices(page: Page, vNext: boolean) {
 
   await page.goto(PAGE);
 
-  await holdModel(page);
-  await page
-    .getByRole("textbox", { name: "Plan instructions" })
-    .fill("No hits. The first two are worth up to 1.5 points each. Also prefer the third player.");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await chooseRules(page, {
+    window: 3,
+    hard: [{ kind: "no_hits" }],
+    soft: players.map(({ player_id }, index) => ({
+      kind: "include_player" as const,
+      player_id,
+      ...(index < 2 ? { max_cost_tenths: 15 } : {}),
+    })),
+  });
   let archived: string | undefined;
   if (!vNext) {
-    await expect(page.getByText("Instructions updated.", { exact: true })).toBeVisible();
     const plan = retainedPlan(mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1).payload);
     archived = await planIdentity(plan);
     await page.evaluate(
@@ -1035,16 +905,6 @@ test("a waiting run survives reload and an edit closes it without a follow-up", 
       managers_word: { available: false },
     }),
   );
-  await routeChat(page, API, (route) =>
-    answer(route, {
-      status: "draft",
-      draft: {
-        window: route.request().postDataJSON()?.message.includes("three weeks") ? 3 : 1,
-        hard: [{ kind: "no_hits" }],
-        soft: [],
-      },
-    }),
-  );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() === "OPTIONS") return answer(route, null);
     if (route.request().method() !== "POST") return route.fulfill({ status: 404, headers: CORS });
@@ -1077,9 +937,7 @@ test("a waiting run survives reload and an edit closes it without a follow-up", 
   });
   await page.clock.install();
   await page.goto(PAGE);
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan instructions" }).fill("No hits.");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await chooseRules(page, { hard: [{ kind: "no_hits" }] });
   await startQueuedJob(
     page,
     "waiting-main",
@@ -1099,9 +957,7 @@ test("a waiting run survives reload and an edit closes it without a follow-up", 
   expect(posts).toHaveLength(1);
   // The same tab still has a one-week grant. Its next, three-week calculation uses
   // the legacy request and never attempts a repair or a follow-up from the old run.
-  await holdModel(page);
-  await page.getByRole("textbox", { name: "Plan instructions" }).fill("No hits over three weeks.");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await chooseRules(page, { window: 3, hard: [{ kind: "no_hits" }] });
   await page.getByRole("button", { name: "Compute plans" }).click();
   await expect.poll(() => posts.length).toBe(2);
   expect(posts[1]).toMatchObject({ window: 3 });
@@ -1143,18 +999,6 @@ for (const locale of ["tr", "en"] as const) {
         managers_word: { available: false },
       }),
     );
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: {
-          hard: [],
-          soft: [
-            ...players.map(({ id }) => ({ kind: "keep_player", player_id: id })),
-            { kind: "no_hits" },
-          ],
-        },
-      }),
-    );
     await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
       if (route.request().method() === "OPTIONS") return answer(route, null);
       if (route.request().method() !== "POST") return route.fulfill({ status: 404, headers: CORS });
@@ -1177,13 +1021,12 @@ for (const locale of ["tr", "en"] as const) {
       });
     });
     await page.goto(PAGE);
-    await holdModel(page);
-    await page
-      .getByRole("textbox", { name: locale === "tr" ? "Plan talimatların" : "Plan instructions" })
-      .fill("Keep both players if possible.");
-    await page
-      .getByRole("button", { name: locale === "tr" ? "Gönder" : "Send", exact: true })
-      .click();
+    await chooseRules(page, {
+      soft: [
+        ...players.map(({ id }) => ({ kind: "keep_player" as const, player_id: id })),
+        { kind: "no_hits" },
+      ],
+    });
     await page
       .getByRole("button", { name: locale === "tr" ? "Planları hesapla" : "Compute plans" })
       .click();

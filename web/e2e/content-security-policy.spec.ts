@@ -4,9 +4,8 @@ import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
 
-// ADR 0017 step 3: a member's model key is held in the tab, so the page runs only the site's
-// own scripts and sends only to the hosts its policy names. The preview sends the policy the
-// build ships (vite/sitePolicy.ts). The refusals here are made on purpose, on addresses that
+// The page runs only the site's own scripts and sends only to the hosts its policy names. The
+// preview sends the policy the build ships (vite/sitePolicy.ts). The refusals here are made on purpose, on addresses that
 // carry `csp-probe`, which e2e/cspReport.teardown.ts leaves out of the run's own count.
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.trim().replace(/\/+$/, "") ?? "";
@@ -63,11 +62,11 @@ test("every kind of response carries the policy and the other site-wide headers"
     expect(directive(policy, "object-src"), address).toEqual(["'none'"]);
     expect(directive(policy, "base-uri"), address).toEqual(["'none'"]);
     expect(directive(policy, "frame-ancestors"), address).toEqual(["'none'"]);
-    const connect = directive(policy, "connect-src");
-    expect(connect[0], address).toBe("'self'");
-    if (API !== "") expect(connect[1], address).toBe(API);
-    expect(connect, address).toContain("https://api.anthropic.com");
-    expect(connect, address).not.toContain("{advice-api-origin}");
+    expect(directive(policy, "connect-src"), address).toEqual([
+      "'self'",
+      ...(API === "" ? [] : [API]),
+      "https://cloudflareinsights.com",
+    ]);
     expect(headers["x-content-type-options"], address).toBe("nosniff");
     expect(headers["referrer-policy"], address).toBe("strict-origin-when-cross-origin");
     expect(headers["permissions-policy"], address).toContain("camera=()");
@@ -80,9 +79,11 @@ test("a request to a host the policy does not name never leaves the page", async
     probeReached += 1;
     return route.fulfill({ body: "{}", headers: CORS });
   });
-  await page.route("https://api.openai.com/**", (route) =>
-    route.fulfill({ body: "{}", headers: CORS }),
-  );
+  let providerReached = 0;
+  await page.route("https://api.openai.com/**", (route) => {
+    providerReached += 1;
+    return route.fulfill({ body: "{}", headers: CORS });
+  });
   const refusals = await watchRefusals(page);
   await page.goto("/privacy?csp-probe=1");
   await expect(page.getByRole("main")).toBeVisible();
@@ -98,22 +99,24 @@ test("a request to a host the policy does not name never leaves the page", async
     }
     return {
       probe: await send(`${probe}/collect`),
-      provider: await send("https://api.openai.com/v1/models"),
+      provider: await send("https://api.openai.com/v1/models?csp-probe=1"),
       // A browser answers true and then refuses the beacon itself, so the report tells.
       queued: navigator.sendBeacon(`${probe}/beacon`, "key"),
     };
   }, PROBE_HOST);
 
-  expect(outcomes).toMatchObject({ probe: "refused", provider: "sent" });
+  expect(outcomes).toMatchObject({ probe: "refused", provider: "refused" });
   await expect
     .poll(refusals)
     .toEqual(
       expect.arrayContaining([
         `connect-src ${PROBE_HOST}/collect`,
         `connect-src ${PROBE_HOST}/beacon`,
+        expect.stringMatching(/^connect-src https:\/\/api\.openai\.com/),
       ]),
     );
   expect(probeReached).toBe(0);
+  expect(providerReached).toBe(0);
 });
 
 test("a script that is not the site's own does not run", async ({ page }) => {

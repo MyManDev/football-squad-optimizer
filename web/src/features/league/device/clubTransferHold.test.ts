@@ -7,7 +7,6 @@ import { memberWeekProblem } from "./lp/memberWeek";
 import { EXACT, lpText, row, term, type LpSolver } from "./lp/problem";
 import { solvePlan, solveWeek } from "./solve/week";
 import type { DeviceChip, DevicePlanDocument, DevicePlanEntry } from "./types";
-import { whatIfAccount } from "./whatIf";
 
 const require = createRequire(import.meta.url);
 let solver: LpSolver;
@@ -68,7 +67,6 @@ describe("holding an excess club after a real club transfer", () => {
     const answer = solvePlan(solver, document, entry, () => 0);
     expect(answer.transfers_in).toEqual([]);
     expect(clubCount(answer.squad)).toBe(4);
-    expect(whatIfAccount(document, entry, answer.squad).breaks).toEqual([]);
   });
 
   it("can explicitly roll under a zero transfer cap", () => {
@@ -89,20 +87,4 @@ describe("holding an excess club after a real club transfer", () => {
       expect(solver.solve(lpText(corrected), EXACT).Status).toBe("Optimal");
     },
   );
-
-  it("the what-if account applies the strict limit to an unrelated free transfer", () => {
-    const changed = entry.held.map((id) => (id === 2 ? 3 : id));
-    expect(whatIfAccount(document, entry, changed)).toMatchObject({
-      transfers: 1,
-      hitPoints: 0,
-      breaks: [{ rule: "club", team: "Excess", count: 4, limit: 3 }],
-    });
-    expect(
-      whatIfAccount(
-        document,
-        entry,
-        entry.held.map((id) => (id === 1 ? 3 : id)),
-      ).breaks,
-    ).toEqual([]);
-  });
 });

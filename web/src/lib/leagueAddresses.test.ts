@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  entryAddress,
   hasXray,
   isLiveAddress,
   isMemberTool,
   isRetiredMemberTool,
   leagueIdInAddress,
+  llmoptAddress,
   MEMBER_TOOLS,
-  xrayAddress,
+  memberAddress,
+  retiredMemberToolAddress,
   XRAY_LEAGUES,
+  xrayAddress,
 } from "./leagueAddresses";
 
 describe("a LIVE address", () => {
@@ -26,19 +30,19 @@ describe("a LIVE address", () => {
 });
 
 describe("the member's tool pages", () => {
-  it("are the what-if squad, the duel and the chips", () => {
-    expect([...MEMBER_TOOLS]).toEqual(["what-if", "duel", "chips"]);
+  it("are the duel and the chips", () => {
+    expect([...MEMBER_TOOLS]).toEqual(["duel", "chips"]);
   });
 
-  it("no longer hold the current squad or the squad card, which are known as retired", () => {
-    for (const retired of ["current-squad", "card"]) {
+  it("no longer hold the current squad, the squad card or the what-if squad, known as retired", () => {
+    for (const retired of ["current-squad", "card", "what-if"]) {
       expect(isMemberTool(retired)).toBe(false);
       expect(isRetiredMemberTool(retired)).toBe(true);
     }
   });
 
   it("take no other word for a retired page", () => {
-    for (const word of [undefined, "", "chips", "history", "cards", "nothing-here"]) {
+    for (const word of [undefined, "", "chips", "history", "cards", "whatif", "nothing-here"]) {
       expect(isRetiredMemberTool(word)).toBe(false);
     }
   });
@@ -54,5 +58,36 @@ describe("the Lig Röntgeni page", () => {
   it("is a page of the league's own, under its number", () => {
     expect(xrayAddress(352490)).toBe("/league/352490/xray");
     expect(leagueIdInAddress(xrayAddress(352490))).toBe(352490);
+  });
+});
+
+describe("where a retired tool page's address leads", () => {
+  const LEAGUE = 352490;
+  const ENTRY = "35249001";
+
+  it("is the member's rules page for the what-if squad, without the plan the address carried", () => {
+    expect(retiredMemberToolAddress(LEAGUE, ENTRY, "what-if", "?window=3")).toBe(
+      llmoptAddress(LEAGUE, ENTRY),
+    );
+    expect(llmoptAddress(LEAGUE, ENTRY)).toBe(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+  });
+
+  it("is the member's own page for the current squad and the squad card, with the plan", () => {
+    for (const retired of ["current-squad", "card"]) {
+      expect(retiredMemberToolAddress(LEAGUE, ENTRY, retired, "?window=3")).toBe(
+        memberAddress(LEAGUE, ENTRY, "?window=3"),
+      );
+    }
+  });
+
+  it("stays with a team opened on its own, which has no league in its address", () => {
+    expect(retiredMemberToolAddress(0, ENTRY, "what-if")).toBe(`/entry/${ENTRY}/llmopt`);
+    expect(retiredMemberToolAddress(0, ENTRY, "card", "?window=3")).toBe(entryAddress(ENTRY));
+  });
+
+  it("is nowhere for a page the member still has, or a word that names none", () => {
+    for (const word of [undefined, "", "duel", "chips", "history", "nothing-here"]) {
+      expect(retiredMemberToolAddress(LEAGUE, ENTRY, word)).toBeNull();
+    }
   });
 });

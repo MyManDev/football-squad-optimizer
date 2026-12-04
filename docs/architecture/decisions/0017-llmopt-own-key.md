@@ -2,6 +2,8 @@
 
 - **Status:** accepted by the owner on 2026-11-17 ("herkes kendi api keyini girecek sonra
   silinecek api keyleri": every member enters their own key, and keys are deleted afterwards).
+  Since 2026-12-04 the page no longer takes a member's key: the chat is gone and the member
+  chooses the plan's rules in the form.
 - **Date:** 2026-11-17
 - **Decider:** the owner
 - **Related:** [ADR 0006](0006-backend-hosting.md), [ADR 0012](0012-fpl-forwarder.md),

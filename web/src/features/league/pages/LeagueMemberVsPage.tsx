@@ -152,7 +152,6 @@ function WeekAnalysis({
   const byName = new Map(week.players.map((player) => [player.name, player]));
   const captain = week.players.find((player) => player.captain) ?? null;
   const parts = breakdown(week);
-  const favoursSystem = week.net_difference! >= 0;
   const suggestedChip =
     suggested.chip === null
       ? null
@@ -177,19 +176,6 @@ function WeekAnalysis({
           labels={{ squadopt: copy.squadopt, you: copy.you }}
           format={(value) => fmt(value)}
         />
-        <figcaption>
-          <p className={styles.headline} data-testid="vs-headline">
-            {favoursSystem
-              ? copy.wouldHave(fmt(suggested.net_points), fmt(actual.net_points))
-              : copy.youBeat(fmt(actual.net_points), fmt(suggested.net_points))}
-          </p>
-          <p className={styles.difference}>
-            {copy.difference}: <strong>{signed(week.net_difference)}</strong>{" "}
-            <span className={styles.favour}>
-              {favoursSystem ? copy.favoursSquadopt : copy.favoursYou}
-            </span>
-          </p>
-        </figcaption>
       </figure>
 
       <div className={styles.sides} data-zone="vs-sides">

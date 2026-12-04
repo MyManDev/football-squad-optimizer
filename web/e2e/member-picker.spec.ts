@@ -105,7 +105,6 @@ test.describe("the sidebar before and after the two steps", () => {
       own(EXAMPLE_CLAIM.entryId),
       MEMBERS,
       `/league/${LEAGUE}/xray`,
-      `${own(EXAMPLE_CLAIM.entryId)}/what-if`,
       `${own(EXAMPLE_CLAIM.entryId)}/duel`,
       `${own(EXAMPLE_CLAIM.entryId)}/chips`,
       `${own(EXAMPLE_CLAIM.entryId)}/history`,
