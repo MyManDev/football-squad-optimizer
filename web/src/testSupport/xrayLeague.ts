@@ -1,6 +1,6 @@
 /**
  * A synthetic league for Lig Röntgeni's tests: the example league's ten members, a capture's
- * table of twenty-three invented players, each member's fifteen in two gameweeks and the
+ * table of twenty-two invented players, each member's fifteen in two gameweeks and the
  * week's points, in the forwarder's own document shapes. Never a member capture.
  *
  * Gameweek 2 is the latest. Nine squads differ from the first member's base fifteen by a few
@@ -199,6 +199,26 @@ export function xrayCalendar(): FixturesPayload {
       week(2, "2026-08-22T10:00:00Z", true),
       week(3, "2026-08-29T10:00:00Z", false),
     ],
+  };
+}
+
+/**
+ * The capture's player figures (`player_figures_v1`): a player's season points fall with his
+ * element id (200 less three times it), and his share of the game's teams is seven tenths
+ * of a per cent times it.
+ */
+export function xrayFigures() {
+  return {
+    contract_version: "player_figures_v1",
+    season: XRAY_SEASON,
+    source_snapshot_id: XRAY_CAPTURE,
+    players: LINES.flatMap(([, elements]) =>
+      elements.map((element) => ({
+        element_id: element,
+        total_points: 200 - 3 * element,
+        selected_by_tenths: 7 * element,
+      })),
+    ),
   };
 }
 

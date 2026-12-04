@@ -21,6 +21,7 @@ import {
   XRAY_ENTRIES,
   XRAY_NOW,
   xrayCalendar,
+  xrayFigures,
   xrayForwarder,
   xrayTable,
 } from "../../../testSupport/xrayLeague";
@@ -30,6 +31,7 @@ import type { PublishedLeague } from "../directory";
 import { forwardedKeys } from "../forwarded/reads";
 import { LeagueContext } from "../LeagueContext";
 import { leagueKeys } from "../queries";
+import { readPlayerFigures } from "./playerFigures";
 import type { XrayDependencies } from "./useXrayWeek";
 import { XRAY_COPY } from "./xrayCopy";
 import { XrayPage } from "./XrayPage";
@@ -89,6 +91,7 @@ function mount({
   language = "tr",
   calendar = xrayCalendar(),
   now = () => XRAY_NOW,
+  figures = async () => null,
 }: {
   forwarder?: NonNullable<XrayDependencies["forwarder"]>;
   league?: PublishedLeague;
@@ -96,6 +99,8 @@ function mount({
   language?: "tr" | "en";
   calendar?: ReturnType<typeof xrayCalendar>;
   now?: () => number;
+  /** The read of the capture's player figures; a site that publishes none unless given. */
+  figures?: NonNullable<XrayDependencies["figures"]>;
 } = {}) {
   claimIn(XRAY_ENTRIES[0]!, league.leagueId);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -117,7 +122,7 @@ function mount({
       >
         <MemoryRouter initialEntries={[address]}>
           <LeagueContext.Provider value={{ league, tree: createLeagueTree(league) }}>
-            <XrayPage dependencies={{ forwarder, now }} />
+            <XrayPage dependencies={{ forwarder, now, figures }} />
           </LeagueContext.Provider>
         </MemoryRouter>
       </LanguageContext.Provider>
@@ -125,6 +130,9 @@ function mount({
   );
   return { ...view, forwarder };
 }
+
+/** A site that publishes the capture's player figures. */
+const published = async () => readPlayerFigures(xrayFigures(), XRAY_CAPTURE);
 
 /** The table's body rows that are players, without the rows opened under them. */
 function playerRows(): HTMLElement[] {
@@ -182,6 +190,73 @@ describe("Lig Röntgeni", () => {
       expect(container.textContent).not.toContain("%");
       expect(container.querySelectorAll("p")).toHaveLength(tab === "Sahiplik" ? 1 : 0);
     }
+  });
+
+  it("draws no season points, game ownership or unheld players where none are published", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findByRole("table");
+    expect(screen.queryByRole("columnheader", { name: "Sezon" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Oyun sahipliği" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Favoriler" }));
+    expect(screen.queryByRole("heading", { name: "Kimsede olmayanlar" })).toBeNull();
+  });
+
+  it("draws a player's season points and his share of the game's teams where published", async () => {
+    const { container } = mount({ figures: published });
+    await screen.findByRole("columnheader", { name: "Sezon" });
+    expect(screen.getByRole("columnheader", { name: "Oyun sahipliği" })).toBeTruthy();
+    const row = within(playerRows()[0]!);
+    // Player 1: 200 less three points, and seven tenths of a per cent of the game's teams.
+    expect(row.getByText("197")).toBeTruthy();
+    expect(row.getByText(/%0,7/)).toBeTruthy();
+    // The one per cent on the page is the game's ownership, and says so beside every sign.
+    expect(container.textContent).toContain("%");
+    expect(container.textContent).not.toMatch(AS_A_CHANCE);
+    expect(container.textContent).not.toMatch(AS_A_CAVEAT);
+  });
+
+  it("writes the share as English writes it, under a Title Case label", async () => {
+    mount({ figures: published, language: "en" });
+    await screen.findByRole("columnheader", { name: "Game Ownership" });
+    expect(screen.getByRole("columnheader", { name: "Season" })).toBeTruthy();
+    expect(within(playerRows()[0]!).getByText(/0\.7%/)).toBeTruthy();
+  });
+
+  it("carries the two figures on a phone's card", async () => {
+    screenWhere(PHONE_QUERY);
+    const { container } = mount({ figures: published });
+    const opener = await screen.findByRole("button", { name: /Demir/ });
+    const card = within(opener.closest("li")!);
+    await card.findByText("Sezon");
+    expect(card.getByText("152")).toBeTruthy();
+    expect(card.getByText("Oyun sahipliği")).toBeTruthy();
+    expect(card.getByText("%11,2")).toBeTruthy();
+    expect(container.textContent).not.toMatch(AS_A_CHANCE);
+  });
+
+  it("lists the players nobody holds by season points, under the favourites", async () => {
+    const user = userEvent.setup();
+    mount({ figures: published });
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("radio", { name: "Favoriler" }));
+    const heading = await screen.findByRole("heading", { name: "Kimsede olmayanlar" });
+    const cards = () => within(heading.parentElement!).getAllByRole("listitem");
+    // In gameweek 2 only Player 17 is in no squad.
+    expect(cards()).toHaveLength(1);
+    expect(within(cards()[0]!).getByText("Player 17")).toBeTruthy();
+    expect(within(cards()[0]!).getByText("149")).toBeTruthy();
+    // A week back six are, the most season points first.
+    await user.click(screen.getByRole("button", { name: "Önceki hafta" }));
+    await waitFor(() => expect(cards()).toHaveLength(6));
+    expect(cards().map((card) => within(card).getByText(/^\d+$/).textContent)).toEqual([
+      "191",
+      "152",
+      "122",
+      "119",
+      "98",
+      "95",
+    ]);
   });
 
   it("marks the viewer's own players, in words as well as in colour", async () => {

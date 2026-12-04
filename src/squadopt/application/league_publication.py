@@ -40,6 +40,7 @@ from squadopt.application.league_views import (
 )
 from squadopt.application.manager_words import ManagerWords, load_manager_words
 from squadopt.application.mode_selection import build_mode_paths
+from squadopt.application.player_figures import player_figures
 from squadopt.application.player_names import game_names, with_game_short_names
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.application.top100_weight import (
@@ -66,6 +67,7 @@ from squadopt.contracts.league_tree import (
     league_tree,
     league_tree_dir,
     legacy_tree_league_id,
+    player_figures_path,
     read_league_directory,
     write_league_directory,
 )
@@ -784,6 +786,41 @@ def write_device_plan_table(
     return target
 
 
+def write_player_figures(
+    site_data_root: Path,
+    snapshot_id: str,
+    document: Mapping[str, object],
+    *,
+    generated_at_utc: str,
+) -> Path:
+    """Write the capture's player figures beside its table, under ``data/device/<capture>/``.
+
+    The figures are the capture's bootstrap and nothing else, so every league of a run
+    writes the same payload. One already on disk with that payload is left as it is, so
+    the publication stamp stays the first league's; one with another payload, from a build
+    by older code, is replaced. No directory line names the file, so replacing it moves no
+    digest.
+    """
+
+    target = Path(site_data_root) / Path(*player_figures_path(snapshot_id).parts)
+    if target.is_file():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except ValueError:
+            existing = None
+        if isinstance(existing, dict) and existing.get("payload") == dict(document):
+            return target
+    envelope = {
+        "contract_version": LEAGUE_VIEW_CONTRACT_VERSION,
+        "generated_at_utc": generated_at_utc,
+        "source_kind": "live",
+        "payload": dict(document),
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(envelope, indent=2), encoding="utf-8", newline="\n")
+    return target
+
+
 def league_tree_capture(tree: Path) -> str | None:
     """The capture a published tree was rendered from: its first human entry's
     ``source_snapshot_id``; None when the tree names no member or cannot be read."""
@@ -1002,6 +1039,20 @@ def publish_prepared_league(
         remedy=BUILDER_TABLE_REMEDY,
     )
     outputs.append(table_file)
+    # The game's own figures for the capture's players (season points, ownership share),
+    # beside the table. Optional: a bootstrap that yields none publishes without them.
+    figures = player_figures(
+        snapshot.payloads[BOOTSTRAP_PAYLOAD], season=season, snapshot_id=request.snapshot_id
+    )
+    if figures is not None:
+        outputs.append(
+            write_player_figures(
+                site_data,
+                request.snapshot_id,
+                figures,
+                generated_at_utc=report.generated_at_utc,
+            )
+        )
     if history_root is not None:
         # This publication's own member pages name this week's capture.
         shown.update(published_page_captures(out_dir))

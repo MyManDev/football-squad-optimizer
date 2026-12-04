@@ -5,7 +5,9 @@ import type { Language } from "../../../i18n/messages";
  * page's own chunk. The honesty sweep (`i18n/messagesNoProbability.test.ts`) walks it entry
  * by entry, functions called.
  *
- * What it may say: headings, labels and counts. A count of teams is written as "14/15".
+ * What it may say: headings, labels and counts. A count of teams is written as "14/15". The
+ * one per cent on the page is the game's own ownership share, formatted where it is drawn
+ * (`ownedShare` in playerFigures.ts) beside this catalogue's ownership label.
  */
 export interface XrayCopy {
   title: string;
@@ -28,11 +30,17 @@ export interface XrayCopy {
   /** The change in a count since the week before, in words. */
   changeLabel: (direction: "up" | "down" | "same", teams: number) => string;
   price: string;
+  /** A player's points over the season so far. */
+  season: string;
+  /** The share of all the game's teams that hold a player. */
+  gameOwnership: string;
   /** The mark of a player in the viewer's own squad. */
   inYourSquad: string;
   holders: string;
   notHolding: string;
   favouriteEleven: string;
+  /** The players no team of the league holds. */
+  heldByNoOne: string;
   nicheRanking: string;
   /** How many niche picks a member holds. */
   nicheCount: (count: number) => string;
@@ -60,10 +68,13 @@ const en: XrayCopy = {
       ? "No Change"
       : `${direction === "up" ? "Up" : "Down"} ${teams} ${teams === 1 ? "Team" : "Teams"}`,
   price: "Price",
+  season: "Season",
+  gameOwnership: "Game Ownership",
   inYourSquad: "In Your Squad",
   holders: "Holders",
   notHolding: "Not Holding",
   favouriteEleven: "Favourite Eleven",
+  heldByNoOne: "Held By No One",
   nicheRanking: "Most Different Squads",
   nicheCount: (count) => `${count} ${count === 1 ? "Niche Pick" : "Niche Picks"}`,
   nichePicks: "Niche Picks",
@@ -90,10 +101,13 @@ const tr: XrayCopy = {
       ? "Değişmedi"
       : `${teams} takım ${direction === "up" ? "arttı" : "azaldı"}`,
   price: "Fiyat",
+  season: "Sezon",
+  gameOwnership: "Oyun sahipliği",
   inYourSquad: "Kadronda",
   holders: "Sahipler",
   notHolding: "Olmayanlar",
   favouriteEleven: "Favori 11",
+  heldByNoOne: "Kimsede olmayanlar",
   nicheRanking: "En farklı kadrolar",
   nicheCount: (count) => `${count} niş oyuncu`,
   nichePicks: "Niş oyuncular",

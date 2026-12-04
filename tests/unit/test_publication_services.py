@@ -63,6 +63,10 @@ def publication_world(
     # deadline; the per-capture device-plan table reads a start price from it.
     for index, element in enumerate(bootstrap["elements"]):
         element.setdefault("cost_change_start", (index % 3) - 1)
+        # And each player's season points and ownership share, which the capture's
+        # player figures are read from.
+        element.setdefault("total_points", index)
+        element.setdefault("selected_by_percent", f"{index % 60}.{index % 10}")
     if complete_chip_calendar:
         # Exercise the real capture-to-panel club join, not a projection-derived map.
         # These are synthetic fixtures covering the captured first-half chip windows.
@@ -271,6 +275,17 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
     assert copy["contract_version"] == "league_device_plan_v1" and copy["league_id"] == 352490
     assert [p["id"] for p in shared["payload"]["players"]] == [p["id"] for p in copy["players"]]
     assert all("element_id" in p and "start_tenths" in p for p in shared["payload"]["players"])
+    # The capture's player figures stand beside the table, one row per player of it.
+    figures_file = table.with_name("player-figures.json")
+    assert figures_file in first.output_paths
+    figures = json.loads(figures_file.read_text(encoding="utf-8"))
+    assert figures["contract_version"] == "provisional_league_ui_v1"
+    assert figures["generated_at_utc"] == "2026-08-27T10:00:00Z"
+    assert figures["payload"]["contract_version"] == "player_figures_v1"
+    assert figures["payload"]["source_snapshot_id"] == request.snapshot_id
+    assert {p["element_id"] for p in shared["payload"]["players"]} <= {
+        p["element_id"] for p in figures["payload"]["players"]
+    }
     document = json.loads(history.read_text(encoding="utf-8"))
     assert document["payload"]["weeks"][0]["status"] == "unsettled"
     assert document["payload"]["weeks"][0]["advice_generated_at_utc"] == "2026-08-27T10:00:00Z"

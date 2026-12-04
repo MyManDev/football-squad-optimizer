@@ -9,12 +9,13 @@ import {
   XRAY_NOW,
   xrayBundle,
   xrayCalendar,
+  xrayFigures,
   xrayLive,
   xrayTable,
 } from "../src/testSupport/xrayLeague";
 import { atRest } from "./atRest";
 import { axeViolations } from "./axeViolations";
-import { closedWeek, MARKED } from "./liveWeek";
+import { closedWeek, LISTED, MARKED } from "./liveWeek";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
@@ -31,11 +32,28 @@ const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ADDRESS = `/league/${LEAGUE}/xray`;
 const BLOCKING = new Set(["critical", "serious"]);
 
-/** The league, its calendar and table, and the forwarder's two routes the page reads. */
-async function serve(page: Page) {
+/**
+ * The league, its calendar and table, the capture's player figures unless `figures` is
+ * false, and the forwarder's two routes the page reads.
+ */
+async function serve(page: Page, { figures = true } = {}) {
   await page.clock.install({ time: XRAY_NOW });
   await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
   await closedWeek(page, xrayCalendar(), xrayTable());
+  if (figures) {
+    await page.route(/\/data\/device\/[^/]+\/player-figures\.json/, (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          contract_version: "provisional_league_ui_v1",
+          generated_at_utc: "2026-08-24T08:00:00Z",
+          source_kind: "live",
+          // The directory names the table under the example league's capture.
+          payload: { ...xrayFigures(), source_snapshot_id: LISTED.source_snapshot_id },
+        }),
+      }),
+    );
+  }
   const asked: string[] = [];
   await page.route("**/api/v1/fpl/**", (route) => {
     const { pathname, searchParams } = new URL(route.request().url());
@@ -114,11 +132,21 @@ test("the sidebar opens the page on the ownership list of the latest gameweek", 
   await expect(list.getByRole("heading", { name: copy.holders })).toBeVisible();
   await expect(list.getByRole("heading", { name: copy.notHolding })).toBeVisible();
 
+  // The capture's player figures: season points and the share of the game's teams.
+  await expect(list.getByRole("columnheader", { name: copy.season })).toBeVisible();
+  await expect(list.getByRole("columnheader", { name: copy.gameOwnership })).toBeVisible();
+  await expect(found).toContainText("152");
+  await expect(found).toContainText("%11,2");
+
   await chooseTab(page, copy.favourites);
   const favourites = page.locator('[data-zone="xray-favourites"]');
   await expect(favourites).toContainText(copy.favouriteEleven);
   await expect(favourites).toContainText(shell.live.points(49));
-  await expect(favourites.getByRole("listitem")).toHaveCount(10);
+  await expect(favourites.locator("ol").first().getByRole("listitem")).toHaveCount(10);
+  // Nobody holds Player 17 in the latest week.
+  const unheld = favourites.getByRole("heading", { name: copy.heldByNoOne }).locator("..");
+  await expect(unheld.getByRole("listitem")).toHaveCount(1);
+  await expect(unheld).toContainText("Player 17");
 
   await chooseTab(page, copy.niche);
   const niche = page.locator('[data-zone="xray-niche"]');
@@ -198,3 +226,20 @@ for (const [palette, colorScheme] of [
     });
   }
 }
+
+test("a site without the capture's player figures draws the page without them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await serve(page, { figures: false });
+  await page.goto(ADDRESS);
+  const list = page.locator('[data-zone="xray-ownership"]');
+  await expect(list.locator("tbody tr")).toHaveCount(20);
+  await expect(list.getByRole("columnheader", { name: copy.price })).toBeVisible();
+  await expect(list.getByRole("columnheader", { name: copy.season })).toHaveCount(0);
+  await expect(list.getByRole("columnheader", { name: copy.gameOwnership })).toHaveCount(0);
+  await chooseTab(page, copy.favourites);
+  const favourites = page.locator('[data-zone="xray-favourites"]');
+  await expect(favourites.getByRole("listitem")).toHaveCount(10);
+  await expect(favourites.getByRole("heading", { name: copy.heldByNoOne })).toHaveCount(0);
+});
