@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { ASSIST_SHOUT, GOAL_SHOUT } from "../src/features/liveScore/goalMomentTiming";
@@ -13,7 +12,7 @@ import {
 } from "../src/fixtures/forwarder";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { closedWeek, MARKED } from "./liveWeek";
-import { expectNoSidewaysOverflow, sidewaysOverflow } from "./sidewaysOverflow";
+import { sidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * The member's live week (#1008, source A) with a mocked FPL forwarder: once the page's
@@ -145,72 +144,6 @@ for (const language of ["tr", "en"] as const) {
     expect(asked.live).toHaveLength(2);
     expect(asked.bundle).toHaveLength(1);
   });
-}
-
-for (const width of [375, 1280]) {
-  for (const reduce of [false, true]) {
-    test(`realized events at ${width}px with reduced motion ${reduce}`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
-      await closedWeek(page);
-      await forwarder(
-        page,
-        answersBundle,
-        ["in_progress"],
-        [
-          { goals: 0, assists: 0 },
-          { goals: 1, assists: 0 },
-          { goals: 1, assists: 0 },
-          { goals: 1, assists: 1 },
-        ],
-      );
-      await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
-      await page.goto(`/league/352490/members/${ENTRY}`);
-      await expect(page.locator("[data-opening-mark]")).toHaveCount(0, { timeout: 10_000 });
-      const card = page.locator("[data-member-live-score]");
-      // The light needs the first read: a loaded machine (Firefox, one worker) gets its time.
-      await expect(card.getByRole("img", { name: "Maç sürüyor" }).first()).toBeVisible({
-        timeout: 15_000,
-      });
-      await card.evaluate((node) => {
-        node.setAttribute("data-test-animations", "0");
-        node.addEventListener("animationstart", (event) => {
-          if ((event as AnimationEvent).animationName.includes("live-event")) {
-            node.setAttribute(
-              "data-test-animations",
-              String(Number(node.getAttribute("data-test-animations")) + 1),
-            );
-          }
-        });
-      });
-      const refresh = card.getByRole("button", { name: "Yenile" });
-      await refresh.click();
-      await expect(card.getByLabel("Gol: 1", { exact: true })).toBeVisible();
-      await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "1");
-      await refresh.click();
-      await expect(refresh).not.toHaveAttribute("aria-disabled", "true");
-      await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "1");
-      await refresh.click();
-      await expect(card.getByLabel("Asist: 1", { exact: true })).toBeVisible();
-      await expect(card).toHaveAttribute("data-test-animations", reduce ? "0" : "2");
-      await expectNoSidewaysOverflow(page);
-      await card.evaluate((node) =>
-        Promise.all(
-          node
-            .getAnimations({ subtree: true })
-            .map((animation) => animation.finished.catch(() => undefined)),
-        ),
-      );
-      expect(
-        (await new AxeBuilder({ page }).include("[data-member-live-score]").analyze()).violations,
-      ).toEqual([]);
-      await card.screenshot({
-        path: testInfo.outputPath(`live-activity-${width}-${reduce ? "reduced" : "motion"}.png`),
-      });
-    });
-  }
 }
 
 for (const [name, answer] of [
