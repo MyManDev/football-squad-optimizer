@@ -21,12 +21,6 @@ const en = {
     points: "Points",
     bench: "bench",
     noDetails: "Your transfers and captain were not recorded for this week; only the totals are.",
-    favoursSquadopt: "in SquadOpt's favour",
-    favoursYou: "in your favour",
-    wouldHave: (suggested: string, actual: string) =>
-      `With SquadOpt's plan you would have scored ${suggested}. You scored ${actual}.`,
-    youBeat: (actual: string, suggested: string) =>
-      `You scored ${actual}; SquadOpt's plan would have scored ${suggested}.`,
     pointsOf: (value: string) => `${value} pts`,
   },
   suggestionHistory: {
@@ -637,11 +631,6 @@ const tr: MessageSchema<typeof en> = {
     points: "Puan",
     bench: "yedek",
     noDetails: "Bu hafta transferlerin ve kaptanın kaydı yok; yalnızca toplamlar var.",
-    favoursSquadopt: "SquadOpt lehine",
-    favoursYou: "senin lehine",
-    wouldHave: (suggested, actual) =>
-      `SquadOpt'un planını uygulasaydın ${suggested} alırdın. Sen ${actual} aldın.`,
-    youBeat: (actual, suggested) => `Sen ${actual} aldın; SquadOpt'un planı ${suggested} alırdı.`,
     pointsOf: (value) => `${value} puan`,
   },
   suggestionHistory: {
