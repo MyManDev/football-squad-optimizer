@@ -156,16 +156,3 @@
   font-weight: 700;
 }
 
-.part {
-  display: grid;
-  gap: 2px;
-  font-size: var(--step--1);
-}
-
-.part dd {
-  font-family: var(--font-display);
-}
-
-.captains {
-  overflow-wrap: anywhere;
-}
