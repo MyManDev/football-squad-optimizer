@@ -67,6 +67,20 @@ it("shows the same final counts instantly under reduced motion", () => {
   expect(container.querySelector("[data-live-highlight]")).toBeNull();
 });
 
+it("marks an assist with the red A and its count", () => {
+  render(
+    <LanguageProvider initialLanguage="tr">
+      <LivePlayerActivity
+        identity="entry:9"
+        sourceTime="2026-10-31T16:00:00Z"
+        players={[{ ...player(0), assists: 2 }]}
+        names={names}
+      />
+    </LanguageProvider>,
+  );
+  expect(screen.getByLabelText("Asist: 2")).toHaveTextContent("\u{1F170}️ 2");
+});
+
 it("shows no empty activity list", () => {
   const quiet = { ...player(0), matchInProgress: false };
   const { container } = render(

@@ -95,7 +95,7 @@ export function LivePlayerActivity({
                 role="img"
                 aria-label={`${tr ? "Asist" : "Assists"}: ${player.assists}`}
               >
-                <span aria-hidden="true">A {player.assists}</span>
+                <span aria-hidden="true">🅰️ {player.assists}</span>
               </span>
             ) : null}
           </li>
