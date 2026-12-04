@@ -347,7 +347,3 @@
 .rail[data-placement="sheet"] .body {
   padding: var(--space-4) var(--space-4) calc(36px + env(safe-area-inset-bottom));
 }
-
-.rail[data-placement="sheet"] .grid .weekNumber {
-  width: 52px;
-}
