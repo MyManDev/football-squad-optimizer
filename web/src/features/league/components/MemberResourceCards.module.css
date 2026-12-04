@@ -10,10 +10,10 @@
   overflow-x: auto;
 }
 
+/* A column is as wide as its longest word: a name or a state breaks between words only. */
 .chips {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
   font-variant-numeric: tabular-nums;
 }
 
@@ -23,7 +23,22 @@
   border-bottom: 1px solid var(--color-line);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+}
+
+/* On a phone the five columns stand side by side in a smaller size, with less room between. */
+@media (max-width: 480px) {
+  .chips {
+    font-size: var(--step--1);
+  }
+
+  .chips th,
+  .chips td {
+    padding: 0.5rem 0.25rem;
+  }
+
+  .chips td {
+    font-size: var(--step--2);
+  }
 }
 
 .chips tbody tr:last-child th,

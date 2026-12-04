@@ -943,10 +943,10 @@ const tr: MessageSchema<typeof en> = {
     chipsTitle: "Çipler",
     halves: { first_half: "İlk yarı", second_half: "İkinci yarı" },
     states: {
-      available: "Kullanılabilir",
+      available: "Hazır",
       used: "Kullanıldı",
       expired: "Süresi doldu",
-      not_yet: "Henüz açılmadı",
+      not_yet: "Açılmadı",
     },
   },
   leagueMembers: {
