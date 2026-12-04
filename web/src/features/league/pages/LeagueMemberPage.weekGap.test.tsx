@@ -3,14 +3,13 @@
  * on the page, and its top bar names the week LIVE names. A figure of a week other than the
  * one before the bar's is named by its own week, the passed-deadline notice names the
  * published week, the latest-week card stays the published one, and the live card calls its
- * points the week's only once FPL has finished the member's matches. A tool that waits for an
- * open week names the next one and leads back to the member's page.
+ * points the week's only once FPL has finished the member's matches. A tool with nothing for
+ * the member says so, whatever the week.
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import fixture from "../../../fixtures/device-plan/instances.json";
 import {
   exampleBundle,
   exampleCalendar,
@@ -19,22 +18,18 @@ import {
   forwardedLive,
 } from "../../../fixtures/forwarder";
 import {
-  mockEntryAdviceEnvelope,
   mockEntryAdviceIndex,
   mockEntrySquadEnvelopes,
   mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
-import { deadlineLong } from "../../../lib/format";
-import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import { EXAMPLE_LEAGUE, withLeague } from "../../../testSupport/league";
 import { livePhase, liveWindow } from "../../liveScore/liveWindow";
 import type { AdviceClient } from "../advice/adviceClient";
-import type { DevicePlanEntry } from "../device/types";
 import type { ForwarderClient } from "../forwarder/client";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
-import type { EntrySquad, LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";
+import type { Scoreboard, ScoreboardGameweek } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
 
@@ -158,11 +153,6 @@ function liveNames(now: number) {
 
 const bar = () => document.querySelector<HTMLElement>('header[data-zone="topbar"]')!;
 
-/** The member's own page, where a tool's way back leads. */
-const memberPage = `/league/${EXAMPLE_LEAGUE.leagueId}/members/${ENTRY}`;
-const nextWeekLine = (week = gameweek + 1, deadline = NEXT_DEADLINE) =>
-  copy.toolNextWeek(week, deadlineLong(deadline, "tr-TR"));
-
 describe("the top bar between the deadline and the next publish", () => {
   it("names the published week while its matches are played, as LIVE does", () => {
     renderPage({ liveDependencies: dependencies("in_progress"), now: PLAYING });
@@ -243,75 +233,8 @@ describe("the live card between the deadline and the next publish", () => {
 });
 
 describe("the member's tools between the deadline and the next publish", () => {
-  it("names the next week's deadline on the what-if tool, with the way back to the member", async () => {
-    renderPage({ liveDependencies: dependencies(), tool: "what-if" });
-    const line = await screen.findByText(nextWeekLine());
-    expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-    // The day keeps its month and the time the weekday before it, so a phone breaks the line
-    // between the date and the weekday, never after the dot.
-    const [day, month, weekday, dot, time] = deadlineLong(NEXT_DEADLINE, "tr-TR").split(" ");
-    expect(dot).toBe("·");
-    expect(line.textContent).toContain(`${day}\u00a0${month} ${weekday}\u00a0·\u00a0${time}.`);
-    const status = line.closest<HTMLElement>('[role="status"]')!;
-    const link = within(status).getByRole("link", { name: MESSAGES.tr.suggestionHistory.back });
-    expect(link).toHaveAttribute("href", memberPage);
-    expect(link).toHaveClass("tap-target");
-    expect(within(status).queryByRole("link", { name: MESSAGES.tr.shell.live })).toBeNull();
-    const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(AS_A_CHANCE);
-    expect(text).not.toMatch(AS_A_CAVEAT);
-  });
-
-  it("offers no squad to try for the closed week, even with its plan on screen", async () => {
-    // The member's device block and a solved one-week plan: before the deadline, the panel.
-    const withBlock: LeagueViewEnvelope<EntrySquad> = {
-      ...SQUAD,
-      payload: {
-        ...SQUAD.payload,
-        device_plan: fixture.members[0]!.entry as unknown as DevicePlanEntry,
-      },
-    };
-    const example = mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1);
-    const advice = {
-      ...example,
-      payload: { ...example.payload, solver_status: "OPTIMAL" as const },
-    };
-    const open = renderPage({
-      squad: withBlock,
-      advice,
-      deadlinePassed: null,
-      now: Date.parse(DEADLINE) - 60 * 60_000,
-      tool: "what-if",
-    });
-    expect(await screen.findByRole("button", { name: copy.whatIfStart })).toBeInTheDocument();
-    open.unmount();
-    renderPage({ squad: withBlock, advice, liveDependencies: dependencies(), tool: "what-if" });
-    expect(await screen.findByText(nextWeekLine())).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: copy.whatIfStart })).toBeNull();
-  });
-
-  it("names the week after once the next deadline has passed before the publish", async () => {
-    const later = "2026-09-01T17:30:00Z";
-    const calendar = {
-      ...CALENDAR,
-      gameweeks: [
-        ...ONE_WEEK.gameweeks,
-        { gameweek: gameweek + 1, deadline_utc: "2026-08-24T17:30:00Z", fixtures: [] },
-        { gameweek: gameweek + 2, deadline_utc: later, fixtures: [] },
-      ],
-    };
-    renderPage({ liveDependencies: dependencies(), tool: "what-if", fixtures: calendar });
-    expect(await screen.findByText(nextWeekLine(gameweek + 2, later))).toBeInTheDocument();
-  });
-
   it("keeps the empty line on the duel where no rival can be chosen, whatever the week", async () => {
     renderPage({ liveDependencies: dependencies(), tool: "duel", members: [] });
-    expect(await screen.findByText(copy.toolEmpty)).toBeInTheDocument();
-    expect(screen.queryByText(nextWeekLine())).toBeNull();
-  });
-
-  it("keeps the empty line where the calendar names no week ahead", async () => {
-    renderPage({ liveDependencies: dependencies(), tool: "what-if", fixtures: ONE_WEEK });
     expect(await screen.findByText(copy.toolEmpty)).toBeInTheDocument();
   });
 });

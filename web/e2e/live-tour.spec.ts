@@ -596,7 +596,7 @@ for (const target of PAGES) {
 
 // The pages repaired in the live publication also retain ordinary open-week
 // regression checks. Their symptoms are never filtered from the general page checks.
-for (const target of PAGES.filter(({ name }) => ["decision", "entry", "what-if"].includes(name))) {
+for (const target of PAGES.filter(({ name }) => ["decision", "entry"].includes(name))) {
   test(`${target.name}: repaired open-week content is available`, async ({
     page,
     publication,

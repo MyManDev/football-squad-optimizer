@@ -621,9 +621,9 @@ The injected Cloudflare `POST /cdn-cgi/rum` is counted separately as blocked ana
 transport is omitted from page-health checks because exercising it would write a record.
 It is never forwarded. Any other attempted write fails the check. LLMOPT stops at its empty
 key step, and the contribution form is only visited. Both suites record redacted request
-journeys without traces, screenshots, DOM snapshots or comparison identities. The decision,
-standalone entry, what-if and card regressions repaired in the live publication are ordinary
-checks in all four profiles. Their former symptoms are never filtered from page health.
+journeys without traces, screenshots, DOM snapshots or comparison identities. The decision
+and standalone entry regressions repaired in the live publication are ordinary checks in all
+four profiles. Their former symptoms are never filtered from page health.
 
 Both suites test their write fences with loopback servers before visiting the live site;
 these local checks do not count as live visits. Record each suite's summaries, including

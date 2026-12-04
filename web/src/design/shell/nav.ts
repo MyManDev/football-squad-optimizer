@@ -8,9 +8,9 @@
  * taken, LIVE (while the live week is played), LLMOPT and VS SQUADOPT lead to the claimed
  * member's tools. 'Bu hafta'
  * always means their own decision page (on a rival's page too). 'Lig' is the league's
- * member list, and each of the member's tools (the what-if squad, the duel and the chips)
- * is a page of its own under their page, and so is their weekly suggestion history. The
- * rule holds per league, so it stands unchanged with many leagues published.
+ * member list, and each of the member's tools (the duel and the chips) is a page of its own
+ * under their page, and so is their weekly suggestion history. The rule holds per league, so
+ * it stands unchanged with many leagues published.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
@@ -33,7 +33,6 @@ import {
 
 /** The sidebar item of each of the member's tool pages, in the sidebar's order. */
 export const TOOL_NAV = {
-  "what-if": "whatIf",
   duel: "duel",
   chips: "chips",
 } as const satisfies Record<MemberTool, string>;
