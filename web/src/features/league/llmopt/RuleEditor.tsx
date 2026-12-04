@@ -6,6 +6,7 @@ import {
   isPlanWeek,
   type PlanWeekNumber,
 } from "../advice/decisionPreferences";
+import { foldedName } from "../pages/memberSearch";
 
 import { ruleLabel, type LLMOptCopy } from "./copy";
 import { ruleIdentity, type DraftChanges, type RuleMark } from "./planChanges";
@@ -61,6 +62,7 @@ export function RuleEditor({
   const [kind, setKind] = useState<Constraint["kind"]>("hold_transfers");
   const [strength, setStrength] = useState<Strength>("hard");
   const [playerId, setPlayerId] = useState("");
+  const [playerSearch, setPlayerSearch] = useState("");
   const [club, setClub] = useState("");
   const [clubCount, setClubCount] = useState(1);
   const [clubScope, setClubScope] = useState<"squad" | "transfers_in">("squad");
@@ -71,6 +73,14 @@ export function RuleEditor({
   const [both, setBoth] = useState(false);
   const availablePlayers = kind === "keep_player" ? players.filter(({ held }) => held) : players;
   const player = availablePlayers.find(({ id }) => String(id) === playerId);
+  // The typed text finds a player by name or club, without case or accents.
+  const playersFound = (typed: string) => {
+    const sought = foldedName(typed);
+    return sought === ""
+      ? availablePlayers
+      : availablePlayers.filter(({ name, team }) => foldedName(`${name} ${team}`).includes(sought));
+  };
+  const listedPlayers = playersFound(playerSearch);
   const clubs = [...new Set(players.map(({ team }) => team).filter(Boolean))].sort();
   const selectedClub = clubs.find((name) => name === club);
   const listFull = draft.hard.length + draft.soft.length >= MAX_CONSTRAINTS;
@@ -276,6 +286,7 @@ export function RuleEditor({
             onChange={(event) => {
               setKind(event.target.value as Constraint["kind"]);
               setPlayerId("");
+              setPlayerSearch("");
               setClub("");
               setBoth(false);
               setWeek(undefined);
@@ -290,10 +301,28 @@ export function RuleEditor({
         </label>
         {isPlayerKind(kind) && (
           <label>
+            {copy.findPlayer}
+            <input
+              type="search"
+              autoComplete="off"
+              value={playerSearch}
+              onChange={(event) => {
+                // One player left is the one meant; a choice the text no longer finds is dropped.
+                const typed = event.target.value;
+                const found = playersFound(typed);
+                setPlayerSearch(typed);
+                if (found.length === 1) setPlayerId(String(found[0]!.id));
+                else if (!found.some(({ id }) => String(id) === playerId)) setPlayerId("");
+              }}
+            />
+          </label>
+        )}
+        {isPlayerKind(kind) && (
+          <label>
             {copy.player}
             <select value={playerId} onChange={(event) => setPlayerId(event.target.value)}>
               <option value="">{copy.selectPlayer}</option>
-              {availablePlayers.map(({ id, name, team }) => (
+              {listedPlayers.map(({ id, name, team }) => (
                 <option key={id} value={id}>
                   {name}
                   {team ? ` · ${team}` : ""}
