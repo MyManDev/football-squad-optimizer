@@ -27,7 +27,7 @@ from squadopt.application.advice_record import (
     record_member_advice,
     repository_commit,
 )
-from squadopt.application.capture_entries import CapturePicksProvider
+from squadopt.application.capture_entries import CapturePicksProvider, early_member_weeks
 from squadopt.application.chip_forecast_publication import forecast_source
 from squadopt.application.device_plan import device_plan_capture_table
 from squadopt.application.entries import EntryError, EntryRegistration, EntryRegistry
@@ -79,6 +79,8 @@ from squadopt.data.sources.fpl_live import (
     fpl_captured_league_standings,
     fpl_entry_history_points,
     fpl_league_name,
+    gameweek_is_finalised,
+    gameweek_matches_are_over,
     scored_gameweeks,
 )
 from squadopt.data.sources.vaastav import build_panel
@@ -317,6 +319,37 @@ def last_scored_gameweek(bootstrap: bytes, *, before: int) -> int | None:
     return max(scored) if scored else None
 
 
+def published_member_points(
+    payloads: Mapping[str, bytes], entry_ids: Sequence[int], *, before: int
+) -> tuple[int | None, dict[int, EntryGameweekPoints]]:
+    """The week the league table's points belong to, and each member's score in it.
+
+    The table moves to the week before the one being built as soon as every match of it
+    is finished in the capture's fixture list, and does not wait for the game's check. A
+    figure published in between can change by a few points when the check lands.
+
+    Until the game finalises that week it has applied no automatic substitution, so a
+    history row is short for a member whose starter did not play. Each member's week is
+    then scored from the picks they named (``capture_entries.early_member_weeks``), all
+    of them or none: when one cannot be scored, the table stays on the last checked
+    week, as it did before. Once the event says finished, the histories are read as they
+    are.
+    """
+
+    checked = last_scored_gameweek(payloads[BOOTSTRAP_PAYLOAD], before=before)
+    latest = before - 1
+    if latest >= 1 and latest != checked and gameweek_matches_are_over(payloads, latest):
+        from_history = member_points(payloads, entry_ids, gameweek=latest)
+        if gameweek_is_finalised(payloads, latest):
+            return latest, from_history
+        from_picks = early_member_weeks(payloads, sorted(from_history), gameweek=latest)
+        if from_picks is not None:
+            return latest, from_picks
+    if checked is None:
+        return None, {}
+    return checked, member_points(payloads, entry_ids, gameweek=checked)
+
+
 def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """The capture to read: the one named, or the most recent *live* one held.
 
@@ -367,10 +400,9 @@ def prepare_league_publication(
     standings: dict[int, MemberStanding] = {}
     league_name: str | None = None
     registered = [int(entry.entry_id) for entry in registry.entries]
-    scored = last_scored_gameweek(
-        payloads["bootstrap-static.json"], before=int(inputs.deadline.gameweek)
+    scored, scores = published_member_points(
+        payloads, registered, before=int(inputs.deadline.gameweek)
     )
-    scores = member_points(payloads, registered, gameweek=scored) if scored is not None else {}
     if standings_name in payloads:
         rows = fpl_captured_league_standings(payloads, league_id=request.league_id)
         league_name = fpl_league_name(payloads[standings_name], league_id=request.league_id)

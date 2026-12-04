@@ -15,7 +15,9 @@ from scripts.build_league_site import (
     member_points,
     resolve_live_snapshot_id,
 )
+from tests.unit.test_early_results import OFFICIAL, SHORT, early_payloads
 
+from squadopt.application.league_publication import published_member_points
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import write_snapshot
 
@@ -85,6 +87,57 @@ def test_the_published_week_is_the_last_final_one_before_the_build(
     events: list[dict[str, Any]], before: int, expected: int | None
 ) -> None:
     assert last_scored_gameweek(_events(events), before=before) == expected
+
+
+def test_the_table_moves_to_a_week_whose_matches_are_over_before_the_games_check() -> None:
+    """Built for gameweek 3 with every match of gameweek 2 finished and its event not
+    yet finished: the game has applied no substitution, so each member's week is scored
+    from the picks they named and the total is the checked week before plus that net."""
+
+    week, scores = published_member_points(early_payloads(entry_ids=(11, 22)), [11, 22], before=3)
+
+    assert week == 2 and sorted(scores) == [11, 22]
+    assert scores[11].points == OFFICIAL and scores[11].points > SHORT
+    assert scores[11].transfer_cost == 4
+    assert scores[11].total_points == 60 + OFFICIAL - 4
+
+
+def test_the_table_stays_on_the_checked_week_when_a_member_cannot_be_scored() -> None:
+    payloads = early_payloads(entry_ids=(11, 22), without_picks=(22,))
+
+    week, scores = published_member_points(payloads, [11, 22], before=3)
+
+    assert week == 1 and {entry: row.total_points for entry, row in scores.items()} == {
+        11: 60,
+        22: 60,
+    }
+
+
+def test_the_table_reads_the_histories_once_the_game_has_finalised_the_week() -> None:
+    week, scores = published_member_points(early_payloads(event_finished=True), [11], before=3)
+
+    assert week == 2 and scores[11].points == SHORT
+
+
+@pytest.mark.parametrize(
+    "options", [{"matches_over": False}, {"event_finished": True, "checked": True}]
+)
+def test_the_table_is_unchanged_while_a_week_is_played_and_after_its_check(
+    options: dict[str, Any],
+) -> None:
+    payloads = early_payloads(**options)
+
+    week, scores = published_member_points(payloads, [11], before=3)
+
+    expected = 2 if options.get("checked") else 1
+    assert week == expected
+    assert scores == member_points(payloads, [11], gameweek=expected)
+
+
+def test_no_week_is_published_before_any_is_over() -> None:
+    payloads = early_payloads(gameweek=1, matches_over=False)
+
+    assert published_member_points(payloads, [11], before=2) == (None, {})
 
 
 def test_the_pool_mapper_runs_render_member_only() -> None:

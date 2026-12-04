@@ -135,6 +135,8 @@ def history_schema() -> dict[str, Any]:
         },
     }
     required_week = list(week)
+    # Written only on a week reviewed once its matches were over, before the game's check.
+    week["data_checked"] = {"const": False}
     week["advice_source"] = {"const": "requested_server"}
     week["request_cache_key"] = {"type": "string", "pattern": "^[a-f0-9]{64}$"}
     week["recorded_plans"] = {
