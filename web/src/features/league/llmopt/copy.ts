@@ -3,7 +3,7 @@ import type { CatalogPlayer, Constraint } from "./intent";
 
 const en = {
   openingDecision: (index: number) => `Opening decision ${index}`,
-  title: "LLMOPT",
+  title: "DecisionOPT",
   usePlan: "Use this plan",
   selectedPlan: "Selected plan",
   planHistory: "Saved plans",
@@ -211,7 +211,7 @@ const en = {
 
 const tr: typeof en = {
   openingDecision: (index: number) => `İlk hafta kararı ${index}`,
-  title: "LLMOPT",
+  title: "DecisionOPT",
   usePlan: "Bu planı kullan",
   selectedPlan: "Seçilen plan",
   planHistory: "Kayıtlı planlar",
