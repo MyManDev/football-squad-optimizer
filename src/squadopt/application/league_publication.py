@@ -76,6 +76,7 @@ from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
+    LeagueStanding,
     fpl_captured_league_standings,
     fpl_entry_history_points,
     fpl_league_name,
@@ -350,6 +351,49 @@ def published_member_points(
     return checked, member_points(payloads, entry_ids, gameweek=checked)
 
 
+def published_standings(
+    payloads: Mapping[str, bytes],
+    entry_ids: Sequence[int],
+    rows: Sequence[LeagueStanding],
+    *,
+    before: int,
+) -> tuple[int | None, dict[int, EntryGameweekPoints], dict[int, tuple[int, int | None]]]:
+    """The table's week, each member's score in it, and each row's place and last place.
+
+    The standings page moves only when the game checks a week. While the table's points
+    belong to the last checked week, each row keeps the page's own ``rank`` and
+    ``last_rank``.
+
+    When the points belong to a later week whose matches are over, the page's places are
+    one week behind them. The page's ``rank`` is then the place before this week, so it
+    is published as ``last_rank``, and ``rank`` is the place by the week's running
+    totals, highest first, a tie keeping the page's order. The movement the table shows
+    is read from that pair and so belongs to the same week as the points.
+
+    A table cannot be ordered around a row without a total. When one row of the page has
+    no score for the later week, nothing moves: the week, the scores and the places are
+    all those of the last checked week.
+    """
+
+    scored, scores = published_member_points(payloads, entry_ids, before=before)
+    places: dict[int, tuple[int, int | None]] = {
+        row.entry_id: (row.rank, row.last_rank) for row in rows
+    }
+    checked = last_scored_gameweek(payloads[BOOTSTRAP_PAYLOAD], before=before)
+    if scored == checked or not rows:
+        return scored, scores, places
+    if any(row.entry_id not in scores for row in rows):
+        if checked is None:
+            return None, {}, places
+        return checked, member_points(payloads, entry_ids, gameweek=checked), places
+    order = sorted(
+        range(len(rows)), key=lambda index: (-scores[rows[index].entry_id].total_points, index)
+    )
+    for place, index in enumerate(order, start=1):
+        places[rows[index].entry_id] = (place, rows[index].rank)
+    return scored, scores, places
+
+
 def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """The capture to read: the one named, or the most recent *live* one held.
 
@@ -400,19 +444,21 @@ def prepare_league_publication(
     standings: dict[int, MemberStanding] = {}
     league_name: str | None = None
     registered = [int(entry.entry_id) for entry in registry.entries]
-    scored, scores = published_member_points(
-        payloads, registered, before=int(inputs.deadline.gameweek)
-    )
+    rows: tuple[LeagueStanding, ...] = ()
     if standings_name in payloads:
         rows = fpl_captured_league_standings(payloads, league_id=request.league_id)
+    scored, scores, places = published_standings(
+        payloads, registered, rows, before=int(inputs.deadline.gameweek)
+    )
+    if standings_name in payloads:
         league_name = fpl_league_name(payloads[standings_name], league_id=request.league_id)
         standings = {
             row.entry_id: MemberStanding(
                 entry_id=row.entry_id,
                 team_name=row.entry_name,
                 manager_name=row.player_name,
-                rank=row.rank,
-                last_rank=row.last_rank,
+                rank=places[row.entry_id][0],
+                last_rank=places[row.entry_id][1],
                 gameweek_points=(scores[row.entry_id].points if row.entry_id in scores else None),
                 total_points=(
                     scores[row.entry_id].total_points if row.entry_id in scores else None

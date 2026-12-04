@@ -17,9 +17,18 @@ from scripts.build_league_site import (
 )
 from tests.unit.test_early_results import OFFICIAL, SHORT, early_payloads
 
-from squadopt.application.league_publication import published_member_points
+from squadopt.application.league_publication import (
+    published_member_points,
+    published_standings,
+)
+from squadopt.application.league_views import MemberStanding, _rank_movement
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import write_snapshot
+from squadopt.data.sources.fpl_live import (
+    LeagueStanding,
+    entry_history_payload,
+    entry_picks_payload,
+)
 
 
 def _history(rows: list[dict[str, Any]]) -> bytes:
@@ -138,6 +147,130 @@ def test_no_week_is_published_before_any_is_over() -> None:
     payloads = early_payloads(gameweek=1, matches_over=False)
 
     assert published_member_points(payloads, [11], before=2) == (None, {})
+
+
+def _page(*members: tuple[int, int, int | None]) -> tuple[LeagueStanding, ...]:
+    """The standings page as the game last wrote it: entry, rank, last rank."""
+
+    return tuple(
+        LeagueStanding(
+            entry_id=entry,
+            entry_name=f"Team {entry}",
+            player_name=f"Manager {entry}",
+            rank=rank,
+            rank_sort=rank,
+            last_rank=last_rank,
+        )
+        for entry, rank, last_rank in members
+    )
+
+
+def _with_history_week(
+    payloads: dict[str, bytes], entry_id: int, *, total: int, points: int
+) -> dict[str, bytes]:
+    """The same capture with one member's first week rewritten."""
+
+    name = entry_history_payload(entry_id)
+    document = json.loads(payloads[name])
+    document["current"][0].update({"points": points, "total_points": total})
+    return {**payloads, name: json.dumps(document).encode("utf-8")}
+
+
+def _movement(place: tuple[int, int | None]) -> tuple[str, int | None]:
+    return _rank_movement(
+        MemberStanding(
+            entry_id=1, team_name="Team", manager_name="Manager", rank=place[0], last_rank=place[1]
+        )
+    )
+
+
+def test_an_early_week_orders_the_table_by_its_totals_and_keeps_the_page_as_last_place() -> None:
+    """The standings page still says gameweek 1: member 11 first on 70, member 22 second
+    on 60. Gameweek 2's matches are over and both score the same week, but member 11
+    paid a hit of 20, so member 22 passes them. The page's rank becomes the last rank
+    and the movement the table shows comes out of that pair."""
+
+    payloads = _with_history_week(
+        early_payloads(entry_ids=(11, 22), cost=0), 11, total=70, points=70
+    )
+    picks = json.loads(payloads[entry_picks_payload(11, 2)])
+    picks["entry_history"]["event_transfers_cost"] = 20
+    payloads[entry_picks_payload(11, 2)] = json.dumps(picks).encode("utf-8")
+    page = _page((11, 1, 2), (22, 2, 1))
+
+    week, scores, places = published_standings(payloads, [11, 22], page, before=3)
+
+    assert week == 2
+    assert scores[11].total_points == 70 + OFFICIAL - 20
+    assert scores[22].total_points == 60 + OFFICIAL
+    assert places == {22: (1, 2), 11: (2, 1)}
+    assert _movement(places[22]) == ("up", 1)
+    assert _movement(places[11]) == ("down", 1)
+
+
+def test_an_early_week_tie_keeps_the_standings_pages_order() -> None:
+    """Both members reach the same total. The page lists member 22 first, so member 22
+    stays first, and neither has moved."""
+
+    payloads = early_payloads(entry_ids=(11, 22))
+    page = _page((22, 1, 1), (11, 2, 2))
+
+    week, scores, places = published_standings(payloads, [11, 22], page, before=3)
+
+    assert week == 2 and scores[11].total_points == scores[22].total_points
+    assert places == {22: (1, 1), 11: (2, 2)}
+    assert _movement(places[22]) == ("same", 0)
+    assert _movement(places[11]) == ("same", 0)
+
+
+def test_a_standings_row_without_a_score_leaves_the_table_on_the_checked_week() -> None:
+    """Member 33 is on the standings page and the capture cannot score their week. A
+    table cannot be ordered around a missing total, so nothing moves: the week, the
+    scores and the places are the checked week's."""
+
+    payloads = early_payloads(entry_ids=(11, 22))
+    page = _page((11, 1, 2), (22, 2, 1), (33, 3, 3))
+
+    week, scores, places = published_standings(payloads, [11, 22, 33], page, before=3)
+
+    assert week == 1
+    assert scores == member_points(payloads, [11, 22, 33], gameweek=1)
+    assert places == {11: (1, 2), 22: (2, 1), 33: (3, 3)}
+
+
+def test_a_finalised_week_the_game_has_not_checked_is_ordered_the_same_way() -> None:
+    """The event says finished and the check has not landed: the points come from the
+    histories, the standings page is still a week behind, and the places follow the
+    same rule."""
+
+    payloads = early_payloads(entry_ids=(11, 22), event_finished=True)
+    history = json.loads(payloads[entry_history_payload(22)])
+    history["current"][-1]["total_points"] += 30
+    payloads[entry_history_payload(22)] = json.dumps(history).encode("utf-8")
+    page = _page((11, 1, 1), (22, 2, 2))
+
+    week, scores, places = published_standings(payloads, [11, 22], page, before=3)
+
+    assert week == 2 and scores[22].total_points > scores[11].total_points
+    assert places == {22: (1, 2), 11: (2, 1)}
+
+
+@pytest.mark.parametrize(
+    "options", [{"matches_over": False}, {"event_finished": True, "checked": True}]
+)
+def test_the_checked_weeks_places_are_the_standings_pages_own(options: dict[str, Any]) -> None:
+    """While the points belong to the last checked week the page's rank and last rank
+    are published as they are, whatever the totals say."""
+
+    payloads = early_payloads(entry_ids=(11, 22), **options)
+    page = _page((22, 1, 5), (11, 2, None))
+
+    week, scores, places = published_standings(payloads, [11, 22], page, before=3)
+
+    expected = 2 if options.get("checked") else 1
+    assert week == expected
+    assert scores == member_points(payloads, [11, 22], gameweek=expected)
+    assert places == {22: (1, 5), 11: (2, None)}
 
 
 def test_the_pool_mapper_runs_render_member_only() -> None:
