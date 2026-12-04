@@ -307,8 +307,6 @@ const en = {
     transfersTitle: "Free Transfers",
     chipsTitle: "Chips",
     halves: { first_half: "First half", second_half: "Second half" },
-    window: (start: number, stop: number) => `GW${start} to GW${stop}`,
-    used: (week: number) => `Used in GW${week}`,
     states: {
       available: "Available",
       used: "Used",
@@ -933,13 +931,11 @@ const tr: MessageSchema<typeof en> = {
     transfersTitle: "Ücretsiz transfer hakkı",
     chipsTitle: "Çipler",
     halves: { first_half: "İlk yarı", second_half: "İkinci yarı" },
-    window: (start, stop) => `${start}. ile ${stop}. hafta arası`,
-    used: (week) => `${week}. haftada kullanıldı`,
     states: {
-      available: "Kullanılabilir",
+      available: "Hazır",
       used: "Kullanıldı",
       expired: "Süresi doldu",
-      not_yet: "Henüz açılmadı",
+      not_yet: "Açılmadı",
     },
   },
   leagueMembers: {

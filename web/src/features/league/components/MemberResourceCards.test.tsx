@@ -85,19 +85,56 @@ describe.each<Language>(["tr", "en"])("member resource cards in %s", (language) 
     expect(card(copy.transfersTitle)).toHaveTextContent("3");
     expect(screen.queryByRole("heading", { name: copy.chipsTitle })).toBeNull();
   });
-  it.each(["available", "used", "expired", "not_yet"] as const)(
-    "renders published %s windows with their bounds and honest copy",
+  const table = () =>
+    within(card(MESSAGES[language].memberResources.chipsTitle)).getByRole("table");
+  const cells = (half: string) =>
+    within(within(table()).getByRole("rowheader", { name: half }).closest("tr")!).getAllByRole(
+      "cell",
+    );
+
+  it("draws the chips as a table: a column a chip, a row a half", () => {
+    const copy = MESSAGES[language].memberResources;
+    show(fixture(), language);
+    const names = MESSAGES[language].leagueMembers.chipNames;
+    expect(
+      within(table())
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual([names.wildcard, names.freehit, names.bboost, names["3xc"]]);
+    expect(
+      within(table())
+        .getAllByRole("rowheader")
+        .map((cell) => cell.textContent),
+    ).toEqual([copy.halves.first_half, copy.halves.second_half]);
+    expect(cells(copy.halves.first_half)).toHaveLength(4);
+  });
+  it.each(["available", "expired", "not_yet"] as const)(
+    "says where a published %s window stands",
     (state) => {
       const { container } = show(fixture(state), language);
       const copy = MESSAGES[language].memberResources;
-      expect(
-        screen.getAllByText(state === "used" ? copy.used(3) : copy.states[state]),
-      ).toHaveLength(state === "not_yet" ? 8 : 4);
-      expect(screen.getAllByText(copy.window(1, 19))).toHaveLength(4);
-      expect(screen.getAllByText(copy.window(20, 38))).toHaveLength(4);
+      for (const cell of cells(copy.halves.first_half)) {
+        expect(cell).toHaveTextContent(copy.states[state]);
+        expect(cell).toHaveAttribute("data-state", state);
+      }
       expect(container.textContent).not.toMatch(AS_A_CHANCE);
     },
   );
+  it("marks a played chip with a tick and its week", () => {
+    const copy = MESSAGES[language].memberResources;
+    show(fixture("used"), language);
+    const week = MESSAGES[language].leagueMembers.weekLabel(3);
+    for (const cell of cells(copy.halves.first_half)) {
+      expect(cell).toHaveAttribute("data-state", "used");
+      expect(cell.querySelector('[aria-hidden="true"]')).toHaveTextContent("✓");
+      // The tick is for the eye; a screen reader hears the word, then the week.
+      expect(cell.querySelector(".visually-hidden")).toHaveTextContent(copy.states.used);
+      expect(cell).toHaveTextContent(week);
+    }
+    for (const cell of cells(copy.halves.second_half)) {
+      expect(cell).toHaveTextContent(copy.states.not_yet);
+    }
+  });
   it("accepts legacy documents and a season with only one window", () => {
     const copy = MESSAGES[language].memberResources;
     const document = fixture();
@@ -109,17 +146,22 @@ describe.each<Language>(["tr", "en"])("member resource cards in %s", (language) 
     document.payload.chips = fixture().payload.chips;
     document.payload.chips!.states.freehit!.second_half = null;
     const { container } = show(document, language);
-    // The window that is not there draws no row; the same chip's other window stays.
-    expect(screen.getAllByText(copy.window(1, 19))).toHaveLength(4);
-    expect(screen.getAllByText(copy.window(20, 38))).toHaveLength(3);
+    // The window that is not there leaves its cell empty; the same chip's other window stays.
+    const second = cells(copy.halves.second_half);
+    expect(second.map((cell) => cell.textContent)).toEqual([
+      copy.states.not_yet,
+      "",
+      copy.states.not_yet,
+      copy.states.not_yet,
+    ]);
+    expect(cells(copy.halves.first_half)[1]).toHaveTextContent(copy.states.available);
     expect(container.textContent).not.toMatch(AS_A_CHANCE);
   });
-  it("draws no row for a window whose state the document does not know", () => {
+  it("draws no row for a half whose windows the document does not know", () => {
     const copy = MESSAGES[language].memberResources;
     show(fixture("unknown"), language);
-    expect(screen.queryByText(copy.window(1, 19))).toBeNull();
     expect(screen.queryByText(copy.halves.first_half)).toBeNull();
-    expect(screen.getAllByText(copy.window(20, 38))).toHaveLength(4);
+    expect(cells(copy.halves.second_half)).toHaveLength(4);
   });
   it("leaves out a chip with no window to state, and its name", () => {
     const copy = MESSAGES[language].memberResources;
@@ -127,8 +169,9 @@ describe.each<Language>(["tr", "en"])("member resource cards in %s", (language) 
     document.payload.chips!.states.freehit = { first_half: null, second_half: null };
     show(document, language);
     const names = MESSAGES[language].leagueMembers.chipNames;
-    expect(screen.queryByRole("heading", { name: names.freehit })).toBeNull();
-    expect(screen.getByRole("heading", { name: names.wildcard })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: names.freehit })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: names.wildcard })).toBeInTheDocument();
+    expect(cells(copy.halves.first_half)).toHaveLength(3);
     expect(card(copy.chipsTitle)).toHaveTextContent(copy.states.available);
   });
 });
