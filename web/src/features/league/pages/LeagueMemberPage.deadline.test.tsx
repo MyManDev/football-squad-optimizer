@@ -16,7 +16,6 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
-import { COMPUTE_COPY } from "../advice/computeCopy";
 import type { EntryAdviceIndex } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
@@ -91,27 +90,17 @@ function renderView(
 }
 
 describe("a member page whose gameweek has closed", () => {
-  it("says the deadline passed and names the gameweek", () => {
+  it("is marked as the closed week's page, with no sentence about the deadline", () => {
     const gameweek = SQUAD.payload.gameweek;
-    const said = {
-      tr: `${gameweek}. haftanın son kararı geçti`,
-      en: `Gameweek ${gameweek} deadline has passed`,
-    };
     for (const language of ["tr", "en"] as const) {
-      expect(COMPUTE_COPY[language].deadlinePassedTitle(gameweek)).toBe(said[language]);
       renderView(DEADLINE, language);
-      expect(screen.getByText(said[language])).toBeInTheDocument();
-      expect(screen.getByTestId("deadline-passed")).toHaveTextContent(said[language]);
+      expect(document.querySelector("[data-closed-week]")).toHaveAttribute(
+        "data-closed-week",
+        String(gameweek),
+      );
+      expect(document.body.textContent).not.toMatch(/son kararı geçti|deadline has passed/i);
       cleanup();
     }
-  });
-
-  it("says it as one statement, not as a region and a heading with nothing under them", () => {
-    const title = COMPUTE_COPY.tr.deadlinePassedTitle(SQUAD.payload.gameweek);
-    renderView(DEADLINE, "tr");
-    expect(screen.getByTestId("deadline-passed")).toHaveAttribute("role", "status");
-    expect(screen.queryByRole("region", { name: title })).toBeNull();
-    expect(screen.queryByRole("heading", { name: title })).toBeNull();
   });
 
   it.each(["tr", "en"] as const)(
@@ -202,7 +191,7 @@ describe("a member page whose gameweek has closed", () => {
 
   it("says nothing while the deadline is open or unknown", () => {
     renderView(null, "en");
-    expect(screen.queryByTestId("deadline-passed")).toBeNull();
+    expect(document.querySelector("[data-closed-week]")).toBeNull();
   });
 
   it("sends the member to Hesapla for newer information only while the page has it", async () => {
@@ -312,7 +301,7 @@ describe("a closed week on a device menu", () => {
         },
       };
       renderView(DEADLINE, language, "", props);
-      expect(screen.getByTestId("deadline-passed")).toBeInTheDocument();
+      expect(document.querySelector("[data-closed-week]")).not.toBeNull();
       expect(screen.queryByText(copy.publicationStates["not-listed"].title)).toBeNull();
     },
   );

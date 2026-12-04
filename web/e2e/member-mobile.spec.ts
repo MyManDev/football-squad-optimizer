@@ -80,25 +80,6 @@ function calendar(alsoPlaying: readonly string[] = []) {
   };
 }
 
-test("a bench row cut on the narrowest phone ends in an ellipsis", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 812 });
-  await installLeagueMocks(page);
-  await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
-  await page.goto(`/league/352490/members/${ENTRY}/current-squad`);
-  await expect(
-    page.getByRole("heading", { level: 2, name: MESSAGES.en.leagueMembers.memberSquad }),
-  ).toBeVisible();
-  // The longest of the mock's clubs beside the longest position word runs past its column.
-  const ends = await page
-    .locator("[class*='heldMeta']")
-    .evaluateAll((rows) =>
-      rows
-        .filter((row) => row.scrollWidth > row.clientWidth)
-        .map((row) => getComputedStyle(row).textOverflow),
-    );
-  expect(new Set(ends)).toEqual(new Set(["ellipsis"]));
-});
-
 test("the page's skeleton fits the narrowest phone while the squad is read", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 812 });
   await installLeagueMocks(page);
@@ -206,11 +187,9 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     const members = MESSAGES[language].leagueMembers;
     const titles = {
-      "current-squad": members.memberSquad,
       "what-if": members.whatIfTitle,
       duel: members.duelTitle,
       chips: members.chipsAndTransfers,
-      card: members.cardTitle,
     };
     for (const [tool, title] of Object.entries(titles)) {
       await page.goto(`/league/352490/members/35249001/${tool}?mode=saf-puan&window=1`);

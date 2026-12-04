@@ -258,7 +258,7 @@ describe("the top bar", () => {
     cleanup();
     show("tr", { fixtures: CALENDAR, deadlinePassed: "2026-10-10T10:00:00Z" });
     expect(screen.getByText(MESSAGES.tr.leagueMembers.deadlinePassedLabel)).toBeInTheDocument();
-    expect(screen.getByTestId("deadline-passed")).toBeVisible();
+    expect(document.querySelector("[data-closed-week]")).not.toBeNull();
     // The bank and the free transfers were this deadline's; the bug leaves them out with it.
     const copy = MESSAGES.tr.leagueMembers;
     const bug = screen.getByText(copy.rankLabel).closest("dl")!;
@@ -323,9 +323,16 @@ describe("the substitution boards", () => {
   it("gives each side the club's next three gameweeks, a double week and a blank one", () => {
     show("tr");
     const [first, second] = boards();
-    expect(within(first!).getByText(/BOU E · EVE D · TOT E/)).toBeInTheDocument();
-    expect(within(first!).getByText(/TOT E · LEE D · maç yok/)).toBeInTheDocument();
-    expect(within(second!).getByText(/BHA E · BOU D \/ EVE E · LEE E/)).toBeInTheDocument();
+    const home = MESSAGES.tr.leagueMembers.fixtureHome;
+    const away = MESSAGES.tr.leagueMembers.fixtureAway;
+    const line = (text: string) => within(first!).getByText(text, { exact: false });
+    expect(line(`BOU ${home} · EVE ${away} · TOT ${home}`)).toBeInTheDocument();
+    expect(line(`TOT ${home} · LEE ${away} · maç yok`)).toBeInTheDocument();
+    expect(
+      within(second!).getByText(`BHA ${home} · BOU ${away} / EVE ${home} · LEE ${home}`, {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
     cleanup();
     // No calendar, no strip: never a guessed fixture.
     show("tr", { fixtures: null });
@@ -635,11 +642,7 @@ describe("a chip strategy the service planned", () => {
       const { container } = render(
         <LanguageProvider initialLanguage={language}>
           <MemoryRouter>
-            <AdviceDetails
-              shown={{ envelope: advice, origin: "computed" }}
-              squad={SQUAD}
-              rivalSquad={null}
-            />
+            <AdviceDetails shown={{ envelope: advice, origin: "computed" }} />
           </MemoryRouter>
         </LanguageProvider>,
       );
@@ -698,11 +701,7 @@ describe("the decision card", () => {
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter>
           <AdviceDecision shown={{ envelope: advice, origin: "published" }} squad={SQUAD} />
-          <AdviceDetails
-            shown={{ envelope: advice, origin: "published" }}
-            squad={SQUAD}
-            rivalSquad={null}
-          />
+          <AdviceDetails shown={{ envelope: advice, origin: "published" }} />
         </MemoryRouter>
       </LanguageProvider>,
     );

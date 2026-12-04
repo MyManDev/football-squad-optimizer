@@ -439,7 +439,7 @@ describe("the matrix's window", () => {
       within(matrix)
         .getAllByRole("rowheader")
         .map((node) => node.getAttribute("title")),
-    ).toEqual(["Arsenal", "Aston Villa", "Brentford", "Chelsea"]);
+    ).toEqual(["Arsenal", "Brentford", "Chelsea", "Aston Villa"]);
   });
 
   it("rolls on by itself as the weeks pass, always five while five are left", async () => {
@@ -521,13 +521,17 @@ describe("the matrix's cells", () => {
     const matrix = await findMatrix();
     const [, week4] = lineOf(matrix, "ARS");
     const match = week4!.querySelector("[data-venue]")!;
-    expect(match.textContent).toBe(`BREA${FIXTURES_COPY.en.away}`);
+    expect(match.textContent).toBe(
+      `BRE${MESSAGES.en.leagueMembers.fixtureAway}${FIXTURES_COPY.en.away}`,
+    );
     expect(match).toHaveAttribute("data-venue", "away");
     expect(match).toHaveAttribute("title", "Brentford");
     const [opposite] = lineOf(matrix, "AVL");
     expect(opposite!.querySelector("[data-venue]")).toHaveAttribute("data-venue", "home");
-    expect(opposite).toHaveTextContent(`BREH${FIXTURES_COPY.en.atHome}`);
-    // A letter to see and the word to hear.
+    expect(opposite).toHaveTextContent(
+      `BRE${MESSAGES.en.leagueMembers.fixtureHome}${FIXTURES_COPY.en.atHome}`,
+    );
+    // A mark to see and the word to hear.
     expect(match.querySelector('.venue [aria-hidden="true"]')).toHaveTextContent(
       MESSAGES.en.leagueMembers.fixtureAway,
     );
@@ -606,9 +610,9 @@ describe("the team view", () => {
     expect(screen.getByTestId("address")).toHaveTextContent("/fixtures?view=team");
     expect(optionsOf(screen.getByRole("group", { name: FIXTURES_COPY.en.clubLegend }))).toEqual([
       "ARS Arsenal",
-      "AVL Aston Villa",
       "BRE Brentford",
       "CHE Chelsea",
+      "AVL Aston Villa",
     ]);
     expect(screen.getByRole("radio", { name: "ARS Arsenal" })).toBeChecked();
     expect(headings()).toEqual(["Arsenal"]);
@@ -812,7 +816,7 @@ describe("the team view", () => {
     const labels = within(group)
       .getAllByRole("radio")
       .map((radio) => radio.closest("label")!);
-    expect(labels.map((label) => label.textContent!.split(" ")[0])).toEqual(SEASON_CODES);
+    expect(labels.map((label) => label.textContent!.split(" ")[0]).sort()).toEqual(SEASON_CODES);
     for (const label of labels) {
       const [code, ...name] = label.textContent!.split(" ");
       expect(label).toHaveAttribute("title", name.join(" "));
@@ -881,8 +885,8 @@ describe("what the fixtures page leaves out", () => {
     const time = (iso: string) => fixtureTime(iso, "en-GB");
     const copy = FIXTURES_COPY.en;
     const none = MESSAGES.en.leagueMembers.fixtureNone;
-    const home = (code: string) => `${code}H${copy.atHome}`;
-    const away = (code: string) => `${code}A${copy.away}`;
+    const home = (code: string) => `${code}${MESSAGES.en.leagueMembers.fixtureHome}${copy.atHome}`;
+    const away = (code: string) => `${code}${MESSAGES.en.leagueMembers.fixtureAway}${copy.away}`;
     // The names of the choices are in the text for assistive technology, though not on screen.
     const above = [
       "2026-27",
@@ -907,9 +911,9 @@ describe("what the fixtures page leaves out", () => {
           ...above,
           ...[copy.generalView, copy.clubLegend, "GW3", "GW4"],
           ...["ARSArsenal", `${away("CHE")}, ${copy.kickedOff}`, home("BRE"), away("BRE")],
-          ...["AVLAston Villa", home("BRE"), none],
           ...["BREBrentford", away("AVL"), away("ARS"), home("ARS")],
           ...["CHEChelsea", `${home("ARS")}, ${copy.kickedOff}`, none],
+          ...["AVLAston Villa", home("BRE"), none],
         ].join(""),
       );
     });
@@ -922,11 +926,11 @@ describe("what the fixtures page leaves out", () => {
         [
           ...above,
           copy.clubLegend,
-          ...["ARS Arsenal", "AVL Aston Villa", "BRE Brentford", "CHE Chelsea"],
+          ...["ARS Arsenal", "BRE Brentford", "CHE Chelsea", "AVL Aston Villa"],
           "Brentford",
-          `GW3A${copy.away}AVL Aston Villa${day(kickoff)}${time(kickoff)}`,
-          `GW3A${copy.away}ARS Arsenal${copy.unscheduled}`,
-          `GW4H${copy.atHome}ARS Arsenal${day(later)}${time(later)}`,
+          `GW3${MESSAGES.en.leagueMembers.fixtureAway}${copy.away}AVL Aston Villa${day(kickoff)}${time(kickoff)}`,
+          `GW3${MESSAGES.en.leagueMembers.fixtureAway}${copy.away}ARS Arsenal${copy.unscheduled}`,
+          `GW4${MESSAGES.en.leagueMembers.fixtureHome}${copy.atHome}ARS Arsenal${day(later)}${time(later)}`,
         ].join(""),
       );
     });
@@ -968,7 +972,7 @@ describe("the two club colours in the matrix", () => {
       };
       const rows = screen.getAllByRole("rowheader");
       const clubs = rows.map((row) => row.querySelector(".clubCode")!.textContent!);
-      expect(clubs).toEqual(SEASON_CODES);
+      expect([...clubs].sort()).toEqual(SEASON_CODES);
       rows.forEach((row, index) => painted(row, clubs[index]!));
 
       const matches = [...document.querySelectorAll("[data-venue]")];
@@ -986,8 +990,10 @@ describe("the two club colours in the matrix", () => {
     };
     render(matrixOf(gameweek, "en"));
     const match = lineOf(screen.getByRole("table"), "ARS")[0]!.querySelector("[data-venue]")!;
-    expect(match.textContent).toBe(`NPTA${FIXTURES_COPY.en.away}, ${FIXTURES_COPY.en.kickedOff}`);
-    // The venue letter is the only thing here hidden from assistive technology.
+    expect(match.textContent).toBe(
+      `NPT${MESSAGES.en.leagueMembers.fixtureAway}${FIXTURES_COPY.en.away}, ${FIXTURES_COPY.en.kickedOff}`,
+    );
+    // The venue mark is the only thing here hidden from assistive technology.
     expect(match.querySelectorAll("[aria-hidden='true']")).toHaveLength(1);
   });
 });
@@ -1053,7 +1059,10 @@ describe("the fixture document", () => {
     const underway = { ...payload(), captured_at_utc: "2026-09-20T13:30:00Z" };
     underway.gameweeks[2]!.fixtures.push(upcoming(9, CHE, BRE, "2026-09-21T13:00:00Z"));
     expect(numbers(clubWeeksAhead(underway, "AVL", behind))).toEqual([4]);
-    const [week3] = clubMatrix(underway, weeksAhead(underway, behind), behind)[1]!.cells;
+    const villa = clubMatrix(underway, weeksAhead(underway, behind), behind).find(
+      (line) => line.club.short_name === "AVL",
+    )!;
+    const [week3] = villa.cells;
     expect(week3!.map((match) => match.behind)).toEqual([true]);
   });
 
@@ -1081,15 +1090,43 @@ describe("the fixture document", () => {
     expect(generalWeeks([])).toEqual([]);
   });
 
-  it("names every club once, in the order of their codes", () => {
+  it("names every club once, in the order of the league table its finished matches make", () => {
+    const codes = (view: FixturesPayload) => fixtureClubs(view).map((club) => club.short_name);
+    // Arsenal won twice; Brentford and Chelsea drew, and Chelsea then lost by one; Villa lost by three.
     const reversed = { ...payload(), gameweeks: payload().gameweeks.reverse() };
-    expect(fixtureClubs(reversed).map((club) => club.short_name)).toEqual([
+    expect(codes(reversed)).toEqual(["ARS", "BRE", "CHE", "AVL"]);
+    expect(fixtureClubs({ ...payload(), gameweeks: [] })).toEqual([]);
+
+    // Level on points and goal difference, the club that scored more stands higher.
+    const scored = payload();
+    scored.gameweeks[1]!.fixtures = [played(2, BRE, CHE, [2, 2])];
+    scored.gameweeks[2]!.fixtures = [played(3, AVL, ARS, [0, 0])];
+    expect(codes(scored)).toEqual(["ARS", "BRE", "CHE", "AVL"]);
+    scored.gameweeks[0]!.fixtures = [];
+    expect(codes(scored)).toEqual(["BRE", "CHE", "ARS", "AVL"]);
+  });
+
+  it("names the clubs in the order of their codes before a match is played", () => {
+    const opening = payload();
+    for (const week of opening.gameweeks) {
+      week.fixtures = week.fixtures.map((fixture) =>
+        upcoming(fixture.fixture_id, fixture.away, fixture.home, "2026-08-22T14:00:00Z"),
+      );
+    }
+    expect(fixtureClubs(opening).map((club) => club.short_name)).toEqual([
       "ARS",
       "AVL",
       "BRE",
       "CHE",
     ]);
-    expect(fixtureClubs({ ...payload(), gameweeks: [] })).toEqual([]);
+    // A match the capture calls finished without a score moves nobody.
+    opening.gameweeks[0]!.fixtures = [{ ...played(1, CHE, AVL), home_score: null }];
+    expect(fixtureClubs(opening).map((club) => club.short_name)).toEqual([
+      "ARS",
+      "AVL",
+      "BRE",
+      "CHE",
+    ]);
   });
 
   it("treats a match past its kickoff as behind the club, though the capture says unfinished", () => {
@@ -1124,8 +1161,8 @@ describe("the fixture document", () => {
     const view = payload();
     const weeks = weeksAhead(view, instant("2026-09-18T10:00:00Z"));
     const lines = clubMatrix(view, weeks, instant("2026-09-18T10:00:00Z"));
-    expect(lines.map((line) => line.club.short_name)).toEqual(["ARS", "AVL", "BRE", "CHE"]);
-    const brentford = lines[2]!.cells.map((cell) =>
+    expect(lines.map((line) => line.club.short_name)).toEqual(["ARS", "BRE", "CHE", "AVL"]);
+    const brentford = lines[1]!.cells.map((cell) =>
       cell.map((match) => [match.opponent.short_name, match.home, match.behind]),
     );
     expect(brentford).toEqual([
@@ -1135,8 +1172,8 @@ describe("the fixture document", () => {
       ],
       [["ARS", true, false]],
     ]);
-    expect(lines[1]!.cells[1]).toEqual([]);
-    expect(lines[3]!.cells[0]!.map((match) => match.behind)).toEqual([true]);
+    expect(lines[3]!.cells[1]).toEqual([]);
+    expect(lines[2]!.cells[0]!.map((match) => match.behind)).toEqual([true]);
   });
 
   it("reads the site-level path with the cache revalidated", async () => {

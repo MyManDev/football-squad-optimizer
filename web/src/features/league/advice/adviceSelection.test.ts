@@ -69,14 +69,10 @@ describe("index-authoritative advice selection", () => {
   const index = mockEntryAdviceIndex(ENTRY).payload;
   const declaredPair = index.unavailable[0]!;
   const resolve = (params: string, publication = index) =>
-    resolvePublishedAdvice(
-      new URLSearchParams(params),
-      index.league_id,
-      ENTRY,
-      MEMBERS,
-      publication,
-      { season: index.season, gameweek: index.gameweek },
-    );
+    resolvePublishedAdvice(new URLSearchParams(params), index.league_id, ENTRY, publication, {
+      season: index.season,
+      gameweek: index.gameweek,
+    });
 
   it("resolves only listed standard pure-points windows and strips rival", () => {
     for (const window of [1, 3, 5]) {
@@ -110,7 +106,7 @@ describe("index-authoritative advice selection", () => {
     },
   );
   it("distinguishes no index, empty index, wrong context and a declared failure", () => {
-    expect(resolvePublishedAdvice(new URLSearchParams(), 352490, ENTRY, MEMBERS, null).status).toBe(
+    expect(resolvePublishedAdvice(new URLSearchParams(), 352490, ENTRY, null).status).toBe(
       "index-missing",
     );
     expect(resolve("", { ...index, strategies: [], computed: [], windows: {} })).toMatchObject({

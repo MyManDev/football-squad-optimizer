@@ -1,6 +1,12 @@
-import { isMemberTool, membersAddress } from "../../../lib/leagueAddresses";
+import {
+  entryAddress,
+  isMemberTool,
+  isRetiredMemberTool,
+  memberAddress,
+  membersAddress,
+} from "../../../lib/leagueAddresses";
 import { useLeague } from "../useLeague";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 
 import { EmptyState } from "../../../design/components/EmptyState";
@@ -32,6 +38,7 @@ export function LeagueMemberPage() {
   const toolParam = params.tool;
   const tool = isMemberTool(toolParam) ? toolParam : undefined;
   const [searchParams] = useSearchParams();
+  const { search } = useLocation();
   const {
     validEntryId,
     squad,
@@ -42,10 +49,8 @@ export function LeagueMemberPage() {
     adviceEnabled,
     advice,
     coachNews,
-    rival,
     duel,
     duelId,
-    deviceRivals,
     windowControl,
     client,
     capabilities,
@@ -104,6 +109,13 @@ export function LeagueMemberPage() {
     (lastWeekWait && (unanswered(scoreboard) || (historyWanted && unanswered(history))));
   const holding = !drawn && waitedFor !== pageKey && firstReads;
 
+  // An address that names a tool page the member's page no longer has opens the member's own
+  // page, with the plan the address carried.
+  if (isRetiredMemberTool(toolParam) && entryParam !== undefined) {
+    const own =
+      leagueId > 0 ? memberAddress(leagueId, entryParam, search) : entryAddress(entryParam);
+    return <Navigate replace to={own} />;
+  }
   if (toolParam !== undefined && tool === undefined) {
     return <EmptyState page title={messages.shell.notFound} />;
   }
@@ -151,7 +163,6 @@ export function LeagueMemberPage() {
       squad={squad.data}
       advice={adviceEnabled && !advice.isError ? (advice.data ?? null) : null}
       coachNews={coachNews.isError ? null : (coachNews.data ?? null)}
-      rivalSquad={rival.data ?? null}
       duelSquad={duelId !== null && !duel.isError ? (duel.data ?? null) : null}
       duelIssue={
         duelId === null
@@ -162,7 +173,6 @@ export function LeagueMemberPage() {
               ? "loading"
               : undefined
       }
-      deviceRivals={deviceRivals}
       windowControl={windowControl.isError ? null : (windowControl.data ?? null)}
       adviceIssue={adviceIssue}
       adviceLoading={indexQuery.isPending || (adviceEnabled && advice.isPending)}

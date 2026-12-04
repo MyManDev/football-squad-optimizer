@@ -11,9 +11,8 @@ import { createAdviceClient } from "../advice/adviceClient";
 import { isMemberChip } from "../advice/chipChoice";
 import { resolvePublishedAdvice } from "../advice/adviceSelection";
 import { checkedAdvice } from "../advice/adviceResponse";
-import type { DeviceRivalReads } from "../device/computable";
-import { deviceChip, offeredDeviceSelection } from "../device/selection";
-import { DEVICE_CHIPS, isDevicePlanEntry } from "../device/types";
+import { deviceChip } from "../device/selection";
+import { DEVICE_CHIPS } from "../device/types";
 import type { EntrySquad } from "../types";
 import { useLeague } from "../useLeague";
 
@@ -37,12 +36,10 @@ import {
   LEAGUE_READ,
   leagueKeys,
   useEntrySquad,
-  useEntrySquads,
   useLeagueMembers,
 } from "../queries";
 import { duelRivalId } from "./duelSides";
-import { deviceRequestFor, memberSelection } from "./memberSelection";
-import { boundedRivalIds } from "./rivalReads";
+import { memberSelection } from "./memberSelection";
 
 /** Read only the publication authorized by the current member index and URL. */
 export function useLeagueMemberData(entryParam: string | undefined, searchParams: URLSearchParams) {
@@ -51,8 +48,8 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
   const { league, tree, forwarded = false } = useLeague();
   const squad = useEntrySquad(entryId, validEntryId);
   const membersQuery = useLeagueMembers();
-  // The index says which (strategy, rival) files the producer wrote for this member; a
-  // missing or unreadable index cannot authorize a guessed baseline read.
+  // The index says which files the producer wrote for this member; a missing or unreadable
+  // index cannot authorize a guessed baseline read.
   const indexQuery = useQuery({
     queryKey: leagueKeys.adviceIndex(league.leagueId, entryId),
     queryFn: () => tree.entryAdviceIndex(entryId),
@@ -130,44 +127,14 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
         : capabilities
           ? "ready"
           : "other-capture";
-  // Read the standings neighbours, the published default and one explicit choice.
-  // The device and the view share these documents; a large league never fans out into
-  // one squad request per member on page open.
+  // One resolver for the page's reads and its view, so the selection read here is the one
+  // the view shows.
   const ownSquad = squad.data?.payload;
-  const deviceInputs = isDevicePlanEntry(ownSquad?.device_plan) && !!ownSquad?.source_snapshot_id;
-  const rivalReads = useEntrySquads(
-    ownSquad
-      ? boundedRivalIds(
-          members,
-          ownSquad.entry.entry_id,
-          index?.default_rival_entry_id ?? null,
-          searchParams.get("rival"),
-        )
-      : [],
-    deviceInputs,
-  );
-  // Until the member list and those documents are read, the device's statement is not
-  // final: the view keeps the rival a link names and reads as loading meanwhile.
-  const deviceRivals: DeviceRivalReads = {
-    squads: rivalReads.squads,
-    loading: deviceInputs && (membersQuery.isPending || rivalReads.pending),
-    unreadable: rivalReads.unreadable,
-  };
-  // One resolver for the page's reads and its view, so the rival read here is the rival
-  // the view selects and the device solves against.
-  const resolved = ownSquad
-    ? memberSelection({ squad: ownSquad, members, index, capabilities, deviceRivals })
-    : null;
+  const resolved = ownSquad ? memberSelection({ squad: ownSquad, index, capabilities }) : null;
   const selection = resolved
     ? resolved.resolve(searchParams)
-    : resolvePublishedAdvice(searchParams, 0, entryId, members, index);
+    : resolvePublishedAdvice(searchParams, 0, entryId, index);
   const { request } = selection;
-  // The rival a device solve of this selection is played against, where the device's
-  // statement offers the selection; the card compares the plan with that rival's squad.
-  const deviceSolve =
-    ownSquad && resolved?.onDevice
-      ? offeredDeviceSelection(deviceRequestFor(selection), ownSquad, resolved.onDevice.rivals)
-      : null;
   const adviceEnabled = validEntryId && !!squad.data && selection.status === "ready";
 
   const advice = useQuery({
@@ -223,7 +190,6 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
     new URLSearchParams(`window=${request.window}`),
     leagueId ?? 0,
     entryId,
-    members,
     index,
     squad.data
       ? { season: squad.data.payload.season, gameweek: squad.data.payload.gameweek }
@@ -256,17 +222,8 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
     ...LEAGUE_READ,
   });
 
-  // A rival the service can be asked about, or the device solves against, is shown beside
-  // the computed plan as well.
-  const rival = useEntrySquad(
-    request.rivalEntryId,
-    adviceEnabled ||
-      (!!squad.data && selection.computable?.selection === true) ||
-      deviceSolve?.kind === "rival",
-  );
-
   // The duel reads one more entry document of the same capture, and only when a link
-  // names a rival; the device's reads above share it where they already hold it.
+  // names a rival.
   const duelId = ownSquad ? duelRivalId(searchParams, members, ownSquad.entry.entry_id) : null;
   const duel = useEntrySquad(duelId, duelId !== null);
 
@@ -280,10 +237,8 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
     selection,
     adviceEnabled,
     advice,
-    rival,
     duel,
     duelId,
-    deviceRivals,
     windowControl,
     client,
     capabilities,

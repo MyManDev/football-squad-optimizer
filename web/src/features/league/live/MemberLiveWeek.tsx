@@ -55,9 +55,7 @@ export function MemberLiveWeekView({
   // While the first read is on its way the card's place is kept where a card is expected, so
   // it does not push the page down when it arrives; a read that brings no week leaves nothing.
   if (shown === null) {
-    return firstReading && kept.place.expected ? (
-      <MemberLiveScoreHold players={kept.place.players} />
-    ) : null;
+    return firstReading && kept.place.expected ? <MemberLiveScoreHold /> : null;
   }
   return (
     <MemberLiveScoreCard
@@ -67,10 +65,8 @@ export function MemberLiveWeekView({
       gameweek={shown.gameweek}
       score={shown.score}
       forecast={shown.forecast}
-      names={shown.names}
       onRefresh={refresh}
       refreshing={refreshing}
-      activity={shown.activity}
       matchesOver={shown.matchesOver}
       pointsFinal={shown.pointsFinal}
     />

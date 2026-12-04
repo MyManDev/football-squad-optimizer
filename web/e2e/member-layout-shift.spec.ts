@@ -191,7 +191,7 @@ for (const width of [375, 1280]) {
       await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
       const refused = page.waitForResponse((response) => response.url().includes("/bundle?gw="));
       await page.goto(`/league/352490/members/${ENTRY}`);
-      await expect(page.getByTestId("deadline-passed")).toBeVisible();
+      await expect(page.locator("[data-closed-week]")).toBeVisible();
       const before = await decisionY(page);
       await refused;
       await page.waitForLoadState("networkidle");
@@ -202,9 +202,7 @@ for (const width of [375, 1280]) {
     });
   }
 
-  test(`the place kept during matches has room for the picks being played at ${width}px`, async ({
-    page,
-  }) => {
+  test(`the place kept during matches is the card's own at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await recordShifts(page);
     // One team on its own, half an hour into the live week's afternoon matches: its gate holds
@@ -233,15 +231,13 @@ for (const width of [375, 1280]) {
 
     const hold = page.locator("[data-member-live-hold]");
     await expect(hold).toBeVisible();
-    await expect(hold.locator("[data-hold-players]")).toBeAttached();
     const before = await decisionY(page);
 
     live.open();
     const card = page.locator("[data-member-live-score]");
-    await expect(card.getByRole("img", { name: "Maç sürüyor" }).first()).toBeVisible();
+    await expect(card).toContainText("Canlı puan");
     await expect(hold).toHaveCount(0);
-    // The same bound as above: the kept place counts the eleven's picks whose matches are on
-    // by the calendar, and the read lists those who have played in them, and the scorers.
+    // The kept place is the card's own header and four figures, so the decision stays put.
     expect(Math.abs((await decisionY(page)) - before)).toBeLessThan(64);
     expect(await cumulativeShift(page)).toBeLessThan(GOOD_CLS);
   });

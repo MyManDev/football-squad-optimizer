@@ -99,7 +99,7 @@ const expected = (name: LiveExample) => {
 // The net's own figure: its label is the plain points word once FPL has finished its matches.
 const net = () => document.querySelector("[data-live-total]");
 
-it("reads and refreshes realized activity through the real opt-in client without extra live requests", async () => {
+it("reads and refreshes through the real opt-in client without extra live requests", async () => {
   const live = forwardedLive("in_progress", WEEK);
   const fixture = live.fixtures.find((row) => !row.finished)!;
   const scorer = live.elements.find(
@@ -130,26 +130,22 @@ it("reads and refreshes realized activity through the real opt-in client without
     if (!input.includes("/bundle")) expect(input).toContain("?view=activity");
     return Response.json(document, { headers: { "x-squadopt-fpl": "1" } });
   });
-  const { container } = show({
+  show({
     forwarder: createForwarderClient({ fetch: transport }),
     loadTable: tableLoader(),
   });
-  await screen.findByText("Bonus bekleniyor");
-  expect(screen.getAllByRole("img", { name: "Maç sürüyor" }).length).toBeGreaterThan(0);
+  await screen.findByText("Canlı puan", { exact: true });
   expect(transport).toHaveBeenCalledTimes(2);
   goals = 1;
   minute = 1;
   fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
-  await screen.findByLabelText("Gol: 1");
-  const highlighted = container.querySelector("[data-live-highlight]");
-  expect(highlighted).toHaveAttribute("data-live-player", String(scorer.element_id));
+  await waitFor(() => expect(transport).toHaveBeenCalledTimes(3));
   minute = 2;
   fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
   await waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Yenile" })).not.toHaveAttribute("aria-disabled"),
   );
-  expect(container.querySelector("[data-live-highlight]")).toBe(highlighted);
 });
 
 it("uses the original score route when an older Worker has no activity view", async () => {
@@ -158,7 +154,7 @@ it("uses the original score route when an older Worker has no activity view", as
     liveActivity: vi.fn(async () => ({ ok: false, reason: "not_found" }) as const),
   };
   show({ forwarder, loadTable: tableLoader() });
-  await screen.findByText("Bonus bekleniyor");
+  await screen.findByText("Canlı puan", { exact: true });
   expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
   expect(forwarder.liveWeek).toHaveBeenCalledTimes(1);
 });
@@ -174,7 +170,7 @@ it("does not replace a newer visible score with an older last-good refresh", asy
   });
   const forwarder = forwarderAnswering(okBundle(), current, older);
   const { container } = show({ forwarder, loadTable: tableLoader() });
-  await screen.findByText("Bonus bekleniyor");
+  await screen.findByText("Canlı puan", { exact: true });
   const heldNet = net()?.textContent;
   fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
   await waitFor(() => expect(forwarder.liveWeek).toHaveBeenCalledTimes(2));
@@ -194,11 +190,8 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
     const loadTable = tableLoader();
     const { container } = show({ forwarder, loadTable }, language);
     const score = expected("in_progress");
-    expect(
-      await screen.findByText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending"),
-    ).toBeInTheDocument();
-    // Every match of the example is past its window, so all are over; FPL has checked the
-    // bonus of one, which is why the bonus still waits.
+    expect(await screen.findByText(liveWord, { exact: true })).toBeInTheDocument();
+    // Every match of the example is past its window, so all are over; FPL has finished one.
     expect(score.fixtures_finished).toBe(1);
     expect(container).toHaveTextContent(`${score.fixtures_total} / ${score.fixtures_total}`);
     // Past their windows but not all finished by FPL, the member's points are still live: a
@@ -215,13 +208,11 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
     expect(loadTable).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a finished week with its bonus added", async () => {
+  it("shows a finished week under the plain points word", async () => {
     const forwarder = forwarderAnswering(okBundle(), okLive("finished"));
     const { container } = show({ forwarder, loadTable: tableLoader() }, language);
     const score = expected("finished");
-    expect(
-      await screen.findByText(language === "tr" ? "Bonus eklendi" : "Bonus Added"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(plainWord, { exact: true })).toBeInTheDocument();
     expect(container).toHaveTextContent(`${score.fixtures_total} / ${score.fixtures_total}`);
     // FPL has finished every match of the member's clubs: the points are the week's own.
     const card = container.querySelector<HTMLElement>("[data-member-live-score]")!;
@@ -229,7 +220,7 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
     expect(within(card).queryByText(liveWord, { exact: true })).toBeNull();
   });
 
-  it("says the bonus is added beside the week's points while another club's match is on", () => {
+  it("calls the points the week's own while another club's match is on", () => {
     // FPL has finished the member's three matches; clubs 7 and 8, none of the member's, play.
     const result = memberLiveScore(
       testWeek({
@@ -250,25 +241,18 @@ describe.each(["tr", "en"] as const)("the member's live week in %s", (language) 
     );
     const card = container.querySelector<HTMLElement>("[data-member-live-score]")!;
     expect(within(card).getByText(plainWord, { exact: true })).toBeInTheDocument();
-    expect(
-      within(card).getByText(language === "tr" ? "Bonus eklendi" : "Bonus Added"),
-    ).toBeInTheDocument();
-    expect(
-      within(card).queryByText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending"),
-    ).toBeNull();
+    expect(within(card).queryByText(liveWord, { exact: true })).toBeNull();
+    expect(card.textContent).not.toMatch(/Bonus/);
   });
 });
 
-it("shows the scorer's net, and the captain and substitutions by the table's names", async () => {
+it("shows the scorer's net, and names no player", async () => {
   const forwarder = forwarderAnswering(okBundle(), okLive("finished"));
-  show({ forwarder, loadTable: tableLoader() });
+  const { container } = show({ forwarder, loadTable: tableLoader() });
   const score = expected("finished");
   await waitFor(() => expect(net()).toHaveTextContent(new RegExp(`^${score.net}$`)));
-  expect(screen.getAllByText(`Player ${score.captain}`).length).toBeGreaterThan(0);
-  for (const [out, incoming] of score.autosubs) {
-    expect(screen.getByText(`Player ${out}`)).toBeInTheDocument();
-    expect(screen.getByText(`Player ${incoming}`)).toBeInTheDocument();
-  }
+  expect(score.autosubs.length).toBeGreaterThan(0);
+  expect(container.textContent).not.toMatch(/Player \d/);
 });
 
 describe("no card when the source does not answer", () => {
@@ -339,7 +323,7 @@ describe("refresh", () => {
     const forwarder = forwarderAnswering(okBundle(), okLive("in_progress"), okLive("finished"));
     const loadTable = tableLoader();
     show({ forwarder, loadTable });
-    await screen.findByText("Bonus bekleniyor");
+    await screen.findByText("Canlı puan", { exact: true });
     // No timer reads it again.
     vi.useFakeTimers();
     vi.advanceTimersByTime(30 * 60_000);
@@ -351,7 +335,7 @@ describe("refresh", () => {
       "aria-disabled",
       "true",
     );
-    expect(await screen.findByText("Bonus eklendi")).toBeInTheDocument();
+    expect(await screen.findByText("Puan", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yenile" })).not.toHaveAttribute("aria-disabled");
     // A refresh asks for the live points alone: the bundle and the table are kept.
     expect(forwarder.liveWeek).toHaveBeenCalledTimes(2);
@@ -385,7 +369,7 @@ it("keeps the card's place while the first read is on its way, and hands it to t
   expect(hold).toHaveAttribute("aria-hidden", "true");
   expect(hold).toHaveTextContent("");
   await act(async () => answer(okBundle()));
-  await screen.findByText("Bonus bekleniyor");
+  await screen.findByText("Canlı puan", { exact: true });
   expect(container.querySelector("[data-member-live-hold]")).toBeNull();
 });
 
@@ -402,7 +386,7 @@ it.each(["entry", "capture"] as const)(
       </LanguageProvider>
     );
     const view = render(draw(SQUAD));
-    await screen.findByText("Bonus bekleniyor");
+    await screen.findByText("Canlı puan", { exact: true });
     let finishRefresh!: (value: Awaited<ReturnType<ForwarderClient["liveWeek"]>>) => void;
     forwarder.liveWeek.mockImplementationOnce(
       () =>

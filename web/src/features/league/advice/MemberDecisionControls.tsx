@@ -35,7 +35,7 @@ import { useSearchParams } from "react-router";
 
 import { useLanguage } from "../../../i18n/context";
 import { WINDOWS } from "../../../lib/decisionVocabulary";
-import { isMemberStrategy, type EntryAdviceIndex, type EntryView } from "../types";
+import { isMemberStrategy, type EntryAdviceIndex } from "../types";
 import { CHIP_NAMES } from "../chipShape";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import {
@@ -55,14 +55,12 @@ export type DecisionControlsPart = "plan" | "model" | "top100" | "advanced";
 
 export function MemberDecisionControls({
   entryId,
-  members,
   index,
   capabilities = null,
   onDevice,
   part,
 }: {
   entryId: number;
-  members: EntryView[];
   index: EntryAdviceIndex | null;
   capabilities?: AdviceCapabilities | null;
   /** What the member's device computes from this publish's inputs, beside the service. */
@@ -77,7 +75,6 @@ export function MemberDecisionControls({
       params,
       index?.league_id ?? 0,
       entryId,
-      members,
       index,
       undefined,
       capabilities,

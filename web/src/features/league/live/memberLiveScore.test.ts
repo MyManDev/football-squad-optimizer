@@ -50,10 +50,6 @@ describe("the member's live week from the forwarder and the capture's table", ()
           0,
         ) - member.transfer_cost;
       expect(result.live.forecast).toBeCloseTo(expected, 6);
-      // The captain's plate states his raw score; the team score applies the multiplier.
-      expect(picked.find((player) => player.is_captain)?.event_points).toBe(
-        live.elements.find((player) => player.element_id === member.captain)!.points,
-      );
     },
   );
 
@@ -122,6 +118,44 @@ describe("the member's live week from the forwarder and the capture's table", ()
       reason: "score_refused",
       detail: "missing_pick",
     });
+  });
+});
+
+describe("the points of the pick that carries the armband", () => {
+  // Every match over: the captain (10) scored 8, the vice (7) 5, another starter (6) 3.
+  const week = (minutes: Record<number, number>, member: Parameters<typeof testWeek>[0]) =>
+    testWeek({
+      picks: testPicks().map((pick) => ({
+        ...pick,
+        minutes: minutes[pick.id] ?? 90,
+        points: (minutes[pick.id] ?? 90) === 0 ? 0 : ({ 10: 8, 7: 5, 6: 3 }[pick.id] ?? 0),
+      })),
+      fixtures: testFixtures().map((fixture) => ({ ...fixture, finished: true })),
+      sourceTime: "2026-11-21T22:00:00Z",
+      ...member,
+    });
+  const shown = (input: ReturnType<typeof testWeek>) => {
+    const result = memberLiveScore(input);
+    if (!result.ok) throw new Error(result.reason);
+    const { lineup } = result.live;
+    return Object.fromEntries(
+      [...lineup.starting_xi, ...lineup.bench].map((player) => [
+        player.player_id - 9000,
+        player.event_points,
+      ]),
+    );
+  };
+
+  it("doubles the captain's points and leaves every other pick's as scored", () => {
+    expect(shown(week({}, {}))).toMatchObject({ 10: 16, 7: 5, 6: 3, 1: 0 });
+  });
+
+  it("triples them under the triple captain", () => {
+    expect(shown(week({}, { member: { active_chip: "3xc" } }))).toMatchObject({ 10: 24, 7: 5 });
+  });
+
+  it("moves to the vice-captain when the captain did not play", () => {
+    expect(shown(week({ 10: 0 }, {}))).toMatchObject({ 10: 0, 7: 10, 6: 3 });
   });
 });
 

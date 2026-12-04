@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LANGUAGE_STORAGE_KEY } from "../i18n/LanguageProvider";
-import { MEMBER_TOOLS } from "../lib/leagueAddresses";
+import { MEMBER_TOOLS, RETIRED_MEMBER_TOOLS } from "../lib/leagueAddresses";
 import { recordUsage, sendUsage, usagePlace, type UsagePlace, type UsageStep } from "./usage";
 import { isUsageAdmin, markUsageAdmin, USAGE_ADMIN_KEY } from "./usageAdminFlag";
 import {
@@ -245,6 +245,11 @@ const PLACES: [string, UsagePlace][] = [
   [`/league/members/${ENTRY}/llmopt`, { page: "llmopt", tool: "llmopt" }],
   [`${member}/reminder`, { page: "reminder", tool: "" }],
   [`${member}/nothing`, { page: "other", tool: "" }],
+  // A retired tool's address is no tool page: it opens the member's own page.
+  ...RETIRED_MEMBER_TOOLS.map((tool): [string, UsagePlace] => [
+    `${member}/${tool}`,
+    { page: "other", tool: "" },
+  ]),
   [`/nothing/${ENTRY}`, { page: "other", tool: "" }],
 ];
 
@@ -269,7 +274,11 @@ describe.runIf(existsSync(WORKER_RULES))("the Worker's lists", () => {
   // A word only one side knows is an event refused and never seen, so both directions count.
   it("are exactly the words this module can send", () => {
     expect(words(PLACES.map(([, place]) => place.page))).toEqual(worker("PAGES"));
-    expect(words(PLACES.map(([, place]) => place.tool))).toEqual(worker("TOOLS"));
+    // The Worker keeps the retired tool pages' words, so an older tab's events are still
+    // taken and the record's rows still read.
+    expect(words([...PLACES.map(([, place]) => place.tool), ...RETIRED_MEMBER_TOOLS])).toEqual(
+      worker("TOOLS"),
+    );
     expect(words(STEPS)).toEqual(worker("STEPS"));
     expect(words(["tr", "en"])).toEqual(worker("LANGUAGES"));
     expect(words(["phone", "tablet", "desktop", "unknown"])).toEqual(worker("DEVICES"));

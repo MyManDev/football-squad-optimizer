@@ -1,7 +1,7 @@
 /**
  * The device's answer as the advice document the page already reads: the same fields
- * the published one-week pure-points plan carries, with a chip played or a rival
- * strategy's account where one was asked for, built from the published inputs and what
+ * the published one-week pure-points plan carries, with a chip played or a Top 100
+ * weight's account where one was asked for, built from the published inputs and what
  * the solve proved. Nothing is stated that the solve did not prove or the documents do
  * not say.
  */
@@ -68,7 +68,7 @@ export function deviceAdviceEnvelope(
     season: document.season,
     gameweek,
     entry_id: squad.entry.entry_id,
-    mode: answer.rival?.mode ?? "saf-puan",
+    mode: "saf-puan",
     window: 1,
     source_snapshot_id: document.source_snapshot_id,
     moves: answer.moves.map((move, index) => ({
@@ -76,9 +76,8 @@ export function deviceAdviceEnvelope(
       player_out: player(move.out),
       player_in: player(move.in),
       expected_points_delta: move.gain,
-      // As the server labels a one-week plan's moves: the pure-points plan's are a points
-      // gain, a rival strategy's are its trade-off (build_advice_payload's default by mode).
-      reason_code: answer.rival === undefined ? "points_gain" : "mode_tradeoff",
+      // As the server labels a one-week pure-points plan's moves: a points gain.
+      reason_code: "points_gain",
     })),
     transfer_hit_points: answer.transfer_hit_points,
     expected_gain_vs_hold: answer.expected_gain_vs_hold,
@@ -187,24 +186,6 @@ export function deviceAdviceEnvelope(
           }
         : {}),
     };
-  }
-  if (answer.rival !== undefined) {
-    // The band's account, as the server publishes it: every solve here was proved, so
-    // the price carries its ceiling and the control its proof.
-    const rival = answer.rival;
-    payload.rival_entry_id = rival.rival_entry_id;
-    payload.expected_points_cost = rival.expected_points_cost;
-    payload.expected_points_cost_ceiling = rival.expected_points_cost_ceiling;
-    payload.overlap_count = rival.overlap_count;
-    payload.expected_gap_vs_rival = rival.expected_gap_vs_rival;
-    payload.captain_agreement = rival.captain_agreement;
-    payload.transfer_cap = rival.transfer_cap;
-    payload.overlap_target = rival.overlap_target;
-    payload.overlap_applied = rival.overlap_applied;
-    payload.plan_kind = rival.plan_kind;
-    payload.alternative_plan = rival.alternative_plan;
-    payload.control_solver_status = "OPTIMAL";
-    payload.control_optimality_gap = 0;
   }
   if (answer.chip !== null && answer.gain_vs_no_chip !== undefined) {
     // The chip is measured against the member's own no-chip plan, which the device

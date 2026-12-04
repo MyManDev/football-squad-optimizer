@@ -31,7 +31,7 @@ export function prefetchMemberReads(
   client: QueryClient,
   tree: LeagueTree,
   entryId: number | null,
-  /** Members the address names beside this one (`?rival=`, `?duel=`); a null names nobody. */
+  /** Members the address names beside this one (`?duel=`); a null names nobody. */
   rivalIds: readonly (number | null)[] = [],
   /** LIVE and LLMOPT read fewer documents than the member page. */
   page: "member" | "live" | "llmopt" = "member",

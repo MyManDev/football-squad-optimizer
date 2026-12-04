@@ -15,7 +15,10 @@
  *
  * It was recorded again once, when the member page came to plan for the most points only: a
  * link that names a `mode` or a `rival` no longer chooses a strategy or a rival, so those
- * entries now hold what the same link answers without them, and no other entry moved.
+ * entries now hold what the same link answers without them, and no other entry moved. It
+ * was recorded a second time when the selection lost two keys only the rival strategies
+ * read, `strategies` and the always-empty `rivals`: with those two keys put back, every
+ * selection matched the earlier record, so no other key moved.
  */
 
 import { createHash } from "node:crypto";
@@ -167,7 +170,6 @@ function staticSelections(): Record<string, unknown> {
           new URLSearchParams(link),
           BASE.league_id,
           ENTRY,
-          MEMBERS,
           index,
           withContext ? { season: BASE.season, gameweek: BASE.gameweek } : undefined,
         );
@@ -219,7 +221,7 @@ describe("the resolver with no compute service", () => {
         without.delete("mode");
         without.delete("rival");
         for (const context of [undefined, { season: BASE.season, gameweek: BASE.gameweek }]) {
-          const args = [BASE.league_id, ENTRY, MEMBERS, index, context] as const;
+          const args = [BASE.league_id, ENTRY, index, context] as const;
           expect(
             resolvePublishedAdvice(new URLSearchParams(link), ...args),
             `${name} | ${link}`,
@@ -231,7 +233,7 @@ describe("the resolver with no compute service", () => {
 
   it("reads an explicit null the same as no capabilities at all", () => {
     for (const link of LINKS) {
-      const args = [new URLSearchParams(link), BASE.league_id, ENTRY, MEMBERS, BASE] as const;
+      const args = [new URLSearchParams(link), BASE.league_id, ENTRY, BASE] as const;
       expect(resolvePublishedAdvice(...args, undefined, null)).toStrictEqual(
         resolvePublishedAdvice(...args),
       );
