@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type Ref } from "react";
 
 import {
   clubCountKey,
@@ -9,7 +9,6 @@ import {
 import { foldedName } from "../pages/memberSearch";
 
 import { ruleLabel, type LLMOptCopy } from "./copy";
-import { ruleIdentity, type DraftChanges, type RuleMark } from "./planChanges";
 import {
   CONSTRAINT_KINDS,
   constraintKey,
@@ -25,29 +24,13 @@ import styles from "./LLMOptPage.module.css";
 
 type Strength = "hard" | "soft" | "comparison";
 
-/** The small word beside a rule the model's last answer added, changed or removed. */
-export function ChangeMark({ mark, copy }: { mark: RuleMark | "removed"; copy: LLMOptCopy }) {
-  return <span className={styles.changeMark}>{copy.changes[mark]}</span>;
-}
-
-/** A rule the model's last answer removed, shown struck through where it was. */
-export function RemovedRule({ label, copy }: { label: string; copy: LLMOptCopy }) {
-  return (
-    <li data-change="removed">
-      <span>
-        <del>{label}</del> <ChangeMark mark="removed" copy={copy} />
-      </span>
-    </li>
-  );
-}
-
 export function RuleEditor({
   draft,
   players,
   copy,
   disabled,
   change,
-  changes,
+  kindRef,
   priorities = false,
 }: {
   priorities?: boolean;
@@ -56,8 +39,8 @@ export function RuleEditor({
   copy: LLMOptCopy;
   disabled: boolean;
   change: (draft: PlanDraft) => void;
-  /** What the model's last answer changed, marked until the next edit or Compute. */
-  changes?: DraftChanges | null;
+  /** The form's first control, where the page sends the keyboard after Revise. */
+  kindRef?: Ref<HTMLSelectElement>;
 }) {
   const [kind, setKind] = useState<Constraint["kind"]>("hold_transfers");
   const [strength, setStrength] = useState<Strength>("hard");
@@ -165,92 +148,69 @@ export function RuleEditor({
   return (
     <>
       <div className={styles.rules} data-zone="llmopt-rule-list">
-        {columns.map(({ strength, rules }) => {
-          const removed = (changes?.removed ?? []).flatMap((item) =>
-            item.group === strength && "rule" in item ? [item.rule] : [],
-          );
-          return (
-            <section key={strength} className={styles.ruleGroup}>
-              <h3>{copy[strength]}</h3>
-              {rules.length || removed.length ? (
-                <ul>
-                  {rules.map((rule, index) => {
-                    const mark = changes?.marks.get(ruleIdentity(strength, rule));
-                    return (
-                      <li key={constraintKey(rule)} data-change={mark}>
-                        <span>
-                          {label(rule)}
-                          {"both" in rule && rule.both ? ` · ${copy.both}` : ""}
-                          {mark && (
-                            <>
-                              {" "}
-                              <ChangeMark mark={mark} copy={copy} />
-                            </>
-                          )}
-                        </span>
-                        {priorities && strength === "soft" && (
-                          <label>
-                            {copy.priority}
-                            <select
-                              aria-label={`${copy.priority} · ${label(rule)}`}
-                              value={rule.priority ?? ""}
-                              disabled={disabled}
-                              onChange={(event) =>
-                                change({
-                                  ...draft,
-                                  soft: draft.soft.map((item, i) =>
-                                    i === index
-                                      ? {
-                                          ...item,
-                                          priority: event.target.value
-                                            ? (Number(event.target.value) as Constraint["priority"])
-                                            : undefined,
-                                        }
-                                      : item,
-                                  ),
-                                })
-                              }
-                            >
-                              <option value="">{copy.noPriority}</option>
-                              {([1, 2, 3] as const).map((level) => (
-                                <option key={level} value={level}>
-                                  {copy.priorityLevels[level]}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                        <button
-                          type="button"
-                          className={styles.remove}
-                          aria-label={`${copy.remove} · ${label(rule)}`}
+        {columns.map(({ strength, rules }) => (
+          <section key={strength} className={styles.ruleGroup}>
+            <h3>{copy[strength]}</h3>
+            {rules.length ? (
+              <ul>
+                {rules.map((rule, index) => (
+                  <li key={constraintKey(rule)}>
+                    <span>
+                      {label(rule)}
+                      {"both" in rule && rule.both ? ` · ${copy.both}` : ""}
+                    </span>
+                    {priorities && strength === "soft" && (
+                      <label>
+                        {copy.priority}
+                        <select
+                          aria-label={`${copy.priority} · ${label(rule)}`}
+                          value={rule.priority ?? ""}
                           disabled={disabled}
-                          onClick={() => {
-                            if (strength === "comparison")
-                              change({ ...draft, comparison: undefined });
-                            else
-                              change({ ...draft, [strength]: rules.filter((_, i) => i !== index) });
-                          }}
+                          onChange={(event) =>
+                            change({
+                              ...draft,
+                              soft: draft.soft.map((item, i) =>
+                                i === index
+                                  ? {
+                                      ...item,
+                                      priority: event.target.value
+                                        ? (Number(event.target.value) as Constraint["priority"])
+                                        : undefined,
+                                    }
+                                  : item,
+                              ),
+                            })
+                          }
                         >
-                          ×
-                        </button>
-                      </li>
-                    );
-                  })}
-                  {removed.map((rule) => (
-                    <RemovedRule
-                      key={`removed:${constraintKey(rule)}`}
-                      label={label(rule)}
-                      copy={copy}
-                    />
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.muted}>{copy.empty}</p>
-              )}
-            </section>
-          );
-        })}
+                          <option value="">{copy.noPriority}</option>
+                          {([1, 2, 3] as const).map((level) => (
+                            <option key={level} value={level}>
+                              {copy.priorityLevels[level]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.remove}
+                      aria-label={`${copy.remove} · ${label(rule)}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        if (strength === "comparison") change({ ...draft, comparison: undefined });
+                        else change({ ...draft, [strength]: rules.filter((_, i) => i !== index) });
+                      }}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.muted}>{copy.empty}</p>
+            )}
+          </section>
+        ))}
       </div>
       {priorities && (draft.soft.length > 0 || draft.max_total_cost_tenths !== undefined) && (
         <div className={styles.editor}>
@@ -282,6 +242,7 @@ export function RuleEditor({
         <label>
           {copy.rule}
           <select
+            ref={kindRef}
             value={kind}
             onChange={(event) => {
               setKind(event.target.value as Constraint["kind"]);
