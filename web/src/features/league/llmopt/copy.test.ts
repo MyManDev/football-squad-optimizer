@@ -48,8 +48,8 @@ describe("the LLMOPT copy", () => {
   });
 
   it("gives the heading from the copy in both languages", () => {
-    for (const language of LANGUAGES) expect(LLMOPT_COPY[language].title).toBe("LLMOPT");
-    expect(page).not.toMatch(/"LLMOPT"|>LLMOPT</);
+    for (const language of LANGUAGES) expect(LLMOPT_COPY[language].title).toBe("DecisionOPT");
+    expect(page).not.toMatch(/"DecisionOPT"|>DecisionOPT</);
     expect(page).toContain("{copy.title}");
   });
 

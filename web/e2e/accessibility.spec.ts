@@ -519,7 +519,7 @@ base(
       sidebar.getByRole("button", { name: "Değiştir" }),
       sidebar.getByRole("switch", { name: "Hatırlatma" }),
       ...((await live.count()) > 0 ? [live] : []),
-      navigation.getByRole("link", { name: "LLMOPT", exact: true }),
+      navigation.getByRole("link", { name: "DecisionOPT", exact: true }),
       navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
       navigation.getByRole("link", { name: "Lig", exact: true }),
