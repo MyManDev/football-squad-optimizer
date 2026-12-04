@@ -335,6 +335,33 @@ describe("finding yourself by the team number", () => {
     expect(readMemberClaim()?.entryId).toBe(41003);
   });
 
+  it("leaves the rows carrying a team or manager name, typed without its accents", async () => {
+    const fourth: EntryView = {
+      ...humans[0]!,
+      entry_id: 41004,
+      manager_name: "Işık Özgür",
+      team_name: "Çaykur FC",
+    };
+    members.mockResolvedValue(envelopeWith([...rows(), fourth]));
+    const user = userEvent.setup();
+    open();
+    const group = await picker("tr");
+    const shown = () =>
+      within(group)
+        .getAllByRole("button", { name: /,/ })
+        .map((b) => b.textContent);
+    await user.type(within(group).getByRole("textbox"), "isik ozgur{Enter}");
+    expect(shown()).toEqual(["Işık Özgür, Çaykur FC"]);
+    await user.clear(within(group).getByRole("textbox"));
+    await user.type(within(group).getByRole("textbox"), "CAYKUR{Enter}");
+    expect(shown()).toEqual(["Işık Özgür, Çaykur FC"]);
+    // A shared name leaves every row carrying it, and the visitor picks among them.
+    await user.clear(within(group).getByRole("textbox"));
+    await user.type(within(group).getByRole("textbox"), "ali{Enter}");
+    expect(shown().length).toBeGreaterThan(1);
+    expect(shown()).toContain("Ali Can, Second Ali");
+  });
+
   it("says when no member has the number, and lists everyone again once it is cleared", async () => {
     members.mockResolvedValue(envelopeWith(rows()));
     const user = userEvent.setup();

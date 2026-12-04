@@ -301,9 +301,9 @@ const en = {
   memberPicker: {
     title: "Who are you?",
     legend: "Pick Your Name",
-    teamNumber: "Team ID",
+    search: "Team Name, Manager Name or ID",
     find: "Find",
-    noMatch: "No Member with That ID",
+    noMatch: "No Matching Member",
     otherLeague: "Enter a Different League Number",
     empty: "This league's member list is empty.",
   },
@@ -934,9 +934,9 @@ const tr: MessageSchema<typeof en> = {
   memberPicker: {
     title: "Sen kimsin?",
     legend: "Adını seç",
-    teamNumber: "Takım ID",
+    search: "Takım adı, menajer adı ya da ID",
     find: "Bul",
-    noMatch: "Bu ID ile üye yok",
+    noMatch: "Eşleşen üye yok",
     otherLeague: "Başka bir lig numarası gir",
     empty: "Bu ligin üye listesi boş.",
   },
