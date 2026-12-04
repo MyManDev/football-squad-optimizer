@@ -637,7 +637,7 @@ function LeagueMemberContent({
     <>
       {goalMoments}
       <div ref={arrival} className={styles.layout} data-rail={railPlacement}>
-        <div className={styles.page}>
+        <div className={styles.page} data-closed-week={closed ? view.gameweek : undefined}>
           <MemberTopBar
             squad={squad}
             members={members}
@@ -651,14 +651,10 @@ function LeagueMemberContent({
             top bar instead and show more of the page at once. */}
           {layout === "phone" ? <MemberSections closedName={closedHeading} /> : null}
 
-          {deadlinePassed !== null ? (
-            <p className={styles.deadlineNotice} role="status" data-testid="deadline-passed">
-              {COMPUTE_COPY[language].deadlinePassedTitle(view.gameweek)}
-            </p>
-          ) : null}
-          {/* The week being played (#1008), beside the notice that its deadline has passed. A
-            closed week leaves the plan's settings out, so the card adds nothing to the open
-            week's page. It needs the calendar for each club's id. */}
+          {/* The week being played (#1008) opens a closed week's page: what the member's week
+            has come to, before anything else. A closed week leaves the plan's settings out, so
+            the card adds nothing to the open week's page. It needs the calendar for each
+            club's id. */}
           {deadlinePassed !== null && fixtures !== null && view.league_id === leagueId ? (
             <MemberLiveWeekView
               squad={view}
@@ -668,8 +664,10 @@ function LeagueMemberContent({
             />
           ) : null}
 
-          {/* What the member's last finished week came to, before what this week decides. */}
-          {lastWeek ? (
+          {/* What the member's last finished week came to, before what this week decides. A
+            closed week's page is about the week being played, so a week before it stays out:
+            two weeks' results on one page read as one. */}
+          {lastWeek && !(closed && lastWeek.gameweek < view.gameweek) ? (
             <LastWeekCard
               result={lastWeek}
               barWeek={barWeek}

@@ -32,7 +32,6 @@ import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import { EXAMPLE_LEAGUE, withLeague } from "../../../testSupport/league";
 import { livePhase, liveWindow } from "../../liveScore/liveWindow";
 import type { AdviceClient } from "../advice/adviceClient";
-import { COMPUTE_COPY } from "../advice/computeCopy";
 import type { DevicePlanEntry } from "../device/types";
 import type { ForwarderClient } from "../forwarder/client";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
@@ -214,37 +213,26 @@ describe("the top bar between the deadline and the next publish", () => {
     );
   });
 
-  it("says the published week's deadline has passed, naming that week", () => {
+  it("marks the page as the published week's, closed", () => {
     renderPage({ liveDependencies: dependencies() });
-    const notice = screen.getByTestId("deadline-passed");
-    expect(notice).toHaveTextContent(COMPUTE_COPY.tr.deadlinePassedTitle(gameweek));
-    expect(notice).toHaveTextContent(`${gameweek}. haftanın son kararı geçti`);
+    expect(document.querySelector("[data-closed-week]")).toHaveAttribute(
+      "data-closed-week",
+      String(gameweek),
+    );
   });
 });
 
 describe("the latest-week card between the deadline and the next publish", () => {
-  it("is the published week's, called last week while the bar names the published week", async () => {
-    renderPage({
-      liveDependencies: dependencies("in_progress"),
-      now: PLAYING,
-      scoreboard: scoreboard(),
-    });
-    await screen.findByRole("heading", { name: `${gameweek}. hafta puanın` });
-    const card = document.querySelector<HTMLElement>(`[data-last-week="${SCORED}"]`)!;
-    expect(within(card).getByRole("heading", { level: 2 })).toHaveTextContent(copy.lastWeekTitle);
-  });
-
-  it("stays the published week, named by itself, once the bar names the coming week", async () => {
-    renderPage({ liveDependencies: dependencies(), scoreboard: scoreboard() });
-    // The live read holds the week just played, and the card does not take it.
-    await screen.findByRole("heading", { name: `${gameweek}. hafta puanın` });
-    expect(document.querySelector(`[data-last-week="${gameweek}"]`)).toBeNull();
-    const card = document.querySelector<HTMLElement>(`[data-last-week="${SCORED}"]`)!;
-    const heading = within(card).getByRole("heading", { level: 2 });
-    expect(heading).toHaveTextContent(copy.weekResultTitle(SCORED));
-    expect(heading).not.toHaveTextContent(copy.lastWeekTitle);
-    // Its figures are the published ones, the league's mean among them.
-    expect(card.querySelector('[data-fact="mean"]')).not.toBeNull();
+  it("leaves the week before out of the closed week's page, which is about the week played", async () => {
+    for (const options of [
+      { liveDependencies: dependencies("in_progress"), now: PLAYING, scoreboard: scoreboard() },
+      { liveDependencies: dependencies(), scoreboard: scoreboard() },
+    ]) {
+      renderPage(options);
+      await screen.findByRole("heading", { name: `${gameweek}. hafta puanın` });
+      expect(document.querySelector("[data-last-week]")).toBeNull();
+      cleanup();
+    }
   });
 
   it("is not drawn where nothing is published, though the week has been played", async () => {

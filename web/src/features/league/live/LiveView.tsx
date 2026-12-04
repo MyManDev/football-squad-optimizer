@@ -352,11 +352,6 @@ function FreshnessPart({
   const copy = messages.live;
   return (
     <div className={styles.fresh} data-zone="live-refresh">
-      {/* The member's bonus is in once FPL has finished their matches, as the head's Puan
-        says, though another club's match may still be on and read. */}
-      <p className={styles.bonus}>
-        {board.final || board.pointsFinal ? copy.bonusAdded : copy.bonusPending}
-      </p>
       <div className={styles.freshEnd}>
         <p className={styles.updated}>
           {copy.updated}{" "}

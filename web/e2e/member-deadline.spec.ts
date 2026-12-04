@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { mockEntryAdviceEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
@@ -35,15 +34,12 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     await page.goto(`/league/352490/members/${ENTRY}`);
 
-    // One statement naming the closed week: no region and no heading of its own, both saying
-    // the same sentence.
-    const notice = COMPUTE_COPY[language].deadlinePassedTitle(
-      calendar.payload.gameweeks[0]!.gameweek,
+    // The page is the closed week's, and says no sentence about the deadline.
+    await expect(page.locator("[data-closed-week]")).toHaveAttribute(
+      "data-closed-week",
+      String(calendar.payload.gameweeks[0]!.gameweek),
     );
-    await expect(page.getByRole("status").filter({ hasText: notice })).toBeVisible();
-    await expect(page.getByRole("region", { name: notice })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: notice })).toHaveCount(0);
-    await expect(page.getByTestId("deadline-passed")).toContainText(notice);
+    await expect(page.getByText(/son kararı geçti|deadline has passed/i)).toHaveCount(0);
     // The current team stays visible; the closed week's computation remains locked.
     const member = MESSAGES[language].leagueMembers;
     await expect(page.getByRole("heading", { name: member.memberSquad })).toBeVisible();
@@ -91,8 +87,9 @@ for (const language of ["tr", "en"] as const) {
       bar.getByText(member.weekLabel(closed.gameweek + 1), { exact: true }),
     ).toBeVisible();
     await expect(bar.getByTestId("deadline-countdown")).toHaveAttribute("datetime", next);
-    await expect(page.getByTestId("deadline-passed")).toContainText(
-      COMPUTE_COPY[language].deadlinePassedTitle(closed.gameweek),
+    await expect(page.locator("[data-closed-week]")).toHaveAttribute(
+      "data-closed-week",
+      String(closed.gameweek),
     );
     const name = page.getByRole("heading", { level: 1 });
     for (const width of [320, 340, 360, 390, 430]) {
@@ -240,7 +237,7 @@ test("an open gameweek shows no deadline notice, counts down and links to FPL", 
   await serveTransfer(page);
   await page.goto(`/league/352490/members/${ENTRY}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByTestId("deadline-passed")).toHaveCount(0);
+  await expect(page.locator("[data-closed-week]")).toHaveCount(0);
   await expect(page.locator("#plan-settings")).toBeVisible();
   await expect(page.getByTestId("deadline-countdown")).toBeVisible();
   const link = page.getByRole("link", { name: MESSAGES.tr.leagueMembers.applyOnFpl });
@@ -267,11 +264,11 @@ test("a member page already open closes at the deadline", async ({ page }) => {
 
   await page.clock.pauseAt(new Date(deadline.getTime() - 20_000));
   await page.clock.runFor(19_999);
-  await expect(page.getByTestId("deadline-passed")).toHaveCount(0);
+  await expect(page.locator("[data-closed-week]")).toHaveCount(0);
   await expect(settings).toBeVisible();
 
   await page.clock.runFor(1);
-  await expect(page.getByTestId("deadline-passed")).toBeVisible();
+  await expect(page.locator("[data-closed-week]")).toBeVisible();
   await expect(settings).toHaveCount(0);
   await expect(apply).toHaveCount(0);
   await expect(page.getByRole("heading", { name: copy.memberSquad })).toBeVisible();
