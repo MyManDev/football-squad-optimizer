@@ -8,15 +8,17 @@
  * taken, LIVE (while the live week is played), LLMOPT and VS SQUADOPT lead to the claimed
  * member's tools. 'Bu hafta'
  * always means their own decision page (on a rival's page too). 'Lig' is the league's
- * member list, and each of the member's tools (the duel and the chips) is a page of its own
- * under their page, and so is their weekly suggestion history. The rule holds per league, so
- * it stands unchanged with many leagues published.
+ * member list, 'Lig Röntgeni' follows it in a league that has that page, and each of the
+ * member's tools (the duel and the chips) is a page of its own under their page, and so is
+ * their weekly suggestion history. The rule holds per league, so it stands unchanged with
+ * many leagues published.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
 import {
   entryLiveAddress,
   FIND_YOURSELF,
+  hasXray,
   isMemberTool,
   leagueIdInAddress,
   llmoptAddress,
@@ -27,6 +29,7 @@ import {
   membersAddress,
   memberToolAddress,
   MEMBER_TOOLS,
+  xrayAddress,
   type IdentityStep,
   type MemberTool,
 } from "../../lib/leagueAddresses";
@@ -45,6 +48,7 @@ export type NavKey =
   | "thisWeek"
   | "live"
   | "league"
+  | "xray"
   | "llmopt"
   | ToolNavKey
   | "history"
@@ -178,12 +182,15 @@ export function navItems(
     const history = memberHistoryAddress(leagueId, entryId);
     const vs = memberVsAddress(leagueId, entryId);
     const llmopt = llmoptAddress(leagueId, entryId);
+    const xray = xrayAddress(leagueId);
     items.push(
       { key: "live", to: live, active: pathname === live },
       { key: "llmopt", to: llmopt, active: pathname === llmopt },
       { key: "vsSquadopt", to: vs, active: pathname === vs },
       { key: "thisWeek", to: `${own}${plan}`, active: pathname === own },
       { key: "league", to: league, active: pathname === league },
+      // Only a league that has the page lists it (`XRAY_LEAGUES`).
+      ...(hasXray(leagueId) ? [{ key: "xray" as const, to: xray, active: pathname === xray }] : []),
       ...MEMBER_TOOLS.map((tool) => {
         const page = memberToolAddress(leagueId, entryId, tool);
         return { key: TOOL_NAV[tool], to: `${page}${plan}`, active: pathname === page };

@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   entryAddress,
+  hasXray,
   isLiveAddress,
   isMemberTool,
   isRetiredMemberTool,
+  leagueIdInAddress,
   llmoptAddress,
-  memberAddress,
   MEMBER_TOOLS,
+  memberAddress,
   retiredMemberToolAddress,
+  XRAY_LEAGUES,
+  xrayAddress,
 } from "./leagueAddresses";
 
 describe("a LIVE address", () => {
@@ -41,6 +45,19 @@ describe("the member's tool pages", () => {
     for (const word of [undefined, "", "chips", "history", "cards", "whatif", "nothing-here"]) {
       expect(isRetiredMemberTool(word)).toBe(false);
     }
+  });
+});
+
+describe("the Lig Röntgeni page", () => {
+  it("stands for the leagues of one list, and for no other", () => {
+    expect([...XRAY_LEAGUES]).toEqual([352490]);
+    expect(hasXray(352490)).toBe(true);
+    expect(hasXray(7)).toBe(false);
+  });
+
+  it("is a page of the league's own, under its number", () => {
+    expect(xrayAddress(352490)).toBe("/league/352490/xray");
+    expect(leagueIdInAddress(xrayAddress(352490))).toBe(352490);
   });
 });
 

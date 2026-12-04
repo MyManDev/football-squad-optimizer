@@ -50,6 +50,27 @@ export function DisclosureIcon({ className }: { className?: string }) {
   );
 }
 
+/** A move up or down: the league table's rank arrow, and Lig Röntgeni's change in a count. */
+export function MoveArrow({ direction }: { direction: "up" | "down" }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="square"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d={direction === "up" ? "M6 10.5V2M2.5 5.5L6 2l3.5 3.5" : "M6 1.5V10M2.5 6.5L6 10l3.5-3.5"}
+      />
+    </svg>
+  );
+}
+
 /** An arrow out of the page, beside a link that opens the game in a new tab. */
 export function ExternalIcon() {
   return (

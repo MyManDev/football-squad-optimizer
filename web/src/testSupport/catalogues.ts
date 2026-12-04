@@ -3,6 +3,7 @@ import { CHIP_TIMING_COPY } from "../features/league/advice/chipTimingCopy";
 import { COMPUTE_COPY } from "../features/league/advice/computeCopy";
 import { EVIDENCE_COPY } from "../features/league/advice/evidenceCopy";
 import { TOP100_COPY } from "../features/league/advice/top100Copy";
+import { XRAY_COPY } from "../features/league/xray/xrayCopy";
 import { FIXTURES_COPY } from "../features/fixtures/fixturesCopy";
 import { PRIVACY_COPY } from "../features/privacy/privacyCopy";
 import { USAGE_ADMIN_COPY } from "../features/usageAdmin/usageAdminCopy";
@@ -28,6 +29,7 @@ export const CATALOGUES = {
   chipTimingCopy: CHIP_TIMING_COPY,
   computeCopy: COMPUTE_COPY,
   fixturesCopy: FIXTURES_COPY,
+  xrayCopy: XRAY_COPY,
   usageAdminCopy: USAGE_ADMIN_COPY,
   privacyCopy: PRIVACY_COPY,
 } as const satisfies Record<string, Record<Language, object>>;

@@ -228,6 +228,8 @@ const PLACES: [string, UsagePlace][] = [
   ["/contribute", { page: "contribute", tool: "" }],
   ["/league", { page: "league", tool: "" }],
   [`/league/${LEAGUE}`, { page: "league", tool: "" }],
+  [`/league/${LEAGUE}/xray`, { page: "xray", tool: "" }],
+  [`/league/${LEAGUE}/xray/`, { page: "xray", tool: "" }],
   ["/league/members", { page: "members", tool: "" }],
   [`/league/${LEAGUE}/members`, { page: "members", tool: "" }],
   [`/league/${LEAGUE}/members/`, { page: "members", tool: "" }],

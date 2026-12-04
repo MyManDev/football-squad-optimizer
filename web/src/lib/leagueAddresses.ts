@@ -13,6 +13,21 @@ export function membersAddress(leagueId: number): string {
   return `${leagueAddress(leagueId)}/members`;
 }
 
+/**
+ * The leagues that have the Lig Röntgeni page, listed once: the sidebar's link and the page
+ * itself both ask here.
+ */
+export const XRAY_LEAGUES: readonly number[] = [352490];
+
+export function hasXray(leagueId: number): boolean {
+  return XRAY_LEAGUES.includes(leagueId);
+}
+
+/** Lig Röntgeni: who holds whom in the league, a page of the league's own. */
+export function xrayAddress(leagueId: number): string {
+  return `${leagueAddress(leagueId)}/xray`;
+}
+
 /** A member's decision page; `search` is a query string with its leading '?', or "". */
 export function memberAddress(leagueId: number, entryId: number | string, search = ""): string {
   return `${membersAddress(leagueId)}/${entryId}${search}`;

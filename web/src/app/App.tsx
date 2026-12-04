@@ -117,6 +117,9 @@ const LeagueMemberHistoryPage = lazy(() =>
     default: m.LeagueMemberHistoryPage,
   })),
 );
+const XrayPage = lazy(() =>
+  import("../features/league/xray/XrayPage").then((m) => ({ default: m.XrayPage })),
+);
 const LLMOptPage = lazy(() =>
   import("../features/league/llmopt/LLMOptPage").then((m) => ({ default: m.LLMOptPage })),
 );
@@ -300,6 +303,16 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
+                {/* Lig Röntgeni: who holds whom, behind the same two steps. A league without
+                    the page, or one the site does not publish, has nothing at the address. */}
+                <Route
+                  path="/league/:leagueId/xray"
+                  element={
+                    <LeagueGate>
+                      <XrayPage />
+                    </LeagueGate>
+                  }
+                />
                 {/* How notifications are received: the reminder's page under the member's. It
                     reads no league data, so no gate stands in front of it. */}
                 <Route

@@ -243,6 +243,7 @@ describe("the app shell on a desktop", () => {
       TR.vsSquadopt,
       TR.thisWeek,
       TR.league,
+      TR.xray,
       TR.duel,
       TR.chips,
       TR.history,
