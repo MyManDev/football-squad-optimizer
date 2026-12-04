@@ -83,11 +83,9 @@ describe("the sidebar's navigation with the member claimed", () => {
       ["vsSquadopt", `${OWN}/vs`, false],
       ["thisWeek", OWN, false],
       ["league", MEMBERS, false],
-      ["currentSquad", `${OWN}/current-squad`, false],
       ["whatIf", `${OWN}/what-if`, false],
       ["duel", `${OWN}/duel`, false],
       ["chips", `${OWN}/chips`, false],
-      ["squadCard", `${OWN}/card`, false],
       ["history", `${OWN}/history`, false],
       ["fixtures", "/fixtures", true],
       ["contribute", "/contribute", false],
@@ -194,11 +192,11 @@ describe("the sidebar's navigation with the member claimed", () => {
   it("keeps the plan last seen on the own page, and only for that member in that league", () => {
     const plan = "?mode=ortak-koru&window=3";
     const own = { leagueId: LEAGUE, entryId: "35249001", search: plan };
-    const route = (context: typeof own, key: "vsSquadopt" | "thisWeek" | "currentSquad") =>
+    const route = (context: typeof own, key: "vsSquadopt" | "thisWeek" | "whatIf") =>
       navItems(at("/fixtures"), CLAIMED, context).find((item) => item.key === key)?.to;
     expect(route(own, "vsSquadopt")).toBe(`${OWN}/vs`);
     expect(route(own, "thisWeek")).toBe(`${OWN}${plan}`);
-    expect(route(own, "currentSquad")).toBe(`${OWN}/current-squad${plan}`);
+    expect(route(own, "whatIf")).toBe(`${OWN}/what-if${plan}`);
     const rival = { leagueId: LEAGUE, entryId: "35249002", search: plan };
     expect(route(rival, "thisWeek")).toBe(OWN);
     const elsewhere = { leagueId: 7, entryId: "35249001", search: plan };

@@ -53,7 +53,7 @@ import { MemberFixtureRail, type RailPlacement } from "../components/MemberFixtu
 import { DisclosureIcon } from "../components/memberIcons";
 import { AdviceDecision, AdviceDetails, MissingAdviceCard, PlanLineup } from "./MemberAdviceCard";
 import { ApplyOnFpl } from "./ApplyOnFpl";
-import { HeldSquad, MemberSquad } from "./MemberSquad";
+import { MemberSquad } from "./MemberSquad";
 import { hasLineup, squadOnPitch } from "./squadOnPitch";
 import { MemberTopBar } from "./MemberTopBar";
 import { MemberSections } from "./MemberSections";
@@ -62,7 +62,6 @@ import { useMemberAdviceView } from "./useMemberAdviceView";
 import { rivalCandidates } from "../advice/adviceSelection";
 import { canDuel, duelRivalId } from "./duelSides";
 import { RivalDuel } from "./RivalDuel";
-import { SquadCard } from "../card/SquadCard";
 import { LastWeekCard } from "./LastWeekCard";
 import { lastWeekResult } from "./lastWeekResult";
 import { memberTopBar, memberWeekPolicy, nextOpenWeek } from "./memberWeekPolicy";
@@ -142,11 +141,9 @@ function computeEcho(
 
 /** The usage record's zone for each tool's page (ADR 0015); the chips page is the resources. */
 const TOOL_ZONES: Record<MemberTool, UsageZone> = {
-  "current-squad": "squad",
   "what-if": "what-if",
   duel: "duel",
   chips: "resources",
-  card: "squad",
 };
 
 /** A closed section of the page's secondary tools, read one click away. */
@@ -276,9 +273,7 @@ function LeagueMemberContent({
     view,
     fixtures,
     liveReads,
-    (closed || liveMatch.open || liveMatch.slow) &&
-      view.league_id === leagueId &&
-      (!tool || tool === "current-squad" || tool === "card"),
+    (closed || liveMatch.open || liveMatch.slow) && view.league_id === leagueId && !tool,
     // The replay stands in for the page's own reads: nothing follows while it plays. A match
     // that may still be played (stalled) is read now and then until its limit.
     replaying || !(liveMatch.open || liveMatch.slow) ? null : liveMatch.gameweek,
@@ -315,8 +310,8 @@ function LeagueMemberContent({
   // Whether the live week's card is to be expected, by what the page holds before its first
   // read: the card's place is kept only then (liveCardPlace.ts).
   const livePlace = useLiveCardPlace(view, fixtures, now ?? initialNow);
-  // One squad object for each read the page draws, so what is drawn from it (the squad card's
-  // image among them) is not taken for new on the page's next render.
+  // One squad object for each read the page draws, so what is drawn from it is not taken for
+  // new on the page's next render.
   const playedLineup = drawnLive?.lineup ?? null;
   const displayedSquad = useMemo(
     () => (closed ? squadWithPlayedWeek(view, playedLineup) : view),
@@ -512,17 +507,6 @@ function LeagueMemberContent({
     MemberTool,
     { title: string; body: ReactNode | null; startsFromPlan?: boolean; waitsForWeek?: boolean }
   > = {
-    "current-squad": {
-      title: copy.memberSquad,
-      body:
-        displayedSquad.starting_xi.length > 0 ? (
-          <HeldSquad
-            squad={displayedSquad}
-            codes={codes}
-            pointsKind={closed ? "actual" : "expected"}
-          />
-        ) : null,
-    },
     "what-if": {
       title: copy.whatIfTitle,
       startsFromPlan: true,
@@ -562,21 +546,6 @@ function LeagueMemberContent({
         ) : null,
     },
     chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={displayedSquad} /> },
-    card: {
-      title: copy.cardTitle,
-      startsFromPlan: true,
-      waitsForWeek: true,
-      // Past the deadline the card is the squad as played that week, once the live read
-      // names it; the closed week's plan stands only where that read brings nothing.
-      body:
-        closed && drawnLive !== null ? (
-          <SquadCard squad={displayedSquad} />
-        ) : closed && liveWeek.firstReading ? (
-          <EmptyState title={messages.common.loading} />
-        ) : !adviceLoading && shown ? (
-          <SquadCard view={shown.envelope.payload} squad={view} />
-        ) : null,
-    },
   };
   // Past the deadline a tool that waits for an open week names the next one whose deadline is
   // ahead, with that deadline, and leads back to the member's page.

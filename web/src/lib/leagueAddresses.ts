@@ -75,14 +75,25 @@ export function liveAddress(leagueId: number, entryId: number | string): string 
 
 /**
  * The member's tools, each a page of its own under the member's page that the sidebar
- * links once the visitor has said who they are: the squad held now, the what-if squad, the duel, the chips and free transfers, and the squad card.
+ * links once the visitor has said who they are: the what-if squad, the duel, and the chips
+ * and free transfers.
  */
-export const MEMBER_TOOLS = ["current-squad", "what-if", "duel", "chips", "card"] as const;
+export const MEMBER_TOOLS = ["what-if", "duel", "chips"] as const;
 
 export type MemberTool = (typeof MEMBER_TOOLS)[number];
 
 export function isMemberTool(value: string | undefined): value is MemberTool {
   return (MEMBER_TOOLS as readonly (string | undefined)[]).includes(value);
+}
+
+/**
+ * Tool pages the member's page no longer has. An address that still names one opens the
+ * member's own page.
+ */
+export const RETIRED_MEMBER_TOOLS: readonly string[] = ["current-squad", "card"];
+
+export function isRetiredMemberTool(value: string | undefined): boolean {
+  return value !== undefined && RETIRED_MEMBER_TOOLS.includes(value);
 }
 
 /** A member's tool page; `search` carries the plan, as on the decision page. */
