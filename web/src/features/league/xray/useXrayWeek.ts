@@ -88,7 +88,12 @@ function squadsOf(
   return { squads, failed: reads.some((read) => read.isError) };
 }
 
-export function useXrayWeek(asked: number | null, dependencies: XrayDependencies = {}): XrayWeek {
+export function useXrayWeek(
+  asked: number | null,
+  dependencies: XrayDependencies = {},
+  /** Whether the squads and the week's points are read; a tab that draws neither asks for none. */
+  reading = true,
+): XrayWeek {
   const {
     forwarder = siteForwarder,
     now: clock = Date.now,
@@ -118,7 +123,7 @@ export function useXrayWeek(asked: number | null, dependencies: XrayDependencies
   const played = liveWindow(fixtures.data ?? null, now);
   const latest = played.gameweek;
   const week = asked !== null && latest !== null && asked >= 1 && asked <= latest ? asked : latest;
-  const able = players !== null && week !== null && members.length > 0;
+  const able = reading && players !== null && week !== null && members.length > 0;
 
   const squadQuery = (entryId: number, of: number, enabled: boolean) => ({
     queryKey: ["xray-squad", entryId, of] as const,

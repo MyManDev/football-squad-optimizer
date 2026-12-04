@@ -13,6 +13,11 @@
  *
  * In gameweek 1 every squad is the base fifteen, but the last member holds 17 for 15.
  * A player's points in a week are his element id's last digit, plus the week.
+ *
+ * The season's forecast record (`xrayForecastDocument`) names the same players.
+ * Gameweek 1 expected the last digit and a half of each (12.5 of element 35, alone at its
+ * place in the picture) and holds the points scored; gameweek 2 expected 2 of each and holds
+ * no points, so they come from the live read; gameweek 3, not yet played, expected 3 of each.
  */
 
 import type { FixturesPayload } from "../features/fixtures/types";
@@ -231,5 +236,52 @@ export function xrayForwarder(): Pick<ForwarderClient, "entryBundle" | "liveWeek
       document: xrayBundle(entryId, gameweek),
     }),
     liveWeek: async (gameweek) => ({ ok: true, copy: null, document: xrayLive(gameweek) }),
+  };
+}
+
+/**
+ * The entry's bundle as the forwarder serves it (workers/fpl-proxy): the picks of the week
+ * before the table gameweek and of gameweek 1, never the whole season, the first of each
+ * fifteen the captain and the last four on the bench.
+ */
+export function xrayForwarderBundle(entryId: number, tableGameweek: number): FplEntryBundle {
+  const held = xrayBundle(entryId, tableGameweek);
+  if (tableGameweek <= 2) return held;
+  return { ...held, picks: [xrayBundle(entryId, 2).picks[0]!, ...held.picks] };
+}
+
+/** The season's forecast record over the table's players, as the site publishes it. */
+export function xrayForecastDocument() {
+  const elements = LINES.flatMap(([position, ids]) => ids.map((id) => ({ id, position })));
+  const week = (gameweek: number, expected: (element: number) => number, scored: boolean) => ({
+    gameweek,
+    deadline_utc: xrayCalendar().gameweeks[gameweek - 1]!.deadline_utc,
+    forecast_snapshot_id: XRAY_CAPTURE,
+    forecast_generated_at_utc: "2026-08-14T08:00:00Z",
+    actual_snapshot_id: scored ? XRAY_CAPTURE : null,
+    actual_captured_at_utc: scored ? "2026-08-24T08:00:00Z" : null,
+    actual_checked: scored,
+    expected_scaled: elements.map(({ id }) => expected(id)),
+    actual: scored ? elements.map(({ id }) => xrayPoints(id, gameweek)) : null,
+  });
+  return {
+    contract_version: "forecast_record_v1",
+    generated_at_utc: "2026-08-24T08:00:00Z",
+    payload: {
+      season: XRAY_SEASON,
+      points_scale: 1000,
+      players: elements.map(({ id, position }) => ({
+        id: 9000 + id,
+        element_id: id,
+        name: NAMES[id]?.[1] ?? `Player ${id}`,
+        team: CLUBS[id % CLUBS.length]!,
+        position,
+      })),
+      gameweeks: [
+        week(1, (id) => (id === 35 ? 12_500 : (id % 10) * 1000 + 500), true),
+        week(2, () => 2000, false),
+        week(3, () => 3000, false),
+      ],
+    },
   };
 }

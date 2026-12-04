@@ -84,8 +84,21 @@ record. No commit carries what every player scored, so the backfill writes no ac
 column: the first weekly run after it fills the played weeks from its capture, which holds
 every played week's live document.
 
+## The page that reads it
+
+The forecast tab of Lig Röntgeni (`web/src/features/league/xray/`) reads the record with
+`readForecastRecord` in `forecastRecord.ts`, which takes the envelope, the scale, the players
+and each gameweek's two columns and refuses a document whose columns are not as long as the
+player list. A gameweek counts for a player where both figures are known. For a gameweek whose
+deadline has passed and whose `actual` is still null, the page reads the points from the FPL
+forwarder's live week by `element_id` (ADR 0012), again once a minute while one of the live
+gameweek's matches is played, so the tab is complete before the next publication writes the
+column.
+
 ## Tests
 
 `tests/unit/test_application_forecast_record.py` holds the committed schema to the function,
 the two rules above, and the site build. `tests/unit/test_backfill_forecast_record.py` runs
 the backfill on a small git history and holds the committed record to the contract.
+`web/src/features/league/xray/forecastRecord.test.ts` reads the committed record with the
+page's reader.
