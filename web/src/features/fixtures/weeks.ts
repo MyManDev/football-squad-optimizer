@@ -38,16 +38,43 @@ export function generalWeeks(ahead: readonly FixtureGameweek[]): FixtureGameweek
   return ahead.filter((week) => week.gameweek < first + GENERAL_WEEKS);
 }
 
-/** Every club the calendar names, once each, in the order of their codes. */
+/**
+ * Every club the calendar names, once each, in the league table's order as the calendar's
+ * own finished matches make it: points, then goal difference, then goals scored, and the
+ * code where all three are level, which is every club before a match is played.
+ */
 export function fixtureClubs(payload: FixturesPayload): FixtureTeam[] {
   const clubs = new Map<string, FixtureTeam>();
+  const rows = new Map<string, { points: number; difference: number; scored: number }>();
+  const row = (code: string) => {
+    let found = rows.get(code);
+    if (!found) rows.set(code, (found = { points: 0, difference: 0, scored: 0 }));
+    return found;
+  };
   for (const week of payload.gameweeks) {
     for (const fixture of week.fixtures) {
       clubs.set(fixture.home.short_name, fixture.home);
       clubs.set(fixture.away.short_name, fixture.away);
+      const { home_score: home, away_score: away } = fixture;
+      if (!fixture.finished || home === null || away === null) continue;
+      const [first, second] = [row(fixture.home.short_name), row(fixture.away.short_name)];
+      first.points += home > away ? 3 : home === away ? 1 : 0;
+      second.points += away > home ? 3 : home === away ? 1 : 0;
+      first.difference += home - away;
+      second.difference += away - home;
+      first.scored += home;
+      second.scored += away;
     }
   }
-  return [...clubs.values()].sort((left, right) => (left.short_name < right.short_name ? -1 : 1));
+  return [...clubs.values()].sort((left, right) => {
+    const [a, b] = [row(left.short_name), row(right.short_name)];
+    return (
+      b.points - a.points ||
+      b.difference - a.difference ||
+      b.scored - a.scored ||
+      (left.short_name < right.short_name ? -1 : 1)
+    );
+  });
 }
 
 /** A fixture from one club's side. */
