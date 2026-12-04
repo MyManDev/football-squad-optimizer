@@ -258,7 +258,7 @@ describe("the top bar", () => {
     cleanup();
     show("tr", { fixtures: CALENDAR, deadlinePassed: "2026-10-10T10:00:00Z" });
     expect(screen.getByText(MESSAGES.tr.leagueMembers.deadlinePassedLabel)).toBeInTheDocument();
-    expect(screen.getByTestId("deadline-passed")).toBeVisible();
+    expect(document.querySelector("[data-closed-week]")).not.toBeNull();
     // The bank and the free transfers were this deadline's; the bug leaves them out with it.
     const copy = MESSAGES.tr.leagueMembers;
     const bug = screen.getByText(copy.rankLabel).closest("dl")!;

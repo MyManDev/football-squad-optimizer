@@ -15,48 +15,18 @@
   opacity: 0.65;
 }
 
-.bonus {
-  margin: 0.5rem 0 1rem;
+/* Beside the title: when the figures were read, then the refresh. The time wraps under the
+   title on a narrow phone before it squeezes the button. */
+.aside {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
 }
 
-.details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.75rem 1.5rem;
-  margin: 0;
-}
-
-.details dt,
-.substitutions small {
-  font-size: 0.8rem;
-}
-
-.details dd {
-  margin: 0.2rem 0 0;
-  overflow-wrap: anywhere;
-}
-
-.substitutions h3 {
-  font: inherit;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-
-.substitutions ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.substitutions li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 0.5rem;
-  padding-block: 0.35rem;
-}
-
-.substitutions span {
-  overflow-wrap: anywhere;
+.updated {
+  font-variant-numeric: tabular-nums;
 }
 
 /* The live score takes the GOL moment's points; it pops as a block when they arrive. */
@@ -67,8 +37,8 @@
 /*
  * The card's place while its first read is on its way (MemberLiveScoreHold): Card's region
  * (a hairline, then its parts a gap apart) with each part as tall as the card draws it, from
- * the same tokens and units and in the same grids, so a phone's one-column details and
- * two-column figures take the room they will, and a larger text size grows both alike.
+ * the same tokens and units and in the same grid, so a phone's two-column figures take the
+ * room they will, and a larger text size grows both alike.
  */
 .hold {
   display: flex;
@@ -121,42 +91,4 @@
   .holdFigures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* The bonus line, a body line (--step-0 on 1.5), with its margins. */
-.holdBonus {
-  inline-size: 9rem;
-  block-size: calc(1.5 * var(--step-0));
-  margin: 0.5rem 0 1rem;
-}
-
-/* LivePlayerActivity's grid of players, with its margin: each player a --step--1 line on 1.5
-   inside its padding and border. */
-.holdPlayers {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
-  gap: 0.5rem;
-  margin-block-end: 1rem;
-}
-
-.holdPlayer {
-  block-size: calc(2 * 0.55rem + 2px + 1.5 * var(--step--1));
-}
-
-/* The details' grid: the captain and the time side by side, one under the other on a phone;
-   each a 0.8rem term on 1.5, the value's 0.2rem margin and a body line. */
-.holdDetails {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.75rem 1.5rem;
-}
-
-.holdDetail {
-  block-size: calc(1.5 * 0.8rem + 0.2rem + 1.5 * var(--step-0));
-}
-
-/* The substitutions with none to name: the heading's 1em margin and its body line, then the
-   line that says none between 1em margins. */
-.holdSubstitutions {
-  block-size: calc(3 * var(--step-0) + 2 * 1.5 * var(--step-0));
 }

@@ -7,7 +7,6 @@
 
 import type { FixturesPayload } from "../../fixtures/types";
 import { scoreMemberWeek, type LiveWeekScore } from "../../liveScore/officialScoring";
-import { playerActivities, type PlayerActivity } from "../../liveScore/playerActivity";
 import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import { forecastSource } from "../device/chipForecast/member";
@@ -41,7 +40,6 @@ export interface MemberLiveScore {
   score: Extract<LiveWeekScore, { refused: false }>;
   /** The fifteen's names by element id, as the table states them. */
   names: ReadonlyMap<number, string>;
-  activity: PlayerActivity[] | null;
   lineup: PlayedLineup;
   /**
    * What the table forecast for the eleven the member fielded: each starter's expected
@@ -149,7 +147,6 @@ export function memberLiveScore({
         (fixture) =>
           fixture.finished || (!clubs.has(fixture.home_club) && !clubs.has(fixture.away_club)),
       ),
-      activity: activity === null ? null : playerActivities(activity, member.pick_order),
     },
   };
 }

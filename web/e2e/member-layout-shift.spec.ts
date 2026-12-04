@@ -191,7 +191,7 @@ for (const width of [375, 1280]) {
       await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
       const refused = page.waitForResponse((response) => response.url().includes("/bundle?gw="));
       await page.goto(`/league/352490/members/${ENTRY}`);
-      await expect(page.getByTestId("deadline-passed")).toBeVisible();
+      await expect(page.locator("[data-closed-week]")).toBeVisible();
       const before = await decisionY(page);
       await refused;
       await page.waitForLoadState("networkidle");
@@ -233,7 +233,6 @@ for (const width of [375, 1280]) {
 
     const hold = page.locator("[data-member-live-hold]");
     await expect(hold).toBeVisible();
-    await expect(hold.locator("[data-hold-players]")).toBeAttached();
     const before = await decisionY(page);
 
     live.open();

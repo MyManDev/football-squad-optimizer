@@ -240,18 +240,14 @@ describe("the place on the page", () => {
     expect(page.container).toBeEmptyDOMElement();
   });
 
-  it("keeps the place where the app's cache holds the member's bundle, with room for the picks being played", async () => {
+  it("keeps the place where the app's cache holds the member's bundle", async () => {
     const client = new QueryClient();
     client.setQueryData(forwardedKeys.bundle(ENTRY, WEEK), bundleOf(MEMBER).data);
     client.setQueryData(forwardedKeys.table(DEVICE_PLAN), envelope(TABLE));
     const page = show(calendar(Date.now(), [-150, -30, -30]), client);
     expect(hold(page.container)).toHaveAttribute("aria-hidden", "true");
-    expect(page.container.querySelector("[data-hold-players]")).toHaveAttribute(
-      "data-hold-players",
-      "6",
-    );
     await page.answer(bundleOf(MEMBER).data);
-    await screen.findByText("Bonus eklendi");
+    await screen.findByText("Puan", { exact: true });
     expect(hold(page.container)).toBeNull();
   });
 
@@ -280,10 +276,6 @@ describe("the place on the page", () => {
       client.setQueryData(forwardedKeys.table(another), envelope(table));
       const page = show(calendar(Date.now(), [-150, -30, -30]), client, another);
       expect(hold(page.container)).toHaveAttribute("aria-hidden", "true");
-      expect(page.container.querySelector("[data-hold-players]")).toHaveAttribute(
-        "data-hold-players",
-        "1",
-      );
     },
   );
 
@@ -295,6 +287,6 @@ describe("the place on the page", () => {
     page.redraw();
     expect(hold(page.container)).toBeNull();
     await page.answer(bundleOf(MEMBER).data);
-    await screen.findByText("Bonus eklendi");
+    await screen.findByText("Puan", { exact: true });
   });
 });

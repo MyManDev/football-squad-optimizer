@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { ASSIST_SHOUT, GOAL_SHOUT } from "../src/features/liveScore/goalMomentTiming";
 import { REPLAY_START_MS, REPLAY_STEP_MS } from "../src/features/liveScore/liveReplay";
 import {
@@ -89,7 +88,7 @@ const answersBundle = (route: Route) =>
   });
 
 for (const language of ["tr", "en"] as const) {
-  test(`the week being played is scored beside the closed week's notice in ${language}`, async ({
+  test(`the week being played is scored at the top of the closed week's page in ${language}`, async ({
     page,
   }) => {
     await closedWeek(page);
@@ -97,15 +96,26 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     await page.goto(`/league/352490/members/${ENTRY}`);
 
-    const notice = page.getByTestId("deadline-passed");
-    await expect(notice).toContainText(COMPUTE_COPY[language].deadlinePassedTitle(gameweek));
+    await expect(page.locator("[data-closed-week]")).toHaveAttribute(
+      "data-closed-week",
+      String(gameweek),
+    );
     const card = page.locator("[data-member-live-score]");
-    await expect(card).toContainText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending");
+    const liveWord = card.getByText(language === "tr" ? "Canlı puan" : "Live Points", {
+      exact: true,
+    });
+    await expect(liveWord).toBeVisible();
     await expect(card.getByRole("heading", { level: 2 })).toContainText(String(gameweek));
-    // The card is the notice's next sibling: it stands beside it, before the decision.
+    // The card is the figures alone, with when they were read beside the title.
+    await expect(card.locator("header [data-live-updated] time")).toBeVisible();
+    await expect(card).not.toContainText("Bonus");
+    // It stands before the decision.
     expect(
-      await notice.evaluate((element) =>
-        element.nextElementSibling?.hasAttribute("data-member-live-score"),
+      await card.evaluate(
+        (element) =>
+          (element.compareDocumentPosition(document.querySelector('[data-zone="decision"]')!) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
       ),
     ).toBe(true);
     expect(asked.bundle).toEqual([`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${gameweek}`]);
@@ -129,10 +139,8 @@ for (const language of ["tr", "en"] as const) {
     // new one once both have gone.
     await card.getByRole("button", { name: language === "tr" ? "Yenile" : "Refresh" }).click();
     await expect(page.locator("[data-goal-board='substitution']")).toBeVisible();
-    await expect(card).toContainText(language === "tr" ? "Bonus bekleniyor" : "Bonus Pending");
-    await expect(card).toContainText(language === "tr" ? "Bonus eklendi" : "Bonus Added", {
-      timeout: 15_000,
-    });
+    await expect(liveWord).toBeVisible();
+    await expect(liveWord).toHaveCount(0, { timeout: 15_000 });
     await assertPlayerPoints("finished");
     expect(asked.live).toHaveLength(2);
     expect(asked.bundle).toHaveLength(1);
@@ -228,7 +236,7 @@ for (const [name, answer] of [
     const answered = page.waitForResponse((response) => response.url().includes("/bundle?gw="));
     await page.goto(`/league/352490/members/${ENTRY}`);
     await answered;
-    await expect(page.getByTestId("deadline-passed")).toBeVisible();
+    await expect(page.locator("[data-closed-week]")).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
     expect(asked.live).toEqual([]);
@@ -490,7 +498,7 @@ test("a goal of the week being played plays on the next week's open page", async
   await page.goto(`/league/352490/members/${ENTRY}`);
   // The page shows its own open week: no deadline notice and no live card.
   await expect(page.locator("#entry-advice-title")).toBeVisible();
-  await expect(page.getByTestId("deadline-passed")).toHaveCount(0);
+  await expect(page.locator("[data-closed-week]")).toHaveCount(0);
   await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
   await expect.poll(() => reads).toBe(1);
   await page.clock.fastForward(60_000);
