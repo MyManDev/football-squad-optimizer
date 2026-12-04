@@ -101,9 +101,38 @@ export function Holders({ row }: { row: OwnershipRow }) {
 }
 
 /**
- * A player as a shirt card: the shirt the pitch draws, his name and club under it, the count
- * of teams, and whatever the tab adds (a niche pick's owners). The viewer's own player takes
- * the viewer's colour on the card's edge.
+ * A player as a shirt card: the shirt the pitch draws, his name and club under it, and
+ * whatever the tab adds under them.
+ */
+export function PlayerCard({
+  player,
+  codes,
+  mine = false,
+  children,
+}: {
+  player: XrayPlayer;
+  codes: ClubCodes;
+  mine?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <li className={styles.shirtCard} data-mine={mine || undefined}>
+      <ClubShirt
+        code={clubCode(player.team, codes)}
+        name={player.name}
+        keeper={player.position === "GK"}
+        size="large"
+      />
+      <PlayerName player={player} codes={codes} />
+      {children}
+    </li>
+  );
+}
+
+/**
+ * A held player's shirt card: the count of teams under his name, and whatever the tab adds
+ * (a niche pick's owners). The viewer's own player takes the viewer's colour on the card's
+ * edge.
  */
 export function ShirtCard({
   row,
@@ -117,20 +146,12 @@ export function ShirtCard({
   children?: ReactNode;
 }) {
   const copy = XRAY_COPY[useLanguage().language];
-  const { player } = row;
   return (
-    <li className={styles.shirtCard} data-mine={row.mine || undefined}>
-      <ClubShirt
-        code={clubCode(player.team, codes)}
-        name={player.name}
-        keeper={player.position === "GK"}
-        size="large"
-      />
-      <PlayerName player={player} codes={codes} />
+    <PlayerCard player={row.player} codes={codes} mine={row.mine}>
       <span className={`${styles.count} num`}>{copy.teamsOf(row.count, total)}</span>
       {row.mine ? <span className="visually-hidden">{copy.inYourSquad}</span> : null}
       {children}
-    </li>
+    </PlayerCard>
   );
 }
 

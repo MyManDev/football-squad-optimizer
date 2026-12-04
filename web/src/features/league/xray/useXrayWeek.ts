@@ -4,7 +4,8 @@
  * list. A week's squads are not published, so each member's fifteen is read from the FPL
  * forwarder's bundle (ADR 0012): the picks frozen at that week's deadline, one read per
  * member, and the week before's the same way for the change in each count. A week's points
- * come from the forwarder's live week.
+ * come from the forwarder's live week. A player's season points and his share of all the
+ * game's teams come from the capture's player figures, where the site publishes them.
  *
  * A fifteen frozen at a deadline does not change, so it is read once and kept for the visit;
  * a week is read only when the viewer steps to it. The live week's points are read again
@@ -25,6 +26,7 @@ import { ForwarderRefused, useCaptureTable } from "../forwarded/reads";
 import { HELD_READ, LEAGUE_READ, useLeagueMembers } from "../queries";
 import type { HumanEntryView } from "../types";
 import { useLeague } from "../useLeague";
+import { loadPlayerFigures, playerFiguresPath, type PlayerFigures } from "./playerFigures";
 import {
   bundleGameweek,
   playersByElement,
@@ -39,6 +41,8 @@ export interface XrayDependencies {
   forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek">;
   /** The clock; the page's own unless a test injects one. */
   now?: () => number;
+  /** The read of the capture's player figures; the site's own unless a test injects one. */
+  figures?: typeof loadPlayerFigures;
 }
 
 export interface XrayWeek {
@@ -60,6 +64,8 @@ export interface XrayWeek {
   previous: WeekSquads | null;
   /** The shown week's points by element id; null until read. */
   weekPoints: ReadonlyMap<number, number> | null;
+  /** The capture's player figures; null until read and where the site publishes none. */
+  figures: PlayerFigures | null;
   clubCodes: ClubCodes;
   /** Reads the squads that could not be read again. */
   retry: () => void;
@@ -83,7 +89,11 @@ function squadsOf(
 }
 
 export function useXrayWeek(asked: number | null, dependencies: XrayDependencies = {}): XrayWeek {
-  const { forwarder = siteForwarder, now: clock = Date.now } = dependencies;
+  const {
+    forwarder = siteForwarder,
+    now: clock = Date.now,
+    figures: readFigures = loadPlayerFigures,
+  } = dependencies;
   const { league } = useLeague();
   const memberList = useLeagueMembers();
   const table = useCaptureTable(league.devicePlan ?? null);
@@ -151,6 +161,15 @@ export function useXrayWeek(asked: number | null, dependencies: XrayDependencies
     refetchInterval: following ? FOLLOW_INTERVAL_MS : false,
   });
 
+  // Optional, and never waited for: the page draws without the figures until they are read.
+  const figuresTable = league.devicePlan ?? null;
+  const figures = useQuery({
+    queryKey: ["xray-player-figures", playerFiguresPath(figuresTable), figuresTable?.sha256],
+    queryFn: ({ signal }) => readFigures(figuresTable!, { signal }),
+    enabled: playerFiguresPath(figuresTable) !== null,
+    ...LEAGUE_READ,
+  });
+
   const retry = () => {
     for (const read of [...shown, ...before]) if (read.isError) void read.refetch();
   };
@@ -160,6 +179,7 @@ export function useXrayWeek(asked: number | null, dependencies: XrayDependencies
     members,
     players: players ?? NO_PLAYERS,
     rules: plan?.rules ?? null,
+    figures: figures.data ?? null,
     clubCodes,
     retry,
   };

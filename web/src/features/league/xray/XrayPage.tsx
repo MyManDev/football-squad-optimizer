@@ -22,7 +22,7 @@ import { NicheTab } from "./NicheTab";
 import { OwnershipTab } from "./OwnershipTab";
 import { useXrayWeek, type XrayDependencies } from "./useXrayWeek";
 import { XRAY_COPY } from "./xrayCopy";
-import { ownershipRows, teamCount } from "./xrayModel";
+import { ownershipRows, teamCount, unheldPlayers } from "./xrayModel";
 import styles from "./XrayPage.module.css";
 
 const TABS = ["ownership", "favourites", "niche"] as const;
@@ -65,6 +65,7 @@ function XrayView({ dependencies }: { dependencies?: XrayDependencies }) {
           players: data.players,
           viewer,
           weekPoints: data.weekPoints,
+          figures: data.figures,
         })
       : [];
   const total = teamCount(data.members, data.squads);
@@ -122,7 +123,13 @@ function XrayView({ dependencies }: { dependencies?: XrayDependencies }) {
       ) : tab === "ownership" ? (
         <OwnershipTab rows={rows} total={total} week={week} codes={data.clubCodes} />
       ) : tab === "favourites" ? (
-        <FavouritesTab rows={rows} total={total} rules={data.rules} codes={data.clubCodes} />
+        <FavouritesTab
+          rows={rows}
+          total={total}
+          rules={data.rules}
+          codes={data.clubCodes}
+          unheld={unheldPlayers(data.players, data.squads, data.figures)}
+        />
       ) : (
         <NicheTab
           rows={rows}

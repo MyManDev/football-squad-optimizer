@@ -9,12 +9,15 @@ import { describe, expect, it } from "vitest";
 import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import {
   XRAY_ENTRIES,
+  XRAY_CAPTURE,
   xrayBundle,
+  xrayFigures,
   xrayLive,
   xraySquad,
   xrayTable,
 } from "../../../testSupport/xrayLeague";
 import { foldedName } from "../pages/memberSearch";
+import { readPlayerFigures } from "./playerFigures";
 import {
   bundleGameweek,
   elevenPoints,
@@ -27,6 +30,8 @@ import {
   playersByElement,
   squadOfWeek,
   teamCount,
+  UNHELD_CARDS,
+  unheldPlayers,
   type WeekSquads,
   type XrayMember,
 } from "./xrayModel";
@@ -245,5 +250,60 @@ describe("the niche picks", () => {
       [XRAY_ENTRIES[0], 0],
     ]);
     expect(ranking).toHaveLength(10);
+  });
+});
+
+describe("the capture's player figures", () => {
+  const figures = readPlayerFigures(xrayFigures(), XRAY_CAPTURE)!;
+  const inputs = {
+    members,
+    squads: squadsOf(2),
+    previous: null,
+    players,
+    viewer: null,
+    weekPoints: null,
+  };
+
+  it("give a held player his season points and his share of the game's teams", () => {
+    const withFigures = ownershipRows({ ...inputs, figures });
+    const demir = withFigures.find((held) => held.player.elementId === 16)!;
+    expect(demir.seasonPoints).toBe(152);
+    expect(demir.gameOwnedTenths).toBe(112);
+    // The order is the league's own counts, with or without the figures.
+    expect(withFigures.map((held) => held.player.elementId)).toEqual(
+      rows.map((held) => held.player.elementId),
+    );
+  });
+
+  it("are left out where the site publishes none, or names no row for a player", () => {
+    expect(row(16).seasonPoints).toBeNull();
+    expect(row(16).gameOwnedTenths).toBeNull();
+    const partial = new Map([...figures].filter(([element]) => element !== 16));
+    const withPartial = ownershipRows({ ...inputs, figures: partial });
+    expect(withPartial.find((held) => held.player.elementId === 16)!.seasonPoints).toBeNull();
+    expect(withPartial.find((held) => held.player.elementId === 15)!.seasonPoints).toBe(155);
+  });
+
+  it("rank the players nobody holds by season points", () => {
+    expect(unheldPlayers(players, squadsOf(2), figures)).toEqual([
+      { player: players.get(17)!, seasonPoints: 149 },
+    ]);
+    expect(
+      unheldPlayers(players, squadsOf(1), figures).map((unheld) => unheld.player.elementId),
+    ).toEqual([3, 16, 26, 27, 34, 35]);
+    // With no squad read every player is unheld, and the list stops at its length.
+    const all = unheldPlayers(players, new Map(), figures);
+    expect(all).toHaveLength(UNHELD_CARDS);
+    expect(all[0]!.player.elementId).toBe(1);
+    expect(unheldPlayers(players, squadsOf(2), null)).toEqual([]);
+  });
+
+  it("put the dearer of two unheld players with the same points first", () => {
+    const level = new Map(
+      [...figures].map(([element, figure]) => [element, { ...figure, totalPoints: 50 }]),
+    );
+    expect(
+      unheldPlayers(players, squadsOf(1), level).map((unheld) => unheld.player.elementId),
+    ).toEqual([3, 16, 26, 27, 34, 35]);
   });
 });

@@ -11,12 +11,15 @@
 import type { Position } from "../../liveScore/weekLive";
 import type { DevicePlanDocument, DevicePlanRules } from "../device/types";
 import type { FplEntryBundle } from "../forwarder/documents";
+import type { PlayerFigures } from "./playerFigures";
 
 export const POSITIONS: readonly Position[] = ["GK", "DEF", "MID", "FWD"];
 
 /** The most-held players the ownership list and the favourites show. */
 export const OWNERSHIP_ROWS = 20;
 export const FAVOURITE_CARDS = 10;
+/** The players nobody in the league holds that the favourites list, by season points. */
+export const UNHELD_CARDS = 10;
 /** A niche pick is held by this many teams or fewer. */
 export const NICHE_TEAMS = 3;
 /** The last gameweek a bundle can be asked for as its table gameweek. */
@@ -52,6 +55,10 @@ export interface OwnershipRow {
   change: number | null;
   /** The player's points in the week shown; null where the week's points are not read. */
   weekPoints: number | null;
+  /** His points over the season so far; null where the capture's figures are not there. */
+  seasonPoints: number | null;
+  /** The share of all the game's teams holding him, in tenths of a per cent; null likewise. */
+  gameOwnedTenths: number | null;
   /** In the viewer's own fifteen. */
   mine: boolean;
 }
@@ -120,6 +127,7 @@ export function ownershipRows({
   players,
   viewer,
   weekPoints,
+  figures = null,
 }: {
   members: readonly XrayMember[];
   squads: WeekSquads;
@@ -130,6 +138,8 @@ export function ownershipRows({
   viewer: number | null;
   /** The week's points by element id; null where not read. */
   weekPoints: ReadonlyMap<number, number> | null;
+  /** The capture's player figures; null where the site publishes none. */
+  figures?: PlayerFigures | null;
 }): OwnershipRow[] {
   const teams = members.filter((member) => squads.has(member.entryId));
   const before = previous === null ? null : heldCounts(previous);
@@ -146,6 +156,8 @@ export function ownershipRows({
       count: holders.length,
       change: before === null ? null : holders.length - (before.get(element) ?? 0),
       weekPoints: weekPoints?.get(element) ?? null,
+      seasonPoints: figures?.get(element)?.totalPoints ?? null,
+      gameOwnedTenths: figures?.get(element)?.selectedByTenths ?? null,
       mine: own.has(element),
     });
   }
@@ -198,6 +210,40 @@ export function elevenPoints(eleven: readonly OwnershipRow[]): number | null {
     sum += row.weekPoints;
   }
   return sum;
+}
+
+export interface UnheldPlayer {
+  player: XrayPlayer;
+  seasonPoints: number;
+}
+
+/**
+ * The players no team of the league holds in the week, the most season points first; among
+ * equals the dearer player, then the name, then the id. Empty where the capture's figures
+ * are not there, since the season's points are what ranks them.
+ */
+export function unheldPlayers(
+  players: ReadonlyMap<number, XrayPlayer>,
+  squads: WeekSquads,
+  figures: PlayerFigures | null,
+): UnheldPlayer[] {
+  if (figures === null) return [];
+  const held = heldCounts(squads);
+  const unheld: UnheldPlayer[] = [];
+  for (const player of players.values()) {
+    const figure = figures.get(player.elementId);
+    if (figure === undefined || held.has(player.elementId)) continue;
+    unheld.push({ player, seasonPoints: figure.totalPoints });
+  }
+  return unheld
+    .sort(
+      (a, b) =>
+        b.seasonPoints - a.seasonPoints ||
+        b.player.priceTenths - a.player.priceTenths ||
+        a.player.shortName.localeCompare(b.player.shortName, "en") ||
+        a.player.elementId - b.player.elementId,
+    )
+    .slice(0, UNHELD_CARDS);
 }
 
 /** The niche picks: held by `NICHE_TEAMS` teams or fewer, the rarest first. */

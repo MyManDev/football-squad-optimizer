@@ -1,7 +1,9 @@
 /**
  * Sahiplik: the league's most-held players, most teams first. Each row is the player, the
  * bar and count of the teams holding him, the change since the week before, his price and
- * his points in the week shown; a column whose figure was not read is not drawn. Pressing a
+ * his points in the week shown, and, where the capture's player figures are published, his
+ * points over the season and the share of all the game's teams that hold him; a column
+ * whose figure was not read is not drawn. Pressing a
  * player opens who holds him and who does not. On a phone each player is a card, and on a
  * tablet too, whose column is too narrow for the table at its narrow end.
  */
@@ -17,6 +19,7 @@ import { DisclosureIcon } from "../components/memberIcons";
 import { priceText } from "../components/plateFacts";
 import { useOpenRows } from "../components/useOpenRows";
 import { foldedName } from "../pages/memberSearch";
+import { ownedShare } from "./playerFigures";
 import { XRAY_COPY } from "./xrayCopy";
 import { listedRows, POSITIONS, type OwnershipRow } from "./xrayModel";
 import { CountChange, Holders, PlayerName, TeamsBar } from "./XrayParts";
@@ -47,8 +50,15 @@ export function OwnershipTab({
   // A column stands when the week's rows carry its figure.
   const withChange = rows.some((row) => row.change !== null);
   const withPoints = rows.some((row) => row.weekPoints !== null);
+  const withSeason = rows.some((row) => row.seasonPoints !== null);
+  const withGameOwned = rows.some((row) => row.gameOwnedTenths !== null);
   const weekLabel = messages.common.gameweekShort(week);
-  const columns = 3 + (withChange ? 1 : 0) + (withPoints ? 1 : 0);
+  const columns =
+    3 +
+    (withChange ? 1 : 0) +
+    (withPoints ? 1 : 0) +
+    (withSeason ? 1 : 0) +
+    (withGameOwned ? 1 : 0);
 
   const opener = (row: OwnershipRow, detailsId: string) => {
     const open = fold.isOpen(row.player.elementId);
@@ -128,6 +138,18 @@ export function OwnershipTab({
                       <dd className="num">{row.weekPoints.toLocaleString(locale)}</dd>
                     </div>
                   ) : null}
+                  {row.seasonPoints !== null ? (
+                    <div>
+                      <dt>{copy.season}</dt>
+                      <dd className="num">{row.seasonPoints.toLocaleString(locale)}</dd>
+                    </div>
+                  ) : null}
+                  {row.gameOwnedTenths !== null ? (
+                    <div>
+                      <dt>{copy.gameOwnership}</dt>
+                      <dd className="num">{ownedShare(row.gameOwnedTenths, locale)}</dd>
+                    </div>
+                  ) : null}
                 </dl>
                 {fold.isOpen(row.player.elementId) ? (
                   <div id={detailsId}>
@@ -160,6 +182,16 @@ export function OwnershipTab({
                   {weekLabel}
                 </th>
               ) : null}
+              {withSeason ? (
+                <th scope="col" className={styles.figureColumn}>
+                  {copy.season}
+                </th>
+              ) : null}
+              {withGameOwned ? (
+                <th scope="col" className={styles.shareColumn}>
+                  {copy.gameOwnership}
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -183,6 +215,22 @@ export function OwnershipTab({
                     {withPoints ? (
                       <td className={`${styles.figureColumn} num`}>
                         {row.weekPoints?.toLocaleString(locale)}
+                      </td>
+                    ) : null}
+                    {withSeason ? (
+                      <td className={`${styles.figureColumn} num`}>
+                        {row.seasonPoints?.toLocaleString(locale)}
+                      </td>
+                    ) : null}
+                    {withGameOwned ? (
+                      <td className={`${styles.shareColumn} num`}>
+                        {row.gameOwnedTenths !== null ? (
+                          <>
+                            {/* The sign keeps its ownership label beside it in the page's words. */}
+                            <span className="visually-hidden">{copy.gameOwnership} </span>
+                            {ownedShare(row.gameOwnedTenths, locale)}
+                          </>
+                        ) : null}
                       </td>
                     ) : null}
                   </tr>
