@@ -28,7 +28,7 @@ One member's plan, the menu a request may ask for, and the record of what the me
 | `advice_variants.py` | The menu beyond the one-week plan: windows and rival strategies, each with the Top 100 influence. |
 | `advice_record.py` | The immutable record of what one member was told, for one gameweek. |
 | `entries.py` | The seam for advice by FPL entry id: the shapes of a team's picks and of the advice for it. |
-| `capture_entries.py` | Reads member picks from one captured response, by canonical player code, and a member's week from them before the game's check. |
+| `capture_entries.py` | Reads member picks from one captured response, by canonical player code, a member's week from them before the game's check, and what the forecast record reads from a capture. |
 | `lineup_publication.py` | Serializes a solved lineup with the deterministic completion rule. |
 | `mode_selection.py` | Per-mode plan choice for one league member, priced on shared scenario paths. |
 | `phase_e.py` | Reviewed calibration identities and internal member-transfer diagnostics. |
@@ -92,6 +92,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `views.py` | The view models of the `ui_view_v1` contract. |
 | `contract.py` | The `ui_view_v1` contract: what the static JSON tree promises a frontend. |
 | `fixtures_view.py` | The season's schedule and results as one capture stated them (`fixtures_v1`). |
+| `forecast_record.py` | The season's published forecasts beside what the players scored, extended by each publication (`forecast_record_v1`). |
 | `player_catalog.py` | The complete FPL roster for browsing, independent of the optimizer's pool. |
 
 ## Season ledger, settlement and scoreboard
