@@ -17,6 +17,7 @@ from typing import Any, cast
 import jsonschema
 import pandas as pd
 import pytest
+from tests.unit.test_early_results import OFFICIAL, SHORT, early_payloads
 
 from squadopt.application import weekly_suggestion_eval as review
 from squadopt.application.advice_record import (
@@ -773,6 +774,128 @@ def test_optional_actual_details_follow_the_settled_total(tmp_path: Path, gross:
         assert result.actual.details is None
 
 
+def early_snapshot(
+    root: Path, *, captured: str = "2026-09-15T09:00:00Z", **options: Any
+) -> CapturedSnapshot:
+    """Gameweek 4 with every match finished; the game's own check is ``options``' to say."""
+
+    payloads = early_payloads(gameweek=4, entry_ids=(101,), deadlines=DEADLINES, **options)
+    metadata = write_snapshot(root, source="fpl-live", captured_at_utc=captured, payloads=payloads)
+    return read_snapshot(root, metadata.snapshot_id)
+
+
+def _history_week_schema() -> dict[str, Any]:
+    schema = json.loads(
+        (
+            Path(__file__).parents[2] / "docs/contracts/weekly_suggestion_history_v1.schema.json"
+        ).read_text(encoding="utf-8")
+    )
+    return cast(dict[str, Any], schema["properties"]["payload"]["properties"]["weeks"]["items"])
+
+
+def test_a_week_is_reviewed_once_its_matches_are_over_before_the_games_check(
+    tmp_path: Path,
+) -> None:
+    """The member's captain did not play. Their own history row still reads the eleven as
+    named, 85; the review scores their picks as the game will, 100 less the 4-point cost.
+    The advised bench had a midfielder first, so the advice scores 106 less its 4."""
+
+    record_member_advice(tmp_path / "records", recorded())
+    capture = early_snapshot(tmp_path / "snapshots")
+
+    result = evaluate(tmp_path / "records", [capture])
+
+    assert result.status == "available" and result.data_checked is False
+    assert result.suggested == review.SuggestedScore(106, 4, 102, 9, 12, None)
+    assert result.actual == review.ActualScore(OFFICIAL, 4, OFFICIAL - 4)
+    assert result.actual.gross_points > SHORT
+    assert result.net_difference == 6
+    assert result.outcome_snapshot_id == capture.metadata.snapshot_id
+    document = json.loads(json.dumps(review.week_document(result)))
+    assert document["data_checked"] is False
+    jsonschema.validate(document, _history_week_schema())
+    # Published, and not yet a measurement: the series waits for the game's check.
+    assert review.settled_member_week_comparisons({101: [result]}, season=SEASON) == ()
+
+
+def test_the_checked_capture_replaces_the_early_review(tmp_path: Path) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    early = early_snapshot(tmp_path / "snapshots")
+    checked = early_snapshot(
+        tmp_path / "snapshots",
+        captured="2026-09-16T09:00:00Z",
+        event_finished=True,
+        checked=True,
+    )
+
+    result = evaluate(tmp_path / "records", [early, checked])
+
+    assert result.status == "available" and result.data_checked is True
+    assert result.outcome_snapshot_id == checked.metadata.snapshot_id
+    # The game's own row, final now: this fixture keeps it at the figure it always had.
+    assert result.actual == review.ActualScore(SHORT, 4, SHORT - 4)
+    document = review.week_document(result)
+    assert "data_checked" not in document
+    jsonschema.validate(json.loads(json.dumps(document)), _history_week_schema())
+    assert len(review.settled_member_week_comparisons({101: [result]}, season=SEASON)) == 1
+
+
+def test_an_early_week_waits_when_the_members_picks_are_not_held(tmp_path: Path) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    capture = early_snapshot(tmp_path / "snapshots", without_picks=(101,))
+
+    result = evaluate(tmp_path / "records", [capture])
+
+    assert result.status == "unsettled" and result.reason == "not_settled"
+    assert result.suggested is None and result.actual is None
+    assert result.outcome_snapshot_id is None and result.data_checked is True
+
+
+def test_an_early_week_takes_the_picks_from_an_older_capture_that_holds_them(
+    tmp_path: Path,
+) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    held = early_snapshot(tmp_path / "snapshots")
+    newest = early_snapshot(
+        tmp_path / "snapshots", captured="2026-09-15T15:00:00Z", without_picks=(101,)
+    )
+
+    result = evaluate(tmp_path / "records", [held, newest])
+
+    assert result.status == "available" and result.data_checked is False
+    assert result.outcome_snapshot_id == newest.metadata.snapshot_id
+    assert result.actual == review.ActualScore(OFFICIAL, 4, OFFICIAL - 4)
+
+
+def test_a_finalised_unchecked_week_reads_the_members_own_row(tmp_path: Path) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    capture = early_snapshot(tmp_path / "snapshots", event_finished=True)
+
+    result = evaluate(tmp_path / "records", [capture])
+
+    assert result.status == "available" and result.data_checked is False
+    assert result.actual == review.ActualScore(SHORT, 4, SHORT - 4)
+
+
+def test_a_week_without_advice_carries_the_members_early_score(tmp_path: Path) -> None:
+    capture = early_snapshot(tmp_path / "snapshots")
+
+    result = review.no_advice_week(
+        {"gameweek": 4, "deadline_utc": DEADLINE},
+        reason="no_record",
+        captures=[capture],
+        gameweek=4,
+        entry_id=101,
+        deadline_utc=DEADLINE,
+    )
+
+    assert result.status == "unavailable" and result.data_checked is False
+    assert result.actual == review.ActualScore(OFFICIAL, 4, OFFICIAL - 4)
+    assert result.outcome_snapshot_id == capture.metadata.snapshot_id
+    document = json.loads(json.dumps(review.week_document(result)))
+    jsonschema.validate(document, _history_week_schema())
+
+
 @pytest.mark.parametrize("options", [{"actual": False}, {"hits": None}])
 def test_missing_actual_or_unknown_hit_does_not_become_zero(
     tmp_path: Path,
@@ -888,6 +1011,56 @@ def test_a_rerender_keeps_every_week_or_refuses_before_any_history_changes(tmp_p
             published=shown_everywhere((101, 202), (3, 4)),
         )
     assert {path: path.read_bytes() for path in paths} == before
+
+
+def test_a_week_published_before_the_check_is_replaced_by_its_checked_figures(
+    tmp_path: Path,
+) -> None:
+    """The same week is published twice: once when its matches are over, and again after
+    the game's check with the member's score changed. The second publication is not
+    refused, and the row then carries the checked figures and no early mark."""
+
+    publish_for(tmp_path / "records", gameweek=4, entry_id=101)
+
+    def publish(anchor: CapturedSnapshot) -> dict[str, Any]:
+        (path,) = review.publish_suggestion_histories(
+            record_root=tmp_path / "records",
+            snapshot_root=tmp_path / "snapshots",
+            as_of_snapshot=anchor,
+            season=SEASON,
+            league_id=352490,
+            entry_ids=[101],
+            out_dir=tmp_path / "out",
+            published=shown_everywhere((101,), (4,)),
+        )
+        document = json.loads(path.read_text(encoding="utf-8"))
+        jsonschema.validate(
+            document,
+            json.loads(
+                (
+                    Path(__file__).parents[2]
+                    / "docs/contracts/weekly_suggestion_history_v1.schema.json"
+                ).read_text(encoding="utf-8")
+            ),
+        )
+        (week,) = document["payload"]["weeks"]
+        return cast(dict[str, Any], week)
+
+    early = publish(early_snapshot(tmp_path / "snapshots"))
+    assert early["status"] == "available" and early["data_checked"] is False
+    assert early["actual"]["net_points"] == OFFICIAL - 4
+
+    checked = publish(
+        early_snapshot(
+            tmp_path / "snapshots",
+            captured="2026-09-16T09:00:00Z",
+            event_finished=True,
+            checked=True,
+        )
+    )
+    assert checked["status"] == "available" and "data_checked" not in checked
+    assert checked["actual"]["net_points"] == SHORT - 4 != early["actual"]["net_points"]
+    assert checked["outcome_snapshot_id"] != early["outcome_snapshot_id"]
 
 
 def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_either_store(
@@ -1503,7 +1676,7 @@ def test_the_published_document_is_the_reviews_it_serializes(tmp_path: Path) -> 
         assert document["contract_version"] == review.CONTRACT_VERSION
         assert document["payload"]["entry_id"] == entry_id
         assert document["payload"]["weeks"] == json.loads(
-            json.dumps([asdict(week) for week in reviews[entry_id]])
+            json.dumps([review.week_document(week) for week in reviews[entry_id]])
         )
 
 
@@ -1513,7 +1686,7 @@ def test_python_result_matches_the_browser_contract_fixture(tmp_path: Path) -> N
     fixture = Path(__file__).parents[2] / "web/src/fixtures/weeklySuggestionHistory.json"
     document = json.loads(fixture.read_text(encoding="utf-8"))
     assert document["contract_version"] == review.CONTRACT_VERSION
-    assert document["payload"]["weeks"] == json.loads(json.dumps([asdict(result)]))
+    assert document["payload"]["weeks"] == json.loads(json.dumps([review.week_document(result)]))
 
 
 HORIZON_SCHEMA = Path(__file__).parents[2] / "docs/contracts/member_week_horizon_v1.schema.json"

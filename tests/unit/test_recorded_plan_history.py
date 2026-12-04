@@ -2,7 +2,6 @@
 
 import copy
 import json
-from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,7 +13,11 @@ from tests.unit.test_weekly_suggestion_eval import SEASON, recorded, snapshot
 from squadopt.application import weekly_suggestion_eval as review
 from squadopt.application.advice_record import load_member_advice_record, record_member_advice
 from squadopt.application.league_publication import publish_league
-from squadopt.application.weekly_suggestion_eval import WeekReview, _history_week
+from squadopt.application.weekly_suggestion_eval import (
+    WeekReview,
+    _history_week,
+    week_document,
+)
 from squadopt.platform.history_documents import history_schema
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,7 +70,7 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
     baseline.update(published_path="advice/101/saf-puan/1.json", moves=[])
     week = WeekReview(4, "unsettled", "not_settled", advice_snapshot_id="capture-a")
     record_member_advice(tmp_path / "old", record)
-    assert _history_week(week, record) == asdict(week)
+    assert _history_week(week, record) == week_document(week)
     baseline["expected_points_cost"] = 0
 
     record["advice"] += [
@@ -91,7 +94,7 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
         (ROOT / "web/src/fixtures/recordedPlanRows.json").read_text(encoding="utf-8")
     )
     assert result.pop("recorded_plans") == expected
-    assert result == asdict(week)
+    assert result == week_document(week)
     assert record == before
     assert "recorded_plans" not in _history_week(
         WeekReview(5, "unavailable", "missing_advice"), None

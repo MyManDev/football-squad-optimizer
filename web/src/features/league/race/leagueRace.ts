@@ -40,7 +40,7 @@ export interface LeagueRace {
 
 /**
  * The league race (#1135) from the published scoreboard: after each settled gameweek
- * (finished and checked), each human member's place. Where the league table publishes a
+ * (its row says finished), each human member's place. Where the league table publishes a
  * place, the race takes it: the table's `rank` for its scored gameweek, and the week before
  * from that rank and the table's `movement_places`, so the race and the table never show a
  * member two places for one week. The standings behind the table break equal totals; for
@@ -65,8 +65,10 @@ export function leagueRace(
     fixtures: null,
     now: calendarClock(scoreboard, Date.now()),
   });
-  const checked = scoreboard.gameweeks.filter((week) => state.checkedWeeks.includes(week.gameweek));
-  const available = checked
+  const finished = scoreboard.gameweeks.filter((week) =>
+    state.finishedWeeks.includes(week.gameweek),
+  );
+  const available = finished
     .filter((week) =>
       week.members.some(
         (member) => known.has(member.entry_id) && Number.isFinite(member.total_points),
@@ -74,9 +76,9 @@ export function leagueRace(
     )
     .map((week) => week.gameweek);
   const current =
-    state.checkedWeeks.filter((gameweek) => available.includes(gameweek)).at(-1) ?? null;
+    state.finishedWeeks.filter((gameweek) => available.includes(gameweek)).at(-1) ?? null;
   const through = availableWeek(state.weeks.race, current, available);
-  const weeks = checked
+  const weeks = finished
     .filter((week) => through !== null && week.gameweek <= through)
     .sort((a, b) => a.gameweek - b.gameweek);
   if (weeks.length < 2 || humans.length === 0) return null;
