@@ -641,7 +641,7 @@ describe("every event", () => {
     };
     setProperty(document, "referrer", "https://fantasy.premierleague.com/leagues/352490");
     for (const word of behaviour.USAGE_ZONES) zone(word);
-    start(`/league/${LEAGUE}/members/${ENTRY}/current-squad?entry=${ENTRY}`);
+    start(`/league/${LEAGUE}/members/${ENTRY}/what-if?entry=${ENTRY}`);
     await vi.dynamicImportSettled();
     const vitals = await import("web-vitals");
     vi.mocked(vitals.onLCP).mock.lastCall![0]({
@@ -673,7 +673,7 @@ describe("every event", () => {
     for (const event of events) {
       const fields = FIELDS[event.kind as string]!;
       expect(Object.keys(event).sort()).toEqual([...COMMON, ...Object.keys(fields)].sort());
-      expect(event).toMatchObject({ v: 2, page: "member", tool: "current-squad" });
+      expect(event).toMatchObject({ v: 2, page: "member", tool: "what-if" });
       expect(event.session).toMatch(/^[0-9a-f]{16}$/);
       for (const [field, rule] of Object.entries(fields)) {
         const value = event[field];

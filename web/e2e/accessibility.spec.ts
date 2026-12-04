@@ -524,11 +524,9 @@ base(
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
       navigation.getByRole("link", { name: "Lig", exact: true }),
       ...[
-        "Şu anki kadron",
         "Kadroyu kendin dene",
         "Rakiple yan yana",
         "Çipler ve transferler",
-        "Kadro kartı",
         "Haftalık geçmiş",
       ].map((name) => navigation.getByRole("link", { name, exact: true })),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),

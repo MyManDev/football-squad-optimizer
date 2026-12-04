@@ -162,20 +162,6 @@ describe("the member's live week on their page", () => {
     expect(container.querySelectorAll("#kadro [data-player-points]")).toHaveLength(0);
   });
 
-  it("uses actual points on the current-squad list too", async () => {
-    const live = dependencies();
-    const { container } = renderPage({
-      deadlinePassed: DEADLINE,
-      fixtures: CALENDAR,
-      liveDependencies: live,
-      tool: "current-squad",
-    });
-    await waitFor(() =>
-      expect(container.querySelectorAll('[data-points-kind="actual"]')).toHaveLength(15),
-    );
-    expect(container.querySelectorAll('[data-points-kind="expected"]')).toHaveLength(0);
-  });
-
   it("is not read without the calendar, which names each club's id", async () => {
     const live = dependencies();
     renderPage({ deadlinePassed: DEADLINE, fixtures: null, liveDependencies: live });

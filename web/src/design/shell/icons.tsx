@@ -34,12 +34,6 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
     </>
   ),
   league: <path d="M2 15.5h14M3 15.5v-5h4v5M7 15.5v-9h4v9M11 15.5V12h4v3.5" />,
-  currentSquad: (
-    <>
-      <rect x="3.5" y="3" width="11" height="13" rx="1.5" />
-      <path d="M6.5 7h5M6.5 10h5M6.5 13h3" />
-    </>
-  ),
   whatIf: <path d="M3 6h11.5l-3-3M15 12H3.5l3 3" />,
   llmopt: (
     <>
@@ -63,12 +57,6 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
     <>
       <circle cx="9" cy="9" r="6.5" />
       <path d="M9 5.5V9l2.5 1.5" />
-    </>
-  ),
-  squadCard: (
-    <>
-      <rect x="2.5" y="4" width="13" height="10" rx="1.5" />
-      <path d="M5.5 11h4M5.5 8.5h7" />
     </>
   ),
   fixtures: (

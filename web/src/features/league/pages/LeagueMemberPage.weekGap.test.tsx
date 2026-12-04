@@ -4,12 +4,11 @@
  * one before the bar's is named by its own week, the passed-deadline notice names the
  * published week, the latest-week card stays the published one, and the live card calls its
  * points the week's only once FPL has finished the member's matches. A tool that waits for an
- * open week names the next one and leads back to the member's page; the squad card draws the
- * squad as played that week and keeps its drawing while the page renders it again.
+ * open week names the next one and leads back to the member's page.
  */
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import fixture from "../../../fixtures/device-plan/instances.json";
 import {
@@ -39,28 +38,8 @@ import type { EntrySquad, LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } f
 import { LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
 
-// The card is drawn on the test's own canvas, which keeps what it is asked to draw.
-const drawn = vi.hoisted(() => ({ svgs: [] as string[] }));
-vi.mock("../card/drawCard", () => ({
-  drawCard: async (svg: string) => {
-    drawn.svgs.push(svg);
-    return new Blob(["png"], { type: "image/png" });
-  },
-}));
-
-beforeEach(() => {
-  drawn.svgs = [];
-  let made = 0;
-  Object.defineProperty(URL, "createObjectURL", {
-    value: vi.fn(() => `blob:card-${(made += 1)}`),
-    configurable: true,
-  });
-  Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
-});
-
 afterEach(() => {
   cleanup();
-  for (const name of ["canShare", "share"] as const) Reflect.deleteProperty(navigator, name);
 });
 
 const ENTRY = 35249001;
@@ -264,66 +243,6 @@ describe("the live card between the deadline and the next publish", () => {
 });
 
 describe("the member's tools between the deadline and the next publish", () => {
-  function offerShare() {
-    Object.defineProperty(navigator, "canShare", { value: vi.fn(() => true), configurable: true });
-    Object.defineProperty(navigator, "share", {
-      value: vi.fn(async () => undefined),
-      configurable: true,
-    });
-  }
-
-  it("draws the squad card from the squad played that week, and keeps it as the page renders again", async () => {
-    offerShare();
-    const live = dependencies();
-    const shown = renderPage({ liveDependencies: live, tool: "card" });
-    const make = await screen.findByRole("button", { name: copy.cardCreate });
-    expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-    // The played week states no transfers or points, so neither is offered.
-    expect(screen.getByRole("checkbox", { name: copy.cardFieldNames.lineup })).toBeChecked();
-    expect(screen.queryByRole("checkbox", { name: copy.cardFieldNames.transfers })).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: copy.cardFieldNames.points })).toBeNull();
-    expect(live.forwarder.entryBundle).toHaveBeenCalledWith(ENTRY, gameweek, expect.anything());
-
-    await act(async () => {
-      fireEvent.click(make);
-    });
-    const preview = await screen.findByRole("img", { name: copy.cardPreviewAlt(gameweek) });
-    expect(drawn.svgs).toHaveLength(1);
-    const svg = drawn.svgs[0]!;
-    // The week's squad as the live read names it, not the published plan or squad.
-    expect(svg).toContain(copy.cardPlayedTitle(gameweek));
-    expect(svg).not.toContain(copy.cardWeekTitle(gameweek));
-    expect(svg).toContain(`${copy.captainLabel}: Player 7`);
-    const published = SQUAD.payload.starting_xi.find((row) => row.is_captain)!;
-    expect(svg).not.toContain(published.short_name || published.name);
-
-    // The page's minute clock, then a return to the tab: the card, Kaydet and Paylaş stay.
-    shown.rerender(page({ liveDependencies: live, tool: "card", now: NOW + 60_000 }));
-    await act(async () => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    expect(screen.getByRole("img", { name: copy.cardPreviewAlt(gameweek) })).toHaveAttribute(
-      "src",
-      preview.getAttribute("src")!,
-    );
-    expect(screen.getByRole("link", { name: copy.cardSave })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: copy.cardShare })).toBeInTheDocument();
-    expect(drawn.svgs).toHaveLength(1);
-  });
-
-  it("names the next week's deadline on the card tool when the played week cannot be read", async () => {
-    const live = dependencies();
-    live.forwarder.liveWeek.mockResolvedValue({ ok: false, reason: "upstream_unavailable" });
-    renderPage({ liveDependencies: live, tool: "card" });
-    const line = await screen.findByText(nextWeekLine());
-    expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-    const link = within(line.closest('[role="status"]')!).getByRole("link", {
-      name: MESSAGES.tr.suggestionHistory.back,
-    });
-    expect(link).toHaveAttribute("href", memberPage);
-    expect(link).toHaveClass("tap-target");
-  });
-
   it("names the next week's deadline on the what-if tool, with the way back to the member", async () => {
     renderPage({ liveDependencies: dependencies(), tool: "what-if" });
     const line = await screen.findByText(nextWeekLine());
