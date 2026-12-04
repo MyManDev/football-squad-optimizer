@@ -1,9 +1,7 @@
 import {
-  entryAddress,
   isMemberTool,
-  isRetiredMemberTool,
-  memberAddress,
   membersAddress,
+  retiredMemberToolAddress,
 } from "../../../lib/leagueAddresses";
 import { useLeague } from "../useLeague";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
@@ -109,13 +107,13 @@ export function LeagueMemberPage() {
     (lastWeekWait && (unanswered(scoreboard) || (historyWanted && unanswered(history))));
   const holding = !drawn && waitedFor !== pageKey && firstReads;
 
-  // An address that names a tool page the member's page no longer has opens the member's own
-  // page, with the plan the address carried.
-  if (isRetiredMemberTool(toolParam) && entryParam !== undefined) {
-    const own =
-      leagueId > 0 ? memberAddress(leagueId, entryParam, search) : entryAddress(entryParam);
-    return <Navigate replace to={own} />;
-  }
+  // An address that names a tool page the member's page no longer has opens the page that
+  // took its place for the same member.
+  const retired =
+    entryParam === undefined
+      ? null
+      : retiredMemberToolAddress(leagueId, entryParam, toolParam, search);
+  if (retired !== null) return <Navigate replace to={retired} />;
   if (toolParam !== undefined && tool === undefined) {
     return <EmptyState page title={messages.shell.notFound} />;
   }

@@ -285,12 +285,11 @@ describe("the night palette", () => {
 });
 
 describe("the mark's fill", () => {
-  it("is read wherever the viewer's own rows, a focused name and a changed row draw it", () => {
+  it("is read wherever the viewer's own rows and a focused name draw it", () => {
     expect(MARK_FILLS.map(({ fill }) => fill)).toEqual(
       expect.arrayContaining([
         "features/league/pages/LeagueMembersPage.module.css .viewerRow td",
         "features/league/pages/MemberPicker.module.css .option:focus-visible",
-        "features/league/device/WhatIfPanel.module.css .player[data-changed]",
       ]),
     );
   });

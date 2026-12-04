@@ -56,6 +56,18 @@ test("the mobile sidebar opens LLMOPT as a reloadable team page", async ({ page 
   await expect(sidebarLink).toHaveAttribute("aria-current", "page");
 });
 
+// The what-if squad's page is gone: its address leads here, for the same team.
+test("an address of the removed what-if page opens the team's rules page", async ({ page }) => {
+  await installLeagueMocks(page);
+  await page.goto(`/league/${LEAGUE}/members/${ENTRY}/what-if?mode=saf-puan&window=1`);
+  await expect(page).toHaveURL(PAGE);
+  await expect(
+    page.getByRole("heading", { level: 1, name: MESSAGES.tr.shell.llmopt }),
+  ).toBeVisible();
+  await expect(page.getByText(MESSAGES.tr.shell.notFound)).toHaveCount(0);
+  await expect(page.locator("#sidebar nav a[aria-current='page']")).toHaveAttribute("href", PAGE);
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`a new rule uses the page motion preference (${reducedMotion})`, async ({ page }) => {
     await installLeagueMocks(page);
