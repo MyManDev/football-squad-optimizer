@@ -54,7 +54,7 @@ export function MemberSquad({
   fixtures?: FixturesPayload | null;
   pointsKind?: PitchPointsKind;
 }) {
-  const { language, locale, messages } = useLanguage();
+  const { locale, messages } = useLanguage();
   const copy = messages.leagueMembers;
   const titleId = useId();
   const [view, setView] = useState<"pitch" | "list">("pitch");
@@ -111,7 +111,10 @@ export function MemberSquad({
   }
   const hasList = planned && list != null;
   // Each plate's third line: the week's opponent from the basis's own calendar.
-  const opponentOf = weekOpponents(fixtures, basis, codes, language);
+  const opponentOf = weekOpponents(fixtures, basis, codes, {
+    home: copy.fixtureHome,
+    away: copy.fixtureAway,
+  });
   const eleven = onPitch.eleven.map((player) => ({ ...player, opponent: opponentOf(player.team) }));
   const bench = onPitch.bench.map((player) => ({ ...player, opponent: opponentOf(player.team) }));
   const own = planned && finite(plan?.expected_own_points) ? plan.expected_own_points : null;

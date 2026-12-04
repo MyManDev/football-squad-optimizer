@@ -521,13 +521,17 @@ describe("the matrix's cells", () => {
     const matrix = await findMatrix();
     const [, week4] = lineOf(matrix, "ARS");
     const match = week4!.querySelector("[data-venue]")!;
-    expect(match.textContent).toBe(`BREA${FIXTURES_COPY.en.away}`);
+    expect(match.textContent).toBe(
+      `BRE${MESSAGES.en.leagueMembers.fixtureAway}${FIXTURES_COPY.en.away}`,
+    );
     expect(match).toHaveAttribute("data-venue", "away");
     expect(match).toHaveAttribute("title", "Brentford");
     const [opposite] = lineOf(matrix, "AVL");
     expect(opposite!.querySelector("[data-venue]")).toHaveAttribute("data-venue", "home");
-    expect(opposite).toHaveTextContent(`BREH${FIXTURES_COPY.en.atHome}`);
-    // A letter to see and the word to hear.
+    expect(opposite).toHaveTextContent(
+      `BRE${MESSAGES.en.leagueMembers.fixtureHome}${FIXTURES_COPY.en.atHome}`,
+    );
+    // A mark to see and the word to hear.
     expect(match.querySelector('.venue [aria-hidden="true"]')).toHaveTextContent(
       MESSAGES.en.leagueMembers.fixtureAway,
     );
@@ -881,8 +885,8 @@ describe("what the fixtures page leaves out", () => {
     const time = (iso: string) => fixtureTime(iso, "en-GB");
     const copy = FIXTURES_COPY.en;
     const none = MESSAGES.en.leagueMembers.fixtureNone;
-    const home = (code: string) => `${code}H${copy.atHome}`;
-    const away = (code: string) => `${code}A${copy.away}`;
+    const home = (code: string) => `${code}${MESSAGES.en.leagueMembers.fixtureHome}${copy.atHome}`;
+    const away = (code: string) => `${code}${MESSAGES.en.leagueMembers.fixtureAway}${copy.away}`;
     // The names of the choices are in the text for assistive technology, though not on screen.
     const above = [
       "2026-27",
@@ -924,9 +928,9 @@ describe("what the fixtures page leaves out", () => {
           copy.clubLegend,
           ...["ARS Arsenal", "BRE Brentford", "CHE Chelsea", "AVL Aston Villa"],
           "Brentford",
-          `GW3A${copy.away}AVL Aston Villa${day(kickoff)}${time(kickoff)}`,
-          `GW3A${copy.away}ARS Arsenal${copy.unscheduled}`,
-          `GW4H${copy.atHome}ARS Arsenal${day(later)}${time(later)}`,
+          `GW3${MESSAGES.en.leagueMembers.fixtureAway}${copy.away}AVL Aston Villa${day(kickoff)}${time(kickoff)}`,
+          `GW3${MESSAGES.en.leagueMembers.fixtureAway}${copy.away}ARS Arsenal${copy.unscheduled}`,
+          `GW4${MESSAGES.en.leagueMembers.fixtureHome}${copy.atHome}ARS Arsenal${day(later)}${time(later)}`,
         ].join(""),
       );
     });
@@ -986,8 +990,10 @@ describe("the two club colours in the matrix", () => {
     };
     render(matrixOf(gameweek, "en"));
     const match = lineOf(screen.getByRole("table"), "ARS")[0]!.querySelector("[data-venue]")!;
-    expect(match.textContent).toBe(`NPTA${FIXTURES_COPY.en.away}, ${FIXTURES_COPY.en.kickedOff}`);
-    // The venue letter is the only thing here hidden from assistive technology.
+    expect(match.textContent).toBe(
+      `NPT${MESSAGES.en.leagueMembers.fixtureAway}${FIXTURES_COPY.en.away}, ${FIXTURES_COPY.en.kickedOff}`,
+    );
+    // The venue mark is the only thing here hidden from assistive technology.
     expect(match.querySelectorAll("[aria-hidden='true']")).toHaveLength(1);
   });
 });
