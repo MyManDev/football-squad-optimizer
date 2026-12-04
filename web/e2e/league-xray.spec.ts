@@ -20,9 +20,9 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 /**
  * Lig Röntgeni over a synthetic league (`testSupport/xrayLeague.ts`): the published example
  * league's ten members, each one's fifteen from the forwarder's bundles and the week's points
- * from its live read. The page is opened from the sidebar, read on a desktop and on two
- * phones in both palettes: axe finds nothing, nothing scrolls sideways and every control
- * takes a thumb.
+ * from its live read. The page is opened from the sidebar, read on a desktop, on two
+ * phones and on a tablet in both palettes: axe finds nothing, nothing scrolls sideways and
+ * on a phone every control takes a thumb.
  */
 
 const copy = XRAY_COPY.tr;
@@ -152,14 +152,14 @@ for (const [palette, colorScheme] of [
     expect(await blocking(page)).toEqual([]);
   });
 
-  for (const width of [320, 390]) {
-    test(`a phone at ${width} px reads every tab as cards (${palette})`, async ({ page }) => {
+  for (const width of [320, 390, 768]) {
+    test(`at ${width} px every tab reads as cards (${palette})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width, height: 844 });
       await serve(page);
       await page.goto(ADDRESS);
       const list = page.locator('[data-zone="xray-ownership"]');
-      // A phone has no table: each player is a card.
+      // Below a desktop there is no table: each player is a card.
       await expect(list.locator("table")).toHaveCount(0);
       await expect(list.locator("ul > li").filter({ has: page.getByRole("button") })).toHaveCount(
         20,
@@ -169,15 +169,18 @@ for (const [palette, colorScheme] of [
       await expectNoSidewaysOverflow(page);
       expect(await blocking(page)).toEqual([]);
 
-      // Every control of the page takes a thumb.
+      // On a phone every control of the page takes a thumb.
       await atRest(page);
-      const controls = [
-        page.getByRole("button", { name: copy.previousWeek }),
-        page.getByRole("button", { name: copy.nextWeek }),
-        list.getByRole("searchbox", { name: copy.search }),
-        list.getByRole("button").first(),
-        ...(await page.locator("main fieldset label").all()),
-      ];
+      const controls =
+        width < 600
+          ? [
+              page.getByRole("button", { name: copy.previousWeek }),
+              page.getByRole("button", { name: copy.nextWeek }),
+              list.getByRole("searchbox", { name: copy.search }),
+              list.getByRole("button").first(),
+              ...(await page.locator("main fieldset label").all()),
+            ]
+          : [];
       for (const control of controls) {
         const box = (await control.boundingBox())!;
         expect(box.height, await control.textContent()).toBeGreaterThanOrEqual(44);

@@ -1,6 +1,6 @@
 /*
  * Lig Röntgeni: the page's name and its week stepper, the tabs, then the tab's own part. The
- * ownership list is a table where the column is wide enough and a list of cards on a phone;
+ * ownership list is a table on a desktop and cards on a phone or a tablet;
  * the favourites and the niche picks are shirt cards in a grid that fills its row. Nothing
  * scrolls sideways at 320 px. Every colour is a token: the bars are the chart's two series,
  * the viewer's own players in the viewer's colour and everyone else's in the rivals'.
@@ -359,11 +359,12 @@
   background: var(--color-surface);
 }
 
-/* ---- A phone's cards ---- */
+/* ---- A phone's cards, side by side where a tablet has room for them ---- */
 
 .cards {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
   gap: var(--space-3);
   margin: 0;
   padding: 0;

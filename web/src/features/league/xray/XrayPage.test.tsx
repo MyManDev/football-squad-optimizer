@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PHONE_QUERY } from "../../../design/shell/layout";
+import { DESKTOP_QUERY, PHONE_QUERY } from "../../../design/shell/layout";
 import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageContext } from "../../../i18n/context";
 import { MESSAGES } from "../../../i18n/messages";
@@ -309,6 +309,18 @@ describe("Lig Röntgeni", () => {
     await user.click(opener);
     expect(within(card).getByRole("heading", { name: "Sahipler" })).toBeTruthy();
     expect(opener.closest("ul")!.children).toHaveLength(20);
+  });
+
+  it("draws cards on a tablet too, and the table on a desktop", async () => {
+    screenWhere("(min-width: 600px) and (max-width: 1179.98px)");
+    mount();
+    await screen.findByRole("button", { name: /Demir/ });
+    expect(screen.queryByRole("table")).toBeNull();
+    cleanup();
+    screenWhere(DESKTOP_QUERY);
+    mount();
+    await screen.findByRole("button", { name: /Demir/ });
+    expect(screen.getByRole("table")).toBeTruthy();
   });
 
   it("leaves the week's points out where they are not read", async () => {

@@ -2,7 +2,8 @@
  * Sahiplik: the league's most-held players, most teams first. Each row is the player, the
  * bar and count of the teams holding him, the change since the week before, his price and
  * his points in the week shown; a column whose figure was not read is not drawn. Pressing a
- * player opens who holds him and who does not. On a phone each player is a card.
+ * player opens who holds him and who does not. On a phone each player is a card, and on a
+ * tablet too, whose column is too narrow for the table at its narrow end.
  */
 
 import { Fragment, useState } from "react";
@@ -38,7 +39,7 @@ export function OwnershipTab({
 }) {
   const { language, locale, messages } = useLanguage();
   const copy = XRAY_COPY[language];
-  const phone = useShellLayout() === "phone";
+  const cards = useShellLayout() !== "desktop";
   const [position, setPosition] = useState<PositionChoice>("all");
   const [sought, setSought] = useState("");
   const fold = useOpenRows();
@@ -105,7 +106,7 @@ export function OwnershipTab({
         </p>
       ) : null}
 
-      {phone ? (
+      {cards ? (
         <ul className={styles.cards}>
           {listed.map((row) => {
             const detailsId = `xray-player-${row.player.elementId}`;
