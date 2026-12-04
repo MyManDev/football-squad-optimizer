@@ -4,7 +4,9 @@
  * week stepper over small tabs: Sahiplik (the most-held players), Favoriler (the favourites
  * as shirts and the favourite eleven's points) and Niş (the picks few hold, and who holds
  * the most of them). It opens on the latest gameweek whose deadline has passed, with that
- * week's locked squads; the arrows step back to earlier weeks.
+ * week's locked squads; the arrows step back to earlier weeks. A fourth tab, Tahmin, is the
+ * season's forecasts beside what every player of the game scored; it is of no one gameweek,
+ * so it has no stepper and reads no squads.
  */
 
 import { useState } from "react";
@@ -18,6 +20,7 @@ import { DisclosureIcon } from "../components/memberIcons";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
 import { useLeagueId } from "../useLeague";
 import { FavouritesTab } from "./FavouritesTab";
+import { ForecastTab } from "./ForecastTab";
 import { NicheTab } from "./NicheTab";
 import { OwnershipTab } from "./OwnershipTab";
 import { useXrayWeek, type XrayDependencies } from "./useXrayWeek";
@@ -25,7 +28,7 @@ import { XRAY_COPY } from "./xrayCopy";
 import { ownershipRows, teamCount, unheldPlayers } from "./xrayModel";
 import styles from "./XrayPage.module.css";
 
-const TABS = ["ownership", "favourites", "niche"] as const;
+const TABS = ["ownership", "favourites", "niche", "forecast"] as const;
 type Tab = (typeof TABS)[number];
 
 function tabIn(value: string | null): Tab {
@@ -46,7 +49,7 @@ function XrayView({ dependencies }: { dependencies?: XrayDependencies }) {
   const [search, setSearch] = useSearchParams();
   const tab = tabIn(search.get("tab"));
   const [asked, setAsked] = useState<number | null>(null);
-  const data = useXrayWeek(asked, dependencies);
+  const data = useXrayWeek(asked, dependencies, tab !== "forecast");
   const { week, latest } = data;
 
   const chooseTab = (next: Tab) => {
@@ -74,7 +77,7 @@ function XrayView({ dependencies }: { dependencies?: XrayDependencies }) {
     <div className={styles.page}>
       <header className={styles.header} data-zone="xray-header">
         <h1 className={styles.title}>{copy.title}</h1>
-        {week !== null && latest !== null ? (
+        {week !== null && latest !== null && tab !== "forecast" ? (
           <div className={styles.weeks}>
             <button
               type="button"
@@ -110,7 +113,9 @@ function XrayView({ dependencies }: { dependencies?: XrayDependencies }) {
         zone="xray-tabs"
       />
 
-      {data.status === "loading" ? (
+      {tab === "forecast" ? (
+        <ForecastTab viewer={viewer} dependencies={dependencies} />
+      ) : data.status === "loading" ? (
         <EmptyState title={messages.common.loading} />
       ) : data.status === "unreadable" ? (
         <EmptyState title={copy.unreadable}>

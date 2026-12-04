@@ -92,7 +92,8 @@ zones named after their page: `history-header`, `history-report`, `history-picke
 *Amended 2026-12-04:* the Lig Röntgeni page (`/league/{id}/xray`) is the page word `xray`, with
 no tool, and its parts are the zones `xray-header`, `xray-tabs`, `xray-ownership`,
 `xray-favourites` and `xray-niche`. The Worker takes the new words once it is deployed with this
-list; until then it refuses the events that carry them, and the page is not affected.
+list; until then it refuses the events that carry them, and the page is not affected. The page's
+forecast tab is the zone `xray-forecast`, taken the same way.
 
 ### The dataset's columns
 

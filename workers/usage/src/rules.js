@@ -167,6 +167,7 @@ export const ZONES = new Set([
   "xray-ownership",
   "xray-favourites",
   "xray-niche",
+  "xray-forecast",
   "reminder",
   "reminder-header",
   "reminder-switch",

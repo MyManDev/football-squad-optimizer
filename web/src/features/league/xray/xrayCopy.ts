@@ -8,6 +8,7 @@ import type { Language } from "../../../i18n/messages";
  * What it may say: headings, labels and counts. A count of teams is written as "14/15". The
  * one per cent on the page is the game's own ownership share, formatted where it is drawn
  * (`ownedShare` in playerFigures.ts) beside this catalogue's ownership label.
+ * The forecast tab's figures are points: expected, scored and the difference of the two.
  */
 export interface XrayCopy {
   title: string;
@@ -16,6 +17,7 @@ export interface XrayCopy {
   ownership: string;
   favourites: string;
   niche: string;
+  forecast: string;
   previousWeek: string;
   nextWeek: string;
   positionLegend: string;
@@ -46,6 +48,21 @@ export interface XrayCopy {
   nicheCount: (count: number) => string;
   nichePicks: string;
   unreadable: string;
+  /** The season's expected points against the points scored, as a picture. */
+  seasonTotal: string;
+  expected: string;
+  actual: string;
+  difference: string;
+  /** How many players a picture draws. */
+  playersDrawn: (count: number) => string;
+  /** What pressing a player or the viewer's team opens. */
+  byGameweek: string;
+  gameweek: string;
+  gameweekTotals: string;
+  /** The viewer's own team as a row of the list. */
+  mySquad: string;
+  more: string;
+  forecastUnreadable: string;
 }
 
 const en: XrayCopy = {
@@ -54,6 +71,7 @@ const en: XrayCopy = {
   ownership: "Ownership",
   favourites: "Favourites",
   niche: "Niche",
+  forecast: "Forecast",
   previousWeek: "Previous Gameweek",
   nextWeek: "Next Gameweek",
   positionLegend: "Position",
@@ -79,6 +97,17 @@ const en: XrayCopy = {
   nicheCount: (count) => `${count} ${count === 1 ? "Niche Pick" : "Niche Picks"}`,
   nichePicks: "Niche Picks",
   unreadable: "The Squads Could Not Be Read",
+  seasonTotal: "Season Total",
+  expected: "Expected",
+  actual: "Actual",
+  difference: "Difference",
+  playersDrawn: (count) => `${count} ${count === 1 ? "Player" : "Players"}`,
+  byGameweek: "By Gameweek",
+  gameweek: "Gameweek",
+  gameweekTotals: "Gameweek Totals",
+  mySquad: "My Squad",
+  more: "More",
+  forecastUnreadable: "The Forecast Record Could Not Be Read",
 };
 
 const tr: XrayCopy = {
@@ -87,6 +116,7 @@ const tr: XrayCopy = {
   ownership: "Sahiplik",
   favourites: "Favoriler",
   niche: "Niş",
+  forecast: "Tahmin",
   previousWeek: "Önceki hafta",
   nextWeek: "Sonraki hafta",
   positionLegend: "Pozisyon",
@@ -112,6 +142,17 @@ const tr: XrayCopy = {
   nicheCount: (count) => `${count} niş oyuncu`,
   nichePicks: "Niş oyuncular",
   unreadable: "Kadrolar okunamadı",
+  seasonTotal: "Sezon toplamı",
+  expected: "Beklenen",
+  actual: "Gerçek",
+  difference: "Fark",
+  playersDrawn: (count) => `${count} oyuncu`,
+  byGameweek: "Hafta hafta",
+  gameweek: "Hafta",
+  gameweekTotals: "Haftalık toplam",
+  mySquad: "Kadrom",
+  more: "Daha fazla",
+  forecastUnreadable: "Tahmin kaydı okunamadı",
 };
 
 export const XRAY_COPY: Record<Language, XrayCopy> = { en, tr };
