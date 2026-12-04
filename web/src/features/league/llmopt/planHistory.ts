@@ -1,7 +1,6 @@
 import { checkedScenario } from "../advice/decisionPreferences";
 import { isAdvicePayload } from "../advice/adviceShape";
 import type { AdvicePlayer, AdvicePlanWeek, EntryAdvice, EntrySquad } from "../types";
-import { plannedWeeks } from "./planComparison";
 
 export const PLAN_HISTORY_LIMIT = 12;
 const DIGEST = /^[0-9a-f]{64}$/;
@@ -16,30 +15,6 @@ export interface PlanHistory {
   cursor: number;
 }
 export const EMPTY_HISTORY: PlanHistory = { items: [], navigation: [], cursor: -1 };
-export interface PlanCommand {
-  plan_id: string;
-  action: "select" | "freeze_transfer" | "freeze_week" | "substitute";
-  week?: 1 | 2 | 3;
-  player_id?: number;
-  replacement_id?: number;
-}
-export interface PlanContext {
-  data_id: string;
-  kind: "device" | "server";
-  selected_plan_id: string | null;
-  plans: {
-    plan_id: string;
-    data_id: string;
-    weeks: {
-      week: number;
-      transfers_in: number[];
-      transfers_out: number[];
-      chip: string | null;
-      captain: number | null;
-      players: number[];
-    }[];
-  }[];
-}
 
 function player(p: AdvicePlayer): AdvicePlayer {
   return {
@@ -273,84 +248,4 @@ export function addHistory(h: PlanHistory, plans: SavedPlan[]): PlanHistory {
   };
   const first = plans.find((p) => retained.some((i) => i.id === p.id));
   return current.cursor < 0 && first ? selectHistory(current, first.id, false) : current;
-}
-/** Resolve only the labels presented in this message's catalogue. */
-export function planIdForLabel(context: PlanContext, label: unknown): string | undefined {
-  return context.plans.find(
-    (plan, index) => label === `P${index + 1}` && plan.data_id === context.data_id,
-  )?.plan_id;
-}
-
-export function currentPlanCommand(
-  sent: PlanContext | undefined,
-  current: PlanContext | undefined,
-  id: string,
-): boolean {
-  if (!sent || !current || current.kind !== sent.kind || current.data_id !== sent.data_id)
-    return false;
-  const index = sent.plans.findIndex(
-    (plan) => plan.plan_id === id && plan.data_id === sent.data_id,
-  );
-  return index >= 0 && planIdForLabel(current, `P${index + 1}`) === id;
-}
-
-export function planCatalogue(
-  h: PlanHistory,
-  shown: EntryAdvice[],
-  allowWindow: (window: number) => boolean = () => true,
-): PlanContext | undefined {
-  const eligible = h.items.filter((i) => allowWindow(i.plan.window));
-  const selected = eligible.find((i) => i.id === h.navigation[h.cursor]);
-  const data = selected && planData(selected.plan);
-  if (!data) return undefined;
-  const order = shown.map(planContent);
-  const items = eligible
-    .filter((i) => {
-      const d = planData(i.plan);
-      return d?.kind === data.kind && d.id === data.id;
-    })
-    .sort((a, b) => {
-      const ai = order.indexOf(planContent(a.plan)),
-        bi = order.indexOf(planContent(b.plan));
-      return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi);
-    });
-  const plans = items.flatMap((item) => {
-    const p = item.plan;
-    const weeks =
-      plannedWeeks(p) ??
-      (p.window === 1
-        ? [
-            {
-              gameweek: p.gameweek,
-              transfers_in: p.moves.flatMap((m) => (m.player_in ? [m.player_in] : [])),
-              transfers_out: p.moves.flatMap((m) => (m.player_out ? [m.player_out] : [])),
-              chip: p.chip ?? null,
-              lineup: p.captain ? { captain: p.captain } : undefined,
-            },
-          ]
-        : []);
-    if (weeks.length !== p.window) return [];
-    return [
-      {
-        plan_id: item.id,
-        data_id: data.id,
-        weeks: weeks.map((w, index) => ({
-          week: index + 1,
-          transfers_in: w.transfers_in.map((p) => p.player_id),
-          transfers_out: w.transfers_out.map((p) => p.player_id),
-          chip: w.chip,
-          captain: w.lineup?.captain.player_id ?? null,
-          players: [
-            ...(w.lineup && "starting_xi" in w.lineup
-              ? w.lineup.starting_xi
-              : (p.starting_xi ?? [])),
-            ...(w.lineup && "bench" in w.lineup ? w.lineup.bench : (p.bench ?? [])),
-          ].map((player) => player.player_id),
-        })),
-      },
-    ];
-  });
-  return plans.length && plans.some((i) => i.plan_id === selected.id)
-    ? { data_id: data.id, kind: data.kind, selected_plan_id: selected.id, plans }
-    : undefined;
 }

@@ -34,7 +34,7 @@ interface Publication {
 }
 
 interface Issue {
-  check: "browser" | "request" | "content" | "empty-tool" | "decision" | "overflow" | "key-step";
+  check: "browser" | "request" | "content" | "empty-tool" | "decision" | "overflow" | "rule-form";
   reason: string;
 }
 
@@ -310,9 +310,9 @@ async function visit(
         });
     }
     if (name === "LLMOPT") {
-      const key = page.locator('[data-zone="llmopt-model"] input[id$="-key"]');
-      if ((await key.count()) !== 1 || (await key.inputValue()) !== "")
-        issues.push({ check: "key-step", reason: "LLMOPT did not reach the empty key step" });
+      const rules = page.locator('form[data-zone="llmopt-rules"]');
+      if ((await rules.count()) !== 1)
+        issues.push({ check: "rule-form", reason: "LLMOPT did not reach the rule form" });
     }
     // A live page's words can name people, so the lines leave them out.
     const crossing = await sidewaysOverflow(page, { words: false });
