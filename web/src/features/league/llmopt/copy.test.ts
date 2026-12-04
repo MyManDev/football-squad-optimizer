@@ -47,14 +47,19 @@ describe("the LLMOPT copy", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("gives the heading and the chat speaker from the copy in both languages", () => {
-    for (const language of LANGUAGES) {
-      expect(LLMOPT_COPY[language].title).toBe("LLMOPT");
-      expect(LLMOPT_COPY[language].assistant).toBe("LLMOPT");
-    }
+  it("gives the heading from the copy in both languages", () => {
+    for (const language of LANGUAGES) expect(LLMOPT_COPY[language].title).toBe("LLMOPT");
     expect(page).not.toMatch(/"LLMOPT"|>LLMOPT</);
     expect(page).toContain("{copy.title}");
-    expect(page).toContain("copy.assistant");
+  });
+
+  it.each(LANGUAGES)("names no chat, model, key or provider in %s", (language) => {
+    const texts = new Map<string, string>();
+    strings(LLMOPT_COPY[language], language, texts);
+    const offenders = [...texts]
+      .filter(([, text]) => /(chat|sohbet|model|API|anahtar|key|provider|sağlayıcı)/i.test(text))
+      .map(([path, text]) => `${path}: ${text}`);
+    expect(offenders).toEqual([]);
   });
 
   it("keeps the same keys in both languages", () => {

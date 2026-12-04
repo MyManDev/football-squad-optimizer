@@ -111,14 +111,6 @@ export async function installMember(page: Page, language: Language, chipHistory 
   return { squad, block, held, players, release };
 }
 
-export async function instructions(page: Page, language: Language, text: string) {
-  await page
-    .getByRole("textbox", { name: language === "tr" ? "Plan talimatların" : "Plan instructions" })
-    .fill(text);
-  await page
-    .getByRole("button", { name: language === "tr" ? "Gönder" : "Send", exact: true })
-    .click();
-}
 export const checkButton = (page: Page, language: Language) =>
   page.getByRole("button", {
     name: language === "tr" ? "Değişiklikleri denetle" : "Check changes",
