@@ -10,9 +10,11 @@ import { memberAddress } from "../../../lib/leagueAddresses";
 import { LeagueDataMissing } from "../dataErrors";
 import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
 import { summarizeHistory } from "../history/historySummary";
+import { usePlayedReview } from "../history/usePlayedReview";
 import { useSuggestionHistory } from "../queries";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
+import memberStyles from "./LeagueMemberPage.module.css";
 import { breakdown, movesOf, plainPlan } from "./vsBreakdown";
 import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
 
@@ -52,15 +54,28 @@ export function LeagueMemberVsPage() {
       </EmptyState>
     );
   }
-  return <LeagueMemberVsView key={entryId} history={query.data} />;
+  return <PlayedMemberVs key={entryId} history={query.data} />;
 }
 
-export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) {
+function PlayedMemberVs({ history }: { history: SuggestionHistory }) {
+  const played = usePlayedReview(history);
+  return <LeagueMemberVsView history={history} played={played} />;
+}
+
+export function LeagueMemberVsView({
+  history,
+  played = null,
+}: {
+  history: SuggestionHistory;
+  played?: WeekReview | null;
+}) {
   const { messages, locale } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.vsSquadopt;
   const { entry_id: entryId, weeks } = history.payload;
-  const summary = summarizeHistory(weeks);
+  const summary = summarizeHistory(
+    played ? [...weeks.filter((row) => row.gameweek !== played.gameweek), played] : weeks,
+  );
   // Every settled week the member can look at: the compared ones, and the ones the system
   // gave no advice for, which say so. The latest of them opens first.
   const compared = summary.rows
@@ -89,6 +104,7 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
             weeks={compared.map((item) => ({
               gameweek: item.gameweek,
               difference: isNoAdvice(item) ? null : item.net_difference!,
+              live: item === played ? messages.leagueMembers.liveWeek : undefined,
             }))}
             chosen={week.gameweek}
             onSelect={setChosen}
@@ -100,7 +116,7 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
           {isNoAdvice(week) ? (
             <NoAdviceWeek week={week} fmt={fmt} />
           ) : (
-            <WeekAnalysis week={week} fmt={fmt} signed={signed} />
+            <WeekAnalysis week={week} live={week === played} fmt={fmt} signed={signed} />
           )}
         </>
       )}
@@ -134,10 +150,12 @@ function NoAdviceWeek({
 
 function WeekAnalysis({
   week,
+  live,
   fmt,
   signed,
 }: {
   week: WeekReview;
+  live: boolean;
   fmt: (value: number | null | undefined) => string;
   signed: (value: number | null) => string;
 }) {
@@ -168,7 +186,15 @@ function WeekAnalysis({
       aria-labelledby={`vs-week-${week.gameweek}`}
       data-testid="vs-week"
     >
-      <h2 id={`vs-week-${week.gameweek}`}>{history.gameweek(week.gameweek)}</h2>
+      <h2
+        id={`vs-week-${week.gameweek}`}
+        className={memberStyles.decisionTitle}
+        data-live={live || undefined}
+      >
+        {live ? <span className={memberStyles.liveLight} aria-hidden="true" /> : null}
+        {history.gameweek(week.gameweek)}
+        {live ? ` · ${messages.leagueMembers.liveWeek}` : ""}
+      </h2>
       <figure className={styles.figure} data-zone="vs-score">
         <NetBars
           suggested={suggested.net_points}
