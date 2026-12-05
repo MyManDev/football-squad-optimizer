@@ -3,9 +3,8 @@ import type { MemberWeek, WeekLive } from "../../liveScore/weekLive";
 import type { DevicePlanDocument } from "../device/types";
 import type { FplEntryBundle } from "../forwarder/documents";
 import { memberLiveScore, type MemberLiveScore } from "../live/memberLiveScore";
-import type { EntryAdvice } from "../types";
 import type { ActualScore, PlayerReview, WeekReview } from "./historyData";
-import { planMemberWeek } from "./playedReview";
+import { planMemberWeek, type ReviewPlan } from "./playedReview";
 
 type Score = MemberLiveScore["score"];
 const multiplier = (id: number, picks: MemberWeek, score: Score) =>
@@ -49,7 +48,7 @@ function actualDetails(
 /** Score two fifteens against the same read using the LIVE card's rules. */
 export function scorePlayedReview(
   published: WeekReview | undefined,
-  plan: EntryAdvice,
+  plan: ReviewPlan,
   path: string,
   bundle: FplEntryBundle,
   live: WeekLive,

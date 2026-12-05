@@ -20,7 +20,7 @@ import type { EntryAdvice, LeagueViewEnvelope } from "../features/league/types";
 
 export function openPlayedReview(
   page: ReactElement,
-  scenario: "played" | "open" | "later" | "wrong" | "failed",
+  scenario: "played" | "recorded" | "open" | "later" | "wrong" | "failed",
 ) {
   const inputs = testWeek({
     picks: testPicks().map((pick) => ({
@@ -61,6 +61,20 @@ export function openPlayedReview(
     actual: null,
     net_difference: null,
     players: [],
+    ...(scenario === "recorded"
+      ? {
+          advice_snapshot_id: table.source_snapshot_id,
+          recorded_lineup: {
+            starting_xi: table.players.slice(0, 11).map((player) => player.id),
+            bench: table.players.slice(11).map((player) => player.id),
+            captain: table.players[9]!.id,
+            vice_captain: table.players[7]!.id,
+            chip: null,
+            transfer_hit_points: 4,
+            moves: [],
+          },
+        }
+      : {}),
   };
   history.payload = {
     ...history.payload,
