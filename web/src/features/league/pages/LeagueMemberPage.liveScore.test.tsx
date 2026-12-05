@@ -162,6 +162,29 @@ describe("the member's live week on their page", () => {
     expect(container.querySelectorAll("#kadro [data-player-points]")).toHaveLength(0);
   });
 
+  it("does not draw the week before as the played squad while the bundle has not moved on", async () => {
+    const live = dependencies();
+    live.forwarder.entryBundle.mockResolvedValue({
+      ok: true,
+      document: exampleBundle(ENTRY, gameweek, exampleMember(ENTRY, gameweek - 1)),
+      copy: "miss",
+    });
+    live.forwarder.liveWeek.mockResolvedValue({
+      ok: true,
+      document: forwardedLive("finished", gameweek - 1),
+      copy: "miss",
+    });
+    const { container } = renderPage({
+      deadlinePassed: DEADLINE,
+      fixtures: CALENDAR,
+      liveDependencies: live,
+    });
+    await waitFor(() => expect(live.forwarder.liveWeek).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(container.querySelectorAll("#kadro [data-player-motion]")).toHaveLength(15);
+    expect(container.querySelectorAll("#kadro [data-player-points]")).toHaveLength(0);
+  });
+
   it("is not read without the calendar, which names each club's id", async () => {
     const live = dependencies();
     renderPage({ deadlinePassed: DEADLINE, fixtures: null, liveDependencies: live });
@@ -178,7 +201,9 @@ describe("the member's live week on their page", () => {
       tool: "chips",
     });
     await screen.findByRole("heading", { level: 1 });
-    await waitFor(() => expect(live.forwarder.entryBundle).not.toHaveBeenCalled());
+    // The chips page reads the played week once, for the chip; the matches are not followed.
+    await waitFor(() => expect(live.forwarder.entryBundle).toHaveBeenCalledOnce());
+    expect(live.forwarder.liveWeek).not.toHaveBeenCalled();
     expect(screen.queryByText(`${gameweek}. hafta puanın`)).toBeNull();
   });
 });
