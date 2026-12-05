@@ -1,0 +1,135 @@
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+
+import { useMinuteClock } from "../../../lib/useMinuteClock";
+import { FIXTURES_QUERY } from "../../fixtures/data";
+import { checkedAdvice } from "../advice/adviceResponse";
+import { resolvePublishedAdvice } from "../advice/adviceSelection";
+import { gameweekDeadline } from "../advice/deadline";
+import { useCaptureTable, useEntryBundle, ForwarderRefused } from "../forwarded/reads";
+import { liveWeek } from "../forwarder/client";
+import { LEAGUE_READ, leagueKeys } from "../queries";
+import { useLeague } from "../useLeague";
+import type { SuggestionHistory, WeekReview } from "./historyData";
+import { scorePlayedReview } from "./scorePlayedReview";
+
+const ONE_WEEK = new URLSearchParams("window=1");
+
+/** A display-only comparison between consecutive deadlines. The published row remains the fallback. */
+export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
+  const { league, tree, forwarded } = useLeague();
+  const { gameweek, season, leagueId } = league;
+  const { entry_id: entryId, weeks } = history.payload;
+  const row = weeks.find((week) => week.gameweek === gameweek);
+  const recordedDeadline = row?.deadline_utc ? Date.parse(row.deadline_utc) : null;
+  const candidate =
+    !forwarded &&
+    league.devicePlan !== undefined &&
+    history.payload.season === season &&
+    history.payload.league_id === leagueId &&
+    row?.status !== "available" &&
+    !row?.actual;
+  const calendar = useQuery({
+    ...FIXTURES_QUERY,
+    enabled: candidate && (recordedDeadline === null || Date.now() >= recordedDeadline),
+    ...LEAGUE_READ,
+  });
+  const start = gameweekDeadline(calendar.data, season, gameweek);
+  const end = gameweekDeadline(calendar.data, season, gameweek + 1);
+  const opens = start === null ? recordedDeadline : Date.parse(start);
+  const closes = end === null ? null : Date.parse(end);
+  const now = useMinuteClock(Date.now, opens !== null && Date.now() < opens ? opens : closes);
+  const wanted =
+    candidate &&
+    start !== null &&
+    now >= Date.parse(start) &&
+    (closes === null ? gameweek === 38 : now < closes);
+  const index = useQuery({
+    queryKey: leagueKeys.adviceIndex(leagueId, entryId),
+    queryFn: () => tree.entryAdviceIndex(entryId),
+    enabled: wanted,
+    ...LEAGUE_READ,
+  });
+  const selection = useMemo(
+    () =>
+      resolvePublishedAdvice(ONE_WEEK, leagueId, entryId, index.data?.payload, {
+        season,
+        gameweek,
+      }),
+    [leagueId, entryId, index.data, season, gameweek],
+  );
+  const capture = league.devicePlan?.path.split("/")[1];
+  const ready =
+    wanted && !index.isError && selection.status === "ready" && selection.request.window === 1;
+  const advice = useQuery({
+    queryKey: leagueKeys.entryAdvice(selection, capture),
+    queryFn: ({ signal }) => tree.entryAdvice(entryId, "saf-puan", 1, null, { signal }),
+    enabled: ready,
+    ...LEAGUE_READ,
+  });
+  const bundle = useEntryBundle(entryId, ready ? gameweek : null);
+  const read =
+    ready &&
+    !bundle.isError &&
+    bundle.data?.ok &&
+    bundle.data.document.current_week?.gameweek === gameweek;
+  const table = useCaptureTable(read ? league.devicePlan! : null);
+  const live = useQuery({
+    queryKey: ["played-review-live", season, gameweek],
+    queryFn: async ({ signal }) => {
+      const answer = await liveWeek(gameweek, { signal });
+      if (!answer.ok) throw new ForwarderRefused(answer.reason);
+      return answer.document;
+    },
+    enabled: read === true,
+    ...LEAGUE_READ,
+  });
+  return useMemo(() => {
+    if (
+      !read ||
+      !bundle.data?.ok ||
+      !selection.path ||
+      advice.isError ||
+      !advice.data ||
+      table.isError ||
+      !table.data ||
+      live.isError ||
+      !live.data ||
+      !calendar.data ||
+      table.data.payload.source_snapshot_id !== capture
+    )
+      return null;
+    try {
+      const plan = checkedAdvice(advice.data, {
+        ...selection.request,
+        managersWord: false,
+        top100Weight: 0,
+        chip: null,
+      }).payload;
+      return scorePlayedReview(
+        row,
+        plan,
+        selection.path,
+        bundle.data.document,
+        live.data,
+        table.data.payload,
+        calendar.data,
+      );
+    } catch {
+      return null;
+    }
+  }, [
+    read,
+    row,
+    selection,
+    bundle.data,
+    advice.isError,
+    advice.data,
+    table.isError,
+    table.data,
+    live.isError,
+    live.data,
+    calendar.data,
+    capture,
+  ]);
+}
