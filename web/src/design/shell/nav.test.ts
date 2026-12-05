@@ -93,7 +93,7 @@ describe("the sidebar's navigation with the member claimed", () => {
     expect(navItems(at("/"), CLAIMED).some((item) => item.key === "findLeague")).toBe(false);
   });
 
-  it("lists Lig Röntgeni after the league, only in a league that has the page", () => {
+  it("lists Lig Röntgeni after the league, in whichever league the member is claimed", () => {
     const XRAY = `/league/${LEAGUE}/xray`;
     const keys = navItems(at(XRAY), CLAIMED).map((item) => item.key);
     expect(keys[keys.indexOf("league") + 1]).toBe("xray");
@@ -101,9 +101,9 @@ describe("the sidebar's navigation with the member claimed", () => {
       { key: "xray", to: XRAY, active: true },
     ]);
     const elsewhere: ShellIdentity = { leagueId: 7, member: CLAIMED.member };
-    expect(navItems(at("/league/7/members"), elsewhere).some((item) => item.key === "xray")).toBe(
-      false,
-    );
+    expect(
+      navItems(at("/league/7/members"), elsewhere).find((item) => item.key === "xray")?.to,
+    ).toBe("/league/7/xray");
     // Before the visitor has said who they are, the league's pages are not listed at all.
     expect(navItems(at(XRAY), CHOSEN).some((item) => item.key === "xray")).toBe(false);
   });

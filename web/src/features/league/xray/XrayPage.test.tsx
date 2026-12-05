@@ -92,6 +92,8 @@ function mount({
   calendar = xrayCalendar(),
   now = () => XRAY_NOW,
   figures = async () => null,
+  members = mockLeagueMembersEnvelope,
+  viewer = XRAY_ENTRIES[0]!,
 }: {
   forwarder?: NonNullable<XrayDependencies["forwarder"]>;
   league?: PublishedLeague;
@@ -101,10 +103,14 @@ function mount({
   now?: () => number;
   /** The read of the capture's player figures; a site that publishes none unless given. */
   figures?: NonNullable<XrayDependencies["figures"]>;
+  /** The league's member list as its tree answers it. */
+  members?: typeof mockLeagueMembersEnvelope;
+  /** The member the visitor said they are. */
+  viewer?: number;
 } = {}) {
-  claimIn(XRAY_ENTRIES[0]!, league.leagueId);
+  claimIn(viewer, league.leagueId);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(leagueKeys.members(league.leagueId), mockLeagueMembersEnvelope);
+  client.setQueryData(leagueKeys.members(league.leagueId), members);
   client.setQueryData(forwardedKeys.table(TABLE), {
     ...mockLeagueMembersEnvelope,
     payload: xrayTable(),
@@ -480,17 +486,19 @@ describe("Lig Röntgeni", () => {
     const ranks = within(ranking!).getAllByRole("listitem");
     expect(ranks).toHaveLength(10);
     expect(ranks[0]!.textContent).toContain(names.get(XRAY_ENTRIES[9]!)!);
-    expect(ranks[0]!.textContent).toContain("4 niş oyuncu");
-    expect(ranks[1]!.textContent).toContain("3 niş oyuncu");
+    expect(ranks[0]!.textContent).toContain("3 niş oyuncu");
+    expect(ranks[1]!.textContent).toContain("2 niş oyuncu");
     expect(ranks[3]!.textContent).toContain("0 niş oyuncu");
     // The viewer's own row is marked as the league table marks it.
     const own = ranks.find((rank) => rank.getAttribute("aria-current") === "true")!;
     expect(own.textContent).toContain(names.get(XRAY_ENTRIES[0]!)!);
     const cards = [...picks!.children] as HTMLElement[];
-    expect(cards).toHaveLength(6);
-    const shared = cards.find((card) => within(card).queryByText("Demir") !== null)!;
-    expect(within(shared).getByText("3/10")).toBeTruthy();
-    expect(within(within(shared).getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
+    expect(cards).toHaveLength(5);
+    // Three teams hold Demir: one too many for a niche pick.
+    expect(cards.some((card) => within(card).queryByText("Demir") !== null)).toBe(false);
+    const shared = cards.find((card) => within(card).queryByText("Player 34") !== null)!;
+    expect(within(shared).getByText("2/10")).toBeTruthy();
+    expect(within(within(shared).getByRole("list")).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("keeps the tab in the address", async () => {
@@ -529,11 +537,81 @@ describe("Lig Röntgeni", () => {
     expect(within(playerRows()[0]!).getByText("£12.9")).toBeTruthy();
   });
 
-  it("has nothing at the address of a league without the page", () => {
-    const forwarder = spied();
-    mount({ forwarder, league: { ...LEAGUE, leagueId: 7 }, address: "/league/7/xray" });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(MESSAGES.tr.shell.notFound);
-    expect(forwarder.entryBundle).not.toHaveBeenCalled();
+  it("stands for a league of any number", async () => {
+    mount({ league: { ...LEAGUE, leagueId: 7 }, address: "/league/7/xray" });
+    await screen.findByRole("table");
+    expect(screen.getByRole("heading", { level: 1, name: "Lig Röntgeni" })).toBeTruthy();
+    expect(within(playerRows()[0]!).getByText("10/10")).toBeTruthy();
+  });
+
+  it("counts the claimed member with the league where its list does not reach them", async () => {
+    // The list a large league's first page gives: every member but the one who is looking.
+    const listed = {
+      ...mockLeagueMembersEnvelope,
+      payload: {
+        ...mockLeagueMembersEnvelope.payload,
+        members: mockLeagueMembersEnvelope.payload.members.filter(
+          (member) => member.entry_id !== XRAY_ENTRIES[0],
+        ),
+      },
+    };
+    const { forwarder } = mount({ members: listed });
+    await screen.findByRole("table");
+    expect(within(playerRows()[0]!).getByText("10/10")).toBeTruthy();
+    expect(vi.mocked(forwarder.entryBundle).mock.calls.map(([entry]) => entry)).toContain(
+      XRAY_ENTRIES[0],
+    );
+    expect(screen.getByText("Kadronda", { selector: "p" })).toBeTruthy();
+  });
+
+  it("reads a small league's squads as page reads, a large league's week before in the bulk lane", async () => {
+    const small = mount();
+    await screen.findByRole("table");
+    expect(
+      vi.mocked(small.forwarder.entryBundle).mock.calls.every(([, , o]) => o?.lane === "page"),
+    ).toBe(true);
+    cleanup();
+    // Thirty teams: two weeks of them are more than a window's page share, and the shown
+    // week's are more than one window's bulk share.
+    const template = mockLeagueMembersEnvelope.payload.members.find(
+      (member) => member.member_kind === "human",
+    )!;
+    const large = {
+      ...mockLeagueMembersEnvelope,
+      payload: {
+        ...mockLeagueMembersEnvelope.payload,
+        members: Array.from({ length: 30 }, (_, at) => ({
+          ...template,
+          entry_id: 70000 + at,
+          rank: at + 1,
+        })),
+      },
+    };
+    const { forwarder } = mount({ members: large, viewer: 70000 });
+    await screen.findByRole("table");
+    expect(within(playerRows()[0]!).getByText("30/30")).toBeTruthy();
+    const calls = vi.mocked(forwarder.entryBundle).mock.calls;
+    await waitFor(() => expect(calls).toHaveLength(60));
+    const lanes = (tableGameweek: number) =>
+      calls.filter(([, gameweek]) => gameweek === tableGameweek).map(([, , o]) => o?.lane);
+    // The shown week: a window's share as page reads, the teams after it in the bulk lane.
+    expect(lanes(3)).toEqual([...Array(25).fill("page"), ...Array(5).fill("bulk")]);
+    expect(lanes(2)).toEqual(Array(30).fill("bulk"));
+  });
+
+  it("draws the league without a team the game no longer has", async () => {
+    const base = xrayForwarder();
+    const gone = XRAY_ENTRIES[9]!;
+    const forwarder = spied({
+      ...base,
+      entryBundle: async (entryId, gameweek, options) =>
+        entryId === gone
+          ? { ok: false, reason: "entry_not_found" }
+          : base.entryBundle(entryId, gameweek, options),
+    });
+    mount({ forwarder });
+    await screen.findByRole("table");
+    expect(within(playerRows()[0]!).getByText("9/9")).toBeTruthy();
   });
 
   it("reads the live week's points again each minute while one of its matches is played", async () => {
