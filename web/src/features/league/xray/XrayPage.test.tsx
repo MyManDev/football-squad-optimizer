@@ -486,17 +486,19 @@ describe("Lig Röntgeni", () => {
     const ranks = within(ranking!).getAllByRole("listitem");
     expect(ranks).toHaveLength(10);
     expect(ranks[0]!.textContent).toContain(names.get(XRAY_ENTRIES[9]!)!);
-    expect(ranks[0]!.textContent).toContain("4 niş oyuncu");
-    expect(ranks[1]!.textContent).toContain("3 niş oyuncu");
+    expect(ranks[0]!.textContent).toContain("3 niş oyuncu");
+    expect(ranks[1]!.textContent).toContain("2 niş oyuncu");
     expect(ranks[3]!.textContent).toContain("0 niş oyuncu");
     // The viewer's own row is marked as the league table marks it.
     const own = ranks.find((rank) => rank.getAttribute("aria-current") === "true")!;
     expect(own.textContent).toContain(names.get(XRAY_ENTRIES[0]!)!);
     const cards = [...picks!.children] as HTMLElement[];
-    expect(cards).toHaveLength(6);
-    const shared = cards.find((card) => within(card).queryByText("Demir") !== null)!;
-    expect(within(shared).getByText("3/10")).toBeTruthy();
-    expect(within(within(shared).getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
+    expect(cards).toHaveLength(5);
+    // Three teams hold Demir: one too many for a niche pick.
+    expect(cards.some((card) => within(card).queryByText("Demir") !== null)).toBe(false);
+    const shared = cards.find((card) => within(card).queryByText("Player 34") !== null)!;
+    expect(within(shared).getByText("2/10")).toBeTruthy();
+    expect(within(within(shared).getByRole("list")).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("keeps the tab in the address", async () => {

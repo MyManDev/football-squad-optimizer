@@ -237,16 +237,22 @@ describe("the favourite eleven", () => {
 });
 
 describe("the niche picks", () => {
-  it("are the players three teams or fewer hold, the rarest first", () => {
-    expect(nicheRows(rows).map((held) => held.player.elementId)).toEqual([3, 26, 27, 35, 34, 16]);
+  it("are the players two teams or fewer hold, the rarest first", () => {
+    expect(nicheRows(rows).map((held) => held.player.elementId)).toEqual([3, 26, 27, 35, 34]);
+  });
+
+  it("leave out a player three teams hold", () => {
+    const held = rows.find((row) => row.player.elementId === 16)!;
+    expect(held.count).toBe(3);
+    expect(nicheRows(rows)).not.toContain(held);
   });
 
   it("rank the members by how many they hold", () => {
     const ranking = nicheRanking(members, squadsOf(2), rows);
     expect(ranking.slice(0, 4).map((rank) => [rank.member.entryId, rank.count])).toEqual([
-      [XRAY_ENTRIES[9], 4],
-      [XRAY_ENTRIES[8], 3],
-      [XRAY_ENTRIES[7], 2],
+      [XRAY_ENTRIES[9], 3],
+      [XRAY_ENTRIES[8], 2],
+      [XRAY_ENTRIES[7], 1],
       [XRAY_ENTRIES[0], 0],
     ]);
     expect(ranking).toHaveLength(10);
