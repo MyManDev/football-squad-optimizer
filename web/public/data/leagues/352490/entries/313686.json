@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-04T13:04:30Z",
+  "generated_at_utc": "2026-12-05T03:05:55Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -41,8 +41,8 @@
         "short_name": "Egan",
         "position": "DEF",
         "team": "Hull City",
-        "price_tenths": 40,
-        "expected_points": 0.5012959466573562,
+        "price_tenths": 39,
+        "expected_points": 0.4814370088774407,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -225,8 +225,8 @@
         "short_name": "Kusi-Asare",
         "position": "FWD",
         "team": "Fulham",
-        "price_tenths": 43,
-        "expected_points": 0.0950441941981255,
+        "price_tenths": 42,
+        "expected_points": 0.09059179528674566,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -316,9 +316,9 @@
     "squad_basis": "captured",
     "active_chip": null,
     "purchase_prices_known": true,
-    "squad_sell_value_tenths": 988,
-    "spendable_budget_tenths": 1006,
-    "source_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
+    "squad_sell_value_tenths": 986,
+    "spendable_budget_tenths": 1004,
+    "source_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
     "squadopt_comparison": null,
     "data_quality": "complete",
     "missing_fields": [],
@@ -352,7 +352,7 @@
       "free_transfers": 3,
       "sell_tenths": {
         "489639": 46,
-        "108416": 40,
+        "108416": 39,
         "465730": 52,
         "469142": 53,
         "141746": 116,
@@ -365,7 +365,7 @@
         "112520": 39,
         "199798": 46,
         "551210": 44,
-        "631786": 43
+        "631786": 42
       }
     }
   }

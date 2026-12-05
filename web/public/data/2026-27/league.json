@@ -1,8 +1,8 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-12-04T13:07:53Z",
+  "generated_at_utc": "2026-12-05T03:09:47Z",
   "payload": {
-    "captured_at_utc": "2026-12-04T13:01:03.199481Z",
+    "captured_at_utc": "2026-12-05T03:02:27.925476Z",
     "league_total_average_score": 167.0,
     "our_total_realized_net_score": 168.0,
     "ownership": {
@@ -13,27 +13,27 @@
         437730,
         503139
       ],
-      "effective_ownership": 338.20000000000005,
+      "effective_ownership": 335.09999999999997,
       "gameweek": 5,
       "least_owned_starter": 503139,
-      "mean_starter_ownership": 23.8,
+      "mean_starter_ownership": 23.509090909090904,
       "most_owned_starter": 223094,
       "ownership_percent": {
         "204936": 6.6,
         "216616": 2.5,
-        "219168": 29.9,
-        "223094": 76.4,
-        "226182": 11.6,
-        "244723": 3.8,
-        "244850": 48.4,
+        "219168": 29.4,
+        "223094": 76.5,
+        "226182": 12.0,
+        "244723": 3.7,
+        "244850": 45.9,
         "437730": 5.1,
-        "446008": 13.8,
+        "446008": 13.7,
         "490145": 0.7,
-        "494521": 3.5,
+        "494521": 3.6,
         "503139": 2.1,
-        "60307": 48.4,
-        "67089": 13.3,
-        "97032": 16.0
+        "60307": 47.8,
+        "67089": 13.2,
+        "97032": 15.9
       },
       "squad": [
         {
@@ -235,14 +235,14 @@
     },
     "scored_gameweeks": 3,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
+    "source_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
     "total_difference_to_average": 1.0,
     "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 24% ownership.",
     "verdict_code": "standing",
     "verdict_params": {
       "caveat": "noise",
       "difference": 1.0,
-      "mean_starter_ownership": 23.8,
+      "mean_starter_ownership": 23.5,
       "scored": 3
     },
     "weeks": [
