@@ -18,7 +18,6 @@
 import {
   entryLiveAddress,
   FIND_YOURSELF,
-  hasXray,
   isMemberTool,
   leagueIdInAddress,
   llmoptAddress,
@@ -189,8 +188,7 @@ export function navItems(
       { key: "vsSquadopt", to: vs, active: pathname === vs },
       { key: "thisWeek", to: `${own}${plan}`, active: pathname === own },
       { key: "league", to: league, active: pathname === league },
-      // Only a league that has the page lists it (`XRAY_LEAGUES`).
-      ...(hasXray(leagueId) ? [{ key: "xray" as const, to: xray, active: pathname === xray }] : []),
+      { key: "xray", to: xray, active: pathname === xray },
       ...MEMBER_TOOLS.map((tool) => {
         const page = memberToolAddress(leagueId, entryId, tool);
         return { key: TOOL_NAV[tool], to: `${page}${plan}`, active: pathname === page };

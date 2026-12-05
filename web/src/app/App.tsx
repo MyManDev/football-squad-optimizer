@@ -120,6 +120,11 @@ const LeagueMemberHistoryPage = lazy(() =>
 const XrayPage = lazy(() =>
   import("../features/league/xray/XrayPage").then((m) => ({ default: m.XrayPage })),
 );
+const ForwardedXrayPage = lazy(() =>
+  import("../features/league/xray/ForwardedXrayPage").then((m) => ({
+    default: m.ForwardedXrayPage,
+  })),
+);
 const LLMOptPage = lazy(() =>
   import("../features/league/llmopt/LLMOptPage").then((m) => ({ default: m.LLMOptPage })),
 );
@@ -303,12 +308,18 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
-                {/* Lig Röntgeni: who holds whom, behind the same two steps. A league without
-                    the page, or one the site does not publish, has nothing at the address. */}
+                {/* Lig Röntgeni: who holds whom, behind the same two steps. A league the
+                    site does not publish draws it from the first page of its table. */}
                 <Route
                   path="/league/:leagueId/xray"
                   element={
-                    <LeagueGate>
+                    <LeagueGate
+                      forwarded={
+                        <ForwardedXrayPage>
+                          <XrayPage />
+                        </ForwardedXrayPage>
+                      }
+                    >
                       <XrayPage />
                     </LeagueGate>
                   }
