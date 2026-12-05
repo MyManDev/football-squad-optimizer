@@ -79,7 +79,7 @@ describe("the sidebar's navigation with the member claimed", () => {
   it("opens the claimed member's page as 'Bu hafta', the league, the tools and the history", () => {
     expect(hrefs(at("/fixtures"), CLAIMED)).toEqual([
       ["live", `${OWN}/live`, false],
-      ["llmopt", `${OWN}/llmopt`, false],
+      ["llmopt", `${OWN}/decisionopt`, false],
       ["vsSquadopt", `${OWN}/vs`, false],
       ["thisWeek", OWN, false],
       ["league", MEMBERS, false],
@@ -187,18 +187,18 @@ describe("the sidebar's navigation with the member claimed", () => {
       navItems(at(pathname), CLAIMED, seen).find((item) => item.key === "llmopt");
     expect(llmopt(`${MEMBERS}/35249002`)).toEqual({
       key: "llmopt",
-      to: `${OWN}/llmopt`,
+      to: `${OWN}/decisionopt`,
       active: false,
     });
-    expect(llmopt(`${OWN}/llmopt/`)?.active).toBe(true);
-    expect(memberAt(at(`${OWN}/llmopt`, "?window=3"))?.search).toBeNull();
+    expect(llmopt(`${OWN}/decisionopt/`)?.active).toBe(true);
+    expect(memberAt(at(`${OWN}/decisionopt`, "?window=3"))?.search).toBeNull();
   });
 
   it("leads with LIVE and LLMOPT for a standalone team", () => {
-    for (const pathname of ["/entry/12", "/entry/12/live", "/entry/12/llmopt/"]) {
+    for (const pathname of ["/entry/12", "/entry/12/live", "/entry/12/decisionopt/"]) {
       expect(hrefs(at(pathname), NO_IDENTITY)).toEqual([
         ["live", "/entry/12/live", pathname === "/entry/12/live"],
-        ["llmopt", "/entry/12/llmopt", pathname === "/entry/12/llmopt/"],
+        ["llmopt", "/entry/12/decisionopt", pathname === "/entry/12/decisionopt/"],
         ["findLeague", "/", false],
         ["fixtures", "/fixtures", false],
         ["contribute", "/contribute", false],

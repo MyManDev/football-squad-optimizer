@@ -7,7 +7,7 @@ import { adviceNotStored, installLeagueMocks, openCalendar } from "./leagueMocks
 export const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 export const ENTRY = EXAMPLE_CLAIM.entryId;
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
-export const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+export const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 export const ADVICE = `${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`;
 export const DATA_ID = "a".repeat(64);
 const CORS = {

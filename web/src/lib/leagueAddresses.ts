@@ -36,14 +36,23 @@ export function entryAddress(entryId: number | string): string {
   return `/entry/${entryId}`;
 }
 
-/** The team's conversation and plans, under its league or on its own. */
+/** The team's rules and plans, DecisionOPT, under its league or on its own. */
 export function llmoptAddress(leagueId: number, entryId: number | string): string {
   const team = leagueId > 0 ? memberAddress(leagueId, entryId) : entryAddress(entryId);
-  return `${team}/llmopt`;
+  return `${team}/decisionopt`;
 }
 
 export function isLLMOptAddress(pathname: string): boolean {
-  return /^\/(?:league(?:\/\d+)?\/members|entry)\/\d+\/llmopt\/?$/.test(pathname);
+  return /^\/(?:league(?:\/\d+)?\/members|entry)\/\d+\/decisionopt\/?$/.test(pathname);
+}
+
+/**
+ * Where the address the rules page had before it was named DecisionOPT leads: the same
+ * team's page under the name it has now. Null for any other address.
+ */
+export function formerRulesAddress(pathname: string): string | null {
+  const former = /^(\/(?:league(?:\/\d+)?\/members|entry)\/\d+)\/llmopt\/?$/.exec(pathname);
+  return former === null ? null : `${former[1]}/decisionopt`;
 }
 
 export function memberHistoryAddress(leagueId: number, entryId: number | string): string {

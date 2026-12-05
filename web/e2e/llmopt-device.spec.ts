@@ -196,7 +196,7 @@ for (const language of ["en", "tr"] as const)
             players: table.players.map((p) => ({ id: p.id, name: p.name, team: p.team })),
           }),
         );
-        await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+        await page.goto(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
         await chooseRules(page, {
           window: 1,
           hard: [{ kind: "keep_player", player_id: block.held[0]! }],
@@ -414,7 +414,7 @@ for (const unavailable of ["blocked", "full"] as const) {
       answers.set(preferencesKey(result.payload.preferences), result);
       return answer(route, result);
     });
-    await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+    await page.goto(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
     const picker = page.locator("[data-member-picker]");
     await expect(picker).toBeVisible();
     await dismissOpening(page);

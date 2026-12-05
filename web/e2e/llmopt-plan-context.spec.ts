@@ -114,7 +114,7 @@ for (const language of ["en", "tr"] as const)
         }),
       );
       const copy = LLMOPT_COPY[language];
-      await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+      await page.goto(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
       await chooseRules(page, { hard: [{ kind: "keep_player", player_id: block.held[0]! }] });
       await page.getByRole("button", { name: copy.compute, exact: true }).click();
       const cards = page.locator("article[data-plan-ready][data-plan-id]");

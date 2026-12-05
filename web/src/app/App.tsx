@@ -12,8 +12,9 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 import { LeagueGate } from "../features/league/pages/LeagueGate";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { isLLMOptAddress } from "../lib/leagueAddresses";
+import { formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
+import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { UsageBehaviour } from "./UsageBehaviour";
@@ -92,7 +93,11 @@ function RoutePreload() {
   const { pathname } = useLocation();
   useEffect(() => {
     if (LIVE_ADDRESS.test(pathname)) void loadLivePage();
-    else if (MEMBER_PAGE_ADDRESS.test(pathname) && !isLLMOptAddress(pathname))
+    else if (
+      MEMBER_PAGE_ADDRESS.test(pathname) &&
+      !isLLMOptAddress(pathname) &&
+      formerRulesAddress(pathname) === null
+    )
       void loadLeagueMemberPage();
   }, [pathname]);
   return null;
@@ -289,8 +294,8 @@ function LocalizedApp({ basename }: { basename: string }) {
                   ),
                 )}
                 {[
-                  "/league/members/:entryId/llmopt",
-                  "/league/:leagueId/members/:entryId/llmopt",
+                  "/league/members/:entryId/decisionopt",
+                  "/league/:leagueId/members/:entryId/decisionopt",
                 ].map((root) => (
                   <Route
                     key={root}
@@ -350,13 +355,20 @@ function LocalizedApp({ basename }: { basename: string }) {
                   }
                 />
                 <Route
-                  path="/entry/:entryId/llmopt"
+                  path="/entry/:entryId/decisionopt"
                   element={
                     <ForwardedMemberGate standalone>
                       <LLMOptPage />
                     </ForwardedMemberGate>
                   }
                 />
+                {[
+                  "/league/members/:entryId/llmopt",
+                  "/league/:leagueId/members/:entryId/llmopt",
+                  "/entry/:entryId/llmopt",
+                ].map((former) => (
+                  <Route key={former} path={former} element={<FormerRulesAddress />} />
+                ))}
                 <Route path="/fixtures" element={<FixturesPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 {import.meta.env.VITE_ADVICE_API_ORIGIN && (
