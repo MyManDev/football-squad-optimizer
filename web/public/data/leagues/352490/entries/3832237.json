@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-04T13:04:30Z",
+  "generated_at_utc": "2026-12-05T03:05:55Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -41,8 +41,8 @@
         "short_name": "Gabriel",
         "position": "DEF",
         "team": "Arsenal",
-        "price_tenths": 81,
-        "expected_points": 4.032031855178881,
+        "price_tenths": 82,
+        "expected_points": 4.075287900831781,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -211,7 +211,7 @@
         "short_name": "Xhaka",
         "position": "MID",
         "team": "Sunderland",
-        "price_tenths": 53,
+        "price_tenths": 52,
         "expected_points": 0.0,
         "event_points": null,
         "is_captain": false,
@@ -309,7 +309,7 @@
     "purchase_prices_known": true,
     "squad_sell_value_tenths": 966,
     "spendable_budget_tenths": 971,
-    "source_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
+    "source_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
     "squadopt_comparison": null,
     "data_quality": "complete",
     "missing_fields": [],
@@ -343,7 +343,7 @@
       "free_transfers": 5,
       "sell_tenths": {
         "154561": 61,
-        "226597": 80,
+        "226597": 81,
         "472769": 62,
         "106611": 47,
         "231416": 43,
@@ -355,7 +355,7 @@
         "169432": 55,
         "204936": 54,
         "178301": 78,
-        "84450": 53,
+        "84450": 52,
         "502500": 77
       }
     }
