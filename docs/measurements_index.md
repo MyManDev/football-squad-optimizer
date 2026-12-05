@@ -1,5 +1,13 @@
 # Measurements Index
 
+- 2026-12-06. [Advice regret decomposition](research/advice_regret_decomposition.md)
+  ([decision rows and gameweek intervals](research/advice_regret_decomposition.json)).
+  Of 10,272 hindsight points across 150 league advice decisions, 8,624 came from
+  squad selection, 844 from the eleven and bench, and 804 from the captain under
+  the additive ordering. The corresponding development figures across 147 fresh
+  drafts were 12,067, 700 and 953. All full and transfer-only hindsight scores
+  reached proven bounds. Descriptive only.
+
 - LLMOPT one-week release. Cold and warm mixed-mode results on twenty frozen member-weeks,
   compared slot by slot with H2, and time to the main plan in a local browser under both settings.
   [Window comparison and rendering times](research/llmopt_week_first.md),
