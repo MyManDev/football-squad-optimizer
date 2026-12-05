@@ -1,6 +1,6 @@
 # Where the advice loses points
 
-Squad selection accounted for 8,624 of the 10,272 hindsight points in the league advice. Across all 150 member-weeks the advice led the members by 106 net points, or 0.71 per decision. The member whose advice scored 556 against 614 was one of the fifteen. The table keeps the ten inspected gameweeks separate from the four development seasons.
+Squad selection accounted for 8,624 of the 10,272 hindsight points in the league advice. Across 150 member-weeks, the advice scored 8,244 net points and members scored 8,138. The difference was +106 points, or +0.71 per decision.
 
 | Population | Decisions | Chosen net | Exact hindsight net | Gap | Transfers / squad selection | Eleven and bench | Captain |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

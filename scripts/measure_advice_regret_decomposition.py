@@ -213,14 +213,18 @@ def report(work: Path) -> dict[str, Any]:
 
 
 def markdown(doc: dict[str, Any]) -> str:
+    advice = doc["populations"]["advice"]
+    totals = advice["total"]
+    members = doc["populations"]["member"]["total"]["chosen"]
+    count = advice["decisions"]
+    difference = totals["chosen"] - members
     lines = [
         "# Where the advice loses points",
         "",
-        "Squad selection accounted for 8,624 of the 10,272 hindsight points in the "
-        "league advice. Across all 150 member-weeks the advice led the members by 106 "
-        "net points, or 0.71 per decision. The member whose advice scored 556 against "
-        "614 was one of the fifteen. The table keeps the ten inspected gameweeks "
-        "separate from the four development seasons.",
+        f"Squad selection accounted for {totals['transfers']:,} of the {totals['gap']:,} "
+        f"hindsight points in the league advice. Across {count:,} member-weeks, "
+        f"the advice scored {totals['chosen']:,} net points and members scored {members:,}. "
+        f"The difference was {difference:+,} points, or {difference / count:+.2f} per decision.",
         "",
         "| Population | Decisions | Chosen net | Exact hindsight net | Gap | "
         "Transfers / squad selection | Eleven and bench | Captain |",

@@ -114,22 +114,27 @@ class Week:
         multiplier = 2 if plan.chip == "3xc" else 1
         boost = plan.chip == "bboost"
 
-        def best_bonus(xi: tuple[int, ...]) -> int:
+        def best_armbands(xi: tuple[int, ...]) -> tuple[int, int, int]:
             # A deliberate pair of absent starters can also leave the armband unscored.
-            choices = [self.points[p] for p in xi if self.minutes[p] > 0]
-            if sum(self.minutes[p] == 0 for p in xi) >= 2:
-                choices.append(0)
-            return max(choices) * multiplier
+            playing = [p for p in xi if self.minutes[p] > 0]
+            absent = [p for p in xi if self.minutes[p] == 0]
+            captain = max(playing, key=self.points.__getitem__) if playing else None
+            if captain is None or (self.points[captain] < 0 and len(absent) >= 2):
+                return 0, absent[0], absent[1]
+            return self.points[captain] * multiplier, captain, next(p for p in xi if p != captain)
 
         base = self._base(plan.xi, plan.bench, boost)
-        captain_only = base + best_bonus(plan.xi) - plan.hit
+        bonus, captain, vice = best_armbands(plan.xi)
+        captain_only = base + bonus - plan.hit
+        captain_plan = Plan(plan.xi, plan.bench, captain, vice, plan.hit, plan.chip)
         fixed_bonus = (
             next((self.points[p] for p in (plan.captain, plan.vice) if self.minutes[p] > 0), 0)
             * multiplier
         )
         if base + fixed_bonus - plan.hit != self.official(plan):
             raise ValueError("Counterfactual scorer disagrees with the official scoring path.")
-        lineup_only = joint = -10000
+        lineup_best: tuple[int, Plan] | None = None
+        joint_best: tuple[int, Plan] | None = None
         gks = [p for p in plan.squad if self.pos[p] == "GK"]
         outfield = [p for p in plan.squad if self.pos[p] != "GK"]
         for spares in combinations(outfield, 3):
@@ -147,11 +152,27 @@ class Week:
                     if not boost and any(p not in self.played for p in selected)
                     else (spares,)
                 )
-                base = max(self._base(xi, (reserve, *order), boost) for order in orders)
-                joint = max(joint, base + best_bonus(xi) - plan.hit)
+                base, bench = max(
+                    (self._base(xi, (reserve, *order), boost), (reserve, *order))
+                    for order in orders
+                )
+                bonus, captain, vice = best_armbands(xi)
+                total = base + bonus - plan.hit
+                if joint_best is None or total > joint_best[0]:
+                    joint_best = (total, Plan(xi, bench, captain, vice, plan.hit, plan.chip))
                 if plan.captain in xi and plan.vice in xi:
-                    lineup_only = max(lineup_only, base + fixed_bonus - plan.hit)
-        return captain_only, lineup_only, joint
+                    total = base + fixed_bonus - plan.hit
+                    if lineup_best is None or total > lineup_best[0]:
+                        lineup_best = (
+                            total,
+                            Plan(xi, bench, plan.captain, plan.vice, plan.hit, plan.chip),
+                        )
+        if lineup_best is None or joint_best is None:
+            raise ValueError("No legal lineup for this squad.")
+        for reading, witness in [(captain_only, captain_plan), lineup_best, joint_best]:
+            if self.official(witness) != reading:
+                raise ValueError("The official scorer does not attain the restricted optimum.")
+        return captain_only, lineup_best[0], joint_best[0]
 
     def optimum(self, state: Budget, original: Plan) -> tuple[Plan, int]:
         """Maximize a nominal final eleven, then verify that official scoring attains its bound."""

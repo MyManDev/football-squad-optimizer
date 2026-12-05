@@ -49,6 +49,26 @@ def test_fixes_observed_chip_and_applies_its_hit_or_captain_rule(chip: str, expe
     assert result["hindsight"] == expected
 
 
+def test_each_lineup_reading_reaches_its_official_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    pool, plan = example()
+    scored: list[tuple[Plan, int]] = []
+    official = pool.official
+
+    def track(witness: Plan) -> int:
+        points = official(witness)
+        scored.append((witness, points))
+        return points
+
+    monkeypatch.setattr(pool, "official", track)
+    readings = pool.lineup_readings(plan)
+    (observed, _), (captain, c), (eleven, e), (joint, j) = scored
+    assert readings == (c, e, j) == (24, 26, 28)
+    assert observed == plan
+    assert (captain.xi, captain.bench) == (plan.xi, plan.bench)
+    assert (eleven.captain, eleven.vice) == (plan.captain, plan.vice)
+    assert all(set(w.squad) == set(plan.squad) for w in (captain, eleven, joint))
+
+
 def test_resampling_keeps_members_of_the_same_week_together() -> None:
     rows = []
     for gw, value in [(4, 1), (5, 9)]:
