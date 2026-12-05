@@ -15,23 +15,28 @@ const copy = MESSAGES.en.suggestionHistory;
 const open = (scenario: Parameters<typeof openPlayedReview>[1]) =>
   openPlayedReview(<LeagueMemberHistoryPage />, scenario);
 
-it("shows the two played scores, applying each side's own captain, subs and hits", async () => {
-  const reads = open("played");
-  const mark = await screen.findByText(MESSAGES.en.leagueMembers.liveWeek);
-  const current = within(mark.closest("tr")!);
-  expect(current.getByRole("button")).toHaveTextContent(
-    MESSAGES.en.common.gameweekShort(TEST_WEEK),
-  );
-  expect(current.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-    "11.0",
-    "9.0",
-    "+2.0",
-    "0.0",
-  ]);
-  for (const read of [reads.indexRead, reads.adviceRead, reads.readBundle, reads.readLive])
-    expect(read).toHaveBeenCalledOnce();
-  expect(reads.network).not.toHaveBeenCalled();
-});
+it.each(["played", "recorded"] as const)(
+  "scores both elevens and their own hits for %s advice",
+  async (scenario) => {
+    const reads = open(scenario);
+    const mark = await screen.findByText(MESSAGES.en.leagueMembers.liveWeek);
+    const current = within(mark.closest("tr")!);
+    expect(current.getByRole("button")).toHaveTextContent(
+      MESSAGES.en.common.gameweekShort(TEST_WEEK),
+    );
+    expect(current.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "11.0",
+      "9.0",
+      "+2.0",
+      "0.0",
+    ]);
+    for (const read of [reads.indexRead, reads.adviceRead])
+      expect(read).toHaveBeenCalledTimes(scenario === "recorded" ? 0 : 1);
+    expect(reads.readBundle).toHaveBeenCalledOnce();
+    expect(reads.readLive).toHaveBeenCalledOnce();
+    expect(reads.network).not.toHaveBeenCalled();
+  },
+);
 
 it.each(["open", "later", "wrong", "failed"] as const)(
   "keeps the published week and totals for %s",
