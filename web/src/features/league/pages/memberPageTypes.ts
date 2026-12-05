@@ -15,6 +15,7 @@ import type {
   LeagueViewEnvelope,
   Scoreboard,
 } from "../types";
+import type { TableNow } from "./tableNow";
 
 /** Why no published advice is on hand for the selection: never published, or not loadable. */
 export type AdviceIssue =
@@ -80,6 +81,8 @@ export interface LeagueMemberViewProps {
    * Absent, unread or unreadable, the page shows no such card.
    */
   scoreboard?: Scoreboard | null;
+  /** The game's table laid over the published rows, while the week is being played. */
+  tableNow?: TableNow | null;
   /** The member's suggestion history, read once the scoreboard has a week for the card. */
   history?: SuggestionHistory | null;
   /** The one tool the address names, drawn as its own page in place of the decision. */
