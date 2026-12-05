@@ -305,35 +305,6 @@ for (const width of [320, 1280]) {
   });
 }
 
-test("axe has no critical or serious violations on a changed row of the what-if squad", async ({
-  page,
-}) => {
-  await installLeagueMocks(page);
-  await serveDeviceInputs(page);
-  await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
-  await page.getByRole("button", { name: COPY.deviceButton }).click();
-  await expect(page.locator("[data-device-state='done']")).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("[data-device-progress]")).toHaveCount(0, { timeout: 30_000 });
-
-  // The what-if is a page of its own; the sidebar's link keeps the plan the device solved.
-  await page
-    .locator("#sidebar nav")
-    .getByRole("link", { name: MESSAGES.tr.shell.whatIf, exact: true })
-    .click();
-  const tool = page.getByRole("region", { name: COPY.whatIfTitle });
-  await tool.getByRole("button", { name: COPY.whatIfStart }).click();
-  const points = tool.locator("dt", { hasText: COPY.whatIfPoints }).locator("xpath=../dd");
-  await expect(points).not.toHaveText(/^-/, { timeout: 30_000 });
-  // One out and another in: the newcomer's row carries the mark.
-  await tool.getByRole("button", { name: COPY.whatIfRemove }).first().click();
-  await tool.getByLabel(COPY.whatIfAdd).selectOption({ index: 1 });
-  await tool.getByRole("button", { name: COPY.whatIfAddButton, exact: true }).click();
-  const row = tool.locator("li[data-changed]");
-  await expect(row).toHaveCount(1);
-  expect(await blockingSummary(page)).toEqual([]);
-  await expectRingInItsInk(row.getByRole("button"));
-});
-
 for (const width of [390, 1440]) {
   test(`the device solve's cover keeps focus and gives it back at ${width} px`, async ({
     page,
@@ -519,16 +490,14 @@ base(
       sidebar.getByRole("button", { name: "Değiştir" }),
       sidebar.getByRole("switch", { name: "Hatırlatma" }),
       ...((await live.count()) > 0 ? [live] : []),
-      navigation.getByRole("link", { name: "LLMOPT", exact: true }),
+      navigation.getByRole("link", { name: "DecisionOPT", exact: true }),
       navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
       navigation.getByRole("link", { name: "Lig", exact: true }),
-      ...[
-        "Kadroyu kendin dene",
-        "Rakiple yan yana",
-        "Çipler ve transferler",
-        "Haftalık geçmiş",
-      ].map((name) => navigation.getByRole("link", { name, exact: true })),
+      navigation.getByRole("link", { name: "Lig Röntgeni", exact: true }),
+      ...["Rakiple yan yana", "Çipler ve transferler", "Haftalık geçmiş"].map((name) =>
+        navigation.getByRole("link", { name, exact: true }),
+      ),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),
       ...(process.env.VITE_ADVICE_API_ORIGIN
         ? [navigation.getByRole("link", { name: "Katkıda bulun", exact: true })]

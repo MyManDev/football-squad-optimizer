@@ -1,0 +1,207 @@
+/**
+ * Lig Röntgeni's reads. The member list and the capture's table (names, clubs, positions,
+ * prices, element ids) come from the published tree, the calendar from the site's fixture
+ * list. A week's squads are not published, so each member's fifteen is read from the FPL
+ * forwarder's bundle (ADR 0012): the picks frozen at that week's deadline, one read per
+ * member, and the week before's the same way for the change in each count. A week's points
+ * come from the forwarder's live week. A player's season points and his share of all the
+ * game's teams come from the capture's player figures, where the site publishes them.
+ *
+ * A fifteen frozen at a deadline does not change, so it is read once and kept for the visit;
+ * a week is read only when the viewer steps to it. The live week's points are read again
+ * once a minute while one of its matches is played and the page is in view, as LIVE reads
+ * them.
+ */
+
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+
+import { clubCodesFromFixtures, type ClubCodes } from "../../../lib/clubs";
+import { useMinuteClock } from "../../../lib/useMinuteClock";
+import { useFixtures } from "../../fixtures/data";
+import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
+import type { DevicePlanRules } from "../device/types";
+import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
+import { ForwarderRefused, useCaptureTable } from "../forwarded/reads";
+import { HELD_READ, LEAGUE_READ, useLeagueMembers } from "../queries";
+import type { HumanEntryView } from "../types";
+import { useLeague } from "../useLeague";
+import { loadPlayerFigures, playerFiguresPath, type PlayerFigures } from "./playerFigures";
+import {
+  bundleGameweek,
+  playersByElement,
+  squadOfWeek,
+  type WeekSquads,
+  type XrayMember,
+  type XrayPlayer,
+} from "./xrayModel";
+
+export interface XrayDependencies {
+  /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
+  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek">;
+  /** The clock; the page's own unless a test injects one. */
+  now?: () => number;
+  /** The read of the capture's player figures; the site's own unless a test injects one. */
+  figures?: typeof loadPlayerFigures;
+}
+
+export interface XrayWeek {
+  /**
+   * `loading` while the page's first documents are read; `unavailable` where the tree names
+   * no capture table with element ids or the calendar names no started week; `unreadable`
+   * where a member's squad could not be read; `ready` otherwise.
+   */
+  status: "loading" | "unavailable" | "unreadable" | "ready";
+  /** The latest gameweek whose deadline has passed. */
+  latest: number | null;
+  /** The week shown: the one asked for, or the latest. */
+  week: number | null;
+  members: XrayMember[];
+  players: ReadonlyMap<number, XrayPlayer>;
+  rules: DevicePlanRules | null;
+  squads: WeekSquads;
+  /** The week before's squads, once every one is read; null in week 1 and until then. */
+  previous: WeekSquads | null;
+  /** The shown week's points by element id; null until read. */
+  weekPoints: ReadonlyMap<number, number> | null;
+  /** The capture's player figures; null until read and where the site publishes none. */
+  figures: PlayerFigures | null;
+  clubCodes: ClubCodes;
+  /** Reads the squads that could not be read again. */
+  retry: () => void;
+}
+
+const NO_PLAYERS: ReadonlyMap<number, XrayPlayer> = new Map();
+const NO_SQUADS: WeekSquads = new Map();
+
+/** A week's squads once every member's read has answered; null while any is on its way. */
+function squadsOf(
+  members: readonly XrayMember[],
+  reads: readonly { data: number[] | null | undefined; isPending: boolean; isError: boolean }[],
+): { squads: WeekSquads; failed: boolean } | null {
+  if (reads.some((read) => read.isPending)) return null;
+  const squads = new Map<number, readonly number[]>();
+  members.forEach((member, index) => {
+    const squad = reads[index]?.data;
+    if (squad != null) squads.set(member.entryId, squad);
+  });
+  return { squads, failed: reads.some((read) => read.isError) };
+}
+
+export function useXrayWeek(
+  asked: number | null,
+  dependencies: XrayDependencies = {},
+  /** Whether the squads and the week's points are read; a tab that draws neither asks for none. */
+  reading = true,
+): XrayWeek {
+  const {
+    forwarder = siteForwarder,
+    now: clock = Date.now,
+    figures: readFigures = loadPlayerFigures,
+  } = dependencies;
+  const { league } = useLeague();
+  const memberList = useLeagueMembers();
+  const table = useCaptureTable(league.devicePlan ?? null);
+  const fixtures = useFixtures();
+  const now = useMinuteClock(clock);
+
+  const members = useMemo<XrayMember[]>(
+    () =>
+      (memberList.data?.payload.members ?? [])
+        .filter((member): member is HumanEntryView => member.member_kind === "human")
+        .map((member) => ({
+          entryId: member.entry_id,
+          managerName: member.manager_name,
+          teamName: member.team_name,
+        })),
+    [memberList.data],
+  );
+  const plan = table.data?.payload ?? null;
+  const players = useMemo(() => (plan === null ? null : playersByElement(plan)), [plan]);
+  const clubCodes = useMemo(() => clubCodesFromFixtures(fixtures.data), [fixtures.data]);
+
+  const played = liveWindow(fixtures.data ?? null, now);
+  const latest = played.gameweek;
+  const week = asked !== null && latest !== null && asked >= 1 && asked <= latest ? asked : latest;
+  const able = reading && players !== null && week !== null && members.length > 0;
+
+  const squadQuery = (entryId: number, of: number, enabled: boolean) => ({
+    queryKey: ["xray-squad", entryId, of] as const,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const answer = await forwarder.entryBundle(entryId, bundleGameweek(of), { signal });
+      if (!answer.ok) throw new ForwarderRefused(answer.reason);
+      return squadOfWeek(answer.document, of);
+    },
+    enabled,
+    // Kept for the visit: a fifteen frozen at its deadline is the same whenever it is read.
+    gcTime: Number.POSITIVE_INFINITY,
+  });
+  const shown = useQueries({
+    queries: members.map((member) => ({
+      ...squadQuery(member.entryId, week ?? 0, able),
+      ...HELD_READ,
+    })),
+  });
+  const current = able ? squadsOf(members, shown) : null;
+  // The week before is read once the shown week is drawn, so the first picture is not
+  // queued behind it in the forwarder's request budget.
+  const before = useQueries({
+    queries: members.map((member) => ({
+      ...squadQuery(member.entryId, (week ?? 1) - 1, able && current !== null && week! > 1),
+      ...HELD_READ,
+    })),
+  });
+  const earlier = able && current !== null && week! > 1 ? squadsOf(members, before) : null;
+
+  const following = week !== null && week === latest && played.open;
+  const live = useQuery({
+    queryKey: ["xray-week-points", week] as const,
+    queryFn: async ({ signal }) => {
+      const answer = await forwarder.liveWeek(week!, { signal });
+      if (!answer.ok) throw new ForwarderRefused(answer.reason);
+      return new Map(answer.document.elements.map((row) => [row.element_id, row.points]));
+    },
+    enabled: able,
+    ...LEAGUE_READ,
+    refetchInterval: following ? FOLLOW_INTERVAL_MS : false,
+  });
+
+  // Optional, and never waited for: the page draws without the figures until they are read.
+  const figuresTable = league.devicePlan ?? null;
+  const figures = useQuery({
+    queryKey: ["xray-player-figures", playerFiguresPath(figuresTable), figuresTable?.sha256],
+    queryFn: ({ signal }) => readFigures(figuresTable!, { signal }),
+    enabled: playerFiguresPath(figuresTable) !== null,
+    ...LEAGUE_READ,
+  });
+
+  const retry = () => {
+    for (const read of [...shown, ...before]) if (read.isError) void read.refetch();
+  };
+  const base = {
+    latest,
+    week,
+    members,
+    players: players ?? NO_PLAYERS,
+    rules: plan?.rules ?? null,
+    figures: figures.data ?? null,
+    clubCodes,
+    retry,
+  };
+  const none = { squads: NO_SQUADS, previous: null, weekPoints: null };
+  // A league whose line names no capture table reads none, and that read never answers.
+  const tablePending = league.devicePlan !== undefined && table.isPending;
+  if (memberList.isPending || tablePending || fixtures.isPending) {
+    return { status: "loading", ...base, ...none };
+  }
+  if (!able) return { status: "unavailable", ...base, ...none };
+  if (current === null) return { status: "loading", ...base, ...none };
+  if (current.failed) return { status: "unreadable", ...base, ...none };
+  return {
+    status: "ready",
+    ...base,
+    squads: current.squads,
+    previous: earlier !== null && !earlier.failed ? earlier.squads : null,
+    weekPoints: live.data ?? null,
+  };
+}

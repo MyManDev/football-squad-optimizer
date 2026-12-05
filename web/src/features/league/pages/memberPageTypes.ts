@@ -5,7 +5,6 @@ import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { PublishedAdviceStatus } from "../advice/adviceSelection";
 import type { DevicePlanDependencies } from "../device/useDevicePlan";
-import type { WhatIfDependencies } from "../device/useWhatIf";
 import type { SuggestionHistory } from "../history/historyData";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
 import type {
@@ -51,8 +50,6 @@ export interface LeagueMemberViewProps {
   computePending?: boolean;
   /** The device solve's document loader and worker; the page's own unless a test injects them. */
   deviceDependencies?: DevicePlanDependencies;
-  /** The what-if mode's table loader and worker; the page's own unless a test injects them. */
-  whatIfDependencies?: WhatIfDependencies;
   /** The live week's forwarder reads and table loader; the page's own unless a test injects them. */
   liveDependencies?: MemberLiveDependencies;
   windowControl?: LeagueViewEnvelope<EntryAdvice> | null;

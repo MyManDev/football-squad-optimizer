@@ -2,25 +2,13 @@ import { PlanPathGroups } from "./PlanPathGroups";
 import { useComputedPlans } from "./useComputedPlans";
 import {
   addHistory,
-  currentPlanCommand,
-  planCatalogue,
   planContent,
   retainedPlan,
   selectHistory,
   type PlanHistory,
 } from "./planHistory";
-import { readPlanAvailability } from "./planAvailability";
-import { commandDraft } from "./planCommand";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router";
 
 import { withRequestDeadline } from "../../../data/request";
@@ -51,24 +39,15 @@ import { ruleRepairChoices, type RepairChoice } from "./ruleRepairChoices";
 import type { RepairRun } from "./repairComputation";
 import {
   EMPTY_DRAFT,
-  checkedDraft,
-  IntentError,
-  MAX_MESSAGE_LENGTH,
-  intentRefusal,
   needsThreeWeeks,
   preparePlans,
   readIntentCatalog,
   type CatalogPlayer,
-  type Clarification,
   type Constraint,
   type PlanDraft,
 } from "./intent";
-import { ownKeyIntentSource, type IntentSource } from "./intentSource";
-import { OwnKeyForm } from "./OwnKeyForm";
-import { clearOwnKey, useOwnKey } from "./ownKey";
 import { PlanResult, type PreferencePrice } from "./PlanResult";
 import { expectedNet, samePlan } from "./planComparison";
-import { BANK_FLOOR, KEEP_WEEK, SCENARIO, draftChanges, type DraftChanges } from "./planChanges";
 import { explainDraftConflict } from "./planConflicts";
 import { planResults, preferencePrice } from "./planResults";
 import {
@@ -76,12 +55,7 @@ import {
   preferencePlanProblem,
   preferenceStates,
 } from "./preferenceExecution";
-import {
-  referenceCaptains,
-  referenceWeeks,
-  summarizeRevision,
-  type PlanRevision,
-} from "./planRevision";
+import { summarizeRevision, type PlanRevision } from "./planRevision";
 import {
   baseDraft,
   requestFor,
@@ -110,7 +84,7 @@ import {
   type JobControls,
 } from "./planSlots";
 import { RevisionComparison } from "./RevisionComparison";
-import { ChangeMark, RemovedRule, RuleEditor } from "./RuleEditor";
+import { RuleEditor } from "./RuleEditor";
 import { ScenarioComparison } from "./ScenarioComparison";
 import styles from "./LLMOptPage.module.css";
 
@@ -145,25 +119,15 @@ function deadlineOpen(deadline: string | null, gameweek: number, now = Date.now(
   return deadlinePolicy(gameweek, deadline, now).open;
 }
 
-interface ChatLine {
-  id: number;
-  role: "user" | "assistant";
-  message: string;
-}
-
 function Session({
   squad,
   fixtures,
   deadline,
-  intentSource,
-  chatReady,
   memory,
 }: {
   squad: EntrySquad;
   fixtures: ReturnType<typeof useFixtures>;
   deadline: string | null;
-  intentSource: IntentSource;
-  chatReady: boolean;
   memory: PlanSessionMemory;
 }) {
   const { messages } = useLanguage();
@@ -205,8 +169,6 @@ function Session({
       context={context}
       memory={memory}
       saved={saved}
-      intentSource={intentSource}
-      chatReady={chatReady}
     />
   );
 }
@@ -284,8 +246,6 @@ function Workspace({
   context,
   memory,
   saved,
-  intentSource,
-  chatReady,
 }: {
   squad: EntrySquad;
   deadline: string | null;
@@ -294,9 +254,6 @@ function Workspace({
   context: PlanSessionContext | null;
   memory: PlanSessionMemory;
   saved: unknown;
-  intentSource: IntentSource;
-  /** A model is there to read the chat: the member's key is held. */
-  chatReady: boolean;
 }) {
   const { language, locale } = useLanguage();
   const copy = LLMOPT_COPY[language];
@@ -331,41 +288,12 @@ function Workspace({
   );
   const [draft, setDraft] = useState<PlanDraft>(restored?.draft ?? EMPTY_DRAFT);
   const [reference, setReference] = useState<PlanRevision | undefined>(restored?.reference);
-  const [message, setMessage] = useState("");
-  const [conversation, setConversation] = useState<ChatLine[]>(() =>
-    restored?.clarification
-      ? [
-          { id: 0, role: "user", message: restored.clarification.message },
-          { id: 1, role: "assistant", message: restored.clarification.question },
-        ]
-      : [],
-  );
-  const [clarification, setClarification] = useState<Clarification | undefined>(
-    restored?.clarification,
-  );
   const [feedback, setFeedback] = useState(
     restoredRun?.wildcardUnavailable ? copy.wildcardUnavailable : "",
   );
   const [checkingSquad, setCheckingSquad] = useState(false);
   const [basisChanged, setBasisChanged] = useState(false);
-  const [reading, setReading] = useState(false);
-  // While a rate limit's Retry-After runs, Send stays off and the wait is shown.
-  const [limit, setLimit] = useState<{ seconds: number } | null>(null);
-  const [waitLeft, setWaitLeft] = useState(0);
-  // A wait belongs to the model that asked for it; another key or provider starts without one.
-  const heldModel = useOwnKey();
-  const waitFor = useRef(heldModel);
-  // Saving a key turns the chat on; the keyboard goes there once it is.
-  const focusChat = useRef(false);
-  useEffect(() => {
-    if (waitFor.current === heldModel) return;
-    waitFor.current = heldModel;
-    setLimit(null);
-    if (heldModel && focusChat.current) chatInput.current?.focus();
-    focusChat.current = false;
-  }, [heldModel]);
   const [run, setRun] = useState<PlanRun | null>(restoredRun);
-  const [changes, setChanges] = useState<DraftChanges | null>(null);
   const [session] = useState(() =>
     createPlanSessionStore(context, restored?.confirmation, memory, restored?.history),
   );
@@ -376,72 +304,17 @@ function Workspace({
   useEffect(() => {
     if (restored) session.save(restored);
   }, [restored, session]);
-  const chatInput = useRef<HTMLTextAreaElement>(null);
-  const chatForm = useRef<HTMLFormElement>(null);
-  const restoreChatFocus = useRef(false);
-  const conversationList = useRef<HTMLOListElement>(null);
-  const followConversation = useRef(true);
-  const latestChatLine = conversation.at(-1)?.id;
-  const previousChatLine = useRef(latestChatLine);
+  const ruleKind = useRef<HTMLSelectElement>(null);
   const computeButton = useRef<HTMLButtonElement>(null);
-  const interpret = useRef<AbortController | null>(null);
-  const nextChatLine = useRef(conversation.length);
   const confirming = useRef<symbol | null>(null);
   const mounted = useRef(true);
-
-  // Follow new replies within the list, without moving the page or taking an older
-  // question away from someone reading it. A restored conversation starts where it is.
-  useLayoutEffect(() => {
-    const appended = previousChatLine.current !== latestChatLine;
-    previousChatLine.current = latestChatLine;
-    const list = conversationList.current;
-    if (appended && followConversation.current && list) list.scrollTop = list.scrollHeight;
-  }, [latestChatLine]);
-
-  // Disabling Send can leave the keyboard on the document body. Return it to the chat
-  // after the answer, unless the member moved elsewhere while the model was reading.
-  useEffect(() => {
-    if (reading) {
-      const movedElsewhere = (event: FocusEvent | PointerEvent) => {
-        if (
-          event.target instanceof Node &&
-          !(event.type === "focusin" && event.target === document.body) &&
-          !chatForm.current?.contains(event.target)
-        )
-          restoreChatFocus.current = false;
-      };
-      document.addEventListener("focusin", movedElsewhere);
-      document.addEventListener("pointerdown", movedElsewhere);
-      return () => {
-        document.removeEventListener("focusin", movedElsewhere);
-        document.removeEventListener("pointerdown", movedElsewhere);
-      };
-    }
-    if (!restoreChatFocus.current) return;
-    restoreChatFocus.current = false;
-    const active = document.activeElement;
-    if (chatReady && (active === document.body || chatForm.current?.contains(active)))
-      chatInput.current?.focus({ preventScroll: true });
-  }, [reading, chatReady, conversation, feedback, limit]);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      interpret.current?.abort();
     };
   }, []);
-
-  useEffect(() => {
-    if (!limit) return;
-    const end = Date.now() + limit.seconds * 1000;
-    const timer = window.setInterval(() => {
-      const left = Math.ceil((end - Date.now()) / 1000);
-      if (left <= 0) setLimit(null);
-      else setWaitLeft(left);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [limit]);
 
   // An edit keeps the plan the member compares against; only Revise picks another. Before any
   // plan was picked, the first edit after a result compares against the plan shown.
@@ -461,8 +334,6 @@ function Workspace({
     for (const job of Object.values(controls)) job.reset();
     setRun(null);
     setFeedback("");
-    setClarification(undefined);
-    setChanges(null);
     setDraft(next);
     setReference(previous);
     session.save({ draft: next, reference: previous });
@@ -472,7 +343,7 @@ function Workspace({
     const selected = summarizeRevision(plan);
     if (!selected) return;
     change(draft, selected);
-    chatInput.current?.focus();
+    ruleKind.current?.focus();
   }
 
   function applyRepair(next: PlanDraft) {
@@ -481,21 +352,6 @@ function Workspace({
     computeButton.current?.focus();
   }
 
-  function setQuestion(next?: Clarification) {
-    setClarification(next);
-    session.save({ draft, reference, clarification: next, confirmation: session.confirmation });
-  }
-
-  function recordExchange(text: string, reply: string) {
-    const userLine = nextChatLine.current++;
-    const replyLine = nextChatLine.current++;
-    setConversation((before) => [
-      ...before.slice(-18),
-      { id: userLine, role: "user", message: text },
-      { id: replyLine, role: "assistant", message: reply },
-    ]);
-    setMessage("");
-  }
   async function readCurrentCapabilities() {
     const read = await restoreCapabilities.refetch({ cancelRefetch: false });
     if (read.isError) return undefined;
@@ -509,125 +365,6 @@ function Workspace({
   async function currentGrant() {
     const caps = await readCurrentCapabilities();
     return llmoptEnabledForWindow(caps, plans.window) ? caps : undefined;
-  }
-
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = message.trim();
-    if (
-      !text ||
-      !ORIGIN ||
-      !chatReady ||
-      interpret.current ||
-      checkingSquad ||
-      incompatiblePriorities ||
-      roster.isPending ||
-      limit
-    )
-      return;
-    const controller = new AbortController();
-    interpret.current = controller;
-    restoreChatFocus.current = event.currentTarget.contains(document.activeElement);
-    setReading(true);
-    setFeedback("");
-    try {
-      const catalogue = vNext
-        ? planCatalogue(computed.history, shownPlans, (window) =>
-            llmoptEnabledForWindow(currentCapabilities, window),
-          )
-        : undefined;
-      const previous = selectedReference ?? reference ?? revised;
-      const answer = await intentSource.interpret(
-        {
-          message: text,
-          locale: language,
-          draft,
-          players,
-          clarification,
-          referenceWeeks: referenceWeeks(previous),
-          referenceCaptains: referenceCaptains(previous),
-          planContext: catalogue,
-          ...(catalogue && {
-            confirmCatalogueRollback: async () => {
-              const caps = await readCurrentCapabilities();
-              return (
-                !!caps &&
-                (!llmoptEnabledForWindow(caps, plans.window) ||
-                  catalogue.plans.some((plan) => !llmoptEnabledForWindow(caps, plan.weeks.length)))
-              );
-            },
-          }),
-        },
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      if (answer.status === "plan") {
-        if (!catalogue) throw new IntentError(422, "REPLY_REFUSED");
-        const availability = await readPlanAvailability(
-          catalogue.kind,
-          currentGrant,
-          client.readDeviceDataId,
-        );
-        if (controller.signal.aborted) return;
-        if (!availability.grant) {
-          setFeedback(copy.serviceUnavailable);
-          return;
-        }
-        const currentCatalogue = planCatalogue(session.history, displayedPlans.current, (window) =>
-          llmoptEnabledForWindow(availability.grant, window),
-        );
-        if (
-          !currentCatalogue ||
-          !availability.matches(currentCatalogue.kind, currentCatalogue.data_id) ||
-          !currentPlanCommand(catalogue, currentCatalogue, answer.command.plan_id)
-        ) {
-          recordExchange(text, copy.planDataChanged);
-          return;
-        }
-        const item = session.history.items.find((p) => p.id === answer.command.plan_id);
-        try {
-          const result = commandDraft(answer.command, currentCatalogue, item?.plan, draft, players);
-          if (result.draft) change(checkedDraft(result.draft, players), result.reference);
-          else applySelection(computed.choose(answer.command.plan_id));
-        } catch {
-          throw new IntentError(422, "REPLY_REFUSED");
-        }
-      } else if (answer.status === "draft") {
-        change(answer.draft, previous);
-        setChanges(draftChanges(draft, answer.draft));
-      } else {
-        // A second question must keep every earlier answer in the next request's context.
-        const asked = clarification ? `${clarification.message}\n${text}` : text;
-        if (asked.length > MAX_MESSAGE_LENGTH) {
-          setFeedback(copy.conversationTooLong);
-          return;
-        }
-        setQuestion({
-          message: asked,
-          question: answer.message,
-        });
-      }
-      const reply = answer.status === "clarification" ? answer.message : copy.understood;
-      recordExchange(text, reply);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      if (error instanceof IntentError && error.code === "PLAN_DATA_CHANGED") {
-        recordExchange(text, copy.planDataChanged);
-        return;
-      }
-      const refusal = intentRefusal(error);
-      if (
-        (refusal === "limited" || refusal === "providerLimited") &&
-        error instanceof IntentError &&
-        error.retryAfterSeconds
-      ) {
-        setWaitLeft(error.retryAfterSeconds);
-        setLimit({ seconds: error.retryAfterSeconds });
-      } else setFeedback(copy.refusals[refusal]);
-    } finally {
-      if (interpret.current === controller) interpret.current = null;
-      if (!controller.signal.aborted) setReading(false);
-    }
   }
 
   const frozen = frozenForDraft(draft, reference);
@@ -694,7 +431,7 @@ function Workspace({
     (state) =>
       isWorking(state.phase) || (state.phase === "done" && state.deviceAlternativesPending),
   );
-  const editingLocked = checkingSquad || reading || (computing && !run?.inputs.request.run);
+  const editingLocked = checkingSquad || (computing && !run?.inputs.request.run);
   const busy = editingLocked || computing;
   const replayProof =
     run?.scenario && states.first.phase === "failed" && states.first.infeasibility !== undefined;
@@ -706,10 +443,9 @@ function Workspace({
     session.save({
       draft,
       reference,
-      clarification,
       confirmation: { ...confirmed, scenarioReplayInfeasible: true },
     });
-  }, [replayProof, session, draft, reference, clarification]);
+  }, [replayProof, session, draft, reference]);
   // Once every request of the run has a job or an answer, a reload resumes or reads it.
   // Before a restored run has started its jobs, every slot is idle and nothing is settled.
   const phases = Object.values(states).map(({ phase }) => phase);
@@ -732,8 +468,8 @@ function Workspace({
     if (!settled || !session.confirmation?.sending) return;
     const answered = { ...session.confirmation };
     delete answered.sending;
-    session.save({ draft, reference, clarification, confirmation: answered });
-  }, [settled, session, draft, reference, clarification]);
+    session.save({ draft, reference, confirmation: answered });
+  }, [settled, session, draft, reference]);
   const baseState = states.base;
   const restoreMode = capabilitiesForPage(restoreCapabilities.data, {
     leagueId: squad.league_id,
@@ -1037,7 +773,6 @@ function Workspace({
     session.save({
       draft,
       reference,
-      clarification,
       confirmation: {
         ...confirmed,
         followups: followups.map((followup) => followup?.alternative ?? null),
@@ -1057,7 +792,6 @@ function Workspace({
     session,
     draft,
     reference,
-    clarification,
     incompleteRun,
     execution,
     canContinue,
@@ -1067,7 +801,6 @@ function Workspace({
     if (
       busy ||
       confirming.current ||
-      clarification !== undefined ||
       !ORIGIN ||
       !squad.source_snapshot_id ||
       !deadlineOpen(deadline, squad.gameweek) ||
@@ -1079,7 +812,6 @@ function Workspace({
     confirming.current = attempt;
     const currentConfirmation = () => mounted.current && confirming.current === attempt;
     setFeedback("");
-    setChanges(null);
     setCheckingSquad(true);
     try {
       const [fresh, capabilities] = await Promise.all([
@@ -1262,7 +994,6 @@ function Workspace({
     session.save({
       draft,
       reference,
-      clarification,
       confirmation: {
         ...confirmed,
         combined: plan.applied,
@@ -1280,7 +1011,6 @@ function Workspace({
     session,
     draft,
     reference,
-    clarification,
     incompleteRun,
     execution,
     canContinue,
@@ -1356,13 +1086,9 @@ function Workspace({
     ...results.flatMap(({ state }) => (state.phase === "done" ? [state.envelope.payload] : [])),
     ...(combinedState.phase === "done" ? [combinedState.envelope.payload] : []),
   ];
-  const displayedPlans = useRef(shownPlans);
-  useLayoutEffect(() => {
-    displayedPlans.current = shownPlans;
-  });
   const computed = useComputedPlans(
     session,
-    { draft, reference, clarification, confirmation: session.confirmation },
+    { draft, reference, confirmation: session.confirmation },
     vNext ? shownPlans : [],
     session.confirmation?.runId,
   );
@@ -1394,7 +1120,6 @@ function Workspace({
   }
   function applySelection(history: PlanHistory) {
     if (!history.items.some((p) => p.id === history.navigation[history.cursor])) return;
-    setClarification(undefined);
     session.save({ draft, reference, confirmation: session.confirmation, history });
   }
   const planProps = (plan: EntryAdvice) => {
@@ -1423,27 +1148,6 @@ function Workspace({
       ? copy.minimumBank(money(floor.tenths, locale))
       : copy.minimumWeekBank(money(floor.tenths, locale), squad.gameweek + floor.week - 1);
   const bankRule = draft.min_bank && bankLabel(draft.min_bank);
-  const removedRevision = (changes?.removed ?? []).flatMap((item) =>
-    item.group !== "revision"
-      ? []
-      : "keepWeek" in item
-        ? [copy.frozenWeek(squad.gameweek + item.keepWeek - 1)]
-        : [bankLabel(item.bank)],
-  );
-  const removedScenario = (changes?.removed ?? []).flatMap((item) =>
-    item.group === "scenario"
-      ? [scenarioLabel(item.scenario, players, squad.gameweek, locale, copy)]
-      : [],
-  );
-  const mark = (identity: string) => {
-    const kind = changes?.marks.get(identity);
-    return kind ? (
-      <>
-        {" "}
-        <ChangeMark mark={kind} copy={copy} />
-      </>
-    ) : null;
-  };
 
   return (
     <div className={styles.page}>
@@ -1454,78 +1158,7 @@ function Workspace({
         </p>
       )}
       {ORIGIN && roster.isError && !roster.data && <RosterRetry roster={roster} />}
-      <section className={styles.workspace} aria-label={copy.chat}>
-        {ORIGIN && (
-          <OwnKeyForm
-            copy={copy}
-            disabled={reading}
-            onSaved={() => {
-              focusChat.current = true;
-            }}
-          />
-        )}
-        {conversation.length > 0 && (
-          <ol
-            className={styles.conversation}
-            ref={conversationList}
-            aria-live="polite"
-            onScroll={(event) => {
-              const list = event.currentTarget;
-              followConversation.current =
-                list.scrollHeight - list.scrollTop - list.clientHeight < 24;
-            }}
-          >
-            {conversation.map(({ id, role, message }) => (
-              <li key={id} data-role={role}>
-                <strong>{role === "user" ? copy.user : copy.assistant}</strong>
-                <span>{message}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        <form
-          className={styles.chat}
-          ref={chatForm}
-          onSubmit={(event) => void send(event)}
-          data-zone="llmopt-instructions"
-        >
-          <label htmlFor="llmopt-message">{copy.chat}</label>
-          <textarea
-            id="llmopt-message"
-            ref={chatInput}
-            placeholder={copy.placeholder}
-            value={message}
-            maxLength={MAX_MESSAGE_LENGTH}
-            rows={2}
-            onChange={(event) => setMessage(event.target.value)}
-            disabled={!ORIGIN || !chatReady || reading || checkingSquad}
-          />
-          <button
-            className={styles.primary}
-            type="submit"
-            disabled={
-              !ORIGIN ||
-              !chatReady ||
-              editingLocked ||
-              incompatiblePriorities ||
-              roster.isPending ||
-              limit !== null ||
-              !message.trim()
-            }
-          >
-            {reading ? copy.interpreting : copy.send}
-          </button>
-          {clarification && (
-            <button
-              className={styles.secondary}
-              type="button"
-              disabled={editingLocked}
-              onClick={() => setQuestion()}
-            >
-              {copy.dismissQuestion}
-            </button>
-          )}
-        </form>
+      <section className={styles.workspace} aria-label={copy.planRules}>
         <label className={styles.windowChoice} data-zone="llmopt-plan">
           {copy.window}
           <select
@@ -1539,11 +1172,6 @@ function Workspace({
             <option value={3}>{copy.threeWeeks}</option>
           </select>
         </label>
-        {limit && (
-          <p role="status" className={styles.notice}>
-            {copy.limitedFor(waitLeft)}
-          </p>
-        )}
         {feedback && (
           <p role="status" className={styles.notice}>
             {feedback}
@@ -1556,7 +1184,7 @@ function Workspace({
           copy={copy}
           disabled={editingLocked}
           change={change}
-          changes={changes}
+          kindRef={ruleKind}
         />
         {incompatiblePriorities && (
           <div>
@@ -1584,18 +1212,15 @@ function Workspace({
             </button>
           </div>
         )}
-        {(Boolean(draft.keep_weeks?.length) || bankRule || removedRevision.length > 0) && (
+        {(Boolean(draft.keep_weeks?.length) || bankRule) && (
           <div className={styles.ruleGroup}>
             <h3>{copy.revisionRules}</h3>
             <ul>
               {draft.keep_weeks?.map((week) => {
                 const label = copy.frozenWeek(squad.gameweek + week - 1);
                 return (
-                  <li key={week} data-change={changes?.marks.get(KEEP_WEEK(week))}>
-                    <span>
-                      {label}
-                      {mark(KEEP_WEEK(week))}
-                    </span>
+                  <li key={week}>
+                    <span>{label}</span>
                     <button
                       className={styles.remove}
                       type="button"
@@ -1612,11 +1237,8 @@ function Workspace({
                 );
               })}
               {bankRule && (
-                <li data-change={changes?.marks.get(BANK_FLOOR)}>
-                  <span>
-                    {bankRule}
-                    {mark(BANK_FLOOR)}
-                  </span>
+                <li>
+                  <span>{bankRule}</span>
                   <button
                     className={styles.remove}
                     type="button"
@@ -1628,36 +1250,25 @@ function Workspace({
                   </button>
                 </li>
               )}
-              {removedRevision.map((label) => (
-                <RemovedRule key={`removed:${label}`} label={label} copy={copy} />
-              ))}
             </ul>
           </div>
         )}
-        {(scenarioDescription || removedScenario.length > 0) && (
+        {scenarioDescription && (
           <div className={styles.ruleGroup}>
             <h3>{copy.scenarioRule}</h3>
             <ul>
-              {scenarioDescription && (
-                <li data-change={changes?.marks.get(SCENARIO)}>
-                  <span>
-                    {scenarioDescription}
-                    {mark(SCENARIO)}
-                  </span>
-                  <button
-                    className={styles.remove}
-                    type="button"
-                    disabled={editingLocked}
-                    aria-label={`${copy.remove} · ${scenarioDescription}`}
-                    onClick={() => change({ ...draft, scenario: undefined })}
-                  >
-                    ×
-                  </button>
-                </li>
-              )}
-              {removedScenario.map((label) => (
-                <RemovedRule key={`removed:${label}`} label={label} copy={copy} />
-              ))}
+              <li>
+                <span>{scenarioDescription}</span>
+                <button
+                  className={styles.remove}
+                  type="button"
+                  disabled={editingLocked}
+                  aria-label={`${copy.remove} · ${scenarioDescription}`}
+                  onClick={() => change({ ...draft, scenario: undefined })}
+                >
+                  ×
+                </button>
+              </li>
             </ul>
           </div>
         )}
@@ -1718,7 +1329,6 @@ function Workspace({
           data-zone="llmopt-compute"
           disabled={
             busy ||
-            clarification !== undefined ||
             !ORIGIN ||
             !squad.source_snapshot_id ||
             closed ||
@@ -1951,17 +1561,9 @@ function Workspace({
   );
 }
 
-/**
- * The LLMOPT page. The chat is read by the member's own model while a key is held (ADR 0017),
- * and is off until then: the site has no model of its own. The rules can always be edited by
- * hand. A test gives `intentSource` to stand in for the model.
- */
-export function LLMOptPage({ intentSource }: { intentSource?: IntentSource } = {}) {
+/** The LLMOPT page: the member chooses the plan's rules in the form and computes the plans. */
+export function LLMOptPage() {
   const { messages, language } = useLanguage();
-  const ownKey = useOwnKey() !== null;
-  const source = useMemo(() => intentSource ?? ownKeyIntentSource(ORIGIN), [intentSource]);
-  // Leaving the page deletes the key; `pagehide` covers a reload and a closed tab.
-  useEffect(() => clearOwnKey, []);
   const copy = LLMOPT_COPY[language];
   const { entryId: entryParam } = useParams();
   const entryId = Number(entryParam);
@@ -2004,8 +1606,6 @@ export function LLMOptPage({ intentSource }: { intentSource?: IntentSource } = {
       squad={result.data.payload}
       fixtures={fixtures}
       deadline={deadline}
-      intentSource={source}
-      chatReady={intentSource !== undefined || ownKey}
       memory={memory}
     />
   );

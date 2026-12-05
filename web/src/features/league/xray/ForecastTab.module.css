@@ -1,0 +1,318 @@
+/*
+ * Lig Röntgeni's forecast tab: the two pictures, then the list. On a wide screen the list
+ * stands beside the pictures; under that it follows them. The list is a table on a desktop
+ * and cards on a phone or a tablet (the page's own cards, XrayPage.module.css). Nothing
+ * scrolls sideways at 320 px. Every colour is a token: expected in SquadOpt's colour, scored
+ * in the chart's blue, a difference in the page's good or bad.
+ */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+@media (min-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+}
+
+.pictures,
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.list {
+  gap: var(--space-4);
+}
+
+/* ---- The pictures ---- */
+
+.frame {
+  max-width: 560px;
+}
+
+.chart {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  font-family: var(--font-body);
+}
+
+/* A press takes the mark nearest to it: a tap is a press at once, and the pointer shows
+   when a mark is within reach. */
+.scatter {
+  touch-action: manipulation;
+}
+
+.scatter[data-near] {
+  cursor: pointer;
+}
+
+.grid {
+  stroke: var(--color-line);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  dominant-baseline: middle;
+}
+
+.axis {
+  fill: var(--color-text-muted);
+  font-size: var(--step--2);
+}
+
+/* Where expected and scored are equal. */
+.equal {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+/* Many marks lie on one another: each lets the ones under it show. */
+.mark {
+  fill: var(--color-chart-squadopt);
+  fill-opacity: 0.6;
+}
+
+.named {
+  pointer-events: none;
+}
+
+.markChosen {
+  fill: var(--color-chart-squadopt);
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+/* The name is read over the marks around it: the page's ground under its letters. */
+.markName {
+  fill: var(--color-text);
+  font-size: var(--step--1);
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.expectedLine,
+.actualLine {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.expectedLine {
+  stroke: var(--color-chart-squadopt);
+  stroke-dasharray: 6 5;
+}
+
+.actualLine {
+  stroke: var(--color-chart-you);
+}
+
+.expectedDot {
+  fill: var(--color-chart-squadopt);
+}
+
+.actualDot {
+  fill: var(--color-chart-you);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+  line-height: 20px;
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---- The player the picture's press chose ---- */
+
+.chosen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 560px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+
+/* ---- A row's figures ---- */
+
+.position {
+  flex: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  line-height: 16px;
+}
+
+.difference[data-sign="up"] {
+  color: var(--color-good);
+}
+
+.difference[data-sign="down"] {
+  color: var(--color-bad);
+}
+
+.figures {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.figures dt {
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  line-height: 16px;
+}
+
+.figures dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+/* ---- The list as a table ----
+   Its rules reach its own cells only, so the table of gameweeks a row opens keeps its own. */
+
+.rows {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.rows > thead > tr > th,
+.rows > tbody > tr > td {
+  padding: 0 var(--space-2);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.rows > thead > tr > th {
+  height: 32px;
+  border-bottom: 1px solid var(--color-text-muted);
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.rows > tbody > tr {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rows > tbody > tr > td {
+  height: 40px;
+  padding-block: 2px;
+}
+
+.rows > thead > tr > .figureColumn,
+.rows > tbody > tr > .figureColumn {
+  width: 92px;
+  text-align: right;
+}
+
+.rows > tbody > tr > .figureColumn {
+  font-family: var(--font-mono);
+}
+
+.rows > tbody > .detail > td {
+  height: auto;
+  padding-block: var(--space-3);
+  background: var(--color-surface);
+}
+
+/* The viewer's own team wears the mark, as the viewer's row does in the league table. */
+.squad {
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+}
+
+.squad .difference[data-sign],
+.squad dt,
+.squad svg {
+  color: inherit;
+}
+
+.squadName {
+  font-weight: 700;
+}
+
+/* ---- Gameweek by gameweek ---- */
+
+.weeks {
+  width: 100%;
+  max-width: 26rem;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+}
+
+.weeks th,
+.weeks td {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.weeks th:first-child,
+.weeks td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.weeks thead th {
+  border-bottom-color: var(--color-text-muted);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.weeks tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---- More of the list ---- */
+
+.more {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

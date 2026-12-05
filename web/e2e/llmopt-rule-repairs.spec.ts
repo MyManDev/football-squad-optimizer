@@ -8,7 +8,7 @@ import {
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import type { PlanDraft } from "../src/features/league/llmopt/intent";
 import { points } from "../src/lib/format";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseDraft, chooseRules, restoreDraft } from "./llmoptRules";
 import { startQueuedJob } from "./queuedAdviceJob";
 import {
   ADVICE,
@@ -19,7 +19,6 @@ import {
   answer,
   checkButton,
   installMember,
-  instructions,
   notStored,
 } from "./llmoptRepairMocks";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
@@ -43,7 +42,7 @@ for (const language of ["en", "tr"] as const) {
     test(`verified ${family} repair recalculates its actual device plan in ${language} on a phone`, async ({
       page,
     }) => {
-      test.skip(!API, "API-origin build required for rule interpretation");
+      test.skip(!API, "API-origin build required");
       const { squad, block, held, players } = await installMember(page, language);
       const copy = LLMOPT_COPY[language];
       const keep = { kind: "keep_player" as const, player_id: block.held[0]! };
@@ -80,17 +79,6 @@ for (const language of ["en", "tr"] as const) {
         frozen: /locked decision for GW|GW \d+ için kilitlenen karar/,
         chip: /Wildcard.*GW|GW.*Wildcard/,
       };
-      await routeChat(page, API, (route) =>
-        answer(route, {
-          status: "draft",
-          draft: {
-            window: 1,
-            ...(route.request().postDataJSON().message === "First hold"
-              ? { hard: [keep, hold], soft: [] }
-              : drafts[family]),
-          },
-        }),
-      );
       let posts = 0,
         workers = 0;
       page.on("worker", () => workers++);
@@ -99,15 +87,15 @@ for (const language of ["en", "tr"] as const) {
         return notStored(route);
       });
       await page.goto(PAGE);
-      await holdModel(page);
       if (family === "frozen") {
-        await instructions(page, language, "First hold");
+        await chooseRules(page, { window: 1, hard: [keep, hold] });
         await page.getByRole("button", { name: copy.compute }).click();
         const base = page.locator("article[data-plan-ready]").first();
         await expect(base).toBeVisible();
         await base.getByRole("button", { name: copy.revisePlan }).click();
-      }
-      await instructions(page, language, "Check this set of rules");
+        // The week's lock comes from the saved session; the plan to compare against stays.
+        await restoreDraft(page, { window: 1, ...drafts[family] });
+      } else await chooseDraft(page, { window: 1, ...drafts[family] });
       const region = page.locator("[data-rule-repairs]");
       await expect(region.getByRole("status")).toHaveText(conflicts[family]);
       const options = region.locator("[data-repair-plan]");
@@ -151,20 +139,13 @@ for (const language of ["en", "tr"] as const) {
   }) => {
     test.skip(!API, "API-origin build required");
     await installMember(page, language, false);
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: { hard: [{ kind: "wildcard" }], soft: [], window: 1 },
-      }),
-    );
     let posts = 0;
     await page.route(ADVICE, (route) => {
       if (route.request().method() === "POST") posts++;
       return notStored(route);
     });
     await page.goto(PAGE);
-    await holdModel(page);
-    await instructions(page, language, "Wildcard");
+    await chooseRules(page, { window: 1, hard: [{ kind: "wildcard" }] });
     await expect(page.locator("[data-rule-repairs]").getByRole("status")).toHaveText(
       statusText[language].missing,
     );
@@ -181,18 +162,7 @@ for (const language of ["tr", "en"] as const) {
     const { release, block } = await installMember(page, language);
     release.threeWeek = true;
     const jobId = "llmopt-bank-diagnosis";
-    const required = { tenths: 40, week: 2 };
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: {
-          window: 3,
-          hard: [{ kind: "keep_player", player_id: block.held[0] }],
-          soft: [],
-          min_bank: required,
-        },
-      }),
-    );
+    const required = { tenths: 40, week: 2 } as const;
     let posts = 0;
     let polls = 0;
     await page.route(ADVICE, (route) => {
@@ -216,8 +186,11 @@ for (const language of ["tr", "en"] as const) {
     });
     await page.clock.install();
     await page.goto(PAGE);
-    await holdModel(page);
-    await instructions(page, language, "Require a bank floor after the second week");
+    await chooseDraft(page, {
+      window: 3,
+      hard: [{ kind: "keep_player", player_id: block.held[0]! }],
+      min_bank: required,
+    });
     await startQueuedJob(
       page,
       jobId,
@@ -246,17 +219,14 @@ for (const language of ["tr", "en"] as const) {
       test.skip(!API, "API-origin build required");
       const { players } = await installMember(page, language);
       const counts = [2, 3].map((count) => ({ kind: "club_count", club: "Club 1", count }));
-      await routeChat(page, API, (route) =>
-        answer(route, { status: "draft", draft: { window: 1, hard: counts, soft: [] } }),
-      );
       let posts = 0;
       await page.route(ADVICE, (route) => {
         if (route.request().method() === "POST") posts++;
         return notStored(route);
       });
       await page.goto(PAGE);
-      await holdModel(page);
-      await instructions(page, language, "Require both club counts");
+      // The form keeps one count for a club, so the two counts come from a saved session.
+      await restoreDraft(page, { window: 1, hard: counts, soft: [] } as PlanDraft);
       const options = page.locator("[data-repair-plan]");
       await expect(options).toHaveCount(0);
       await checkButton(page, language).click();
@@ -302,17 +272,6 @@ for (const language of ["en", "tr"] as const) {
         mode === "discards a candidate completed after rollback";
       const firstRefused = mode === "reports exhausted capacity";
       const counts = [3, 2].map((count) => ({ kind: "club_count", club: "Club 1", count }));
-      await routeChat(page, API, (route) =>
-        answer(route, {
-          status: "draft",
-          draft: {
-            window: 3,
-            hard: twoCandidates ? counts : [{ kind: "hold_transfers" }],
-            soft: [],
-            ...(twoCandidates ? {} : { min_bank: { tenths: 30 } }),
-          },
-        }),
-      );
       const submitted: {
         run: { run_id: string; stage: string };
         preferences: DecisionPreferences;
@@ -407,12 +366,14 @@ for (const language of ["en", "tr"] as const) {
         });
       });
       await page.goto(PAGE);
-      await holdModel(page);
-      await instructions(
-        page,
-        language,
-        twoCandidates ? "Require both club counts" : "Keep all transfers and raise the bank floor",
-      );
+      if (twoCandidates)
+        await restoreDraft(page, { window: 3, hard: counts, soft: [] } as PlanDraft);
+      else
+        await chooseDraft(page, {
+          window: 3,
+          hard: [{ kind: "hold_transfers" }],
+          min_bank: { tenths: 30 },
+        });
       const region = page.locator("[data-rule-repairs]");
       await expect(region.getByRole("status")).toHaveText(
         twoCandidates ? /Club 1.*3.*(?:conflicts|uyuşmuyor)/ : /3\.0m.*bank|kasada 3,0m/,

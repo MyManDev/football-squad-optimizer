@@ -1,9 +1,4 @@
-import {
-  entryAddress,
-  memberAddress,
-  memberHistoryAddress,
-  type MemberTool,
-} from "../../../lib/leagueAddresses";
+import { memberHistoryAddress, type MemberTool } from "../../../lib/leagueAddresses";
 import { useLeagueId } from "../useLeague";
 import { NewInformationNotice } from "../advice/OfficialInformationCard";
 import { QueryClientContext } from "@tanstack/react-query";
@@ -18,16 +13,12 @@ import { useShellLayout } from "../../../design/shell/layout";
 import { useShell } from "../../../design/shell/ShellContext";
 import { useLanguage } from "../../../i18n/context";
 import { clubCodesFromFixtures } from "../../../lib/clubs";
-import { deadlineLongInText } from "../../../lib/format";
 import { AdviceRequestPanel } from "../advice/AdviceRequestPanel";
 import { ChipTimingCard } from "../advice/ChipTimingCard";
 import { COMPUTE_COPY, jobStanding, type ComputeCopy } from "../advice/computeCopy";
 import { gameweekDeadline } from "../advice/deadline";
 import { MemberDecisionControls } from "../advice/MemberDecisionControls";
 import { deviceEndedWithoutPlan } from "../device/useDevicePlan";
-import { isDevicePlanEntry } from "../device/types";
-import { advisedFifteen } from "../device/whatIf";
-import { WhatIfPanel } from "../device/WhatIfPanel";
 import { MemberLiveWeekView } from "../live/MemberLiveWeek";
 import { useLiveCardPlace } from "../live/liveCardPlace";
 import { cachedBundle } from "../live/liveSources";
@@ -43,7 +34,6 @@ import {
 } from "../../liveScore/liveWindow";
 import { GoalMomentLayer } from "../../liveScore/GoalMoment";
 import { squadWithPlayedWeek } from "../live/memberLineup";
-import { whatIfBasis } from "../device/whatIfDraft";
 import { DecisionPreferencesPanel } from "../advice/DecisionPreferencesPanel";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { coachAbsences } from "../advice/coachAbsences";
@@ -64,7 +54,7 @@ import { canDuel, duelRivalId } from "./duelSides";
 import { RivalDuel } from "./RivalDuel";
 import { LastWeekCard } from "./LastWeekCard";
 import { lastWeekResult } from "./lastWeekResult";
-import { memberTopBar, memberWeekPolicy, nextOpenWeek } from "./memberWeekPolicy";
+import { memberTopBar, memberWeekPolicy } from "./memberWeekPolicy";
 import { useWeekArrival } from "./weekArrival";
 import styles from "./LeagueMemberPage.module.css";
 
@@ -141,7 +131,6 @@ function computeEcho(
 
 /** The usage record's zone for each tool's page (ADR 0015); the chips page is the resources. */
 const TOOL_ZONES: Record<MemberTool, UsageZone> = {
-  "what-if": "what-if",
   duel: "duel",
   chips: "resources",
 };
@@ -174,7 +163,6 @@ function LeagueMemberContent({
   computeService = "static",
   computePending = false,
   deviceDependencies,
-  whatIfDependencies,
   liveDependencies,
   duelSquad = null,
   duelIssue,
@@ -188,7 +176,7 @@ function LeagueMemberContent({
   tool,
 }: LeagueMemberViewProps) {
   useEffect(() => recordUsage({ step: "tool" }), [tool]);
-  const { language, locale, messages } = useLanguage();
+  const { language, messages } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.leagueMembers;
   const layout = useShellLayout();
@@ -330,15 +318,6 @@ function LeagueMemberContent({
   // Where the decision's own press sends the selection: the member's device when it solves
   // it, as the settings' device button does, otherwise the service.
   const computeHere: "device" | "service" = deviceComputes ? "device" : "service";
-  // A tool that starts from the plan, opened before the plan is computed, points back to the
-  // decision instead of saying the week has nothing for it.
-  const toolNeedsPlan = computeOnly && !rejectedContext && !shown;
-  const decisionAddress =
-    leagueId > 0
-      ? memberAddress(leagueId, entryId, searchParams.size > 0 ? `?${searchParams}` : "")
-      : entryAddress(entryId);
-  // The what-if mode starts from the plan on screen when it is a solved week without a chip.
-  const advised = advisedFifteen(shown?.envelope.payload);
   // The duel (#1133): the other human members, and the one `?duel=` names among them.
   const duelCandidates = rivalCandidates(members, view.entry.entry_id);
   const duelId = duelRivalId(searchParams, members, view.entry.entry_id);
@@ -501,27 +480,8 @@ function LeagueMemberContent({
   );
 
   // The member's tools, each its own page that the sidebar links (lib/leagueAddresses.ts);
-  // a tool this member's week has nothing for is null and its page says so. One that waits for
-  // an open week names, past the deadline, the next week whose deadline is ahead.
-  const tools: Record<
-    MemberTool,
-    { title: string; body: ReactNode | null; startsFromPlan?: boolean; waitsForWeek?: boolean }
-  > = {
-    "what-if": {
-      title: copy.whatIfTitle,
-      startsFromPlan: true,
-      waitsForWeek: true,
-      // A squad is tried for a week that can still be changed, so a closed week has none.
-      body:
-        !closed && advised !== null && isDevicePlanEntry(view.device_plan) ? (
-          <WhatIfPanel
-            key={whatIfBasis(view, advised)}
-            squad={view}
-            advised={advised}
-            dependencies={whatIfDependencies}
-          />
-        ) : null,
-    },
+  // a tool this member's week has nothing for is null and its page says so.
+  const tools: Record<MemberTool, { title: string; body: ReactNode | null }> = {
     duel: {
       title: copy.duelTitle,
       body:
@@ -547,9 +507,6 @@ function LeagueMemberContent({
     },
     chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={displayedSquad} /> },
   };
-  // Past the deadline a tool that waits for an open week names the next one whose deadline is
-  // ahead, with that deadline, and leads back to the member's page.
-  const nextWeek = closed ? nextOpenWeek(fixtures, view.season, state.clock) : null;
 
   if (tool !== undefined) {
     const page = tools[tool];
@@ -574,27 +531,7 @@ function LeagueMemberContent({
               <h2 className={styles.decisionTitle} id="member-tool-title">
                 {page.title}
               </h2>
-              {page.body ??
-                (page.startsFromPlan && toolNeedsPlan ? (
-                  <EmptyState title={copy.toolNeedsPlan}>
-                    <Link className="tap-target" to={decisionAddress}>
-                      {copy.decisionTitle}
-                    </Link>
-                  </EmptyState>
-                ) : page.waitsForWeek && nextWeek !== null ? (
-                  <EmptyState
-                    title={copy.toolNextWeek(
-                      nextWeek.gameweek,
-                      deadlineLongInText(nextWeek.deadline, locale),
-                    )}
-                  >
-                    <Link className="tap-target" to={decisionAddress}>
-                      {messages.suggestionHistory.back}
-                    </Link>
-                  </EmptyState>
-                ) : (
-                  <EmptyState title={copy.toolEmpty} />
-                ))}
+              {page.body ?? <EmptyState title={copy.toolEmpty} />}
             </section>
           </div>
         </div>

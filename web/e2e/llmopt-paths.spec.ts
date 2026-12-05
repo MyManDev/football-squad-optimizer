@@ -8,7 +8,7 @@ import type { DecisionPreferences } from "../src/features/league/advice/decision
 import { preferenceScope } from "../src/features/league/advice/decisionPreferences";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
 import { EXAMPLE_CLAIM } from "./identity";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
@@ -77,12 +77,6 @@ for (const [master, threeWeek, packages, paths] of [
           ...(advertised ? { three_week_paths: true } : {}),
         }),
       );
-      await routeChat(page, API, (route) =>
-        answer(route, {
-          status: "draft",
-          draft: { window: 3, hard: [{ kind: "no_hits" }], soft: [] },
-        }),
-      );
       const base = mockEntryAdviceEnvelope(ENTRY, "saf-puan", 3);
       const incoming = base.payload.plan_weeks![0]!.transfers_in;
       const outgoing = base.payload.plan_weeks![0]!.transfers_out;
@@ -119,15 +113,7 @@ for (const [master, threeWeek, packages, paths] of [
         return answer(route, envelope);
       });
       await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
-      await holdModel(page);
-      await page
-        .getByRole("textbox", {
-          name: language === "tr" ? "Plan talimatların" : "Plan instructions",
-        })
-        .fill("Plan three weeks with no hits.");
-      await page
-        .getByRole("button", { name: language === "tr" ? "Gönder" : "Send", exact: true })
-        .click();
+      await chooseRules(page, { window: 3, hard: [{ kind: "no_hits" }] });
       const compute = page.getByRole("button", {
         name: language === "tr" ? "Planları hesapla" : "Compute plans",
       });
