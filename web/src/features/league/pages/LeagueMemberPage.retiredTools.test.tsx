@@ -83,7 +83,7 @@ function open(path: string) {
               />
               {/* The rules page's own address ranks above the tool's, as in the app. */}
               <Route
-                path="/league/:leagueId/members/:entryId/llmopt"
+                path="/league/:leagueId/members/:entryId/decisionopt"
                 element={<h1>rules page</h1>}
               />
             </Routes>,

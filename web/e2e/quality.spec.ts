@@ -58,7 +58,7 @@ test.describe("a visitor who has said who they are", () => {
           links.map((link) => link.getAttribute("href")).filter((href) => !href?.endsWith("/live")),
         ),
     ).toEqual([
-      "/league/352490/members/35249001/llmopt",
+      "/league/352490/members/35249001/decisionopt",
       "/league/352490/members/35249001/vs",
       "/league/352490/members/35249001",
       "/league/352490/members",

@@ -28,7 +28,7 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",

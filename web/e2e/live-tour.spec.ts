@@ -144,7 +144,7 @@ const PAGES = [
   { name: "LIVE", address: (p: Publication) => memberLiveAddress(p.leagueId, p.entryId) },
   { name: "fixtures", address: () => "/fixtures" },
   { name: "entry", address: (p: Publication) => entryAddress(p.entryId) },
-  { name: "LLMOPT", address: (p: Publication) => llmoptAddress(p.leagueId, p.entryId) },
+  { name: "DecisionOPT", address: (p: Publication) => llmoptAddress(p.leagueId, p.entryId) },
   { name: "contribute", address: () => "/contribute" },
 ];
 
@@ -309,7 +309,7 @@ async function visit(
           reason: "decision panel has neither a plan nor a compute button",
         });
     }
-    if (name === "LLMOPT") {
+    if (name === "DecisionOPT") {
       const rules = page.locator('form[data-zone="llmopt-rules"]');
       if ((await rules.count()) !== 1)
         issues.push({ check: "rule-form", reason: "LLMOPT did not reach the rule form" });

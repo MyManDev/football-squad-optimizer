@@ -14,7 +14,7 @@ import { startQueuedJob } from "./queuedAdviceJob";
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-budget-failure";
 const CORS = {
   "access-control-allow-origin": "*",

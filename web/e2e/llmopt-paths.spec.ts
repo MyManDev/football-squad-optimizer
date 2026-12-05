@@ -112,7 +112,7 @@ for (const [master, threeWeek, packages, paths] of [
         envelope.payload.preferences_scope = preferenceScope(preferences);
         return answer(route, envelope);
       });
-      await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+      await page.goto(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
       await chooseRules(page, { window: 3, hard: [{ kind: "no_hits" }] });
       const compute = page.getByRole("button", {
         name: language === "tr" ? "Planları hesapla" : "Compute plans",

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   entryAddress,
+  formerRulesAddress,
   isLiveAddress,
+  isLLMOptAddress,
   isXrayAddress,
   isMemberTool,
   isRetiredMemberTool,
@@ -62,6 +64,46 @@ describe("the Lig Röntgeni page", () => {
   });
 });
 
+describe("the rules page's address", () => {
+  it("names the page DecisionOPT, under a league or for a team on its own", () => {
+    expect(llmoptAddress(352490, 35249001)).toBe("/league/352490/members/35249001/decisionopt");
+    expect(llmoptAddress(0, 123)).toBe("/entry/123/decisionopt");
+    for (const address of [
+      "/league/352490/members/35249001/decisionopt",
+      "/league/members/35249001/decisionopt/",
+      "/entry/123/decisionopt",
+    ]) {
+      expect(isLLMOptAddress(address)).toBe(true);
+    }
+  });
+
+  it("is not the address the page had before", () => {
+    expect(isLLMOptAddress("/league/352490/members/35249001/llmopt")).toBe(false);
+    expect(isLLMOptAddress("/league/352490/members/35249001")).toBe(false);
+  });
+
+  it("is where the address it had before leads", () => {
+    expect(formerRulesAddress("/league/352490/members/35249001/llmopt")).toBe(
+      "/league/352490/members/35249001/decisionopt",
+    );
+    expect(formerRulesAddress("/league/members/35249001/llmopt/")).toBe(
+      "/league/members/35249001/decisionopt",
+    );
+    expect(formerRulesAddress("/entry/123/llmopt")).toBe("/entry/123/decisionopt");
+  });
+
+  it("leads nowhere from any other address", () => {
+    for (const address of [
+      "/league/352490/members/35249001/decisionopt",
+      "/league/352490/members/35249001/live",
+      "/league/352490/llmopt",
+      "/llmopt",
+    ]) {
+      expect(formerRulesAddress(address)).toBeNull();
+    }
+  });
+});
+
 describe("where a retired tool page's address leads", () => {
   const LEAGUE = 352490;
   const ENTRY = "35249001";
@@ -70,7 +112,7 @@ describe("where a retired tool page's address leads", () => {
     expect(retiredMemberToolAddress(LEAGUE, ENTRY, "what-if", "?window=3")).toBe(
       llmoptAddress(LEAGUE, ENTRY),
     );
-    expect(llmoptAddress(LEAGUE, ENTRY)).toBe(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+    expect(llmoptAddress(LEAGUE, ENTRY)).toBe(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
   });
 
   it("is the member's own page for the current squad and the squad card, with the plan", () => {
@@ -82,7 +124,7 @@ describe("where a retired tool page's address leads", () => {
   });
 
   it("stays with a team opened on its own, which has no league in its address", () => {
-    expect(retiredMemberToolAddress(0, ENTRY, "what-if")).toBe(`/entry/${ENTRY}/llmopt`);
+    expect(retiredMemberToolAddress(0, ENTRY, "what-if")).toBe(`/entry/${ENTRY}/decisionopt`);
     expect(retiredMemberToolAddress(0, ENTRY, "card", "?window=3")).toBe(entryAddress(ENTRY));
   });
 
