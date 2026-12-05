@@ -11,6 +11,7 @@ import { liveWeek } from "../forwarder/client";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
 import type { SuggestionHistory, WeekReview } from "./historyData";
+import { recordedReviewPlan } from "./playedReview";
 import { scorePlayedReview } from "./scorePlayedReview";
 
 const ONE_WEEK = new URLSearchParams("window=1");
@@ -47,10 +48,15 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     start !== null &&
     now >= Date.parse(start) &&
     (closes === null ? gameweek === 38 : now < closes);
+  const capture = league.devicePlan?.path.split("/")[1];
+  const recorded =
+    row?.status === "unsettled" &&
+    row.recorded_lineup != null &&
+    row.advice_snapshot_id === capture;
   const index = useQuery({
     queryKey: leagueKeys.adviceIndex(leagueId, entryId),
     queryFn: () => tree.entryAdviceIndex(entryId),
-    enabled: wanted,
+    enabled: wanted && !recorded,
     ...LEAGUE_READ,
   });
   const selection = useMemo(
@@ -61,18 +67,22 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
       }),
     [leagueId, entryId, index.data, season, gameweek],
   );
-  const capture = league.devicePlan?.path.split("/")[1];
   const ready =
-    wanted && !index.isError && selection.status === "ready" && selection.request.window === 1;
+    wanted &&
+    !recorded &&
+    !index.isError &&
+    selection.status === "ready" &&
+    selection.request.window === 1;
   const advice = useQuery({
     queryKey: leagueKeys.entryAdvice(selection, capture),
     queryFn: ({ signal }) => tree.entryAdvice(entryId, "saf-puan", 1, null, { signal }),
     enabled: ready,
     ...LEAGUE_READ,
   });
-  const bundle = useEntryBundle(entryId, ready ? gameweek : null);
+  const scoreable = wanted && (recorded || ready);
+  const bundle = useEntryBundle(entryId, scoreable ? gameweek : null);
   const read =
-    ready &&
+    scoreable &&
     !bundle.isError &&
     bundle.data?.ok &&
     bundle.data.document.current_week?.gameweek === gameweek;
@@ -91,9 +101,7 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     if (
       !read ||
       !bundle.data?.ok ||
-      !selection.path ||
-      advice.isError ||
-      !advice.data ||
+      (!recorded && (advice.isError || !advice.data)) ||
       table.isError ||
       !table.data ||
       live.isError ||
@@ -103,16 +111,19 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     )
       return null;
     try {
-      const plan = checkedAdvice(advice.data, {
-        ...selection.request,
-        managersWord: false,
-        top100Weight: 0,
-        chip: null,
-      }).payload;
+      const plan = recorded
+        ? recordedReviewPlan(history, row, table.data.payload)
+        : checkedAdvice(advice.data, {
+            ...selection.request,
+            managersWord: false,
+            top100Weight: 0,
+            chip: null,
+          }).payload;
+      if (!plan) return null;
       return scorePlayedReview(
         row,
         plan,
-        selection.path,
+        recorded ? `history/${entryId}.json` : selection.path!,
         bundle.data.document,
         live.data,
         table.data.payload,
@@ -134,5 +145,8 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     live.data,
     calendar.data,
     capture,
+    history,
+    recorded,
+    entryId,
   ]);
 }
