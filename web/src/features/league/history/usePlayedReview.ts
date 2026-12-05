@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { FIXTURES_QUERY } from "../../fixtures/data";
@@ -22,6 +22,8 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
   const { entry_id: entryId, weeks } = history.payload;
   const row = weeks.find((week) => week.gameweek === gameweek);
   const recordedDeadline = row?.deadline_utc ? Date.parse(row.deadline_utc) : null;
+  const [boundary, setBoundary] = useState(recordedDeadline);
+  const now = useMinuteClock(Date.now, boundary);
   const candidate =
     !forwarded &&
     league.devicePlan !== undefined &&
@@ -31,14 +33,15 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     !row?.actual;
   const calendar = useQuery({
     ...FIXTURES_QUERY,
-    enabled: candidate && (recordedDeadline === null || Date.now() >= recordedDeadline),
+    enabled: candidate && (recordedDeadline === null || now >= recordedDeadline),
     ...LEAGUE_READ,
   });
   const start = gameweekDeadline(calendar.data, season, gameweek);
   const end = gameweekDeadline(calendar.data, season, gameweek + 1);
   const opens = start === null ? recordedDeadline : Date.parse(start);
   const closes = end === null ? null : Date.parse(end);
-  const now = useMinuteClock(Date.now, opens !== null && Date.now() < opens ? opens : closes);
+  const nextBoundary = opens !== null && now < opens ? opens : closes;
+  if (boundary !== nextBoundary) setBoundary(nextBoundary);
   const wanted =
     candidate &&
     start !== null &&
