@@ -1,8 +1,9 @@
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import type { SuggestionHistory } from "./historyData";
+import type { SuggestionHistory, WeekReview } from "./historyData";
 import { settledHistoryWeeks } from "./historySummary";
+import { HistoryLiveMark } from "./HistoryLiveMark";
 import styles from "./PersonalSeasonReport.module.css";
 
 const COPY = {
@@ -29,12 +30,20 @@ const COPY = {
 };
 
 /** The visitor's report only. The identity is the site's existing member selection. */
-export function PersonalSeasonReport({ history }: { history: SuggestionHistory }) {
+export function PersonalSeasonReport({
+  history,
+  weeks: shownWeeks = history.payload.weeks,
+  liveWeek,
+}: {
+  history: SuggestionHistory;
+  weeks?: WeekReview[];
+  liveWeek?: number;
+}) {
   const { language, locale } = useLanguage();
   const { member } = useLeagueIdentity(history.payload.league_id);
   if (member?.entryId !== history.payload.entry_id) return null;
-  const checked = settledHistoryWeeks(history.payload.weeks);
-  const weeks = history.payload.weeks
+  const checked = settledHistoryWeeks(shownWeeks);
+  const weeks = shownWeeks
     .filter((week) => checked.includes(week.gameweek) && week.actual && week.suggested)
     .sort((left, right) => right.gameweek - left.gameweek);
   if (!weeks.length) return null;
@@ -54,6 +63,12 @@ export function PersonalSeasonReport({ history }: { history: SuggestionHistory }
             >
               <h2>
                 {copy.week} {week.gameweek}
+                {week.gameweek === liveWeek && (
+                  <>
+                    {" "}
+                    <HistoryLiveMark />
+                  </>
+                )}
               </h2>
               <dl className={styles.totals}>
                 <div>

@@ -13,9 +13,11 @@ import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
 import { useOpenRows } from "../components/useOpenRows";
 import { LeagueDataMissing } from "../dataErrors";
 import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
+import { usePlayedReview } from "../history/usePlayedReview";
 import styles from "./LeagueMemberHistoryPage.module.css";
 import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
+import { HistoryLiveMark } from "../history/HistoryLiveMark";
 import { useSuggestionHistory } from "../queries";
 
 export function LeagueMemberHistoryPage() {
@@ -50,14 +52,28 @@ export function LeagueMemberHistoryPage() {
       </EmptyState>
     );
   }
-  return <LeagueMemberHistoryView key={entryId} history={query.data} />;
+  return <MemberHistoryWithLiveWeek key={entryId} history={query.data} />;
 }
 
-export function LeagueMemberHistoryView({ history }: { history: SuggestionHistory }) {
+function MemberHistoryWithLiveWeek({ history }: { history: SuggestionHistory }) {
+  const played = usePlayedReview(history);
+  return <LeagueMemberHistoryView history={history} played={played} />;
+}
+
+export function LeagueMemberHistoryView({
+  history,
+  played = null,
+}: {
+  history: SuggestionHistory;
+  played?: WeekReview | null;
+}) {
   const { messages } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.suggestionHistory;
-  const { entry_id: entryId, weeks } = history.payload;
+  const { entry_id: entryId, weeks: published } = history.payload;
+  const weeks = played
+    ? [...published.filter((week) => week.gameweek !== played.gameweek), played]
+    : published;
   const [selected, setSelected] = useState<number | null>(null);
   const ordered = [...weeks].sort((a, b) => b.gameweek - a.gameweek);
   const week = ordered.find((item) => item.gameweek === selected);
@@ -70,7 +86,7 @@ export function LeagueMemberHistoryView({ history }: { history: SuggestionHistor
         </Link>
         <h1>{copy.title}</h1>
       </header>
-      <PersonalSeasonReport history={history} />
+      <PersonalSeasonReport history={history} weeks={weeks} liveWeek={played?.gameweek} />
       {weeks.length === 0 ? (
         <EmptyState title={copy.empty}>
           <p>{copy.emptyBody}</p>
@@ -94,9 +110,13 @@ export function LeagueMemberHistoryView({ history }: { history: SuggestionHistor
             </select>
           </label>
           {week ? (
-            <WeekResult week={week} settled={checked.includes(week.gameweek)} />
+            <WeekResult
+              week={week}
+              settled={checked.includes(week.gameweek)}
+              live={week === played}
+            />
           ) : (
-            <HistoryOverview weeks={weeks} onSelect={setSelected} />
+            <HistoryOverview weeks={weeks} liveWeek={played?.gameweek} onSelect={setSelected} />
           )}
         </>
       )}
@@ -111,9 +131,11 @@ export function LeagueMemberHistoryView({ history }: { history: SuggestionHistor
  */
 function HistoryOverview({
   weeks,
+  liveWeek,
   onSelect,
 }: {
   weeks: WeekReview[];
+  liveWeek?: number;
   onSelect: (week: number) => void;
 }) {
   const { messages, locale } = useLanguage();
@@ -163,6 +185,7 @@ function HistoryOverview({
                       >
                         {messages.common.gameweekShort(week.gameweek)}
                       </button>
+                      {week.gameweek === liveWeek && <HistoryLiveMark />}
                       {week.status === "unsettled" && (
                         <span className={styles.rowStatus}>{copy.unsettled}</span>
                       )}
@@ -235,7 +258,15 @@ function HistoryOverview({
   );
 }
 
-function WeekResult({ week, settled }: { week: WeekReview; settled: boolean }) {
+function WeekResult({
+  week,
+  settled,
+  live,
+}: {
+  week: WeekReview;
+  settled: boolean;
+  live: boolean;
+}) {
   const { messages, locale } = useLanguage();
   const copy = messages.suggestionHistory;
   const format = (value: number | null | undefined) =>
@@ -245,7 +276,11 @@ function WeekResult({ week, settled }: { week: WeekReview; settled: boolean }) {
     suggested?.chip === "3xc" ? copy.triple : suggested?.chip ? copy[suggested.chip] : copy.noChip;
   return (
     <>
-      <Card title={copy.gameweek(week.gameweek)} zone="history-week">
+      <Card
+        title={copy.gameweek(week.gameweek)}
+        aside={live && <HistoryLiveMark />}
+        zone="history-week"
+      >
         {week.advice_source === "requested_server" && (
           <span className={styles.rowStatus}>{copy.requested}</span>
         )}

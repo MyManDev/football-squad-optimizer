@@ -6,7 +6,7 @@ import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import planRows from "../../../fixtures/recordedPlanRows.json";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { type Language, MESSAGES } from "../../../i18n/messages";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory, WeekReview } from "../history/historyData";
 import { LeagueMemberHistoryView } from "./LeagueMemberHistoryPage";
 import { mockSuggestionOverview } from "../../../fixtures/weeklySuggestionOverview";
 import { withLeague } from "../../../testSupport/league";
@@ -102,13 +102,50 @@ it("leaves no plan card when no recorded plan is the plain one", async () => {
   expect(screen.queryByText(MESSAGES.tr.suggestionHistory.recordedPlans)).not.toBeInTheDocument();
 });
 const history = () => structuredClone(fixture) as SuggestionHistory;
-function show(value = history(), language: Language = "tr") {
-  return render(
+function view(value: SuggestionHistory, language: Language, played?: WeekReview) {
+  return (
     <LanguageProvider initialLanguage={language}>
-      <MemoryRouter>{withLeague(<LeagueMemberHistoryView history={value} />)}</MemoryRouter>
-    </LanguageProvider>,
+      <MemoryRouter>
+        {withLeague(<LeagueMemberHistoryView history={value} played={played} />)}
+      </MemoryRouter>
+    </LanguageProvider>
   );
 }
+function show(value = history(), language: Language = "tr") {
+  return render(view(value, language));
+}
+
+it("counts the played week once, opens its score and retains the selection when settlement arrives", async () => {
+  const value = history();
+  const old = value.payload.weeks[0]!;
+  const played = { ...old, gameweek: old.gameweek + 1 };
+  value.payload.weeks.unshift({
+    ...played,
+    status: "unsettled",
+    suggested: null,
+    actual: null,
+    net_difference: null,
+    players: [],
+  });
+  const { rerender } = render(view(value, "en", played));
+  const copy = MESSAGES.en.suggestionHistory;
+  const overview = screen.getByRole("region", { name: copy.overview });
+  expect(within(overview).getAllByText(MESSAGES.en.leagueMembers.liveWeek)).toHaveLength(1);
+  expect(within(overview).queryByText(copy.unsettled)).toBeNull();
+  expect(within(overview).getByRole("row", { name: /^Total/ })).toHaveTextContent(
+    /40\.0.*44\.0.*−4\.0/,
+  );
+  await userEvent.selectOptions(screen.getByRole("combobox"), String(played.gameweek));
+  const scores = () => within(screen.getByRole("region", { name: copy.title })).getAllByRole("row");
+  expect(scores()[3]).toHaveTextContent(/20\.0.*22\.0/);
+  expect(screen.getByText(MESSAGES.en.leagueMembers.liveWeek)).toBeVisible();
+  expect(value.payload.weeks[0].suggested).toBeNull();
+  const settled = { ...value, payload: { ...value.payload, weeks: [played, old] } };
+  rerender(view(settled, "en"));
+  expect(screen.getByRole("combobox")).toHaveValue(String(played.gameweek));
+  expect(scores()[3]).toHaveTextContent(/20\.0.*22\.0/);
+  expect(screen.queryByText(MESSAGES.en.leagueMembers.liveWeek)).toBeNull();
+});
 
 it("keeps its current comparison total while retaining a new checked week's available suggestion", async () => {
   const value = history();
