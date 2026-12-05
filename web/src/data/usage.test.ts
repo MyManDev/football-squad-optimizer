@@ -223,7 +223,7 @@ const PLACES: [string, UsagePlace][] = [
   ["/", { page: "entry", tool: "" }],
   [`/entry/${ENTRY}`, { page: "team", tool: "week" }],
   [`/entry/${ENTRY}/live`, { page: "team", tool: "live" }],
-  [`/entry/${ENTRY}/llmopt`, { page: "llmopt", tool: "llmopt" }],
+  [`/entry/${ENTRY}/decisionopt`, { page: "llmopt", tool: "llmopt" }],
   ["/fixtures", { page: "fixtures", tool: "fixtures" }],
   ["/contribute", { page: "contribute", tool: "" }],
   ["/league", { page: "league", tool: "" }],
@@ -243,8 +243,11 @@ const PLACES: [string, UsagePlace][] = [
   [`${member}/vs`, { page: "vs", tool: "vs" }],
   [`${member}/live`, { page: "live", tool: "live" }],
   [`/league/members/${ENTRY}/live`, { page: "live", tool: "live" }],
+  [`${member}/decisionopt`, { page: "llmopt", tool: "llmopt" }],
+  [`/league/members/${ENTRY}/decisionopt`, { page: "llmopt", tool: "llmopt" }],
+  // The address the rules page had before counts as the same page while it is redirected.
   [`${member}/llmopt`, { page: "llmopt", tool: "llmopt" }],
-  [`/league/members/${ENTRY}/llmopt`, { page: "llmopt", tool: "llmopt" }],
+  [`/entry/${ENTRY}/llmopt`, { page: "llmopt", tool: "llmopt" }],
   [`${member}/reminder`, { page: "reminder", tool: "" }],
   [`${member}/nothing`, { page: "other", tool: "" }],
   // A retired tool's address is no tool page: it opens another page of the member's.

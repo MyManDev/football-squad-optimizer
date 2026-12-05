@@ -373,7 +373,7 @@ describe("how far down a page was read", () => {
 
   it("tells the page that ends, for its own place, when the address moves", () => {
     page(2000, 1000);
-    start(`${MEMBER}/llmopt`);
+    start(`${MEMBER}/decisionopt`);
     scrollTo(1000);
     vi.advanceTimersByTime(65_000);
     move("/fixtures");

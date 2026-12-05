@@ -44,7 +44,7 @@ test("every kind of response carries the policy and the other site-wide headers"
   expect(script).toBeDefined();
   for (const address of [
     "/",
-    `${MEMBER}/llmopt`,
+    `${MEMBER}/decisionopt`,
     script!,
     "/sw.js",
     "/data/leagues.json",
@@ -187,7 +187,7 @@ test("each page opens under the policy without a refusal", async ({ page }) => {
     `${MEMBER}/history`,
     `${MEMBER}/vs`,
     `${MEMBER}/live`,
-    `${MEMBER}/llmopt`,
+    `${MEMBER}/decisionopt`,
     `${MEMBER}/reminder`,
   ]) {
     await page.goto(address);

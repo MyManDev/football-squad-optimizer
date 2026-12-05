@@ -9,7 +9,7 @@ import { chooseRules } from "./llmoptRules";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const { leagueId, entryId } = EXAMPLE_CLAIM;
-const PAGE = `/league/${leagueId}/members/${entryId}/llmopt`;
+const PAGE = `/league/${leagueId}/members/${entryId}/decisionopt`;
 const frozenRequests = JSON.parse(
   readFileSync(
     new URL("../../tests/fixtures/llmopt/develop_three_week_requests.json", import.meta.url),

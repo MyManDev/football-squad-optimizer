@@ -107,7 +107,7 @@ for (const stage of [
         : answer(route, { job_id: "invalid-plan", status: "completed" });
     });
 
-    await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
+    await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
     await chooseRules(page, {
       window,
       hard: negative ? [{ kind: "avoid_player", player_id: 990001 }] : [{ kind: "no_hits" }],

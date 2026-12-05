@@ -70,7 +70,7 @@ describe("the identified shell", () => {
     expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute("href", "/");
     expect(sidebar().getByRole("link", { name: TR.llmopt })).toHaveAttribute(
       "href",
-      "/entry/123/llmopt",
+      "/entry/123/decisionopt",
     );
     expect(readMemberClaim()?.entryId).toBe(35249001);
   });
@@ -87,7 +87,7 @@ describe("the identified shell", () => {
     );
     expect(sidebar().getByRole("link", { name: TR.llmopt })).toHaveAttribute(
       "href",
-      `${MEMBERS}/35249001/llmopt`,
+      `${MEMBERS}/35249001/decisionopt`,
     );
   });
 
