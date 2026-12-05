@@ -20556,6 +20556,8 @@
   "normalized_fold_inputs_sha256": "3d0442fff00240d7306844bb625edf4afba80e9bba8eaba50975b745c3ad91ac",
   "preregistration": "https://github.com/MyManDev/football-squad-optimizer/pull/1603",
   "preregistration_commit": "4dc3c155c",
+  "repository_commit": "359d082fd00bff80289ee40488bc35b51aafe7ba",
+  "repository_dirty": false,
   "season_gains": {
     "2021-22": {
       "arms": {
