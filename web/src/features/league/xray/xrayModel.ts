@@ -20,8 +20,11 @@ export const OWNERSHIP_ROWS = 20;
 export const FAVOURITE_CARDS = 10;
 /** The players nobody in the league holds that the favourites list, by season points. */
 export const UNHELD_CARDS = 10;
-/** A niche pick is held by this many teams or fewer. */
-export const NICHE_TEAMS = 3;
+/**
+ * A niche pick is held by this many teams or fewer. Two, so that the ownership list's last
+ * rows in a league of fifteen, held by three, are not niche picks as well.
+ */
+export const NICHE_TEAMS = 2;
 /** The last gameweek a bundle can be asked for as its table gameweek. */
 const LAST_TABLE_GAMEWEEK = 38;
 

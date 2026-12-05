@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   entryAddress,
-  hasXray,
   isLiveAddress,
+  isXrayAddress,
   isMemberTool,
   isRetiredMemberTool,
   leagueIdInAddress,
@@ -11,7 +11,6 @@ import {
   MEMBER_TOOLS,
   memberAddress,
   retiredMemberToolAddress,
-  XRAY_LEAGUES,
   xrayAddress,
 } from "./leagueAddresses";
 
@@ -49,15 +48,17 @@ describe("the member's tool pages", () => {
 });
 
 describe("the Lig Röntgeni page", () => {
-  it("stands for the leagues of one list, and for no other", () => {
-    expect([...XRAY_LEAGUES]).toEqual([352490]);
-    expect(hasXray(352490)).toBe(true);
-    expect(hasXray(7)).toBe(false);
-  });
-
   it("is a page of the league's own, under its number", () => {
     expect(xrayAddress(352490)).toBe("/league/352490/xray");
     expect(leagueIdInAddress(xrayAddress(352490))).toBe(352490);
+  });
+
+  it("is told from a member's pages by its address", () => {
+    expect(isXrayAddress("/league/352490/xray")).toBe(true);
+    expect(isXrayAddress("/league/7/xray/")).toBe(true);
+    expect(isXrayAddress("/league/352490/members/35249001")).toBe(false);
+    expect(isXrayAddress("/league/352490/members/35249001/xray")).toBe(false);
+    expect(isXrayAddress("/league/xray")).toBe(false);
   });
 });
 

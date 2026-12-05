@@ -1,7 +1,11 @@
 /**
  * Lig Röntgeni's reads. The member list and the capture's table (names, clubs, positions,
- * prices, element ids) come from the published tree, the calendar from the site's fixture
- * list. A week's squads are not published, so each member's fifteen is read from the FPL
+ * prices, element ids) come from the league's tree, the calendar from the site's fixture
+ * list. A published league's tree lists every member; a league the site does not publish
+ * lists the first page of its table, fifty teams at most, and the viewer is counted with
+ * them wherever in the table they stand. A league whose two weeks of squads do not fit one
+ * window of the forwarder's request budget reads most of them in its bulk lane, a window's
+ * share at a time (`squadLane`), so the zone's rate rule does not refuse the page. A week's squads are not published, so each member's fifteen is read from the FPL
  * forwarder's bundle (ADR 0012): the picks frozen at that week's deadline, one read per
  * member, and the week before's the same way for the change in each count. A week's points
  * come from the forwarder's live week. A player's season points and his share of all the
@@ -22,8 +26,10 @@ import { useFixtures } from "../../fixtures/data";
 import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
 import type { DevicePlanRules } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
+import { BULK_READ_LIMIT, PAGE_READ_LIMIT, type RequestLane } from "../forwarder/requestBudget";
 import { ForwarderRefused, useCaptureTable } from "../forwarded/reads";
 import { HELD_READ, LEAGUE_READ, useLeagueMembers } from "../queries";
+import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { HumanEntryView } from "../types";
 import { useLeague } from "../useLeague";
 import { loadPlayerFigures, playerFiguresPath, type PlayerFigures } from "./playerFigures";
@@ -49,7 +55,7 @@ export interface XrayWeek {
   /**
    * `loading` while the page's first documents are read; `unavailable` where the tree names
    * no capture table with element ids or the calendar names no started week; `unreadable`
-   * where a member's squad could not be read; `ready` otherwise.
+   * where the member list or a member's squad could not be read; `ready` otherwise.
    */
   status: "loading" | "unavailable" | "unreadable" | "ready";
   /** The latest gameweek whose deadline has passed. */
@@ -69,6 +75,18 @@ export interface XrayWeek {
   clubCodes: ClubCodes;
   /** Reads the squads that could not be read again. */
   retry: () => void;
+}
+
+/**
+ * The lane the squad of the team at `at` of the list is read in. A league whose two weeks of
+ * squads fit the page share of one window reads them all as page reads. A larger league
+ * reads the shown week's first `BULK_READ_LIMIT` squads as page reads and every other in the
+ * bulk lane, a window's share at a time: no two windows next to each other then carry more
+ * than the rate rule allows, and a table's full first page is drawn after one wait, not two.
+ */
+export function squadLane(teams: number, at: number, shown: boolean): RequestLane {
+  if (teams * 2 < PAGE_READ_LIMIT) return "page";
+  return shown && at < BULK_READ_LIMIT ? "page" : "bulk";
 }
 
 const NO_PLAYERS: ReadonlyMap<number, XrayPlayer> = new Map();
@@ -93,6 +111,8 @@ export function useXrayWeek(
   dependencies: XrayDependencies = {},
   /** Whether the squads and the week's points are read; a tab that draws neither asks for none. */
   reading = true,
+  /** The claimed member: one of the league's teams even where its list does not reach them. */
+  viewer: RosterEntry | null = null,
 ): XrayWeek {
   const {
     forwarder = siteForwarder,
@@ -105,17 +125,21 @@ export function useXrayWeek(
   const fixtures = useFixtures();
   const now = useMinuteClock(clock);
 
-  const members = useMemo<XrayMember[]>(
-    () =>
-      (memberList.data?.payload.members ?? [])
-        .filter((member): member is HumanEntryView => member.member_kind === "human")
-        .map((member) => ({
-          entryId: member.entry_id,
-          managerName: member.manager_name,
-          teamName: member.team_name,
-        })),
-    [memberList.data],
-  );
+  const viewerId = viewer?.entryId ?? null;
+  const viewerManager = viewer?.managerName ?? null;
+  const viewerTeam = viewer?.teamName ?? null;
+  const members = useMemo<XrayMember[]>(() => {
+    if (!memberList.data) return [];
+    const listed = memberList.data.payload.members
+      .filter((member): member is HumanEntryView => member.member_kind === "human")
+      .map((member) => ({
+        entryId: member.entry_id,
+        managerName: member.manager_name,
+        teamName: member.team_name,
+      }));
+    if (viewerId === null || listed.some((member) => member.entryId === viewerId)) return listed;
+    return [...listed, { entryId: viewerId, managerName: viewerManager, teamName: viewerTeam }];
+  }, [memberList.data, viewerId, viewerManager, viewerTeam]);
   const plan = table.data?.payload ?? null;
   const players = useMemo(() => (plan === null ? null : playersByElement(plan)), [plan]);
   const clubCodes = useMemo(() => clubCodesFromFixtures(fixtures.data), [fixtures.data]);
@@ -125,20 +149,22 @@ export function useXrayWeek(
   const week = asked !== null && latest !== null && asked >= 1 && asked <= latest ? asked : latest;
   const able = reading && players !== null && week !== null && members.length > 0;
 
-  const squadQuery = (entryId: number, of: number, enabled: boolean) => ({
+  const squadQuery = (entryId: number, of: number, enabled: boolean, lane: RequestLane) => ({
     queryKey: ["xray-squad", entryId, of] as const,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const answer = await forwarder.entryBundle(entryId, bundleGameweek(of), { signal });
-      if (!answer.ok) throw new ForwarderRefused(answer.reason);
-      return squadOfWeek(answer.document, of);
+      const answer = await forwarder.entryBundle(entryId, bundleGameweek(of), { signal, lane });
+      if (answer.ok) return squadOfWeek(answer.document, of);
+      // A team the game no longer has is a member without a squad, not a page that failed.
+      if (answer.reason === "entry_not_found" || answer.reason === "not_found") return null;
+      throw new ForwarderRefused(answer.reason);
     },
     enabled,
     // Kept for the visit: a fifteen frozen at its deadline is the same whenever it is read.
     gcTime: Number.POSITIVE_INFINITY,
   });
   const shown = useQueries({
-    queries: members.map((member) => ({
-      ...squadQuery(member.entryId, week ?? 0, able),
+    queries: members.map((member, at) => ({
+      ...squadQuery(member.entryId, week ?? 0, able, squadLane(members.length, at, true)),
       ...HELD_READ,
     })),
   });
@@ -146,8 +172,13 @@ export function useXrayWeek(
   // The week before is read once the shown week is drawn, so the first picture is not
   // queued behind it in the forwarder's request budget.
   const before = useQueries({
-    queries: members.map((member) => ({
-      ...squadQuery(member.entryId, (week ?? 1) - 1, able && current !== null && week! > 1),
+    queries: members.map((member, at) => ({
+      ...squadQuery(
+        member.entryId,
+        (week ?? 1) - 1,
+        able && current !== null && week! > 1,
+        squadLane(members.length, at, false),
+      ),
       ...HELD_READ,
     })),
   });
@@ -176,6 +207,7 @@ export function useXrayWeek(
   });
 
   const retry = () => {
+    if (memberList.isError) void memberList.refetch();
     for (const read of [...shown, ...before]) if (read.isError) void read.refetch();
   };
   const base = {
@@ -194,6 +226,8 @@ export function useXrayWeek(
   if (memberList.isPending || tablePending || fixtures.isPending) {
     return { status: "loading", ...base, ...none };
   }
+  // A forwarded league's list is a read of its table, which can fail and be read again.
+  if (memberList.data === undefined) return { status: "unreadable", ...base, ...none };
   if (!able) return { status: "unavailable", ...base, ...none };
   if (current === null) return { status: "loading", ...base, ...none };
   if (current.failed) return { status: "unreadable", ...base, ...none };
