@@ -101,6 +101,11 @@ export type ForwarderResult<T, R extends ForwarderReason = ForwarderReason> =
 export interface ForwarderReadOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  /**
+   * The lane the read waits in (`requestBudget.ts`); the route's own unless given. A page
+   * that reads one document per team of a league asks for `bulk`, the reads that can wait.
+   */
+  lane?: RequestLane;
 }
 
 export interface ForwarderClient {
@@ -219,12 +224,12 @@ export function createForwarderClient({
     path: string,
     read: (value: unknown) => T | null,
     refusals: readonly R[],
-    { signal, timeoutMs }: ForwarderReadOptions = {},
+    { signal, timeoutMs, lane: asked }: ForwarderReadOptions = {},
     lane: RequestLane = "page",
   ): Promise<ForwarderResult<T, R | AnyRoute>> {
     try {
       for (let attempt = 0; ; attempt += 1) {
-        const turn = budget.take(lane, signal);
+        const turn = budget.take(asked ?? lane, signal);
         if (turn !== null) await turn;
         const answer = await send();
         if (!("blockMs" in answer)) return answer;

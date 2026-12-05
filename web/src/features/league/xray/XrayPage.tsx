@@ -1,7 +1,8 @@
 /**
- * Lig Röntgeni: who holds whom in the league. The page stands only for a league that has it
- * (`XRAY_LEAGUES`), behind the league's two steps, so its viewer is the claimed member. A
- * week stepper over small tabs: Sahiplik (the most-held players), Favoriler (the favourites
+ * Lig Röntgeni: who holds whom in the league. The page stands for every league, behind the
+ * league's two steps, so its viewer is the claimed member: a league the site publishes reads
+ * its member list from the tree, any other from the first page of its table
+ * (`ForwardedXrayPage`). A week stepper over small tabs: Sahiplik (the most-held players), Favoriler (the favourites
  * as shirts and the favourite eleven's points) and Niş (the picks few hold, and who holds
  * the most of them). It opens on the latest gameweek whose deadline has passed, with that
  * week's locked squads; the arrows step back to earlier weeks. A fourth tab, Tahmin, is the
@@ -14,7 +15,6 @@ import { useSearchParams } from "react-router";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
-import { hasXray } from "../../../lib/leagueAddresses";
 import { FixtureChoice } from "../../fixtures/FixtureChoice";
 import { DisclosureIcon } from "../components/memberIcons";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
@@ -36,20 +36,14 @@ function tabIn(value: string | null): Tab {
 }
 
 export function XrayPage({ dependencies }: { dependencies?: XrayDependencies } = {}) {
-  const { messages } = useLanguage();
-  // A league without the page has nothing at this address.
-  if (!hasXray(useLeagueId())) return <EmptyState page title={messages.shell.notFound} />;
-  return <XrayView dependencies={dependencies} />;
-}
-
-function XrayView({ dependencies }: { dependencies?: XrayDependencies }) {
   const { language, messages } = useLanguage();
   const copy = XRAY_COPY[language];
-  const viewer = useLeagueIdentity(useLeagueId()).member?.entryId ?? null;
+  const claimed = useLeagueIdentity(useLeagueId()).member;
+  const viewer = claimed?.entryId ?? null;
   const [search, setSearch] = useSearchParams();
   const tab = tabIn(search.get("tab"));
   const [asked, setAsked] = useState<number | null>(null);
-  const data = useXrayWeek(asked, dependencies, tab !== "forecast");
+  const data = useXrayWeek(asked, dependencies, tab !== "forecast", claimed);
   const { week, latest } = data;
 
   const chooseTab = (next: Tab) => {

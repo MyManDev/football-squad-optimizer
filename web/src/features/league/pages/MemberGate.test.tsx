@@ -257,6 +257,38 @@ describe("the picker in front of LIVE", () => {
   });
 });
 
+describe("the picker in front of Lig Röntgeni", () => {
+  it("starts none of a member's reads for the name a finger lands on", async () => {
+    const made = client();
+    render(
+      <QueryClientProvider client={made}>
+        <LanguageProvider initialLanguage="tr">
+          <MemoryRouter initialEntries={[`/league/${LEAGUE}/xray`]}>
+            <Routes>
+              <Route
+                path="/league/:leagueId/xray"
+                element={withLeague(
+                  <MemberGate>
+                    <h1>Lig Röntgeni</h1>
+                  </MemberGate>,
+                )}
+              />
+            </Routes>
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    const group = await picker("tr");
+    const name = new RegExp(humans[0]!.manager_name!);
+    fireEvent.pointerDown(within(group).getByRole("button", { name }));
+    const cache = made.getQueryCache();
+    expect(cache.findAll({ queryKey: [leagueKeys.entrySquad(LEAGUE, null)[0], LEAGUE] })).toEqual(
+      [],
+    );
+    expect(cache.find({ queryKey: leagueKeys.scoreboard(LEAGUE) })).toBeUndefined();
+  });
+});
+
 describe("what the picker shows of a member", () => {
   it("shows the names and nothing else: no rank, points, value or number", async () => {
     const template = humans[0]!;
