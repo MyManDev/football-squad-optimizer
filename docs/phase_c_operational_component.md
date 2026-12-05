@@ -255,3 +255,26 @@ python -m scripts.build_projection_handoff --snapshot-id <fresh-snapshot-id>
 Diagnostics record the training population, history gameweeks, component/direct-control route
 counts, incomplete-player count and component fingerprint. The optimizer still receives only one
 expected-points value per player; component probabilities remain internal.
+
+## Amendment, 5 December 2026: the level repair
+
+The owner asked for two repairs to the level of this model on 5 December 2026, recorded in
+[ADR 0027](architecture/decisions/0027-forecast-level-repair.md) and measured in
+[forecast_level_repair](research/forecast_level_repair.md). The component model itself is
+unchanged: its features, estimators and training seasons are the ones above.
+
+- The producer adds the fixed defensive contribution term of
+  [the declaration](defcon_component_prereg.md) to the component base and publishes
+  `phase_c_control_components_defcon_return_2026_v1`. The term is counted from the same
+  capture's settled weeks. A capture that cannot give it is published as the base, under
+  the base's name, and its diagnostics say why (`defcon_component_status`).
+- A handoff of that version is decided with the club appearance return
+  (`club_appearance_return_v1`): after the availability rule, the appearances it removed
+  from a club's flagged players go to that club's fit players.
+
+The bare base is still what the producer writes on request, for the scoreboard's base row
+or to publish one week without the repairs:
+
+```console
+python -m scripts.build_projection_handoff --snapshot-id <fresh-snapshot-id> --bare-component
+```

@@ -26,6 +26,12 @@ The component version and its legacy rollback are pinned in ``live``. This scrip
 which route it selected, so a fallback or refusal downstream is legible rather than
 mysterious.
 
+The component model was fitted on seasons that awarded no defensive contribution points, so
+its base is completed with the fixed term of ``docs/defcon_component_prereg.md``, counted
+from the same capture's settled weeks, and published under the version that names the term.
+A base the term is not defined for, or a capture that cannot give it, is published as the
+base and says so in its diagnostics.
+
 Nothing is fetched. The capture is already on disk.
 """
 
@@ -36,6 +42,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.application.defcon_component import served_handoff
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.contracts import OPTIONAL_COLUMNS
 from squadopt.data.errors import DataSourceError
@@ -370,10 +377,15 @@ def build(
     control_only: bool = False,
     development_only: bool = False,
     training_seasons: Sequence[str] | None = None,
+    defensive_contribution: bool = True,
     dry_run: bool = False,
     writer: Callable[[Path, InSeasonProjection], Path] = write_projection_handoff,
 ) -> tuple[InSeasonProjection, Path | None, dict[str, object]]:
     """Project one capture's open deadline and write the handoff for it.
+
+    ``defensive_contribution`` completes a component base with the fixed defensive
+    contribution term. Turning it off publishes the bare base, which is what the
+    scoreboard's base row and a comparison against the term are made from.
 
     ``development_only`` restricts all historical inputs to the frozen component training
     seasons for prospective 2026-27 in-season preparation. In particular, the legacy
@@ -592,6 +604,10 @@ def build(
         evidence_fingerprint=evidence_fingerprint,
         diagnostics=diagnostics,
     )
+    if defensive_contribution:
+        projection = served_handoff(snapshot, projection)
+        model_version = projection.model_version
+        diagnostics = dict(projection.diagnostics)
 
     path = handoff_path_for(handoff_root, season, target)
     written: Path | None = None

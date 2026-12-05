@@ -51,6 +51,7 @@ from squadopt.prediction.component_dataset import (
     FEATURE_CONTRACT_VERSION as COMPONENT_FEATURE_CONTRACT_VERSION,
 )
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
+from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
     ELITE_EVIDENCE_FEATURE_CONTRACT_VERSION,
     ELITE_EVIDENCE_MODEL_VERSION,
@@ -747,6 +748,39 @@ def test_the_elite_evidence_identity_reaches_the_immutable_decision(
     )
     assert decision["model_version"] == ELITE_EVIDENCE_MODEL_VERSION
     assert decision["metadata"]["projection_evidence_fingerprint"] == evidence_fingerprint
+
+
+def test_the_served_component_version_decides_and_returns_appearances(
+    monkeypatch: pytest.MonkeyPatch, world: dict[str, Any]
+) -> None:
+    """The version the weekly builder publishes is promoted, and its decision says what
+    the availability rule removed and what the club's fit players took back."""
+
+    _decide_gw1(monkeypatch, world)
+    base = read_projection_handoff(_handoff(world, version=COMPONENT_MODEL_VERSION))
+    served = replace(
+        base,
+        model_version=DEFCON_SERVED_VERSIONS[COMPONENT_MODEL_VERSION],
+        appearance_probability={code: 0.6 for code in base.expected_points},
+        augmentation_fingerprint="c" * 64,
+    )
+    handoff = write_projection_handoff(world["handoffs"] / "gw02.json", served)
+
+    assert _decide_gw2(monkeypatch, world, handoff) == 0
+
+    decision = json.loads(
+        (world["ledger_root"] / SEASON / "gw02" / "decision.json").read_text(encoding="utf-8")
+    )
+    assert decision["model_version"] == DEFCON_SERVED_VERSIONS[COMPONENT_MODEL_VERSION]
+    snapshot = read_snapshot(world["snapshot_root"], world["gw2_id"])
+    inputs = read_inputs(snapshot, season=SEASON, gameweek=2)
+    diagnostics = project(inputs, in_season=served).diagnostics
+    assert float(str(diagnostics["appearance_return_removed"])) > 0.0
+    assert diagnostics["appearance_return_returned"] == pytest.approx(
+        diagnostics["appearance_return_removed"]
+    )
+    before = project(inputs, in_season=base).diagnostics
+    assert "appearance_return_removed" not in before
 
 
 def test_the_sell_price_rule_is_applied_to_held_players(

@@ -66,7 +66,8 @@ carry-over, and the Top-100 variant of each.
 | --- | --- |
 | `availability.py` | Applies captured availability to a projection as a rule (`captured_availability_rule_v1`), not as a learned feature. |
 | `participation_updates.py` | Applies explicit participation evidence to a fresh, identified projection basis: a captured percentage is an eligibility multiplier, and no statement or model confidence becomes a probability. |
-| `defcon_component.py` | Fixed DEFCON arithmetic for the proposed #1000 component (`defcon_augmentation_2026_v1`); it fits only the declared 2026-27 event-rate counts, reads no file and promotes no version. |
+| `defcon_component.py` | Fixed DEFCON arithmetic of the #1000 declaration (`defcon_augmentation_2026_v1`); it fits only the declared 2026-27 event-rate counts and reads no file. It names two sets of versions: the reading's candidates, which stay unpromoted, and the ones the weekly builder publishes. |
+| `appearance_return.py` | Returns the appearances the availability rule removed from a club to that club's fit players (`club_appearance_return_v1`): goalkeepers and outfield players apart, one shared log-odds step a group, points moving with the chance. No fitted constant. |
 
 ## Candidates measured against the control
 

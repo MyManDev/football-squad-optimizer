@@ -14,6 +14,7 @@ which the capture's season phase cannot be established.
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,7 @@ from squadopt.prediction.component_dataset import (
     FEATURE_CONTRACT_VERSION as COMPONENT_FEATURE_CONTRACT_VERSION,
 )
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
+from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
     COMPONENT_ELITE_FEATURE_CONTRACT_VERSION,
     COMPONENT_ELITE_MODEL_VERSION,
@@ -565,6 +567,111 @@ def test_component_model_is_the_default_when_the_capture_has_settled_history(
     assert projection.feature_contract_version == COMPONENT_FEATURE_CONTRACT_VERSION
     assert report["projection_selection"] == "phase_c_component_default"
     assert report["version_is_promoted"] is True
+    # This capture states no scoring rules, so the term cannot be counted from it: the
+    # base is published as the base and the report says why.
+    assert report["defcon_component_status"] == "refused"
+    assert projection.augmentation_fingerprint is None
+
+
+def _component_capture(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> str:
+    snapshot = write_snapshot(
+        world["snapshot_root"],
+        source="fpl-live",
+        captured_at_utc="2026-08-28T15:31:00Z",
+        payloads={
+            BOOTSTRAP_PAYLOAD: _bootstrap(
+                _elements(played={1001: (90, 6), 1004: (20, 4), 1013: (75, 5)})
+            ),
+            FIXTURES_PAYLOAD: _fixtures(),
+            "event-gw01-live.json": _live(),
+        },
+    )
+
+    def fake_component(*_args: object, fallback: pd.DataFrame, **_kwargs: object) -> object:
+        table = fallback.loc[:, ["player_id", "expected_points"]].copy(deep=True)
+        return table, {"component_fingerprint": "a" * 64}
+
+    monkeypatch.setattr(producer, "_component_table", fake_component)
+    return snapshot.snapshot_id
+
+
+def test_the_builder_publishes_what_the_defensive_contribution_step_returns(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identifier = _component_capture(world, monkeypatch)
+    seen: list[str] = []
+
+    def fake_served(snapshot: Any, base: Any) -> Any:
+        seen.append(base.model_version)
+        assert snapshot.metadata.snapshot_id == identifier
+        return replace(
+            base,
+            model_version=DEFCON_SERVED_VERSIONS[base.model_version],
+            expected_points={code: value + 1.0 for code, value in base.expected_points.items()},
+            augmentation_fingerprint="b" * 64,
+            diagnostics={**dict(base.diagnostics), "defcon_component_status": "added"},
+        )
+
+    monkeypatch.setattr(producer, "served_handoff", fake_served)
+
+    projection, written, report = _build(world, snapshot_id=identifier)
+
+    assert seen == [COMPONENT_MODEL_VERSION]
+    assert projection.model_version == DEFCON_SERVED_VERSIONS[COMPONENT_MODEL_VERSION]
+    assert report["model_version"] == projection.model_version
+    assert report["version_is_promoted"] is True
+    assert report["defcon_component_status"] == "added"
+    assert report["fingerprint"] == projection.fingerprint
+    assert written is not None
+    reread = read_projection_handoff(written)
+    assert reread.fingerprint == projection.fingerprint
+    assert reread.augmentation_fingerprint == "b" * 64
+
+
+def test_the_bare_component_base_is_published_on_request(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identifier = _component_capture(world, monkeypatch)
+
+    def never(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("The bare base must not be completed.")
+
+    monkeypatch.setattr(producer, "served_handoff", never)
+
+    projection, _, report = _build(
+        world, snapshot_id=identifier, defensive_contribution=False, dry_run=True
+    )
+
+    assert projection.model_version == COMPONENT_MODEL_VERSION
+    assert "defcon_component_status" not in report
+
+
+def test_the_command_forwards_the_bare_component_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: list[bool] = []
+
+    def fake_build(*_args: object, **kwargs: Any) -> object:
+        received.append(kwargs["defensive_contribution"])
+        raise SystemExit(0)
+
+    monkeypatch.setattr(command, "build", fake_build)
+    for extra in ([], ["--bare-component"]):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "build_projection_handoff",
+                "--snapshot-root",
+                str(tmp_path),
+                "--archive-root",
+                str(tmp_path),
+                *extra,
+            ],
+        )
+        with pytest.raises(SystemExit):
+            command.main()
+
+    assert received == [True, False]
 
 
 def test_the_component_model_reads_only_its_own_window_from_every_played_week(
