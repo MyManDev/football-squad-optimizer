@@ -36,6 +36,13 @@ export type MemberLiveRefusal =
   | "score_refused";
 
 export interface MemberLiveScore {
+  /** The same read can score the published one-week advice without another request. */
+  inputs: {
+    live: WeekLive;
+    table: DevicePlanDocument;
+    fixtures: FixturesPayload;
+    activity: LiveActivity | null;
+  };
   gameweek: number;
   score: Extract<LiveWeekScore, { refused: false }>;
   /** The fifteen's names by element id, as the table states them. */
@@ -144,6 +151,7 @@ export function memberLiveScore({
   return {
     ok: true,
     live: {
+      inputs: { live, table, fixtures, activity },
       gameweek: live.gameweek,
       score,
       names,

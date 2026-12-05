@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useLanguage } from "../../../i18n/context";
 import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { EntryView } from "../types";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import {
   placesMoved,
   RACE_COLUMN,
@@ -69,12 +70,13 @@ export function LeagueRaceCard({
   /** The weeks alone, which scroll sideways where the season is longer than the card. */
   const chart = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<number | null>(null);
-  const [weekIndex, setWeekIndex] = useState(race.gameweeks.length - 1);
+  const [weekIndex, setWeekIndex] = useState<number | null>(null);
   const highlighted =
     race.lines.find((line) => line.entryId === chosen) ??
     race.lines.find((line) => line.entryId === initialEntry) ??
     race.lines[0]!;
-  const week = Math.min(weekIndex, race.gameweeks.length - 1);
+  const last = race.gameweeks.length - 1;
+  const week = Math.min(weekIndex ?? last, last);
   const column = raceColumn(race.gameweeks.length, useInnerWidth(frame));
   const x = (index: number) => LEFT + index * column;
 
@@ -82,7 +84,7 @@ export function LeagueRaceCard({
   useEffect(() => {
     const element = chart.current;
     if (element) element.scrollLeft = element.scrollWidth;
-  }, []);
+  }, [last]);
 
   const names = new Map(
     members.map((member) => [
@@ -135,6 +137,7 @@ export function LeagueRaceCard({
           </button>
           <span className={`${styles.weekLabel} num`} aria-live="polite">
             {copy.raceWeek(race.gameweeks[week]!)}
+            {race.gameweeks[week] === race.playedWeek ? <PlayedWeekMark /> : null}
           </span>
           <button
             type="button"

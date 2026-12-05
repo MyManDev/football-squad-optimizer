@@ -1,0 +1,44 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { FIXTURES_QUERY } from "../../fixtures/data";
+import { useMinuteClock } from "../../../lib/useMinuteClock";
+import { gameweekDeadline } from "../advice/deadline";
+import { HELD_READ, leagueKeys } from "../queries";
+import type { LeagueMembers, Scoreboard } from "../types";
+import { useLeague } from "../useLeague";
+import { betweenDeadlines, playedBoard } from "./playedBoard";
+import { useTableNow } from "./tableNow";
+
+const NONE: LeagueMembers["members"] = [];
+
+/** Join the member gate's list and the shell's calendar. Only the standings read can start here. */
+export function usePlayedBoard(board: Scoreboard | null) {
+  const { league, tree, forwarded } = useLeague();
+  const fixtures = useQuery({ ...FIXTURES_QUERY, ...HELD_READ, enabled: false }).data;
+  const view = useQuery({
+    queryKey: leagueKeys.members(league.leagueId),
+    queryFn: () => tree.members(),
+    ...HELD_READ,
+    enabled: false,
+  }).data?.payload;
+  const deadlines = [league.gameweek, league.gameweek + 1].map((week) =>
+    gameweekDeadline(fixtures, league.season, week),
+  );
+  const [boundary, setBoundary] = useState<number | null>(null);
+  const now = useMinuteClock(Date.now, boundary);
+  const next = deadlines.find((time) => time !== null && Date.parse(time) > now);
+  const nextBoundary = next ? Date.parse(next) : null;
+  if (nextBoundary !== boundary) setBoundary(nextBoundary);
+  const active =
+    view !== undefined &&
+    view.gameweek === league.gameweek &&
+    view.season === league.season &&
+    view.league_id === league.leagueId &&
+    board?.season === view.season &&
+    board.league_id === view.league_id &&
+    (board.cumulative.through_gameweek ?? 0) === view.gameweek - 1 &&
+    betweenDeadlines(view, fixtures, now);
+  const table = useTableNow(view?.members ?? NONE, view ?? null, active, fixtures, now);
+  return view ? playedBoard(board, view, table, active, forwarded) : null;
+}
