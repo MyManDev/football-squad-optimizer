@@ -32,7 +32,12 @@ import { HELD_READ, LEAGUE_READ, useLeagueMembers } from "../queries";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { HumanEntryView } from "../types";
 import { useLeague } from "../useLeague";
-import { loadPlayerFigures, playerFiguresPath, type PlayerFigures } from "./playerFigures";
+import {
+  figuresWithWeek,
+  loadPlayerFigures,
+  playerFiguresPath,
+  type PlayerFigures,
+} from "./playerFigures";
 import {
   bundleGameweek,
   playersByElement,
@@ -206,6 +211,19 @@ export function useXrayWeek(
     ...LEAGUE_READ,
   });
 
+  // The capture's season totals stop before the week its table is for. While that week is
+  // the one shown, its points so far are added, so the season column stands with the week's.
+  const captured = figures.data ?? null;
+  const weekRead = live.data ?? null;
+  const tableWeek = plan?.gameweek ?? null;
+  const seasonFigures = useMemo(
+    () =>
+      captured !== null && weekRead !== null && week !== null && week === tableWeek
+        ? figuresWithWeek(captured, weekRead)
+        : captured,
+    [captured, weekRead, week, tableWeek],
+  );
+
   const retry = () => {
     if (memberList.isError) void memberList.refetch();
     for (const read of [...shown, ...before]) if (read.isError) void read.refetch();
@@ -216,7 +234,7 @@ export function useXrayWeek(
     members,
     players: players ?? NO_PLAYERS,
     rules: plan?.rules ?? null,
-    figures: figures.data ?? null,
+    figures: seasonFigures,
     clubCodes,
     retry,
   };

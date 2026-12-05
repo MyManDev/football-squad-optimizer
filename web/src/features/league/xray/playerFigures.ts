@@ -27,6 +27,23 @@ export interface PlayerFigure {
 /** The figures by the season's element id. */
 export type PlayerFigures = ReadonlyMap<number, PlayerFigure>;
 
+/**
+ * The figures with one week's points added to each season total: the week the capture's
+ * table is for, which is played after the capture and so is not in its totals. A player
+ * with no points stated for the week keeps his total.
+ */
+export function figuresWithWeek(
+  figures: PlayerFigures,
+  weekPoints: ReadonlyMap<number, number>,
+): PlayerFigures {
+  return new Map(
+    [...figures].map(([element, figure]) => [
+      element,
+      { ...figure, totalPoints: figure.totalPoints + (weekPoints.get(element) ?? 0) },
+    ]),
+  );
+}
+
 /** The figures' path beside the table a directory line names; null where it names no table. */
 export function playerFiguresPath(table: DevicePlanTableRef | null): string | null {
   const parts = table?.path.split("/") ?? [];
