@@ -33,7 +33,7 @@ import {
   type LiveWindowFilter,
 } from "../../liveScore/liveWindow";
 import { GoalMomentLayer } from "../../liveScore/GoalMoment";
-import { squadWithPlayedWeek } from "../live/memberLineup";
+import { chipsWithPlayedWeek, squadWithPlayedWeek } from "../live/memberLineup";
 import { usePlayedLineup } from "../live/usePlayedLineup";
 import { DecisionPreferencesPanel } from "../advice/DecisionPreferencesPanel";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
@@ -301,7 +301,12 @@ function LeagueMemberContent({
   const livePlace = useLiveCardPlace(view, fixtures, now ?? initialNow);
   // One squad object for each read the page draws, so what is drawn from it is not taken for
   // new on the page's next render.
-  const playedLineup = drawnLive?.lineup ?? null;
+  // A bundle that still names the week before (the game has not moved on yet) is not this
+  // week's squad, so it is not drawn as one.
+  const playedLineup =
+    drawnLive?.lineup != null && drawnLive.lineup.gameweek >= view.gameweek
+      ? drawnLive.lineup
+      : null;
   const displayedSquad = useMemo(
     () => (closed ? squadWithPlayedWeek(view, playedLineup) : view),
     [closed, view, playedLineup],
@@ -327,8 +332,22 @@ function LeagueMemberContent({
   // picks are read once and set in their place; until both are read nothing is drawn, and
   // picks that cannot be read are not replaced by the squads from before.
   const duelRival = duelSquad?.payload.entry.entry_id === duelId ? duelSquad : null;
-  const duelPlayed = closed && tool === "duel" && view.league_id === leagueId;
-  const ownPlayed = usePlayedLineup(view, duelPlayed && duelRival !== null, liveReads);
+  const toolPlayed = closed && tool !== undefined && view.league_id === leagueId;
+  const duelPlayed = toolPlayed && tool === "duel";
+  // The chips page reads the same bundle for the chip played at the deadline: the published
+  // chip record is from before it and would still offer that chip.
+  const ownPlayed = usePlayedLineup(
+    view,
+    tool === "chips" ? toolPlayed : duelPlayed && duelRival !== null,
+    liveReads,
+  );
+  const chipsSquad = useMemo(
+    () =>
+      ownPlayed.week === null
+        ? displayedSquad
+        : { ...displayedSquad, ...chipsWithPlayedWeek(displayedSquad, ownPlayed.week) },
+    [displayedSquad, ownPlayed.week],
+  );
   const rivalPlayed = usePlayedLineup(duelRival?.payload ?? null, duelPlayed, liveReads);
   const duelSides = useMemo((): {
     squad: typeof squad;
@@ -543,7 +562,7 @@ function LeagueMemberContent({
           />
         ) : null,
     },
-    chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={displayedSquad} /> },
+    chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={chipsSquad} /> },
   };
 
   if (tool !== undefined) {
