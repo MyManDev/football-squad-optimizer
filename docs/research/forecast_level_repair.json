@@ -1,0 +1,656 @@
+{
+  "appearance": {
+    "repaired": {
+      "appearances_made": 2437,
+      "appearances_stated": 2354.579,
+      "brier_score": 0.089101,
+      "log_loss": 0.321447,
+      "players": 5220
+    },
+    "served": {
+      "appearances_made": 2437,
+      "appearances_stated": 2131.445,
+      "brier_score": 0.096122,
+      "log_loss": 0.340536,
+      "players": 5220
+    }
+  },
+  "arms": {
+    "repaired": {
+      "expected_points": 7305.485,
+      "mean_absolute_error": 1.122471,
+      "rank_agreement": {
+        "DEF": 0.669707,
+        "FWD": 0.798371,
+        "GK": 0.743106,
+        "MID": 0.734741
+      },
+      "scored_per_expected": 0.99131,
+      "scored_points": 7242,
+      "weekly_mean_squared_error": 4.151294
+    },
+    "return_only": {
+      "expected_points": 6779.278,
+      "mean_absolute_error": 1.095404,
+      "rank_agreement": {
+        "DEF": 0.669026,
+        "FWD": 0.798394,
+        "GK": 0.743106,
+        "MID": 0.732695
+      },
+      "scored_per_expected": 1.068255,
+      "scored_points": 7242,
+      "weekly_mean_squared_error": 4.162001
+    },
+    "served": {
+      "expected_points": 6286.104,
+      "mean_absolute_error": 1.070843,
+      "rank_agreement": {
+        "DEF": 0.666457,
+        "FWD": 0.795572,
+        "GK": 0.744112,
+        "MID": 0.728382
+      },
+      "scored_per_expected": 1.152065,
+      "scored_points": 7242,
+      "weekly_mean_squared_error": 4.224307
+    },
+    "term_only": {
+      "expected_points": 6762.593,
+      "mean_absolute_error": 1.090768,
+      "rank_agreement": {
+        "DEF": 0.668102,
+        "FWD": 0.795758,
+        "GK": 0.744112,
+        "MID": 0.730147
+      },
+      "scored_per_expected": 1.070891,
+      "scored_points": 7242,
+      "weekly_mean_squared_error": 4.191397
+    }
+  },
+  "by_gameweek": {
+    "10": {
+      "repaired": 899.204,
+      "scored_points": 916,
+      "served": 774.066
+    },
+    "11": {
+      "repaired": 909.094,
+      "scored_points": 944,
+      "served": 784.625
+    },
+    "12": {
+      "repaired": 911.411,
+      "scored_points": 883,
+      "served": 784.536
+    },
+    "13": {
+      "repaired": 914.072,
+      "scored_points": 909,
+      "served": 785.506
+    },
+    "6": {
+      "repaired": 930.811,
+      "scored_points": 899,
+      "served": 795.887
+    },
+    "7": {
+      "repaired": 927.079,
+      "scored_points": 885,
+      "served": 808.693
+    },
+    "8": {
+      "repaired": 906.419,
+      "scored_points": 928,
+      "served": 774.958
+    },
+    "9": {
+      "repaired": 907.395,
+      "scored_points": 878,
+      "served": 777.832
+    }
+  },
+  "by_position": {
+    "DEF": {
+      "awarded": 404,
+      "player_weeks": 1743,
+      "repaired": 2485.341,
+      "scored_points": 2446,
+      "served": 1979.336,
+      "term_decided": 338.284
+    },
+    "FWD": {
+      "awarded": 0,
+      "player_weeks": 632,
+      "repaired": 812.74,
+      "scored_points": 887,
+      "served": 760.582,
+      "term_decided": 1.961
+    },
+    "GK": {
+      "awarded": 0,
+      "player_weeks": 594,
+      "repaired": 529.32,
+      "scored_points": 547,
+      "served": 507.084,
+      "term_decided": 0.0
+    },
+    "MID": {
+      "awarded": 222,
+      "player_weeks": 2393,
+      "repaired": 3478.084,
+      "scored_points": 3362,
+      "served": 3039.102,
+      "term_decided": 185.963
+    }
+  },
+  "chance_bins": {
+    "repaired": [
+      {
+        "from": 0.0,
+        "mean_chance": 0.019,
+        "mean_expected_points": 0.0321,
+        "mean_scored_points": 0.0329,
+        "players": 1826,
+        "share_that_played": 0.0192
+      },
+      {
+        "from": 0.1,
+        "mean_chance": 0.1384,
+        "mean_expected_points": 0.2652,
+        "mean_scored_points": 0.253,
+        "players": 502,
+        "share_that_played": 0.1614
+      },
+      {
+        "from": 0.2,
+        "mean_chance": 0.2445,
+        "mean_expected_points": 0.493,
+        "mean_scored_points": 0.7143,
+        "players": 189,
+        "share_that_played": 0.381
+      },
+      {
+        "from": 0.3,
+        "mean_chance": 0.3479,
+        "mean_expected_points": 0.7315,
+        "mean_scored_points": 1.1637,
+        "players": 171,
+        "share_that_played": 0.4795
+      },
+      {
+        "from": 0.4,
+        "mean_chance": 0.4478,
+        "mean_expected_points": 1.0381,
+        "mean_scored_points": 1.2672,
+        "players": 131,
+        "share_that_played": 0.5496
+      },
+      {
+        "from": 0.5,
+        "mean_chance": 0.5489,
+        "mean_expected_points": 1.2693,
+        "mean_scored_points": 1.5166,
+        "players": 151,
+        "share_that_played": 0.6159
+      },
+      {
+        "from": 0.6,
+        "mean_chance": 0.6566,
+        "mean_expected_points": 1.6462,
+        "mean_scored_points": 1.5549,
+        "players": 173,
+        "share_that_played": 0.6185
+      },
+      {
+        "from": 0.7,
+        "mean_chance": 0.7505,
+        "mean_expected_points": 1.931,
+        "mean_scored_points": 2.163,
+        "players": 227,
+        "share_that_played": 0.7974
+      },
+      {
+        "from": 0.8,
+        "mean_chance": 0.8618,
+        "mean_expected_points": 2.2297,
+        "mean_scored_points": 2.0115,
+        "players": 347,
+        "share_that_played": 0.8184
+      },
+      {
+        "from": 0.9,
+        "mean_chance": 0.9449,
+        "mean_expected_points": 3.243,
+        "mean_scored_points": 3.1843,
+        "players": 1503,
+        "share_that_played": 0.9514
+      }
+    ],
+    "served": [
+      {
+        "from": 0.0,
+        "mean_chance": 0.0272,
+        "mean_expected_points": 0.0439,
+        "mean_scored_points": 0.0598,
+        "players": 2275,
+        "share_that_played": 0.0418
+      },
+      {
+        "from": 0.1,
+        "mean_chance": 0.1466,
+        "mean_expected_points": 0.2604,
+        "mean_scored_points": 0.7721,
+        "players": 215,
+        "share_that_played": 0.3581
+      },
+      {
+        "from": 0.2,
+        "mean_chance": 0.2434,
+        "mean_expected_points": 0.4647,
+        "mean_scored_points": 1.0812,
+        "players": 234,
+        "share_that_played": 0.5
+      },
+      {
+        "from": 0.3,
+        "mean_chance": 0.3424,
+        "mean_expected_points": 0.6936,
+        "mean_scored_points": 1.5649,
+        "players": 131,
+        "share_that_played": 0.5954
+      },
+      {
+        "from": 0.4,
+        "mean_chance": 0.4516,
+        "mean_expected_points": 0.9739,
+        "mean_scored_points": 1.3805,
+        "players": 113,
+        "share_that_played": 0.5841
+      },
+      {
+        "from": 0.5,
+        "mean_chance": 0.5506,
+        "mean_expected_points": 1.1908,
+        "mean_scored_points": 1.494,
+        "players": 168,
+        "share_that_played": 0.7143
+      },
+      {
+        "from": 0.6,
+        "mean_chance": 0.654,
+        "mean_expected_points": 1.5431,
+        "mean_scored_points": 2.0571,
+        "players": 245,
+        "share_that_played": 0.7388
+      },
+      {
+        "from": 0.7,
+        "mean_chance": 0.7486,
+        "mean_expected_points": 1.8687,
+        "mean_scored_points": 2.4104,
+        "players": 173,
+        "share_that_played": 0.8324
+      },
+      {
+        "from": 0.8,
+        "mean_chance": 0.8647,
+        "mean_expected_points": 2.243,
+        "mean_scored_points": 2.2536,
+        "players": 631,
+        "share_that_played": 0.897
+      },
+      {
+        "from": 0.9,
+        "mean_chance": 0.925,
+        "mean_expected_points": 3.1953,
+        "mean_scored_points": 3.5266,
+        "players": 1035,
+        "share_that_played": 0.9594
+      }
+    ]
+  },
+  "contract_version": "forecast_level_repair_v1",
+  "gameweeks": [
+    6,
+    13
+  ],
+  "gap": {
+    "base_before_the_rule": 6820.433,
+    "defensive_contribution_points_scored": 626,
+    "flagged_players": {
+      "expected_before_the_rule": 717.395,
+      "expected_served": 193.826,
+      "player_weeks": 1581,
+      "scored_points": 243
+    },
+    "players_left_alone": {
+      "expected_served": 6092.278,
+      "player_weeks": 3781,
+      "scored_points": 6999,
+      "scored_without_defensive_contribution": 6397
+    },
+    "scored_points": 7242,
+    "served_expected_points": 6286.104
+  },
+  "outcome_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+  "player_weeks": 5362,
+  "players_left_alone_by_prior_minutes": [
+    {
+      "appearances_made": 1286,
+      "appearances_stated_repaired": 1272.581,
+      "appearances_stated_served": 1227.48,
+      "players": 1357,
+      "points_gap_per_player_repaired": -0.0195,
+      "points_gap_per_player_served": 0.3223,
+      "prior_minutes": "60_and_above"
+    },
+    {
+      "appearances_made": 435,
+      "appearances_stated_repaired": 424.257,
+      "appearances_stated_served": 381.969,
+      "players": 526,
+      "points_gap_per_player_repaired": -0.0028,
+      "points_gap_per_player_served": 0.3544,
+      "prior_minutes": "30_to_60"
+    },
+    {
+      "appearances_made": 502,
+      "appearances_stated_repaired": 465.517,
+      "appearances_stated_served": 377.554,
+      "players": 791,
+      "points_gap_per_player_repaired": 0.1134,
+      "points_gap_per_player_served": 0.4237,
+      "prior_minutes": "under_30"
+    },
+    {
+      "appearances_made": 114,
+      "appearances_stated_repaired": 122.62,
+      "appearances_stated_served": 74.837,
+      "players": 965,
+      "points_gap_per_player_repaired": -0.0423,
+      "points_gap_per_player_served": 0.0648,
+      "prior_minutes": "none"
+    }
+  ],
+  "repository_commit": "51c65eabc18c2e403b4547361fffdc5574f9c3ac",
+  "season": "2026-27",
+  "squared_error_change": {
+    "comparisons": [
+      {
+        "against": "served",
+        "arm": "term_only",
+        "by_gameweek": {
+          "10": -0.049481,
+          "11": -0.017515,
+          "12": -0.001088,
+          "13": -0.0541,
+          "6": 0.003349,
+          "7": -0.021002,
+          "8": -0.069857,
+          "9": -0.05358
+        },
+        "interval_90": [
+          -0.047647,
+          -0.017687
+        ],
+        "mean": -0.032909,
+        "weeks_lower": 7
+      },
+      {
+        "against": "served",
+        "arm": "return_only",
+        "by_gameweek": {
+          "10": -0.062143,
+          "11": -0.093259,
+          "12": -0.040202,
+          "13": -0.058367,
+          "6": -0.068454,
+          "7": -0.031523,
+          "8": -0.084618,
+          "9": -0.059884
+        },
+        "interval_90": [
+          -0.073582,
+          -0.051234
+        ],
+        "mean": -0.062306,
+        "weeks_lower": 8
+      },
+      {
+        "against": "served",
+        "arm": "repaired",
+        "by_gameweek": {
+          "10": -0.088677,
+          "11": -0.093527,
+          "12": -0.012156,
+          "13": -0.094486,
+          "6": -0.033429,
+          "7": -0.031464,
+          "8": -0.136023,
+          "9": -0.094346
+        },
+        "interval_90": [
+          -0.096111,
+          -0.049772
+        ],
+        "mean": -0.073013,
+        "weeks_lower": 8
+      },
+      {
+        "against": "term_only",
+        "arm": "repaired",
+        "by_gameweek": {
+          "10": -0.039196,
+          "11": -0.076011,
+          "12": -0.011068,
+          "13": -0.040386,
+          "6": -0.036778,
+          "7": -0.010462,
+          "8": -0.066165,
+          "9": -0.040766
+        },
+        "interval_90": [
+          -0.052695,
+          -0.028198
+        ],
+        "mean": -0.040104,
+        "weeks_lower": 8
+      }
+    ],
+    "draws": 10000,
+    "seed": 20261205
+  },
+  "weeks": [
+    {
+      "appearances_removed": 33.825033,
+      "appearances_returned": 33.762399,
+      "base_fingerprint": "7371ed36dcaf977bb5eceb07da98b3263105bd98916a84e2e209bf8c5989e1eb",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261010T035732Z-c77d032165af",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "gameweek": 6,
+      "paired_players": 667,
+      "players_raised": 387,
+      "repaired_fingerprint": "1ea466ff4c428f3946bee5a17ef971d29f3f2f603c85a0d7c731ec35462795fb",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 59.885325
+    },
+    {
+      "appearances_removed": 25.488182,
+      "appearances_returned": 25.488182,
+      "base_fingerprint": "334e6a7eadf1483d680388879fcf948796147445918993bd5cbb3b3f7518cdf2",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261016T060154Z-b1702d00c8cd",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "gameweek": 7,
+      "paired_players": 667,
+      "players_raised": 420,
+      "repaired_fingerprint": "648c48a2512aad02cbe5cd11b4cf8c7e1f9e98c860ea8061a6c8014bee78b9e9",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 62.853449
+    },
+    {
+      "appearances_removed": 31.193111,
+      "appearances_returned": 30.938769,
+      "base_fingerprint": "2a0d589a35ead4aab2214731774cd30d18a290ba1aa4eda3120cd95089466caf",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261023T111647Z-a2cd55fde426",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "gameweek": 8,
+      "paired_players": 668,
+      "players_raised": 432,
+      "repaired_fingerprint": "80e61361f6d5d7ea5daf0d70c5f187b31d58b695e861b6247a5743c373c07de4",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 64.078366
+    },
+    {
+      "appearances_removed": 28.172227,
+      "appearances_returned": 27.818662,
+      "base_fingerprint": "75aa3816aa3c4c4353886fdc872914cbb49aad671c23793f76a525c9d20fdebd",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261030T070058Z-8b2a93c0babe",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "gameweek": 9,
+      "paired_players": 669,
+      "players_raised": 435,
+      "repaired_fingerprint": "dc2fb0a23b0a0555472cc6da3e9ec195212118e461ec2e09ed424c2a19d45b07",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 66.807621
+    },
+    {
+      "appearances_removed": 27.005481,
+      "appearances_returned": 26.64839,
+      "base_fingerprint": "d36f1b66a8b5f03b94251683813031c3d2777c9e532169135a10f37184227bf3",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261106T083154Z-8b1a248398c6",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "gameweek": 10,
+      "paired_players": 670,
+      "players_raised": 448,
+      "repaired_fingerprint": "70caabc78139a734b09527e464e89f0de13fdd05eb2dee8a9c41805f40c2699e",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 66.234529
+    },
+    {
+      "appearances_removed": 25.008342,
+      "appearances_returned": 24.961676,
+      "base_fingerprint": "97cc7ccad1c649a380fc1164a1f90c6cfa82f299f6cb337d40ed77f6aad05bd9",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261121T030214Z-3d3cac1a09b8",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "gameweek": 11,
+      "paired_players": 672,
+      "players_raised": 452,
+      "repaired_fingerprint": "b66dca9d9f4885d6f83ad201021d7f80c22543aecb62ca8d563866239165a44b",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 67.74459
+    },
+    {
+      "appearances_removed": 26.504227,
+      "appearances_returned": 26.479039,
+      "base_fingerprint": "a915173d6073bb896e72066a1f6566509fde68bf64e51dbb9ad7783bd36d6918",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261127T103417Z-2907c387f11f",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "gameweek": 12,
+      "paired_players": 674,
+      "players_raised": 455,
+      "repaired_fingerprint": "fbe8803539fdb43f4840072dc7da0d15f81d2868bd90c2bf7c446a50febfd501",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 68.221315
+    },
+    {
+      "appearances_removed": 27.068935,
+      "appearances_returned": 27.037109,
+      "base_fingerprint": "9008b2b064b2c290951fad7ba21506e413a6727701c32d9487926534a4ce6ef1",
+      "base_model_version": "phase_c_control_components_v1",
+      "decision_snapshot_id": "fpl-live-20261201T020056Z-abde764d066b",
+      "fitted_gameweeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "gameweek": 13,
+      "paired_players": 675,
+      "players_raised": 448,
+      "repaired_fingerprint": "1278c6ddd02917c3ef1b833aef5e1f05863f3c3e7a01b355b2101926c7cee084",
+      "repaired_model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "term_total_unconditional": 69.176523
+    }
+  ],
+  "working_tree_dirty": false
+}
