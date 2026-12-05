@@ -224,9 +224,9 @@ def main() -> None:
     document = summarize(rows)
     document["preregistration_commit"] = PREREG
     document["normalized_fold_inputs_sha256"] = FOLD_INPUTS_SHA256
-    document["source_table_sha256"] = json.loads(
-        (args.handoff / HANDOFF_MANIFEST).read_bytes()
-    )["table_sha256"]
+    document["source_table_sha256"] = json.loads((args.handoff / HANDOFF_MANIFEST).read_bytes())[
+        "table_sha256"
+    ]
     target = REPOSITORY_ROOT / "docs/research/advice_position_levels"
     write_json(target.with_suffix(".json"), document)
     write_text(target.with_suffix(".md"), markdown(document))
