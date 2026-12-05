@@ -158,10 +158,10 @@ function open(
   return render(
     <QueryClientProvider client={client}>
       <LanguageProvider initialLanguage={language}>
-        <MemoryRouter initialEntries={[`/entry/${ENTRY}/llmopt`]}>
+        <MemoryRouter initialEntries={[`/entry/${ENTRY}/decisionopt`]}>
           {withLeague(
             <Routes>
-              <Route path="/entry/:entryId/llmopt" element={<LLMOptPage />} />
+              <Route path="/entry/:entryId/decisionopt" element={<LLMOptPage />} />
             </Routes>,
           )}
         </MemoryRouter>

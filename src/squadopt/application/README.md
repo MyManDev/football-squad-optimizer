@@ -120,7 +120,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `player_evidence.py` | Exports one `player_evidence_v1` table as the identity-free CSV and manifest Phase C reads. |
 | `rotation_export.py` | The installed, transport-neutral rotation evidence export. |
 | `evidence_io.py` | Stable UTF-8 serialization shared by the evidence producers. |
-| `defcon_component.py` | An offline adapter for the fixed, unpromoted 2026-27 DEFCON augmentation. |
+| `defcon_component.py` | The adapter for the fixed 2026-27 DEFCON augmentation: the declared reading's unpromoted candidate, and the served handoff the weekly builder publishes, which leaves out a week the capture has not settled and travels as its base when the term cannot be counted. |
 
 ## The football lane
 

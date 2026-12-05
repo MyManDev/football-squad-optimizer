@@ -14,7 +14,7 @@ import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAd
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-test-job";
 const HEADERS = {
   "access-control-allow-origin": "*",

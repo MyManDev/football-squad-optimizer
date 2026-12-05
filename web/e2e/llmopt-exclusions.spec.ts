@@ -80,7 +80,7 @@ for (const comparison of [false, true]) {
     await page.route(`${API}/api/v1/advice-jobs/with-comparison-target`, (route) =>
       answer(route, { job_id: "with-comparison-target", status: "queued" }),
     );
-    await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
+    await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
     await chooseRules(page, {
       hard: excluded.map(({ id }) => ({ kind: "avoid_player" as const, player_id: id })),
       ...(comparison

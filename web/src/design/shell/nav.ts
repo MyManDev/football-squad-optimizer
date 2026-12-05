@@ -94,7 +94,7 @@ export interface Place {
 }
 
 const MEMBER_PAGE = /^\/league\/(\d+)\/members\/(\d+)$/;
-const MEMBER_WITHOUT_PLAN = /^\/league\/(\d+)\/members\/(\d+)\/(?:history|live|llmopt)$/;
+const MEMBER_WITHOUT_PLAN = /^\/league\/(\d+)\/members\/(\d+)\/(?:history|live|decisionopt)$/;
 const MEMBER_TOOL = /^\/league\/(\d+)\/members\/(\d+)\/([a-z-]+)$/;
 const STANDALONE_ENTRY = /^\/entry\/(\d+)(?:\/|$)/;
 

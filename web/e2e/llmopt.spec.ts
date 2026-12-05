@@ -16,7 +16,7 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
@@ -29,7 +29,7 @@ function answer(route: Route, json: unknown) {
     : route.fulfill({ json, headers: CORS });
 }
 
-test("the mobile sidebar opens LLMOPT as a reloadable team page", async ({ page }) => {
+test("the mobile sidebar opens DecisionOPT as a reloadable team page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installLeagueMocks(page);
   await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
@@ -38,7 +38,7 @@ test("the mobile sidebar opens LLMOPT as a reloadable team page", async ({ page 
   const sidebar = page.locator("#sidebar");
   const sidebarLink = sidebar.getByRole("link", { name: shell.llmopt });
   await page.getByRole("button", { name: shell.openMenu }).click();
-  // LIVE leads the list only while the live week is played; LLMOPT follows it or leads.
+  // LIVE leads the list only while the live week is played; DecisionOPT follows it or leads.
   const links = sidebar
     .getByRole("navigation")
     .getByRole("link")
@@ -54,6 +54,18 @@ test("the mobile sidebar opens LLMOPT as a reloadable team page", async ({ page 
   await expect(heading).toBeVisible();
   await page.getByRole("button", { name: shell.openMenu }).click();
   await expect(sidebarLink).toHaveAttribute("aria-current", "page");
+});
+
+// The page was named LLMOPT in its address once: a link kept from then opens it as it is now.
+test("the address the page had before opens it under its address of today", async ({ page }) => {
+  await installLeagueMocks(page);
+  await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt?window=3`);
+  await expect(page).toHaveURL(`${PAGE}?window=3`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: MESSAGES.tr.shell.llmopt }),
+  ).toBeVisible();
+  await expect(page.getByText(MESSAGES.tr.shell.notFound)).toHaveCount(0);
+  await expect(page.locator("#sidebar nav a[aria-current='page']")).toHaveAttribute("href", PAGE);
 });
 
 // The what-if squad's page is gone: its address leads here, for the same team.

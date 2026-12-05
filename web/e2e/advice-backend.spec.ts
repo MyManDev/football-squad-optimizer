@@ -80,7 +80,7 @@ test("LLMOPT confirms, polls and displays a three-week worker plan across reload
   const capabilities = page.waitForResponse(
     (response) => response.url() === `${league}/capabilities`,
   );
-  await page.goto(`/league/${context.leagueId}/members/${context.entryId}/llmopt`);
+  await page.goto(`/league/${context.leagueId}/members/${context.entryId}/decisionopt`);
   const grant = (await (await capabilities).json()) as Record<string, unknown>;
   expect(grant.llmopt_vnext === true).toBe(enabled);
   const words = LLMOPT_COPY.tr;
