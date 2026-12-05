@@ -146,7 +146,7 @@ export function RuleEditor({
   ] as const;
 
   return (
-    <fieldset className={styles.ruleFields} disabled={disabled} aria-label={copy.rule}>
+    <fieldset className={styles.ruleFields} disabled={disabled}>
       <div className={styles.rules} data-zone="llmopt-rule-list">
         {columns.map(({ strength, rules }) => (
           <section key={strength} className={styles.ruleGroup}>
