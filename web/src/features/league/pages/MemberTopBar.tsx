@@ -9,6 +9,7 @@ import type { EntrySquad, EntryView, LeagueViewEnvelope, Scoreboard } from "../t
 import { useLeagueId } from "../useLeague";
 import { scoreBugCells, weekFigureLabel, type ScoreCell } from "./scoreBug";
 import { memberTopBar } from "./memberWeekPolicy";
+import type { TableNow } from "./tableNow";
 import styles from "./LeagueMemberPage.module.css";
 
 /**
@@ -20,7 +21,8 @@ import styles from "./LeagueMemberPage.module.css";
  * hits taken (as the member list nets it; with the hit unknown there is no number), the bank
  * and the free transfers. A cell whose number is absent is left out, never shown as 0. The
  * scored week is called last week only while it is the week before the one the bar names;
- * otherwise the cell names it by its own week.
+ * otherwise the cell names it by its own week. While the week is being played and the game's
+ * table has been read (`tableNow`), the rank, the total and the week so far are the table's.
  *
  * The bar names the week LIVE names once LIVE has moved past the published week
  * (`topBarWeek`): until then the published week, and afterwards LIVE's week. The deadline is
@@ -36,11 +38,14 @@ export function MemberTopBar({
   members,
   fixtures,
   scoreboard = null,
+  tableNow = null,
   deadlinePassed,
   now,
 }: {
   squad: LeagueViewEnvelope<EntrySquad>;
   members: EntryView[];
+  /** The game's table laid over the published rows, while the week is being played. */
+  tableNow?: TableNow | null;
   fixtures: FixturesPayload | null;
   /** The league's published scoreboard, which LIVE reads the played weeks from as well. */
   scoreboard?: Scoreboard | null;
@@ -50,7 +55,10 @@ export function MemberTopBar({
   const { locale, messages } = useLanguage();
   const copy = messages.leagueMembers;
   const view = squad.payload;
-  const entry = view.entry;
+  const tabled =
+    tableNow?.members.find((member) => member.entry_id === view.entry.entry_id) ?? null;
+  const entry = tabled ?? view.entry;
+  const scored = tabled !== null && tableNow ? tableNow.scored_gameweek : view.scored_gameweek;
   const { state, week } = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now);
   const humans = members.filter((member) => member.member_kind === "human").length;
   // The bank and the free transfers are what the member had for this deadline. Once it has
@@ -61,7 +69,7 @@ export function MemberTopBar({
     deadlinePassed !== null || state.weeks.resources === null ? null : view,
     locale,
     copy,
-    weekFigureLabel(view.scored_gameweek, week.gameweek, {
+    weekFigureLabel(scored, week.gameweek, {
       lastWeek: copy.lastWeekLabel,
       gameweekShort: messages.common.gameweekShort,
     }),
@@ -76,7 +84,11 @@ export function MemberTopBar({
       <h1 className={styles.teamName}>{entry.team_name ?? copy.unknownTeam}</h1>
       <TopWeek gameweek={week.gameweek} deadline={week.deadline} passed={week.passed} now={now} />
       <ScoreBug cells={cells} />
-      <Link to={liveAddress(leagueId, entry.entry_id)} className={styles.liveLink} data-live-link>
+      <Link
+        to={liveAddress(leagueId, view.entry.entry_id)}
+        className={styles.liveLink}
+        data-live-link
+      >
         <span className={styles.liveLinkDot} aria-hidden="true" />
         {messages.shell.live}
       </Link>

@@ -19,6 +19,7 @@ import { claimIn, forgetIdentity } from "../../../testSupport/league";
 import {
   XRAY_CAPTURE,
   XRAY_ENTRIES,
+  XRAY_LATEST,
   XRAY_NOW,
   xrayCalendar,
   xrayFigures,
@@ -94,6 +95,7 @@ function mount({
   figures = async () => null,
   members = mockLeagueMembersEnvelope,
   viewer = XRAY_ENTRIES[0]!,
+  table = xrayTable(),
 }: {
   forwarder?: NonNullable<XrayDependencies["forwarder"]>;
   league?: PublishedLeague;
@@ -107,13 +109,15 @@ function mount({
   members?: typeof mockLeagueMembersEnvelope;
   /** The member the visitor said they are. */
   viewer?: number;
+  /** The capture's table; its gameweek is the week the capture's totals stop before. */
+  table?: ReturnType<typeof xrayTable>;
 } = {}) {
   claimIn(viewer, league.leagueId);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(leagueKeys.members(league.leagueId), members);
   client.setQueryData(forwardedKeys.table(TABLE), {
     ...mockLeagueMembersEnvelope,
-    payload: xrayTable(),
+    payload: table,
   });
   client.setQueryData(FIXTURES_QUERY.queryKey, calendar);
   const view = render(
@@ -220,6 +224,16 @@ describe("Lig Röntgeni", () => {
     expect(container.textContent).toContain("%");
     expect(container.textContent).not.toMatch(AS_A_CHANCE);
     expect(container.textContent).not.toMatch(AS_A_CAVEAT);
+  });
+
+  it("adds the week being played to the season points of a capture from before it", async () => {
+    // The capture's table is for the week shown, so its totals stop before that week.
+    mount({ figures: published, table: { ...xrayTable(), gameweek: XRAY_LATEST } });
+    await screen.findByRole("columnheader", { name: "Sezon" });
+    const row = within(playerRows()[0]!);
+    // Player 1: the capture's 197 and the week's three.
+    await waitFor(() => expect(row.getByText("200")).toBeTruthy());
+    expect(row.queryByText("197")).toBeNull();
   });
 
   it("writes the share as English writes it, under a Title Case label", async () => {

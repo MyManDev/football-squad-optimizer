@@ -16,6 +16,7 @@ import { useLeagueScoreboard, useSuggestionHistory } from "../queries";
 import { FIRST_DRAW_WAIT_MS, unanswered } from "./firstDraw";
 import { lastWeekResult } from "./lastWeekResult";
 import { memberWeekPolicy } from "./memberWeekPolicy";
+import { useTableNow } from "./tableNow";
 import { LeagueMemberView } from "./LeagueMemberView";
 import { MemberPageSkeleton } from "./MemberPageSkeleton";
 import type { AdviceIssue } from "./memberPageTypes";
@@ -77,6 +78,14 @@ export function LeagueMemberPage() {
     return () => window.clearTimeout(timer);
   }, [boundary, nextBoundary]);
   const deadlinePassed = state?.planClosed === true ? state.planDeadline : null;
+  // While the week is being played the bar's rank, total and week are the game's own table's.
+  const tableNow = useTableNow(
+    members,
+    ownSquad ?? null,
+    deadlinePassed !== null,
+    fixtures.data,
+    now,
+  );
   const historyWanted =
     ownSquad !== undefined && lastWeekResult(ownSquad, scoreboardView, null) !== null;
   const history = useSuggestionHistory(ownSquad?.entry.entry_id ?? 0, historyWanted);
@@ -187,6 +196,7 @@ export function LeagueMemberPage() {
       fixtures={fixtures.data ?? null}
       fixturesPending={fixtures.isPending}
       scoreboard={scoreboardView}
+      tableNow={tableNow}
       history={history.isError ? null : (history.data ?? null)}
       tool={tool}
     />

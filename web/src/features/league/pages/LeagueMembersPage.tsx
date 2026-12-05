@@ -35,8 +35,11 @@ import type {
 import { ScoreBug, TopWeek } from "./MemberTopBar";
 import { scoreBugCells, weekFigureLabel } from "./scoreBug";
 import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
+import { useTableNow, type TableNow } from "./tableNow";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
+
+const NO_MEMBERS: LeagueMembers["members"] = [];
 
 export function LeagueMembersPage() {
   const { messages } = useLanguage();
@@ -75,6 +78,15 @@ export function LeagueMembersPage() {
     ...LEAGUE_READ,
   });
   const played = viewerBundle.data?.document.current_week ?? null;
+  // The published rows stop at the week before. While this one is played, the game's own
+  // table is laid over them: one read, and none while the week is open.
+  const tableNow = useTableNow(
+    query.data?.payload.members ?? NO_MEMBERS,
+    query.data?.payload ?? null,
+    deadlinePassed !== null,
+    fixtures.data,
+    now,
+  );
   if (query.isPending) return <EmptyState title={copy.loading} />;
   if (query.isError) {
     const missing = query.error instanceof LeagueDataMissing;
@@ -100,6 +112,7 @@ export function LeagueMembersPage() {
         deadlinePassed !== null && played !== null && played.gameweek === gameweek ? played : null
       }
       scoreboard={scoreboard.isError ? null : (scoreboard.data?.payload ?? null)}
+      tableNow={tableNow}
     />
   );
 }
@@ -111,6 +124,8 @@ export function LeagueMembersPage() {
  *
  * Every figure is a published one or arithmetic on published ones: the week net of that
  * week's hit, and the gap to the leader's total. An unknown number is a dash, never 0.
+ * While the week is being played and the game's table has been read (`tableNow`), the rows,
+ * their order and their figures are the table's, and the week's figure is the week so far.
  * The system's paper squad is never a row here, and nothing here links to it.
  *
  * On a phone a row carries what a member looks for first: rank, movement, the team and the
@@ -166,9 +181,12 @@ export function LeagueMembersView({
   deadlinePassed = false,
   viewerPlayedWeek = null,
   scoreboard = null,
+  tableNow = null,
   now,
 }: {
   envelope: LeagueViewEnvelope<LeagueMembers>;
+  /** The game's table laid over the published rows, while the week is being played. */
+  tableNow?: TableNow | null;
   /** The published scoreboard the league race is drawn from; none, no race. */
   scoreboard?: Scoreboard | null;
   /** The viewer's own squad document, for the bank, the free transfers and the chips. */
@@ -188,9 +206,10 @@ export function LeagueMembersView({
   const viewer = useLeagueIdentity(leagueId).member;
   const view = envelope.payload;
   // A published example can include our virtual team; the visitor list is for members.
-  const rows = view.members.filter(
+  const rows = (tableNow?.members ?? view.members).filter(
     (member): member is HumanEntryView => member.member_kind === "human",
   );
+  const scored = tableNow !== null ? tableNow.scored_gameweek : view.scored_gameweek;
   const viewerRow =
     viewer === null ? null : (rows.find((member) => member.entry_id === viewer.entryId) ?? null);
   const lead = leaderTotal(rows);
@@ -214,7 +233,7 @@ export function LeagueMembersView({
   });
   // The members' week figures are the scored week's: last week only while that is the week
   // before the one the bar names, and otherwise named by its own week.
-  const scoredLabel = weekFigureLabel(view.scored_gameweek, week.gameweek, {
+  const scoredLabel = weekFigureLabel(scored, week.gameweek, {
     lastWeek: copy.lastWeekLabel,
     gameweekShort: messages.common.gameweekShort,
   });
@@ -237,10 +256,7 @@ export function LeagueMembersView({
   const fold = useOpenRows();
   // The header the week's figures stand under, in full: the view is labelled with the
   // coming gameweek, the scores are an earlier one's, and net of that week's hits.
-  const weekHeading =
-    view.scored_gameweek === null
-      ? copy.gameweekNetPoints
-      : copy.gameweekNetPointsFor(view.scored_gameweek);
+  const weekHeading = scored === null ? copy.gameweekNetPoints : copy.gameweekNetPointsFor(scored);
 
   return (
     <div className={styles.page}>
