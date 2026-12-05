@@ -20,7 +20,7 @@ from typing import Any
 
 import pandas as pd
 from scripts import _advice_regret_folds as frozen
-from scripts._provenance import REPOSITORY_ROOT, write_json, write_text
+from scripts._provenance import REPOSITORY_ROOT, _git_revision, write_json, write_text
 
 from squadopt.data.sources.fpl_live import GameweekDeadline
 from squadopt.evaluation import (
@@ -222,6 +222,7 @@ def main() -> None:
     from scripts._advice_position_report import markdown, summarize
 
     document = summarize(rows)
+    document["repository_commit"], document["repository_dirty"] = _git_revision()
     document["preregistration_commit"] = PREREG
     document["normalized_fold_inputs_sha256"] = FOLD_INPUTS_SHA256
     document["source_table_sha256"] = json.loads((args.handoff / HANDOFF_MANIFEST).read_bytes())[
