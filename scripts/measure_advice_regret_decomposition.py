@@ -25,7 +25,7 @@ import numpy as np
 from scripts import _advice_regret_development as development
 from scripts import _advice_regret_folds as folds
 from scripts import _advice_regret_live as live
-from scripts._provenance import REPOSITORY_ROOT
+from scripts._provenance import REPOSITORY_ROOT, _git_revision
 
 COLUMNS = (
     "chosen",
@@ -400,6 +400,7 @@ def main() -> None:
         for gw in range(10, 14):
             rebuild(data, work, gw)
     document = report(work)
+    document["repository_commit"], document["repository_dirty"] = _git_revision()
     out = REPOSITORY_ROOT / "docs/research/advice_regret_decomposition"
     save(out.with_suffix(".json"), document)
     out.with_suffix(".md").write_text(markdown(document), encoding="utf-8")
