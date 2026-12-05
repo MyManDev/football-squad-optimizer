@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { prefersReducedMotion } from "../../../design/motion";
 import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { Breakdown } from "./vsBreakdown";
+import memberStyles from "./LeagueMemberPage.module.css";
 import styles from "./VsCharts.module.css";
 
 /**
@@ -260,7 +261,7 @@ export function WeekStrip({
   noAdvice,
 }: {
   /** ``difference`` is null for a week the system gave no advice for: no bar is drawn. */
-  weeks: { gameweek: number; difference: number | null }[];
+  weeks: { gameweek: number; difference: number | null; live?: string }[];
   chosen: number;
   onSelect: (gameweek: number) => void;
   label: string;
@@ -292,7 +293,7 @@ export function WeekStrip({
               type="button"
               className={styles.stripWeek}
               aria-pressed={week.gameweek === chosen}
-              aria-label={`${weekName(week.gameweek)}, ${difference === null ? noAdvice : format(difference)}`}
+              aria-label={`${weekName(week.gameweek)}, ${difference === null ? noAdvice : format(difference)}${week.live ? `, ${week.live}` : ""}`}
               onClick={() => onSelect(week.gameweek)}
             >
               <span className={styles.stripBars} aria-hidden="true">
@@ -304,6 +305,7 @@ export function WeekStrip({
                 )}
               </span>
               <span className={styles.stripLabel} aria-hidden="true">
+                {week.live ? <span className={memberStyles.liveLight} /> : null}
                 {week.gameweek}
               </span>
             </button>
