@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "forecast_record_v1"
+    },
+    "generated_at_utc": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "payload": {
+      "additionalProperties": false,
+      "properties": {
+        "gameweeks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "actual": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "actual_captured_at_utc": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "actual_checked": {
+                "type": "boolean"
+              },
+              "actual_snapshot_id": {
+                "minLength": 1,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "deadline_utc": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "expected_scaled": {
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "forecast_generated_at_utc": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "forecast_snapshot_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "gameweek": {
+                "maximum": 38,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "gameweek",
+              "deadline_utc",
+              "forecast_snapshot_id",
+              "forecast_generated_at_utc",
+              "expected_scaled",
+              "actual_snapshot_id",
+              "actual_captured_at_utc",
+              "actual_checked",
+              "actual"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "players": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "element_id": {
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "position": {
+                "enum": [
+                  "GK",
+                  "DEF",
+                  "MID",
+                  "FWD"
+                ]
+              },
+              "team": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "element_id",
+              "name",
+              "team",
+              "position"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "points_scale": {
+          "const": 1000
+        },
+        "season": {
+          "pattern": "^\\d{4}-\\d{2}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "season",
+        "points_scale",
+        "players",
+        "gameweeks"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "contract_version",
+    "generated_at_utc",
+    "payload"
+  ],
+  "title": "forecast_record_v1",
+  "type": "object"
+}

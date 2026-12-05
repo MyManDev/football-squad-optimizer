@@ -94,19 +94,3 @@ export function memberTopBar(
   });
   return { state, week };
 }
-
-/**
- * The calendar's next week whose deadline is still ahead of `clock`, with that deadline; null
- * where the calendar is another season's or names none.
- */
-export function nextOpenWeek(
-  fixtures: FixturesPayload | null | undefined,
-  season: string,
-  clock: number,
-): { gameweek: number; deadline: string } | null {
-  const calendar = fixtures?.season === season ? fixtures : null;
-  const open = (calendar?.gameweeks ?? [])
-    .filter((week) => Date.parse(week.deadline_utc) > clock)
-    .sort((a, b) => a.gameweek - b.gameweek)[0];
-  return open === undefined ? null : { gameweek: open.gameweek, deadline: open.deadline_utc };
-}

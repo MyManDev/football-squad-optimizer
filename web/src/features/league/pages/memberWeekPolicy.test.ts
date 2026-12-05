@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Fixture, FixturesPayload } from "../../fixtures/types";
 import { livePhase, liveWindow } from "../../liveScore/liveWindow";
-import { memberWeekPolicy, nextOpenWeek, topBarWeek } from "./memberWeekPolicy";
+import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 
 it("keeps published targets when the calendar is missing instead of treating it as season end", () => {
   const published = { gameweek: 11, season: "2026-27", league_id: 1 };
@@ -162,35 +162,5 @@ describe("the week the top bar names, against the week LIVE names", () => {
       deadline: null,
       passed: false,
     });
-  });
-});
-
-describe("the next week whose deadline is ahead", () => {
-  const calendar = {
-    season: "2026-27",
-    source_snapshot_id: "synthetic-midweek",
-    captured_at_utc: "2026-11-27T10:00:00Z",
-    current_gameweek: 12,
-    unscheduled_count: 0,
-    gameweeks: [
-      { gameweek: 14, deadline_utc: "2026-12-05T11:00:00Z", fixtures: [] },
-      { gameweek: 12, deadline_utc: "2026-11-27T18:30:00Z", fixtures: [] },
-      { gameweek: 13, deadline_utc: "2026-12-01T18:30:00Z", fixtures: [] },
-    ],
-  };
-
-  it("is the first week by number whose deadline the clock has not reached", () => {
-    const at = (time: string) => nextOpenWeek(calendar, "2026-27", Date.parse(time));
-    expect(at("2026-11-30T12:00:00Z")).toEqual({
-      gameweek: 13,
-      deadline: "2026-12-01T18:30:00Z",
-    });
-    expect(at("2026-12-01T18:30:00Z")).toEqual({
-      gameweek: 14,
-      deadline: "2026-12-05T11:00:00Z",
-    });
-    expect(at("2026-12-06T12:00:00Z")).toBeNull();
-    expect(nextOpenWeek(calendar, "2025-26", Date.parse("2026-11-30T12:00:00Z"))).toBeNull();
-    expect(nextOpenWeek(null, "2026-27", Date.parse("2026-11-30T12:00:00Z"))).toBeNull();
   });
 });

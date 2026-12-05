@@ -3,7 +3,7 @@ import { expect, test, type Route } from "@playwright/test";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const { leagueId, entryId } = EXAMPLE_CLAIM;
@@ -60,18 +60,6 @@ for (const comparison of [false, true]) {
         preferences: { available: true },
       }),
     );
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: {
-          hard: excluded.map(({ id }) => ({ kind: "avoid_player", player_id: id })),
-          soft: [],
-          ...(comparison
-            ? { comparison: { kind: "include_player", player_id: target.id, both: true } }
-            : {}),
-        },
-      }),
-    );
     const submitted: { avoid_players: number[]; include_players?: number[] }[] = [];
     await page.route(`${API}/api/v1/leagues/${leagueId}/entries/${entryId}/advice**`, (route) => {
       if (route.request().method() !== "POST") return answer(route, {});
@@ -93,11 +81,12 @@ for (const comparison of [false, true]) {
       answer(route, { job_id: "with-comparison-target", status: "queued" }),
     );
     await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
-    await holdModel(page);
-    await page
-      .getByRole("textbox", { name: "Plan instructions" })
-      .fill("Exclude all sixteen listed players.");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await chooseRules(page, {
+      hard: excluded.map(({ id }) => ({ kind: "avoid_player" as const, player_id: id })),
+      ...(comparison
+        ? { comparison: { kind: "include_player", player_id: target.id, both: true } }
+        : {}),
+    });
     await expect(
       page.getByRole("button", { name: /^Remove · Exclude player · Excluded / }),
     ).toHaveCount(16);

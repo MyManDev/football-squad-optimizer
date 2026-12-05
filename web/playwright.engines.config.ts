@@ -8,7 +8,6 @@ export default defineConfig({
   testIgnore: undefined,
   testMatch: [
     "**/device-plan.spec.ts",
-    "**/what-if.spec.ts",
     "**/member-picker.spec.ts",
     "**/fixtures.spec.ts",
     "**/navigation-viewport.spec.ts",

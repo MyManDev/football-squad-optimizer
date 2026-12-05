@@ -71,8 +71,8 @@ function verifyPublishedDataCacheRule(headersSource) {
   }
 }
 
-// The policy every page ships under (ADR 0017): a member's model key is held in the tab, so
-// the site runs only its own scripts and sends only to the hosts it names. The build writes
+// The policy every page ships under: the site runs only its own scripts and sends only to the
+// hosts it names. The build writes
 // the compute service's origin into the policy (vite/sitePolicy.ts); a word left in braces
 // means the artifact did not come from that build.
 const REQUIRED_POLICY = [

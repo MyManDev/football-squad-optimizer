@@ -187,7 +187,6 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     const members = MESSAGES[language].leagueMembers;
     const titles = {
-      "what-if": members.whatIfTitle,
       duel: members.duelTitle,
       chips: members.chipsAndTransfers,
     };

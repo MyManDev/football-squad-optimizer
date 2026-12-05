@@ -15,7 +15,7 @@ import { EXAMPLE_CLAIM, pickMember } from "./identity";
 import { dismissOpening } from "./dismissOpening";
 import { MESSAGES } from "../src/i18n/messages";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
@@ -108,7 +108,7 @@ for (const language of ["en", "tr"] as const)
       test(`device ${priority ? "priorities" : "choices"} with ${mode} release control (${language}, ${width})`, async ({
         page,
       }) => {
-        test.skip(!API, "API build required for the interpretation boundary.");
+        test.skip(!API, "API build required.");
         await installLeagueMocks(page);
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript(
@@ -196,33 +196,19 @@ for (const language of ["en", "tr"] as const)
             players: table.players.map((p) => ({ id: p.id, name: p.name, team: p.team })),
           }),
         );
-        await routeChat(page, API!, (route) =>
-          answer(route, {
-            status: "draft",
-            draft: {
-              hard: [{ kind: "keep_player", player_id: block.held[0] }],
-              soft: priority
-                ? [
-                    { kind: "avoid_player", player_id: block.held[1], priority: 1 },
-                    { kind: "keep_player", player_id: block.held[2], priority: 2 },
-                    { kind: "keep_player", player_id: block.held[3], priority: 3 },
-                  ]
-                : [],
-              window: 1,
-              ...(priority ? { max_total_cost_tenths: 15 } : {}),
-            },
-          }),
-        );
         await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
-        await holdModel(page);
-        await page
-          .getByRole("textbox", {
-            name: language === "tr" ? "Plan talimatların" : "Plan instructions",
-          })
-          .fill("Keep this player.");
-        await page
-          .getByRole("button", { name: language === "tr" ? "Gönder" : "Send", exact: true })
-          .click();
+        await chooseRules(page, {
+          window: 1,
+          hard: [{ kind: "keep_player", player_id: block.held[0]! }],
+          soft: priority
+            ? [
+                { kind: "avoid_player", player_id: block.held[1]!, priority: 1 },
+                { kind: "keep_player", player_id: block.held[2]!, priority: 2 },
+                { kind: "keep_player", player_id: block.held[3]!, priority: 3 },
+              ]
+            : [],
+          ...(priority ? { max_total_cost_tenths: 15 } : {}),
+        });
         await expect(
           page.getByRole("listitem").filter({ hasText: byId.get(block.held[0]!)!.name }),
         ).toBeVisible();
@@ -288,7 +274,6 @@ for (const language of ["en", "tr"] as const)
         expect(jobs).toBe(0);
         await expectNoSidewaysOverflow(page);
         await page.reload();
-        await holdModel(page);
         await expect(cards).toHaveCount(expectedCards);
         expect(
           await cards.evaluateAll((items) =>

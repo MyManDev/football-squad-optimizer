@@ -38,6 +38,7 @@ export function usagePlace(pathname: string): UsagePlace {
   if (/^\/entry\/[^/]+$/.test(path)) return { page: "team", tool: "week" };
   if (/^\/entry\/[^/]+\/live$/.test(path)) return { page: "team", tool: "live" };
   if (/^\/entry\/[^/]+\/llmopt$/.test(path)) return { page: "llmopt", tool: "llmopt" };
+  if (/^\/league\/\d+\/xray$/.test(path)) return { page: "xray", tool: "" };
   const league = LEAGUE_ADDRESS.exec(path);
   if (league === null) return { page: "other", tool: "" };
   const [, members, entry, last] = league;
