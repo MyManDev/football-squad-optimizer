@@ -463,11 +463,17 @@ describe("a reload keeps the saved session", () => {
       expect(header()).toHaveTextContent(`${en.week} ${squad.gameweek}`);
       expect(screen.queryByText(en.deadline, { exact: true })).toBeNull();
       expect(screen.getByRole("button", { name: en.compute })).toBeEnabled();
+      const rule = screen.getByRole("combobox", { name: en.rule });
+      const add = screen.getByRole("button", { name: en.add });
+      expect(rule).toBeEnabled();
+      expect(add).toBeEnabled();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1);
       });
       expect(screen.getByText(en.deadline, { exact: true })).toBeVisible();
       expect(screen.getByRole("button", { name: en.compute })).toBeDisabled();
+      expect(rule).toBeDisabled();
+      expect(add).toBeDisabled();
       expect(header()).toHaveTextContent(`${en.week} ${squad.gameweek}`);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1);
