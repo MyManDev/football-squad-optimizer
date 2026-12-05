@@ -816,6 +816,10 @@ class WeeklyOperations:
             {
                 "path": str(target),
                 "fingerprint": projection.fingerprint,
+                # The name says whether the week carries the defensive contribution term;
+                # a capture that could not give it is published as the bare base.
+                "model_version": projection.model_version,
+                "defcon_component_status": projection.diagnostics.get("defcon_component_status"),
                 "source": "prebuilt" if self.supplied_handoff else "built",
                 "new_evidence_applied": self.supplied_handoff is None
                 and bool(self.values.get("top100_evidence"))

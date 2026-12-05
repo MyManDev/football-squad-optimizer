@@ -1,4 +1,4 @@
-"""Offline adapter for the fixed, unpromoted 2026-27 DEFCON augmentation."""
+"""Adapter for the fixed 2026-27 DEFCON augmentation: the reading's candidate and the served one."""
 
 from __future__ import annotations
 
@@ -22,7 +22,12 @@ from squadopt.live.rules import read_season_rules
 from squadopt.prediction.defcon_component import (
     DEFCON_CANDIDATE_VERSIONS,
     DEFCON_COMPONENT_CONTRACT_VERSION,
+    DEFCON_DECLARATION_SHA256,
+    DEFCON_PRIOR_APPEARANCES,
     DEFCON_SEASON,
+    DEFCON_SERVED_VERSIONS,
+    DefconComponentError,
+    DefconRates,
     FixtureAppearance,
     expected_defcon_term,
     fit_defcon_rates,
@@ -381,10 +386,31 @@ def history_week(
     )
 
 
-def candidate_handoff(
-    snapshot: CapturedSnapshot, base: InSeasonProjection, *, declaration_sha256: str
-) -> InSeasonProjection:
-    """Return unconditional base plus DEFCON; production project applies availability."""
+@dataclass(frozen=True, slots=True)
+class _Component:
+    """The fixed term for one capture, with what it was fitted on."""
+
+    version: str
+    terms: Mapping[int, float]
+    rates: DefconRates
+    rows: tuple[FixtureAppearance, ...]
+    histories: tuple[ParsedHistory, ...]
+    fitted_weeks: tuple[int, ...]
+    left_out_weeks: tuple[int, ...]
+    counts: Mapping[int, int]
+    positions: Mapping[int, str]
+    binding: Mapping[str, object]
+    augmentation: str
+
+
+def _component(
+    snapshot: CapturedSnapshot,
+    base: InSeasonProjection,
+    *,
+    declaration_sha256: str,
+    versions: Mapping[str, str],
+    leave_out_unsettled: bool,
+) -> _Component:
     if base.season != DEFCON_SEASON:
         raise DefconForbiddenSeason("Only 2026-27 is admitted; 2025-26 handoffs are forbidden.")
     bootstrap, elements = identity(snapshot)
@@ -418,6 +444,16 @@ def candidate_handoff(
     )
     if required and base.appearance_probability is None:
         raise DefconMissingInputs("The legacy handoff has no published appearance mapping.")
+    # The reading admits a week only with every prior week settled, and refuses otherwise.
+    # A weekly run cannot refuse: a week whose matches are over but whose check has not
+    # come yet is left out of the counts and named, and the rates rest on the weeks before.
+    weeks = tuple(range(1, base.gameweek))
+    left_out = (
+        tuple(week for week in weeks if not settled(bootstrap, fixtures, week))
+        if leave_out_unsettled
+        else ()
+    )
+    fitted = tuple(week for week in weeks if week not in left_out)
     histories = [
         history_week(
             snapshot,
@@ -428,7 +464,7 @@ def candidate_handoff(
             award_points=awards,
             deadline_utc=deadline,
         )
-        for week in range(1, base.gameweek)
+        for week in fitted
     ]
     rows = tuple(row for history in histories for row in history.rows)
     rates = fit_defcon_rates(
@@ -454,10 +490,10 @@ def candidate_handoff(
         for name in (
             BOOTSTRAP_PAYLOAD,
             FIXTURES_PAYLOAD,
-            *(live_payload(w) for w in range(1, base.gameweek)),
+            *(live_payload(w) for w in fitted),
         )
     }
-    version = DEFCON_CANDIDATE_VERSIONS[base.model_version]
+    version = versions[base.model_version]
     binding = {
         "contract_version": DEFCON_COMPONENT_CONTRACT_VERSION,
         "base_fingerprint": base.fingerprint,
@@ -468,20 +504,49 @@ def candidate_handoff(
     augmentation = hashlib.sha256(
         json.dumps(binding, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
+    return _Component(
+        version=version,
+        terms=terms,
+        rates=rates,
+        rows=rows,
+        histories=tuple(histories),
+        fitted_weeks=fitted,
+        left_out_weeks=left_out,
+        counts=counts,
+        positions=positions,
+        binding=binding,
+        augmentation=augmentation,
+    )
+
+
+def candidate_handoff(
+    snapshot: CapturedSnapshot, base: InSeasonProjection, *, declaration_sha256: str
+) -> InSeasonProjection:
+    """Return unconditional base plus DEFCON; production project applies availability."""
+    component = _component(
+        snapshot,
+        base,
+        declaration_sha256=declaration_sha256,
+        versions=DEFCON_CANDIDATE_VERSIONS,
+        leave_out_unsettled=False,
+    )
+    codes = set(component.terms)
+    terms, counts, positions = component.terms, component.counts, component.positions
+    rows, histories = component.rows, component.histories
     prior_minutes = {
         code: sum(row.minutes for row in rows if row.player_code == code) / (base.gameweek - 1)
         for code in sorted(codes)
     }
     return replace(
         base,
-        model_version=version,
+        model_version=component.version,
         expected_points={code: base.expected_points[code] + terms[code] for code in codes},
-        augmentation_fingerprint=augmentation,
+        augmentation_fingerprint=component.augmentation,
         diagnostics={
             **dict(base.diagnostics),
             "defcon_component": {
-                **binding,
-                "rates": rates.document(),
+                **component.binding,
+                "rates": component.rates.document(),
                 "terms": {str(code): terms[code] for code in sorted(codes)},
                 "prior_minutes": {str(code): prior_minutes[code] for code in sorted(codes)},
                 "fixture_counts": {str(code): counts[code] for code in sorted(codes)},
@@ -501,6 +566,78 @@ def candidate_handoff(
                     and counts[code]
                     and code not in (base.appearance_probability or {})
                 ),
+            },
+        },
+    )
+
+
+def served_handoff(snapshot: CapturedSnapshot, base: InSeasonProjection) -> InSeasonProjection:
+    """What the weekly builder publishes: the base plus the fixed term, or the base itself.
+
+    The arithmetic is the declared one, on the declared labels: prior fixture appearances
+    of this season in this capture, a prior of twenty appearances at the position's rate,
+    and the base's own unconditional appearance chance once per fixture. The term is added
+    to unconditional points, so the live path's availability step scales the whole.
+
+    A base the term is not defined for travels unchanged and says why: the carry-over
+    control already carries realized points wherever the game awarded them, another season
+    has no declaration, and a capture whose history cannot be read is not a reason to stop
+    a week's advice. The version then stays the base's, and with it the published sentence
+    that the model does not forecast these points.
+    """
+
+    if base.model_version not in DEFCON_CANDIDATE_VERSIONS or base.season != DEFCON_SEASON:
+        return replace(
+            base,
+            diagnostics={**dict(base.diagnostics), "defcon_component_status": "not_defined"},
+        )
+    try:
+        component = _component(
+            snapshot,
+            base,
+            declaration_sha256=DEFCON_DECLARATION_SHA256,
+            versions=DEFCON_SERVED_VERSIONS,
+            leave_out_unsettled=True,
+        )
+    except (DefconMissingInputs, DefconInputError, DefconComponentError, DataError) as error:
+        return replace(
+            base,
+            diagnostics={
+                **dict(base.diagnostics),
+                "defcon_component_status": "refused",
+                "defcon_component_refusal": f"{type(error).__name__}: {error}",
+            },
+        )
+    codes = set(component.terms)
+    rates = component.rates
+    return replace(
+        base,
+        model_version=component.version,
+        expected_points={
+            code: base.expected_points[code] + component.terms[code] for code in codes
+        },
+        augmentation_fingerprint=component.augmentation,
+        diagnostics={
+            **dict(base.diagnostics),
+            "defcon_component_status": "added",
+            "defcon_component": {
+                **component.binding,
+                "prior_fixture_appearances": DEFCON_PRIOR_APPEARANCES,
+                "position_appearances": dict(rates.position_appearances),
+                "position_awards": dict(rates.position_awards),
+                "fitted_gameweeks": list(component.fitted_weeks),
+                "left_out_gameweeks": list(component.left_out_weeks),
+                "excluded_fit_rows": sum(len(h.excluded_rows) for h in component.histories),
+                "players_with_a_term": sum(1 for value in component.terms.values() if value > 0),
+                "players_without_a_stated_chance": sum(
+                    1
+                    for code in codes
+                    if component.positions[code] != "GK"
+                    and component.counts[code]
+                    and code not in (base.appearance_probability or {})
+                ),
+                "term_total": sum(component.terms.values()),
+                "base_model_version": base.model_version,
             },
         },
     )
