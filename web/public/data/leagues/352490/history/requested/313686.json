@@ -1,12 +1,32 @@
 {
   "contract_version": "weekly_suggestion_history_v1",
-  "generated_at_utc": "2026-12-04T13:01:03.199481Z",
+  "generated_at_utc": "2026-12-05T03:02:27.925476Z",
   "payload": {
     "league_id": 352490,
     "entry_id": 313686,
     "season": "2026-27",
-    "as_of_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
+    "as_of_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
     "weeks": [
+      {
+        "gameweek": 14,
+        "status": "unsettled",
+        "reason": "not_settled",
+        "deadline_utc": "2026-12-05T11:00:00Z",
+        "advice_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
+        "advice_captured_at_utc": "2026-12-04T13:01:03.199481Z",
+        "advice_generated_at_utc": "2026-12-04T14:52:04Z",
+        "advice_sha256": "0c72f1406b06cd4e9d3a4aff570b44dc7d956b62ce68b87a718d99c7ee598406",
+        "outcome_snapshot_id": null,
+        "outcome_captured_at_utc": null,
+        "expected_own_points": 54.474311094103626,
+        "suggested": null,
+        "actual": null,
+        "actual_reason": null,
+        "net_difference": null,
+        "players": [],
+        "advice_source": "requested_server",
+        "request_cache_key": "b92c9cc9d5b152d8ea2322de3dee4385a6b3172bfb689c0a3e5bfda64b21c3fa"
+      },
       {
         "gameweek": 13,
         "status": "available",
@@ -16,8 +36,8 @@
         "advice_captured_at_utc": "2026-12-01T02:00:56.532355Z",
         "advice_generated_at_utc": "2026-12-01T03:42:07Z",
         "advice_sha256": "f7c0e8f377e502f49092f7dc9459b7c0d40e2f3ae1a2800ea231f76ab33c8cd0",
-        "outcome_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
-        "outcome_captured_at_utc": "2026-12-04T13:01:03.199481Z",
+        "outcome_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+        "outcome_captured_at_utc": "2026-12-05T03:02:27.925476Z",
         "expected_own_points": 52.484314319694164,
         "suggested": {
           "gross_points": 46.0,
@@ -32,7 +52,7 @@
           "transfer_hit_points": 0.0,
           "net_points": 40.0,
           "details": {
-            "source_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
+            "source_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
             "captain": {
               "player_id": 244850,
               "name": "Rogers",
@@ -280,8 +300,8 @@
         "advice_captured_at_utc": "2026-11-27T10:34:17.394541Z",
         "advice_generated_at_utc": "2026-11-27T12:14:58Z",
         "advice_sha256": "eb0f51b9266bf4501176b96dc30f85b6865dc11b8bf45e006a407780278a3896",
-        "outcome_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
-        "outcome_captured_at_utc": "2026-12-04T13:01:03.199481Z",
+        "outcome_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+        "outcome_captured_at_utc": "2026-12-05T03:02:27.925476Z",
         "expected_own_points": 56.949806022993684,
         "suggested": {
           "gross_points": 42.0,
@@ -654,8 +674,8 @@
         "advice_captured_at_utc": "2026-11-21T03:02:14.125516Z",
         "advice_generated_at_utc": "2026-11-21T04:46:31Z",
         "advice_sha256": "4a37b014b6c8fa4f060846469e4f66ada75641132fa11f0914a1d016d65fb333",
-        "outcome_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
-        "outcome_captured_at_utc": "2026-12-04T13:01:03.199481Z",
+        "outcome_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+        "outcome_captured_at_utc": "2026-12-05T03:02:27.925476Z",
         "expected_own_points": 56.48263375145346,
         "suggested": {
           "gross_points": 30.0,
@@ -907,8 +927,8 @@
         "advice_captured_at_utc": "2026-11-04T02:00:46.600538Z",
         "advice_generated_at_utc": "2026-11-04T09:43:02Z",
         "advice_sha256": "458312c9963c9ebc0b90f3b5b0540e63aefb93b74c087e4ec4ca1965f12ce059",
-        "outcome_snapshot_id": "fpl-live-20261204T130103Z-9e4657b3b378",
-        "outcome_captured_at_utc": "2026-12-04T13:01:03.199481Z",
+        "outcome_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+        "outcome_captured_at_utc": "2026-12-05T03:02:27.925476Z",
         "expected_own_points": 55.582915438725436,
         "suggested": {
           "gross_points": 73.0,
