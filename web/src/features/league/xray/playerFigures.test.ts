@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { XRAY_CAPTURE, xrayFigures } from "../../../testSupport/xrayLeague";
 import {
+  figuresWithWeek,
   loadPlayerFigures,
   ownedShare,
   playerFiguresPath,
@@ -35,6 +36,15 @@ describe("the capture's player figures", () => {
     const figures = readPlayerFigures(xrayFigures(), XRAY_CAPTURE)!;
     expect(figures.size).toBe(22);
     expect(figures.get(16)).toEqual({ totalPoints: 152, selectedByTenths: 112 });
+  });
+
+  it("take a week's points onto each season total, and leave the share alone", () => {
+    const figures = readPlayerFigures(xrayFigures(), XRAY_CAPTURE)!;
+    const withWeek = figuresWithWeek(figures, new Map([[16, 9]]));
+    expect(withWeek.get(16)).toEqual({ totalPoints: 161, selectedByTenths: 112 });
+    // A player with no points stated for the week keeps his total.
+    expect(withWeek.get(1)).toEqual(figures.get(1));
+    expect(figures.get(16)!.totalPoints).toBe(152);
   });
 
   it("read as nothing where the document is not the capture's own", () => {

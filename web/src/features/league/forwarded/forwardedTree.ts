@@ -76,7 +76,7 @@ const SITE_SOURCES: ForwardedSources = {
 };
 
 /** The movement a standings row states, in the member list's words and under its rule. */
-function movementOf(row: ForwardedRow): Pick<EntryView, "movement" | "movement_places"> {
+export function movementOf(row: ForwardedRow): Pick<EntryView, "movement" | "movement_places"> {
   if (row.rank <= 0) return { movement: "unknown", movement_places: null };
   if (row.last_rank === null || row.last_rank <= 0) {
     return { movement: "new", movement_places: null };
