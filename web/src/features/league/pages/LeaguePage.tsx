@@ -1,13 +1,16 @@
 import { useLanguage } from "../../../i18n/context";
 import { ScoreboardSection } from "../components/ScoreboardCard";
 import { useLeagueScoreboard } from "../queries";
+import { usePlayedBoard } from "./usePlayedBoard";
 import styles from "./LeaguePage.module.css";
 
 export function LeaguePage() {
   const { messages } = useLanguage();
   const copy = messages.league;
   // The read the table below makes, so the season costs no second one.
-  const season = useLeagueScoreboard().data?.payload.season;
+  const board = useLeagueScoreboard().data?.payload;
+  const played = usePlayedBoard(board ?? null);
+  const season = board?.season;
   return (
     <div className={styles.page}>
       <header className={styles.head}>
@@ -21,7 +24,7 @@ export function LeaguePage() {
         </div>
       </header>
 
-      <ScoreboardSection />
+      <ScoreboardSection played={played} />
     </div>
   );
 }

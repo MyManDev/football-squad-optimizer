@@ -36,6 +36,7 @@ import { ScoreBug, TopWeek } from "./MemberTopBar";
 import { scoreBugCells, weekFigureLabel } from "./scoreBug";
 import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import { useTableNow, type TableNow } from "./tableNow";
+import { betweenDeadlines, playedBoard } from "./playedBoard";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
 
@@ -249,8 +250,14 @@ export function LeagueMembersView({
       )
     : [];
   const count = (value: number) => points(value, 0, locale);
+  const played = playedBoard(
+    scoreboard,
+    view,
+    tableNow,
+    now !== undefined && betweenDeadlines(view, fixtures, now),
+  );
   const race =
-    scoreboard !== null ? leagueRace(scoreboard, view.members, view.scored_gameweek) : null;
+    scoreboard !== null ? leagueRace(scoreboard, view.members, view.scored_gameweek, played) : null;
   const phone = useShellLayout() === "phone";
   // Only a phone draws the fold.
   const fold = useOpenRows();

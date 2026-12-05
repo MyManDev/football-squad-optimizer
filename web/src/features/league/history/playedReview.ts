@@ -1,9 +1,71 @@
 import type { MemberWeek } from "../../liveScore/weekLive";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
-import type { EntryAdvice } from "../types";
+import type { AdviceMove, AdvicePlayer, EntryAdvice } from "../types";
+import type { SuggestionHistory, WeekReview } from "./historyData";
+
+export type ReviewPlan = Pick<
+  EntryAdvice,
+  | "entry_id"
+  | "season"
+  | "gameweek"
+  | "window"
+  | "source_snapshot_id"
+  | "captain"
+  | "vice_captain"
+  | "bench"
+  | "starting_xi"
+  | "transfer_hit_points"
+  | "chip"
+  | "mode"
+  | "expected_own_points"
+> & { moves: Pick<AdviceMove, "player_out" | "player_in">[] };
+
+/** Join a device-only tree's recorded decision to the player identities of its own capture. */
+export function recordedReviewPlan(
+  history: SuggestionHistory,
+  row: WeekReview,
+  table: DevicePlanDocument,
+): ReviewPlan | null {
+  const saved = row.recorded_lineup;
+  if (!saved || row.status !== "unsettled" || row.advice_snapshot_id !== table.source_snapshot_id)
+    return null;
+  const byId = new Map(table.players.map((player) => [player.id, player]));
+  function player(id: number): AdvicePlayer {
+    const known = byId.get(id);
+    if (!known || !["GK", "DEF", "MID", "FWD"].includes(known.position))
+      throw new Error("Missing recorded pick");
+    return {
+      player_id: id,
+      name: known.name,
+      short_name: known.short_name,
+      position: known.position as AdvicePlayer["position"],
+      team: known.team,
+      expected_points: known.expected_points,
+    };
+  }
+  return {
+    entry_id: history.payload.entry_id,
+    season: history.payload.season,
+    gameweek: row.gameweek,
+    window: 1,
+    source_snapshot_id: row.advice_snapshot_id,
+    mode: "saf-puan",
+    expected_own_points: row.expected_own_points,
+    starting_xi: saved.starting_xi.map(player),
+    bench: saved.bench.map(player),
+    captain: player(saved.captain),
+    vice_captain: player(saved.vice_captain),
+    transfer_hit_points: saved.transfer_hit_points,
+    chip: saved.chip,
+    moves: saved.moves.map((move) => ({
+      player_out: move.player_out === null ? null : player(move.player_out),
+      player_in: move.player_in === null ? null : player(move.player_in),
+    })),
+  };
+}
 
 /** Resolve the published one-week decision's internal player ids to this capture's FPL ids. */
-export function planMemberWeek(plan: EntryAdvice, table: DevicePlanDocument): MemberWeek | null {
+export function planMemberWeek(plan: ReviewPlan, table: DevicePlanDocument): MemberWeek | null {
   if (
     plan.window !== 1 ||
     plan.season !== table.season ||

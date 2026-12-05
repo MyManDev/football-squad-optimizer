@@ -192,14 +192,17 @@ describe("the top bar between the deadline and the next publish", () => {
 });
 
 describe("the latest-week card between the deadline and the next publish", () => {
-  it("leaves the week before out of the closed week's page, which is about the week played", async () => {
+  it("replaces the week before with the played week's net from the LIVE card", async () => {
     for (const options of [
       { liveDependencies: dependencies("in_progress"), now: PLAYING, scoreboard: scoreboard() },
       { liveDependencies: dependencies(), scoreboard: scoreboard() },
     ]) {
       renderPage(options);
       await screen.findByRole("heading", { name: `${gameweek}. hafta puanın` });
-      expect(document.querySelector("[data-last-week]")).toBeNull();
+      expect(document.querySelector(`[data-last-week="${gameweek}"]`)).toHaveTextContent(
+        copy.liveWeek,
+      );
+      expect(document.querySelector(`[data-last-week="${gameweek - 1}"]`)).toBeNull();
       cleanup();
     }
   });
