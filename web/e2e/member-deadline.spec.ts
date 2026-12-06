@@ -55,9 +55,8 @@ for (const language of ["tr", "en"] as const) {
     await expect(page.getByRole("link", { name: member.applyOnFpl })).toHaveCount(0);
   });
 
-  // Mid-season the calendar names the week after the closed one. Once LIVE waits for it, the
-  // bar names that week and counts down to its deadline beside the team's name, which still
-  // prints whole, and the page has no sideways scroll at a phone's widths.
+  // Between publications the bar names the week of the figures. The next deadline has
+  // its own label beside the team's name at every phone width.
   test(`a closed gameweek's bar counts down to the coming week on a phone in ${language}`, async ({
     page,
   }) => {
@@ -83,8 +82,9 @@ for (const language of ["tr", "en"] as const) {
 
     const member = MESSAGES[language].leagueMembers;
     const bar = page.locator('header[data-zone="topbar"]');
+    await expect(bar.getByText(member.weekLabel(closed.gameweek), { exact: true })).toBeVisible();
     await expect(
-      bar.getByText(member.weekLabel(closed.gameweek + 1), { exact: true }),
+      bar.getByText(member.deadlineForWeek(closed.gameweek + 1, false), { exact: true }),
     ).toBeVisible();
     await expect(bar.getByTestId("deadline-countdown")).toHaveAttribute("datetime", next);
     await expect(page.locator("[data-closed-week]")).toHaveAttribute(

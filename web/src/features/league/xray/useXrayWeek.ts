@@ -27,7 +27,7 @@ import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
 import type { DevicePlanRules } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
 import { BULK_READ_LIMIT, PAGE_READ_LIMIT, type RequestLane } from "../forwarder/requestBudget";
-import { ForwarderRefused, useCaptureTable } from "../forwarded/reads";
+import { weekPoints, liveWeekQuery, ForwarderRefused, useCaptureTable } from "../forwarded/reads";
 import { HELD_READ, LEAGUE_READ, useLeagueMembers } from "../queries";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { HumanEntryView } from "../types";
@@ -191,12 +191,8 @@ export function useXrayWeek(
 
   const following = week !== null && week === latest && played.open;
   const live = useQuery({
-    queryKey: ["xray-week-points", week] as const,
-    queryFn: async ({ signal }) => {
-      const answer = await forwarder.liveWeek(week!, { signal });
-      if (!answer.ok) throw new ForwarderRefused(answer.reason);
-      return new Map(answer.document.elements.map((row) => [row.element_id, row.points]));
-    },
+    ...liveWeekQuery(league.season, week, forwarder.liveWeek.bind(forwarder)),
+    select: weekPoints,
     enabled: able,
     ...LEAGUE_READ,
     refetchInterval: following ? FOLLOW_INTERVAL_MS : false,

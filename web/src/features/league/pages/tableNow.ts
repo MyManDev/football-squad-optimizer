@@ -107,7 +107,10 @@ export function useTableNow(
     scored === gameweek - 1 &&
     (next === null || now === undefined || Date.parse(next) > now);
   const table = useForwardedStandings(wanted ? league.leagueId : null, 1, "classic");
-  const read = wanted ? table.data : undefined;
+  const start = week === null ? null : gameweekDeadline(fixtures, week.season, week.gameweek);
+  const held = wanted && !table.isError ? table.data : undefined;
+  const read =
+    held && start !== null && Date.parse(held.source_time) >= Date.parse(start) ? held : undefined;
   return useMemo(
     () =>
       read === undefined || gameweek === null

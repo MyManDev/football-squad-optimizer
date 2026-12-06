@@ -456,6 +456,8 @@ const en = {
     raceGameweek: "Gameweek",
     weekLabel: (gameweek: number) => `Gameweek ${gameweek}`,
     deadlineLabel: "Deadline",
+    deadlineForWeek: (week: number, passed: boolean) =>
+      `Gameweek ${week} deadline${passed ? " passed" : ""}`,
     deadlinePassedLabel: "Deadline Passed",
     countdownUnits: { day: "d", hour: "h", minute: "min", underMinute: "under 1 min" },
     deadlineLeft: (span: string) => `${span} left`,
@@ -1004,6 +1006,7 @@ const tr: MessageSchema<typeof en> = {
     raceGameweek: "Hafta",
     weekLabel: (gameweek) => `${gameweek}. hafta`,
     deadlineLabel: "Son karar",
+    deadlineForWeek: (week, passed) => `${week}. hafta son kararı${passed ? " geçti" : ""}`,
     deadlinePassedLabel: "Son karar geçti",
     countdownUnits: { day: "gün", hour: "sa", minute: "dk", underMinute: "1 dk'dan az" },
     deadlineLeft: (span) => `${span} kaldı`,

@@ -17,6 +17,8 @@ import { FIRST_DRAW_WAIT_MS, unanswered } from "./firstDraw";
 import { lastWeekResult } from "./lastWeekResult";
 import { memberWeekPolicy } from "./memberWeekPolicy";
 import { useTableNow } from "./tableNow";
+import { betweenDeadlines } from "./betweenDeadlines";
+import { useWeekPlan } from "./useWeekPlan";
 import { LeagueMemberView } from "./LeagueMemberView";
 import { MemberPageSkeleton } from "./MemberPageSkeleton";
 import type { AdviceIssue } from "./memberPageTypes";
@@ -89,6 +91,11 @@ export function LeagueMemberPage() {
   const historyWanted =
     ownSquad !== undefined && lastWeekResult(ownSquad, scoreboardView, null) !== null;
   const history = useSuggestionHistory(ownSquad?.entry.entry_id ?? 0, historyWanted);
+  const weekPlan = useWeekPlan(
+    ownSquad,
+    index,
+    tool === undefined && ownSquad !== undefined && betweenDeadlines(ownSquad, fixtures.data, now),
+  );
 
   // The page's first draw for a member: once drawn, the page never goes back to its skeleton
   // for that member, whatever a later read, a read made again or a prefetch does.
@@ -168,6 +175,7 @@ export function LeagueMemberPage() {
   return (
     <LeagueMemberView
       squad={squad.data}
+      weekPlan={weekPlan}
       advice={adviceEnabled && !advice.isError ? (advice.data ?? null) : null}
       coachNews={coachNews.isError ? null : (coachNews.data ?? null)}
       duelSquad={duelId !== null && !duel.isError ? (duel.data ?? null) : null}
