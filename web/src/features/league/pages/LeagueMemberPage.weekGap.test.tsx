@@ -6,7 +6,7 @@
  * points the week's only once FPL has finished the member's matches. A tool with nothing for
  * the member says so, whatever the week.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -192,17 +192,57 @@ describe("the top bar between the deadline and the next publish", () => {
 });
 
 describe("the latest-week card between the deadline and the next publish", () => {
-  it("leaves the week before out of the closed week's page, which is about the week played", async () => {
+  it("replaces the week before with the played week's net from the LIVE card", async () => {
     for (const options of [
       { liveDependencies: dependencies("in_progress"), now: PLAYING, scoreboard: scoreboard() },
       { liveDependencies: dependencies(), scoreboard: scoreboard() },
     ]) {
       renderPage(options);
       await screen.findByRole("heading", { name: `${gameweek}. hafta puanın` });
-      expect(document.querySelector("[data-last-week]")).toBeNull();
+      const result = document.querySelector(`[data-last-week="${gameweek}"]`);
+      expect(result).toHaveTextContent(copy.liveWeek);
+      const liveNet = document.querySelector("[data-member-live-score] [data-live-total]");
+      expect(result?.querySelector("p .num")?.textContent).toBe(liveNet?.textContent);
+      expect(document.querySelector(`[data-last-week="${gameweek - 1}"]`)).toBeNull();
       cleanup();
     }
   });
+
+  it("keeps the settled card before the deadline without a played-week read", () => {
+    const liveDependencies = dependencies();
+    renderPage({
+      deadlinePassed: null,
+      now: Date.parse(DEADLINE) - 1,
+      liveDependencies,
+      scoreboard: scoreboard(),
+    });
+    expect(document.querySelector(`[data-last-week="${SCORED}"]`)).toBeVisible();
+    expect(document.querySelector("[data-last-week] [data-live]")).toBeNull();
+    expect(liveDependencies.forwarder.entryBundle).not.toHaveBeenCalled();
+    expect(liveDependencies.forwarder.liveWeek).not.toHaveBeenCalled();
+  });
+
+  it.each(["other week", "failed read"])(
+    "keeps the published closed view for %s",
+    async (reason) => {
+      const liveDependencies = dependencies();
+      if (reason === "other week") {
+        liveDependencies.forwarder.entryBundle.mockResolvedValue({
+          ok: true,
+          document: exampleBundle(ENTRY, gameweek - 1, exampleMember(ENTRY, gameweek - 1)),
+          copy: "miss",
+        });
+      } else {
+        liveDependencies.forwarder.entryBundle.mockResolvedValue({
+          ok: false,
+          reason: "upstream_unavailable",
+        });
+      }
+      renderPage({ liveDependencies, scoreboard: scoreboard() });
+      await waitFor(() => expect(liveDependencies.forwarder.entryBundle).toHaveBeenCalledOnce());
+      expect(document.querySelector("[data-last-week]")).toBeNull();
+    },
+  );
 
   it("is not drawn where nothing is published, though the week has been played", async () => {
     renderPage({ liveDependencies: dependencies(), scoreboard: null });
