@@ -58,6 +58,8 @@ DEVICE_PLAN_CONTRACT_VERSION: Final = "league_device_plan_v1"
 #: The per-capture table: one document per capture, no league in it.
 DEVICE_PLAN_TABLE_CONTRACT_VERSION: Final = "league_device_plan_v2"
 DEVICE_PLAN_HORIZON_CONTRACT_VERSION: Final = "league_device_horizon_v1"
+# The shared player table is also downloaded by LIVE pages. Enable when a device window is admitted.
+PUBLISH_DEVICE_HORIZON: Final[bool] = False
 DEVICE_PLAN_DOCUMENT: Final = DEVICE_PLAN_FILE
 _LOG: Final = logging.getLogger(__name__)
 
