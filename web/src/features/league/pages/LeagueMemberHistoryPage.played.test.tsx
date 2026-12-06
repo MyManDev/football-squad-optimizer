@@ -1,9 +1,12 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { MESSAGES } from "../../../i18n/messages";
-import { TEST_WEEK } from "../../../testSupport/liveWeek";
+import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
+import { testActivity, TEST_WEEK } from "../../../testSupport/liveWeek";
 import { openPlayedReview } from "../../../testSupport/playedReview";
+import { forwarder } from "../forwarder/client";
+import { LeagueMemberView } from "./LeagueMemberPage";
 import { LeagueMemberHistoryPage } from "./LeagueMemberHistoryPage";
 
 afterEach(() => {
@@ -59,5 +62,53 @@ it.each(["open", "later", "wrong", "failed"] as const)(
     ).toEqual(["—", "—", "—", "—"]);
     expect(screen.getByRole("row", { name: /^Total/ })).toHaveTextContent(/20\.0.*22\.0.*−2\.0/);
     expect(screen.queryByText(MESSAGES.en.leagueMembers.liveWeek)).toBeNull();
+  },
+);
+
+it.each(["plain", "activity"] as const)(
+  "takes the member page's %s points into history without a second live read",
+  async (source) => {
+    const activity = vi.spyOn(forwarder, "liveActivity");
+    const reads = openPlayedReview(<LeagueMemberHistoryPage />, "recorded", (inputs) => {
+      activity.mockResolvedValue(
+        source === "plain"
+          ? { ok: false, reason: "not_found" }
+          : {
+              ok: true,
+              copy: null,
+              document: {
+                contract_version: "week_activity_v1",
+                week: inputs.live,
+                activity: testActivity(inputs),
+              },
+            },
+      );
+      const original = mockEntrySquadEnvelopes[35249001]!;
+      const squad = {
+        ...original,
+        payload: {
+          ...original.payload,
+          season: inputs.live.season,
+          gameweek: inputs.member.gameweek,
+          source_snapshot_id: inputs.table.source_snapshot_id,
+          entry: { ...original.payload.entry, entry_id: inputs.member.entry_id },
+        },
+      };
+      return (
+        <LeagueMemberView
+          squad={squad}
+          advice={null}
+          fixtures={inputs.fixtures}
+          deadlinePassed={inputs.fixtures.gameweeks[0]!.deadline_utc}
+        />
+      );
+    });
+    await waitFor(() => expect(document.querySelector("[data-member-live-score]")).toBeVisible());
+    fireEvent.click(screen.getByRole("link", { name: copy.title }));
+    const row = (await screen.findByText(MESSAGES.en.leagueMembers.liveWeek)).closest("tr")!;
+    expect(within(row).getAllByRole("cell")[1]).toHaveTextContent("9.0");
+    expect(reads.readBundle).toHaveBeenCalledOnce();
+    expect(activity).toHaveBeenCalledOnce();
+    expect(reads.readLive).toHaveBeenCalledTimes(source === "plain" ? 1 : 0);
   },
 );

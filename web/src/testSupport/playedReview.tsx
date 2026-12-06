@@ -21,6 +21,7 @@ import type { EntryAdvice, LeagueViewEnvelope } from "../features/league/types";
 export function openPlayedReview(
   page: ReactElement,
   scenario: "played" | "recorded" | "open" | "later" | "wrong" | "failed",
+  startOnMember?: (inputs: ReturnType<typeof testWeek>) => ReactElement,
 ) {
   const inputs = testWeek({
     picks: testPicks().map((pick) => ({
@@ -121,7 +122,11 @@ export function openPlayedReview(
     .fn<LeagueTree["entryAdviceIndex"]>()
     .mockResolvedValue(envelope({ ...index, season: league.season, gameweek: TEST_WEEK }));
   const adviceRead = vi.fn<LeagueTree["entryAdvice"]>().mockResolvedValue(envelope(plan));
-  stubTree({ entryAdviceIndex: indexRead, entryAdvice: adviceRead });
+  stubTree({
+    entryAdviceIndex: indexRead,
+    entryAdvice: adviceRead,
+    devicePlan: async () => envelope(table),
+  });
   const readBundle = vi.spyOn(forwarder, "entryBundle").mockResolvedValue({
     ok: true,
     document: exampleBundle(member.entry_id, TEST_WEEK, {
@@ -148,7 +153,8 @@ export function openPlayedReview(
         <MemoryRouter initialEntries={["/101"]}>
           {withLeague(
             <Routes>
-              <Route path="/:entryId" element={page} />
+              <Route path="/:entryId" element={startOnMember ? startOnMember(inputs) : page} />
+              <Route path="/league/:leagueId/members/:entryId/history" element={page} />
             </Routes>,
             league,
           )}
