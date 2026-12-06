@@ -1,6 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import fixture from "../../../fixtures/weeklySuggestionHistory.json";
@@ -10,7 +9,7 @@ import { type Language, MESSAGES } from "../../../i18n/messages";
 import type { SuggestionHistory } from "../history/historyData";
 import { LeagueMemberHistoryView } from "./LeagueMemberHistoryPage";
 import { mockSuggestionOverview } from "../../../fixtures/weeklySuggestionOverview";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 
 afterEach(cleanup);
 it.each<Language>(["tr", "en"])("labels requested weeks concisely in %s", async (language) => {
@@ -106,9 +105,7 @@ const history = () => structuredClone(fixture) as SuggestionHistory;
 function show(value = history(), language: Language = "tr") {
   return render(
     <LanguageProvider initialLanguage={language}>
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>{withLeague(<LeagueMemberHistoryView history={value} />)}</MemoryRouter>
-      </QueryClientProvider>
+      <MemoryRouter>{withLeague(<LeagueMemberHistoryView history={value} />)}</MemoryRouter>
     </LanguageProvider>,
   );
 }

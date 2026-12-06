@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
 
 import { recordUsage } from "../../../data/usage";
 import { Card } from "../../../design/components/Card";
@@ -13,7 +14,6 @@ import { summarizeHistory } from "../history/historySummary";
 import { useSuggestionHistory } from "../queries";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
-import { PublicationWeekHeading } from "./PublicationWeekHeading";
 import { breakdown, movesOf, plainPlan } from "./vsBreakdown";
 import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
 

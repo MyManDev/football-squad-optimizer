@@ -7,14 +7,13 @@
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { SuggestionHistory, WeekReview } from "../history/historyData";
 import { LeagueMemberVsView } from "./LeagueMemberVsPage";
@@ -105,11 +104,9 @@ function history(): SuggestionHistory {
 function open(language: "tr" | "en", document: SuggestionHistory) {
   return render(
     <LanguageProvider initialLanguage={language}>
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={[`/league/352490/members/101/vs`]}>
-          {withLeague(<LeagueMemberVsView history={document} />)}
-        </MemoryRouter>
-      </QueryClientProvider>
+      <MemoryRouter initialEntries={[`/league/352490/members/101/vs`]}>
+        {withLeague(<LeagueMemberVsView history={document} />)}
+      </MemoryRouter>
     </LanguageProvider>,
   );
 }
@@ -161,11 +158,9 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     const next = { ...structuredClone(old), gameweek: 6 };
     const tree = (value: SuggestionHistory) => (
       <LanguageProvider initialLanguage={language}>
-        <QueryClientProvider client={new QueryClient()}>
-          <MemoryRouter initialEntries={["/league/352490/members/101/vs"]}>
-            {withLeague(<LeagueMemberVsView history={value} />)}
-          </MemoryRouter>
-        </QueryClientProvider>
+        <MemoryRouter initialEntries={["/league/352490/members/101/vs"]}>
+          {withLeague(<LeagueMemberVsView history={value} />)}
+        </MemoryRouter>
       </LanguageProvider>
     );
     const shown = render(tree(document));

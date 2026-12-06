@@ -5,6 +5,7 @@
  * the two steps in front of the league pages do.
  */
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 
@@ -35,6 +36,13 @@ export const exampleTree: LeagueTree = createLeagueTree(EXAMPLE_LEAGUE);
 
 export function withLeague(children: ReactNode, league: PublishedLeague = EXAMPLE_LEAGUE) {
   return <LeagueProvider league={league}>{children}</LeagueProvider>;
+}
+
+/** Give a league view its own query cache when it reads the publication calendar. */
+export function withLeagueQueries(children: ReactNode) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>{withLeague(children)}</QueryClientProvider>
+  );
 }
 
 /**
