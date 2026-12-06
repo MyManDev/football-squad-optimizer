@@ -80,7 +80,10 @@ export function forwardedScoreboard({
       deadline_utc: deadline,
       finished: event.finished,
       data_checked: event.data_checked,
-      average_entry_score: event.finished ? event.average_entry_score : null,
+      average_entry_score:
+        event.finished || Date.parse(events.source_time) >= Date.parse(deadline)
+          ? event.average_entry_score
+          : null,
       highest_score: event.highest_score,
       ours: null,
       top100: null,

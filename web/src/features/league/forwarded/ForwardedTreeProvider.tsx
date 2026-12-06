@@ -6,6 +6,7 @@
  */
 
 import { useMemo, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import type { FixturesPayload } from "../../fixtures/types";
 import type { DevicePlanTableRef, PublishedLeague } from "../directory";
@@ -13,6 +14,8 @@ import type { DevicePlanDocument } from "../device/types";
 import type { ForwardedTable, FplEntryBundle } from "../forwarder/documents";
 import { LeagueContext, type LeagueContextValue } from "../LeagueContext";
 import { forwardedTree, type ForwardedSources } from "./forwardedTree";
+import { eventsQuery } from "./reads";
+import { LEAGUE_READ } from "../queries";
 import type { LeagueViewEnvelope } from "../types";
 
 const NONE: readonly never[] = [];
@@ -42,6 +45,7 @@ export function ForwardedTreeProvider({
   sources?: ForwardedSources;
   children: ReactNode;
 }) {
+  const client = useQueryClient();
   const value = useMemo<LeagueContextValue>(() => {
     const league: PublishedLeague = {
       leagueId,
@@ -53,9 +57,20 @@ export function ForwardedTreeProvider({
     };
     return {
       league,
-      tree: forwardedTree({ league, table, fixtures, pages, bundles, sources }),
+      tree: forwardedTree({
+        league,
+        table,
+        fixtures,
+        pages,
+        bundles,
+        sources: {
+          ...sources,
+          events: () =>
+            client.fetchQuery({ ...eventsQuery(league.season, sources?.events), ...LEAGUE_READ }),
+        },
+      }),
       forwarded: true,
     };
-  }, [leagueId, leagueName, tableRef, table, fixtures, pages, bundles, sources]);
+  }, [client, leagueId, leagueName, tableRef, table, fixtures, pages, bundles, sources]);
   return <LeagueContext.Provider value={value}>{children}</LeagueContext.Provider>;
 }
