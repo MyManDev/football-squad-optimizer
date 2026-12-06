@@ -6,12 +6,14 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 
+import type { WeekLive } from "../../liveScore/weekLive";
 import { loadDevicePlanTable } from "../data";
 import { loadLeagueDirectory, type DevicePlanTableRef, type LeagueDirectory } from "../directory";
 import {
   entryBundle,
   h2hMatches,
   h2hStandings,
+  liveWeek,
   standings,
   type ForwarderClient,
   type ForwarderReason,
@@ -34,6 +36,8 @@ export const forwardedKeys = {
     ["fpl-h2h-matches", leagueId, gameweek, page] as const,
   table: (table: DevicePlanTableRef | null) =>
     ["device-capture-table", table?.path ?? null, table?.sha256 ?? null] as const,
+  liveWeek: (season: string, gameweek: number | null) =>
+    ["fpl-live-week", season, gameweek] as const,
   bundle: (entryId: number, gameweek: number | null) =>
     ["fpl-entry-bundle", entryId, gameweek] as const,
 };
@@ -184,6 +188,30 @@ export function entryBundleQuery(
       return answer;
     },
   };
+}
+
+/** The week's plain points, shared with the full activity view when it supplies those points. */
+export function liveWeekQuery(
+  season: string,
+  gameweek: number | null,
+  read: ForwarderClient["liveWeek"] = liveWeek,
+) {
+  return {
+    queryKey: forwardedKeys.liveWeek(season, gameweek),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const answer = await read(gameweek!, { signal });
+      if (!answer.ok) throw new ForwarderRefused(answer.reason);
+      if (answer.document.season !== season || answer.document.gameweek !== gameweek) {
+        throw new ForwarderRefused("unreadable");
+      }
+      return answer.document;
+    },
+  };
+}
+
+/** The per-player totals shown by the league X-ray and its forecast tab. */
+export function weekPoints(week: WeekLive) {
+  return new Map(week.elements.map((row) => [row.element_id, row.points]));
 }
 
 /** The published directory, under the key the league gate reads it by. */

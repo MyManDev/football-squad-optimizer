@@ -21,7 +21,7 @@ import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { useFixtures } from "../../fixtures/data";
 import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
 import { forwarder as siteForwarder } from "../forwarder/client";
-import { ForwarderRefused } from "../forwarded/reads";
+import { weekPoints, liveWeekQuery, ForwarderRefused } from "../forwarded/reads";
 import { HELD_READ, LEAGUE_READ } from "../queries";
 import { useLeague } from "../useLeague";
 import {
@@ -90,12 +90,8 @@ export function useForecast(viewer: number | null, dependencies: XrayDependencie
   );
   const reads = useQueries({
     queries: unread.map((gameweek) => ({
-      queryKey: ["forecast-week-points", gameweek] as const,
-      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<WeekPoints> => {
-        const answer = await forwarder.liveWeek(gameweek, { signal });
-        if (!answer.ok) throw new ForwarderRefused(answer.reason);
-        return new Map(answer.document.elements.map((row) => [row.element_id, row.points]));
-      },
+      ...liveWeekQuery(season, gameweek, forwarder.liveWeek.bind(forwarder)),
+      select: weekPoints,
       ...LEAGUE_READ,
       refetchInterval: gameweek === latest && played.open ? FOLLOW_INTERVAL_MS : (false as const),
     })),
