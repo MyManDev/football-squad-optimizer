@@ -30,6 +30,13 @@ class ControlScores(TypedDict):
     scores: dict[str, int]
 
 
+class PairwiseNoise(TypedDict):
+    seeds: list[int]
+    mean: float
+    interval_90: list[float]
+    nonzero_decisions: int
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--development", required=True, type=Path)
@@ -47,7 +54,7 @@ def main() -> None:
     strata = Counter(r["season"] for r in rows)
     if sorted(strata.values()) != [36, 37, 37, 37]:
         raise ValueError("Expected the frozen four-season development population.")
-    pairs = []
+    pairs: list[PairwiseNoise] = []
     for first, second in combinations(SOLVER_SEEDS, 2):
         differences = [
             (r["season"], r["gameweek"], r["scores"][str(second)] - r["scores"][str(first)])

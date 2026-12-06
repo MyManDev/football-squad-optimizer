@@ -1,5 +1,11 @@
 # Measurements Index
 
+- 2026-12-06. [Price ranks and role selections on a held fifteen](research/advice_fixed_eleven_price.md)
+  ([paired development and live decisions](research/advice_fixed_eleven_price.json)).
+  The [control-only noise record](research/advice_fixed_lineup_noise.json) gives an
+  envelope of 0.00 points per decision across three solver seeds.
+  The registered minimum paired gain is 0.10, with a positive lower 90% bound on each seed.
+
 - 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
   ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
   Across 150 paired league decisions, playing-starter choices cost the advice 715
