@@ -424,6 +424,12 @@ the #980 forwarder is built on Cloudflare.
 
 ## Measurement precision
 
+- Fixed forward and goalkeeper levels changed the fifteen on 72 of 147 development folds.
+  Candidate squads scored 9,253 against 9,264 for the control, a mean change of -0.075
+  points per gameweek (90% interval -0.939 to +0.782). The registered +1.5 threshold
+  failed. [Decision-level reading](research/advice_position_levels.md),
+  [all paired decisions](research/advice_position_levels.json).
+
 | Artifact | Finding | PR |
 | --- | --- | --- |
 | `measurement_instrument` | On 147 fixed Phase C versus historical ridge folds, the strongest pre-decision covariate is total component-pool projection, r=0.380786. The conditional 90% half-width moves 2.048151 to 1.893850; conditional MDE moves 3.488499 to 3.225687. Same-sample centering does not validate an unconditional mean-precision gain. Existing scoreboard diagnostics retain missing legacy fields; availability has 656 unique forecast player/weeks and no checked outcome pairs, so all realized rates remain null. Changes no decision or promotion rule. | Issue #525 |

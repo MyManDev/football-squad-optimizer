@@ -41,19 +41,12 @@ export interface TopBarWeek {
   gameweek: number;
   deadline: string | null;
   passed: boolean;
+  deadlineGameweek?: number;
 }
 
 /**
- * The week a top bar names: the week LIVE names, once that is later than the published week.
- * LIVE names the week being played while one is (the policy's `live` week), and otherwise the
- * week it waits for (`liveWaiting`); `state` is the page's own week policy, so the bar reads
- * LIVE's week from the calendar, clock and scoreboard LIVE reads it from. Until LIVE moves past
- * the published week the bar names that week, counting down to its deadline and then saying it
- * has passed. From then on it names LIVE's week with that week's own deadline, counted down
- * while it is ahead and said to have passed once it is not. From the published week's deadline
- * on, LIVE never names an earlier week, so from then on the bar and LIVE never disagree. Before
- * that deadline the bar names the published week, the one the page decides, even where LIVE
- * still follows the week before it.
+ * Once play moves past the published week, its heading stays with the published figures.
+ * The next week's own deadline is named separately until that week's publication arrives.
  */
 export function topBarWeek(
   state: WeekState,
@@ -61,13 +54,15 @@ export function topBarWeek(
   season: string,
   published: TopBarWeek,
 ): TopBarWeek {
-  const live = state.targets.live ?? state.targets.liveWaiting;
-  if (live === null || live <= published.gameweek) return published;
-  const deadline = gameweekDeadline(fixtures, season, live);
+  const deadlineGameweek = state.topBarDeadlineGameweek;
+  if (deadlineGameweek === null || deadlineGameweek === published.gameweek) return published;
+  const deadline = gameweekDeadline(fixtures, season, deadlineGameweek);
+  if (deadline === null) return published;
   return {
-    gameweek: live,
+    gameweek: published.gameweek,
+    deadlineGameweek,
     deadline,
-    passed: deadline !== null && Date.parse(deadline) <= state.clock,
+    passed: Date.parse(deadline) <= state.clock,
   };
 }
 

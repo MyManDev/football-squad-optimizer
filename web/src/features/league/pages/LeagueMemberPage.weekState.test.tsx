@@ -110,11 +110,10 @@ it("rolls the open tab's closed rail and the top bar's week at the exact module 
       expect(bar).toHaveTextContent(MESSAGES.en.leagueMembers.deadlinePassedLabel);
       expect(bar.querySelector('[data-testid="deadline-countdown"]')).toBeNull();
     };
-    // Once LIVE waits for the week after, the bar names that week and counts down to its
-    // deadline; the rank and points stay the published ones.
+    // The heading stays with the figures while the countdown names the following week.
     const coming = () => {
-      expect(bar.querySelector("p")).toHaveTextContent(MESSAGES.en.leagueMembers.weekLabel(p + 1));
-      expect(bar).toHaveTextContent(MESSAGES.en.leagueMembers.deadlineLabel);
+      expect(bar.querySelector("p")).toHaveTextContent(MESSAGES.en.leagueMembers.weekLabel(p));
+      expect(bar).toHaveTextContent(MESSAGES.en.leagueMembers.deadlineForWeek(p + 1, false));
       expect(bar).not.toHaveTextContent(MESSAGES.en.leagueMembers.deadlinePassedLabel);
       expect(bar.querySelector('[data-testid="deadline-countdown"]')).toHaveAttribute(
         "datetime",

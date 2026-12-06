@@ -1325,6 +1325,26 @@ def _history_week(week: WeekReview, record: Mapping[str, Any] | None) -> dict[st
     result = week_document(week)
     if record is None:
         return result
+    if week.status == "unsettled":
+        # A device-only menu has no public advice file. Keep the ordered picks and
+        # charge of the very same selected baseline that settlement will score.
+        advice = _advice(record)
+        if advice.get("scoring_complete") is True:
+            result["recorded_lineup"] = {
+                key: advice[key]
+                for key in (
+                    "starting_xi",
+                    "bench",
+                    "captain",
+                    "vice_captain",
+                    "chip",
+                    "transfer_hit_points",
+                )
+            }
+            result["recorded_lineup"]["moves"] = [
+                {key: move.get(key) for key in ("player_out", "player_in")}
+                for move in advice.get("moves", [])
+            ]
     documents = cast(list[dict[str, Any]], record.get("advice", []))
     fields = (
         "expected_points_cost",

@@ -307,20 +307,16 @@ describe.each(["tr", "en"] as const)(
       expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
     });
 
-    it("names the coming week and its deadline once LIVE waits for it, and the scored week by itself", () => {
+    it("keeps the published heading and names the coming deadline once LIVE waits", () => {
       claimIn(leader.entry_id);
       show({ fixtures: calendar, now: after, deadlinePassed: true }, language);
       expect(live(after)).toBe(gameweek + 1);
-      expect(within(bar()).getByText(copy.weekLabel(gameweek + 1))).toBeInTheDocument();
-      expect(bar()).toHaveTextContent(copy.deadlineLabel);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlineForWeek(gameweek + 1, false));
       expect(bar()).not.toHaveTextContent(copy.deadlinePassedLabel);
       expect(bar()).toHaveTextContent(deadlineLong(next, language === "tr" ? "tr-TR" : "en-GB"));
-      // The members' week figures are the scored week's, two weeks before the bar's.
-      const short = MESSAGES[language].common.gameweekShort(scored!);
-      expect(within(scoreBug()!).getByText(short)).toBeInTheDocument();
-      expect(within(scoreBug()!).queryByText(copy.lastWeekLabel)).toBeNull();
-      expect(weekHeader()).toHaveTextContent(short);
-      expect(weekHeader()).not.toHaveTextContent(copy.lastWeekLabel);
+      expect(within(scoreBug()!).getByText(copy.lastWeekLabel)).toBeInTheDocument();
+      expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
       expect(weekHeader()).toHaveAccessibleName(copy.gameweekNetPointsFor(scored!));
     });
 

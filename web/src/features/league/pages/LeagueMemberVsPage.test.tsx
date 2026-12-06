@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { SuggestionHistory, WeekReview } from "../history/historyData";
 import { LeagueMemberVsView } from "./LeagueMemberVsPage";

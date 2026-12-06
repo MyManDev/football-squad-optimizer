@@ -36,6 +36,10 @@
   min-width: 0;
 }
 
+.ruleFields {
+  display: contents;
+}
+
 .editor {
   display: flex;
   flex-wrap: wrap;
