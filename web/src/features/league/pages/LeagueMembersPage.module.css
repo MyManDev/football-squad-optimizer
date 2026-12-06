@@ -120,13 +120,23 @@
   white-space: nowrap;
 }
 
+/* In the step's column the link is a block, so the tap target's padding would take room
+   there; the margin gives that room back and the names keep their places. Under keyboard
+   focus both go, as the tap target's padding does (tokens.css). */
 .podiumManager {
   max-width: 100%;
   overflow: hidden;
+  padding-block: 4px;
+  margin-block: -4px;
   color: inherit;
   font-size: var(--step--1);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.podiumManager:focus-visible {
+  padding-block: 0;
+  margin-block: 0;
 }
 
 .podiumTotal {
@@ -279,6 +289,17 @@ td.total {
   line-height: 16px;
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+
+/* The viewer's mark ends the line the name ends on. The space before it and the mark each keep to
+   one line, so the name's last word moves down with the mark rather than leave it behind. A word
+   joiner stands between them. It allows no line break of its own; when the last word and the mark
+   cannot share one line, `overflow-wrap: anywhere` on `.manager` ends the line there as an
+   emergency break, so the word stays whole and the mark takes the next line. Firefox takes that
+   break only inside a box that wraps; without the joiner it split the last word in two instead.
+   Changing `.manager`'s overflow-wrap removes this break. */
+.viewerMark > span {
+  white-space: nowrap;
 }
 
 .leader {
@@ -444,11 +465,16 @@ th.details {
     inset: 0 calc(-1 * var(--total-column)) 0 calc(-1 * (var(--rank-column) + var(--move-column)));
   }
 
-  /* The link's own box is a thumb's too; the margin takes the padding back from the line. */
+  /* The link's own box is a thumb's too. It stays inline: the padding grows the box above and
+     below the text and takes no room in the line, so the name wraps between its words like the
+     text around it and the viewer's mark follows its last word. Under the keyboard the padding
+     goes, as on any tap target, so the ring is drawn close around the name and nothing moves. */
   .memberLink {
-    display: inline-block;
     padding-block: 14px;
-    margin-block: -14px;
+  }
+
+  .memberLink:focus-visible {
+    padding-block: 0;
   }
 
   /* An open row and its figures read as one row, the figures under the team's name. */
@@ -476,6 +502,22 @@ th.details {
 
   .viewerRow dt {
     color: var(--color-mark-text);
+  }
+}
+
+/* ---- A phone under 360 px: the total gives the team's column the room its figure leaves ---- */
+
+/* A season's total is at most four figures, 45 px wide, so 56 px with 4 px a side still holds
+   it. The 12 px go to the team's column: 100 px at 320 px, where an eleven-letter team name of
+   98 px broke in two at 88. */
+@media (max-width: 359.98px) {
+  .table {
+    --total-column: 56px;
+  }
+
+  .table th.total,
+  .table td.total {
+    padding-inline: var(--space-1);
   }
 }
 

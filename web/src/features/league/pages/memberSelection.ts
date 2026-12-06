@@ -1,9 +1,9 @@
 /**
  * The member page's one resolver: which advice a link selects, with the device's statement
  * beside the publish and the service. The page's reads (`useLeagueMemberData`) and its view
- * (`useMemberAdviceView`) both resolve through here from the same inputs, so the rival the
- * device solves against is the rival whose squad the page reads, and never one resolved
- * without the device in one place and with it in the other.
+ * (`useMemberAdviceView`) both resolve through here from the same inputs, so the selection
+ * the page reads is the selection the view shows, never one resolved without the device
+ * in one place and with it in the other.
  */
 
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
@@ -13,16 +13,13 @@ import {
   type DeviceComputable,
   type PublishedAdviceSelection,
 } from "../advice/adviceSelection";
-import { deviceComputable, type DeviceRivalReads } from "../device/computable";
-import type { EntryAdviceIndex, EntrySquad, EntryView } from "../types";
+import { deviceComputable } from "../device/computable";
+import type { EntryAdviceIndex, EntrySquad } from "../types";
 
 export interface MemberSelectionInputs {
   squad: EntrySquad;
-  members: EntryView[];
   index: EntryAdviceIndex | null;
   capabilities: AdviceCapabilities | null;
-  /** What the page has read of the rivals' entry documents; the device's statement is made from it. */
-  deviceRivals: DeviceRivalReads;
 }
 
 export interface MemberSelection {
@@ -32,18 +29,15 @@ export interface MemberSelection {
 
 export function memberSelection({
   squad,
-  members,
   index,
   capabilities,
-  deviceRivals,
 }: MemberSelectionInputs): MemberSelection {
-  const onDevice = deviceComputable(squad, members, deviceRivals);
+  const onDevice = deviceComputable(squad);
   const resolve = (params: URLSearchParams) =>
     resolvePublishedAdvice(
       params,
       squad.league_id,
       squad.entry.entry_id,
-      members,
       index,
       { season: squad.season, gameweek: squad.gameweek },
       capabilities,

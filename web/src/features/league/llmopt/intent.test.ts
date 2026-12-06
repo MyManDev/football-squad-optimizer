@@ -1,16 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { checkedPreferences, preferencesKey } from "../advice/decisionPreferences";
-import { readReply } from "../../../testSupport/intentReply";
-import {
-  EMPTY_DRAFT,
-  IntentError,
-  checkedDraft,
-  intentBody,
-  intentRefusal,
-  preparePlans,
-  readIntentCatalog,
-} from "./intent";
+import { checkedDraft, preparePlans, readIntentCatalog } from "./intent";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -59,7 +50,7 @@ it("keeps the without branch feasible when a comparison adds the seventeenth exc
   expect(plans.alternative?.preferences.include_players).toEqual([17]);
 });
 
-it("carries published short names from the roster into the intent request", async () => {
+it("reads published short names from the roster", async () => {
   const player = {
     id: 486385,
     name: "Norberto Bercique Gomes Betuncal",
@@ -84,7 +75,6 @@ it("carries published short names from the roster into the intent request", asyn
     new AbortController().signal,
   );
   expect(players).toEqual([player]);
-  expect(intentBody("Buy Beto", "en", EMPTY_DRAFT, players)).toMatchObject({ players: [player] });
 });
 
 describe("confirmed LLMOPT rules", () => {
@@ -352,18 +342,9 @@ describe("confirmed LLMOPT rules", () => {
 describe("club count transport", () => {
   const clubPlayers = [{ id: 17, name: "Example Player", team: "Brighton" }];
 
-  it("validates canonical club names and scopes in an interpreted draft", async () => {
-    const message = "Brighton'dan 3 oyuncu al.";
+  it("validates canonical club names and scopes in a draft", () => {
     const hard = [{ kind: "club_count", club: "Brighton", count: 3, scope: "transfers_in" }];
-    const result = await readReply(
-      new Response(JSON.stringify({ status: "draft", draft: { hard, soft: [] } })),
-      clubPlayers,
-    );
-    expect(intentBody(message, "tr", EMPTY_DRAFT, clubPlayers)).toMatchObject({
-      message,
-      players: clubPlayers,
-    });
-    expect(result).toEqual({ status: "draft", draft: { hard, soft: [] } });
+    expect(checkedDraft({ hard, soft: [] }, clubPlayers)).toEqual({ hard, soft: [] });
   });
 
   it.each([
@@ -371,13 +352,10 @@ describe("club count transport", () => {
     { kind: "club_count", club: "Brighton", count: 4 },
     { kind: "club_count", club: "Brighton", count: 2, scope: "starting_xi" },
     { kind: "club_count", club: "Brighton", count: 2, player_id: 17 },
-  ])("refuses an invalid interpreted club count", async (rule) => {
-    await expect(
-      readReply(
-        new Response(JSON.stringify({ status: "draft", draft: { hard: [rule], soft: [] } })),
-        clubPlayers,
-      ),
-    ).rejects.toThrow("Invalid club count");
+  ])("refuses an invalid club count", (rule) => {
+    expect(() => checkedDraft({ hard: [rule], soft: [] }, clubPlayers)).toThrow(
+      "Invalid club count",
+    );
   });
 
   it("sorts exact constraints canonically and omits the default scope", () => {
@@ -399,13 +377,9 @@ describe("expected points cost limits", () => {
   const players = [{ id: 17, name: "Bukayo Saka", team: "Arsenal", held: true }];
   const preference = { kind: "keep_player", player_id: 17, max_cost_tenths: 15 } as const;
 
-  function response(draft: unknown) {
-    return readReply(new Response(JSON.stringify({ status: "draft", draft })), players);
-  }
-
-  it("keeps the exact cost limit attached to its optional preference", async () => {
+  it("keeps the exact cost limit attached to its optional preference", () => {
     const draft = { window: 3, hard: [{ kind: "wildcard" }], soft: [preference] };
-    expect(await response(draft)).toEqual({ status: "draft", draft });
+    expect(checkedDraft(draft, players)).toEqual(draft);
   });
 
   it.each([
@@ -414,63 +388,7 @@ describe("expected points cost limits", () => {
     { hard: [], soft: [{ ...preference, max_cost_tenths: -1 }] },
     { hard: [], soft: [{ ...preference, max_cost_tenths: 1.5 }] },
     { hard: [], soft: [{ ...preference, max_cost_tenths: 1001 }] },
-  ])("refuses invalid or mandatory price limits", async (draft) => {
-    await expect(response(draft)).rejects.toThrow();
-  });
-});
-
-describe("intent refusals", () => {
-  const players = [{ id: 17, name: "Example Player", team: "Brighton" }];
-  const refuse = (status: number, code: string | null, headers: Record<string, string> = {}) => {
-    return readReply(
-      new Response(
-        JSON.stringify({ contract_version: "1", error: { code, message: "operator text" } }),
-        { status, headers },
-      ),
-      players,
-    ).then(
-      () => {
-        throw new Error("expected a refusal");
-      },
-      (error: unknown) => error,
-    );
-  };
-
-  it.each([
-    [503, "PROVIDER_UNAVAILABLE", "busy"],
-    [422, "REPLY_REFUSED", "replyInvalid"],
-    [502, "PROVIDER_REPLY_CUT", "replyCut"],
-    [402, "PROVIDER_ACCOUNT_REFUSED", "accountRefused"],
-    [429, "RATE_LIMITED", "limited"],
-    [413, "PAYLOAD_TOO_LARGE", "tooLarge"],
-    [422, "VALIDATION_FAILED", "invalid"],
-    [415, "UNSUPPORTED_MEDIA_TYPE", "unsupported"],
-    [500, "INTERNAL", "unavailable"],
-  ] as const)("names a %i %s refusal as %s", async (status, code, refusal) => {
-    const error = await refuse(status, code);
-    expect(error).toBeInstanceOf(IntentError);
-    expect(error).toMatchObject({ status, code, retryAfterSeconds: null });
-    expect(intentRefusal(error)).toBe(refusal);
-  });
-
-  it("reads the wait from Retry-After and bounds it", async () => {
-    expect(await refuse(429, "RATE_LIMITED", { "Retry-After": "60" })).toMatchObject({
-      retryAfterSeconds: 60,
-    });
-    expect(await refuse(429, "RATE_LIMITED", { "Retry-After": "999999" })).toMatchObject({
-      retryAfterSeconds: 86_400,
-    });
-    expect(await refuse(429, "RATE_LIMITED", { "Retry-After": "0" })).toMatchObject({
-      retryAfterSeconds: null,
-    });
-    expect(await refuse(429, "RATE_LIMITED", { "Retry-After": "soon" })).toMatchObject({
-      retryAfterSeconds: null,
-    });
-  });
-
-  it("falls back on the status when the body names no code", async () => {
-    expect(intentRefusal(await refuse(429, null))).toBe("limited");
-    expect(intentRefusal(await refuse(413, "lower case"))).toBe("tooLarge");
-    expect(intentRefusal(new Error("network"))).toBe("unavailable");
+  ])("refuses invalid or mandatory price limits", (draft) => {
+    expect(() => checkedDraft(draft, players)).toThrow();
   });
 });

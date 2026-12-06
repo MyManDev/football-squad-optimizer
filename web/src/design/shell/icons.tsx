@@ -34,13 +34,13 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
     </>
   ),
   league: <path d="M2 15.5h14M3 15.5v-5h4v5M7 15.5v-9h4v9M11 15.5V12h4v3.5" />,
-  currentSquad: (
+  // A plate with a spine and three ribs: the league seen through.
+  xray: (
     <>
-      <rect x="3.5" y="3" width="11" height="13" rx="1.5" />
-      <path d="M6.5 7h5M6.5 10h5M6.5 13h3" />
+      <rect x="3" y="2.5" width="12" height="13" rx="2" />
+      <path d="M9 5v8M6.5 6.5h5M5.5 9h7M6.5 11.5h5" />
     </>
   ),
-  whatIf: <path d="M3 6h11.5l-3-3M15 12H3.5l3 3" />,
   llmopt: (
     <>
       <path d="M14 3.5H4a1.5 1.5 0 0 0-1.5 1.5v6.5A1.5 1.5 0 0 0 4 13h1v2.5L8.5 13H14a1.5 1.5 0 0 0 1.5-1.5V5A1.5 1.5 0 0 0 14 3.5Z" />
@@ -63,12 +63,6 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
     <>
       <circle cx="9" cy="9" r="6.5" />
       <path d="M9 5.5V9l2.5 1.5" />
-    </>
-  ),
-  squadCard: (
-    <>
-      <rect x="2.5" y="4" width="13" height="10" rx="1.5" />
-      <path d="M5.5 11h4M5.5 8.5h7" />
     </>
   ),
   fixtures: (

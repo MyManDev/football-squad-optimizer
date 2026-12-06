@@ -10,8 +10,10 @@ import { useDeadlineReminder, type ReminderState } from "./useDeadlineReminder";
  * The reminder's switch (ADR 0013). Off to on starts the browser's permission question and
  * opens the page that shows how notifications are received; on to off drops the reminder in
  * place. Where the browser cannot hold a reminder, or has refused, the switch stays off and
- * opens the same page, which says what to do. In the sidebar beside Değiştir, and on the page
- * itself (`inline`).
+ * opens the same page, which says what to do. In the sidebar it is a row of its own under the
+ * member's name, and on the page itself it stands in the text (`inline`). Both show the word
+ * beside the track: "Hatırlatma" while off, "Hatırlatma açık" once on, so a member who turned
+ * it on sees that it is on without reading the track.
  */
 export function ReminderSwitch({
   target,
@@ -38,8 +40,6 @@ export function ReminderSwitch({
     if (state === "off") enable();
     if (!inline) open();
   };
-  // In the sidebar the switch is the track alone, named for the reader, so the identity block
-  // stays one row beside Değiştir; on the page the word stands beside it.
   const word = wordFor(state, messages.reminder);
   return (
     <button
@@ -48,11 +48,11 @@ export function ReminderSwitch({
       className={inline ? styles.inlineSwitch : styles.sidebarSwitch}
       aria-checked={on}
       aria-busy={busy || undefined}
-      aria-label={inline ? undefined : word}
       disabled={busy}
       onClick={flip}
       data-reminder={state}
     >
+      {inline ? null : <span className={styles.word}>{word}</span>}
       <span className={styles.track} aria-hidden="true">
         <span className={styles.knob} />
       </span>

@@ -1,7 +1,7 @@
 /**
  * The compute panel's states. With no service it is the panel it always was; with one it
- * offers what the capabilities allow, says that a selection can be computed now and about
- * how long it takes, tells a waiting member the page can be left open, turns a coded failure
+ * offers what the capabilities allow, says that a selection can be computed now but not how
+ * long that takes, tells a waiting member the page can be left open, turns a coded failure
  * into a sentence, and stays calm when the service is down.
  */
 
@@ -19,13 +19,17 @@ import type { AdviceJob, ComputePhase, EarlierAnswer, WaitingPhase } from "./use
 
 afterEach(cleanup);
 
+/** The page asks for the most points over the weeks chosen, with no rival. */
 const REQUEST: AdviceRequest = {
   leagueId: 352490,
   entryId: 35249001,
-  strategy: "ortak-koru",
+  strategy: "saf-puan",
   window: 3,
-  rivalEntryId: 35249002,
+  rivalEntryId: null,
 };
+
+/** What a sentence about how long a computation takes would name, in either language. */
+const TIME_WORDS = /saniye|dakika|\bseconds?\b|\bminutes?\b/i;
 
 function renderPanel(
   props: {
@@ -251,18 +255,19 @@ describe("a job at the service", () => {
 
 describe("with no compute service", () => {
   it("says nothing while a configured service has not answered yet", () => {
-    const { button } = renderPanel({ pending: true });
-    expect(button).toBeDisabled();
+    const { button } = renderPanel({ pending: true, selectionAvailable: false });
+    expect(button).toBeDisabled(); // a selection nobody published
     expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("says nothing new and keeps the old rule for what can be computed", () => {
-    const { container, button } = renderPanel();
-    expect(button).toBeDisabled(); // a rival strategy over three weeks, as before
+    const { container, button } = renderPanel({ selectionAvailable: false });
+    expect(button).toBeDisabled(); // a selection nobody published, as before
     expect(screen.queryByRole("note")).toBeNull();
-    for (const text of [tr.notPrecomputed, tr.duration[3], tr.leaveOpen]) {
+    for (const text of [tr.notPrecomputed, tr.leaveOpen]) {
       expect(container).not.toHaveTextContent(text);
     }
+    expect(container).not.toHaveTextContent(TIME_WORDS);
   });
 
   it("says a failure did not finish, and nothing for an unavailable answer with no reason", () => {
@@ -289,7 +294,7 @@ describe("the finished answer", () => {
   it("is marked ready when the press lands on the published tree", () => {
     const { container, button } = renderPanel({
       state: { phase: "done", request: REQUEST, envelope, source: "static" },
-      request: { ...REQUEST, strategy: "saf-puan", window: 1, rivalEntryId: null },
+      request: { ...REQUEST, window: 1 },
     });
     expect(container).toHaveTextContent(messages.computeDone);
     expect(container).not.toHaveTextContent(messages.computeStaticFallback);
@@ -373,15 +378,15 @@ describe("with the selection's earlier answer kept on the page", () => {
 });
 
 describe("with the service answering", () => {
-  it("offers a selection nobody published, with about how long it takes", () => {
+  it("offers a selection nobody published, and says nothing of how long it takes", () => {
     const { container, button, compute } = renderPanel({
       service: "ready",
       computable: true,
       published: false,
     });
     expect(button).toBeEnabled();
-    expect(container).toHaveTextContent(tr.notPrecomputed);
-    expect(container).toHaveTextContent(tr.duration[3]);
+    expect(screen.getByRole("note")).toHaveTextContent(new RegExp(`^${tr.notPrecomputed}$`));
+    expect(container).not.toHaveTextContent(TIME_WORDS);
     button.click();
     expect(compute).toHaveBeenCalledWith(REQUEST);
   });
@@ -418,20 +423,19 @@ describe("with the service answering", () => {
     expect(invites({ phase: "unavailable", request: REQUEST, reason: "NOT_READY" })).toBe(false);
   });
 
-  it.each([
-    [1, tr.duration[1]],
-    [5, tr.duration[5]],
-  ] as const)(
-    "names the %i-week duration for a published plan without calling it new",
-    (window, text) => {
-      const { container } = renderPanel({
-        service: "ready",
-        computable: true,
-        published: true,
-        request: { ...REQUEST, strategy: "saf-puan", window, rivalEntryId: null },
-      });
-      expect(container).toHaveTextContent(text);
-      expect(container).not.toHaveTextContent(tr.notPrecomputed);
+  it.each([1, 3, 5] as const)(
+    "names no duration for a published %i-week plan, and does not call it new",
+    (window) => {
+      for (const language of ["tr", "en"] as const) {
+        const { container } = renderPanel(
+          { service: "ready", computable: true, published: true, request: { ...REQUEST, window } },
+          language,
+        );
+        expect(screen.queryByRole("note")).toBeNull();
+        expect(container).not.toHaveTextContent(TIME_WORDS);
+        expect(container).not.toHaveTextContent(COMPUTE_COPY[language].notPrecomputed);
+        cleanup();
+      }
     },
   );
 
@@ -439,7 +443,7 @@ describe("with the service answering", () => {
     const plain = renderPanel({ service: "ready", computable: false });
     expect(plain.button).toBeDisabled();
     expect(plain.container).toHaveTextContent(tr.notComputable);
-    expect(plain.container).not.toHaveTextContent(tr.duration[3]);
+    expect(plain.container).not.toHaveTextContent(TIME_WORDS);
     cleanup();
     const chip = renderPanel({ service: "ready", computable: false, chipChosen: true });
     expect(chip.button).toBeDisabled();
@@ -536,17 +540,18 @@ describe("with a service that cannot help right now", () => {
     expect(note()).toBeNull();
   });
 
-  it("keeps the ready-service duration while the publication is unconfirmed", () => {
+  it("says nothing, and calls nothing new, while the publication is unconfirmed", () => {
     const { container } = renderPanel({ service: "ready", computable: true });
+    expect(screen.queryByRole("note")).toBeNull();
     expect(container).not.toHaveTextContent(tr.notPrecomputed);
-    expect(container).toHaveTextContent(tr.duration[3]);
+    expect(container).not.toHaveTextContent(TIME_WORDS);
   });
 
   it("keeps the static rule, and raises no alert, when it is down", () => {
     const { button } = renderPanel({
       service: "unreachable",
       selectionAvailable: true,
-      request: { ...REQUEST, strategy: "saf-puan", window: 1, rivalEntryId: null },
+      request: { ...REQUEST, window: 1 },
     });
     expect(button).toBeEnabled(); // the click lands on the published answer
     expect(screen.queryByRole("alert")).toBeNull();
@@ -556,7 +561,7 @@ describe("with a service that cannot help right now", () => {
     const { button } = renderPanel({
       service: "other-capture",
       selectionAvailable: true,
-      request: { ...REQUEST, strategy: "saf-puan", window: 1, rivalEntryId: null },
+      request: { ...REQUEST, window: 1 },
     });
     expect(screen.queryByRole("note")).toBeNull();
     expect(button).toBeDisabled();

@@ -80,6 +80,12 @@ export const USAGE_ZONES = [
   "llmopt-plan",
   "llmopt-compute",
   "llmopt-results",
+  "xray-header",
+  "xray-tabs",
+  "xray-ownership",
+  "xray-favourites",
+  "xray-niche",
+  "xray-forecast",
   "reminder",
   "reminder-header",
   "reminder-switch",
@@ -109,12 +115,17 @@ export type UsageZone = (typeof USAGE_ZONES)[number];
  * `llmopt` (the whole page) to the `llmopt-` zones, because a large box's cells did not sit
  * on its controls. Later that day the other whole-page words (`history`, `vs`, `live`,
  * `reminder`, `fixtures`, `contribute`) gave way the same way to zones named after their page.
+ * On 2026-12-04 `llmopt-model` and `llmopt-instructions` went with LLMOPT's key form and chat,
+ * and `what-if` with the what-if squad's page.
  * The heatmap mode draws a word only over an element that carries it, so these rows are
  * counted in the admin page and never drawn over the newer, smaller boxes.
  */
 export const RETIRED_USAGE_ZONES: readonly UsageZone[] = [
   "nav",
   "llmopt",
+  "llmopt-model",
+  "llmopt-instructions",
+  "what-if",
   "history",
   "vs",
   "live",

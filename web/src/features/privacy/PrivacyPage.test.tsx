@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -20,28 +20,18 @@ function mount(language: Language) {
 }
 
 describe("the privacy page", () => {
-  it.each([
-    ["tr", /kendi model anahtarınla çalışır/],
-    ["en", /works with your own model key/],
-  ] as const)("names every flow in %s, and no model of the site's own", (language, words) => {
-    mount(language);
-    const copy = PRIVACY_COPY[language];
-    expect(screen.getByRole("heading", { level: 1, name: copy.title })).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(copy.sections.length);
-    const llmopt = screen.getByRole("heading", { level: 2, name: "LLMOPT" }).parentElement!;
-    expect(within(llmopt).getByText(words)).toBeInTheDocument();
-    // The site sends LLMOPT text to no provider of its own.
-    expect(within(llmopt).queryByText(/Gemini/)).toBeNull();
-  });
-
-  it.each([
-    ["en", /never sent to SquadOpt/],
-    ["tr", /SquadOpt'a hiç gönderilmez/],
-  ] as const)("says in %s that a member's own key never reaches the site", (language, words) => {
-    mount(language);
-    const llmopt = screen.getByRole("heading", { level: 2, name: "LLMOPT" }).parentElement!;
-    expect(within(llmopt).getByText(words)).toBeInTheDocument();
-  });
+  it.each(["tr", "en"] as const)(
+    "names every flow in %s, and no model key or provider",
+    (language) => {
+      mount(language);
+      const copy = PRIVACY_COPY[language];
+      expect(screen.getByRole("heading", { level: 1, name: copy.title })).toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(copy.sections.length);
+      // LLMOPT's rules are chosen on the page and sent to no model.
+      expect(screen.queryByRole("heading", { level: 2, name: "LLMOPT" })).toBeNull();
+      expect(JSON.stringify(copy)).not.toMatch(/API|model|Gemini/i);
+    },
+  );
 
   it("has the same sections in both languages", () => {
     expect(PRIVACY_COPY.tr.sections).toHaveLength(PRIVACY_COPY.en.sections.length);

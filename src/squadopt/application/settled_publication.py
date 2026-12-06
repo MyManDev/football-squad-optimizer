@@ -69,6 +69,7 @@ _SEASON_AUXILIARIES = frozenset(
         "schema/ui_view_v1.schema.json",
         "schema/live_score_v1.schema.json",
         "schema/fixtures_v1.schema.json",
+        "schema/forecast_record_v1.schema.json",
     )
 )
 

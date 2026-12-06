@@ -5,6 +5,7 @@ import fixture from "../src/fixtures/weeklySuggestionHistory.json" with { type: 
 import recordedPlans from "../src/fixtures/recordedPlanRows.json" with { type: "json" };
 import { MESSAGES } from "../src/i18n/messages";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockSuggestionOverview } from "../src/fixtures/weeklySuggestionOverview";
 
 // Every test reads the example league, never the shipped tree: the history it routes is
@@ -86,11 +87,7 @@ for (const language of ["tr", "en"] as const) {
     for (const other of ["Player 1", "#17", "Player 3", "Player 4", "Player 5", "Player 6"]) {
       await expect(details).not.toContainText(other);
     }
-    // The shell clips sideways overflow, so the page's own scroll width cannot show a line that
-    // runs past the column; the column's can.
-    expect(
-      await page.locator("main").evaluate((element) => element.scrollWidth <= element.clientWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await page.reload();
     await page.getByRole("combobox").selectOption("4");
     await expect(details).not.toHaveAttribute("open");
@@ -117,9 +114,7 @@ test("member can open recorded history and inspect the Python-scored result on m
   await page.getByRole("combobox", { name: "Hafta" }).selectOption("4");
   await expect(page.getByText("Fark:")).toContainText("−2,0");
   await expect(page.getByRole("row", { name: /Player 8 MID/ })).toContainText("Kaptan (x2)");
-  expect(
-    await page.locator("main").evaluate((element) => element.scrollWidth <= element.clientWidth),
-  ).toBe(true);
+  await expectNoSidewaysOverflow(page);
   await atRest(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("history-mobile.png"), fullPage: true });
@@ -210,9 +205,7 @@ test("overview accumulates weeks, preserves totals while scrolling and opens wee
   await expect(
     overview.getByRole("button", { name: "OH4, Oyun haftası 4", exact: true }),
   ).toBeInViewport();
-  expect(
-    await page.locator("main").evaluate((element) => element.scrollWidth <= element.clientWidth),
-  ).toBe(true);
+  await expectNoSidewaysOverflow(page);
   await atRest(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("overview-mobile.png"), fullPage: true });

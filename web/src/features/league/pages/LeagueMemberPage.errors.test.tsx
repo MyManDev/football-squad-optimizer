@@ -12,7 +12,6 @@ import {
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
-import { points } from "../../../lib/format";
 import { COMPUTE_COPY } from "../advice/computeCopy";
 import devicePlan from "../../../fixtures/device-plan/instances.json";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "../../../testSupport/league";
@@ -106,8 +105,6 @@ function showAdvice(
     mode: advice.payload.mode,
     window: String(advice.payload.window),
   });
-  if (advice.payload.rival_entry_id != null)
-    search.set("rival", String(advice.payload.rival_entry_id));
   return render(
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter initialEntries={[memberAddress(LEAGUE, ENTRY, `?${search}`)]}>
@@ -475,26 +472,6 @@ describe.each(["tr", "en"] as const)("honest publication states in %s", (languag
     }
   });
 
-  it("keeps the plan of a document with no applied bound and unknown alternative hit points", () => {
-    const advice = structuredClone(mockEntryAdviceEnvelope(ENTRY, "ortak-koru", 1));
-    advice.payload.plan_kind = "within_free_transfers";
-    advice.payload.transfer_cap = 1;
-    advice.payload.overlap_target = 8;
-    delete advice.payload.overlap_applied;
-    advice.payload.alternative_plan = {
-      kind: "with_hits",
-      overlap_applied: 8,
-      transfer_hit_points: null,
-      expected_points_cost: 2,
-      expected_points_cost_ceiling: 2,
-    };
-    showAdvice(language, advice);
-    expect(screen.queryByText(copy.adviceUnreadable)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: copy.squadAfterTitle }),
-    ).toBeInTheDocument();
-  });
-
   it("does not equate incomplete source data with a withheld plan", () => {
     const advice = structuredClone(mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1));
     advice.payload.moves = [];
@@ -503,17 +480,6 @@ describe.each(["tr", "en"] as const)("honest publication states in %s", (languag
     showAdvice(language, advice);
     expect(screen.getByText(copy.noMove)).toBeInTheDocument();
     expect(screen.queryByText(/Advice is withheld|öneri gösterilmiyor/)).not.toBeInTheDocument();
-  });
-
-  it("preserves a measured zero plan cost", () => {
-    const advice = structuredClone(mockEntryAdviceEnvelope(ENTRY, "ortak-koru", 1));
-    advice.payload.solver_status = "OPTIMAL";
-    advice.payload.control_solver_status = "OPTIMAL";
-    advice.payload.expected_points_cost = 0;
-    advice.payload.expected_points_cost_ceiling = 0;
-    showAdvice(language, advice);
-    const locale = language === "tr" ? "tr-TR" : "en-GB";
-    expect(screen.getByText(copy.planCost(points(0, 1, locale)))).toBeInTheDocument();
   });
 
   it("does not invent a zero-transfer plan from an empty record", () => {
@@ -543,17 +509,6 @@ describe.each(["tr", "en"] as const)("honest publication states in %s", (languag
       expect(page.container.textContent).not.toContain(reason);
     },
   );
-
-  it("does not render string-valued costs as measured numbers", () => {
-    const advice = structuredClone(mockEntryAdviceEnvelope(ENTRY, "ortak-koru", 1));
-    advice.payload.solver_status = "OPTIMAL";
-    advice.payload.control_solver_status = "OPTIMAL";
-    advice.payload.expected_points_cost = "7" as unknown as number;
-    delete advice.payload.expected_points_cost_ceiling;
-    showAdvice(language, advice);
-    const value = points(7, 1, language === "tr" ? "tr-TR" : "en-GB");
-    expect(screen.queryByText(copy.planCost(value))).not.toBeInTheDocument();
-  });
 
   it.each([
     { movement: "up", places: null, expected: "unknown" },

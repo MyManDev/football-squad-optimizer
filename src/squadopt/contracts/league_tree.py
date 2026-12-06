@@ -36,6 +36,8 @@ LEGACY_TREE: Final = "league"
 #: The per-capture device-plan tables, one directory per capture.
 DEVICE_ROOT: Final = "device"
 DEVICE_PLAN_FILE: Final = "device-plan.json"
+#: The capture's player figures, beside its device-plan table.
+PLAYER_FIGURES_FILE: Final = "player-figures.json"
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 
 
@@ -71,6 +73,13 @@ def device_plan_path(snapshot_id: str) -> PurePosixPath:
     ):
         raise LeagueDirectoryError(f"A capture id names one directory; got {snapshot_id!r}.")
     return PurePosixPath(DEVICE_ROOT) / snapshot_id / DEVICE_PLAN_FILE
+
+
+def player_figures_path(snapshot_id: str) -> PurePosixPath:
+    """The capture's player figures, relative to ``data/``:
+    ``device/<capture>/player-figures.json``, beside the capture's device-plan table."""
+
+    return device_plan_path(snapshot_id).with_name(PLAYER_FIGURES_FILE)
 
 
 def device_plan_capture(device_plan: str) -> str | None:

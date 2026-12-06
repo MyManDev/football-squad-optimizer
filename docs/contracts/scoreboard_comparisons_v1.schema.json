@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Scoreboard comparisons v1 gameweek extension",
-  "description": "Validates one scoreboard gameweek. The comparisons field is optional for legacy publications. A number that states no basis is refused: scoring_basis says which rule produced a score, is required wherever a score is present, and is null exactly where the score is null. The payload-level cumulative block is validated separately against #/$defs/cumulative.",
+  "description": "Validates one scoreboard gameweek. The comparisons field is optional for legacy publications. A number that states no basis is refused: scoring_basis says which rule produced a score, is required wherever a score is present, and is null exactly where the score is null. Comparison scores are null until the week is finished; a week whose every match is over is published as finished before the game's check and keeps data_checked false until it. The payload-level cumulative block is validated separately against #/$defs/cumulative.",
   "type": "object",
   "required": [
     "gameweek",
@@ -127,9 +127,6 @@
         "not": {
           "properties": {
             "finished": {
-              "const": true
-            },
-            "data_checked": {
               "const": true
             }
           }

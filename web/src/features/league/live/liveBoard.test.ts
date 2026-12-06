@@ -133,6 +133,8 @@ describe("the phases at the read's source time", () => {
     expect(built.groups.upcoming.map((pick) => pick.elementId)).toEqual([9]);
     expect(built.groups.bench.map((pick) => pick.elementId)).toEqual([12, 13, 14, 15]);
     expect(built).toMatchObject({ matchesOver: 1, matchesTotal: 3, inPlay: true });
+    // FPL has not finished every match of the member's clubs, so the points are live.
+    expect(built.pointsFinal).toBe(false);
   });
 
   it("calls a match played from its kickoff where the read has no detail and someone has played", () => {
@@ -276,6 +278,7 @@ describe("what the official scorer counts", () => {
     const built = board({ picks, fixtures, member: { transfer_cost: 4 } });
     expect(built).toMatchObject({ final: true, gross: 6, net: 2, transferCost: 4 });
     expect(built.matchesOver).toBe(3);
+    expect(built.pointsFinal).toBe(true);
   });
 });
 

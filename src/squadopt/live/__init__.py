@@ -57,6 +57,8 @@ from squadopt.live.plan_selection import (
     selection_to_dict,
 )
 from squadopt.live.recommendation import (
+    APPEARANCE_RETURN_MODEL_VERSIONS,
+    COMPONENT_DEFCON_MODEL_VERSIONS,
     CONTROL_MODEL_NAME,
     CONTROL_MODEL_VERSION,
     IN_SEASON_CONTROL_MODEL_VERSIONS,
@@ -129,7 +131,9 @@ from squadopt.live.transfers import (
 )
 
 __all__ = [
+    "APPEARANCE_RETURN_MODEL_VERSIONS",
     "CHIP_NAMES",
+    "COMPONENT_DEFCON_MODEL_VERSIONS",
     "CONTROL_MODEL_NAME",
     "CONTROL_MODEL_VERSION",
     "FIXTURE_SCALING_RULE_VERSION",

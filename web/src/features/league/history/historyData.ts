@@ -5,6 +5,25 @@ import { isMemberStrategy } from "../types";
 import { isMemberChip } from "../advice/chipChoice";
 import { isTop100Weight } from "../advice/top100";
 
+/**
+ * The reasons a week carries when the system gave no advice for it: no record at all, none
+ * before the deadline, none for the capture the page was built from, or a record without
+ * the plan. Such a week still carries the member's own score once it settles.
+ */
+export const NO_ADVICE_REASONS: ReadonlySet<string> = new Set([
+  "no_record",
+  "no_pre_deadline_record",
+  "not_published",
+  "missing_advice",
+]);
+
+/** Whether the system gave no advice for this week. */
+export function isNoAdvice(week: Pick<WeekReview, "status" | "reason">): boolean {
+  return (
+    week.status === "unavailable" && week.reason !== null && NO_ADVICE_REASONS.has(week.reason)
+  );
+}
+
 export interface WeeklyScore {
   gross_points: number;
   transfer_hit_points: number;
@@ -61,6 +80,16 @@ export interface RecordedPlan {
 }
 
 export interface WeekReview {
+  /** The ordered internal player ids of the published baseline before it has a score. */
+  recorded_lineup?: {
+    starting_xi: number[];
+    bench: number[];
+    captain: number;
+    vice_captain: number;
+    chip: SuggestedScore["chip"];
+    transfer_hit_points: number;
+    moves: { player_in: number | null; player_out: number | null }[];
+  };
   gameweek: number;
   status: "available" | "unsettled" | "unavailable";
   reason: string | null;
@@ -105,8 +134,9 @@ const number = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 const nullableNumber = (value: unknown) => value === null || number(value);
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+/** A UTC instant, written with "Z" or with the explicit "+00:00" offset. */
 const stamp = (value: unknown): value is string =>
-  text(value) && /Z$/.test(value) && Number.isFinite(Date.parse(value));
+  text(value) && /(Z|\+00:00)$/.test(value) && Number.isFinite(Date.parse(value));
 const same = (left: number, right: number) => Math.abs(left - right) < 1e-8;
 
 function score(value: unknown): WeeklyScore {
@@ -254,10 +284,20 @@ export function checkedHistory(
       requireThat(
         text(row.reason) &&
           row.suggested === null &&
-          row.actual === null &&
           row.net_difference === null &&
           row.players.length === 0,
       );
+      if (row.actual !== null) {
+        // Only a week with no advice carries the member's own settled score.
+        requireThat(
+          row.status === "unavailable" &&
+            NO_ADVICE_REASONS.has(row.reason as string) &&
+            row.actual_reason === null &&
+            text(row.outcome_snapshot_id) &&
+            stamp(row.outcome_captured_at_utc),
+        );
+        score(row.actual);
+      }
       continue;
     }
     requireThat(
@@ -266,9 +306,15 @@ export function checkedHistory(
         stamp(row.advice_generated_at_utc) &&
         stamp(row.advice_captured_at_utc),
     );
+    // The advice is built from a capture taken before the deadline. A plan a member
+    // requested is also generated before it. The server's own baseline may be generated
+    // later: a week whose published page was never recorded is solved again after the
+    // deadline, from the capture that page was built from.
     requireThat(
       Date.parse(row.advice_captured_at_utc) <= Date.parse(row.advice_generated_at_utc) &&
-        Date.parse(row.advice_generated_at_utc) < Date.parse(row.deadline_utc),
+        Date.parse(row.advice_captured_at_utc) < Date.parse(row.deadline_utc) &&
+        (row.advice_source !== "requested_server" ||
+          Date.parse(row.advice_generated_at_utc) < Date.parse(row.deadline_utc)),
     );
     requireThat(
       stamp(row.outcome_captured_at_utc) &&
@@ -368,9 +414,10 @@ export async function loadSuggestionHistory(
   // Recorded plans and refusals take precedence; an explicitly absent record is a gap.
   const weeks = new Map(requested.payload.weeks.map((week) => [week.gameweek, week]));
   for (const week of published.payload.weeks) {
+    // A week with no record at all; a refusal such as not_published stays visible.
     const absent =
       week.status === "unavailable" &&
-      week.reason === "no_pre_deadline_record" &&
+      (week.reason === "no_pre_deadline_record" || week.reason === "no_record") &&
       week.advice_snapshot_id === null &&
       week.advice_sha256 === null &&
       week.advice_captured_at_utc === null &&

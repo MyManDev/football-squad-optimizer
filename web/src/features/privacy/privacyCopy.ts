@@ -13,8 +13,8 @@ export interface PrivacyCopy {
 /**
  * What the site sends where, one short section per flow. Each sentence names a flow the code
  * has: the browser's own storage, the FPL forwarder (ADR 0012), the backend's calculations,
- * LLMOPT's model call, the deadline reminder (ADR 0013), the usage record (ADR 0014) and the
- * comments on the contribute page.
+ * the deadline reminder (ADR 0013), the usage record (ADR 0014) and the comments on the
+ * contribute page.
  */
 export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
   en: {
@@ -31,10 +31,6 @@ export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
       {
         title: "Calculations",
         body: "A plan calculated on our server sends your team and league numbers with the request, and the result is kept so the same request is answered again. A plan calculated on your device stays on it.",
-      },
-      {
-        title: "LLMOPT",
-        body: "LLMOPT's chat works with your own model key. What you write and the candidate players for your squad go from your browser straight to the provider you chose, under your key, and that provider's terms apply to them. Our server prepares the request and checks the answer: it receives your text for that, does not write it to its logs, and never receives the key. The key stays only in that tab, is deleted when you leave the page, and is never sent to SquadOpt. Your team number and name are not sent.",
       },
       {
         title: "Deadline reminder",
@@ -64,10 +60,6 @@ export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
       {
         title: "Hesaplamalar",
         body: "Sunucumuzda hesaplanan bir plan için takım ve lig numaran istekle birlikte gönderilir; aynı istek tekrar cevaplansın diye sonuç saklanır. Cihazında hesaplanan plan cihazında kalır.",
-      },
-      {
-        title: "LLMOPT",
-        body: "LLMOPT sohbeti kendi model anahtarınla çalışır. Yazdığın metin ve kadron için aday oyuncular, tarayıcından doğrudan seçtiğin sağlayıcıya, senin anahtarınla gider; bu veriler için o sağlayıcının koşulları geçerlidir. Sunucumuz isteği hazırlar ve cevabı denetler: bunun için metnini alır, kayıtlarına yazmaz, anahtarı ise hiç almaz. Anahtar yalnızca o sekmede kalır, sayfadan çıkınca silinir ve SquadOpt'a hiç gönderilmez. Takım numaran ve adın gönderilmez.",
       },
       {
         title: "Deadline hatırlatıcısı",

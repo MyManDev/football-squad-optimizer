@@ -13,6 +13,7 @@ import { liveBeats, type BeatMoment, type BeatName } from "../src/testSupport/li
 import { TEST_WEEK, testWeek } from "../src/testSupport/liveWeek";
 import { atRest } from "./atRest";
 import { closedWeek, LISTED, LISTED_ENTRY, MARKED } from "./liveWeek";
+import { sidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * LIVE's motion (liveMotion.ts) in a browser: the synthetic Saturday of `liveBeats.ts` read
@@ -88,11 +89,14 @@ export interface LiveTab {
 /** One frame of a read's motion, held at `time` ms. */
 export interface MotionFrame {
   time: number;
-  /** How far the document is wider than the screen. */
-  sideways: number;
+  /** What crosses the screen's left or right edge (sidewaysOverflow.ts). */
+  sideways: string[];
   /** The rows and the rival block whose content is wider than their box. */
   wide: string[];
 }
+
+/** A held frame as the page reads it; its edges are read from outside the page after. */
+type HeldFrame = Omit<MotionFrame, "sideways">;
 
 /** What a newer read moved, held where it was drawn. */
 export interface ReadMotion {
@@ -287,8 +291,14 @@ function holdWhenDrawn(at: string) {
   return true;
 }
 
+/** The held motion brought to `time` ms of its run. */
+function holdAt(time: number) {
+  for (const animation of (window as unknown as { __liveHeld: Animation[] }).__liveHeld)
+    animation.currentTime = time;
+}
+
 /** The held motion at `times` ms of its run, and what it is made of. */
-function framesOf(times: number[]): ReadMotion {
+function framesOf(times: number[]): Omit<ReadMotion, "frames"> & { frames: HeldFrame[] } {
   const held = (window as unknown as { __liveHeld: Animation[] }).__liveHeld;
   const live = document.querySelector("[data-live-page]")!;
   const boxes = [...live.querySelectorAll<HTMLElement>("[data-live-row], [data-live-rival]")];
@@ -305,7 +315,6 @@ function framesOf(times: number[]): ReadMotion {
     for (const animation of held) animation.currentTime = time;
     return {
       time,
-      sideways: document.documentElement.scrollWidth - window.innerWidth,
       wide: boxes
         .filter((box) => box.scrollWidth > box.clientWidth)
         .map((box) => `${describe(box)}: ${box.scrollWidth} > ${box.clientWidth}`),
@@ -474,7 +483,13 @@ export async function readBeat(tab: LiveTab, index: number): Promise<BeatResult>
   let breaths: number | null = null;
   if (drawn !== null) {
     await drawn;
-    measured = await page.evaluate(framesOf, FRAMES);
+    const held = await page.evaluate(framesOf, FRAMES);
+    const frames: MotionFrame[] = [];
+    for (const frame of held.frames) {
+      await page.evaluate(holdAt, frame.time);
+      frames.push({ ...frame, sideways: await sidewaysOverflow(page) });
+    }
+    measured = { ...held, frames };
     if (IN_PLAY.includes(beat.name)) breaths = await finishBreaths(page);
     await page.evaluate(playHeld);
   }
@@ -488,10 +503,10 @@ export async function readBeat(tab: LiveTab, index: number): Promise<BeatResult>
 
 /**
  * The checks every newer read's motion passes: each row whose place within the groups the read
- * changed slides, and the rows that show their own changes are the planner's, at most six; nothing scrolls
- * sideways or overflows a row or the rival block in any held frame, only transform and opacity
- * move, nothing loops, and the light breathes three times exactly when one of the member's
- * rows is played.
+ * changed slides, and the rows that show their own changes are the planner's, at most six;
+ * nothing crosses the screen's edge or overflows a row or the rival block in any held frame,
+ * only transform and opacity move, nothing loops, and the light breathes three times exactly
+ * when one of the member's rows is played.
  */
 export function expectReadMotion(result: BeatResult, name: BeatName, label: string) {
   const motion = result.motion!;
@@ -505,7 +520,7 @@ export function expectReadMotion(result: BeatResult, name: BeatName, label: stri
     );
   }
   for (const frame of motion.frames) {
-    expect(frame.sideways, `${label} at ${frame.time} ms: sideways scroll`).toBeLessThanOrEqual(0);
+    expect(frame.sideways, `${label} at ${frame.time} ms: past the screen's edge`).toEqual([]);
     expect(frame.wide, `${label} at ${frame.time} ms: wider than its box`).toEqual([]);
   }
   expect(

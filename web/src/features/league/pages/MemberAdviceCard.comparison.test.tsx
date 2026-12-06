@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { forgetCounts } from "../../../design/countMotion";
-import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
+import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { EntryAdvice, LeagueViewEnvelope } from "../types";
 import { TOP100_COPY } from "../advice/top100Copy";
@@ -38,12 +38,7 @@ function card(
   return (
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter>
-        <AdviceDetails
-          shown={{ envelope: selected, origin: "computed" }}
-          squad={mockEntrySquadEnvelopes[ENTRY]}
-          rivalSquad={null}
-          windowControl={control}
-        />
+        <AdviceDetails shown={{ envelope: selected, origin: "computed" }} windowControl={control} />
       </MemoryRouter>
     </LanguageProvider>
   );

@@ -1,7 +1,7 @@
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { useLeagueId } from "../useLeague";
 import { Link } from "react-router";
-import { Fragment, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { EmptyState } from "../../../design/components/EmptyState";
@@ -10,8 +10,9 @@ import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { useFixtures } from "../../fixtures/data";
 import type { FixturesPayload } from "../../fixtures/types";
-import { gameweekDeadline, useDeadlineClock } from "../advice/deadline";
+import { gameweekDeadline, useMinuteClock } from "../advice/deadline";
 import { viewerChipLines } from "../chipShape";
+import { MoveArrow } from "../components/memberIcons";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
 import { useOpenRows } from "../components/useOpenRows";
 import { ViewerChips } from "../components/ViewerChips";
@@ -32,10 +33,15 @@ import type {
   Scoreboard,
 } from "../types";
 import { ScoreBug, TopWeek } from "./MemberTopBar";
-import { scoreBugCells } from "./scoreBug";
-import { memberWeekPolicy } from "./memberWeekPolicy";
+import { scoreBugCells, weekFigureLabel } from "./scoreBug";
+import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
+import { useTableNow, type TableNow } from "./tableNow";
+import { betweenDeadlines } from "./betweenDeadlines";
+import { playedBoard } from "./playedBoard";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
+
+const NO_MEMBERS: LeagueMembers["members"] = [];
 
 export function LeagueMembersPage() {
   const { messages } = useLanguage();
@@ -48,17 +54,21 @@ export function LeagueMembersPage() {
   const fixtures = useFixtures();
   // The scoreboard the league race is drawn from; a missing or failed read draws no race.
   const scoreboard = useLeagueScoreboard();
-  // Re-read once a minute, so an open page notices its deadline passing.
-  const deadline = gameweekDeadline(
-    fixtures.data,
-    query.data?.payload.season,
-    query.data?.payload.gameweek,
-  );
-  const now = useDeadlineClock(deadline);
+  // Re-read once a minute and at the week policy's next boundary (a deadline, a kickoff, the
+  // end of a match's window), so an open page notices its deadline passing, and its top bar
+  // moves on with LIVE, at the moment they come.
+  const [boundary, setBoundary] = useState<number | null>(null);
+  const now = useMinuteClock(Date.now, boundary);
   const state =
     query.data === undefined
       ? null
       : memberWeekPolicy(query.data.payload, fixtures.data, scoreboard.data?.payload, now);
+  const nextBoundary = state?.changesIn == null ? null : state.clock + state.changesIn;
+  useEffect(() => {
+    if (boundary === nextBoundary) return undefined;
+    const timer = window.setTimeout(() => setBoundary(nextBoundary), 0);
+    return () => window.clearTimeout(timer);
+  }, [boundary, nextBoundary]);
   const deadlinePassed = state?.planClosed === true ? state.planDeadline : null;
   // The viewer's chips are published from before the deadline. Once it has passed, the bundle
   // the member's page and the LIVE pill read names the chip played at it: one read, held under
@@ -70,6 +80,15 @@ export function LeagueMembersPage() {
     ...LEAGUE_READ,
   });
   const played = viewerBundle.data?.document.current_week ?? null;
+  // The published rows stop at the week before. While this one is played, the game's own
+  // table is laid over them: one read, and none while the week is open.
+  const tableNow = useTableNow(
+    query.data?.payload.members ?? NO_MEMBERS,
+    query.data?.payload ?? null,
+    deadlinePassed !== null,
+    fixtures.data,
+    now,
+  );
   if (query.isPending) return <EmptyState title={copy.loading} />;
   if (query.isError) {
     const missing = query.error instanceof LeagueDataMissing;
@@ -95,6 +114,7 @@ export function LeagueMembersPage() {
         deadlinePassed !== null && played !== null && played.gameweek === gameweek ? played : null
       }
       scoreboard={scoreboard.isError ? null : (scoreboard.data?.payload ?? null)}
+      tableNow={tableNow}
     />
   );
 }
@@ -106,6 +126,8 @@ export function LeagueMembersPage() {
  *
  * Every figure is a published one or arithmetic on published ones: the week net of that
  * week's hit, and the gap to the leader's total. An unknown number is a dash, never 0.
+ * While the week is being played and the game's table has been read (`tableNow`), the rows,
+ * their order and their figures are the table's, and the week's figure is the week so far.
  * The system's paper squad is never a row here, and nothing here links to it.
  *
  * On a phone a row carries what a member looks for first: rank, movement, the team and the
@@ -138,7 +160,10 @@ function Podium({
             {member.rank}
           </span>
           <span className={styles.podiumTeam}>{member.team_name ?? copy.unknownTeam}</span>
-          <Link className={styles.podiumManager} to={memberAddress(leagueId, member.entry_id!)}>
+          <Link
+            className={`${styles.podiumManager} tap-target`}
+            to={memberAddress(leagueId, member.entry_id!)}
+          >
             {member.manager_name ?? copy.unknownMember}
           </Link>
           <span className={`${styles.podiumTotal} num`}>
@@ -158,9 +183,12 @@ export function LeagueMembersView({
   deadlinePassed = false,
   viewerPlayedWeek = null,
   scoreboard = null,
+  tableNow = null,
   now,
 }: {
   envelope: LeagueViewEnvelope<LeagueMembers>;
+  /** The game's table laid over the published rows, while the week is being played. */
+  tableNow?: TableNow | null;
   /** The published scoreboard the league race is drawn from; none, no race. */
   scoreboard?: Scoreboard | null;
   /** The viewer's own squad document, for the bank, the free transfers and the chips. */
@@ -180,9 +208,10 @@ export function LeagueMembersView({
   const viewer = useLeagueIdentity(leagueId).member;
   const view = envelope.payload;
   // A published example can include our virtual team; the visitor list is for members.
-  const rows = view.members.filter(
+  const rows = (tableNow?.members ?? view.members).filter(
     (member): member is HumanEntryView => member.member_kind === "human",
   );
+  const scored = tableNow !== null ? tableNow.scored_gameweek : view.scored_gameweek;
   const viewerRow =
     viewer === null ? null : (rows.find((member) => member.entry_id === viewer.entryId) ?? null);
   const lead = leaderTotal(rows);
@@ -198,6 +227,18 @@ export function LeagueMembersView({
     : null;
   const state = memberWeekPolicy(view, now === undefined ? null : fixtures, scoreboard, now ?? 0);
   const deadline = state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
+  // The heading and the coming deadline follow the same policy as the member page.
+  const week = topBarWeek(state, fixtures, view.season, {
+    gameweek: state.weeks.topBar ?? view.gameweek,
+    deadline,
+    passed: deadlinePassed,
+  });
+  // The members' week figures are the scored week's: last week only while that is the week
+  // before the one the bar names, and otherwise named by its own week.
+  const scoredLabel = weekFigureLabel(scored, week.gameweek, {
+    lastWeek: copy.lastWeekLabel,
+    gameweekShort: messages.common.gameweekShort,
+  });
   // As on the member's page: past the deadline the bank and the free transfers are left out.
   const cells = viewerRow
     ? scoreBugCells(
@@ -206,29 +247,29 @@ export function LeagueMembersView({
         deadlinePassed || state.weeks.resources === null ? null : squad,
         locale,
         copy,
+        scoredLabel,
       )
     : [];
   const count = (value: number) => points(value, 0, locale);
+  const played = playedBoard(
+    scoreboard,
+    view,
+    tableNow,
+    now !== undefined && betweenDeadlines(view, fixtures, now),
+  );
   const race =
-    scoreboard !== null ? leagueRace(scoreboard, view.members, view.scored_gameweek) : null;
+    scoreboard !== null ? leagueRace(scoreboard, view.members, view.scored_gameweek, played) : null;
   const phone = useShellLayout() === "phone";
   // Only a phone draws the fold.
   const fold = useOpenRows();
   // The header the week's figures stand under, in full: the view is labelled with the
   // coming gameweek, the scores are an earlier one's, and net of that week's hits.
-  const weekHeading =
-    view.scored_gameweek === null
-      ? copy.gameweekNetPoints
-      : copy.gameweekNetPointsFor(view.scored_gameweek);
+  const weekHeading = scored === null ? copy.gameweekNetPoints : copy.gameweekNetPointsFor(scored);
 
   return (
     <div className={styles.page}>
       <header className={barStyles.topBar} data-zone="topbar">
-        <TopWeek
-          gameweek={state.weeks.topBar ?? view.gameweek}
-          deadline={deadline}
-          passed={deadlinePassed}
-        />
+        <TopWeek {...week} now={week.deadlineGameweek !== undefined ? now : undefined} />
         <ScoreBug cells={cells} />
       </header>
 
@@ -253,7 +294,7 @@ export function LeagueMembersView({
                 <th scope="col">{copy.team}</th>
                 {phone ? null : (
                   <th scope="col" className={styles.week}>
-                    <span aria-hidden="true">{copy.lastWeekLabel}</span>
+                    <span aria-hidden="true">{scoredLabel}</span>
                     <span className="visually-hidden">{weekHeading}</span>
                   </th>
                 )}
@@ -304,12 +345,19 @@ export function LeagueMembersView({
                           </span>
                           <span className={styles.manager}>
                             <Link
-                              className={styles.memberLink}
+                              className={`${styles.memberLink} tap-target`}
                               to={memberAddress(leagueId, member.entry_id!)}
                             >
                               {member.manager_name ?? copy.unknownMember}
                             </Link>
-                            {isViewer ? <span> · {copy.viewerYouBadge}</span> : null}
+                            {isViewer ? (
+                              // The space, a word joiner and the mark: see .viewerMark.
+                              <span className={styles.viewerMark}>
+                                <span> </span>
+                                {"\u2060"}
+                                <span>· {copy.viewerYouBadge}</span>
+                              </span>
+                            ) : null}
                           </span>
                         </div>
                       </td>
@@ -441,25 +489,5 @@ function Movement({ movement, places }: { movement: RankMovement; places: number
       </span>
       {words === null ? null : <span className="visually-hidden">{words}</span>}
     </>
-  );
-}
-
-function MoveArrow({ direction }: { direction: "up" | "down" }) {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="square"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d={direction === "up" ? "M6 10.5V2M2.5 5.5L6 2l3.5 3.5" : "M6 1.5V10M2.5 6.5L6 10l3.5-3.5"}
-      />
-    </svg>
   );
 }

@@ -37,14 +37,19 @@ export function usagePlace(pathname: string): UsagePlace {
   if (path === "/contribute") return { page: "contribute", tool: "" };
   if (/^\/entry\/[^/]+$/.test(path)) return { page: "team", tool: "week" };
   if (/^\/entry\/[^/]+\/live$/.test(path)) return { page: "team", tool: "live" };
-  if (/^\/entry\/[^/]+\/llmopt$/.test(path)) return { page: "llmopt", tool: "llmopt" };
+  if (/^\/entry\/[^/]+\/(?:decisionopt|llmopt)$/.test(path)) {
+    return { page: "llmopt", tool: "llmopt" };
+  }
+  if (/^\/league\/\d+\/xray$/.test(path)) return { page: "xray", tool: "" };
   const league = LEAGUE_ADDRESS.exec(path);
   if (league === null) return { page: "other", tool: "" };
   const [, members, entry, last] = league;
   if (members === undefined) return { page: "league", tool: "" };
   if (entry === undefined) return { page: "members", tool: "" };
   if (last === undefined) return { page: "member", tool: "week" };
-  if (last === "history" || last === "vs" || last === "live" || last === "llmopt") {
+  // The rules page keeps the word its counts began under, whichever address opened it.
+  if (last === "decisionopt" || last === "llmopt") return { page: "llmopt", tool: "llmopt" };
+  if (last === "history" || last === "vs" || last === "live") {
     return { page: last, tool: last };
   }
   if (last === "reminder") return { page: "reminder", tool: "" };

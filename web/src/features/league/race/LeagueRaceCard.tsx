@@ -1,24 +1,33 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useLanguage } from "../../../i18n/context";
+import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { EntryView } from "../types";
-import { placesMoved, type LeagueRace, type RaceLine } from "./leagueRace";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
+import {
+  placesMoved,
+  RACE_COLUMN,
+  RACE_LEFT as LEFT,
+  RACE_RIGHT as RIGHT,
+  raceColumn,
+  type LeagueRace,
+  type RaceLine,
+} from "./leagueRace";
 import styles from "./LeagueRaceCard.module.css";
 
 /** Every place has its own row this many pixels apart, whatever the league's size. */
 export const RACE_ROW = 20;
-/** Every gameweek has its own column; a long season scrolls inside the chart. */
-export const RACE_COLUMN = 48;
-const LEFT = 32;
 const TOP = 14;
 const BOTTOM = 26;
-const RIGHT = 18;
+/** Where the place numbers end, right-aligned left of the first gameweek. */
+const PLACES_END = LEFT - 12;
+/** The plot starts a little right of the place numbers; the week's band is cut there. */
+const PLOT_LEFT = PLACES_END + 4;
 
-const x = (index: number) => LEFT + index * RACE_COLUMN;
 const y = (place: number) => TOP + (place - 1) * RACE_ROW;
 
 /** The line through a member's places, broken where a week has no place. */
-function path(line: RaceLine): string {
+function path(line: RaceLine, x: (index: number) => number): string {
   let d = "";
   let drawing = false;
   line.ranks.forEach((place, index) => {
@@ -56,20 +65,26 @@ export function LeagueRaceCard({
   const copy = messages.leagueMembers;
   const titleId = useId();
   const memberId = useId();
+  /** The place numbers and the weeks together, as wide as the card: the weeks fill it. */
+  const frame = useRef<HTMLDivElement>(null);
+  /** The weeks alone, which scroll sideways where the season is longer than the card. */
   const chart = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<number | null>(null);
-  const [weekIndex, setWeekIndex] = useState(race.gameweeks.length - 1);
+  const [weekIndex, setWeekIndex] = useState<number | null>(null);
   const highlighted =
     race.lines.find((line) => line.entryId === chosen) ??
     race.lines.find((line) => line.entryId === initialEntry) ??
     race.lines[0]!;
-  const week = Math.min(weekIndex, race.gameweeks.length - 1);
+  const last = race.gameweeks.length - 1;
+  const week = Math.min(weekIndex ?? last, last);
+  const column = raceColumn(race.gameweeks.length, useInnerWidth(frame));
+  const x = (index: number) => LEFT + index * column;
 
   // The latest weeks are the ones a member comes back for, so the chart opens on them.
   useEffect(() => {
     const element = chart.current;
     if (element) element.scrollLeft = element.scrollWidth;
-  }, []);
+  }, [last]);
 
   const names = new Map(
     members.map((member) => [
@@ -78,8 +93,9 @@ export function LeagueRaceCard({
     ]),
   );
   const name = (entryId: number) => names.get(entryId) ?? copy.unknownMember;
-  const width = LEFT + (race.gameweeks.length - 1) * RACE_COLUMN + RIGHT;
+  const width = LEFT + (race.gameweeks.length - 1) * column + RIGHT;
   const height = TOP + (race.places - 1) * RACE_ROW + BOTTOM;
+  const bandHeight = height - BOTTOM + 6;
   const moves = race.lines
     .map((line) => ({ line, moved: placesMoved(line, week) }))
     .filter(
@@ -121,6 +137,7 @@ export function LeagueRaceCard({
           </button>
           <span className={`${styles.weekLabel} num`} aria-live="polite">
             {copy.raceWeek(race.gameweeks[week]!)}
+            {race.gameweeks[week] === race.playedWeek ? <PlayedWeekMark /> : null}
           </span>
           <button
             type="button"
@@ -134,72 +151,92 @@ export function LeagueRaceCard({
         </div>
       </div>
 
-      <div
-        className={styles.chart}
-        ref={chart}
-        tabIndex={0}
-        role="region"
-        aria-label={copy.raceChart(name(highlighted.entryId))}
-      >
+      {/* The place numbers stand beside the weeks rather than among them, so only the weeks
+          scroll: the places stay in view at whichever weeks the chart is, the latest ones a
+          phone opens on as much as the first. The weeks are drawn from where the numbers end,
+          so the two read as one chart. */}
+      <div className={styles.frame} ref={frame}>
         <svg
-          width={width}
+          className={styles.places}
+          width={PLOT_LEFT}
           height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={copy.raceChart(name(highlighted.entryId))}
+          viewBox={`0 0 ${PLOT_LEFT} ${height}`}
+          aria-hidden="true"
         >
-          <rect
-            className={styles.guide}
-            x={-RACE_COLUMN / 2}
-            y={0}
-            width={RACE_COLUMN}
-            height={height - BOTTOM + 6}
-            style={{ transform: `translateX(${x(week)}px)` }}
-          />
           {Array.from({ length: race.places }, (_, index) => (
             <text
               key={index}
               className={styles.place}
-              x={LEFT - 12}
+              x={PLACES_END}
               y={y(index + 1)}
               data-place={index + 1}
             >
               {index + 1}
             </text>
           ))}
-          {race.gameweeks.map((gameweek, index) => (
-            <text key={gameweek} className={styles.gameweek} x={x(index)} y={height - 6}>
-              {gameweek}
-            </text>
-          ))}
-          {[...others, highlighted].map((line) => (
-            <g
-              key={line.entryId}
-              className={styles.member}
-              data-entry={line.entryId}
-              data-highlighted={line === highlighted ? "" : undefined}
-              onClick={() => setChosen(line.entryId)}
-            >
-              <path className={styles.hit} d={path(line)} />
-              <path className={styles.line} d={path(line)} />
-            </g>
-          ))}
-          {highlighted.ranks.map((place, index) => {
-            if (place === null) return null;
-            const moved = placesMoved(highlighted, index);
-            const kind = moved === null || moved === 0 ? undefined : moved > 0 ? "gained" : "lost";
-            return (
-              <circle
-                key={index}
-                className={styles.mark}
-                cx={x(index)}
-                cy={y(place)}
-                r={kind ? 5 : 3}
-                data-move={kind}
-              />
-            );
-          })}
         </svg>
+        <div
+          className={styles.chart}
+          ref={chart}
+          tabIndex={0}
+          role="region"
+          aria-label={copy.raceChart(name(highlighted.entryId))}
+        >
+          <svg
+            width={width - PLOT_LEFT}
+            height={height}
+            viewBox={`${PLOT_LEFT} 0 ${width - PLOT_LEFT} ${height}`}
+            role="img"
+            aria-label={copy.raceChart(name(highlighted.entryId))}
+          >
+            {/* The selected week's band: the narrowest column wide, centred on its week. This
+                drawing starts where the place numbers end, so the band never runs under them.
+                Every column width draws a band of its own, so the first measurement of the page
+                and a resize move nothing; only a step to another week slides it. */}
+            <rect
+              key={column}
+              className={styles.guide}
+              x={-RACE_COLUMN / 2}
+              y={0}
+              width={RACE_COLUMN}
+              height={bandHeight}
+              style={{ transform: `translateX(${x(week)}px)` }}
+            />
+            {race.gameweeks.map((gameweek, index) => (
+              <text key={gameweek} className={styles.gameweek} x={x(index)} y={height - 6}>
+                {gameweek}
+              </text>
+            ))}
+            {[...others, highlighted].map((line) => (
+              <g
+                key={line.entryId}
+                className={styles.member}
+                data-entry={line.entryId}
+                data-highlighted={line === highlighted ? "" : undefined}
+                onClick={() => setChosen(line.entryId)}
+              >
+                <path className={styles.hit} d={path(line, x)} />
+                <path className={styles.line} d={path(line, x)} />
+              </g>
+            ))}
+            {highlighted.ranks.map((place, index) => {
+              if (place === null) return null;
+              const moved = placesMoved(highlighted, index);
+              const kind =
+                moved === null || moved === 0 ? undefined : moved > 0 ? "gained" : "lost";
+              return (
+                <circle
+                  key={index}
+                  className={styles.mark}
+                  cx={x(index)}
+                  cy={y(place)}
+                  r={kind ? 5 : 3}
+                  data-move={kind}
+                />
+              );
+            })}
+          </svg>
+        </div>
       </div>
 
       {/* The first settled week has no week before it for a place to change from. */}

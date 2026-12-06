@@ -729,8 +729,8 @@ def test_a_failing_computation_ends_the_job_without_leaking_the_inside(
     assert str(backend.config.store_root) not in json.dumps(view)
 
     served = client.get(route, params={"strategy": COMPUTED_MODE, "window": COMPUTED_WINDOW})
-    assert served.status_code == 404, served.text
-    assert "Traceback" not in served.text
+    assert served.status_code == 204, served.text
+    assert served.content == b""
 
 
 def test_the_loop_stops_when_asked_and_finishes_the_job_in_hand(
@@ -1575,7 +1575,7 @@ def test_disabled_central_injuries_cannot_reach_advice_or_cache(running, monkeyp
     failed = run_advice_worker_once(backend.queue, backend.cache, compute, at_utc=_now_stamp())
     assert failed is not None and failed.status == "failed"
     assert failed.error is not None and failed.error.code == "ADVICE_FAILED"
-    assert client.get(route, params=request).status_code == 404
+    assert client.get(route, params=request).status_code == 204
 
 
 def _served_bytes(backend: Any, advice: dict[str, Any], captured_at_utc: str) -> bytes:
@@ -2123,7 +2123,7 @@ def test_price_scenario_refuses_the_unfunded_old_transfer_and_can_reoptimize(con
     }
     job, replay = run({**fixed, "scenario": scenario})
     assert job["status"] == "failed" and job["error_code"] == "PLAN_NOT_FOUND", job
-    assert replay.status_code == 404
+    assert replay.status_code == 204
 
     job, reoptimized = run({"scenario": scenario})
     assert job["status"] == "completed" and reoptimized.status_code == 200, job
@@ -2169,7 +2169,7 @@ def test_preferences_round_trip_through_http_worker_cache(confirmed_running):
     assert payload["preferences"] == preferences
     assert payload["transfer_hit_points"] == 0
     assert {1001, 1004} <= {p["player_id"] for p in payload["starting_xi"] + payload["bench"]}
-    assert client.get(route, params={"strategy": "saf-puan", "window": 1}).status_code == 404
+    assert client.get(route, params={"strategy": "saf-puan", "window": 1}).status_code == 204
     conflict = client.post(
         route,
         json=confirmed_request({**body, "preferences": {"no_hits": False}}),
@@ -2766,7 +2766,7 @@ def test_a_member_asks_for_a_top100_setting_and_gets_it(
     again = client.post(route, json=body)
     assert again.status_code == 200 and again.content == served.content
     plain = {"strategy": COMPUTED_MODE, "window": COMPUTED_WINDOW}
-    assert client.get(route, params=plain).status_code == 404
+    assert client.get(route, params=plain).status_code == 204
 
     # It is the batch's document: the same producer, the same inputs, the same payload.
     context = backend.contexts.current()

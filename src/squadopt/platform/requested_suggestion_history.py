@@ -9,7 +9,6 @@ import os
 import re
 import tempfile
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,7 +16,11 @@ from typing import Any
 import jsonschema
 
 from squadopt.application.advice_record import scoring_document
-from squadopt.application.weekly_suggestion_eval import CONTRACT_VERSION, score_selected_week
+from squadopt.application.weekly_suggestion_eval import (
+    CONTRACT_VERSION,
+    score_selected_week,
+    week_document,
+)
 from squadopt.data.atomic import replace_retrying
 from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
 from squadopt.data.sources.fpl_live import (
@@ -160,7 +163,11 @@ def requested_week(
     # Dataclass tuples become JSON arrays, including nested actual-transfer details.
     result: dict[str, Any] = json.loads(
         json.dumps(
-            {**asdict(reviewed), "advice_source": "requested_server", "request_cache_key": key},
+            {
+                **week_document(reviewed),
+                "advice_source": "requested_server",
+                "request_cache_key": key,
+            },
             allow_nan=False,
         )
     )

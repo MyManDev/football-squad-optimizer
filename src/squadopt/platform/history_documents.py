@@ -135,8 +135,37 @@ def history_schema() -> dict[str, Any]:
         },
     }
     required_week = list(week)
+    # Written only on a week reviewed once its matches were over, before the game's check.
+    week["data_checked"] = {"const": False}
     week["advice_source"] = {"const": "requested_server"}
     week["request_cache_key"] = {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+    id_list = {"type": "array", "items": identifier, "uniqueItems": True}
+    move_ids = {
+        key: {"type": ["integer", "null"], "minimum": 1} for key in ("player_out", "player_in")
+    }
+    lineup = {
+        "starting_xi": {**id_list, "minItems": 11, "maxItems": 11},
+        "bench": {**id_list, "minItems": 4, "maxItems": 4},
+        "captain": identifier,
+        "vice_captain": identifier,
+        "chip": chip,
+        "transfer_hit_points": {"type": "integer", "minimum": 0},
+        "moves": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": move_ids,
+                "required": list(move_ids),
+                "additionalProperties": False,
+            },
+        },
+    }
+    week["recorded_lineup"] = {
+        "type": "object",
+        "properties": lineup,
+        "required": list(lineup),
+        "additionalProperties": False,
+    }
     week["recorded_plans"] = {
         "type": "array",
         "items": {

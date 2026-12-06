@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readReply } from "../../../testSupport/intentReply";
-import { EMPTY_DRAFT, MAX_MESSAGE_LENGTH, MAX_QUESTION_LENGTH } from "./intent";
+import { EMPTY_DRAFT } from "./intent";
 import { restoreRun } from "./planRun";
 import {
   checkedPlanSession,
@@ -236,7 +235,6 @@ describe("createPlanSessionStore", () => {
       draft: { hard: [{ kind: "hold_transfers" as const }], soft: [] },
       confirmation: { wildcardNotHeld: false, sending: true as const },
       reference: { gameweek: GAMEWEEK, window: 1 as const, net: null, weeks: [] },
-      clarification: { message: "A prior instruction", question: "Which player?" },
     };
     store.save(latest);
     expect(memory.read(context)).toEqual(latest);
@@ -278,7 +276,6 @@ describe("createPlanSessionStore", () => {
     createPlanSessionStore(context).save({
       draft,
       confirmation,
-      clarification: { message: "A prior instruction", question: "Which player?" },
       reference: { gameweek: GAMEWEEK, window: 1, net: null, weeks: [] },
     });
     expect(readPlanSession({ ...context, basis: "other" })).toEqual({ draft });
@@ -316,13 +313,19 @@ describe("checkedPlanSession", () => {
     expect(checkedPlanSession(squadOnly, OWNED, GAMEWEEK)?.draft).toEqual(squadOnly.draft);
   });
 
-  it("restores a clarification at the full message and question lengths", () => {
-    const clarification = {
-      message: "m".repeat(MAX_MESSAGE_LENGTH),
-      question: "q".repeat(MAX_QUESTION_LENGTH),
+  it("restores the rules and the run of a session an earlier page saved with a conversation", () => {
+    const saved = {
+      draft: { hard: [{ kind: "keep_player", player_id: 1 }], soft: [] },
+      clarification: { message: "Keep one of mine", question: "Which player?" },
+      confirmation: { wildcardNotHeld: false },
     };
-    const session = checkedPlanSession({ draft: EMPTY_DRAFT, clarification }, ROSTER, GAMEWEEK);
-    expect(session?.clarification).toEqual(clarification);
+    const session = checkedPlanSession(saved, ROSTER, GAMEWEEK);
+    expect(session).toEqual({
+      draft: saved.draft,
+      reference: undefined,
+      confirmation: { wildcardNotHeld: false, followups: undefined },
+    });
+    expect(session).not.toHaveProperty("clarification");
   });
 
   it("restores a run confirmed just before the reload, before any follow-up started", () => {
@@ -338,22 +341,5 @@ describe("checkedPlanSession", () => {
     });
     const odd = { draft: EMPTY_DRAFT, confirmation: { wildcardNotHeld: false, sending: "yes" } };
     expect(checkedPlanSession(odd, ROSTER, GAMEWEEK)?.confirmation).not.toHaveProperty("sending");
-  });
-});
-
-describe("a clarification question", () => {
-  const ask = (question: string) =>
-    readReply(new Response(JSON.stringify({ status: "clarification", message: question })), ROSTER);
-
-  it("is read up to the length the session restores", async () => {
-    const question = "q".repeat(MAX_QUESTION_LENGTH);
-    await expect(ask(` ${question} `)).resolves.toEqual({
-      status: "clarification",
-      message: question,
-    });
-  });
-
-  it("is refused past that length, so a saved question is never dropped on restore", async () => {
-    await expect(ask("q".repeat(MAX_QUESTION_LENGTH + 1))).rejects.toThrow("Invalid response");
   });
 });

@@ -279,14 +279,10 @@ async function expectMemberDrawn(entryId: number, language: Language) {
   expect(decision).not.toBeNull();
   await waitFor(() => expect(within(decision).queryByText(copy.loadingAdvice)).toBeNull(), WAIT);
 
-  const selection = resolvePublishedAdvice(
-    new URLSearchParams(),
-    squad.league_id,
-    entryId,
-    league.members,
-    index,
-    { season: squad.season, gameweek: squad.gameweek },
-  );
+  const selection = resolvePublishedAdvice(new URLSearchParams(), squad.league_id, entryId, index, {
+    season: squad.season,
+    gameweek: squad.gameweek,
+  });
   if (index.menu === "device") {
     expect(selection.status).toBe("not-listed");
     expect(index.computed).toEqual([]);
@@ -344,7 +340,6 @@ async function expectBreakageNoticed(entryId: number) {
     new URLSearchParams(),
     squad.payload.league_id,
     entryId,
-    league.members,
     index,
     { season: squad.payload.season, gameweek: squad.payload.gameweek },
   );

@@ -138,25 +138,6 @@ export function RivalDuel({
                 {signedPoints(duel.difference, 1, locale)} <PointsUnit />
               </dd>
             </div>
-            <div className={styles.part}>
-              <dt>{copy.duelFromPlayers}</dt>
-              <dd className="num">{signedPoints(duel.fromPlayers, 1, locale)}</dd>
-            </div>
-            <div className={styles.part}>
-              <dt>{copy.duelFromCaptains}</dt>
-              <dd>
-                <span className={styles.captains}>
-                  {duel.member.captain.short_name || duel.member.captain.name}
-                  {" · "}
-                  {duel.rival.captain.short_name || duel.rival.captain.name}
-                </span>{" "}
-                <span className="num">{signedPoints(duel.fromCaptains, 1, locale)}</span>
-              </dd>
-            </div>
-            <div className={styles.part}>
-              <dt className="visually-hidden">{copy.duelSharedMark}</dt>
-              <dd>{copy.duelShared(duel.shared.size)}</dd>
-            </div>
           </dl>
           <Side side={duel.rival} title={nameOf(rival!.payload.entry)} shared={duel.shared} />
         </div>

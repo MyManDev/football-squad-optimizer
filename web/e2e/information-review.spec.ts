@@ -10,6 +10,7 @@ import type {
 } from "../src/features/league/types";
 import { isAdvicePayload } from "../src/features/league/advice/adviceShape";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /** Hypothetical arithmetic fixture, not a captured forecast or a measured gain.
  * Only the starting keeper is uncertain: q=.5, conditional points=6. His reserve
@@ -347,11 +348,7 @@ for (const [window, width, modelVersion] of [
         );
       }),
     ).toBe(true);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     const expandedLineups = page.locator('details[data-testid^="week-lineup-"][open]');
     await expect(expandedLineups).toHaveCount(window + 2 * (window - 1));
     expect(

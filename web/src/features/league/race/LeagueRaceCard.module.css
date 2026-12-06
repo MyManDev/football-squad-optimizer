@@ -82,13 +82,40 @@
   text-align: center;
 }
 
+/* The place numbers beside the weeks: only the weeks scroll, so the places stay in view. */
+.frame {
+  display: flex;
+  align-items: flex-start;
+}
+
+.places {
+  display: block;
+  flex: none;
+}
+
 .chart {
+  flex: 1;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
 }
 
 .chart svg {
   display: block;
+}
+
+/* While the keyboard is on the weeks, its ring goes round the place numbers and the weeks
+   together, as it did when the numbers scrolled with the weeks, so it never runs between the
+   two. A browser that cannot tell the chart where the focus is keeps the weeks' own ring. */
+@supports selector(:has(*)) {
+  .chart:focus-visible {
+    outline: none;
+  }
+
+  .frame:has(> .chart:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
 }
 
 .guide {

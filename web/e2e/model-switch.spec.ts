@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Route } from "@playwright/test";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { atRest } from "./atRest";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 
 // The model-switch highlight (#1131) in a real browser. The football model comes only from the
 // compute service, so this runs on a build that names one (VITE_ADVICE_API_ORIGIN) and answers
@@ -69,7 +69,9 @@ async function switchModel(browser: Browser, reducedMotion: "reduce" | "no-prefe
   await page.route(`${API}/api/v1/leagues/352490/entries/${ENTRY}/advice**`, (route) =>
     route.request().method() === "POST" && route.request().url().includes("model=football")
       ? answer(route, 200, footballPlan())
-      : answer(route, 404, { error: { code: "NOT_COMPUTED" } }),
+      : route.request().method() === "GET"
+        ? adviceNotStored(route, CORS)
+        : answer(route, 404, { error: { code: "NOT_COMPUTED" } }),
   );
   await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
   await expect(page.getByRole("heading", { name: COPY.decisionTitle })).toBeVisible();

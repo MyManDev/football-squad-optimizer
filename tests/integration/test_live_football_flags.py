@@ -491,7 +491,7 @@ def test_sealed_learned_flags_reach_the_http_worker_and_its_cached_member_answer
     capture = backend.contexts.capture(backend.contexts.current())
     assert capture.switches.football_bundle_sha256 == sealed.fingerprint
     assert client.get(route, params=body).content == served.content
-    assert client.get(route, params={**body, "model": "current"}).status_code == 404
+    assert client.get(route, params={**body, "model": "current"}).status_code == 204
 
 
 def reseal(document, companion):

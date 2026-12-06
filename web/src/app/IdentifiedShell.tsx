@@ -5,7 +5,11 @@ import { PageShell } from "../design/components/PageShell";
 import { useShellLayout } from "../design/shell/layout";
 import { NO_IDENTITY, type ShellIdentity } from "../design/shell/nav";
 import { useLeagueIdentity } from "../features/league/identity/useLeagueIdentity";
-import { useLivePill, type LivePillTarget } from "../features/league/live/useLivePill";
+import {
+  useLivePill,
+  useLiveWeekOn,
+  type LivePillTarget,
+} from "../features/league/live/useLivePill";
 import { ReminderSwitch } from "../features/reminder/ReminderSwitch";
 import { useLanguage } from "../i18n/context";
 import {
@@ -19,8 +23,9 @@ import {
 /**
  * The app shell with the visitor's identity handed in. The shell lives in design/, which
  * reads nothing of the league feature, so the league and the claimed member reach it here
- * as plain props: the sidebar's links, the identity block and its Değiştir, and the phone
- * bar's LIVE pill, the address it opens while one of the member's matches is in its window.
+ * as plain props: the sidebar's links, the identity block and its Değiştir, whether the live
+ * week is being played (the sidebar lists LIVE only then), and the phone bar's LIVE pill, the
+ * address it opens while one of the member's matches is in its window.
  */
 export function IdentifiedShell({ children }: { children: ReactNode }) {
   const { messages, language } = useLanguage();
@@ -74,6 +79,8 @@ export function IdentifiedShell({ children }: { children: ReactNode }) {
   // Only the phone bar has the pill, so nothing is read for it on a wider screen.
   const phone = useShellLayout() === "phone";
   const live = useLivePill(pillTarget, phone);
+  // The sidebar lists LIVE only while the live week is played, on every screen.
+  const liveWeek = useLiveWeekOn(pillTarget);
 
   const reminder = useMemo(
     () =>
@@ -89,6 +96,7 @@ export function IdentifiedShell({ children }: { children: ReactNode }) {
       onChangeMember={onChangeMember}
       whoExtra={<ReminderSwitch target={reminder} />}
       live={live}
+      liveWeek={liveWeek}
     >
       {children}
     </PageShell>

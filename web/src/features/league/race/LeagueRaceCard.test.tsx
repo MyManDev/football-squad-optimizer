@@ -4,7 +4,7 @@
  * stepped through with whose place changed, no list of point gaps under the table, fifty members on fixed rows that never meet, and the
  * stylesheet's motion tokens and thumb-sized controls.
  */
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryRouter } from "react-router";
@@ -25,8 +25,15 @@ import {
 import { LeagueMembersPage, LeagueMembersView } from "../pages/LeagueMembersPage";
 import { LeagueDataMissing } from "../dataErrors";
 import type { EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
-import { leagueRace } from "./leagueRace";
-import { LeagueRaceCard, RACE_COLUMN, RACE_ROW } from "./LeagueRaceCard";
+import {
+  leagueRace,
+  RACE_COLUMN,
+  RACE_COLUMN_MAX,
+  RACE_LEFT,
+  RACE_RIGHT,
+  raceColumn,
+} from "./leagueRace";
+import { LeagueRaceCard, RACE_ROW } from "./LeagueRaceCard";
 
 afterEach(cleanup);
 beforeEach(() => forgetIdentity());
@@ -52,11 +59,17 @@ function show(initialEntry: number | null = null, language: Language = "tr") {
 }
 
 const chart = () => screen.getByRole("img");
+/** The drawing of the place numbers, which stands beside the weeks and never scrolls. */
+const placesOf = (container: HTMLElement) =>
+  container.querySelector("text[data-place]")!.closest("svg")!;
 const highlightedEntry = (container: HTMLElement) =>
   Number(container.querySelector("[data-highlighted]")!.getAttribute("data-entry"));
 const marks = (container: HTMLElement) =>
   [...container.querySelectorAll("circle")].map((mark) => mark.getAttribute("data-move"));
 const step = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** The selected week's band, the one rect the weeks' drawing holds. */
+const bandOf = (container: HTMLElement) =>
+  container.querySelector("svg[role='img'] > rect") as SVGRectElement;
 
 describe("one timeline with a rank change", () => {
   it("keeps the current timeline endpoint when a new checked week has no member rows", () => {
@@ -116,7 +129,7 @@ describe("one timeline with a rank change", () => {
 
   it("moves the week's band to the gameweek stepped to", () => {
     const { container } = show();
-    const band = () => (container.querySelector("rect") as SVGRectElement).style.transform;
+    const band = () => bandOf(container).style.transform;
     const last = band();
     step(COPY.racePrevious);
     expect(band()).not.toBe(last);
@@ -124,10 +137,14 @@ describe("one timeline with a rank change", () => {
   });
 
   it("names what scrolls sideways and lets the keyboard reach it: the chart and its table", () => {
-    show(22);
+    const { container } = show(22);
     const scrolling = screen.getByRole("region", { name: COPY.raceChart("M22") });
     expect(scrolling).toContainElement(chart());
     expect(scrolling).toHaveAttribute("tabindex", "0");
+    // The place numbers stand beside what scrolls, so they stay in view at any week.
+    expect(scrolling).not.toContainElement(
+      container.querySelector<SVGTextElement>("text[data-place]"),
+    );
     const table = screen.getByRole("region", { name: "M22" });
     expect(table).toContainElement(screen.getByRole("table", { name: "M22" }));
     expect(table).toHaveAttribute("tabindex", "0");
@@ -213,9 +230,15 @@ describe("a league of fifty over a season", () => {
         <LeagueRaceCard race={race} members={members} />
       </LanguageProvider>,
     );
-    const svg = container.querySelector("svg")!;
+    // The place numbers and the weeks beside them, each drawn one to one, the weeks from
+    // where the numbers end.
+    const places = placesOf(container);
+    const svg = chart();
+    expect(places.getAttribute("viewBox")).toBe(
+      `0 0 ${places.getAttribute("width")} ${places.getAttribute("height")}`,
+    );
     expect(svg.getAttribute("viewBox")).toBe(
-      `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
+      `${places.getAttribute("width")} 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
     );
     const rows = [...container.querySelectorAll("text[data-place]")].map((label) =>
       Number(label.getAttribute("y")),
@@ -223,7 +246,120 @@ describe("a league of fifty over a season", () => {
     expect(rows).toHaveLength(race.places);
     const gaps = rows.slice(1).map((value, index) => value - rows[index]!);
     expect(new Set(gaps)).toEqual(new Set([RACE_ROW]));
-    expect(Number(svg.getAttribute("width"))).toBe(32 + 37 * RACE_COLUMN + 18);
+    expect(Number(places.getAttribute("width")) + Number(svg.getAttribute("width"))).toBe(
+      32 + 37 * RACE_COLUMN + 18,
+    );
+  });
+});
+
+describe("a chart as wide as its page", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * A chart region `width` pixels wide, as a browser's layout would report it. The function
+   * it returns resizes the region to another width.
+   */
+  function laidOut(width: number) {
+    let resized = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(width);
+    return (next: number) => {
+      clientWidth.mockReturnValue(next);
+      act(() => resized());
+    };
+  }
+
+  it("keeps the narrowest column where the weeks do not fit, so a phone scrolls as before", () => {
+    expect(raceColumn(12, 358)).toBe(RACE_COLUMN);
+    expect(raceColumn(12, null)).toBe(RACE_COLUMN);
+    expect(raceColumn(1, 1100)).toBe(RACE_COLUMN);
+  });
+
+  it("stretches the weeks to fill a wide page, up to the widest column", () => {
+    // Twelve weeks across the members page's 1100 px content column at 1440 px.
+    expect(raceColumn(12, 1100)).toBe(95);
+    expect(raceColumn(3, 1100)).toBe(RACE_COLUMN_MAX);
+  });
+
+  it("draws every row, line, mark and the week's band on the stretched column, unscaled", () => {
+    laidOut(1100);
+    const { container } = show();
+    const places = placesOf(container);
+    const svg = chart();
+    const column = raceColumn(3, 1100);
+    const weeks = [0, 1, 2].map((index) => RACE_LEFT + index * column);
+    // The place numbers and the weeks beside them reach as far as the stretched columns, the
+    // weeks drawn one to one from where the numbers end.
+    expect(Number(places.getAttribute("width")) + Number(svg.getAttribute("width"))).toBe(
+      weeks[2]! + RACE_RIGHT,
+    );
+    expect(svg.getAttribute("viewBox")).toBe(
+      `${places.getAttribute("width")} 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
+    );
+    // Each week's label, each of the brought-forward line's marks and every point of every
+    // line stand on the stretched column.
+    const labels = [...container.querySelectorAll("text:not([data-place])")].map((label) =>
+      Number(label.getAttribute("x")),
+    );
+    expect(labels).toEqual(weeks);
+    const marks = [...container.querySelectorAll("circle")].map((mark) =>
+      Number(mark.getAttribute("cx")),
+    );
+    expect(marks).toEqual(weeks);
+    const lines = [...container.querySelectorAll("path")];
+    expect(lines).toHaveLength(6);
+    for (const line of lines) {
+      const points = [...line.getAttribute("d")!.matchAll(/[ML](\S+) /g)].map((point) =>
+        Number(point[1]),
+      );
+      expect(points).toEqual(weeks);
+    }
+    // The rows keep their height.
+    const rows = [...container.querySelectorAll("text[data-place]")].map((label) =>
+      Number(label.getAttribute("y")),
+    );
+    expect(rows.slice(1).map((value, index) => value - rows[index]!)).toEqual([RACE_ROW, RACE_ROW]);
+    // The band keeps the narrowest column's width, centred on the last week, in the weeks'
+    // drawing, which starts right of the place numbers and ends with the chart.
+    const band = bandOf(container);
+    expect(band.getAttribute("width")).toBe(String(RACE_COLUMN));
+    expect(Number(band.getAttribute("x"))).toBe(-RACE_COLUMN / 2);
+    expect(band.style.transform).toBe(`translateX(${weeks[2]}px)`);
+    const [start, , drawn] = band.ownerSVGElement!.getAttribute("viewBox")!.split(" ").map(Number);
+    const placesEnd = Number(container.querySelector("text[data-place]")!.getAttribute("x"));
+    expect(start!).toBeGreaterThan(placesEnd);
+    expect(start! + drawn!).toBe(weeks[2]! + RACE_RIGHT);
+  });
+
+  it("draws a new band for a new column width, and slides the same band through the weeks", () => {
+    const resize = laidOut(1100);
+    const { container } = show();
+    const wide = bandOf(container);
+    // A resize redraws the band where it belongs; nothing slides without a step.
+    resize(200);
+    const column = raceColumn(3, 200);
+    expect(column).not.toBe(raceColumn(3, 1100));
+    const narrow = bandOf(container);
+    expect(narrow).not.toBe(wide);
+    expect(narrow.style.transform).toBe(`translateX(${RACE_LEFT + 2 * column}px)`);
+    // A step moves the same band, so the browser slides it to the week stepped to.
+    step(COPY.racePrevious);
+    expect(bandOf(container)).toBe(narrow);
+    expect(narrow.style.transform).toBe(`translateX(${RACE_LEFT + column}px)`);
   });
 });
 
