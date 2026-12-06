@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from scripts._advice_fixed_lineup import paired_interval
+
 
 def markdown(result: dict[str, Any]) -> str:
     summary = result["per_season"]
@@ -121,6 +123,23 @@ def markdown(result: dict[str, Any]) -> str:
                 for key in ("noise_envelope_90", "smallest_mean_above_noise")
             )
         lines.append("| " + " | ".join(cells) + " |")
+    weeks = [(s["season"], w["gameweek"]) for s in result["seasons"] for w in s["free_chain"][1:]]
+    lines.extend(
+        [
+            "",
+            "The smallest nonzero pooled change is one point across all decisions. A positive "
+            "lower bound also depends on how the gain is distributed. The table applies the "
+            "same whole-week resampling to a synthetic gain of one point on each of the first "
+            "one, two or three inherited deadlines of 2021-22. Every other week gains zero.",
+            "",
+            "| Changed deadlines | Mean points | Pooled 90% interval |",
+            "| ---: | ---: | ---: |",
+        ]
+    )
+    for count in (1, 2, 3):
+        signals = [(s, gw, float(i < count)) for i, (s, gw) in enumerate(weeks)]
+        low, high = paired_interval(signals)
+        lines.append(f"| {count} | {count / inherited:.6f} | [{low:.6f}, {high:.6f}] |")
     lines.extend(
         [
             "",
@@ -156,13 +175,15 @@ def markdown(result: dict[str, Any]) -> str:
             f"The two four-season passes took {timing['pass_wall_seconds'][0]:.2f} and "
             f"{timing['pass_wall_seconds'][1]:.2f} wall seconds including startup and reads.",
             "",
-            "Use the four-season CSV preparation command in "
-            "[the prior reading](advice_eleven_loss.md#reproduction). Run against the original "
-            "development plan witnesses and the four named Vaastav season directories.",
+            "Prepare the decision tables from the original hash-pinned four-season handoff. "
+            "The default plan witnesses are the tracked development prefix of the eleven-loss "
+            "record. The input digest checks precede the first solve.",
             "",
             "```sh",
-            "python -m scripts.measure_inherited_squad_folds --development <prepared-folds> "
-            "--plans <opening-plans> --archive <vaastav-fpl> --scratch <scratch>",
+            'python -m scripts._advice_regret_folds --archive "$ARCHIVE" '
+            '--directory "$FROZEN_HANDOFF" --output "$FOLDS"',
+            'python -m scripts.measure_inherited_squad_folds --development "$FOLDS" '
+            '--archive "$ARCHIVE" --scratch "$SCRATCH"',
             "```",
             "",
             "## Registering a future experiment",
