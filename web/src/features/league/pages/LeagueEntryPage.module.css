@@ -16,11 +16,13 @@
   }
 }
 
+/* The entry title keeps the face it was first set in, without the poster rule's spacing. */
 .title {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-entry);
   font-size: clamp(3rem, 2rem + 4vw, 4.5rem);
   font-weight: 800;
+  letter-spacing: normal;
   line-height: 1.05;
 }
 

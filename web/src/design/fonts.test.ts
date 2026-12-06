@@ -25,6 +25,7 @@ const read = (relative: string) => readFileSync(join(WEB, relative), "utf-8");
 
 /** The faces the stylesheets ask for; each comes as latin-ext, the Turkish cut, then latin. */
 const FACES = [
+  ["Barlow Semi Condensed", 800],
   ["Bebas Neue", 400],
   ["Space Grotesk", 400],
   ["Space Grotesk", 500],
