@@ -6,8 +6,7 @@ import { FIXTURES_QUERY } from "../../fixtures/data";
 import { checkedAdvice } from "../advice/adviceResponse";
 import { resolvePublishedAdvice } from "../advice/adviceSelection";
 import { gameweekDeadline } from "../advice/deadline";
-import { useCaptureTable, useEntryBundle, ForwarderRefused } from "../forwarded/reads";
-import { liveWeek } from "../forwarder/client";
+import { useCaptureTable, useEntryBundle, liveWeekQuery } from "../forwarded/reads";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
 import type { SuggestionHistory, WeekReview } from "./historyData";
@@ -88,12 +87,7 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     bundle.data.document.current_week?.gameweek === gameweek;
   const table = useCaptureTable(read ? league.devicePlan! : null);
   const live = useQuery({
-    queryKey: ["played-review-live", season, gameweek],
-    queryFn: async ({ signal }) => {
-      const answer = await liveWeek(gameweek, { signal });
-      if (!answer.ok) throw new ForwarderRefused(answer.reason);
-      return answer.document;
-    },
+    ...liveWeekQuery(season, gameweek),
     enabled: read === true,
     ...LEAGUE_READ,
   });
