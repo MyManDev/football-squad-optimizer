@@ -1286,6 +1286,7 @@ def plan_transfer_horizon(
     package_gate: bool = False,
     priority_program: PriorityProgram | None = None,
     priority_reference: PriorityReference | None = None,
+    trial_pool: bool = False,
 ) -> tuple[TransferPlanResult, TransferPlanningConfig]:
     """Plan several gameweeks from the held squad and one projection horizon.
 
@@ -1638,6 +1639,7 @@ def plan_transfer_horizon(
             linearization_level=linearization_level,
             preferences=preferences,
             protect_hold=True,
+            trial_pool=trial_pool and projection_horizon.model_name != "fixture_football_candidate",
         )
     )
     if information is not None:

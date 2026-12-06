@@ -288,7 +288,12 @@ def advise_window_with_top100(
     picks = _requested_picks(request, request.entry_id, provider=provider, inputs=inputs)
     base = window_horizon(inputs, request.window, horizon_builder)
     plan = solve_window_plan(
-        picks, inputs, rules, weighted_horizon(base, counts.counts, weight), window=request.window
+        picks,
+        inputs,
+        rules,
+        weighted_horizon(base, counts.counts, weight),
+        window=request.window,
+        weighted_points=True,
     )
     weeks = _rebased_weeks(plan, base)
     payload = window_payload(

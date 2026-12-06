@@ -16,7 +16,9 @@ paper entry, so nothing a member is told can depend on the system's own squad.
 import functools
 import logging
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -944,6 +946,19 @@ def window_horizon(
     return horizon_builder(tuple(range(gameweek, gameweek + window)))
 
 
+_SERVICE_WINDOW_POOL_TRIAL = ContextVar("service_window_pool_trial", default=False)
+
+
+@contextmanager
+def service_window_pool_trial() -> Iterator[None]:
+    """Opt in to the plain member service window experiment for this call context."""
+    token = _SERVICE_WINDOW_POOL_TRIAL.set(True)
+    try:
+        yield
+    finally:
+        _SERVICE_WINDOW_POOL_TRIAL.reset(token)
+
+
 def solve_window_plan(
     picks: EntryPicks,
     inputs: RecommendationInputs,
@@ -952,6 +967,7 @@ def solve_window_plan(
     *,
     window: int,
     first_week_overlap: FirstWeekOverlap | None = None,
+    weighted_points: bool = False,
 ) -> TransferPlanResult:
     """The multi-week plan under the member window's budget, or a refusal.
 
@@ -975,6 +991,12 @@ def solve_window_plan(
         ),
         first_week_overlap=first_week_overlap,
         linearization_level=WINDOW_LINEARIZATION_LEVEL,
+        trial_pool=(
+            _SERVICE_WINDOW_POOL_TRIAL.get()
+            and window in (3, 5)
+            and first_week_overlap is None
+            and not weighted_points
+        ),
     )
     if wall_clock_stopped_the_search(plan.solver_status, plan.diagnostics):
         raise SolverWallTimeLimit(
