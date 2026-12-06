@@ -165,6 +165,7 @@ do not move.
 | `measure_advice_fixed_lineup_noise.py` | measurement runner | Measures paired solver-seed noise on the same 147 held fifteens before candidate scoring. | 2026-12-06 |
 | `measure_advice_fixed_eleven_price.py` | measurement runner | Compares position-specific price ranks against served forecasts on fixed squads and writes the registered decision. | 2026-12-06 |
 | `measure_advice_position_levels.py` | measurement runner | Writes `docs/research/advice_position_levels.md` and its paired decision record. | 2026-12-06 |
+| `measure_prospective_real_squad_price.py` | measurement runner | Qualifies the real-squad experiment on the old weeks and takes the one registered reading after GW24. | 2026-12-06 |
 | `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json`, `docs/research/forecast_level_repair.md`: the served component base against the same base with the defensive contribution term and the club appearance return, decided through the live path on settled 2026-27 gameweeks; reads bare component handoffs and one later capture for outcomes; decision `docs/architecture/decisions/0027-forecast-level-repair.md` | 2026-12-05 |
 | `measure_member_plan_determinism.py` | measurement runner | `docs/member_plan_determinism.json`, `docs/member_plan_determinism.md` | 2026-09-20 |
 | `measure_member_window_proofs.py` | measurement runner | `docs/member_window_proofs.json`, `docs/member_window_proofs.md` | 2026-09-19 |
@@ -278,6 +279,9 @@ allowing the web formatter's layout.
 | `_advice_fixed_lineup.py` | helper | Replays the original development fifteens, verifies prior prices, chooses roles and scores both arms. | 2026-12-06 |
 | `_fixed_eleven_live.py` | helper | Verifies captured pre-transfer squads and their decision-time markets for the descriptive live comparison. | 2026-12-06 |
 | `_advice_position_report.py` | helper | Computes the registered decision reading, whole-week intervals and secondary player readings. | 2026-12-06 |
+| `_prospective_price_manifest.py` | helper | Verifies each captured league membership against the week's retained advice references. | 2026-12-06 |
+| `_prospective_price_inputs.py` | helper | Loads pre-deadline squads and the exact served handoff, and verifies official settlement. | 2026-12-06 |
+| `_prospective_price_score.py` | helper | Applies the registered price rule, scores both role selections, and resamples complete gameweeks. | 2026-12-06 |
 | `football_prospective_inputs.py` | helper | imported by `check_football_prospective_inputs` and the prospective runner `docs/football_prospective_prereg.md` names: the scored capture, the shadow artifact with its receipt, and default 1 of `docs/football_prospective_pairing_note.md`; imports nothing from `squadopt.platform` | 2026-10-14 |
 | `_advice_regret_folds.py` | helper | Prepares digest-checked development folds for the weekly advice decision measurements. | 2026-12-06 |
 | `_provenance.py` | helper | imported by `_experiment_cli` and by the operational commands that must not load the laboratory: repository root, git revision, `write_json`, `write_text`; standard library only | 2026-10-13 |
