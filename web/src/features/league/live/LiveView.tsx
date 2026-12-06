@@ -97,11 +97,13 @@ export function LiveHeader({
   gameweek,
   entryId,
   light,
+  weekHeading,
 }: {
   team: string;
   gameweek: number | null;
   entryId: number;
   light: LiveLight;
+  weekHeading?: ReactNode;
 }) {
   const { messages } = useLanguage();
   const copy = messages.live;
@@ -122,6 +124,7 @@ export function LiveHeader({
           />
         ) : null}
       </h1>
+      {weekHeading}
       {team === "" ? null : (
         <p className={styles.subtitle}>
           {gameweek === null ? team : `${team} · ${messages.suggestionHistory.gameweek(gameweek)}`}

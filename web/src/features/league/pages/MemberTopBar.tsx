@@ -8,7 +8,7 @@ import { minutesLeft } from "../advice/deadline";
 import type { EntrySquad, EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
 import { useLeagueId } from "../useLeague";
 import { scoreBugCells, weekFigureLabel, type ScoreCell } from "./scoreBug";
-import { memberTopBar } from "./memberWeekPolicy";
+import { memberTopBar, type TopBarWeek } from "./memberWeekPolicy";
 import type { TableNow } from "./tableNow";
 import styles from "./LeagueMemberPage.module.css";
 
@@ -24,10 +24,8 @@ import styles from "./LeagueMemberPage.module.css";
  * otherwise the cell names it by its own week. While the week is being played and the game's
  * table has been read (`tableNow`), the rank, the total and the week so far are the table's.
  *
- * The bar names the week LIVE names once LIVE has moved past the published week
- * (`topBarWeek`): until then the published week, and afterwards LIVE's week. The deadline is
- * the fixture calendar's: while it is ahead, the page's minute clock counts down to it, and
- * once it has passed the bar says so; with no calendar the bar says nothing about it.
+ * The bar names the published week. Between the last match and publication it labels
+ * the next week's deadline separately and continues counting down to it.
  *
  * LIVE opens this member's live week, whoever's page it is: the visitor's own, a rival's, a
  * forwarded league's member or a team on its own. It follows the score bug and shares its
@@ -82,7 +80,7 @@ export function MemberTopBar({
       data-closed={deadlinePassed !== null ? "" : undefined}
     >
       <h1 className={styles.teamName}>{entry.team_name ?? copy.unknownTeam}</h1>
-      <TopWeek gameweek={week.gameweek} deadline={week.deadline} passed={week.passed} now={now} />
+      <TopWeek {...week} now={now} />
       <ScoreBug cells={cells} />
       <Link
         to={liveAddress(leagueId, view.entry.entry_id)}
@@ -122,14 +120,10 @@ function timeLeft(minutes: number, units: CountdownUnits): string {
 export function TopWeek({
   gameweek,
   deadline,
+  deadlineGameweek,
   passed,
   now,
-}: {
-  gameweek: number;
-  deadline: string | null;
-  passed: boolean;
-  now?: number;
-}) {
+}: TopBarWeek & { now?: number }) {
   const { locale, messages } = useLanguage();
   const copy = messages.leagueMembers;
   const left = deadline && !passed && now !== undefined ? minutesLeft(deadline, now) : null;
@@ -138,8 +132,18 @@ export function TopWeek({
       <p className={styles.weekLabel}>{copy.weekLabel(gameweek)}</p>
       {deadline ? (
         <p className={styles.deadline}>
-          <span className={left !== null ? "visually-hidden" : styles.deadlineLabel}>
-            {passed ? copy.deadlinePassedLabel : copy.deadlineLabel}
+          <span
+            className={
+              left !== null && deadlineGameweek === undefined
+                ? "visually-hidden"
+                : styles.deadlineLabel
+            }
+          >
+            {deadlineGameweek !== undefined
+              ? copy.deadlineForWeek(deadlineGameweek, passed)
+              : passed
+                ? copy.deadlinePassedLabel
+                : copy.deadlineLabel}
           </span>{" "}
           {left !== null ? (
             <time

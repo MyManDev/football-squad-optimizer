@@ -22,12 +22,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { WeekLive } from "../../liveScore/weekLive";
 import type { DevicePlanDocument } from "../device/types";
-import type {
-  BundleReason,
-  ForwarderClient,
-  ForwarderReason,
-  ForwarderResult,
-} from "../forwarder/client";
+import type { BundleReason, ForwarderClient, ForwarderResult } from "../forwarder/client";
 import type { FplEntryBundle } from "../forwarder/documents";
 import type { LeagueRef } from "../directory";
 import { captureTableQuery, entryBundleQuery, refusalOf } from "../forwarded/reads";
@@ -215,42 +210,28 @@ export function liveSources({
   leagueId: number;
   capture: string | null;
 }): MemberLiveDependencies {
-  /**
-   * A live read, kept when it brings a document. It settles the week unless it was stopped,
-   * or is the detailed view the forwarder does not serve, which the plain view follows.
-   */
-  const recorded = <T, R extends ForwarderReason>(
-    gameweek: number,
-    read: Promise<ForwarderResult<T, R>>,
-    reading: (document: T) => LiveReading,
-    followed: readonly ForwarderReason[] = [],
-  ) =>
-    read.then((answer) => {
-      if (answer.ok) record.record(reading(answer.document));
-      if (answer.ok || (answer.reason !== "aborted" && !followed.includes(answer.reason))) {
-        record.settle(gameweek);
-      }
-      return answer;
-    });
   const activity = forwarder.liveActivity?.bind(forwarder);
   return {
+    record,
     forwarder: {
       entryBundle: cachedBundle(forwarder, client),
-      liveWeek: (gameweek, options) =>
-        recorded(gameweek, forwarder.liveWeek(gameweek, options), (week) => ({
-          week,
-          activity: null,
-        })),
+      liveWeek: forwarder.liveWeek.bind(forwarder),
       ...(activity === undefined
         ? {}
         : {
-            liveActivity: (gameweek: number, options?: { signal?: AbortSignal }) =>
-              recorded(
-                gameweek,
-                activity(gameweek, options),
-                (document) => ({ week: document.week, activity: document.activity }),
-                ["not_found", "not_forwarder"],
-              ),
+            liveActivity: async (gameweek: number, options?: { signal?: AbortSignal }) => {
+              const answer = await activity(gameweek, options);
+              if (answer.ok) record.record(answer.document);
+              // Older forwarders fall back to plain points; that later read settles the week.
+              if (
+                answer.ok ||
+                (answer.reason !== "aborted" &&
+                  answer.reason !== "not_found" &&
+                  answer.reason !== "not_forwarder")
+              )
+                record.settle(gameweek);
+              return answer;
+            },
           }),
     },
     loadTable: async () => {

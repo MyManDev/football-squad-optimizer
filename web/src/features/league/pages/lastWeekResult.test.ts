@@ -7,13 +7,70 @@
 import { describe, expect, it } from "vitest";
 
 import fixture from "../../../fixtures/weeklySuggestionHistory.json";
-import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
+import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
+import {
+  exampleCalendar,
+  exampleMember,
+  exampleTable,
+  forwardedLive,
+} from "../../../fixtures/forwarder";
+import { memberLiveScore } from "../live/memberLiveScore";
 import type { SuggestionHistory } from "../history/historyData";
 import type { EntrySquad, RankMovement, Scoreboard, ScoreboardGameweek } from "../types";
-import { lastWeekResult } from "./lastWeekResult";
+import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
 
 const ENTRY = 35249001;
 const SQUAD = mockEntrySquadEnvelopes[ENTRY]!.payload;
+
+it("scores the advice with the member's held LIVE figures and its own hit, only for the played week", () => {
+  const { gameweek, season } = SQUAD;
+  const member = exampleMember(ENTRY, gameweek);
+  const read = memberLiveScore({
+    member,
+    table: exampleTable({ season, gameweek, capture: SQUAD.source_snapshot_id! }),
+    fixtures: exampleCalendar({ season, gameweek, deadline: "2026-08-21T17:30:00Z" }),
+    live: forwardedLive("finished", gameweek),
+  });
+  if (!read.ok) throw new Error(read.reason);
+  const { starting_xi, bench } = read.live.lineup;
+  const plan = {
+    ...mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1).payload,
+    starting_xi,
+    bench,
+    source_snapshot_id: SQUAD.source_snapshot_id,
+    transfer_hit_points: member.transfer_cost + 4,
+    captain: starting_xi.find((p) => p.is_captain),
+    vice_captain: starting_xi.find((p) => p.is_vice_captain),
+  };
+  expect(playedWeekResult(SQUAD, read.live, null, plan)).toMatchObject({
+    gameweek,
+    live: true,
+    net: read.live.score.net,
+    suggested: read.live.score.net - 4,
+  });
+  expect(playedWeekResult({ ...SQUAD, gameweek: gameweek + 1 }, read.live, null, plan)).toBeNull();
+  expect(
+    playedWeekResult(SQUAD, read.live, null, { ...plan, gameweek: gameweek - 1 })?.suggested,
+  ).toBeNull();
+  expect(playedWeekResult(SQUAD, null, null, plan)).toBeNull();
+  const archived = history(gameweek, "unsettled");
+  const saved = archived.payload.weeks[0]!;
+  saved.advice_snapshot_id = SQUAD.source_snapshot_id;
+  saved.recorded_lineup = {
+    starting_xi: starting_xi.map((p) => p.player_id),
+    bench: bench.map((p) => p.player_id),
+    captain: plan.captain!.player_id,
+    vice_captain: plan.vice_captain!.player_id,
+    chip: null,
+    transfer_hit_points: plan.transfer_hit_points,
+    moves: [],
+  };
+  expect(playedWeekResult(SQUAD, read.live, null, null, archived)?.suggested).toBe(
+    read.live.score.net - 4,
+  );
+  saved.recorded_lineup.vice_captain = -1;
+  expect(playedWeekResult(SQUAD, read.live, null, null, archived)?.suggested).toBeNull();
+});
 
 function week(gameweek: number, patch: Partial<ScoreboardGameweek> = {}): ScoreboardGameweek {
   return {
