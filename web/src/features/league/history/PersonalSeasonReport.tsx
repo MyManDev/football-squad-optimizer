@@ -3,7 +3,7 @@ import { points } from "../../../lib/format";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
 import type { SuggestionHistory, WeekReview } from "./historyData";
 import { settledHistoryWeeks } from "./historySummary";
-import { HistoryLiveMark } from "./HistoryLiveMark";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import styles from "./PersonalSeasonReport.module.css";
 
 const COPY = {
@@ -66,7 +66,7 @@ export function PersonalSeasonReport({
                 {week.gameweek === liveWeek && (
                   <>
                     {" "}
-                    <HistoryLiveMark />
+                    <PlayedWeekMark />
                   </>
                 )}
               </h2>

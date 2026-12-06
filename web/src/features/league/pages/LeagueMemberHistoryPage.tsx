@@ -17,7 +17,7 @@ import { usePlayedReview } from "../history/usePlayedReview";
 import styles from "./LeagueMemberHistoryPage.module.css";
 import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
-import { HistoryLiveMark } from "../history/HistoryLiveMark";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import { useSuggestionHistory } from "../queries";
 
 export function LeagueMemberHistoryPage() {
@@ -185,7 +185,7 @@ function HistoryOverview({
                       >
                         {messages.common.gameweekShort(week.gameweek)}
                       </button>
-                      {week.gameweek === liveWeek && <HistoryLiveMark />}
+                      {week.gameweek === liveWeek && <PlayedWeekMark />}
                       {week.status === "unsettled" && (
                         <span className={styles.rowStatus}>{copy.unsettled}</span>
                       )}
@@ -278,7 +278,7 @@ function WeekResult({
     <>
       <Card
         title={copy.gameweek(week.gameweek)}
-        aside={live && <HistoryLiveMark />}
+        aside={live && <PlayedWeekMark />}
         zone="history-week"
       >
         {week.advice_source === "requested_server" && (
