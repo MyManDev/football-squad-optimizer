@@ -15,6 +15,7 @@ import { LeagueDataMissing } from "../dataErrors";
 import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
 import { usePlayedReview } from "../history/usePlayedReview";
 import styles from "./LeagueMemberHistoryPage.module.css";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
 import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
 import { PlayedWeekMark } from "../components/PlayedWeekMark";
@@ -85,6 +86,7 @@ export function LeagueMemberHistoryView({
           {copy.back}
         </Link>
         <h1>{copy.title}</h1>
+        <PublicationWeekHeading history={history} />
       </header>
       <PersonalSeasonReport history={history} weeks={weeks} liveWeek={played?.gameweek} />
       {weeks.length === 0 ? (

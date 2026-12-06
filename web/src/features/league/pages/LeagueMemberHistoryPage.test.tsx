@@ -9,7 +9,7 @@ import { type Language, MESSAGES } from "../../../i18n/messages";
 import type { SuggestionHistory, WeekReview } from "../history/historyData";
 import { LeagueMemberHistoryView } from "./LeagueMemberHistoryPage";
 import { mockSuggestionOverview } from "../../../fixtures/weeklySuggestionOverview";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 
 afterEach(cleanup);
 it.each<Language>(["tr", "en"])("labels requested weeks concisely in %s", async (language) => {

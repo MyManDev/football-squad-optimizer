@@ -1,6 +1,6 @@
 /**
  * The member's page between a week's deadline and the next publish: the published week stays
- * on the page, and its top bar names the week LIVE names. A figure of a week other than the
+ * on the page, and its top bar names that week. A figure of a week other than the
  * one before the bar's is named by its own week, the passed-deadline notice names the
  * published week, the latest-week card stays the published one, and the live card calls its
  * points the week's only once FPL has finished the member's matches. A tool with nothing for
@@ -164,18 +164,17 @@ describe("the top bar between the deadline and the next publish", () => {
     expect(within(bar()).getByText(copy.lastWeekLabel)).toBeInTheDocument();
   });
 
-  it("names the coming week and counts down to its deadline once LIVE waits for it", () => {
+  it("keeps the published heading and labels the next countdown once play ends", () => {
     renderPage({ liveDependencies: dependencies() });
     expect(liveNames(NOW)).toBe(gameweek + 1);
-    expect(within(bar()).getByText(copy.weekLabel(gameweek + 1))).toBeInTheDocument();
+    expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+    expect(within(bar()).getByText(copy.deadlineForWeek(gameweek + 1, false))).toBeVisible();
     expect(bar()).not.toHaveTextContent(copy.deadlinePassedLabel);
     expect(within(bar()).getByTestId("deadline-countdown")).toHaveAttribute(
       "datetime",
       NEXT_DEADLINE,
     );
-    // Beside a bar on the coming week the scored week is named by itself, not as last week.
-    expect(within(bar()).queryByText(copy.lastWeekLabel)).toBeNull();
-    const cell = within(bar()).getByText(MESSAGES.tr.common.gameweekShort(SCORED));
+    const cell = within(bar()).getByText(copy.lastWeekLabel);
     const entry = SQUAD.payload.entry;
     expect(cell.nextElementSibling).toHaveTextContent(
       String(entry.gameweek_points! - entry.transfer_cost!),

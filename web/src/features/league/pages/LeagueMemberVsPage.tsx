@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
 
 import { recordUsage } from "../../../data/usage";
 import { Card } from "../../../design/components/Card";
@@ -96,6 +97,7 @@ export function LeagueMemberVsView({
           {messages.suggestionHistory.back}
         </Link>
         <h1>{copy.title}</h1>
+        <PublicationWeekHeading history={history} />
       </header>
       {week === null ? (
         <EmptyState title={messages.suggestionHistory.empty} />
