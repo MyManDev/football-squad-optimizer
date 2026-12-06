@@ -10,12 +10,13 @@ import {
   preferenceScope,
   preferencesKey,
 } from "../src/features/league/advice/decisionPreferences";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 import { EXAMPLE_CLAIM, pickMember } from "./identity";
 import { dismissOpening } from "./dismissOpening";
 import { MESSAGES } from "../src/i18n/messages";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const ENTRY = EXAMPLE_CLAIM.entryId;
@@ -107,7 +108,7 @@ for (const language of ["en", "tr"] as const)
       test(`device ${priority ? "priorities" : "choices"} with ${mode} release control (${language}, ${width})`, async ({
         page,
       }) => {
-        test.skip(!API, "API build required for the interpretation boundary.");
+        test.skip(!API, "API build required.");
         await installLeagueMocks(page);
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript(
@@ -195,33 +196,19 @@ for (const language of ["en", "tr"] as const)
             players: table.players.map((p) => ({ id: p.id, name: p.name, team: p.team })),
           }),
         );
-        await routeChat(page, API!, (route) =>
-          answer(route, {
-            status: "draft",
-            draft: {
-              hard: [{ kind: "keep_player", player_id: block.held[0] }],
-              soft: priority
-                ? [
-                    { kind: "avoid_player", player_id: block.held[1], priority: 1 },
-                    { kind: "keep_player", player_id: block.held[2], priority: 2 },
-                    { kind: "keep_player", player_id: block.held[3], priority: 3 },
-                  ]
-                : [],
-              window: 1,
-              ...(priority ? { max_total_cost_tenths: 15 } : {}),
-            },
-          }),
-        );
-        await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
-        await holdModel(page);
-        await page
-          .getByRole("textbox", {
-            name: language === "tr" ? "Plan talimatların" : "Plan instructions",
-          })
-          .fill("Keep this player.");
-        await page
-          .getByRole("button", { name: language === "tr" ? "Gönder" : "Send", exact: true })
-          .click();
+        await page.goto(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
+        await chooseRules(page, {
+          window: 1,
+          hard: [{ kind: "keep_player", player_id: block.held[0]! }],
+          soft: priority
+            ? [
+                { kind: "avoid_player", player_id: block.held[1]!, priority: 1 },
+                { kind: "keep_player", player_id: block.held[2]!, priority: 2 },
+                { kind: "keep_player", player_id: block.held[3]!, priority: 3 },
+              ]
+            : [],
+          ...(priority ? { max_total_cost_tenths: 15 } : {}),
+        });
         await expect(
           page.getByRole("listitem").filter({ hasText: byId.get(block.held[0]!)!.name }),
         ).toBeVisible();
@@ -285,11 +272,8 @@ for (const language of ["en", "tr"] as const)
         for (const identity of identities)
           expect(JSON.parse(identity!)[1]).toContain(block.held[0]);
         expect(jobs).toBe(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        await expectNoSidewaysOverflow(page);
         await page.reload();
-        await holdModel(page);
         await expect(cards).toHaveCount(expectedCards);
         expect(
           await cards.evaluateAll((items) =>
@@ -309,9 +293,7 @@ for (const language of ["en", "tr"] as const)
           expect(workers).toBe(beforeRollback);
         }
         expect(jobs).toBe(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-          true,
-        );
+        await expectNoSidewaysOverflow(page);
       });
   }
 
@@ -341,7 +323,7 @@ for (const enabled of [false, true]) {
     await page.route(`${advice}**`, (route) =>
       route.request().method() === "POST"
         ? answer(route, { job_id: "member-preference-job", status: "queued" }, 202)
-        : answer(route, { error: { code: "NOT_COMPUTED" } }, 404),
+        : adviceNotStored(route, CORS),
     );
     let workers = 0;
     page.on("worker", () => workers++);
@@ -420,9 +402,7 @@ for (const unavailable of ["blocked", "full"] as const) {
       if (request.method() === "GET") {
         const prefs = new URL(request.url()).searchParams.get("preferences");
         const result = answers.get(preferencesKey(checkedPreferences(JSON.parse(prefs ?? "{}"))));
-        return result
-          ? answer(route, result)
-          : answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+        return result ? answer(route, result) : adviceNotStored(route, CORS);
       }
       const body = request.postDataJSON();
       expect(body.window).toBe(1);
@@ -434,7 +414,7 @@ for (const unavailable of ["blocked", "full"] as const) {
       answers.set(preferencesKey(result.payload.preferences), result);
       return answer(route, result);
     });
-    await page.goto(`/league/${LEAGUE}/members/${ENTRY}/llmopt`);
+    await page.goto(`/league/${LEAGUE}/members/${ENTRY}/decisionopt`);
     const picker = page.locator("[data-member-picker]");
     await expect(picker).toBeVisible();
     await dismissOpening(page);

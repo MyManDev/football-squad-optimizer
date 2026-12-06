@@ -7,7 +7,7 @@
  * system's own squad, so those rows stay null.
  */
 
-import { availableWeek, weekState } from "../../../lib/weekState";
+import { weekState } from "../../../lib/weekState";
 import type { FixturesPayload } from "../../fixtures/types";
 import type { DevicePlanDocument } from "../device/types";
 import type { FplEntrySeason, FplEvents } from "../forwarder/documents";
@@ -80,7 +80,10 @@ export function forwardedScoreboard({
       deadline_utc: deadline,
       finished: event.finished,
       data_checked: event.data_checked,
-      average_entry_score: event.finished ? event.average_entry_score : null,
+      average_entry_score:
+        event.finished || Date.parse(events.source_time) >= Date.parse(deadline)
+          ? event.average_entry_score
+          : null,
       highest_score: event.highest_score,
       ours: null,
       top100: null,
@@ -107,7 +110,9 @@ export function forwardedScoreboard({
     .map((week) => week.gameweek);
   const current =
     state.checkedWeeks.filter((gameweek) => available.includes(gameweek)).at(-1) ?? null;
-  const target = availableWeek(state.weeks.leagueTotal, current, available);
+  // A league read from the game itself keeps to the checked weeks: the game's own history
+  // holds a week's automatic substitutions only after its check.
+  const target = current;
   const settled = checked
     .filter((week) => target !== null && week.gameweek <= target)
     .sort((a, b) => a.gameweek - b.gameweek);

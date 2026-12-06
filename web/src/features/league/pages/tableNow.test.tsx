@@ -1,0 +1,453 @@
+/**
+ * A published league's table while its week is being played: the published rows stop at
+ * the week before, so the game's own table is laid over them once the deadline has passed.
+ * The rank, the total, the movement and the week so far (the total's advance) are then the
+ * table's, on the member list and on the member's top bar. Where the arithmetic does not
+ * hold, and while the week is open, the published rows stand as they are and nothing is read.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { exampleCalendar } from "../../../fixtures/forwarder";
+import { FIXTURES_QUERY } from "../../fixtures/data";
+import { raceScoreboard, raceWeek } from "../../../testSupport/raceScoreboard";
+import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { LanguageProvider } from "../../../i18n/LanguageProvider";
+import { MESSAGES } from "../../../i18n/messages";
+import { EXAMPLE_LEAGUE, exampleTree, withLeague } from "../../../testSupport/league";
+import { eventsQuery, forwardedKeys } from "../forwarded/reads";
+import { forwarder } from "../forwarder/client";
+import { LEAGUE_READ, leagueKeys } from "../queries";
+import { leagueRace } from "../race/leagueRace";
+import { LeagueContext } from "../LeagueContext";
+import {
+  EVENTS_CONTRACT,
+  STANDINGS_CONTRACT,
+  type FplLeagueStandings,
+} from "../forwarder/documents";
+import type { HumanEntryView, Scoreboard } from "../types";
+import { LeagueMembersView } from "./LeagueMembersPage";
+import { MemberTopBar } from "./MemberTopBar";
+import { membersWithTable, useTableNow } from "./tableNow";
+import { playedBoard } from "./playedBoard";
+import { LeaguePage } from "./LeaguePage";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const VIEW = mockLeagueMembersEnvelope.payload;
+const { season, gameweek, league_id: LEAGUE } = VIEW;
+const HUMANS = VIEW.members.filter(
+  (member): member is HumanEntryView => member.member_kind === "human",
+);
+const [FIRST, SECOND, ...OTHERS] = HUMANS as [HumanEntryView, HumanEntryView, ...HumanEntryView[]];
+const COPY = MESSAGES.tr;
+const DEADLINE = "2026-08-21T17:30:00Z";
+const AFTER = Date.parse(DEADLINE) + 3 * 3_600_000;
+
+// The week so far has turned the top of the published order round: the second member has
+// scored 30 and the leader 12 after a hit, so the second now leads. The others keep their
+// places with 5 each.
+const row = (member: HumanEntryView, rank: number, last: number, total: number) => ({
+  entry: member.entry_id,
+  entry_name: member.team_name ?? "",
+  player_name: member.manager_name ?? "",
+  rank,
+  rank_sort: rank,
+  last_rank: last,
+  total,
+  event_total: 0,
+});
+const TABLE: FplLeagueStandings = {
+  contract_version: STANDINGS_CONTRACT,
+  league: { id: LEAGUE, name: VIEW.league_name, scoring: "classic" },
+  page: 1,
+  has_next: false,
+  last_updated_data: "2026-08-22T16:00:00Z",
+  source_time: "2026-08-22T16:00:30Z",
+  results: [
+    row(SECOND, 1, 2, SECOND.total_points! + 30),
+    row(FIRST, 2, 1, FIRST.total_points! + 12),
+    ...OTHERS.map((member, index) =>
+      row(member, index + 3, index + 3, (member.total_points ?? 40) + 5),
+    ),
+  ],
+};
+const WEEK = { gameweek, scored_gameweek: gameweek - 1 };
+
+describe("the weekly scoreboard and race", () => {
+  const next = "2026-08-28T17:30:00Z";
+  const calendar = exampleCalendar({ season, gameweek, deadline: DEADLINE });
+  const prior = raceWeek(
+    gameweek - 1,
+    Object.fromEntries(HUMANS.map((member) => [member.entry_id, member.total_points ?? 0])),
+  );
+  const board = {
+    ...raceScoreboard([prior]),
+    league_id: LEAGUE,
+    cumulative: {
+      through_gameweek: gameweek - 1,
+      gameweeks: [gameweek - 1],
+      members_mean_total_points: 50,
+      members_counted: HUMANS.length,
+      average_entry_score: 42,
+    },
+  };
+  const scores = {
+    contract_version: EVENTS_CONTRACT,
+    source_time: new Date(AFTER).toISOString(),
+    events: [
+      {
+        id: gameweek,
+        finished: false,
+        data_checked: false,
+        average_entry_score: 36,
+        highest_score: 113,
+      },
+    ],
+  } as const;
+  function boardPage(now: number, scoreboard: Scoreboard = board, client = new QueryClient()) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    client.setQueryData(FIXTURES_QUERY.queryKey, {
+      ...calendar,
+      gameweeks: [
+        ...calendar.gameweeks,
+        { gameweek: gameweek + 1, deadline_utc: next, fixtures: [] },
+      ],
+    });
+    client.setQueryData(leagueKeys.members(LEAGUE), mockLeagueMembersEnvelope);
+    client.setQueryData(leagueKeys.scoreboard(LEAGUE), {
+      ...mockLeagueMembersEnvelope,
+      payload: scoreboard,
+    });
+    page(<LeaguePage />, client);
+  }
+
+  it("draws the game's advance and total with one read of standings and no bundles", async () => {
+    const standings = vi
+      .spyOn(forwarder, "standings")
+      .mockResolvedValue({ ok: true, copy: "miss", document: TABLE });
+    const bundle = vi.spyOn(forwarder, "entryBundle");
+    const events = vi.spyOn(forwarder, "events").mockResolvedValue({
+      ok: true,
+      copy: "miss",
+      document: { ...scores, events: [...scores.events] },
+    });
+    boardPage(AFTER);
+    const row = (
+      await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
+    ).closest("tr")!;
+    const overlay = playedBoard(board, VIEW, membersWithTable(VIEW.members, WEEK, TABLE), true)!;
+    expect(row).toHaveTextContent(
+      new Intl.NumberFormat("tr", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+        overlay.week.members_mean_net!,
+      ),
+    );
+    expect(
+      screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek) }),
+    ).toBeInTheDocument();
+    const race = leagueRace(board, VIEW.members, gameweek - 1, overlay)!;
+    expect(race.gameweeks).toEqual([gameweek - 1, gameweek]);
+    expect(race.lines[0]).toMatchObject({
+      entryId: SECOND.entry_id,
+      ranks: [2, 1],
+      totals: [SECOND.total_points, SECOND.total_points! + 30],
+    });
+    expect(standings).toHaveBeenCalledTimes(1);
+    await within(row).findByText("36");
+    expect(within(row).getByText("113")).toBeVisible();
+    expect(events).toHaveBeenCalledTimes(1);
+    expect(bundle).not.toHaveBeenCalled();
+  });
+
+  it("keeps the live member row and published figures when the events read fails", async () => {
+    vi.spyOn(forwarder, "standings").mockResolvedValue({ ok: true, copy: "miss", document: TABLE });
+    const read = vi.spyOn(forwarder, "events").mockResolvedValue({ ok: false, reason: "network" });
+    const current = {
+      ...raceWeek(gameweek, {}, false),
+      average_entry_score: 24,
+      highest_score: 91,
+    };
+    boardPage(AFTER, { ...board, gameweeks: [prior, current] });
+    const row = (
+      await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
+    ).closest("tr")!;
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(within(row).getByText("24")).toBeVisible();
+    expect(within(row).getByText("91")).toBeVisible();
+  });
+
+  it.each([
+    { id: gameweek, at: AFTER, average: 0, expected: "0" },
+    { id: gameweek - 1, at: AFTER, average: 36, expected: "24" },
+    { id: gameweek, at: Date.parse(DEADLINE) - 1, average: 36, expected: "24" },
+  ])(
+    "uses the shared cached scores only for the played week ($id, $at)",
+    async ({ id, at, average, expected }) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(AFTER);
+      const read = vi.spyOn(forwarder, "events").mockResolvedValue({
+        ok: true,
+        copy: "hit",
+        document: {
+          ...scores,
+          source_time: new Date(at).toISOString(),
+          events: [{ ...scores.events[0], id, average_entry_score: average, highest_score: null }],
+        },
+      });
+      const client = new QueryClient();
+      await client.fetchQuery({ ...eventsQuery(season), ...LEAGUE_READ });
+      vi.spyOn(forwarder, "standings").mockResolvedValue({
+        ok: true,
+        copy: "miss",
+        document: TABLE,
+      });
+      const current = {
+        ...raceWeek(gameweek, {}, false),
+        average_entry_score: 24,
+        highest_score: 91,
+      };
+      boardPage(AFTER, { ...board, gameweeks: [prior, current] }, client);
+      const row = (
+        await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
+      ).closest("tr")!;
+      expect(within(row).getByText(expected)).toBeVisible();
+      expect(within(row).getByText("91")).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([Date.parse(DEADLINE) - 1, Date.parse(next)])(
+    "keeps the publication and makes zero reads outside the window",
+    (now) => {
+      const reads = vi.spyOn(globalThis, "fetch");
+      const events = vi.spyOn(forwarder, "events");
+      boardPage(now);
+      expect(
+        screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek - 1) }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(COPY.leagueMembers.liveWeek)).toBeNull();
+      expect(reads).not.toHaveBeenCalled();
+      expect(events).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the publication after a failed standings read", async () => {
+    const standings = vi.spyOn(forwarder, "standings").mockRejectedValue(new Error("unavailable"));
+    boardPage(AFTER);
+    await waitFor(() => expect(standings).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(COPY.leagueMembers.liveWeek)).toBeNull();
+    expect(
+      screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek - 1) }),
+    ).toBeInTheDocument();
+  });
+
+  it("uses an unfinished forwarded season row without another standings read", () => {
+    const current = {
+      ...raceWeek(gameweek, {}, false),
+      members: [{ entry_id: FIRST.entry_id, points: 29, hit_cost: 4, net: 25, total_points: 100 }],
+    };
+    const played = playedBoard({ ...board, gameweeks: [prior, current] }, VIEW, null, true, true);
+    expect(played?.week.members_mean_net).toBe(25);
+    expect(played?.total.members_mean_total_points).toBe(100);
+    expect(
+      playedBoard(
+        { ...board, gameweeks: [prior, { ...current, gameweek: gameweek + 1 }] },
+        VIEW,
+        null,
+        true,
+        true,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("the game's table laid over the published rows", () => {
+  it("takes the table's rank, total, movement and order, and the week as the total's advance", () => {
+    const now = membersWithTable(VIEW.members, WEEK, TABLE)!;
+    expect(now.scored_gameweek).toBe(gameweek);
+    const [lead, chase] = now.members;
+    expect(lead).toMatchObject({
+      entry_id: SECOND.entry_id,
+      rank: 1,
+      total_points: SECOND.total_points! + 30,
+      gameweek_points: 30,
+      transfer_cost: 0,
+      movement: "up",
+      movement_places: 1,
+    });
+    expect(chase).toMatchObject({
+      entry_id: FIRST.entry_id,
+      rank: 2,
+      total_points: FIRST.total_points! + 12,
+      gameweek_points: 12,
+      movement: "down",
+      movement_places: 1,
+    });
+    // The system's own row is not a row of the game's table and stays as published, last.
+    expect(now.members.slice(HUMANS.length)).toEqual(
+      VIEW.members.filter((member) => member.member_kind !== "human"),
+    );
+  });
+
+  it("is not laid over a list that is not scored through the week before", () => {
+    expect(membersWithTable(VIEW.members, { gameweek, scored_gameweek: null }, TABLE)).toBeNull();
+    expect(
+      membersWithTable(VIEW.members, { gameweek, scored_gameweek: gameweek - 2 }, TABLE),
+    ).toBeNull();
+  });
+
+  it("is not laid over when a member is not on the table's page", () => {
+    expect(
+      membersWithTable(VIEW.members, WEEK, { ...TABLE, results: TABLE.results.slice(0, 1) }),
+    ).toBeNull();
+  });
+
+  it("gives a member with no published total the table's total and no week", () => {
+    const untotalled = VIEW.members.map((member) =>
+      member === FIRST ? { ...member, total_points: null } : member,
+    );
+    const now = membersWithTable(untotalled, WEEK, TABLE)!;
+    expect(now.members.find((member) => member.entry_id === FIRST.entry_id)).toMatchObject({
+      rank: 2,
+      total_points: FIRST.total_points! + 12,
+      gameweek_points: null,
+      transfer_cost: null,
+    });
+  });
+});
+
+function page(node: React.ReactNode, client = new QueryClient()) {
+  return render(
+    <QueryClientProvider client={client}>
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter>{withLeague(node)}</MemoryRouter>
+      </LanguageProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("the member list under the table", () => {
+  it("lists the members in the table's order with its totals and the week so far", () => {
+    const now = membersWithTable(VIEW.members, WEEK, TABLE)!;
+    page(<LeagueMembersView envelope={mockLeagueMembersEnvelope} tableNow={now} deadlinePassed />);
+    const table = screen.getByRole("table");
+    const [, lead, chase] = within(table).getAllByRole("row");
+    expect(lead).toHaveTextContent(SECOND.team_name!);
+    expect(lead).toHaveTextContent(String(SECOND.total_points! + 30));
+    expect(lead).toHaveTextContent("30");
+    expect(chase).toHaveTextContent(FIRST.team_name!);
+    expect(chase).toHaveTextContent(String(FIRST.total_points! + 12));
+    // The week's column names the week being played, not the one before.
+    const headers = within(table).getAllByRole("columnheader");
+    expect(headers.some((header) => header.textContent?.includes(`${gameweek}`))).toBe(true);
+    expect(headers.some((header) => header.textContent === COPY.leagueMembers.lastWeekLabel)).toBe(
+      false,
+    );
+  });
+
+  it("stays as published without the table", () => {
+    page(<LeagueMembersView envelope={mockLeagueMembersEnvelope} deadlinePassed />);
+    const [, lead] = within(screen.getByRole("table")).getAllByRole("row");
+    expect(lead).toHaveTextContent(FIRST.team_name!);
+    expect(lead).toHaveTextContent(String(FIRST.total_points));
+  });
+});
+
+describe("the member's top bar under the table", () => {
+  const SQUAD = mockEntrySquadEnvelopes[FIRST.entry_id]!;
+  const cells = () =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[data-zone="topbar"] dl > div')].map((cell) => [
+        cell.querySelector("dt")!.textContent,
+        cell.querySelector("dd")!.textContent,
+      ]),
+    );
+
+  it("shows the table's rank and total, and the week so far under the week's own name", () => {
+    const now = membersWithTable(VIEW.members, WEEK, TABLE)!;
+    page(
+      <MemberTopBar
+        squad={SQUAD}
+        members={VIEW.members}
+        fixtures={null}
+        deadlinePassed={DEADLINE}
+        tableNow={now}
+      />,
+    );
+    expect(cells()).toEqual({
+      [COPY.leagueMembers.rankLabel]: `2/${HUMANS.length}`,
+      [COPY.leagueMembers.pointsLabel]: String(FIRST.total_points! + 12),
+      [COPY.common.gameweekShort(gameweek)]: "12",
+    });
+  });
+
+  it("shows the published figures under last week's name without the table", () => {
+    page(
+      <MemberTopBar
+        squad={SQUAD}
+        members={VIEW.members}
+        fixtures={null}
+        deadlinePassed={DEADLINE}
+      />,
+    );
+    expect(cells()).toMatchObject({
+      [COPY.leagueMembers.rankLabel]: `1/${HUMANS.length}`,
+      [COPY.leagueMembers.pointsLabel]: String(FIRST.total_points),
+    });
+    expect(cells()).toHaveProperty(COPY.leagueMembers.lastWeekLabel);
+  });
+});
+
+describe("reading the table", () => {
+  const CALENDAR = exampleCalendar({ season, gameweek, deadline: DEADLINE });
+  function Probe({ closed }: { closed: boolean }) {
+    const now = useTableNow(VIEW.members, VIEW, closed, CALENDAR, AFTER);
+    const lead = now?.members[0];
+    return <output>{lead ? `${lead.entry_id} is ${lead.rank}` : "published"}</output>;
+  }
+  const held = () => {
+    const client = new QueryClient();
+    client.setQueryData(forwardedKeys.standings(LEAGUE, 1), TABLE);
+    return client;
+  };
+
+  it("lays the held table over the rows once the deadline has passed", () => {
+    page(<Probe closed />, held());
+    expect(screen.getByRole("status")).toHaveTextContent(`${SECOND.entry_id} is 1`);
+  });
+
+  it("uses no table while the week is open", () => {
+    page(<Probe closed={false} />, held());
+    expect(screen.getByRole("status")).toHaveTextContent("published");
+  });
+
+  it("keeps the publication when the cached standings were read before this deadline", () => {
+    const client = held();
+    client.setQueryData(forwardedKeys.standings(LEAGUE, 1), {
+      ...TABLE,
+      source_time: new Date(Date.parse(DEADLINE) - 1).toISOString(),
+    });
+    page(<Probe closed />, client);
+    expect(screen.getByRole("status")).toHaveTextContent("published");
+  });
+
+  it("uses no table in a forwarded league, whose rows are the table's already", () => {
+    render(
+      <QueryClientProvider client={held()}>
+        <LeagueContext.Provider
+          value={{ league: EXAMPLE_LEAGUE, tree: exampleTree, forwarded: true }}
+        >
+          <Probe closed />
+        </LeagueContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("published");
+  });
+});

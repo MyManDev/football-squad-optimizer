@@ -311,14 +311,21 @@ describe("the latest finished week's card", () => {
     expect(within(card(container)!).getByText("−3.0 against the league mean")).toBeInTheDocument();
   });
 
-  it("names a finished week that is not the one before the advised week by itself", () => {
-    const { container } = show("tr", { squad: squad({ gameweek: SCORED + 2 }) });
-    const shown = card(container)!;
-    expect(within(shown).getByRole("heading", { level: 2 })).toHaveTextContent(
-      MESSAGES.tr.leagueMembers.latestWeekTitle,
-    );
-    expect(shown).toHaveTextContent("OH1");
-  });
+  it.each([
+    ["tr", "1. haftanın sonucu", "OH1"],
+    ["en", "Gameweek 1 result", "GW1"],
+  ] as const)(
+    "names a finished week that is not the one before the bar's week by itself (%s)",
+    (language, title, short) => {
+      const { container } = show(language, { squad: squad({ gameweek: SCORED + 2 }) });
+      const shown = card(container)!;
+      const heading = within(shown).getByRole("heading", { level: 2 });
+      expect(heading).toHaveTextContent(title);
+      expect(heading).toHaveTextContent(MESSAGES[language].leagueMembers.weekResultTitle(SCORED));
+      expect(heading).not.toHaveTextContent(MESSAGES[language].leagueMembers.lastWeekTitle);
+      expect(shown).toHaveTextContent(short);
+    },
+  );
 
   it.each<[string, Partial<LeagueMemberViewProps>]>([
     ["no scoreboard", { scoreboard: null }],

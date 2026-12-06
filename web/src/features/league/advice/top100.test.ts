@@ -6,12 +6,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
 import { TOP100_WEIGHTS, parseTop100, top100Path } from "./top100";
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;
 
@@ -47,13 +46,7 @@ function index(top100: EntryAdviceIndex["top100"], evidence = true): EntryAdvice
 }
 
 function resolve(query: string, top100: EntryAdviceIndex["top100"], evidence = true) {
-  return resolvePublishedAdvice(
-    new URLSearchParams(query),
-    LEAGUE,
-    ENTRY,
-    MEMBERS,
-    index(top100, evidence),
-  );
+  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, index(top100, evidence));
 }
 
 describe("parseTop100", () => {
@@ -99,16 +92,12 @@ describe("the Top 100 selection", () => {
     );
   });
 
-  it("never swaps the path on a longer window or a rival strategy", () => {
+  it("never swaps the path on a longer window", () => {
     const window = resolve("mode=saf-puan&window=3&top100=20", menu());
     expect(window.path).toBe(`advice/${ENTRY}/saf-puan/3.json`);
     expect(window.top100.weight).toBe(0);
     expect(window.top100.weights).toEqual([0]);
     expect(window.top100.notOffered).toBe(true);
-
-    const rival = resolve("mode=ortak-koru&window=1&top100=20", menu());
-    expect(rival.path ?? "").not.toContain("top100");
-    expect(rival.top100.weight).toBe(0);
   });
 
   it("shows a weight without its file as unavailable, and the plan at 0 in its place", () => {
@@ -182,10 +171,9 @@ describe("the Top 100 selection", () => {
     expect(five.top100.notOffered).toBe(true);
   });
 
-  it("reads a rival strategy's setting only against the rival the document names", () => {
-    const base = mockEntryAdviceIndex(ENTRY).payload;
-    const rival = base.default_rival_entry_id!;
-    const other = base.rival_entry_ids.find((id) => id !== rival)!;
+  it("reads the pure-points setting on an older link that named a rival strategy", () => {
+    const rival = mockEntryAdviceIndex(ENTRY).payload.default_rival_entry_id!;
+    // The index still names the rival strategy's own document; the older link does not read it.
     const documents = [
       {
         strategy: "ortak-koru",
@@ -195,54 +183,16 @@ describe("the Top 100 selection", () => {
         path: `advice/${ENTRY}/ortak-koru/1/vs-${rival}/top100-30.json`,
       },
     ];
-    const selection = resolve("mode=ortak-koru&window=1&top100=30", menu({ documents }));
-    expect(selection.status).toBe("ready");
-    expect(selection.path).toBe(`advice/${ENTRY}/ortak-koru/1/vs-${rival}/top100-30.json`);
-    expect(selection.top100.weight).toBe(30);
-
-    const against = resolve(
-      `mode=ortak-koru&window=1&rival=${other}&top100=30`,
-      menu({ documents }),
-    );
-    expect(against.path).toBe(`advice/${ENTRY}/ortak-koru/1/vs-${other}.json`);
-    expect(against.top100.weight).toBe(0);
-    expect(against.top100.offered).toEqual([0]);
-
-    const foreign = menu({
-      documents: [{ ...documents[0]!, path: `advice/999/ortak-koru/1/vs-${rival}/top100-30.json` }],
-    });
-    expect(resolve("mode=ortak-koru&window=1&top100=30", foreign).top100.weight).toBe(0);
-  });
-
-  it("offers a rival strategy's longer window where the index computed it", () => {
-    const base = mockEntryAdviceIndex(ENTRY).payload;
-    const rival = base.default_rival_entry_id!;
-    const path = `advice/${ENTRY}/ortak-koru/3/vs-${rival}.json`;
-    const index = {
-      ...base,
-      windows: { ...base.windows, "ortak-koru": [1, 3] as (1 | 3 | 5)[] },
-      computed: [...base.computed, { strategy: "ortak-koru", rival_entry_id: rival, path }],
-    };
-    const selection = resolvePublishedAdvice(
-      new URLSearchParams("mode=ortak-koru&window=3"),
-      LEAGUE,
-      ENTRY,
-      MEMBERS,
-      index,
-    );
-    expect(selection.status).toBe("ready");
-    expect(selection.path).toBe(path);
-    expect(selection.windows).toEqual([1, 3]);
-    // Against another rival the window was not computed.
-    const other = base.rival_entry_ids.find((id) => id !== rival)!;
-    const against = resolvePublishedAdvice(
-      new URLSearchParams(`mode=ortak-koru&window=3&rival=${other}`),
-      LEAGUE,
-      ENTRY,
-      MEMBERS,
-      index,
-    );
-    expect(against.status).not.toBe("ready");
+    for (const link of [
+      "mode=ortak-koru&window=1&top100=30",
+      `mode=ortak-koru&window=1&rival=${rival}&top100=30`,
+    ]) {
+      const selection = resolve(link, menu({ documents }));
+      expect(selection.status, link).toBe("ready");
+      expect(selection.request, link).toMatchObject({ strategy: "saf-puan", rivalEntryId: null });
+      expect(selection.path, link).toBe(`advice/${ENTRY}/saf-puan/1/top100-30.json`);
+      expect(selection.top100, link).toMatchObject({ weight: 30, notOffered: false });
+    }
   });
 
   it("reports a value the menu does not offer", () => {

@@ -508,17 +508,6 @@
   margin-top: var(--space-2);
 }
 
-/* ---- The notice that changes how the page reads: the week's deadline has passed ---- */
-
-.deadlineNotice {
-  margin: 0;
-  max-width: var(--measure);
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
 /* ---- The decision ---- */
 
 .adviceSection {

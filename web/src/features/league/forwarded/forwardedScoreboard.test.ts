@@ -132,6 +132,38 @@ describe("the forwarded scoreboard", () => {
     expect(value.cumulative.through_gameweek).toBe(8);
   });
 
+  it("keeps the game's scores for a week still being played without adding it to the settled total", () => {
+    const events = {
+      ...EVENTS,
+      source_time: "2026-10-30T12:00:00Z",
+      events: EVENTS.events.map((event) =>
+        event.id === 9
+          ? {
+              ...event,
+              finished: false,
+              data_checked: false,
+              average_entry_score: 36,
+              highest_score: 113,
+            }
+          : event,
+      ),
+    };
+    const value = forwardedScoreboard({
+      leagueId: PAGE.league.id,
+      table: TABLE,
+      members,
+      seasons,
+      events,
+      fixtures: FIXTURES,
+    }).payload;
+    expect(value.gameweeks.at(-1)).toMatchObject({
+      average_entry_score: 36,
+      highest_score: 113,
+      top100: null,
+    });
+    expect(value.cumulative.through_gameweek).toBe(8);
+  });
+
   it("keeps the current total when checked N has no member season row", () => {
     const held = new Map(
       [...seasons].map(([entry, season]) => [

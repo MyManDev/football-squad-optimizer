@@ -123,8 +123,8 @@ export function PlayerDetails({
         row.expected_minutes >= 0 &&
         row.expected_minutes <= 90,
     ) ?? [];
-  const position = Object.hasOwn(messages.positions, player.position)
-    ? messages.positions[player.position as keyof typeof messages.positions]
+  const position = Object.hasOwn(messages.positionCodes, player.position)
+    ? messages.positionCodes[player.position as keyof typeof messages.positionCodes]
     : player.position;
   return (
     <dialog

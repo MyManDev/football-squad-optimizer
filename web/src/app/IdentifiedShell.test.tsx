@@ -13,7 +13,7 @@ import { writeChosenLeague } from "../features/league/identity/useChosenLeague";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { MESSAGES } from "../i18n/messages";
 import { claimIn, forgetIdentity } from "../testSupport/league";
-import { PILL_ENTRY, pillCalendar, pillSite } from "../testSupport/livePillSite";
+import { askedPaths, PILL_ENTRY, pillCalendar, pillSite } from "../testSupport/livePillSite";
 import { IdentifiedShell } from "./IdentifiedShell";
 
 const TR = MESSAGES.tr.shell;
@@ -70,7 +70,7 @@ describe("the identified shell", () => {
     expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute("href", "/");
     expect(sidebar().getByRole("link", { name: TR.llmopt })).toHaveAttribute(
       "href",
-      "/entry/123/llmopt",
+      "/entry/123/decisionopt",
     );
     expect(readMemberClaim()?.entryId).toBe(35249001);
   });
@@ -87,7 +87,7 @@ describe("the identified shell", () => {
     );
     expect(sidebar().getByRole("link", { name: TR.llmopt })).toHaveAttribute(
       "href",
-      `${MEMBERS}/35249001/llmopt`,
+      `${MEMBERS}/35249001/decisionopt`,
     );
   });
 
@@ -159,6 +159,33 @@ describe("the phone bar's LIVE pill", () => {
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, ms));
     });
+
+  it("lists LIVE in the sidebar while the live week is played", async () => {
+    claimIn();
+    pillSite(pillCalendar(3, 4, 30));
+    open("/fixtures");
+    const sidebar = within(document.getElementById("sidebar")!);
+    expect(await sidebar.findByRole("link", { name: TR.live })).toHaveAttribute(
+      "href",
+      `${MEMBERS}/35249001/live`,
+    );
+  });
+
+  it("keeps LIVE out of the sidebar between weeks, and on its own page all the same", async () => {
+    claimIn();
+    // Every match of the week kicked off fifteen hours ago.
+    const fetcher = pillSite(pillCalendar(3, 4, 900));
+    const view = open("/fixtures");
+    const sidebar = () => within(document.getElementById("sidebar")!);
+    await pause(50);
+    expect(askedPaths(fetcher)).toContain("/data/fixtures.json");
+    expect(sidebar().queryByRole("link", { name: TR.live })).toBeNull();
+    expect(sidebar().getByRole("link", { name: TR.llmopt })).toBeInTheDocument();
+    view.unmount();
+    open(`${MEMBERS}/35249001/live`);
+    await pause(50);
+    expect(sidebar().getByRole("link", { name: TR.live })).toHaveAttribute("aria-current", "page");
+  });
 
   it("opens a team's own LIVE page on /entry, whoever is claimed in a league", async () => {
     phone();

@@ -5,11 +5,11 @@ import type { DecisionPreferences } from "../src/features/league/advice/decision
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const { leagueId, entryId } = EXAMPLE_CLAIM;
-const PAGE = `/league/${leagueId}/members/${entryId}/llmopt`;
+const PAGE = `/league/${leagueId}/members/${entryId}/decisionopt`;
 const frozenRequests = JSON.parse(
   readFileSync(
     new URL("../../tests/fixtures/llmopt/develop_three_week_requests.json", import.meta.url),
@@ -65,24 +65,6 @@ for (const limit of [0, 15, undefined]) {
         ...(limit === undefined ? { llmopt_vnext: true } : {}),
         top100: { available: false, weights: [] },
         managers_word: { available: false },
-      }),
-    );
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: {
-          window: 3,
-          hard: [{ kind: "no_hits" }],
-          soft: players.map(({ player_id }, index) => ({
-            kind: "include_player",
-            player_id,
-            ...(index < 2
-              ? { max_cost_tenths: 15 }
-              : limit === undefined
-                ? {}
-                : { max_cost_tenths: limit }),
-          })),
-        },
       }),
     );
     await page.route(`${API}/api/v1/leagues/${leagueId}/entries/${entryId}/advice**`, (route) => {
@@ -144,11 +126,19 @@ for (const limit of [0, 15, undefined]) {
     });
 
     await page.goto(PAGE);
-    await holdModel(page);
-    await page
-      .getByRole("textbox", { name: "Plan instructions" })
-      .fill("No hits. Prefer these three players within their individual point limits.");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await chooseRules(page, {
+      window: 3,
+      hard: [{ kind: "no_hits" }],
+      soft: players.map(({ player_id }, index) => ({
+        kind: "include_player" as const,
+        player_id,
+        ...(index < 2
+          ? { max_cost_tenths: 15 }
+          : limit === undefined
+            ? {}
+            : { max_cost_tenths: limit }),
+      })),
+    });
     await page.getByRole("button", { name: "Compute plans" }).click();
     const combined = page.getByRole("article").filter({
       has: page.getByRole("heading", { name: "Plan with all preferences" }),

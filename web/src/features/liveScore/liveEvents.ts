@@ -2,7 +2,7 @@
  * What changed in the member's fifteen between two live reads of the same week: the goals,
  * assists and cards a newer read adds. The GOL moment plays from these.
  *
- * Counts are high-water marks, as `advanceActivity` keeps them: the first read of a week is
+ * Counts are high-water marks: the first read of a week is
  * only a starting point, a read that is not newer than the last one adds nothing, and a count
  * that falls (a correction, or an older copy of the document) is kept at its highest, so the
  * same goal never plays twice. A read without event detail (`activity` null) adds no goal or

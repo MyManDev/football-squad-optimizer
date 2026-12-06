@@ -11,6 +11,7 @@ import {
   asksForOwnPage,
   isLiveAddress,
   isLLMOptAddress,
+  isXrayAddress,
   memberAddress,
 } from "../../../lib/leagueAddresses";
 import { useForwardedLeague, type ForwardedScoring } from "../forwarded/ForwardedLeagueContext";
@@ -87,10 +88,15 @@ export function MemberGate({ children }: { children: ReactNode }) {
   const forwarded = useForwardedLeague();
   const { pathname } = useLocation();
   const page = isLiveAddress(pathname) ? "live" : isLLMOptAddress(pathname) ? "llmopt" : "member";
+  // Lig Röntgeni opens on the league, not on the member: none of a member's documents is
+  // started for it, so its own reads are not queued behind a scoreboard nobody asked for.
+  const leaguePage = isXrayAddress(pathname);
   const warm = useCallback(
-    (entry: RosterEntry) =>
-      prefetchMemberReads(queryClient, tree, entry.entryId, [], page, forwarded !== null),
-    [queryClient, tree, page, forwarded],
+    (entry: RosterEntry) => {
+      if (leaguePage) return;
+      prefetchMemberReads(queryClient, tree, entry.entryId, [], page, forwarded !== null);
+    },
+    [queryClient, tree, page, forwarded, leaguePage],
   );
   const members = useLeagueMembers();
   const further = useFurtherMembers(

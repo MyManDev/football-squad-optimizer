@@ -10,7 +10,7 @@ interface WeekBasis {
 
 /**
  * Each club's opponent in the basis week, as a plate prints it: the opponent's code and
- * where the club plays, `BOU (E)` at home and `BOU (D)` away (`(H)` and `(A)` in English).
+ * where the club plays, in the page's own marks (a house at home, a plane away).
  * A club with two matches that week prints the first and `+1`; a club with none prints a
  * hyphen. Null for every club where the calendar is not the basis's own capture, so a plate
  * never prints another capture's week.
@@ -19,7 +19,7 @@ export function weekOpponents(
   fixtures: FixturesPayload | null | undefined,
   basis: WeekBasis | null | undefined,
   codes: ClubCodes,
-  language: "tr" | "en",
+  marks: { home: string; away: string },
 ): (team: string) => string | null {
   const calendar =
     basis &&
@@ -29,8 +29,6 @@ export function weekOpponents(
       : null;
   const week = calendar?.gameweeks.find((row) => row.gameweek === basis?.gameweek);
   if (!week) return () => null;
-  const home = language === "tr" ? "E" : "H";
-  const away = language === "tr" ? "D" : "A";
   return (team) => {
     const code = clubCode(team, codes);
     const same = (side: { name: string; short_name: string }) =>
@@ -41,7 +39,7 @@ export function weekOpponents(
     if (!first) return "-";
     const atHome = same(first.home);
     const opponent = atHome ? first.away : first.home;
-    const text = `${opponent.short_name} (${atHome ? home : away})`;
+    const text = `${opponent.short_name} ${atHome ? marks.home : marks.away}`;
     return matches.length > 1 ? `${text} +${matches.length - 1}` : text;
   };
 }

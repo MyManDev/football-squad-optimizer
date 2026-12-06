@@ -6,7 +6,8 @@ import {
 } from "../src/features/league/advice/decisionPreferences";
 import type { AdviceRequest } from "../src/features/league/advice/adviceClient";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
-import { holdModel, routeChat } from "./llmoptChat";
+import type { PlanDraft } from "../src/features/league/llmopt/intent";
+import { chooseRules, restoreDraft } from "./llmoptRules";
 import {
   ADVICE,
   API,
@@ -16,7 +17,7 @@ import {
   answer,
   checkButton,
   installMember,
-  instructions,
+  notStored,
 } from "./llmoptRepairMocks";
 
 test("an explicit main retry closes its failed run and submits the unchanged rules", async ({
@@ -34,8 +35,7 @@ test("an explicit main retry closes its failed run and submits the unchanged rul
     return answer(route, {});
   });
   await page.route(ADVICE, (route) => {
-    if (route.request().method() !== "POST")
-      return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+    if (route.request().method() !== "POST") return notStored(route);
     const request = route.request().postDataJSON() as AdviceRequest;
     submissions.push(request);
     events.push(`submit:${request.run?.run_id}`);
@@ -46,12 +46,8 @@ test("an explicit main retry closes its failed run and submits the unchanged rul
       first ? 503 : 409,
     );
   });
-  await routeChat(page, API, (route) =>
-    answer(route, { status: "draft", draft: { window: 3, hard: [{ kind: "no_hits" }], soft: [] } }),
-  );
   await page.goto(PAGE);
-  await holdModel(page);
-  await instructions(page, "tr", "Üç hafta boyunca transfer cezası alma.");
+  await chooseRules(page, { window: 3, hard: [{ kind: "no_hits" }] });
   const compute = page.getByRole("button", { name: copy.compute });
   await compute.click();
   const status = page.locator("[data-rule-repairs]").getByRole("status");
@@ -83,15 +79,11 @@ test("a transient candidate failure and a mismatched replay preserve checked cha
   release.threeWeek = true;
   const copy = LLMOPT_COPY.en.repairs;
   const counts = [3, 2].map((count) => ({ kind: "club_count", club: "Club 1", count }));
-  await routeChat(page, API, (route) =>
-    answer(route, { status: "draft", draft: { window: 3, hard: counts, soft: [] } }),
-  );
   const submissions: AdviceRequest[] = [];
   let retrySecond = false;
   let mismatch = true;
   await page.route(ADVICE, (route) => {
-    if (route.request().method() !== "POST")
-      return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+    if (route.request().method() !== "POST") return notStored(route);
     const body = route.request().postDataJSON() as AdviceRequest;
     submissions.push(body);
     const rules = checkedPreferences(body.preferences);
@@ -148,8 +140,8 @@ test("a transient candidate failure and a mismatched replay preserve checked cha
     });
   });
   await page.goto(PAGE);
-  await holdModel(page);
-  await instructions(page, "en", "Require both club counts");
+  // The form keeps one count for a club, so the two counts come from a saved session.
+  await restoreDraft(page, { window: 3, hard: counts, soft: [] } as PlanDraft);
   const region = page.locator("[data-rule-repairs]");
   const check = checkButton(page, "en");
   const options = region.locator("[data-repair-plan]");

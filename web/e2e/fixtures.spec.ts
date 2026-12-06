@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import fixtures from "../public/data/fixtures.json" with { type: "json" };
 import { dismissOpening } from "./dismissOpening";
 import { claimMember, shippedClaim } from "./identity";
+import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 import { contrastRatio } from "../src/design/contrastRatio";
 import { FIXTURES_COPY } from "../src/features/fixtures/fixturesCopy";
 import type { FixturesPayload } from "../src/features/fixtures/types";
@@ -29,15 +30,6 @@ const LEAGUE_PAGE = `/league/${shippedClaim().leagueId}`;
 const CLOCK = "2026-09-18T10:00:00Z";
 const calendar = fixtures.payload as unknown as FixturesPayload;
 const run = generalWeeks(weeksAhead(calendar, Date.parse(CLOCK)));
-
-/** The shell clips what overflows it, so the main column is read as well as the document. */
-const scrollsSideways = () => {
-  const main = document.querySelector("main")!;
-  return (
-    document.documentElement.scrollWidth > document.documentElement.clientWidth ||
-    main.scrollWidth > main.clientWidth
-  );
-};
 
 /** The gameweek of each cell a club's grid prints, one for a week it does not play. */
 const clubCells = (code: string) =>
@@ -111,7 +103,9 @@ for (const width of [1280, 1600])
     expect(sidebar.width).toBe(264);
     expect(main.x).toBeGreaterThanOrEqual(sidebar.x + sidebar.width);
     expect(main.x + main.width).toBeLessThanOrEqual(width);
-    expect(await page.evaluate(scrollsSideways)).toBe(false);
+    await expectNoSidewaysOverflow(page);
+    // The sidebar scrolls up and down only: nothing in it scrolls sideways.
+    await expectNothingScrollsSidewaysInside(page.locator("#sidebar"));
 
     await dismissOpening(page);
     await page.getByRole("navigation").getByRole("link", { name: "Fikstür", exact: true }).click();
@@ -128,7 +122,7 @@ for (const width of [1280, 1600])
       ...run.map((week) => `OH${week.gameweek}`),
     ]);
     await expect(matrix.getByRole("rowheader")).toHaveCount(fixtureClubs(calendar).length);
-    expect(await page.evaluate(scrollsSideways)).toBe(false);
+    await expectNoSidewaysOverflow(page);
 
     // Every fixture of the window has its two sides in it, and each mark paints the opponent's
     // two colours, the primary first, and never one colour twice.
@@ -153,7 +147,7 @@ test("a phone reaches the fixture list from its bar and never scrolls sideways",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lig Analizi");
   await expect(page.getByRole("complementary")).toHaveCount(0);
   await expect(page.locator("details", { hasText: "Fikstür" })).toHaveCount(0);
-  expect(await page.evaluate(scrollsSideways)).toBe(false);
+  await expectNoSidewaysOverflow(page);
 
   const bar = page.getByRole("banner");
   await expect(bar).toBeVisible();
@@ -167,7 +161,7 @@ test("a phone reaches the fixture list from its bar and never scrolls sideways",
   await expect(
     page.getByRole("main").getByRole("table", { name: "Genel fikstür" }).getByRole("rowheader"),
   ).toHaveCount(fixtureClubs(calendar).length);
-  expect(await page.evaluate(scrollsSideways)).toBe(false);
+  await expectNoSidewaysOverflow(page);
 
   // The bar stays at the top while the page scrolls under it.
   await page.evaluate(() => window.scrollTo(0, 600));
@@ -222,7 +216,7 @@ for (const language of ["tr", "en"] as const)
         language === "tr" ? "Geçmiş haftalar" : "Past gameweeks",
       );
       await settled();
-      expect(await page.evaluate(scrollsSideways)).toBe(false);
+      await expectNoSidewaysOverflow(page);
       expect(await page.evaluate(clippedCells)).toEqual([]);
       expect(await page.evaluate(crossedLabels)).toEqual([]);
       await everyTargetFits();
@@ -240,7 +234,7 @@ for (const language of ["tr", "en"] as const)
         common.gameweekShort(cells[0]!),
       );
       await settled();
-      expect(await page.evaluate(scrollsSideways)).toBe(false);
+      await expectNoSidewaysOverflow(page);
       expect(await page.evaluate(clippedCells)).toEqual([]);
       expect(await page.evaluate(crossedLabels)).toEqual([]);
       await everyTargetFits();

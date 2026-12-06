@@ -26,6 +26,12 @@ The component version and its legacy rollback are pinned in ``live``. This scrip
 which route it selected, so a fallback or refusal downstream is legible rather than
 mysterious.
 
+The component model was fitted on seasons that awarded no defensive contribution points, so
+its base is completed with the fixed term of ``docs/defcon_component_prereg.md``, counted
+from the same capture's settled weeks, and published under the version that names the term.
+A base the term is not defined for, or a capture that cannot give it, is published as the
+base and says so in its diagnostics.
+
 Nothing is fetched. The capture is already on disk.
 """
 
@@ -36,6 +42,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.application.defcon_component import served_handoff
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.contracts import OPTIONAL_COLUMNS
 from squadopt.data.errors import DataSourceError
@@ -46,6 +53,7 @@ from squadopt.data.sources.fpl_live import (
     FIXTURES_PAYLOAD,
     IncompleteLiveHistoryError,
     build_live_player_history,
+    completed_gameweeks,
     fixture_snapshot,
     gameweek_deadlines,
     in_season_totals,
@@ -369,10 +377,15 @@ def build(
     control_only: bool = False,
     development_only: bool = False,
     training_seasons: Sequence[str] | None = None,
+    defensive_contribution: bool = True,
     dry_run: bool = False,
     writer: Callable[[Path, InSeasonProjection], Path] = write_projection_handoff,
 ) -> tuple[InSeasonProjection, Path | None, dict[str, object]]:
     """Project one capture's open deadline and write the handoff for it.
+
+    ``defensive_contribution`` completes a component base with the fixed defensive
+    contribution term. Turning it off publishes the bare base, which is what the
+    scoreboard's base row and a comparison against the term are made from.
 
     ``development_only`` restricts all historical inputs to the frozen component training
     seasons for prospective 2026-27 in-season preparation. In particular, the legacy
@@ -408,9 +421,15 @@ def build(
     # The in-season sample is every gameweek before the target, and the calendar alone is
     # not evidence that they were played: a capture taken mid-gameweek has a target whose
     # predecessors are still running, and `played` would count a week nobody has finished
-    # (#224). `scored_gameweeks` is the payload's own answer, gated on `finished` **and**
-    # `data_checked`, because bonus lands per fixture and a score read before it is short by
-    # different amounts for different players.
+    # (#224). The capture's own answer is one of two. `scored_gameweeks` is the event list's,
+    # gated on `finished` **and** `data_checked`. `completed_gameweeks` is the fixture
+    # list's: every match of the week finished, so its bonus is in, which is what the
+    # component history below requires of each live document. The event flags follow the
+    # fixtures by many hours (gameweek 13 of 2026-27 was unchecked thirteen hours after its
+    # last kick-off with every fixture finished), and a week that is over by its fixtures
+    # has been played, so either answer counts it. What the check still corrects is in the
+    # next capture, and every capture builds its own handoff. A week counted before its
+    # check is named in the diagnostics.
     #
     # This refuses rather than recounting. Deriving the number from the payload would change
     # the sample size, and the sample size changes the blend, so it is a model change that
@@ -421,13 +440,16 @@ def build(
     # The comparison is over the set and not the count, because a gap in the middle is the
     # same defect and counting would not see it.
     played = target - 1
-    unplayed = sorted(set(range(1, target)) - scored_gameweeks(bootstrap))
+    unchecked = sorted(set(range(1, target)) - scored_gameweeks(bootstrap))
+    unplayed = sorted(set(unchecked) - completed_gameweeks(fixtures)) if unchecked else []
     if unplayed:
         raise SystemExit(
             f"Capture {identifier} is open for gameweek {target}, so the in-season sample "
-            f"would be {played} gameweeks, but {unplayed!r} are not finished and checked in "
-            "this capture's own event list. A mid-gameweek capture looks complete to the "
-            "calendar and is not; take the capture after the previous week has settled."
+            f"would be {played} gameweeks, but {unplayed!r} are not over in this capture: "
+            "its event list does not say they are finished and checked, and its fixture "
+            "list does not say every match of theirs is finished. A mid-gameweek capture "
+            "looks complete to the calendar and is not; take the capture after the previous "
+            "week's last match."
         )
 
     roster = player_snapshot(bootstrap)
@@ -464,6 +486,10 @@ def build(
     model_version = IN_SEASON_MODEL_VERSION
     feature_contract_version = IN_SEASON_FEATURE_CONTRACT_VERSION
     diagnostics = dict(blend.diagnostics)
+    if unchecked:
+        # Absent from a capture whose every earlier week is checked, so its handoff keeps
+        # the bytes and the fingerprint it always had.
+        diagnostics["gameweeks_played_before_the_check"] = unchecked
     if archives is not None:
         assert training_seasons is not None
         diagnostics["fallback_training_seasons"] = list(archives)
@@ -578,6 +604,10 @@ def build(
         evidence_fingerprint=evidence_fingerprint,
         diagnostics=diagnostics,
     )
+    if defensive_contribution:
+        projection = served_handoff(snapshot, projection)
+        model_version = projection.model_version
+        diagnostics = dict(projection.diagnostics)
 
     path = handoff_path_for(handoff_root, season, target)
     written: Path | None = None

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { isAdvicePayload } from "../src/features/league/advice/adviceShape";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 // Deterministic transport fixtures, not a claim of live provider or predictive success.
 for (const [window, top100, width] of [
@@ -123,8 +124,6 @@ for (const [window, top100, width] of [
       page.getByRole("region", { name: `${window} haftalık pencere`, exact: true }),
     ).toBeVisible();
     await expect(facts).toContainText("75/100");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+    await expectNoSidewaysOverflow(page);
   });
 }

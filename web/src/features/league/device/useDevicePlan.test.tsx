@@ -242,7 +242,6 @@ function Harness({
   loadDocument,
   solver,
   onState,
-  rivals,
   createSolver,
   timers,
   inlineTimers = false,
@@ -256,7 +255,6 @@ function Harness({
   loadDocument?: () => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
   solver: DeviceSolver;
   onState: (state: DevicePlanPhase) => void;
-  rivals?: readonly number[];
   createSolver?: () => DeviceSolver;
   timers?: HandTimers;
   /** Pass the timers as new functions on every render, as a caller writing them inline does. */
@@ -276,20 +274,15 @@ function Harness({
           clearTimer: (handle: unknown) => timers.clear(handle),
         }
       : { setTimer: timers.set, clearTimer: timers.clear };
-  const device = useDevicePlan(
-    squad,
-    request,
-    {
-      ...(loadDocument ? { loadDocument } : {}),
-      createSolver: createSolver ?? (() => solver),
-      now: () => new Date("2026-10-03T01:02:03Z"),
-      ...timerDependencies,
-      timeline,
-      visibility,
-      clock,
-    },
-    rivals,
-  );
+  const device = useDevicePlan(squad, request, {
+    ...(loadDocument ? { loadDocument } : {}),
+    createSolver: createSolver ?? (() => solver),
+    now: () => new Date("2026-10-03T01:02:03Z"),
+    ...timerDependencies,
+    timeline,
+    visibility,
+    clock,
+  });
   onState(device.state);
   return (
     <div>
@@ -319,8 +312,7 @@ describe("the worker", () => {
     // The worker cannot load here (its wasm comes from the built assets), so its wiring is
     // read from its source; the ceiling itself is tested in solve/ceiling.test.ts.
     const source = readFileSync(join(__dirname, "deviceSolver.worker.ts"), "utf8");
-    expect(source).toMatch(/replyTo\(\s*withinCeiling\(/);
-    expect(source).toContain("DEVICE_HORIZON_SOLVE_CEILING_SECONDS");
+    expect(source).toContain("replyTo(withinCeiling(loaded), event.data,");
   });
 });
 
@@ -354,32 +346,23 @@ describe("the device's inputs", () => {
 });
 
 describe("what the device can solve", () => {
-  it("offers a rival strategy only against a rival the statement names", () => {
+  it("offers no rival strategy: the device plans for the most points only", () => {
     const rivalRequest: AdviceRequest = {
       ...REQUEST,
       strategy: "ortak-koru",
       rivalEntryId: 35249002,
     };
-    const mount = (rivals?: readonly number[]) =>
-      render(
-        withLeague(
-          <Harness
-            squad={squadWith(entry)}
-            request={rivalRequest}
-            loadDocument={async () => envelope(document)}
-            solver={new InProcessSolver()}
-            onState={() => {}}
-            rivals={rivals}
-          />,
-        ),
-      );
-    mount([35249002]);
-    expect(screen.getByTestId("available")).toHaveTextContent("true");
-    cleanup();
-    mount([35249004]);
-    expect(screen.getByTestId("available")).toHaveTextContent("false");
-    cleanup();
-    mount([]);
+    render(
+      withLeague(
+        <Harness
+          squad={squadWith(entry)}
+          request={rivalRequest}
+          loadDocument={async () => envelope(document)}
+          solver={new InProcessSolver()}
+          onState={() => {}}
+        />,
+      ),
+    );
     expect(screen.getByTestId("available")).toHaveTextContent("false");
   });
 
@@ -428,7 +411,7 @@ describe("what the device can solve", () => {
       withLeague(
         <Harness
           squad={squadWith(entry)}
-          request={{ ...REQUEST, window: 5, model: "football" }}
+          request={{ ...REQUEST, window: 5 }}
           loadDocument={async () => envelope(document)}
           solver={new InProcessSolver()}
           onState={(s) => states.push(s)}

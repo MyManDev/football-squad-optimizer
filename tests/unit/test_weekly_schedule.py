@@ -100,7 +100,7 @@ MORNING_30, MORNING_31, FINAL_9 = "morning-2026-10-30", "morning-2026-10-31", "f
             "2026-11-01T02:00Z",
             [MORNING_31, FINAL_9],
             "none 10",
-            "gameweek 9 is not finished and checked yet; morning runs for gameweek 10 wait for it",
+            "gameweek 9 is not over yet; morning runs for gameweek 10 wait for it",
         ),
     ],
 )
@@ -178,7 +178,7 @@ RESUME = "morning runs resume at 2026-10-02T02:00Z"
             False,
             [],
             "none 6",
-            "gameweek 5 is not finished and checked yet; morning runs for gameweek 6 wait for it",
+            "gameweek 5 is not over yet; morning runs for gameweek 6 wait for it",
         ),
         (
             "2026-10-03T02:00Z",
@@ -208,6 +208,33 @@ def test_inside_a_fixture_gap_the_settled_view_is_published_once_and_mornings_wa
         " ".join((decision.action, str(decision.gameweek), decision.marker)).strip(),
         decision.reason,
     ) == (expected, reason)
+
+
+def test_the_settled_view_of_a_gap_waits_for_the_check_and_a_morning_in_the_window_does_not() -> (
+    None
+):
+    """GW5's matches are all finished and its event is not checked yet.
+
+    The settled view is the only run of the gap, so what it publishes about GW5 waits for
+    the check; a morning run inside the window is followed by the next morning's.
+    """
+
+    events = gate.schedule_events(_bootstrap(GAP))
+    in_gap = gate.decide(
+        events, datetime.fromisoformat("2026-09-22T02:00Z"), "2026-27", [MORNING_18], played={5}
+    )
+    assert (in_gap.action, in_gap.reason) == (
+        "none",
+        f"{IN_GAP} waits for it to settle, and {RESUME}",
+    )
+    in_window = gate.decide(
+        events, datetime.fromisoformat("2026-10-03T02:00Z"), "2026-27", [], played={5}
+    )
+    assert (in_window.action, in_window.marker, in_window.unfinished) == (
+        "morning",
+        "morning-2026-10-03",
+        None,
+    )
 
 
 def test_every_tick_across_the_gw5_to_gw6_gap_starts_one_settled_view_and_then_the_week() -> None:
@@ -974,38 +1001,332 @@ MIDWEEK = {11: "2026-11-21T11:00:00Z", 12: "2026-11-27T18:30:00Z"}
 
 
 @pytest.mark.parametrize(
-    "now,settled,expected,reason",
+    "now,settled,played,expected,reason",
     [
         (
             "2026-11-22T02:00Z",
             set(),
+            set(),
             "none 12",
-            "gameweek 11 is not finished and checked yet; morning runs for gameweek 12 wait for it",
+            "gameweek 11 is not over yet; morning runs for gameweek 12 wait for it",
+        ),
+        # Every match finished is enough: the event's check follows hours later.
+        (
+            "2026-11-24T02:00Z",
+            set(),
+            {11},
+            "morning 12 morning-2026-11-24",
+            "today's morning run for gameweek 12",
         ),
         (
             "2026-11-25T02:00Z",
             {11},
+            set(),
             "morning 12 morning-2026-11-25",
             "today's morning run for gameweek 12",
         ),
-        # The final run does not wait: it is the decision, and it starts 8 h before the deadline.
+        # The final run starts 8 h before the deadline once the week before is over.
         (
             "2026-11-27T10:30Z",
+            {11},
             set(),
             "final 12 final-2026-27-gw12",
             "the final run for gameweek 12",
         ),
+        (
+            "2026-11-27T10:30Z",
+            set(),
+            {11},
+            "final 12 final-2026-27-gw12",
+            "the final run for gameweek 12",
+        ),
+        # Before that it waits, as long as a 3.5 h run still fits before the deadline.
+        (
+            "2026-11-27T10:30Z",
+            set(),
+            set(),
+            "none 12",
+            "gameweek 11 is not over yet; the final run for gameweek 12 waits for it until "
+            "2026-11-27T15:00Z",
+        ),
+        (
+            "2026-11-27T15:00Z",
+            {11},
+            set(),
+            "final 12 final-2026-27-gw12",
+            "the final run for gameweek 12",
+        ),
+        (
+            "2026-11-27T15:01Z",
+            set(),
+            set(),
+            "missed 12",
+            "the final run for gameweek 12 did not start: gameweek 11 is not over, the deadline "
+            "is 209 min away and a run takes about 3.5 h",
+        ),
     ],
 )
-def test_a_morning_run_waits_for_the_gameweek_before_to_be_finished_and_checked(
-    now: str, settled: set[int], expected: str, reason: str
+def test_a_run_waits_for_the_gameweek_before_to_be_over(
+    now: str, settled: set[int], played: set[int], expected: str, reason: str
 ) -> None:
     """Each morning between GW11's and GW12's deadlines started a run that stopped at the
     handoff (a mid-gameweek capture) and raised an alarm, from 21 to 23 November 2026."""
 
     events = gate.schedule_events(_bootstrap(MIDWEEK, settled=settled))
     decision = gate.decide(
-        events, datetime.fromisoformat(now), "2026-27", [], settled=settled, lead_hours=8.0
+        events,
+        datetime.fromisoformat(now),
+        "2026-27",
+        [],
+        settled=settled,
+        played=played,
+        lead_hours=8.0,
     )
     said = " ".join((decision.action, str(decision.gameweek), decision.marker)).strip()
     assert (said, decision.reason) == (expected, reason)
+
+
+#: The midweek round of 2026-27 as the game published it: GW13 closes on a Tuesday, two days
+#: after GW12's last kickoff (Sunday 29 November 16:30Z), and GW14 on a Saturday morning, 39 h
+#: after GW13's last kickoff (Thursday 3 December 20:00Z).
+MIDWEEK_ROUND = {
+    12: "2026-11-27T18:30:00Z",
+    13: "2026-12-01T18:30:00Z",
+    14: "2026-12-05T11:00:00Z",
+    15: "2026-12-12T13:30:00Z",
+}
+
+
+@pytest.mark.parametrize(
+    "gw13_played,gw13_checked,starts",
+    [
+        # The fixture list calls GW13 over on the evening of its last match, here 2 h 30 min
+        # after the last kickoff: a run starts on that tick and each morning after it, long
+        # before the check, and the final run at its own time.
+        (
+            "2026-12-03T22:30Z",
+            "2026-12-04T17:00Z",
+            [
+                "2026-11-30T14:00Z morning 13",
+                "2026-12-01T02:00Z morning 13",
+                "2026-12-01T10:30Z final 13",
+                "2026-12-03T22:30Z morning 14",
+                "2026-12-04T02:00Z morning 14",
+                "2026-12-05T03:00Z final 14",
+            ],
+        ),
+        # A check that comes after the deadline delays nothing once the matches are over.
+        (
+            "2026-12-03T22:30Z",
+            "2026-12-06T09:00Z",
+            [
+                "2026-11-30T14:00Z morning 13",
+                "2026-12-01T02:00Z morning 13",
+                "2026-12-01T10:30Z final 13",
+                "2026-12-03T22:30Z morning 14",
+                "2026-12-04T02:00Z morning 14",
+                "2026-12-05T03:00Z final 14",
+            ],
+        ),
+        # Fixtures the gate could not read leave the event's check to decide. GW11 was checked
+        # 21 h after its last kickoff; the same for GW13 leaves a morning run on Friday
+        # evening and the final run at its own time.
+        (
+            None,
+            "2026-12-04T17:00Z",
+            [
+                "2026-11-30T14:00Z morning 13",
+                "2026-12-01T02:00Z morning 13",
+                "2026-12-01T10:30Z final 13",
+                "2026-12-04T17:00Z morning 14",
+                "2026-12-05T03:00Z final 14",
+            ],
+        ),
+        # Checked after the final run's own start: no morning run fits, and the final run
+        # starts on the first tick after the check instead of stopping at the handoff.
+        (
+            None,
+            "2026-12-05T03:40Z",
+            [
+                "2026-11-30T14:00Z morning 13",
+                "2026-12-01T02:00Z morning 13",
+                "2026-12-01T10:30Z final 13",
+                "2026-12-05T03:45Z final 14",
+            ],
+        ),
+    ],
+)
+def test_every_tick_of_the_midweek_round_starts_each_run_once_its_week_before_is_over(
+    gw13_played: str | None, gw13_checked: str, starts: list[str]
+) -> None:
+    events = gate.schedule_events(_bootstrap(MIDWEEK_ROUND))
+    checked = {
+        12: datetime.fromisoformat("2026-11-30T13:00Z"),
+        13: datetime.fromisoformat(gw13_checked),
+    }
+    over = None if gw13_played is None else datetime.fromisoformat(gw13_played)
+    markers: set[str] = set()
+    started = []
+    now = datetime.fromisoformat("2026-11-30T14:00Z")
+    while now < datetime.fromisoformat(MIDWEEK_ROUND[14]):
+        settled = {week for week, at in checked.items() if now >= at} | {11}
+        decision = gate.decide(
+            events,
+            now,
+            "2026-27",
+            markers,
+            settled=settled,
+            played={13} if over is not None and now >= over else set(),
+            lead_hours=8.0,
+            run_hours=7.0,
+        )
+        assert decision.action != "missed", decision.reason
+        if decision.marker:
+            markers.add(decision.marker)
+            started.append(f"{now:%Y-%m-%dT%H:%MZ} {decision.action} {decision.gameweek}")
+        now += timedelta(minutes=15)
+    assert started == starts
+
+
+def test_a_final_run_missed_while_its_week_before_was_not_over_says_so() -> None:
+    events = gate.schedule_events(_bootstrap(MIDWEEK_ROUND))
+    now = datetime.fromisoformat("2026-12-05T04:15Z")
+    decision = gate.decide(events, now, "2026-27", [], settled={12}, lead_hours=8.0, run_hours=7.0)
+    assert decision.action == "missed" and decision.unfinished == 13
+    assert gate.missed_alarm(decision, "2026-27", now, 7.0) == (
+        "Alarm: the final run for gameweek 14 (`final-2026-27-gw14`) was missed at stage `gate`. "
+        "At 2026-12-05T04:15Z gameweek 13 was still not over, the deadline "
+        "2026-12-05T11:00Z was 405 min away and a run takes about 7 h, so no run was started. "
+        f"{STAYS}"
+    )
+
+
+def _matches(gameweek: int, finished: int, total: int = 10) -> bytes:
+    """One gameweek of the game's fixture list, with fields the gate does not read."""
+
+    return json.dumps(
+        [
+            {
+                "id": index + 1,
+                "event": gameweek,
+                "kickoff_time": "2026-12-03T20:00:00Z",
+                "finished": index < finished,
+                "finished_provisional": True,
+            }
+            for index in range(total)
+        ]
+    ).encode()
+
+
+def _tick(
+    workspace: Path,
+    now: str,
+    *extra: str,
+    fixtures: bytes | Exception | None,
+    asked: list[int] | None = None,
+    host: _Host | None = None,
+) -> int:
+    """One tick on the FPL API's seams: the round's bootstrap with GW13 unchecked, and
+    `fixtures` as the answer for the week the gate asks about (`None`: it must not ask)."""
+
+    def read_fixtures(gameweek: int) -> bytes:
+        if fixtures is None:
+            pytest.fail("the fixtures were read")
+        if asked is not None:
+            asked.append(gameweek)
+        if isinstance(fixtures, Exception):
+            raise fixtures
+        return fixtures
+
+    host = host or _Host()
+    return gate.main(
+        ["--workspace", str(workspace), "--now", now, "--final-lead-hours", "8", *extra],
+        runner=host.runner,
+        acquire=host.acquire,
+        read_bootstrap=lambda: _bootstrap(MIDWEEK_ROUND, settled={11, 12}),
+        read_fixtures=read_fixtures,
+        release=host.release,
+        notify=host.notify,
+        clock=host.clock,
+        peaks=host.peaks,
+    )
+
+
+#: 4 December 2026, 09:05Z: every GW13 match finished the evening before, and the bootstrap
+#: still said finished false and checked false for it. The gate answered "none" all morning.
+FRIDAY = "2026-12-04T09:05:00Z"
+WAITS_FOR_13 = "decision: none (gameweek 13 is not over yet; morning runs for gameweek 14 wait"
+
+
+def test_the_gate_reads_the_week_before_s_matches_and_starts_the_run_before_the_check(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workspace, host = _workspace(tmp_path), _Host()
+    asked: list[int] = []
+
+    assert _tick(workspace, FRIDAY, "--dry-run", fixtures=_matches(13, 10), asked=asked) == 0
+    assert "decision: morning (today's morning run for gameweek 14)" in capsys.readouterr().out
+    assert asked == [13]
+
+    assert _tick(workspace, FRIDAY, fixtures=_matches(13, 10), host=host) == 0
+    weekly = [command for command in host.commands if "--gameweek" in command]
+    assert [command[command.index("--gameweek") + 1] for command in weekly] == ["14"]
+    assert (workspace / gate.SCHEDULE_STATE / "started" / "morning-2026-12-04.json").is_file()
+    assert inspect.signature(gate.main).parameters["read_fixtures"].default is gate.fpl_fixtures
+
+
+@pytest.mark.parametrize(
+    "fixtures,said",
+    [
+        (_matches(13, 9), ""),
+        (_matches(14, 10), ""),
+        (b"[]", "fixtures: gameweek 13 is taken as not over, its matches did not read"),
+        (
+            DataSourceError("fixtures returned HTTP 503 Service Unavailable."),
+            "fixtures: fixtures returned HTTP 503 Service Unavailable.",
+        ),
+    ],
+)
+def test_a_week_with_a_match_left_or_fixtures_that_do_not_read_keeps_the_gate_waiting(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], fixtures: bytes | Exception, said: str
+) -> None:
+    workspace, host = _workspace(tmp_path), _Host()
+
+    assert _tick(workspace, FRIDAY, fixtures=fixtures, host=host) == 0
+    printed = capsys.readouterr().out
+    assert WAITS_FOR_13 in printed and said in printed
+    assert (host.commands, host.posted) == ([], [])
+
+
+def test_the_matches_are_read_only_on_a_tick_whose_answer_turns_on_them(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workspace = _workspace(tmp_path)
+    started = workspace / gate.SCHEDULE_STATE / "started"
+    started.mkdir(parents=True)
+    (started / "morning-2026-12-04.json").write_text("{}", encoding="utf-8")
+
+    # Today's run has already started, and before the morning time nothing starts either way.
+    assert _tick(workspace, FRIDAY, "--dry-run", fixtures=None) == 0
+    assert "decision: none (today's morning run has already started)" in capsys.readouterr().out
+    assert _tick(workspace, "2026-12-05T01:00:00Z", "--dry-run", fixtures=None) == 0
+    assert "today's morning run starts at 2026-12-05T02:00Z" in capsys.readouterr().out
+
+    # A held bootstrap with no fixtures beside it reads no network: the check alone decides.
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(MIDWEEK_ROUND, settled={11, 12}))
+    held = ["--bootstrap", str(workspace / "bootstrap.json"), "--dry-run"]
+    assert _tick(workspace, "2026-12-03T23:00:00Z", *held, fixtures=None) == 0
+    assert "gameweek 13 is not over yet" in capsys.readouterr().out
+    (workspace / "fixtures-gw13.json").write_bytes(_matches(13, 10))
+    held += ["--fixtures", str(workspace / "fixtures-gw13.json")]
+    assert _tick(workspace, "2026-12-03T23:00:00Z", *held, fixtures=None) == 0
+    assert "decision: morning (today's morning run for gameweek 14)" in capsys.readouterr().out
+
+
+def test_the_fixtures_of_one_gameweek_are_asked_of_the_game_s_fixture_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(gate, "fetch", lambda url: asked.append(url) or b"[]")
+    assert gate.fpl_fixtures(13) == b"[]"
+    assert asked == ["https://fantasy.premierleague.com/api/fixtures/?event=13"]

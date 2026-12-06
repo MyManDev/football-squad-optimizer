@@ -14,6 +14,7 @@ which the capture's season phase cannot be established.
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,7 @@ from squadopt.prediction.component_dataset import (
     FEATURE_CONTRACT_VERSION as COMPONENT_FEATURE_CONTRACT_VERSION,
 )
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
+from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
     COMPONENT_ELITE_FEATURE_CONTRACT_VERSION,
     COMPONENT_ELITE_MODEL_VERSION,
@@ -150,7 +152,7 @@ def _live(elements: list[dict[str, Any]] | None = None, *, unlisted: tuple[int, 
     ).encode("utf-8")
 
 
-def _fixtures() -> bytes:
+def _fixtures(*, finished: bool = True) -> bytes:
     return json.dumps(
         [
             {
@@ -161,7 +163,7 @@ def _fixtures() -> bytes:
                 "team_h_difficulty": 3,
                 "team_a_difficulty": 2,
                 "kickoff_time": FIRST_KICKOFF,
-                "finished": True,
+                "finished": finished,
                 "provisional_start_time": False,
             }
         ]
@@ -565,6 +567,111 @@ def test_component_model_is_the_default_when_the_capture_has_settled_history(
     assert projection.feature_contract_version == COMPONENT_FEATURE_CONTRACT_VERSION
     assert report["projection_selection"] == "phase_c_component_default"
     assert report["version_is_promoted"] is True
+    # This capture states no scoring rules, so the term cannot be counted from it: the
+    # base is published as the base and the report says why.
+    assert report["defcon_component_status"] == "refused"
+    assert projection.augmentation_fingerprint is None
+
+
+def _component_capture(world: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> str:
+    snapshot = write_snapshot(
+        world["snapshot_root"],
+        source="fpl-live",
+        captured_at_utc="2026-08-28T15:31:00Z",
+        payloads={
+            BOOTSTRAP_PAYLOAD: _bootstrap(
+                _elements(played={1001: (90, 6), 1004: (20, 4), 1013: (75, 5)})
+            ),
+            FIXTURES_PAYLOAD: _fixtures(),
+            "event-gw01-live.json": _live(),
+        },
+    )
+
+    def fake_component(*_args: object, fallback: pd.DataFrame, **_kwargs: object) -> object:
+        table = fallback.loc[:, ["player_id", "expected_points"]].copy(deep=True)
+        return table, {"component_fingerprint": "a" * 64}
+
+    monkeypatch.setattr(producer, "_component_table", fake_component)
+    return snapshot.snapshot_id
+
+
+def test_the_builder_publishes_what_the_defensive_contribution_step_returns(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identifier = _component_capture(world, monkeypatch)
+    seen: list[str] = []
+
+    def fake_served(snapshot: Any, base: Any) -> Any:
+        seen.append(base.model_version)
+        assert snapshot.metadata.snapshot_id == identifier
+        return replace(
+            base,
+            model_version=DEFCON_SERVED_VERSIONS[base.model_version],
+            expected_points={code: value + 1.0 for code, value in base.expected_points.items()},
+            augmentation_fingerprint="b" * 64,
+            diagnostics={**dict(base.diagnostics), "defcon_component_status": "added"},
+        )
+
+    monkeypatch.setattr(producer, "served_handoff", fake_served)
+
+    projection, written, report = _build(world, snapshot_id=identifier)
+
+    assert seen == [COMPONENT_MODEL_VERSION]
+    assert projection.model_version == DEFCON_SERVED_VERSIONS[COMPONENT_MODEL_VERSION]
+    assert report["model_version"] == projection.model_version
+    assert report["version_is_promoted"] is True
+    assert report["defcon_component_status"] == "added"
+    assert report["fingerprint"] == projection.fingerprint
+    assert written is not None
+    reread = read_projection_handoff(written)
+    assert reread.fingerprint == projection.fingerprint
+    assert reread.augmentation_fingerprint == "b" * 64
+
+
+def test_the_bare_component_base_is_published_on_request(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identifier = _component_capture(world, monkeypatch)
+
+    def never(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("The bare base must not be completed.")
+
+    monkeypatch.setattr(producer, "served_handoff", never)
+
+    projection, _, report = _build(
+        world, snapshot_id=identifier, defensive_contribution=False, dry_run=True
+    )
+
+    assert projection.model_version == COMPONENT_MODEL_VERSION
+    assert "defcon_component_status" not in report
+
+
+def test_the_command_forwards_the_bare_component_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: list[bool] = []
+
+    def fake_build(*_args: object, **kwargs: Any) -> object:
+        received.append(kwargs["defensive_contribution"])
+        raise SystemExit(0)
+
+    monkeypatch.setattr(command, "build", fake_build)
+    for extra in ([], ["--bare-component"]):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "build_projection_handoff",
+                "--snapshot-root",
+                str(tmp_path),
+                "--archive-root",
+                str(tmp_path),
+                *extra,
+            ],
+        )
+        with pytest.raises(SystemExit):
+            command.main()
+
+    assert received == [True, False]
 
 
 def test_the_component_model_reads_only_its_own_window_from_every_played_week(
@@ -979,12 +1086,15 @@ def _capture_with(
     world: dict[str, Any],
     events: list[dict[str, Any]],
     captured_at: str = "2026-08-28T15:31:00Z",
+    *,
+    matches_finished: bool = True,
 ) -> Any:
     """One capture whose bootstrap carries exactly the settlement flags given.
 
     ``captured_at`` chooses the target, because the target is the first deadline the capture
     instant has not reached. A test that needs more than one gameweek before the target has
-    to move the instant rather than the calendar.
+    to move the instant rather than the calendar. ``matches_finished`` is the fixture list's
+    word on gameweek 1's one match, the only match the capture holds.
     """
 
     document = {"events": events, "teams": TEAMS, "elements": _elements()}
@@ -994,7 +1104,7 @@ def _capture_with(
         captured_at_utc=captured_at,
         payloads={
             BOOTSTRAP_PAYLOAD: json.dumps(document).encode("utf-8"),
-            FIXTURES_PAYLOAD: _fixtures(),
+            FIXTURES_PAYLOAD: _fixtures(finished=matches_finished),
         },
     )
 
@@ -1003,35 +1113,61 @@ def test_a_settled_predecessor_is_accepted(world: dict[str, Any]) -> None:
     """The ordinary case, and the one the refusal must stay silent on.
 
     Gameweek 2 is the open target and gameweek 1 is finished and checked, so the calendar's
-    count and the payload's own answer agree and nothing is raised.
+    count and the payload's own answer agree and nothing is raised. The fixture list is not
+    asked, so a checked capture's handoff says nothing new.
     """
 
     settled = [dict(EVENTS[0], finished=True, data_checked=True), *EVENTS[1:]]
-    snapshot = _capture_with(world, settled)
+    snapshot = _capture_with(world, settled, matches_finished=False)
 
-    projection, _, _ = _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
+    projection, _, report = _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
 
     assert projection.gameweek == 2
+    assert "gameweeks_played_before_the_check" not in report
 
 
-@pytest.mark.parametrize(
-    ("flags", "why"),
-    [
-        ({"finished": False, "data_checked": False}, "still being played"),
-        # Finished is the last kick-off; checked is bonus landing, and bonus is short by
-        # different amounts for different players, so the gap between them is not noise.
-        ({"finished": True, "data_checked": False}, "finished but bonus not yet added"),
-    ],
-)
-def test_an_unsettled_predecessor_is_refused(
+UNCHECKED = [
+    ({"finished": False, "data_checked": False}, "the event list has not caught up at all"),
+    ({"finished": True, "data_checked": False}, "finished and not yet checked"),
+]
+
+
+@pytest.mark.parametrize(("flags", "why"), UNCHECKED)
+def test_a_predecessor_still_being_played_is_refused(
     world: dict[str, Any], flags: dict[str, bool], why: str
 ) -> None:
     """A mid-gameweek capture looks complete to the calendar and is not (#224)."""
 
+    events = [dict(EVENTS[0], **flags), *EVENTS[1:]]
+    snapshot = _capture_with(world, events, matches_finished=False)
+
+    with pytest.raises(SystemExit, match=r"\[1\] are not over in this capture"):
+        _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
+
+
+@pytest.mark.parametrize(("flags", "why"), UNCHECKED)
+def test_a_predecessor_whose_matches_are_all_finished_is_played_before_its_check(
+    world: dict[str, Any], flags: dict[str, bool], why: str
+) -> None:
+    """The check follows the last match by many hours, and the projection needs the matches.
+
+    Gameweek 13 of 2026-27 had every fixture finished thirteen hours after its last
+    kick-off while its event said finished false and checked false, and the capture for
+    gameweek 14 was refused as mid-gameweek. The handoff names the week it counted before
+    its check, so a projection built in between can be told from one built after.
+    """
+
     snapshot = _capture_with(world, [dict(EVENTS[0], **flags), *EVENTS[1:]])
 
-    with pytest.raises(SystemExit, match=r"\[1\] are not finished and checked"):
-        _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
+    projection, written, report = _build(world, snapshot_id=snapshot.snapshot_id)
+
+    assert projection.gameweek == 2
+    assert report["gameweeks_played"] == 1
+    assert report["gameweeks_played_before_the_check"] == [1]
+    assert written is not None
+    reread = read_projection_handoff(written)
+    assert reread.fingerprint == projection.fingerprint
+    assert reread.diagnostics["gameweeks_played_before_the_check"] == [1]
 
 
 def test_the_refusal_reads_the_set_and_not_the_count(world: dict[str, Any]) -> None:
@@ -1040,7 +1176,8 @@ def test_the_refusal_reads_the_set_and_not_the_count(world: dict[str, Any]) -> N
     The target is gameweek 3, so two weeks precede it. Gameweek 1 is settled, gameweek 2 is
     not, and gameweek 3 itself is marked settled. So the count a naive rule would compare,
     `target - 1 = 2` against two settled weeks, **agrees**, while the set does not: the
-    settled weeks are {1, 3} and the ones that had to be are {1, 2}.
+    settled weeks are {1, 3} and the ones that had to be are {1, 2}. The fixture list holds
+    no match of gameweek 2, so it does not call that week over either.
     """
 
     events = [
@@ -1051,7 +1188,7 @@ def test_the_refusal_reads_the_set_and_not_the_count(world: dict[str, Any]) -> N
     # After gameweek 2's deadline, so the target is 3 and two weeks precede it.
     snapshot = _capture_with(world, events, captured_at="2026-09-01T09:00:00Z")
 
-    with pytest.raises(SystemExit, match=r"\[2\] are not finished and checked"):
+    with pytest.raises(SystemExit, match=r"\[2\] are not over in this capture"):
         _build(world, snapshot_id=snapshot.snapshot_id, dry_run=True)
 
 

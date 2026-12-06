@@ -17,12 +17,15 @@ from typing import Any, cast
 import jsonschema
 import pandas as pd
 import pytest
+from tests.unit.test_early_results import OFFICIAL, SHORT, early_payloads
 
 from squadopt.application import weekly_suggestion_eval as review
 from squadopt.application.advice_record import (
     MEMBER_ADVICE_RECORD_CONTRACT_VERSION,
     MEMBER_BASELINE_RECORD_CONTRACT_VERSION,
     RECORD_FILE,
+    AdviceRecordError,
+    mark_rebuilt_baseline,
     record_member_advice,
 )
 from squadopt.application.league_publication import records_advice_for
@@ -771,6 +774,128 @@ def test_optional_actual_details_follow_the_settled_total(tmp_path: Path, gross:
         assert result.actual.details is None
 
 
+def early_snapshot(
+    root: Path, *, captured: str = "2026-09-15T09:00:00Z", **options: Any
+) -> CapturedSnapshot:
+    """Gameweek 4 with every match finished; the game's own check is ``options``' to say."""
+
+    payloads = early_payloads(gameweek=4, entry_ids=(101,), deadlines=DEADLINES, **options)
+    metadata = write_snapshot(root, source="fpl-live", captured_at_utc=captured, payloads=payloads)
+    return read_snapshot(root, metadata.snapshot_id)
+
+
+def _history_week_schema() -> dict[str, Any]:
+    schema = json.loads(
+        (
+            Path(__file__).parents[2] / "docs/contracts/weekly_suggestion_history_v1.schema.json"
+        ).read_text(encoding="utf-8")
+    )
+    return cast(dict[str, Any], schema["properties"]["payload"]["properties"]["weeks"]["items"])
+
+
+def test_a_week_is_reviewed_once_its_matches_are_over_before_the_games_check(
+    tmp_path: Path,
+) -> None:
+    """The member's captain did not play. Their own history row still reads the eleven as
+    named, 85; the review scores their picks as the game will, 100 less the 4-point cost.
+    The advised bench had a midfielder first, so the advice scores 106 less its 4."""
+
+    record_member_advice(tmp_path / "records", recorded())
+    capture = early_snapshot(tmp_path / "snapshots")
+
+    result = evaluate(tmp_path / "records", [capture])
+
+    assert result.status == "available" and result.data_checked is False
+    assert result.suggested == review.SuggestedScore(106, 4, 102, 9, 12, None)
+    assert result.actual == review.ActualScore(OFFICIAL, 4, OFFICIAL - 4)
+    assert result.actual.gross_points > SHORT
+    assert result.net_difference == 6
+    assert result.outcome_snapshot_id == capture.metadata.snapshot_id
+    document = json.loads(json.dumps(review.week_document(result)))
+    assert document["data_checked"] is False
+    jsonschema.validate(document, _history_week_schema())
+    # Published, and not yet a measurement: the series waits for the game's check.
+    assert review.settled_member_week_comparisons({101: [result]}, season=SEASON) == ()
+
+
+def test_the_checked_capture_replaces_the_early_review(tmp_path: Path) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    early = early_snapshot(tmp_path / "snapshots")
+    checked = early_snapshot(
+        tmp_path / "snapshots",
+        captured="2026-09-16T09:00:00Z",
+        event_finished=True,
+        checked=True,
+    )
+
+    result = evaluate(tmp_path / "records", [early, checked])
+
+    assert result.status == "available" and result.data_checked is True
+    assert result.outcome_snapshot_id == checked.metadata.snapshot_id
+    # The game's own row, final now: this fixture keeps it at the figure it always had.
+    assert result.actual == review.ActualScore(SHORT, 4, SHORT - 4)
+    document = review.week_document(result)
+    assert "data_checked" not in document
+    jsonschema.validate(json.loads(json.dumps(document)), _history_week_schema())
+    assert len(review.settled_member_week_comparisons({101: [result]}, season=SEASON)) == 1
+
+
+def test_an_early_week_waits_when_the_members_picks_are_not_held(tmp_path: Path) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    capture = early_snapshot(tmp_path / "snapshots", without_picks=(101,))
+
+    result = evaluate(tmp_path / "records", [capture])
+
+    assert result.status == "unsettled" and result.reason == "not_settled"
+    assert result.suggested is None and result.actual is None
+    assert result.outcome_snapshot_id is None and result.data_checked is True
+
+
+def test_an_early_week_takes_the_picks_from_an_older_capture_that_holds_them(
+    tmp_path: Path,
+) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    held = early_snapshot(tmp_path / "snapshots")
+    newest = early_snapshot(
+        tmp_path / "snapshots", captured="2026-09-15T15:00:00Z", without_picks=(101,)
+    )
+
+    result = evaluate(tmp_path / "records", [held, newest])
+
+    assert result.status == "available" and result.data_checked is False
+    assert result.outcome_snapshot_id == newest.metadata.snapshot_id
+    assert result.actual == review.ActualScore(OFFICIAL, 4, OFFICIAL - 4)
+
+
+def test_a_finalised_unchecked_week_reads_the_members_own_row(tmp_path: Path) -> None:
+    record_member_advice(tmp_path / "records", recorded())
+    capture = early_snapshot(tmp_path / "snapshots", event_finished=True)
+
+    result = evaluate(tmp_path / "records", [capture])
+
+    assert result.status == "available" and result.data_checked is False
+    assert result.actual == review.ActualScore(SHORT, 4, SHORT - 4)
+
+
+def test_a_week_without_advice_carries_the_members_early_score(tmp_path: Path) -> None:
+    capture = early_snapshot(tmp_path / "snapshots")
+
+    result = review.no_advice_week(
+        {"gameweek": 4, "deadline_utc": DEADLINE},
+        reason="no_record",
+        captures=[capture],
+        gameweek=4,
+        entry_id=101,
+        deadline_utc=DEADLINE,
+    )
+
+    assert result.status == "unavailable" and result.data_checked is False
+    assert result.actual == review.ActualScore(OFFICIAL, 4, OFFICIAL - 4)
+    assert result.outcome_snapshot_id == capture.metadata.snapshot_id
+    document = json.loads(json.dumps(review.week_document(result)))
+    jsonschema.validate(document, _history_week_schema())
+
+
 @pytest.mark.parametrize("options", [{"actual": False}, {"hits": None}])
 def test_missing_actual_or_unknown_hit_does_not_become_zero(
     tmp_path: Path,
@@ -816,6 +941,15 @@ def test_publication_is_bounded_by_capture_and_never_mutates_inputs(tmp_path: Pa
     )
     member = json.loads(written[0].read_text())
     assert member["payload"]["weeks"][0]["status"] == "unsettled"
+    assert member["payload"]["weeks"][0]["recorded_lineup"] == {
+        "starting_xi": STARTERS,
+        "bench": BENCH,
+        "captain": 8,
+        "vice_captain": 9,
+        "transfer_hit_points": 4,
+        "chip": None,
+        "moves": [],
+    }
     assert len(member["payload"]["weeks"]) == 1  # Do not fabricate weeks 1..3.
     assert json.loads(written[1].read_text())["payload"]["weeks"] == []
     assert before == digests()
@@ -886,6 +1020,56 @@ def test_a_rerender_keeps_every_week_or_refuses_before_any_history_changes(tmp_p
             published=shown_everywhere((101, 202), (3, 4)),
         )
     assert {path: path.read_bytes() for path in paths} == before
+
+
+def test_a_week_published_before_the_check_is_replaced_by_its_checked_figures(
+    tmp_path: Path,
+) -> None:
+    """The same week is published twice: once when its matches are over, and again after
+    the game's check with the member's score changed. The second publication is not
+    refused, and the row then carries the checked figures and no early mark."""
+
+    publish_for(tmp_path / "records", gameweek=4, entry_id=101)
+
+    def publish(anchor: CapturedSnapshot) -> dict[str, Any]:
+        (path,) = review.publish_suggestion_histories(
+            record_root=tmp_path / "records",
+            snapshot_root=tmp_path / "snapshots",
+            as_of_snapshot=anchor,
+            season=SEASON,
+            league_id=352490,
+            entry_ids=[101],
+            out_dir=tmp_path / "out",
+            published=shown_everywhere((101,), (4,)),
+        )
+        document = json.loads(path.read_text(encoding="utf-8"))
+        jsonschema.validate(
+            document,
+            json.loads(
+                (
+                    Path(__file__).parents[2]
+                    / "docs/contracts/weekly_suggestion_history_v1.schema.json"
+                ).read_text(encoding="utf-8")
+            ),
+        )
+        (week,) = document["payload"]["weeks"]
+        return cast(dict[str, Any], week)
+
+    early = publish(early_snapshot(tmp_path / "snapshots"))
+    assert early["status"] == "available" and early["data_checked"] is False
+    assert early["actual"]["net_points"] == OFFICIAL - 4
+
+    checked = publish(
+        early_snapshot(
+            tmp_path / "snapshots",
+            captured="2026-09-16T09:00:00Z",
+            event_finished=True,
+            checked=True,
+        )
+    )
+    assert checked["status"] == "available" and "data_checked" not in checked
+    assert checked["actual"]["net_points"] == SHORT - 4 != early["actual"]["net_points"]
+    assert checked["outcome_snapshot_id"] != early["outcome_snapshot_id"]
 
 
 def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_either_store(
@@ -1119,8 +1303,12 @@ def test_the_recording_league_and_the_readers_default_come_from_the_league_list(
         ]
         for league_id in (352490, 755941)
     }
-    # League 352490 keeps the week its record names; the week holding none is now 755941's.
-    assert walked == {352490: [(4, None)], 755941: [(3, "no_pre_deadline_record")]}
+    # League 352490 keeps the week its record names; the week holding none is now 755941's,
+    # and from there 755941 says it gave no advice for the week only 352490 recorded.
+    assert walked == {
+        352490: [(4, None)],
+        755941: [(4, "no_record"), (3, "no_pre_deadline_record")],
+    }
     # Unnamed, a reader's league is the marked one, so 352490's record is another league's.
     with pytest.raises(review.SuggestionEvaluationError, match="Record identity"):
         review.select_record(
@@ -1179,7 +1367,8 @@ def test_a_rerender_withdraws_a_row_shown_for_a_week_holding_no_record(
         earlier.setattr(review, "_records_advice", lambda _: True)
         weeks = second_league(tmp_path, anchor, (101,))
     assert [(row["gameweek"], row["reason"]) for row in weeks[101]] == [
-        (3, "no_pre_deadline_record")
+        (4, "no_record"),
+        (3, "no_pre_deadline_record"),
     ]
     assert second_league(tmp_path, anchor, (101,)) == {101: []}
 
@@ -1496,7 +1685,7 @@ def test_the_published_document_is_the_reviews_it_serializes(tmp_path: Path) -> 
         assert document["contract_version"] == review.CONTRACT_VERSION
         assert document["payload"]["entry_id"] == entry_id
         assert document["payload"]["weeks"] == json.loads(
-            json.dumps([asdict(week) for week in reviews[entry_id]])
+            json.dumps([review.week_document(week) for week in reviews[entry_id]])
         )
 
 
@@ -1506,7 +1695,7 @@ def test_python_result_matches_the_browser_contract_fixture(tmp_path: Path) -> N
     fixture = Path(__file__).parents[2] / "web/src/fixtures/weeklySuggestionHistory.json"
     document = json.loads(fixture.read_text(encoding="utf-8"))
     assert document["contract_version"] == review.CONTRACT_VERSION
-    assert document["payload"]["weeks"] == json.loads(json.dumps([asdict(result)]))
+    assert document["payload"]["weeks"] == json.loads(json.dumps([review.week_document(result)]))
 
 
 HORIZON_SCHEMA = Path(__file__).parents[2] / "docs/contracts/member_week_horizon_v1.schema.json"
@@ -1794,3 +1983,119 @@ def test_a_settled_week_without_its_provenance_is_refused_rather_than_named() ->
     ):
         with pytest.raises(review.SuggestionEvaluationError):
             review.settled_member_week_comparisons({101: (broken,)}, season=SEASON)
+
+
+SOLVER = "1" * 40
+SITE = "2" * 40
+LATE = "2026-11-28T15:00:00Z"
+
+
+def _rebuilt(**kwargs: Any) -> dict[str, Any]:
+    record = _baseline(published=LATE, **kwargs)
+    record["provenance"] = {"repository_commit": SOLVER}
+    return mark_rebuilt_baseline(
+        record, shown_capture=record["capture"]["snapshot_id"], site_commit=SITE
+    )
+
+
+def _read_rebuilt(tmp_path: Path, published: dict[tuple[int, int], str]) -> Any:
+    return review.select_record(
+        tmp_path / "records",
+        baseline_record_root=tmp_path / "baselines",
+        season=SEASON,
+        gameweek=4,
+        entry_id=101,
+        league_id=352490,
+        deadline_utc=DEADLINE,
+        published=published,
+    )
+
+
+def test_a_baseline_rebuilt_after_the_deadline_stands_for_an_unrecorded_week(tmp_path):
+    """The week's page was never recorded, so the tree names no capture for it; the rebuilt
+    baseline names the published capture and its solving commit, and is read."""
+    record = _rebuilt()
+    record_member_advice(tmp_path / "baselines", record)
+    assert _read_rebuilt(tmp_path, {}) == record
+
+
+def test_a_late_baseline_without_the_rebuild_block_is_not_read(tmp_path):
+    record = _baseline(published=LATE)
+    record["provenance"] = {"repository_commit": SOLVER}
+    record_member_advice(tmp_path / "baselines", record)
+    assert _read_rebuilt(tmp_path, {}) is None
+
+
+def test_a_rebuilt_baseline_of_another_capture_than_the_published_one_is_refused(tmp_path):
+    record_member_advice(tmp_path / "baselines", _rebuilt())
+    with pytest.raises(review.SuggestionEvaluationError, match="not_published"):
+        _read_rebuilt(tmp_path, {(101, 4): "capture-b"})
+
+
+def test_a_rebuild_block_that_disagrees_with_its_record_is_not_read(tmp_path):
+    record = _rebuilt()
+    record["provenance"] = {"repository_commit": "3" * 40}
+    record_member_advice(tmp_path / "baselines", record)
+    assert _read_rebuilt(tmp_path, {}) is None
+
+
+def test_a_rebuilt_legacy_record_is_never_read_after_the_deadline(tmp_path):
+    """Only the baseline store can hold a rebuild; a late legacy record stays refused."""
+    record = _rebuilt()
+    record_member_advice(tmp_path / "records", record)
+    assert _read_rebuilt(tmp_path, {}) is None
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        pytest.param({"provenance": {"repository_commit": None}}, "commit", id="no-solver"),
+        pytest.param(
+            {"contract_version": MEMBER_ADVICE_RECORD_CONTRACT_VERSION},
+            "server",
+            id="not-a-baseline",
+        ),
+    ],
+)
+def test_marking_a_rebuild_refuses_what_it_cannot_stand_behind(change, message):
+    record = {**_baseline(published=LATE), "provenance": {"repository_commit": SOLVER}, **change}
+    with pytest.raises(AdviceRecordError, match=message):
+        mark_rebuilt_baseline(record, shown_capture="capture-a", site_commit=SITE)
+    with pytest.raises(AdviceRecordError):
+        mark_rebuilt_baseline(
+            {**_baseline(), "provenance": {"repository_commit": SOLVER}},
+            shown_capture="capture-b",
+            site_commit=SITE,
+        )
+
+
+def test_a_week_with_no_advice_gets_a_row_with_the_members_own_score(tmp_path: Path) -> None:
+    """Between the first tracked week and the last past deadline, a week the system gave no
+    advice for is a row that says so and carries the member's settled score, so the page
+    never stops on an older week."""
+    records = tmp_path / "records"
+    for week in (3, 5):
+        publish_for(records, gameweek=week, entry_id=101)
+    anchor = capture_with(
+        tmp_path / "snapshots",
+        events={3: True, 4: True, 5: True},
+        actuals={101: {3: 18, 4: 25, 5: 30}},
+    )
+    weeks = review.review_member_weeks(
+        record_root=records,
+        snapshot_root=tmp_path / "snapshots",
+        as_of_snapshot=anchor,
+        season=SEASON,
+        league_id=352490,
+        entry_ids=[101],
+        published=shown_everywhere([101], (3, 5)),
+    )[101]
+    assert [(week.gameweek, week.status, week.reason) for week in weeks] == [
+        (5, "available", None),
+        (4, "unavailable", "no_record"),
+        (3, "available", None),
+    ]
+    empty = weeks[1]
+    assert empty.suggested is None and empty.net_difference is None and not empty.players
+    assert empty.actual is not None and empty.actual.gross_points == 25
+    assert empty.outcome_snapshot_id == anchor.metadata.snapshot_id

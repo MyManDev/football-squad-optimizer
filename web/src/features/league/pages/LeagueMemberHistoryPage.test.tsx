@@ -6,10 +6,10 @@ import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import planRows from "../../../fixtures/recordedPlanRows.json";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { type Language, MESSAGES } from "../../../i18n/messages";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory, WeekReview } from "../history/historyData";
 import { LeagueMemberHistoryView } from "./LeagueMemberHistoryPage";
 import { mockSuggestionOverview } from "../../../fixtures/weeklySuggestionOverview";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 
 afterEach(cleanup);
 it.each<Language>(["tr", "en"])("labels requested weeks concisely in %s", async (language) => {
@@ -102,13 +102,50 @@ it("leaves no plan card when no recorded plan is the plain one", async () => {
   expect(screen.queryByText(MESSAGES.tr.suggestionHistory.recordedPlans)).not.toBeInTheDocument();
 });
 const history = () => structuredClone(fixture) as SuggestionHistory;
-function show(value = history(), language: Language = "tr") {
-  return render(
+function view(value: SuggestionHistory, language: Language, played?: WeekReview) {
+  return (
     <LanguageProvider initialLanguage={language}>
-      <MemoryRouter>{withLeague(<LeagueMemberHistoryView history={value} />)}</MemoryRouter>
-    </LanguageProvider>,
+      <MemoryRouter>
+        {withLeague(<LeagueMemberHistoryView history={value} played={played} />)}
+      </MemoryRouter>
+    </LanguageProvider>
   );
 }
+function show(value = history(), language: Language = "tr") {
+  return render(view(value, language));
+}
+
+it("counts the played week once, opens its score and retains the selection when settlement arrives", async () => {
+  const value = history();
+  const old = value.payload.weeks[0]!;
+  const played = { ...old, gameweek: old.gameweek + 1 };
+  value.payload.weeks.unshift({
+    ...played,
+    status: "unsettled",
+    suggested: null,
+    actual: null,
+    net_difference: null,
+    players: [],
+  });
+  const { rerender } = render(view(value, "en", played));
+  const copy = MESSAGES.en.suggestionHistory;
+  const overview = screen.getByRole("region", { name: copy.overview });
+  expect(within(overview).getAllByText(MESSAGES.en.leagueMembers.liveWeek)).toHaveLength(1);
+  expect(within(overview).queryByText(copy.unsettled)).toBeNull();
+  expect(within(overview).getByRole("row", { name: /^Total/ })).toHaveTextContent(
+    /40\.0.*44\.0.*−4\.0/,
+  );
+  await userEvent.selectOptions(screen.getByRole("combobox"), String(played.gameweek));
+  const scores = () => within(screen.getByRole("region", { name: copy.title })).getAllByRole("row");
+  expect(scores()[3]).toHaveTextContent(/20\.0.*22\.0/);
+  expect(screen.getByText(MESSAGES.en.leagueMembers.liveWeek)).toBeVisible();
+  expect(value.payload.weeks[0].suggested).toBeNull();
+  const settled = { ...value, payload: { ...value.payload, weeks: [played, old] } };
+  rerender(view(settled, "en"));
+  expect(screen.getByRole("combobox")).toHaveValue(String(played.gameweek));
+  expect(scores()[3]).toHaveTextContent(/20\.0.*22\.0/);
+  expect(screen.queryByText(MESSAGES.en.leagueMembers.liveWeek)).toBeNull();
+});
 
 it("keeps its current comparison total while retaining a new checked week's available suggestion", async () => {
   const value = history();
@@ -203,7 +240,7 @@ it.each<Language>(["tr", "en"])(
       ...value.payload.weeks[0],
       gameweek: 5,
       status: "unavailable",
-      reason: "not_published",
+      reason: "invalid_record",
       advice_snapshot_id: null,
       advice_captured_at_utc: null,
       advice_generated_at_utc: null,
@@ -222,6 +259,38 @@ it.each<Language>(["tr", "en"])(
     expect(screen.queryByText(copy.unavailable)).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: copy.week }), "5");
     expect(screen.getByText(copy.unavailable)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  },
+);
+
+it.each<Language>(["tr", "en"])(
+  "says a week had no advice, in the overview and when selected, with the member's score in %s",
+  async (language) => {
+    const value = history();
+    const scored = value.payload.weeks[0]!;
+    value.payload.weeks.unshift({
+      ...scored,
+      gameweek: 5,
+      status: "unavailable",
+      reason: "no_record",
+      advice_snapshot_id: null,
+      advice_captured_at_utc: null,
+      advice_generated_at_utc: null,
+      advice_sha256: null,
+      expected_own_points: null,
+      suggested: null,
+      actual: { gross_points: 61, transfer_hit_points: 4, net_points: 57 },
+      actual_reason: null,
+      net_difference: null,
+      players: [],
+      recorded_plans: [],
+    });
+    show(value, language);
+    const copy = MESSAGES[language].suggestionHistory;
+    expect(screen.getByText(copy.noAdvice)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: copy.week }), "5");
+    expect(screen.getByText(copy.noAdvice)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${copy.memberNet}: 57`))).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   },
 );

@@ -7,14 +7,14 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
+import { chooseDraft, chooseRules } from "./llmoptRules";
 import { startQueuedJob } from "./queuedAdviceJob";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-budget-failure";
 const CORS = {
   "access-control-allow-origin": "*",
@@ -45,7 +45,6 @@ for (const failure of ["proven", "witnessed", "interrupted"] as const) {
     const keeper = squad.starting_xi.find(({ position }) => position === "GK")!;
     const posts: DecisionPreferences[] = [];
     let polls = 0;
-    const instructions = "Bu hafta transferi sakla ve kalecimi tut. Kasada en az 3 milyon kalsın.";
     const requiredBank = { tenths: 30 };
     const repairedBank = { tenths: 26 };
     const rawError = "RAW_OPTIMIZER_DETAIL";
@@ -73,19 +72,6 @@ for (const failure of ["proven", "witnessed", "interrupted"] as const) {
         top100: { available: false, weights: [] },
       }),
     );
-    await routeChat(page, API, (route) => {
-      if (route.request().method() === "OPTIONS") return answer(route, null);
-      expect(route.request().postDataJSON().message).toBe(instructions);
-      return answer(route, {
-        status: "draft",
-        draft: {
-          window: 1,
-          hard: [{ kind: "hold_transfers" }, { kind: "keep_player", player_id: keeper.player_id }],
-          soft: [],
-          min_bank: requiredBank,
-        },
-      });
-    });
     await page.route(`${API}/api/v1/advice-jobs/${JOB}`, (route) => {
       if (route.request().method() === "OPTIONS") return answer(route, null);
       polls += 1;
@@ -109,8 +95,7 @@ for (const failure of ["proven", "witnessed", "interrupted"] as const) {
     await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
       const request = route.request();
       if (request.method() === "OPTIONS") return answer(route, null);
-      if (request.method() !== "POST")
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+      if (request.method() !== "POST") return adviceNotStored(route, CORS);
       const body = request.postDataJSON() as { window: number; preferences: DecisionPreferences };
       expect(body.window).toBe(1);
       const preferences = body.preferences;
@@ -148,7 +133,6 @@ for (const failure of ["proven", "witnessed", "interrupted"] as const) {
     await page.clock.install();
     await page.goto(PAGE);
 
-    await holdModel(page);
     const main = page.getByRole("main");
     const compute = page.getByRole("button", { name: "Compute plans" });
     const keeperRule = main
@@ -159,8 +143,11 @@ for (const failure of ["proven", "witnessed", "interrupted"] as const) {
     const alternative = main.getByRole("button", { name: "Apply suggested rules" });
     const diagnosis = main.getByRole("region", { name: "Why this plan is infeasible" });
 
-    await main.getByRole("textbox", { name: "Plan instructions" }).fill(instructions);
-    await main.getByRole("button", { name: "Send", exact: true }).click();
+    await chooseDraft(page, {
+      window: 1,
+      hard: [{ kind: "hold_transfers" }, { kind: "keep_player", player_id: keeper.player_id }],
+      min_bank: requiredBank,
+    });
     await expect(originalBankRule).toBeVisible();
     await expect(keeperRule).toBeVisible();
     await expect(holdRule).toBeVisible();
@@ -251,32 +238,21 @@ test("LLMOPT names the player and gameweek of a local rule conflict before submi
       players: [{ id: keeper.player_id, name: keeper.name, team: keeper.team }],
     }),
   );
-  await routeChat(page, API, (route) =>
-    answer(route, {
-      status: "draft",
-      draft: {
-        window: 3,
-        hard: [
-          { kind: "keep_player", player_id: keeper.player_id },
-          { kind: "avoid_player", player_id: keeper.player_id, week: 2 },
-        ],
-        soft: [],
-      },
-    }),
-  );
   await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
     if (route.request().method() === "POST") advicePosts += 1;
-    return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+    return adviceNotStored(route, CORS);
   });
 
   await page.goto(PAGE);
 
-  await holdModel(page);
   const main = page.getByRole("main");
-  await main
-    .getByRole("textbox", { name: "Plan instructions" })
-    .fill("Kalecimi bu üç hafta tut ama ikinci hafta kadrodan çıkar.");
-  await main.getByRole("button", { name: "Send", exact: true }).click();
+  await chooseRules(page, {
+    window: 3,
+    hard: [
+      { kind: "keep_player", player_id: keeper.player_id },
+      { kind: "avoid_player", player_id: keeper.player_id, week: 2 },
+    ],
+  });
   const alert = main.getByRole("alert");
   const compute = main.getByRole("button", { name: "Compute plans" });
   await expect(alert).toContainText(`In GW ${squad.gameweek + 1}`);

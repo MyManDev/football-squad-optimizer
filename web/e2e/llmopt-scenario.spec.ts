@@ -10,14 +10,14 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
+import { chooseRules, restoreSession, type ChosenDraft } from "./llmoptRules";
 import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-scenario-job";
 const CORS = {
   "access-control-allow-origin": "*",
@@ -90,17 +90,12 @@ for (const [kind, vNext] of [
             player.position !== "GK",
         )!,
       };
-      const initialMessage = "Üç haftalık plan yap. İlk hafta transferi sakla ve kalecimi tut.";
-      const scenarioMessage = isPrice
-        ? "Saka ikinci hafta 0,1 milyon pahalanırsa önceki transferleri ve yeni planı karşılaştır."
-        : `${opening.captain.name} bu hafta oynayamazsa önceki transferleri ve yeni planı karşılaştır.`;
-      const initialDraft = {
+      const initialDraft: ChosenDraft = {
         window: 3,
         hard: [
           { kind: "hold_transfers", week: 1 },
           { kind: "keep_player", player_id: keeper.player_id },
         ],
-        soft: [],
       };
       const scenario = isPrice
         ? { kind, player_id: signing.player_id, tenths: 1, week: 2 }
@@ -135,18 +130,6 @@ for (const [kind, vNext] of [
           top100: { available: false, weights: [] },
         }),
       );
-      await routeChat(page, API, (route) => {
-        if (route.request().method() === "OPTIONS") return answer(route, null);
-        const body = route.request().postDataJSON();
-        if (body.message === initialMessage)
-          return answer(route, { status: "draft", draft: initialDraft });
-        expect(body).toMatchObject({
-          message: scenarioMessage,
-          draft: initialDraft,
-          reference_weeks: [1, 2, 3],
-        });
-        return answer(route, { status: "draft", draft: { ...initialDraft, scenario } });
-      });
       await page.route(`${API}/api/v1/advice-jobs/${JOB}`, (route) => {
         if (route.request().method() === "OPTIONS") return answer(route, null);
         polls += 1;
@@ -190,7 +173,7 @@ for (const [kind, vNext] of [
             (isPrice && branch === "original") ||
             (!isPrice && branch === "reoptimized" && !completed)
           )
-            return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+            return adviceNotStored(route, CORS);
         }
         const changed = branch !== "baseline";
         const arrival = isPrice && changed ? budgetSigning : signing;
@@ -237,21 +220,20 @@ for (const [kind, vNext] of [
       await page.clock.install();
       await page.goto(PAGE);
 
-      await holdModel(page);
-      const input = page.getByRole("textbox", { name: "Plan instructions" });
-      const send = page.getByRole("button", { name: "Send", exact: true });
       const compute = page.getByRole("button", { name: "Compute plans" });
-      await input.fill(initialMessage);
-      await send.click();
-      await expect(page.getByText("Instructions updated.", { exact: true })).toHaveCount(1);
+      await chooseRules(page, initialDraft);
       await compute.click();
       const baseline = page.locator("article[data-plan-ready]");
       await expect(baseline.getByText(signing.name, { exact: true })).toBeVisible();
       expect(posts.map(({ branch }) => branch)).toEqual(["baseline"]);
 
-      await input.fill(scenarioMessage);
-      await send.click();
-      await expect(page.getByText("Instructions updated.", { exact: true })).toHaveCount(2);
+      // Revise keeps the computed plan to compare against. The form has no scenario, so the
+      // assumption comes from the tab's saved session.
+      await baseline.first().getByRole("button", { name: "Revise this plan" }).click();
+      await restoreSession(page, (saved) => ({
+        ...saved,
+        draft: { ...(saved.draft as object), scenario },
+      }));
       const assumption = isPrice
         ? `${signing.name} costs £0.1m more from GW ${squad.gameweek + 1} onward`
         : `${opening.captain.name} is unavailable in GW ${squad.gameweek}`;

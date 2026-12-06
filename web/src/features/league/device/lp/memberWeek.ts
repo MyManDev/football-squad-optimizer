@@ -4,10 +4,9 @@
  * the one-week model the server builds (`squadopt/planning/optimizer.py`) over the numbers
  * the server publishes for exactly that purpose (`squadopt/application/device_plan.py`).
  *
- * The options are the ways the member path varies that model: a chip played this week, a
- * different charge per paid transfer (the price tag's anchor), a cap on this week's
- * transfers and a band on how many of a rival's players the fifteen may hold (a rival
- * strategy), and the tie-break tier that holds the primary value and ranks.
+ * The options are the ways the member path varies that model: a chip played this week, the
+ * points the plan is chosen on, a cap on this week's transfers, the decision preferences,
+ * and the tie-break tier that holds the primary value and ranks.
  */
 
 import type { DecisionPreferences } from "../../advice/decisionPreferences";
@@ -21,13 +20,6 @@ import { row, term, type LpProblem, type LpRow, type LpTerm } from "./problem";
 
 /** The three variable families, by the player's index in the document's order. */
 export type VariablePrefix = "s" | "x" | "c";
-
-export interface OverlapBand {
-  /** The rival's players, as ids; ids the document does not carry cannot be held. */
-  ids: readonly number[];
-  minimum?: number;
-  maximum?: number;
-}
 
 export interface TieBreak {
   primaryValue: number;
@@ -43,11 +35,8 @@ export interface MemberWeekOptions {
   chip?: DeviceChip | null;
   /** The points the plan is chosen on, when not the base ones (a Top 100 weight). */
   choice?: CoefficientChoice;
-  /** The cost per paid transfer on the objective scale; the rules' caution margin by default. */
-  hitCostScaled?: number;
   /** At most this many transfers this week. */
   transferCap?: number;
-  overlap?: OverlapBand;
   tieBreak?: TieBreak | null;
 }
 
@@ -87,12 +76,12 @@ export function memberWeekProblem(
   const { players, rules } = document;
   const chip = options.chip ?? null;
   const preferences = oneWeekPreferences(options.preferences);
-  const hitCostScaled =
-    options.hitCostScaled ??
-    (preferences?.net_points_priority
-      ? (rules.hit_charged_scaled ??
-        Math.round(rules.hit_points_charged * rules.expected_points_scale))
-      : rules.hit_cost_scaled);
+  // The cost per paid transfer on the objective scale: what the game charges for a net-points
+  // plan, the rules' caution margin otherwise.
+  const hitCostScaled = preferences?.net_points_priority
+    ? (rules.hit_charged_scaled ??
+      Math.round(rules.hit_points_charged * rules.expected_points_scale))
+    : rules.hit_cost_scaled;
   const heldSet = new Set(entry.held);
   const s = (i: number) => variable("s", i);
   const x = (i: number) => variable("x", i);
@@ -178,14 +167,6 @@ export function memberWeekProblem(
       entry.bank_tenths + proceeds,
     ),
   );
-  if (options.overlap) {
-    const named = new Set(options.overlap.ids);
-    const shared = ones(indices.filter((i) => named.has(players[i]!.id)).map(s));
-    if (options.overlap.minimum !== undefined)
-      rows.push(row("overlap_lo", shared, ">=", options.overlap.minimum));
-    if (options.overlap.maximum !== undefined)
-      rows.push(row("overlap_hi", shared, "<=", options.overlap.maximum));
-  }
 
   rows.push(...hardPreferenceRows(document, entry, preferences, chip));
   for (const [k, excluded] of (options.excludedSquads ?? []).entries()) {

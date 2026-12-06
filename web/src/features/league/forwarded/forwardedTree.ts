@@ -64,7 +64,7 @@ export interface ForwardedTreeInputs {
   pages?: readonly ForwardedTable[];
   /** The bundles already read, the member's own among them. */
   bundles?: readonly FplEntryBundle[];
-  sources?: ForwardedSources;
+  sources?: Partial<ForwardedSources>;
 }
 
 const SITE_SOURCES: ForwardedSources = {
@@ -76,7 +76,7 @@ const SITE_SOURCES: ForwardedSources = {
 };
 
 /** The movement a standings row states, in the member list's words and under its rule. */
-function movementOf(row: ForwardedRow): Pick<EntryView, "movement" | "movement_places"> {
+export function movementOf(row: ForwardedRow): Pick<EntryView, "movement" | "movement_places"> {
   if (row.rank <= 0) return { movement: "unknown", movement_places: null };
   if (row.last_rank === null || row.last_rank <= 0) {
     return { movement: "new", movement_places: null };
@@ -145,8 +145,9 @@ export function forwardedTree({
   fixtures,
   pages = [],
   bundles = [],
-  sources = SITE_SOURCES,
+  sources: overrides,
 }: ForwardedTreeInputs): LeagueTree {
+  const sources = { ...SITE_SOURCES, ...overrides };
   const unpublished = (relative: string) => () => Promise.reject(new LeagueDataMissing(relative));
   const gameweek = table.payload.gameweek;
   const standingsPages: ForwardedTable[] = [...pages];

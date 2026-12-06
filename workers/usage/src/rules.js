@@ -48,6 +48,7 @@ export const PAGES = new Set([
   "fixtures",
   "contribute",
   "llmopt",
+  "xray",
   "other",
 ]);
 
@@ -161,6 +162,12 @@ export const ZONES = new Set([
   "llmopt-plan",
   "llmopt-compute",
   "llmopt-results",
+  "xray-header",
+  "xray-tabs",
+  "xray-ownership",
+  "xray-favourites",
+  "xray-niche",
+  "xray-forecast",
   "reminder",
   "reminder-header",
   "reminder-switch",

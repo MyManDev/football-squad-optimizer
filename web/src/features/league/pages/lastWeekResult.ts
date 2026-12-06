@@ -1,6 +1,10 @@
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import type { SuggestionHistory } from "../history/historyData";
-import type { EntrySquad, Scoreboard } from "../types";
+import { planMemberWeek, recordedReviewPlan } from "../history/playedReview";
+import { memberLiveScore, type MemberLiveScore } from "../live/memberLiveScore";
+import { netWeekPoints } from "../standing";
+import type { EntryAdvice, EntrySquad, EntryView, Scoreboard } from "../types";
+import type { TableNow } from "./tableNow";
 
 /** The rank movement the member's standing states: a count of places, or unchanged. */
 export type LastWeekMovement =
@@ -11,9 +15,8 @@ export type LastWeekMovement =
  * states for that gameweek; a figure no file states is null, and the card leaves its line out.
  */
 export interface LastWeekResult {
+  live?: boolean;
   gameweek: number;
-  /** The week right before the one this page advises, so the card may call it last week. */
-  previous: boolean;
   /** The member's week net of the hits taken, from the scoreboard's own row for them. */
   net: number;
   movement: LastWeekMovement | null;
@@ -31,6 +34,72 @@ export interface LastWeekResult {
 
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
+
+function movementOf({ movement, movement_places: places }: EntryView): LastWeekMovement | null {
+  if (
+    (movement === "up" || movement === "down") &&
+    places !== null &&
+    Number.isSafeInteger(places) &&
+    places > 0
+  )
+    return { movement, places };
+  return movement === "same" && places === 0 ? { movement, places } : null;
+}
+
+/** The member's held LIVE read, used for both sides. A different week or publication
+ * cannot supply a plan, rank movement or league mean for this row. */
+export function playedWeekResult(
+  squad: EntrySquad,
+  live: MemberLiveScore | null,
+  table: TableNow | null,
+  plan: EntryAdvice | null,
+  history: SuggestionHistory | null = null,
+): LastWeekResult | null {
+  if (!live || live.gameweek !== squad.gameweek || live.inputs.live.season !== squad.season)
+    return null;
+  const sameWeek = table?.scored_gameweek === live.gameweek ? table.members : [];
+  const rows = sameWeek.filter((member) => member.member_kind === "human");
+  const own = rows.find((member) => member.entry_id === squad.entry.entry_id);
+  const nets = rows.map(netWeekPoints).filter((points) => points !== null);
+  const published =
+    plan &&
+    plan.entry_id === squad.entry.entry_id &&
+    plan.league_id === squad.league_id &&
+    plan.source_snapshot_id === squad.source_snapshot_id &&
+    plan.mode === "saf-puan"
+      ? plan
+      : null;
+  const record =
+    history?.payload.season === squad.season &&
+    history.payload.entry_id === squad.entry.entry_id &&
+    history.payload.league_id === squad.league_id
+      ? history.payload.weeks.find((row) => row.gameweek === squad.gameweek)
+      : undefined;
+  let suggested = null;
+  try {
+    const saved =
+      record && history && record.advice_snapshot_id === squad.source_snapshot_id
+        ? recordedReviewPlan(history, record, live.inputs.table)
+        : null;
+    const advice = saved ?? published;
+    const picks = advice && planMemberWeek(advice, live.inputs.table);
+    const result = picks && memberLiveScore({ ...live.inputs, member: picks });
+    if (result?.ok) suggested = result.live.score.net;
+  } catch {
+    // A partial recorded lineup cannot supply a score.
+  }
+  return {
+    live: true,
+    gameweek: live.gameweek,
+    net: live.score.net,
+    leagueMean: nets.length
+      ? nets.reduce((total, points) => total + points, 0) / nets.length
+      : null,
+    movement: own ? movementOf(own) : null,
+    gameAverage: null,
+    suggested,
+  };
+}
 
 /**
  * The member's latest finished gameweek, from the documents the page holds: the scoreboard
@@ -74,18 +143,7 @@ export function lastWeekResult(
   // The standing's movement compares the game's current and previous ranks; it is this
   // week's only when the squad document scored this week, and a week not yet data-checked
   // is not the one it scored.
-  const { movement, movement_places: places } = squad.entry;
-  const moved: LastWeekMovement | null =
-    squad.scored_gameweek !== week.gameweek
-      ? null
-      : (movement === "up" || movement === "down") &&
-          typeof places === "number" &&
-          Number.isSafeInteger(places) &&
-          places > 0
-        ? { movement, places }
-        : movement === "same" && places === 0
-          ? { movement: "same", places: 0 }
-          : null;
+  const moved = squad.scored_gameweek === week.gameweek ? movementOf(squad.entry) : null;
 
   // Only a week the history settled: the publisher scores the suggestion, and calls the week
   // available, only once the gameweek is finished and data-checked in a capture taken after
@@ -105,7 +163,6 @@ export function lastWeekResult(
 
   return {
     gameweek: week.gameweek,
-    previous: week.gameweek === squad.gameweek - 1,
     net,
     movement: moved,
     leagueMean:

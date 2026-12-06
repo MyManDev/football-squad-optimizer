@@ -43,8 +43,33 @@ prediction. The extra Triple Captain copy is outside the captain diagnostic;
 Bench Boost includes all fifteen players and has zero autosub recovery. These are
 settlement rules, not chip recommendations.
 
-Comparison scores and diagnostics are null until both `finished` and
-`data_checked` are true. League and game averages have no player diagnostics.
+Comparison scores and diagnostics are null until `finished` is true. League and
+game averages have no player diagnostics.
+
+## A week published before the game's check
+
+`finished` is true once the week is over. The game's event says so, or every match
+of the week is finished in the capture's fixture list while the event has not
+caught up, which takes the game many hours. `data_checked` stays the game's own
+flag. A row with `finished: true` and `data_checked: false` is a week published
+before the check, and a figure in it can change by a few points when the check
+lands. The next publication after the check carries the checked figures.
+
+Before the game finalises a week it has applied no automatic substitution and no
+vice-captain, so a member's history row is short for anyone whose starter did not
+play. In such a row each member's `points`, `net` and `total_points` are scored
+from the picks that member named and the week's live document with the official
+rules, less the transfer cost the picks state, and the total is the checked week
+before plus that net. The week is published early only when every member with a
+history row can be scored this way; otherwise it waits for the event, as before.
+
+The `ours` row and the `system` and `base` comparisons carry the outcome the
+publication's capture would settle the frozen decision with, computed in memory by
+the scorer settlement uses. `outcome_snapshot_id` names that capture. The season
+ledger is not written and still settles on the game's check, after which the row
+is the recorded outcome. `average_entry_score` carries what the source already
+states and is null while the source still states zero; `highest_score` is null
+until the game publishes one.
 
 ## Scoring and provenance
 
@@ -116,9 +141,9 @@ counts replace ownership and previous-week captain counts rank the armbands.
 Settled points never select players or captains.
 
 The decision capture must precede its matching deadline. Outcomes must come from a
-checked, finished same-season capture after that deadline and no later than the
-publication capture. `source_snapshot_id` names ownership's decision capture or
-elite evidence's source IDs; `outcome_snapshot_id` names the checked scoring capture.
+same-season capture in which the week is over, by the game's check or by its
+fixtures, taken after that deadline and no later than the publication capture. `source_snapshot_id` names ownership's decision capture or
+elite evidence's source IDs; `outcome_snapshot_id` names the scoring capture.
 The optional `construction` and `outcome_snapshot_id` fields apply to synthetic rows.
 
 `--evidence-root` supplies verified CSV/manifest pairs, from no later than the

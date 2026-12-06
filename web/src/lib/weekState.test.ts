@@ -74,16 +74,16 @@ describe("the approved six-phase week policy", () => {
     expect(value.weeks.fixtures).toBe(phase === "played" ? 12 : 11);
   });
 
-  it("pins N for scoreboard and last result while totals, race and history remain N-1 until checked", () => {
+  it("moves the scoreboard, last result, totals, race and history to N once its row is finished, checked or not", () => {
     const finished = [...events.slice(0, 1), { gameweek: 11, finished: true, data_checked: false }];
     const value = state(kickoff + 60_000, finished);
     expect(value.phase).toBe("finished");
     expect(value.weeks).toMatchObject({
       scoreboard: 11,
       lastResult: 11,
-      leagueTotal: 10,
-      race: 10,
-      history: 10,
+      leagueTotal: 11,
+      race: 11,
+      history: 11,
     });
     const checked = state(
       kickoff + 60_000,

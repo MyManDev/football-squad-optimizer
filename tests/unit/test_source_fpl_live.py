@@ -1825,6 +1825,39 @@ def test_a_bootstrap_without_the_checked_flag_is_refused_by_name() -> None:
         scored_gameweeks(_events_payload([{"id": 1, "finished": True}]))
 
 
+def test_a_week_is_completed_once_every_match_of_it_is_finished() -> None:
+    """The fixture list says a week is over many hours before the event list checks it.
+
+    Gameweek 13 of 2026-27 had every fixture finished, bonus included, thirteen hours after
+    its last kick-off while its event said finished false and checked false. Nine of ten is
+    a week still being played, a postponed match belongs to no week, and a week that has
+    not started is not completed either.
+    """
+
+    from squadopt.data.sources.fpl_live import completed_gameweeks
+
+    fixtures = json.dumps(
+        [
+            *json.loads(_gameweek_fixtures(10, 10, event=12)),
+            *json.loads(_gameweek_fixtures(9, 10, event=13)),
+            *json.loads(_gameweek_fixtures(0, 10, event=14)),
+            _fixture(id=99, event=None, kickoff_time=None, finished=False),
+        ]
+    ).encode("utf-8")
+
+    assert completed_gameweeks(fixtures) == frozenset({12})
+    assert completed_gameweeks(_gameweek_fixtures(10, 10, event=13)) == frozenset({13})
+
+
+def test_a_fixture_list_without_the_finished_flag_is_refused_by_name() -> None:
+    from squadopt.data.sources.fpl_live import completed_gameweeks
+
+    with pytest.raises(DataSourceError, match="finished"):
+        completed_gameweeks(json.dumps([{"id": 1, "event": 1}]).encode("utf-8"))
+    with pytest.raises(InvalidValueError, match="'finished' must be a boolean"):
+        completed_gameweeks(_fixtures_payload([_fixture(finished=1)]))
+
+
 # --- minutes, because points alone cannot say which eleven they belong to ------------
 #
 # The platform's own score replaces a starter who played no minutes with a bench player

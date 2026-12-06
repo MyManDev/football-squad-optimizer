@@ -17,10 +17,6 @@ export interface Duel {
   shared: ReadonlySet<number>;
   /** The member's total minus the rival's. */
   difference: number;
-  /** The part of the difference the players only one side starts make. */
-  fromPlayers: number;
-  /** The part the two armbands make: the member's captain's points minus the rival's. */
-  fromCaptains: number;
 }
 
 function side(envelope: LeagueViewEnvelope<EntrySquad>): DuelSide | null {
@@ -80,17 +76,11 @@ export function duelOf(
   const shared = new Set(
     mine.eleven.map((player) => player.player_id).filter((id) => theirIds.has(id)),
   );
-  const only = (eleven: EntrySquadPlayer[]) =>
-    eleven
-      .filter((player) => !shared.has(player.player_id))
-      .reduce((sum, player) => sum + player.expected_points, 0);
   return {
     member: mine,
     rival: theirs,
     shared,
     difference: mine.total - theirs.total,
-    fromPlayers: only(mine.eleven) - only(theirs.eleven),
-    fromCaptains: mine.captain.expected_points - theirs.captain.expected_points,
   };
 }
 
