@@ -69,6 +69,8 @@ export interface WeekState {
   nextGameweek: number | null;
   elapsedGameweek: number | null;
   planDeadline: string | null;
+  /** The named deadline can advance one week before the heading's publication advances. */
+  topBarDeadlineGameweek: number | null;
   planClosed: boolean | null;
   finishedWeeks: number[];
   checkedWeeks: number[];
@@ -244,6 +246,11 @@ export function weekState({
       }),
     ])
     .filter((time) => time > clock);
+  const followedWeek = targets.live ?? targets.liveWaiting;
+  const topBarDeadlineGameweek =
+    treeGameweek !== null && followedWeek !== null && followedWeek > treeGameweek
+      ? treeGameweek + 1
+      : treeGameweek;
   return {
     phase,
     clock,
@@ -251,6 +258,7 @@ export function weekState({
     nextGameweek: next?.gameweek ?? null,
     elapsedGameweek: elapsed?.gameweek ?? null,
     planDeadline,
+    topBarDeadlineGameweek,
     planClosed,
     finishedWeeks,
     checkedWeeks,

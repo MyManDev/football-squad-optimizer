@@ -36,6 +36,8 @@ import { ScoreBug, TopWeek } from "./MemberTopBar";
 import { scoreBugCells, weekFigureLabel } from "./scoreBug";
 import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import { useTableNow, type TableNow } from "./tableNow";
+import { betweenDeadlines } from "./betweenDeadlines";
+import { playedBoard } from "./playedBoard";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
 
@@ -225,7 +227,7 @@ export function LeagueMembersView({
     : null;
   const state = memberWeekPolicy(view, now === undefined ? null : fixtures, scoreboard, now ?? 0);
   const deadline = state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
-  // The week LIVE names once it has moved past the published one, as on the member's page.
+  // The heading and the coming deadline follow the same policy as the member page.
   const week = topBarWeek(state, fixtures, view.season, {
     gameweek: state.weeks.topBar ?? view.gameweek,
     deadline,
@@ -249,8 +251,14 @@ export function LeagueMembersView({
       )
     : [];
   const count = (value: number) => points(value, 0, locale);
+  const played = playedBoard(
+    scoreboard,
+    view,
+    tableNow,
+    now !== undefined && betweenDeadlines(view, fixtures, now),
+  );
   const race =
-    scoreboard !== null ? leagueRace(scoreboard, view.members, view.scored_gameweek) : null;
+    scoreboard !== null ? leagueRace(scoreboard, view.members, view.scored_gameweek, played) : null;
   const phone = useShellLayout() === "phone";
   // Only a phone draws the fold.
   const fold = useOpenRows();
@@ -261,7 +269,7 @@ export function LeagueMembersView({
   return (
     <div className={styles.page}>
       <header className={barStyles.topBar} data-zone="topbar">
-        <TopWeek {...week} />
+        <TopWeek {...week} now={week.deadlineGameweek !== undefined ? now : undefined} />
         <ScoreBug cells={cells} />
       </header>
 

@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from "../../../design/components/Badge";
 import { Card } from "../../../design/components/Card";
 import { useLanguage } from "../../../i18n/context";
 import { points, signedPoints } from "../../../lib/format";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import type { LastWeekMovement, LastWeekResult } from "./lastWeekResult";
 import styles from "./LastWeekCard.module.css";
 
@@ -78,12 +79,15 @@ export function LastWeekCard({
     <div className={`${styles.enter} board`} data-last-week={result.gameweek} data-zone="last-week">
       <Card
         title={
-          result.gameweek === barWeek - 1
+          !result.live && result.gameweek === barWeek - 1
             ? copy.lastWeekTitle
             : copy.weekResultTitle(result.gameweek)
         }
         aside={
-          <span className={styles.week}>{messages.common.gameweekShort(result.gameweek)}</span>
+          <span className={styles.week}>
+            {messages.common.gameweekShort(result.gameweek)}{" "}
+            {result.live ? <PlayedWeekMark /> : null}
+          </span>
         }
       >
         <div className={styles.headline}>

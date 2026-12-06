@@ -6,7 +6,9 @@ import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import { LeagueDataMissing } from "../data";
 import { useLeagueScoreboard } from "../queries";
-import type { LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";
+import type { BoardFigures, PlayedBoard } from "../pages/playedBoard";
+import type { LeagueViewEnvelope, Scoreboard } from "../types";
+import { PlayedWeekMark } from "./PlayedWeekMark";
 import styles from "./ScoreboardCard.module.css";
 
 /**
@@ -14,7 +16,7 @@ import styles from "./ScoreboardCard.module.css";
  * the normal state before the first weekly run that writes it, so it reads as "not
  * published yet" rather than as an error; anything else is an error.
  */
-export function ScoreboardSection() {
+export function ScoreboardSection({ played = null }: { played?: PlayedBoard | null }) {
   const { messages } = useLanguage();
   const copy = messages.leagueScoreboard;
   const query = useLeagueScoreboard();
@@ -34,10 +36,16 @@ export function ScoreboardSection() {
       </Card>
     );
   }
-  return <ScoreboardCard envelope={query.data} />;
+  return <ScoreboardCard envelope={query.data} played={played} />;
 }
 
-export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scoreboard> }) {
+export function ScoreboardCard({
+  envelope,
+  played = null,
+}: {
+  envelope: LeagueViewEnvelope<Scoreboard>;
+  played?: PlayedBoard | null;
+}) {
   const { locale, messages } = useLanguage();
   const copy = messages.leagueScoreboard;
   const view = envelope.payload;
@@ -54,22 +62,27 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
       state.weeks.scoreboard !== null &&
       week.gameweek <= state.weeks.scoreboard,
   );
-  const total = view.cumulative;
-  const through = availableWeek(
-    state.weeks.leagueTotal ?? total.through_gameweek,
-    total.through_gameweek,
-    total.through_gameweek === null ? [] : [total.through_gameweek],
-  );
+  const weeks = played
+    ? [...finished.filter((week) => week.gameweek !== played.week.gameweek), played.week]
+    : finished;
+  const total = played?.total ?? view.cumulative;
+  const through =
+    played?.week.gameweek ??
+    availableWeek(
+      state.weeks.leagueTotal ?? total.through_gameweek,
+      total.through_gameweek,
+      total.through_gameweek === null ? [] : [total.through_gameweek],
+    );
   const columns = scoreboardColumns(copy, locale, through === null ? null : total).filter(
-    (column) => column.total !== null || finished.some((week) => column.cell(week) !== null),
+    (column) => column.total !== null || weeks.some((week) => column.cell(week) !== null),
   );
   // The table is named by the columns it shows, never by one it left out.
-  const caption = copy.caption(columns.map((column) => column.figure));
+  const caption = played ? copy.title : copy.caption(columns.map((column) => column.figure));
   // A cell without a figure is empty on screen; a screen reader says so in a word.
   const noFigure = <span className="visually-hidden">{copy.noFigure}</span>;
   return (
     <Card title={copy.title}>
-      {finished.length === 0 ? (
+      {weeks.length === 0 ? (
         <p className={styles.notice}>{copy.noGameweek}</p>
       ) : (
         <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={caption}>
@@ -86,10 +99,16 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
               </tr>
             </thead>
             <tbody>
-              {finished.map((week) => (
+              {weeks.map((week) => (
                 <tr key={week.gameweek}>
                   <th scope="row" className="num">
                     {week.gameweek}
+                    {week.gameweek === played?.week.gameweek ? (
+                      <>
+                        {" "}
+                        <PlayedWeekMark />
+                      </>
+                    ) : null}
                   </th>
                   {columns.map((column) => (
                     <td key={column.key} className={`${styles.right} num`}>
@@ -128,7 +147,7 @@ interface ScoreboardColumn {
   key: string;
   heading: string;
   figure: string;
-  cell: (week: ScoreboardGameweek) => string | null;
+  cell: (week: BoardFigures) => string | null;
   total: string | null;
 }
 

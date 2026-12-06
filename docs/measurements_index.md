@@ -1,5 +1,13 @@
 # Measurements Index
 
+- 2026-12-06. [Advice regret decomposition](research/advice_regret_decomposition.md)
+  ([decision rows and gameweek intervals](research/advice_regret_decomposition.json)).
+  Of 10,272 hindsight points across 150 league advice decisions, 8,624 came from
+  squad selection, 844 from the eleven and bench, and 804 from the captain under
+  the additive ordering. The corresponding development figures across 147 fresh
+  drafts were 12,067, 700 and 953. All full and transfer-only hindsight scores
+  reached proven bounds. Descriptive only.
+
 - LLMOPT one-week release. Cold and warm mixed-mode results on twenty frozen member-weeks,
   compared slot by slot with H2, and time to the main plan in a local browser under both settings.
   [Window comparison and rendering times](research/llmopt_week_first.md),
@@ -409,6 +417,12 @@ the #980 forwarder is built on Cloudflare.
 | `research/fpl_forwarder_probe_2026_10` ([record](research/fpl_forwarder_probe_2026_10.json), [readout](research/fpl_forwarder_probe_2026_10.md); rule in [fpl_forwarder_probe.md](fpl_forwarder_probe.md)) | **Served.** In the rule's 72-hour window (2026-10-21T21:30:13Z to 2026-10-24T21:30:13Z), 147 of 147 scheduled standings probes answered 200 JSON, against 95 percent and at least 130 probes. All 145 slots hold a probe; two slots ran twice, and counted once per slot the window is 145 of 145. The window spans the GW8 deadline, and the 24 probes within three hours of it were served. The record is the whole results answer, read 2026-10-26T05:45Z, 424 records; no member's name or score is stored. Decides only where #980 is built | #979 |
 
 ## Measurement precision
+
+- Fixed forward and goalkeeper levels changed the fifteen on 72 of 147 development folds.
+  Candidate squads scored 9,253 against 9,264 for the control, a mean change of -0.075
+  points per gameweek (90% interval -0.939 to +0.782). The registered +1.5 threshold
+  failed. [Decision-level reading](research/advice_position_levels.md),
+  [all paired decisions](research/advice_position_levels.json).
 
 | Artifact | Finding | PR |
 | --- | --- | --- |

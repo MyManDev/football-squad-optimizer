@@ -437,19 +437,19 @@ describe("the LIVE page's reads", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 
-  it("follows nothing outside a played week and names the week it waits for", async () => {
+  it("keeps the published heading and names the upcoming week in its waiting panel", async () => {
     phase.current = {
       on: false,
-      nextGameweek: 12,
+      nextGameweek: TEST_WEEK + 1,
       nextKickoff: Date.parse("2026-11-21T12:30:00Z"),
       changesIn: 60_000,
     };
     const forwarder = fakeForwarder([answered(live("2026-11-21T19:30:00Z"))]);
     renderLive({ forwarder });
-    const waiting = await screen.findByText(copy.live.notStarted(12));
-    expect(screen.getByRole("heading", { level: 1 }).closest("header")).toHaveTextContent(
-      copy.suggestionHistory.gameweek(12),
-    );
+    const waiting = await screen.findByText(copy.live.notStarted(TEST_WEEK + 1));
+    const heading = screen.getByRole("heading", { level: 1 }).closest("header");
+    expect(heading).toHaveTextContent(copy.leagueMembers.weekLabel(TEST_WEEK));
+    expect(heading).toHaveTextContent(copy.leagueMembers.deadlineForWeek(TEST_WEEK + 1, false));
     expect(waiting.closest("[role=status]")).toHaveTextContent(copy.live.firstMatch);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(copy.live.title);
     expect(document.querySelectorAll("[data-live-row]")).toHaveLength(0);
