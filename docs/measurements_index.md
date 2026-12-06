@@ -14,6 +14,15 @@
   drafts were 12,067, 700 and 953. All full and transfer-only hindsight scores
   reached proven bounds. Descriptive only.
 
+- 2026-12-06. [Price ranks and role selections on a held fifteen](research/advice_fixed_eleven_price.md)
+  ([paired development and live decisions](research/advice_fixed_eleven_price.json)).
+  The candidate failed on all three solver seeds. Each gained 13 points across 147
+  development decisions (9,304 to 9,317), or +0.088 per decision with a 90% interval
+  of [−0.007, +0.190]. The [control-only noise envelope](research/advice_fixed_lineup_noise.json)
+  was 0.00. The registered minimum gain was 0.10 with a positive lower bound.
+  The 150 descriptive live decisions gained 44 points (7,912 to 7,956), or +0.293
+  [+0.087, +0.527].
+
 - LLMOPT one-week release. Cold and warm mixed-mode results on twenty frozen member-weeks,
   compared slot by slot with H2, and time to the main plan in a local browser under both settings.
   [Window comparison and rendering times](research/llmopt_week_first.md),

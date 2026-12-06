@@ -162,6 +162,8 @@ do not move.
 | `diagnose_component_banked_transfer_value.py` | measurement runner | `docs/research/component_banked_transfer_value_path_diagnostic.json` through `--read`; `--walk-owner-level` walks the owner's banked value 1.2 under `artifacts/component_banked_transfer_value/owner_level/`; declared in `docs/research/component_banked_transfer_value_path_diagnostic.md` | 2026-11-27 |
 | `measure_component_computed_banked_value.py` | measurement runner | `docs/research/component_computed_banked_value.json` through `--read`; one season per process walks the computed banked value under `artifacts/component_banked_transfer_value/computed/` |
 | `measure_component_banked_value_model.py` | measurement runner | `docs/research/component_banked_value_model.json` through `--read`; `--probe` measures the opportunity vectors and `--walk` the Bellman model's chain under `artifacts/component_banked_transfer_value/model/` |
+| `measure_advice_fixed_lineup_noise.py` | measurement runner | Measures paired solver-seed noise on the same 147 held fifteens before candidate scoring. | 2026-12-06 |
+| `measure_advice_fixed_eleven_price.py` | measurement runner | Compares position-specific price ranks against served forecasts on fixed squads and writes the registered decision. | 2026-12-06 |
 | `measure_advice_position_levels.py` | measurement runner | Writes `docs/research/advice_position_levels.md` and its paired decision record. | 2026-12-06 |
 | `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json`, `docs/research/forecast_level_repair.md`: the served component base against the same base with the defensive contribution term and the club appearance return, decided through the live path on settled 2026-27 gameweeks; reads bare component handoffs and one later capture for outcomes; decision `docs/architecture/decisions/0027-forecast-level-repair.md` | 2026-12-05 |
 | `measure_member_plan_determinism.py` | measurement runner | `docs/member_plan_determinism.json`, `docs/member_plan_determinism.md` | 2026-09-20 |
@@ -273,6 +275,8 @@ allowing the web formatter's layout.
 | `_phase_e_inputs.py` | helper | imported by the Phase E runners and helpers | 2026-09-07 |
 | `_phase_e_live.py` | helper | imported by `probe_phase_e_runtime`, `_phase_e_shadow_live` | 2026-09-07 |
 | `_phase_e_shadow_live.py` | helper | imported by `run_phase_e_live_shadow` | 2026-09-07 |
+| `_advice_fixed_lineup.py` | helper | Replays the original development fifteens, verifies prior prices, chooses roles and scores both arms. | 2026-12-06 |
+| `_fixed_eleven_live.py` | helper | Verifies captured pre-transfer squads and their decision-time markets for the descriptive live comparison. | 2026-12-06 |
 | `_advice_position_report.py` | helper | Computes the registered decision reading, whole-week intervals and secondary player readings. | 2026-12-06 |
 | `football_prospective_inputs.py` | helper | imported by `check_football_prospective_inputs` and the prospective runner `docs/football_prospective_prereg.md` names: the scored capture, the shadow artifact with its receipt, and default 1 of `docs/football_prospective_pairing_note.md`; imports nothing from `squadopt.platform` | 2026-10-14 |
 | `_advice_regret_folds.py` | helper | Prepares digest-checked development folds for the weekly advice decision measurements. | 2026-12-06 |
