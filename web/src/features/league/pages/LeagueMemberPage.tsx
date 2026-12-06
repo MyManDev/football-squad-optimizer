@@ -116,6 +116,21 @@ export function LeagueMemberPage() {
     playing && !entrySeason.isError && entrySeason.data?.ok
       ? fundsOf(entrySeason.data.document)
       : undefined;
+  const lastSeasonRead = Math.max(entrySeason.dataUpdatedAt, entrySeason.errorUpdatedAt);
+  const entryReadBeforeDeadline =
+    playing &&
+    !weekFunds &&
+    deadlinePassed !== null &&
+    lastSeasonRead > 0 &&
+    lastSeasonRead < Date.parse(deadlinePassed)
+      ? ownSquad.entry.entry_id
+      : null;
+  const refreshSeason = entrySeason.refetch;
+  useEffect(() => {
+    // The old week can still be within the normal cache minute at the deadline. Join a
+    // read already in flight, or fetch the newly played row once when none has started.
+    if (entryReadBeforeDeadline !== null) void refreshSeason({ cancelRefetch: false });
+  }, [entryReadBeforeDeadline, refreshSeason]);
   const weekPlan = useWeekPlan(ownSquad, index, tool === undefined && playing);
 
   // The page's first draw for a member: once drawn, the page never goes back to its skeleton

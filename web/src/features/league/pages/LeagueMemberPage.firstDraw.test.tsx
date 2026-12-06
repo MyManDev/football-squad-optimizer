@@ -406,14 +406,14 @@ describe("the member's played bank and team value", () => {
     return client;
   }
 
-  function seasonRead(event: number, bank: number | null, value: number | null) {
+  function seasonRead(event: number, bank: number | null, value: number | null, at = played) {
     return vi.spyOn(forwarder, "entrySeason").mockResolvedValue({
       ok: true,
       copy: "hit",
       document: {
         contract_version: "fpl_entry_season_v1",
         entry_id: ENTRY,
-        source_time: new Date(played).toISOString(),
+        source_time: new Date(at).toISOString(),
         chips: [],
         weeks: [
           {
@@ -506,6 +506,25 @@ describe("the member's played bank and team value", () => {
     expect(figure(copy.teamValueLabel)).toBeUndefined();
     expect(read).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    "rereads a cache from five seconds before the deadline once (played row available: %s)",
+    async (available) => {
+      const start = Date.parse(deadline);
+      const client = cache(start - 5_000);
+      const earlier = seasonRead(gameweek - 1, 27, 997, start - 5_000);
+      await client.fetchQuery({ ...entrySeasonQuery(season, ENTRY), ...LEAGUE_READ });
+      expect(earlier).toHaveBeenCalledOnce();
+      vi.setSystemTime(start + 5_000);
+      const now = seasonRead(available ? gameweek : gameweek - 1, 0, 1043, start + 5_000);
+      now.mockClear();
+      open({ client });
+      await settle();
+      expect(figure(copy.bankLabel)).toBe(available ? money(0, "tr") : undefined);
+      expect(figure(copy.teamValueLabel)).toBe(available ? money(1043, "tr") : undefined);
+      expect(now).toHaveBeenCalledOnce();
+    },
+  );
 
   it("stops using the row at the next deadline even when the cache holds it", async () => {
     const client = cache(Date.parse(next));
