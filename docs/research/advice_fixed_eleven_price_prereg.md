@@ -46,7 +46,8 @@ three seed pairs differed on zero gameweeks. For each pair the mean was
 0.000 points and the central 90% interval was [0.000, 0.000]. The measured
 envelope is 0.00. The declared minimum mean is **0.10 points per decision**.
 The bootstrap seed is 20261206. The control-noise record's SHA-256 over LF text
-is `04f5a1186455a4188e5afcc085c1876ed77bf77b481cd99280c2df9cf4861b08`.
+is `4a1b36205a463836a4f0dbc3b87c6a624f6daff76815c3df0329186e60786d89`. A clean run at
+`14fe383249f47a8f8317a7f2f977b921b37a8732` reproduced every control score.
 
 Resample whole (season, gameweek) pairs with replacement within each of the four
 seasons, preserving the observed 37, 36, 37 and 37 weeks. Use 10,000 draws and the
