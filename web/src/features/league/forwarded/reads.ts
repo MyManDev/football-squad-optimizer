@@ -11,6 +11,7 @@ import { loadDevicePlanTable } from "../data";
 import { loadLeagueDirectory, type DevicePlanTableRef, type LeagueDirectory } from "../directory";
 import {
   entryBundle,
+  events,
   h2hMatches,
   h2hStandings,
   liveWeek,
@@ -38,6 +39,7 @@ export const forwardedKeys = {
     ["device-capture-table", table?.path ?? null, table?.sha256 ?? null] as const,
   liveWeek: (season: string, gameweek: number | null) =>
     ["fpl-live-week", season, gameweek] as const,
+  events: (season: string) => ["fpl-events", season] as const,
   bundle: (entryId: number, gameweek: number | null) =>
     ["fpl-entry-bundle", entryId, gameweek] as const,
 };
@@ -205,6 +207,18 @@ export function liveWeekQuery(
         throw new ForwarderRefused("unreadable");
       }
       return answer.document;
+    },
+  };
+}
+
+/** The game's season-wide score table, shared by published and forwarded league boards. */
+export function eventsQuery(season: string, read: ForwarderClient["events"] = events) {
+  return {
+    queryKey: forwardedKeys.events(season),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const answer = await read({ signal });
+      if (!answer.ok) throw new ForwarderRefused(answer.reason);
+      return answer;
     },
   };
 }

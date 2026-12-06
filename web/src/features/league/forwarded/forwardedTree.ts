@@ -64,7 +64,7 @@ export interface ForwardedTreeInputs {
   pages?: readonly ForwardedTable[];
   /** The bundles already read, the member's own among them. */
   bundles?: readonly FplEntryBundle[];
-  sources?: ForwardedSources;
+  sources?: Partial<ForwardedSources>;
 }
 
 const SITE_SOURCES: ForwardedSources = {
@@ -145,8 +145,9 @@ export function forwardedTree({
   fixtures,
   pages = [],
   bundles = [],
-  sources = SITE_SOURCES,
+  sources: overrides,
 }: ForwardedTreeInputs): LeagueTree {
+  const sources = { ...SITE_SOURCES, ...overrides };
   const unpublished = (relative: string) => () => Promise.reject(new LeagueDataMissing(relative));
   const gameweek = table.payload.gameweek;
   const standingsPages: ForwardedTable[] = [...pages];

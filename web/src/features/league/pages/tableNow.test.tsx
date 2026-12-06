@@ -17,13 +17,17 @@ import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fix
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { EXAMPLE_LEAGUE, exampleTree, withLeague } from "../../../testSupport/league";
-import { forwardedKeys } from "../forwarded/reads";
+import { eventsQuery, forwardedKeys } from "../forwarded/reads";
 import { forwarder } from "../forwarder/client";
-import { leagueKeys } from "../queries";
+import { LEAGUE_READ, leagueKeys } from "../queries";
 import { leagueRace } from "../race/leagueRace";
 import { LeagueContext } from "../LeagueContext";
-import { STANDINGS_CONTRACT, type FplLeagueStandings } from "../forwarder/documents";
-import type { HumanEntryView } from "../types";
+import {
+  EVENTS_CONTRACT,
+  STANDINGS_CONTRACT,
+  type FplLeagueStandings,
+} from "../forwarder/documents";
+import type { HumanEntryView, Scoreboard } from "../types";
 import { LeagueMembersView } from "./LeagueMembersPage";
 import { MemberTopBar } from "./MemberTopBar";
 import { membersWithTable, useTableNow } from "./tableNow";
@@ -94,10 +98,22 @@ describe("the weekly scoreboard and race", () => {
       average_entry_score: 42,
     },
   };
-  function boardPage(now: number) {
+  const scores = {
+    contract_version: EVENTS_CONTRACT,
+    source_time: new Date(AFTER).toISOString(),
+    events: [
+      {
+        id: gameweek,
+        finished: false,
+        data_checked: false,
+        average_entry_score: 36,
+        highest_score: 113,
+      },
+    ],
+  } as const;
+  function boardPage(now: number, scoreboard: Scoreboard = board, client = new QueryClient()) {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
-    const client = new QueryClient();
     client.setQueryData(FIXTURES_QUERY.queryKey, {
       ...calendar,
       gameweeks: [
@@ -108,7 +124,7 @@ describe("the weekly scoreboard and race", () => {
     client.setQueryData(leagueKeys.members(LEAGUE), mockLeagueMembersEnvelope);
     client.setQueryData(leagueKeys.scoreboard(LEAGUE), {
       ...mockLeagueMembersEnvelope,
-      payload: board,
+      payload: scoreboard,
     });
     page(<LeaguePage />, client);
   }
@@ -118,6 +134,11 @@ describe("the weekly scoreboard and race", () => {
       .spyOn(forwarder, "standings")
       .mockResolvedValue({ ok: true, copy: "miss", document: TABLE });
     const bundle = vi.spyOn(forwarder, "entryBundle");
+    const events = vi.spyOn(forwarder, "events").mockResolvedValue({
+      ok: true,
+      copy: "miss",
+      document: { ...scores, events: [...scores.events] },
+    });
     boardPage(AFTER);
     const row = (
       await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
@@ -139,19 +160,81 @@ describe("the weekly scoreboard and race", () => {
       totals: [SECOND.total_points, SECOND.total_points! + 30],
     });
     expect(standings).toHaveBeenCalledTimes(1);
+    await within(row).findByText("36");
+    expect(within(row).getByText("113")).toBeVisible();
+    expect(events).toHaveBeenCalledTimes(1);
     expect(bundle).not.toHaveBeenCalled();
   });
+
+  it("keeps the live member row and published figures when the events read fails", async () => {
+    vi.spyOn(forwarder, "standings").mockResolvedValue({ ok: true, copy: "miss", document: TABLE });
+    const read = vi.spyOn(forwarder, "events").mockResolvedValue({ ok: false, reason: "network" });
+    const current = {
+      ...raceWeek(gameweek, {}, false),
+      average_entry_score: 24,
+      highest_score: 91,
+    };
+    boardPage(AFTER, { ...board, gameweeks: [prior, current] });
+    const row = (
+      await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
+    ).closest("tr")!;
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(within(row).getByText("24")).toBeVisible();
+    expect(within(row).getByText("91")).toBeVisible();
+  });
+
+  it.each([
+    { id: gameweek, at: AFTER, average: 0, expected: "0" },
+    { id: gameweek - 1, at: AFTER, average: 36, expected: "24" },
+    { id: gameweek, at: Date.parse(DEADLINE) - 1, average: 36, expected: "24" },
+  ])(
+    "uses the shared cached scores only for the played week ($id, $at)",
+    async ({ id, at, average, expected }) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(AFTER);
+      const read = vi.spyOn(forwarder, "events").mockResolvedValue({
+        ok: true,
+        copy: "hit",
+        document: {
+          ...scores,
+          source_time: new Date(at).toISOString(),
+          events: [{ ...scores.events[0], id, average_entry_score: average, highest_score: null }],
+        },
+      });
+      const client = new QueryClient();
+      await client.fetchQuery({ ...eventsQuery(season), ...LEAGUE_READ });
+      vi.spyOn(forwarder, "standings").mockResolvedValue({
+        ok: true,
+        copy: "miss",
+        document: TABLE,
+      });
+      const current = {
+        ...raceWeek(gameweek, {}, false),
+        average_entry_score: 24,
+        highest_score: 91,
+      };
+      boardPage(AFTER, { ...board, gameweeks: [prior, current] }, client);
+      const row = (
+        await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
+      ).closest("tr")!;
+      expect(within(row).getByText(expected)).toBeVisible();
+      expect(within(row).getByText("91")).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each([Date.parse(DEADLINE) - 1, Date.parse(next)])(
     "keeps the publication and makes zero reads outside the window",
     (now) => {
       const reads = vi.spyOn(globalThis, "fetch");
+      const events = vi.spyOn(forwarder, "events");
       boardPage(now);
       expect(
         screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek - 1) }),
       ).toBeInTheDocument();
       expect(screen.queryByText(COPY.leagueMembers.liveWeek)).toBeNull();
       expect(reads).not.toHaveBeenCalled();
+      expect(events).not.toHaveBeenCalled();
     },
   );
 
