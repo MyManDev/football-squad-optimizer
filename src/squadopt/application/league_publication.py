@@ -29,7 +29,11 @@ from squadopt.application.advice_record import (
 )
 from squadopt.application.capture_entries import CapturePicksProvider, early_member_weeks
 from squadopt.application.chip_forecast_publication import forecast_source
-from squadopt.application.device_plan import device_plan_capture_table, device_plan_horizon
+from squadopt.application.device_plan import (
+    PUBLISH_DEVICE_HORIZON,
+    device_plan_capture_table,
+    device_plan_horizon,
+)
 from squadopt.application.entries import EntryError, EntryRegistration, EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
 from squadopt.application.league_views import (
@@ -969,8 +973,12 @@ def publish_prepared_league(
     device_horizon_builder = member_horizon_builder(
         snapshot, season=season, panel=panel, in_season=in_season
     )
-    device_horizon = device_plan_horizon(
-        inputs, projection, read_season_rules(snapshot, season=season), device_horizon_builder
+    device_horizon = (
+        device_plan_horizon(
+            inputs, projection, read_season_rules(snapshot, season=season), device_horizon_builder
+        )
+        if PUBLISH_DEVICE_HORIZON
+        else None
     )
     table_payload = with_game_short_names(
         device_plan_capture_table(
