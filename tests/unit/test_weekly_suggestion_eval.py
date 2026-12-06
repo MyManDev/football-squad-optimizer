@@ -941,6 +941,15 @@ def test_publication_is_bounded_by_capture_and_never_mutates_inputs(tmp_path: Pa
     )
     member = json.loads(written[0].read_text())
     assert member["payload"]["weeks"][0]["status"] == "unsettled"
+    assert member["payload"]["weeks"][0]["recorded_lineup"] == {
+        "starting_xi": STARTERS,
+        "bench": BENCH,
+        "captain": 8,
+        "vice_captain": 9,
+        "transfer_hit_points": 4,
+        "chip": None,
+        "moves": [],
+    }
     assert len(member["payload"]["weeks"]) == 1  # Do not fabricate weeks 1..3.
     assert json.loads(written[1].read_text())["payload"]["weeks"] == []
     assert before == digests()

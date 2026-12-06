@@ -6,24 +6,35 @@
  * hold, and while the week is open, the published rows stand as they are and nothing is read.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { exampleCalendar } from "../../../fixtures/forwarder";
+import { FIXTURES_QUERY } from "../../fixtures/data";
+import { raceScoreboard, raceWeek } from "../../../testSupport/raceScoreboard";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { EXAMPLE_LEAGUE, exampleTree, withLeague } from "../../../testSupport/league";
 import { forwardedKeys } from "../forwarded/reads";
+import { forwarder } from "../forwarder/client";
+import { leagueKeys } from "../queries";
+import { leagueRace } from "../race/leagueRace";
 import { LeagueContext } from "../LeagueContext";
 import { STANDINGS_CONTRACT, type FplLeagueStandings } from "../forwarder/documents";
 import type { HumanEntryView } from "../types";
 import { LeagueMembersView } from "./LeagueMembersPage";
 import { MemberTopBar } from "./MemberTopBar";
 import { membersWithTable, useTableNow } from "./tableNow";
+import { playedBoard } from "./playedBoard";
+import { LeaguePage } from "./LeaguePage";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 const VIEW = mockLeagueMembersEnvelope.payload;
 const { season, gameweek, league_id: LEAGUE } = VIEW;
@@ -64,6 +75,115 @@ const TABLE: FplLeagueStandings = {
   ],
 };
 const WEEK = { gameweek, scored_gameweek: gameweek - 1 };
+
+describe("the weekly scoreboard and race", () => {
+  const next = "2026-08-28T17:30:00Z";
+  const calendar = exampleCalendar({ season, gameweek, deadline: DEADLINE });
+  const prior = raceWeek(
+    gameweek - 1,
+    Object.fromEntries(HUMANS.map((member) => [member.entry_id, member.total_points ?? 0])),
+  );
+  const board = {
+    ...raceScoreboard([prior]),
+    league_id: LEAGUE,
+    cumulative: {
+      through_gameweek: gameweek - 1,
+      gameweeks: [gameweek - 1],
+      members_mean_total_points: 50,
+      members_counted: HUMANS.length,
+      average_entry_score: 42,
+    },
+  };
+  function boardPage(now: number) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const client = new QueryClient();
+    client.setQueryData(FIXTURES_QUERY.queryKey, {
+      ...calendar,
+      gameweeks: [
+        ...calendar.gameweeks,
+        { gameweek: gameweek + 1, deadline_utc: next, fixtures: [] },
+      ],
+    });
+    client.setQueryData(leagueKeys.members(LEAGUE), mockLeagueMembersEnvelope);
+    client.setQueryData(leagueKeys.scoreboard(LEAGUE), {
+      ...mockLeagueMembersEnvelope,
+      payload: board,
+    });
+    page(<LeaguePage />, client);
+  }
+
+  it("draws the game's advance and total with one read of standings and no bundles", async () => {
+    const standings = vi
+      .spyOn(forwarder, "standings")
+      .mockResolvedValue({ ok: true, copy: "miss", document: TABLE });
+    const bundle = vi.spyOn(forwarder, "entryBundle");
+    boardPage(AFTER);
+    const row = (
+      await screen.findByRole("rowheader", { name: new RegExp(COPY.leagueMembers.liveWeek) })
+    ).closest("tr")!;
+    const overlay = playedBoard(board, VIEW, membersWithTable(VIEW.members, WEEK, TABLE), true)!;
+    expect(row).toHaveTextContent(
+      new Intl.NumberFormat("tr", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+        overlay.week.members_mean_net!,
+      ),
+    );
+    expect(
+      screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek) }),
+    ).toBeInTheDocument();
+    const race = leagueRace(board, VIEW.members, gameweek - 1, overlay)!;
+    expect(race.gameweeks).toEqual([gameweek - 1, gameweek]);
+    expect(race.lines[0]).toMatchObject({
+      entryId: SECOND.entry_id,
+      ranks: [2, 1],
+      totals: [SECOND.total_points, SECOND.total_points! + 30],
+    });
+    expect(standings).toHaveBeenCalledTimes(1);
+    expect(bundle).not.toHaveBeenCalled();
+  });
+
+  it.each([Date.parse(DEADLINE) - 1, Date.parse(next)])(
+    "keeps the publication and makes zero reads outside the window",
+    (now) => {
+      const reads = vi.spyOn(globalThis, "fetch");
+      boardPage(now);
+      expect(
+        screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek - 1) }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(COPY.leagueMembers.liveWeek)).toBeNull();
+      expect(reads).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the publication after a failed standings read", async () => {
+    const standings = vi.spyOn(forwarder, "standings").mockRejectedValue(new Error("unavailable"));
+    boardPage(AFTER);
+    await waitFor(() => expect(standings).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(COPY.leagueMembers.liveWeek)).toBeNull();
+    expect(
+      screen.getByRole("rowheader", { name: COPY.leagueScoreboard.cumulative(gameweek - 1) }),
+    ).toBeInTheDocument();
+  });
+
+  it("uses an unfinished forwarded season row without another standings read", () => {
+    const current = {
+      ...raceWeek(gameweek, {}, false),
+      members: [{ entry_id: FIRST.entry_id, points: 29, hit_cost: 4, net: 25, total_points: 100 }],
+    };
+    const played = playedBoard({ ...board, gameweeks: [prior, current] }, VIEW, null, true, true);
+    expect(played?.week.members_mean_net).toBe(25);
+    expect(played?.total.members_mean_total_points).toBe(100);
+    expect(
+      playedBoard(
+        { ...board, gameweeks: [prior, { ...current, gameweek: gameweek + 1 }] },
+        VIEW,
+        null,
+        true,
+        true,
+      ),
+    ).toBeNull();
+  });
+});
 
 describe("the game's table laid over the published rows", () => {
   it("takes the table's rank, total, movement and order, and the week as the total's advance", () => {
@@ -222,6 +342,16 @@ describe("reading the table", () => {
 
   it("uses no table while the week is open", () => {
     page(<Probe closed={false} />, held());
+    expect(screen.getByRole("status")).toHaveTextContent("published");
+  });
+
+  it("keeps the publication when the cached standings were read before this deadline", () => {
+    const client = held();
+    client.setQueryData(forwardedKeys.standings(LEAGUE, 1), {
+      ...TABLE,
+      source_time: new Date(Date.parse(DEADLINE) - 1).toISOString(),
+    });
+    page(<Probe closed />, client);
     expect(screen.getByRole("status")).toHaveTextContent("published");
   });
 

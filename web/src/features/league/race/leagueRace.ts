@@ -1,5 +1,6 @@
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import type { EntryView, HumanEntryView, Scoreboard } from "../types";
+import type { PlayedBoard } from "../pages/playedBoard";
 
 /** One member's place after each settled gameweek, and the total it stands on. */
 export interface RaceLine {
@@ -30,6 +31,7 @@ export function raceColumn(gameweeks: number, available: number | null): number 
 }
 
 export interface LeagueRace {
+  playedWeek?: number;
   /** The settled gameweeks, in order. */
   gameweeks: number[];
   /** Every human member's line, in the order of the last week's table. */
@@ -53,6 +55,7 @@ export function leagueRace(
   scoreboard: Scoreboard,
   members: readonly EntryView[],
   scoredGameweek: number | null = null,
+  played: PlayedBoard | null = null,
 ): LeagueRace | null {
   const humans = members.filter(
     (member): member is HumanEntryView =>
@@ -78,9 +81,22 @@ export function leagueRace(
   const current =
     state.finishedWeeks.filter((gameweek) => available.includes(gameweek)).at(-1) ?? null;
   const through = availableWeek(state.weeks.race, current, available);
-  const weeks = finished
-    .filter((week) => through !== null && week.gameweek <= through)
-    .sort((a, b) => a.gameweek - b.gameweek);
+  const weeks: { gameweek: number; members: { entry_id: number; total_points: number }[] }[] =
+    finished
+      .filter((week) => through !== null && week.gameweek <= through)
+      .sort((a, b) => a.gameweek - b.gameweek);
+  if (played) {
+    const current = {
+      gameweek: played.week.gameweek,
+      members: played.members.flatMap((member) =>
+        member.member_kind === "human" && member.total_points !== null
+          ? [{ entry_id: member.entry_id, total_points: member.total_points }]
+          : [],
+      ),
+    };
+    if (weeks.at(-1)?.gameweek === current.gameweek) weeks.pop();
+    weeks.push(current);
+  }
   if (weeks.length < 2 || humans.length === 0) return null;
 
   const placed = weeks.map((week) => {
@@ -99,10 +115,12 @@ export function leagueRace(
   });
 
   // The table's own places for its scored gameweek and the one before it.
-  const last = weeks.length - 1;
-  if (scoredGameweek !== null && weeks[last]!.gameweek === scoredGameweek) {
-    const previous = weeks[last - 1]!.gameweek === scoredGameweek - 1 ? placed[last - 1]! : null;
-    for (const member of humans) {
+  function applyTable(table: readonly EntryView[], scored: number | null) {
+    const last = weeks.findIndex((row) => row.gameweek === scored);
+    if (scored === null || last < 0) return;
+    const previous = weeks[last - 1]?.gameweek === scored - 1 ? placed[last - 1]! : null;
+    for (const member of table) {
+      if (member.member_kind !== "human") continue;
       if (!Number.isSafeInteger(member.rank) || member.rank < 1) continue;
       if (!placed[last]!.totals.has(member.entry_id)) continue;
       placed[last]!.ranks.set(member.entry_id, member.rank);
@@ -111,6 +129,8 @@ export function leagueRace(
         previous.ranks.set(member.entry_id, before);
     }
   }
+  applyTable(humans, scoredGameweek);
+  if (played) applyTable(played.members, played.week.gameweek);
 
   const lines = humans.map(({ entry_id: entryId }) => ({
     entryId,
@@ -124,7 +144,12 @@ export function leagueRace(
     1,
     ...lines.flatMap((line) => line.ranks.filter((rank): rank is number => rank !== null)),
   );
-  return { gameweeks: weeks.map((week) => week.gameweek), lines, places };
+  return {
+    gameweeks: weeks.map((week) => week.gameweek),
+    lines,
+    places,
+    playedWeek: played?.week.gameweek,
+  };
 }
 
 /** The table's place for the week before its scored one, from its rank and movement. */

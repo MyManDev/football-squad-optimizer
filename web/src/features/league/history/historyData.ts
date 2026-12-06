@@ -80,6 +80,16 @@ export interface RecordedPlan {
 }
 
 export interface WeekReview {
+  /** The ordered internal player ids of the published baseline before it has a score. */
+  recorded_lineup?: {
+    starting_xi: number[];
+    bench: number[];
+    captain: number;
+    vice_captain: number;
+    chip: SuggestedScore["chip"];
+    transfer_hit_points: number;
+    moves: { player_in: number | null; player_out: number | null }[];
+  };
   gameweek: number;
   status: "available" | "unsettled" | "unavailable";
   reason: string | null;
