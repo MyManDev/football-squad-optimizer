@@ -1,5 +1,11 @@
 # Measurements Index
 
+- 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
+  ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
+  Across 150 paired league decisions, playing-starter choices cost the advice 715
+  points and members 519. Bench order cost 65 and 95. The total excess lineup loss
+  was 166 [46, 297]. The same two components cost 616 and 53 on 147 development folds.
+
 - 2026-12-06. [Advice regret decomposition](research/advice_regret_decomposition.md)
   ([decision rows and gameweek intervals](research/advice_regret_decomposition.json)).
   Of 10,272 hindsight points across 150 league advice decisions, 8,624 came from

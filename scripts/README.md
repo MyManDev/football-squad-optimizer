@@ -120,6 +120,7 @@ do not move.
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
 | `measure_advice_regret_decomposition.py` | measurement runner | Writes `docs/research/advice_regret_decomposition.md` and its JSON record. | 2026-12-06 |
+| `measure_advice_eleven_loss.py` | measurement runner | Reconciles the fixed-squad lineup losses with the decision record and writes the paired-week report. | 2026-12-06 |
 | `analyze_football_components.py` | measurement runner | one `--output` JSON file it refuses to overwrite, summarizing paired factorial losses; its command is in `docs/research/football_component_ablation.md` | 2026-09-22 |
 | `analyze_football_windows.py` | measurement runner | a fresh `--output` directory; `docs/research/football_window_totals.json` records this file's hash | 2026-09-28 |
 | `append_weekly_scorecard.py` | measurement runner | `docs/weekly_scorecard.md` (Markdown record) | 2026-08-23 |
@@ -255,6 +256,10 @@ allowing the web formatter's layout.
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
 | `_advice_regret.py` | helper | Scores observed plans and solves for the hindsight squad and its lineup. | 2026-12-06 |
+| `_advice_eleven_development.py` | helper | Replays the original ordered development squads and verifies their hashes. | 2026-12-06 |
+| `_advice_eleven_live.py` | helper | Joins recorded decisions, outcomes and capture-time availability for each member. | 2026-12-06 |
+| `_advice_eleven_split.py` | helper | Searches legal lineups and bench orders with the armbands fixed and verifies each score. | 2026-12-06 |
+| `_advice_eleven_report.py` | helper | Pairs weekly losses, computes capture-age associations and renders the report. | 2026-12-06 |
 | `_advice_regret_development.py` | helper | Runs historical squad decisions on prepared folds. | 2026-12-06 |
 | `_advice_regret_live.py` | helper | Reconstructs league decisions and checks them against published scores. | 2026-12-06 |
 | `_advice_regret_replay.py` | helper | Replays the selected live plans from their original captures. | 2026-12-06 |
