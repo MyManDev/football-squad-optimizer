@@ -15,11 +15,11 @@ Each cut keeps the glyphs' outlines, metrics, hinting and every OpenType feature
 ligatures, the final forms of the script face, the Turkish locl substitutions), so the letters
 draw exactly as they do from the package file. Each also keeps its copyright line and the
 address of the SIL Open Font License. Under that license a cut is a Modified Version, which may
-not carry a Reserved Font Name. Of the four families only IBM Plex Mono reserves one, "Plex":
+not carry a Reserved Font Name. Of the five families only IBM Plex Mono reserves one, "Plex":
 IBM's license says so, although the package's LICENSE, made from the fonts' copyright lines,
 leaves that line out. Its two cuts are therefore named SquadOpt Mono inside the file, and
-fonts.css still calls the face IBM Plex Mono. Bebas Neue, Space Grotesk and Allura reserve no
-name, so their cuts keep theirs.
+fonts.css still calls the face IBM Plex Mono. Barlow Semi Condensed, Bebas Neue, Space Grotesk
+and Allura reserve no name, so their cuts keep theirs.
 
 sources.json, written beside the cuts, records the package, version and sha256 of the file
 each cut was taken from. fonts.test.ts compares those digests with the installed packages, so
@@ -53,6 +53,7 @@ TURKISH = [0x011E, 0x011F, 0x0130, 0x015E, 0x015F]
 
 #: The faces fonts.css declares, as (package, weight).
 FACES = [
+    ("barlow-semi-condensed", 800),
     ("bebas-neue", 400),
     ("space-grotesk", 400),
     ("space-grotesk", 500),

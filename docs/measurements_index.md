@@ -1,5 +1,11 @@
 # Measurements Index
 
+- 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
+  ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
+  Across 150 paired league decisions, playing-starter choices cost the advice 715
+  points and members 519. Bench order cost 65 and 95. The total excess lineup loss
+  was 166 [46, 297]. The same two components cost 616 and 53 on 147 development folds.
+
 - 2026-12-06. [Advice regret decomposition](research/advice_regret_decomposition.md)
   ([decision rows and gameweek intervals](research/advice_regret_decomposition.json)).
   Of 10,272 hindsight points across 150 league advice decisions, 8,624 came from
@@ -7,6 +13,15 @@
   the additive ordering. The corresponding development figures across 147 fresh
   drafts were 12,067, 700 and 953. All full and transfer-only hindsight scores
   reached proven bounds. Descriptive only.
+
+- 2026-12-06. [Price ranks and role selections on a held fifteen](research/advice_fixed_eleven_price.md)
+  ([paired development and live decisions](research/advice_fixed_eleven_price.json)).
+  The candidate failed on all three solver seeds. Each gained 13 points across 147
+  development decisions (9,304 to 9,317), or +0.088 per decision with a 90% interval
+  of [−0.007, +0.190]. The [control-only noise envelope](research/advice_fixed_lineup_noise.json)
+  was 0.00. The registered minimum gain was 0.10 with a positive lower bound.
+  The 150 descriptive live decisions gained 44 points (7,912 to 7,956), or +0.293
+  [+0.087, +0.527].
 
 - LLMOPT one-week release. Cold and warm mixed-mode results on twenty frozen member-weeks,
   compared slot by slot with H2, and time to the main plan in a local browser under both settings.

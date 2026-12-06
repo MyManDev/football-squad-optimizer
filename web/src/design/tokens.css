@@ -20,7 +20,9 @@
 
    Type (Yayın Masası, 25 Nov 2026): Bebas Neue for posters (--font-poster: page titles,
    the boards and their tags, always upper case), Space Grotesk for text and for section
-   headings at 700 (--font-display), IBM Plex Mono for codes and figures. Body is 16 px and
+   headings at 700 (--font-display), IBM Plex Mono for codes and figures. The entry page's
+   title alone keeps Barlow Semi Condensed 800 (--font-entry), as it was first set. Body is
+   16 px and
    nothing is set under 12 px (--step--2). Weight synthesis is off, so the single-weight
    poster face is never smeared into a false bold.
 
@@ -54,6 +56,7 @@
   color-scheme: light;
 
   --font-poster: "Bebas Neue", "Oswald", "Arial Narrow", system-ui, sans-serif;
+  --font-entry: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-display: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-body: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace;
