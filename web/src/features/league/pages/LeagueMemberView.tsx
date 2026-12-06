@@ -54,7 +54,8 @@ import { rivalCandidates } from "../advice/adviceSelection";
 import { canDuel, duelRivalId } from "./duelSides";
 import { RivalDuel } from "./RivalDuel";
 import { LastWeekCard } from "./LastWeekCard";
-import { lastWeekResult } from "./lastWeekResult";
+import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
+import { betweenDeadlines } from "./betweenDeadlines";
 import { memberTopBar, memberWeekPolicy } from "./memberWeekPolicy";
 import { useWeekArrival } from "./weekArrival";
 import styles from "./LeagueMemberPage.module.css";
@@ -152,6 +153,7 @@ function Tool({ title, children }: { title: string; children: ReactNode }) {
 function LeagueMemberContent({
   squad,
   advice,
+  weekPlan = null,
   coachNews = null,
   adviceIssue,
   adviceLoading = false,
@@ -393,7 +395,31 @@ function LeagueMemberContent({
   const codes = useMemo(() => clubCodesFromFixtures(fixtures), [fixtures]);
   // The member's latest finished week, from the scoreboard and their history; null leaves
   // the page without the card. It is called last week against the week the top bar names.
-  const lastWeek = lastWeekResult(view, scoreboard, history);
+  const settled = lastWeekResult(view, scoreboard, history);
+  const played = useMemo(
+    () =>
+      closed &&
+      scoreboard?.season === view.season &&
+      scoreboard.league_id === view.league_id &&
+      betweenDeadlines(view, fixtures, now ?? initialNow) &&
+      settled?.gameweek !== view.gameweek
+        ? playedWeekResult(view, drawnLive, tableNow, weekPlan, history)
+        : null,
+    [
+      closed,
+      view,
+      fixtures,
+      now,
+      initialNow,
+      settled?.gameweek,
+      drawnLive,
+      tableNow,
+      weekPlan,
+      history,
+      scoreboard,
+    ],
+  );
+  const lastWeek = played ?? settled;
   const barWeek = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now).week.gameweek;
   const plan = !adviceLoading && shown ? shown.envelope.payload : null;
   const onPitch = squadOnPitch(closed ? null : plan, displayedSquad);

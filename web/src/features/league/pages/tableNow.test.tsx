@@ -225,6 +225,16 @@ describe("reading the table", () => {
     expect(screen.getByRole("status")).toHaveTextContent("published");
   });
 
+  it("keeps the publication when the cached standings were read before this deadline", () => {
+    const client = held();
+    client.setQueryData(forwardedKeys.standings(LEAGUE, 1), {
+      ...TABLE,
+      source_time: new Date(Date.parse(DEADLINE) - 1).toISOString(),
+    });
+    page(<Probe closed />, client);
+    expect(screen.getByRole("status")).toHaveTextContent("published");
+  });
+
   it("uses no table in a forwarded league, whose rows are the table's already", () => {
     render(
       <QueryClientProvider client={held()}>
