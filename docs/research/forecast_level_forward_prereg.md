@@ -94,3 +94,12 @@ and `docs/research/forecast_level_forward.md`.
 ```sh
 python -m scripts.measure_forecast_level_repair --forward final --forecast-record PUBLIC_2026_27_RECORD --snapshot-root DATA/snapshots --handoff-root DATA/handoffs
 ```
+
+## Publication receipt
+
+GitHub recorded the first push of the declaration, executable and tests at
+**6 December 2026, 12:15:13 UTC**, activity `53395049206`. This was
+6 days, 1 hour, 14 minutes and 47 seconds before the GW15 deadline on
+12 December at 13:30 UTC. The SHA-256 of the declaration in that commit
+is `3c53e7cba5fd880ad6a1a7c84aa52c36156ab6aa9943314b893b718dd6f85a4b`.
+[Frozen declaration and runner](https://github.com/MyManDev/football-squad-optimizer/commit/c1c95e640f799324780ed373791062da39a00da1).
