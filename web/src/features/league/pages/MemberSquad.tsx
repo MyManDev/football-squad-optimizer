@@ -7,7 +7,6 @@ import { CoachNews } from "../components/CoachNews";
 import { useLanguage } from "../../../i18n/context";
 import type { ClubCodes } from "../../../lib/clubs";
 import { figure } from "../../../lib/format";
-import { ClubMark } from "../components/ClubMark";
 import {
   MemberBench,
   MemberPitch,
@@ -16,10 +15,9 @@ import {
 } from "../components/MemberPitch";
 import { PlayerDetails } from "../components/PlayerDetails";
 import { weekOpponents } from "../components/plateFacts";
-import { PointsUnit } from "../components/PointsUnit";
 import { modelChangeOf, popChanged, releasePop } from "../advice/modelSwitch";
-import type { EntryAdvice, EntrySquad, EntrySquadPlayer } from "../types";
-import { finite, heldBench, type SquadOnPitch } from "./squadOnPitch";
+import type { EntryAdvice, EntrySquad } from "../types";
+import { finite, type SquadOnPitch } from "./squadOnPitch";
 import { usePitchMovement } from "./usePitchMovement";
 import styles from "./MemberSquad.module.css";
 
@@ -54,7 +52,7 @@ export function MemberSquad({
   fixtures?: FixturesPayload | null;
   pointsKind?: PitchPointsKind;
 }) {
-  const { language, locale, messages } = useLanguage();
+  const { locale, messages } = useLanguage();
   const copy = messages.leagueMembers;
   const titleId = useId();
   const [view, setView] = useState<"pitch" | "list">("pitch");
@@ -111,7 +109,10 @@ export function MemberSquad({
   }
   const hasList = planned && list != null;
   // Each plate's third line: the week's opponent from the basis's own calendar.
-  const opponentOf = weekOpponents(fixtures, basis, codes, language);
+  const opponentOf = weekOpponents(fixtures, basis, codes, {
+    home: copy.fixtureHome,
+    away: copy.fixtureAway,
+  });
   const eleven = onPitch.eleven.map((player) => ({ ...player, opponent: opponentOf(player.team) }));
   const bench = onPitch.bench.map((player) => ({ ...player, opponent: opponentOf(player.team) }));
   const own = planned && finite(plan?.expected_own_points) ? plan.expected_own_points : null;
@@ -193,84 +194,5 @@ export function MemberSquad({
         />
       ) : null}
     </section>
-  );
-}
-
-function ShortName({ name, shortName }: { name: string; shortName: string }) {
-  const short = shortName.trim() || name;
-  if (short === name) return <>{name}</>;
-  return (
-    <>
-      <span aria-hidden="true">{short}</span>
-      <span className="visually-hidden">{name}</span>
-    </>
-  );
-}
-
-/**
- * The squad the member holds before the plan's transfers, as a compact list, one line per
- * player: the eleven led by the position word with the captain the game records, the bench
- * led by its published order with the position after the club, and the note that the
- * published squad names no vice-captain (none is inferred).
- */
-export function HeldSquad({
-  squad,
-  codes,
-  pointsKind = "expected",
-}: {
-  squad: EntrySquad;
-  codes: ClubCodes;
-  pointsKind?: PitchPointsKind;
-}) {
-  const { locale, messages } = useLanguage();
-  const copy = messages.leagueMembers;
-  const position = (code: string) =>
-    Object.hasOwn(messages.positions, code)
-      ? messages.positions[code as keyof typeof messages.positions]
-      : code;
-  const row = (player: EntrySquadPlayer, lead: ReactNode, onBench: boolean) => {
-    const points = pointsKind === "actual" ? player.event_points : player.expected_points;
-    return (
-      <li key={player.player_id} className={styles.heldRow}>
-        <span className={styles.heldLead}>{lead}</span>
-        <strong className={styles.heldName}>
-          <ShortName name={player.name} shortName={player.short_name} />
-        </strong>
-        {player.is_captain ? (
-          <>
-            <span className={styles.heldMark} aria-hidden="true">
-              {copy.captainMark}
-            </span>
-            <span className="visually-hidden">{messages.squad.captainLabel}</span>
-          </>
-        ) : null}
-        <span className={styles.heldMeta}>
-          <ClubMark team={player.team} codes={codes} />
-          {onBench ? ` · ${position(player.position)}` : null}
-        </span>
-        {finite(points) ? (
-          <span className={styles.heldXp} data-points-kind={pointsKind} data-player-points={points}>
-            {pointsKind === "actual" ? points.toLocaleString(locale) : figure(points, locale)}{" "}
-            {pointsKind === "actual" ? copy.pointsLabel : <PointsUnit />}
-          </span>
-        ) : null}
-      </li>
-    );
-  };
-  return (
-    <div className={styles.held} data-zone="squad">
-      <h3 className={styles.heldTitle}>{copy.startingXiLabel}</h3>
-      <ol className={styles.heldList}>
-        {squad.starting_xi.map((player) => row(player, position(player.position), false))}
-      </ol>
-      {squad.bench.length > 0 ? (
-        <>
-          <h3 className={styles.heldTitle}>{copy.bench}</h3>
-          <ol className={styles.heldList}>
-            {heldBench(squad.bench).map((player) => row(player, player.bench_order ?? "-", true))}
-          </ol>
-        </>
-      ) : null}
-    </div>
   );
 }

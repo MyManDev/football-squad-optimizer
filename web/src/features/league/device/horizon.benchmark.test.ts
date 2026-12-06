@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import small from "../../../fixtures/device-plan/horizons.json";
 import scale from "../../../fixtures/device-plan/horizons-scale.json";
 import type { LpSolver } from "./lp/problem";
-import { DEVICE_HORIZON_SOLVE_CEILING_SECONDS, withinCeiling } from "./solve/ceiling";
+import { HORIZON_CEILING_SECONDS } from "./benchmark/horizonRequest";
+import { withinCeiling } from "./solve/ceiling";
 import { solveHorizon } from "./solve/horizon";
 import type { DevicePlanDocument, DevicePlanEntry } from "./types";
 
@@ -52,7 +53,7 @@ describe.skipIf(process.env.SQUADOPT_DEVICE_BENCHMARK !== "1")("horizon Node ben
         kind: "device-horizon-node-measurement",
         node: process.versions.node,
         measured_at: new Date().toISOString(),
-        ceiling_seconds: DEVICE_HORIZON_SOLVE_CEILING_SECONDS,
+        ceiling_seconds: HORIZON_CEILING_SECONDS,
         repeats,
         pools: datasets.map(({ pool, fixture }) => ({
           pool,
@@ -101,14 +102,14 @@ describe.skipIf(process.env.SQUADOPT_DEVICE_BENCHMARK !== "1")("horizon Node ben
             const started = performance.now();
             try {
               const answer = solveHorizon(
-                withinCeiling(highs, DEVICE_HORIZON_SOLVE_CEILING_SECONDS),
+                withinCeiling(highs, HORIZON_CEILING_SECONDS),
                 fixture.document,
                 member.entry,
                 window,
               );
               const seconds = (performance.now() - started) / 1000;
               samples.push({ pool, member: member.entry_id, window, seconds });
-              expect(seconds).toBeLessThan(DEVICE_HORIZON_SOLVE_CEILING_SECONDS);
+              expect(seconds).toBeLessThan(HORIZON_CEILING_SECONDS);
               const reference = member.reference?.[String(window)];
               if (reference) {
                 expect(Math.abs(answer.objective - reference.objective)).toBeLessThanOrEqual(1e-6);

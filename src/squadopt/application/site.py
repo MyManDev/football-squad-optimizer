@@ -3,6 +3,7 @@
     data/index.json                              SiteIndex
     data/fixtures.json                           fixtures_v1 (when a capture is supplied)
     data/schema/ui_view_v1.schema.json           the contract
+    data/<season>/forecast-record.json           forecast_record_v1 (extended, never rebuilt)
     data/<season>/status.json                    StatusView (when a plan is supplied)
     data/<season>/league.json                    LeagueView (when a capture is supplied)
     data/<season>/ledger.json                    LedgerView
@@ -13,10 +14,12 @@
 An explicitly supplied horizon batch may add sanitized solver evidence to the matching
 recommendation's metadata. The ledger decision remains the rendered action.
 
-Views use ``ui_view_v1`` except the separate ``live_score_v1`` and ``fixtures_v1``
-envelopes. The tree is deterministic for a given ledger, capture and clock
-(sorted keys, fixed indent, LF line ends) and each file lands through a temporary file
-and one rename, so a reader never sees a half-written JSON.
+Views use ``ui_view_v1`` except the separate ``live_score_v1``, ``fixtures_v1`` and
+``forecast_record_v1`` envelopes. The tree is deterministic for a given ledger, capture
+and clock (sorted keys, fixed indent, LF line ends) and each file lands through a
+temporary file and one rename, so a reader never sees a half-written JSON. The forecast
+record is the one document that also depends on the tree it is written into: it is the
+record that tree already carries, extended by this capture.
 """
 
 import contextlib
@@ -33,12 +36,22 @@ from squadopt.application.build import (
     recommendation_view_from_ledger,
     status_view,
 )
+from squadopt.application.capture_entries import forecast_capture_reading
 from squadopt.application.contract import UI_VIEW_CONTRACT_VERSION, ui_view_schema
 from squadopt.application.fixtures_view import (
     FIXTURES_CONTRACT_VERSION,
     FIXTURES_RELATIVE_PATH,
     fixtures_schema,
     fixtures_view,
+)
+from squadopt.application.forecast_record import (
+    FORECAST_RECORD_CONTRACT_VERSION,
+    FORECAST_RECORD_FILE,
+    check_forecast_record,
+    extend_forecast_record,
+    forecast_record_document,
+    forecast_record_schema,
+    render_forecast_record,
 )
 from squadopt.application.horizon_publish import load_public_horizon_evidence
 from squadopt.application.league import league_view, ownership_view
@@ -56,6 +69,7 @@ from squadopt.application.views import (
     ViewEnvelope,
     utc_now_iso,
 )
+from squadopt.contracts.league_tree import device_plan_path
 from squadopt.data.atomic import replace_retrying
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import CapturedSnapshot
@@ -84,8 +98,11 @@ class SiteBuildReport:
 
 
 def _write_json(path: Path, payload: dict[str, JsonValue]) -> None:
+    _write_text(path, json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+
+
+def _write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     temporary = path.with_name(f".{path.name}.tmp-{os.getpid()}-{secrets.token_hex(4)}")
     try:
         temporary.write_bytes(text.encode("utf-8"))
@@ -97,6 +114,50 @@ def _write_json(path: Path, payload: dict[str, JsonValue]) -> None:
 
 def _envelope(payload: dict[str, JsonValue], generated_at_utc: str) -> dict[str, JsonValue]:
     return ViewEnvelope(payload=payload, generated_at_utc=generated_at_utc).to_dict()
+
+
+def _extend_forecast_record(
+    data_dir: Path, season: str, snapshot: CapturedSnapshot | None, generated_at_utc: str
+) -> bool:
+    """Extend the season's forecast record by this capture; whether the tree holds one.
+
+    The record the tree carries is read. The capture's device-plan table, which the
+    league stage wrote into this tree under the capture's own name, gives the coming
+    gameweek's expected column, and the capture's live documents give the actual column
+    of every recorded week that is over. With no capture the record stays as it is.
+
+    The record is a page beside the decision, so nothing here stops a publication: a
+    record, a table or a capture that does not read is said on stdout and the file is
+    left alone.
+    """
+
+    path = data_dir / season / FORECAST_RECORD_FILE
+    if snapshot is None:
+        return path.is_file()
+    try:
+        existing = check_forecast_record(json.loads(path.read_bytes())) if path.is_file() else None
+        table_path = data_dir / Path(*device_plan_path(snapshot.metadata.snapshot_id).parts)
+        table = json.loads(table_path.read_bytes()) if table_path.is_file() else None
+        if table is not None and not isinstance(table, dict):
+            raise DataError(f"{table_path} is not a device-plan table.")
+        if existing is None and table is None:
+            return False
+        capture = forecast_capture_reading(
+            snapshot.payloads,
+            snapshot_id=snapshot.metadata.snapshot_id,
+            captured_at_utc=snapshot.metadata.captured_at_utc,
+        )
+        payload = extend_forecast_record(existing, season=season, capture=capture, table=table)
+        if payload is not None:
+            _write_text(
+                path, render_forecast_record(forecast_record_document(payload, generated_at_utc))
+            )
+    except (DataError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        print(
+            f"No change to {season}/{FORECAST_RECORD_FILE} from "
+            f"{snapshot.metadata.snapshot_id}: {error}"
+        )
+    return path.is_file()
 
 
 def _published_ledger(path: Path, season: str) -> LedgerView | None:
@@ -258,6 +319,9 @@ def build_site(
             written.append(FIXTURES_RELATIVE_PATH)
             fixtures_written = True
 
+    if _extend_forecast_record(data_dir, season, snapshot, generated):
+        written.append(f"{season}/{FORECAST_RECORD_FILE}")
+
     status_written = False
     if plan is not None:
         state = LedgerState(
@@ -277,6 +341,9 @@ def build_site(
     fixtures_schema_path = f"schema/{FIXTURES_CONTRACT_VERSION}.schema.json"
     _write_json(data_dir / fixtures_schema_path, fixtures_schema())
     written.append(fixtures_schema_path)
+    forecast_schema_path = f"schema/{FORECAST_RECORD_CONTRACT_VERSION}.schema.json"
+    _write_json(data_dir / forecast_schema_path, forecast_record_schema())
+    written.append(forecast_schema_path)
 
     gameweeks = tuple(row.gameweek for row in ledger.rows)
     latest: dict[str, JsonValue] | None = None

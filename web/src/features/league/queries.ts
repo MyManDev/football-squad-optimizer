@@ -1,7 +1,7 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import type { AdviceClient } from "./advice/adviceClient";
-import { LeagueDataMissing } from "./dataErrors";
+import type { PublishedAdviceSelection } from "./advice/adviceSelection";
 import { loadSuggestionHistory } from "./history/historyData";
 import type { EntrySquad } from "./types";
 import { useLeague } from "./useLeague";
@@ -61,6 +61,24 @@ export const leagueKeys = {
     ["provisional-entry-squad", leagueId, entryId ?? null] as const,
   adviceIndex: (leagueId: number, entryId: number) =>
     ["provisional-entry-advice-index", leagueId, entryId] as const,
+  entryAdvice: (selection: PublishedAdviceSelection, capture?: string | null) => {
+    const { request } = selection;
+    return [
+      "provisional-entry-advice",
+      request.leagueId,
+      request.entryId,
+      request.strategy,
+      request.window,
+      request.rivalEntryId,
+      selection.path,
+      selection.evidence.on,
+      selection.top100.weight,
+      selection.chip.chip,
+      request.season,
+      request.gameweek,
+      capture,
+    ] as const;
+  },
   suggestionHistory: (leagueId: number, entryId: number) =>
     ["suggestion-history", leagueId, entryId] as const,
 };
@@ -127,31 +145,5 @@ export function useEntrySquad(entryId: number | null | undefined, enabled = true
     queryFn: () => tree.entrySquad(entryId!),
     enabled: enabled && entryId != null,
     ...LEAGUE_READ,
-  });
-}
-
-/**
- * Several entries' squad documents, each under the same key `useEntrySquad` reads it by,
- * so a page that reads one of them again shares the read: the documents read so far, in
- * the order asked; whether any is still being read; and the entries whose read failed for
- * a reason other than the document being absent, so a page never calls those unpublished.
- */
-export function useEntrySquads(entryIds: readonly number[], enabled = true) {
-  const { league, tree } = useLeague();
-  return useQueries({
-    queries: entryIds.map((entryId) => ({
-      queryKey: leagueKeys.entrySquad(league.leagueId, entryId),
-      queryFn: () => tree.entrySquad(entryId),
-      enabled,
-      ...LEAGUE_READ,
-    })),
-    combine: (results) => ({
-      squads: results.flatMap((result) => (result.data === undefined ? [] : [result.data.payload])),
-      pending: enabled && results.some((result) => result.isPending),
-      unreadable: entryIds.filter((_, at) => {
-        const error = results[at]?.error;
-        return error != null && !(error instanceof LeagueDataMissing);
-      }),
-    }),
   });
 }

@@ -18,8 +18,6 @@ export interface Top100Copy {
   legend: string;
   zero: string;
   help: string;
-  strategyCost: (points: string) => string;
-  strategyCostAtMost: (points: string) => string;
   title: string;
   unchanged: string;
   changed: string;
@@ -37,10 +35,6 @@ const en: Top100Copy = {
   legend: "Top 100 influence",
   zero: "0 (off)",
   help: "Players in last week's Top 100 starting elevens count for more in proportion to how many of those teams started them. 0 switches it off.",
-  strategyCost: (points) =>
-    `This strategy and this setting together give up ~${points} expected points.`,
-  strategyCostAtMost: (points) =>
-    `This strategy and this setting together give up at most ${points} expected points.`,
   title: "Top 100 influence",
   unchanged: "This setting did not change your plan this week.",
   changed: "This setting changed your plan.",
@@ -60,10 +54,6 @@ const tr: Top100Copy = {
   legend: "Top 100 etkisi",
   zero: "0 (kapalı)",
   help: "Önceki haftada Top 100 takımlarının ilk 11'ine aldığı oyuncular, onları ilk 11'ine alan takım sayısıyla orantılı olarak daha değerli sayılır. 0 etkiyi kapatır.",
-  strategyCost: (points) =>
-    `Bu strateji ve bu ayar birlikte ~${points} beklenen puandan vazgeçmek demek.`,
-  strategyCostAtMost: (points) =>
-    `Bu strateji ve bu ayar birlikte en fazla ${points} beklenen puandan vazgeçmek demek.`,
   title: "Top 100 etkisi",
   unchanged: "Bu ayar bu hafta planını değiştirmedi.",
   changed: "Bu ayar planını değiştirdi.",

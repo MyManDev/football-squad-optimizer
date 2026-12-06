@@ -7,6 +7,7 @@ import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixture
 import type { AdvicePlayer, EntryAdvice } from "../src/features/league/types";
 import { CLUB_COLOURS } from "../src/lib/clubs";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
+import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 
 const ENTRY = 35249001;
 const copy = MESSAGES.tr;
@@ -246,11 +247,7 @@ for (const [width, height, across] of [
     // centred over it upright, so neither reads as the next plate's. Every club code is
     // printed whole, however many share a line.
     expect(await plateFaults(pitch, across)).toEqual([]);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-      ),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await pitch.screenshot({ path: testInfo.outputPath(`pitch-${width}.png`) });
   });
 }
@@ -274,11 +271,7 @@ test("a line of five on the smallest phone keeps every club code whole and every
   await expect(pitch.locator('[role="listitem"][data-line="mid"] [title]')).toHaveCount(5);
   await expect(pitch.getByText(copy.leagueMembers.boardNew, { exact: true })).toHaveCount(2);
   expect(await plateFaults(pitch, false)).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    ),
-  ).toBe(true);
+  await expectNoSidewaysOverflow(page);
   await pitch.screenshot({ path: testInfo.outputPath("pitch-375-five.png") });
 });
 
@@ -422,13 +415,15 @@ test("the plan link reveals the decision and the pitch together on a laptop", as
     "history link",
   ).toBeLessThanOrEqual(900);
   // The fixtures are a column of their own at the window's right edge, as tall as it.
-  const rail = (await page
-    .getByRole("complementary", { name: copy.shell.fixtures })
-    .boundingBox())!;
+  const column = page.getByRole("complementary", { name: copy.shell.fixtures });
+  const rail = (await column.boundingBox())!;
   expect(rail.width).toBe(340);
   expect(rail.x + rail.width).toBe(1440);
   expect(rail.y).toBe(0);
   expect(rail.height).toBe(900);
+  // The column and the sidebar scroll up and down only: nothing in them scrolls sideways.
+  await expectNothingScrollsSidewaysInside(column);
+  await expectNothingScrollsSidewaysInside(page.locator("#sidebar"));
   await atRest(page);
   const blocking = (await new AxeBuilder({ page }).analyze()).violations.filter((violation) =>
     ["serious", "critical"].includes(violation.impact ?? ""),
@@ -489,7 +484,7 @@ test("the plan link reveals a compact phone decision with the transfer facts und
   // The link to the weekly history follows the squad and its bench.
   const history = page.getByRole("link", { name: copy.suggestionHistory.title, exact: true });
   expect((await box(history)).y).toBeGreaterThan(await bottom(page.locator('[data-mark="bench"]')));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoSidewaysOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("member-390.png") });
 });
 
@@ -516,9 +511,7 @@ for (const width of [320, 360, 375]) {
       expect(fact.x + fact.width).toBeLessThanOrEqual(width);
       expect(await item.evaluate((li) => li.scrollWidth <= li.clientWidth)).toBe(true);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
+    await expectNoSidewaysOverflow(page);
   });
 }
 

@@ -1,14 +1,19 @@
 import { availableWeek, weekState } from "../../../lib/weekState";
-import type { WeekReview } from "./historyData";
+import { isNoAdvice, type WeekReview } from "./historyData";
 
-/** `available` is the history contract's recorded finished-and-checked result. */
+/**
+ * `available` is the history contract's recorded finished-and-checked result; a week with no
+ * advice is finished once it carries the member's own settled score.
+ */
 function historyWeekState(weeks: readonly WeekReview[]) {
+  const settled = (week: WeekReview) =>
+    week.status === "available" || (isNoAdvice(week) && week.actual !== null);
   return weekState({
     treeGameweek: null,
     events: weeks.map((week) => ({
       gameweek: week.gameweek,
-      finished: week.status === "available",
-      data_checked: week.status === "available",
+      finished: settled(week),
+      data_checked: settled(week),
       deadline_utc: week.deadline_utc,
     })),
     fixtures: null,

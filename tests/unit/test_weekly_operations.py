@@ -410,6 +410,11 @@ def test_real_weekly_services_complete_and_resume_without_rebuilding(tmp_path: P
     ]
     settled = doc["stages"][2]["value"]
     assert settled["gameweeks_exported"] == [] and settled["skipped"]
+    # The run's own record says which model the week was published from, so a week whose
+    # capture could not give the defensive contribution term is seen without opening it.
+    handoff = doc["stages"][3]["value"]
+    assert isinstance(handoff["model_version"], str) and handoff["model_version"]
+    assert "defcon_component_status" in handoff
     assert not operation.paths.records.exists()
     members = json.loads((operation.paths.out / "data/leagues/352490/members.json").read_bytes())
     assert members["payload"]["gameweek"] == 2 and members["payload"]["season"] == "2026-27"

@@ -22,10 +22,13 @@ import { leagueRace, placesMoved } from "./leagueRace";
 const MEMBERS = [raceMember(11), raceMember(22), raceMember(33), RACE_SYSTEM];
 
 describe("the league race", () => {
-  it("keeps C while N is finished but unchecked, and while checked N has no member total row", () => {
+  it("takes N once its row is finished, checked or not, and keeps C while N has no member total row", () => {
     const prior = [raceWeek(1, { 11: 70, 22: 60 }), raceWeek(2, { 11: 120, 22: 125 })];
     const n = { ...raceWeek(3, { 11: 180, 22: 185 }), data_checked: false };
-    expect(leagueRace(raceScoreboard([...prior, n]), MEMBERS)!.gameweeks).toEqual([1, 2]);
+    expect(leagueRace(raceScoreboard([...prior, n]), MEMBERS)!.gameweeks).toEqual([1, 2, 3]);
+    expect(
+      leagueRace(raceScoreboard([...prior, { ...n, finished: false }]), MEMBERS)!.gameweeks,
+    ).toEqual([1, 2]);
     expect(
       leagueRace(raceScoreboard([...prior, { ...n, data_checked: true, members: [] }]), MEMBERS)!
         .gameweeks,

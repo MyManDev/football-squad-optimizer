@@ -12,8 +12,9 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 import { LeagueGate } from "../features/league/pages/LeagueGate";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { isLLMOptAddress } from "../lib/leagueAddresses";
+import { formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
+import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { UsageBehaviour } from "./UsageBehaviour";
@@ -92,7 +93,11 @@ function RoutePreload() {
   const { pathname } = useLocation();
   useEffect(() => {
     if (LIVE_ADDRESS.test(pathname)) void loadLivePage();
-    else if (MEMBER_PAGE_ADDRESS.test(pathname) && !isLLMOptAddress(pathname))
+    else if (
+      MEMBER_PAGE_ADDRESS.test(pathname) &&
+      !isLLMOptAddress(pathname) &&
+      formerRulesAddress(pathname) === null
+    )
       void loadLeagueMemberPage();
   }, [pathname]);
   return null;
@@ -117,6 +122,14 @@ const LeagueMemberHistoryPage = lazy(() =>
     default: m.LeagueMemberHistoryPage,
   })),
 );
+const XrayPage = lazy(() =>
+  import("../features/league/xray/XrayPage").then((m) => ({ default: m.XrayPage })),
+);
+const ForwardedXrayPage = lazy(() =>
+  import("../features/league/xray/ForwardedXrayPage").then((m) => ({
+    default: m.ForwardedXrayPage,
+  })),
+);
 const LLMOptPage = lazy(() =>
   import("../features/league/llmopt/LLMOptPage").then((m) => ({ default: m.LLMOptPage })),
 );
@@ -125,7 +138,9 @@ const ReminderPage = lazy(() =>
   import("../features/reminder/ReminderPage").then((m) => ({ default: m.ReminderPage })),
 );
 const FixturesPage = lazy(() =>
-  import("../features/fixtures/FixturesPage").then((m) => ({ default: m.FixturesPage })),
+  import("../features/league/pages/FixtureCalendarPage").then((m) => ({
+    default: m.FixtureCalendarPage,
+  })),
 );
 const ContributePage = lazy(() =>
   import("../features/contributions/ContributePage").then((m) => ({ default: m.ContributePage })),
@@ -279,8 +294,8 @@ function LocalizedApp({ basename }: { basename: string }) {
                   ),
                 )}
                 {[
-                  "/league/members/:entryId/llmopt",
-                  "/league/:leagueId/members/:entryId/llmopt",
+                  "/league/members/:entryId/decisionopt",
+                  "/league/:leagueId/members/:entryId/decisionopt",
                 ].map((root) => (
                   <Route
                     key={root}
@@ -298,6 +313,22 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
+                {/* Lig Röntgeni: who holds whom, behind the same two steps. A league the
+                    site does not publish draws it from the first page of its table. */}
+                <Route
+                  path="/league/:leagueId/xray"
+                  element={
+                    <LeagueGate
+                      forwarded={
+                        <ForwardedXrayPage>
+                          <XrayPage />
+                        </ForwardedXrayPage>
+                      }
+                    >
+                      <XrayPage />
+                    </LeagueGate>
+                  }
+                />
                 {/* How notifications are received: the reminder's page under the member's. It
                     reads no league data, so no gate stands in front of it. */}
                 <Route
@@ -324,13 +355,20 @@ function LocalizedApp({ basename }: { basename: string }) {
                   }
                 />
                 <Route
-                  path="/entry/:entryId/llmopt"
+                  path="/entry/:entryId/decisionopt"
                   element={
                     <ForwardedMemberGate standalone>
                       <LLMOptPage />
                     </ForwardedMemberGate>
                   }
                 />
+                {[
+                  "/league/members/:entryId/llmopt",
+                  "/league/:leagueId/members/:entryId/llmopt",
+                  "/entry/:entryId/llmopt",
+                ].map((former) => (
+                  <Route key={former} path={former} element={<FormerRulesAddress />} />
+                ))}
                 <Route path="/fixtures" element={<FixturesPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 {import.meta.env.VITE_ADVICE_API_ORIGIN && (

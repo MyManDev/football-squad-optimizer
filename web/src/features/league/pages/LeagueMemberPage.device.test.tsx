@@ -252,9 +252,6 @@ describe("the device solve on the member page", () => {
     cleanup();
     renderView(squadWith(entryBlock), "mode=saf-puan&window=3");
     expect(deviceButton()).toBeNull();
-    cleanup();
-    renderView(squadWith(entryBlock), "mode=saf-puan&window=3&model=football");
-    expect(deviceButton()).toBeNull();
   });
 
   it("is not offered while the manager's word is on, which only the service solves", () => {
@@ -349,40 +346,6 @@ describe("the device solve on the member page", () => {
       DEVICE_INDEX,
     );
     expect(container.querySelector("[data-decision-compute]")).toBeNull();
-  });
-
-  it("says what a tool needs before the plan is computed, and links the decision", () => {
-    for (const tool of ["what-if", "card"] as const) {
-      render(
-        <LanguageProvider initialLanguage="tr">
-          <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}/${tool}`]}>
-            {withLeague(
-              <LeagueMemberView
-                squad={squadWith(entryBlock)}
-                advice={null}
-                adviceIssue="not-listed"
-                members={MEMBERS}
-                index={DEVICE_INDEX}
-                client={new ServiceClient()}
-                tool={tool}
-                deviceDependencies={{
-                  loadDocument: deviceDocument,
-                  createSolver: () => new CannedSolver(),
-                  now: () => new Date("2026-10-03T01:02:03Z"),
-                }}
-              />,
-            )}
-          </MemoryRouter>
-        </LanguageProvider>,
-      );
-      expect(screen.getByText(copy.toolNeedsPlan)).toBeVisible();
-      expect(screen.queryByText(copy.toolEmpty)).toBeNull();
-      expect(screen.getByRole("link", { name: copy.decisionTitle })).toHaveAttribute(
-        "href",
-        `/league/352490/members/${ENTRY}`,
-      );
-      cleanup();
-    }
   });
 
   it("says a device plan that holds the fifteen makes no transfer, without calling it published", async () => {

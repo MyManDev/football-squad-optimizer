@@ -3,7 +3,8 @@
  * steps with their pictures, in both languages and in each state of the browser.
  */
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -12,6 +13,7 @@ import { MESSAGES } from "../../i18n/messages";
 import { AS_A_CHANCE } from "../../testSupport/honesty";
 import type { ReminderBrowser } from "./deadlineReminder";
 import { ReminderPage } from "./ReminderPage";
+import { ReminderSwitch } from "./ReminderSwitch";
 import { fakeBrowser } from "./fakeBrowser";
 
 afterEach(cleanup);
@@ -77,6 +79,76 @@ describe.each(["tr", "en"] as const)("the how-to page in %s", (language) => {
     cleanup();
     open(fakeBrowser({ permission: "denied" }), language);
     expect(await screen.findByRole("status")).toHaveTextContent(copy.statusDenied);
+  });
+});
+
+/** The shell's switch beside the page, as a member sees them: one browser, two switches. */
+const openWithSidebar = (
+  browser: ReminderBrowser,
+  language: "tr" | "en",
+  address = "/league/352490/members/35249001",
+) =>
+  render(
+    <LanguageProvider initialLanguage={language}>
+      <MemoryRouter initialEntries={[address]}>
+        <aside>
+          <ReminderSwitch
+            target={{ leagueId: 352490, entryId: 35249001, language }}
+            browser={browser}
+          />
+        </aside>
+        <Routes>
+          <Route
+            path="/league/:leagueId/members/:entryId/reminder"
+            element={<ReminderPage browser={browser} />}
+          />
+          <Route path="*" element={null} />
+        </Routes>
+      </MemoryRouter>
+    </LanguageProvider>,
+  );
+
+describe.each(["tr", "en"] as const)("the page beside the sidebar's switch in %s", (language) => {
+  const copy = MESSAGES[language].reminder;
+
+  it("opens showing on, switch and status, once the sidebar's switch has turned it on", async () => {
+    const browser = fakeBrowser();
+    openWithSidebar(browser, language);
+    await userEvent.click(await screen.findByRole("switch", { name: copy.label }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(copy.statusOn));
+    const switches = screen.getAllByRole("switch", { name: copy.on });
+    expect(switches).toHaveLength(2);
+    for (const control of switches) expect(control).toHaveAttribute("aria-checked", "true");
+    expect(browser.requests).toEqual(["GET /api/v1/push/key", "PUT /api/v1/push/subscriptions"]);
+  });
+
+  it("turns both switches off from the page's own", async () => {
+    const browser = fakeBrowser({ held: true });
+    // The sidebar's switch is on from an earlier visit; a flip there would turn it off, so
+    // the page is opened by its address.
+    openWithSidebar(browser, language, "/league/352490/members/35249001/reminder");
+    const on = await screen.findAllByRole("switch", { name: copy.on });
+    expect(on).toHaveLength(2);
+    await userEvent.click(on[1]!);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(copy.statusOff));
+    const off = screen.getAllByRole("switch", { name: copy.label });
+    expect(off).toHaveLength(2);
+    for (const control of off) expect(control).toHaveAttribute("aria-checked", "false");
+    expect(browser.requests).toEqual(["DELETE /api/v1/push/subscriptions"]);
+  });
+
+  it("shows on when the page comes back into view with a subscription made meanwhile", async () => {
+    const browser = fakeBrowser();
+    open(browser, language);
+    expect(await screen.findByRole("switch", { name: copy.label })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    const registration = await browser.serviceWorker!.register("/sw.js");
+    await registration.pushManager.subscribe();
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(copy.statusOn));
+    expect(screen.getByRole("switch", { name: copy.on })).toHaveAttribute("aria-checked", "true");
   });
 });
 

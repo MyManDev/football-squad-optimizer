@@ -10,11 +10,26 @@ export interface ScoreCell {
 }
 
 /**
+ * The label of a week's figure beside a top bar that names `barWeek`: last week while the
+ * figure's week is the one before the bar's, and otherwise the figure's own week, so a bar that
+ * has moved on never calls an older week the last one. A figure whose week is not stated keeps
+ * the plain label.
+ */
+export function weekFigureLabel(
+  scored: number | null,
+  barWeek: number,
+  labels: { lastWeek: string; gameweekShort: (gameweek: number) => string },
+): string {
+  return scored === null || scored === barWeek - 1 ? labels.lastWeek : labels.gameweekShort(scored);
+}
+
+/**
  * The score bug's cells for one member: the rank among the league's members, the season
- * total, last week net of the hits taken (as the member list nets it), and, when the
- * member's squad document is at hand, the bank and the free transfers. A cell whose number
- * is absent is left out, never shown as 0. A page whose deadline has passed hands no squad,
- * because those two are the resources of the decision that is over.
+ * total, the scored week net of the hits taken (as the member list nets it) under
+ * `weekLabel`, and, when the member's squad document is at hand, the bank and the free
+ * transfers. A cell whose number is absent is left out, never shown as 0. A page whose
+ * deadline has passed hands no squad, because those two are the resources of the decision
+ * that is over.
  */
 export function scoreBugCells(
   entry: EntryView,
@@ -23,8 +38,9 @@ export function scoreBugCells(
   locale: string,
   copy: Pick<
     Messages["leagueMembers"],
-    "rankLabel" | "pointsLabel" | "lastWeekLabel" | "bankLabel" | "freeTransfersLabel"
+    "rankLabel" | "pointsLabel" | "bankLabel" | "freeTransfersLabel"
   >,
+  weekLabel: string,
 ): ScoreCell[] {
   const count = (value: number) => new Intl.NumberFormat(locale).format(value);
   const net = netWeekPoints(entry);
@@ -40,7 +56,7 @@ export function scoreBugCells(
       ? { key: "points", label: copy.pointsLabel, value: count(entry.total_points) }
       : null,
     net !== null && Number.isFinite(net)
-      ? { key: "week", label: copy.lastWeekLabel, value: count(net) }
+      ? { key: "week", label: weekLabel, value: count(net) }
       : null,
     squad !== null && Number.isFinite(squad.bank_tenths)
       ? { key: "bank", label: copy.bankLabel, value: money(squad.bank_tenths, locale) }

@@ -1,14 +1,13 @@
 /**
  * The device's one-week plans are the shipped tree's one-week plans. For every human member
  * of every published league tree, each one-week document the member's index names is solved
- * here from the tree's device inputs: the pure-points plan (`saf-puan/1.json`), every rival
- * document (`vs-<rival>.json`, against the rival's own entry document) and every Top 100
- * document (`top100-<weight>.json`). The squad, the eleven, the bench order, the captain,
- * the vice, the transfers, every move row's gain and the planner's objective must be what
- * the tree publishes, player by player, and so must the strategy's account beside them. A
- * named document the device declines by contract (the manager's word or a window beyond
- * one week) is listed by name with its reason, and the
- * device is held to declining it; nothing is passed over silently. The chip documents are
+ * here from the tree's device inputs: the pure-points plan (`saf-puan/1.json`) and every
+ * Top 100 document (`top100-<weight>.json`). The squad, the eleven, the bench order, the
+ * captain, the vice, the transfers, every move row's gain and the planner's objective must be
+ * what the tree publishes, player by player, and so must the weight's account beside them. A
+ * named document the device declines by contract (the manager's word, a window beyond one
+ * week or a rival strategy, which the page no longer asks for) is listed by name with its
+ * reason, and the device is held to declining it; nothing is passed over silently. The chip documents are
  * `planModel.chips.shipped.test.ts`'s. The trees are whatever publication the repository
  * holds (`testSupport/shippedTrees.ts`).
  */
@@ -31,15 +30,13 @@ import type {
   LeagueViewEnvelope,
 } from "../types";
 import type { WindowSize } from "../../../lib/decisionVocabulary";
-import { deviceRivalUsable } from "./computable";
 import type { LpSolver } from "./lp/problem";
 import { solveRequest, type DevicePlanRequest } from "./requests";
-import { deviceSelection, rivalFromSquad } from "./selection";
+import { deviceSelection } from "./selection";
 import { benchCoefficient, top100Coefficients } from "./strategies/top100";
 import {
   isDevicePlanDocument,
   isDevicePlanEntry,
-  isRivalStrategy,
   type DevicePlanAnswer,
   type DevicePlanDocument,
   type DevicePlanEntry,
@@ -53,7 +50,7 @@ const reader =
   <T>(relative: string): T =>
     JSON.parse(readFileSync(join(root, relative), "utf-8")) as T;
 
-type Kind = "saf-puan" | "rival" | "top100" | "rival-top100";
+type Kind = "saf-puan" | "top100";
 
 /** A document the device is asked for, with the request that asks for it. */
 interface Case {
@@ -76,6 +73,7 @@ interface Declined {
 
 const MANAGERS_WORD = "the manager's word";
 const LONGER_WINDOW = "a window beyond one week";
+const RIVAL_STRATEGY = "a rival strategy";
 const NO_MEMBER_INPUTS = "no device inputs for the member";
 const NO_TOP100_INPUTS = "no device inputs for a Top 100 weight";
 
@@ -194,45 +192,25 @@ function gather(ROOT: string): Tree {
           ? LONGER_WINDOW
           : request.managersWord
             ? MANAGERS_WORD
-            : weight !== 0 &&
-                document.rules.top100 === undefined &&
-                entry.top100_weights === undefined
-              ? NO_TOP100_INPUTS
-              : null;
+            : rivalEntryId !== null
+              ? RIVAL_STRATEGY
+              : weight !== 0 &&
+                  document.rules.top100 === undefined &&
+                  entry.top100_weights === undefined
+                ? NO_TOP100_INPUTS
+                : null;
       if (reason !== null) {
         declined.push({ entryId, path, reason, squad, request });
         continue;
       }
       const published = read<LeagueViewEnvelope<EntryAdvice>>(path).payload;
-      if (rivalEntryId === null) {
-        cases.push({
-          entryId,
-          kind: weight === 0 ? "saf-puan" : "top100",
-          path,
-          squad,
-          published,
-          request: { top100Weight: weight },
-        });
-        continue;
-      }
-      // The rival's eleven and captain come from their own entry document, as on the page.
-      const rivalSquad = squadOf(rivalEntryId);
-      if (rivalSquad === null || !deviceRivalUsable(squad, rivalSquad)) {
-        throw new Error(`${path}: the rival's entry document cannot be played against`);
-      }
-      if (!isRivalStrategy(request.strategy)) {
-        throw new Error(`${path}: ${request.strategy} is not a strategy the device plays`);
-      }
       cases.push({
         entryId,
-        kind: weight === 0 ? "rival" : "rival-top100",
+        kind: weight === 0 ? "saf-puan" : "top100",
         path,
         squad,
         published,
-        request: {
-          strategy: { name: request.strategy, rival: rivalFromSquad(rivalEntryId, rivalSquad)! },
-          top100Weight: weight,
-        },
+        request: { top100Weight: weight },
       });
     }
   }
@@ -249,39 +227,19 @@ function gather(ROOT: string): Tree {
 
 const trees = shippedTrees().map(({ path, root }) => ({ path, root, tree: gather(root) }));
 
-/**
- * Each rival document is a full device solve of several seconds, and a league on the full
- * menu publishes hundreds of them: more than the web job's time allows. In CI the first
- * rival document of every member's strategy is solved, and the count left out is named in a
- * skipped line; outside CI, or with SHIPPED_PLANS=all, every one is.
- */
-const ALL_RIVAL_PLANS = process.env.SHIPPED_PLANS === "all" || !process.env.CI;
-
-/** The first rival document, by path, of each member's strategy. */
-function firstOfEachStrategy(cases: Case[]): Case[] {
-  const kept = new Map<string, Case>();
-  for (const c of [...cases].sort((a, b) => a.path.localeCompare(b.path))) {
-    const strategy = c.path.split("/")[2];
-    const key = `${c.entryId}/${strategy}`;
-    if (!kept.has(key)) kept.set(key, c);
-  }
-  return [...kept.values()];
-}
 const ids = (players: Array<{ player_id: number }>) => players.map((p) => p.player_id);
 
 /** The (squad, starter, captain) a document is chosen on: the base points or a weight's. */
 function coefficientsFor(kind: Kind, weight: number) {
   return (player: DevicePlanPlayer): [number, number, number] =>
-    kind === "top100" || kind === "rival-top100"
-      ? top100Coefficients(player, weight)
-      : player.coefficients;
+    kind === "top100" ? top100Coefficients(player, weight) : player.coefficients;
 }
 
 /**
  * The planner's objective of a published plan, on the document's integer scale: the squad
  * coefficients over the fifteen, the starter coefficients over the eleven and the
  * captain's, on the points the plan is chosen on, less the caution margin per paid
- * transfer. What the device maximises; a rival strategy maximises it under its band.
+ * transfer. What the device maximises.
  */
 function publishedObjective(
   document: DevicePlanDocument,
@@ -314,12 +272,8 @@ function expectPublished(document: DevicePlanDocument, c: Case, answer: DevicePl
   const objective = publishedObjective(document, published, coefficients, entry.free_transfers);
   // A plan the server found without finishing its proof is not held to: the device proves
   // its own, which may be the better plan. On the planner's own objective the proven plan
-  // may not fall below the published one; a rival strategy's only within the same band.
+  // may not fall below the published one.
   if (published.solver_status !== "OPTIMAL") {
-    if (c.kind === "rival" || c.kind === "rival-top100") {
-      expect(answer.rival!.plan_kind).toBe(published.plan_kind);
-      expect(answer.rival!.overlap_applied).toBe(published.overlap_applied);
-    }
     expect(answer.objective_scaled).toBeGreaterThanOrEqual(objective);
     return;
   }
@@ -358,41 +312,7 @@ function expectPublished(document: DevicePlanDocument, c: Case, answer: DevicePl
   }
   // The price is a difference between two plans; it is held where the server proved both.
   const priced = published.control_solver_status === "OPTIMAL";
-  if (c.kind === "rival" || c.kind === "rival-top100") {
-    const rival = answer.rival!;
-    expect(rival.mode).toBe(published.mode);
-    expect(rival.rival_entry_id).toBe(published.rival_entry_id);
-    expect(rival.transfer_cap).toBe(published.transfer_cap);
-    expect(rival.overlap_target).toBe(published.overlap_target);
-    expect(rival.overlap_applied).toBe(published.overlap_applied);
-    expect(rival.plan_kind).toBe(published.plan_kind);
-    expect(rival.expected_gap_vs_rival).toBeCloseTo(published.expected_gap_vs_rival!, 6);
-    expect(rival.overlap_count).toBe(published.overlap_count);
-    expect(rival.captain_agreement).toBe(published.captain_agreement);
-    const alternative = published.alternative_plan ?? null;
-    if (alternative === null) expect(rival.alternative_plan).toBeNull();
-    else {
-      expect(rival.alternative_plan?.kind).toBe(alternative.kind);
-      expect(rival.alternative_plan?.overlap_applied).toBe(alternative.overlap_applied);
-      expect(rival.alternative_plan?.transfer_hit_points).toBe(alternative.transfer_hit_points);
-      if (priced) {
-        expect(rival.alternative_plan!.expected_points_cost).toBeCloseTo(
-          alternative.expected_points_cost,
-          6,
-        );
-      }
-    }
-    if (priced) {
-      expect(rival.expected_points_cost).toBeCloseTo(published.expected_points_cost!, 6);
-      if (published.expected_points_cost_ceiling !== undefined) {
-        expect(rival.expected_points_cost_ceiling).toBeCloseTo(
-          published.expected_points_cost_ceiling,
-          6,
-        );
-      }
-    }
-  }
-  if (c.kind === "top100" || c.kind === "rival-top100") {
+  if (c.kind === "top100") {
     const top100 = answer.top100!;
     expect(top100.weight).toBe(published.top100!.weight);
     expect(top100.changed).toBe(published.top100!.changed);
@@ -459,22 +379,13 @@ describe("the shipped one-week plans", () => {
 
       const kinds: Array<[Kind, string]> = [
         ["saf-puan", "the pure-points plan"],
-        ["rival", "a rival strategy (vs-*)"],
         ["top100", "a Top 100 weight (top100-*)"],
-        ["rival-top100", "a rival strategy with a Top 100 weight"],
       ];
       for (const [kind, label] of kinds) {
-        const named = tree.cases.filter((c) => c.kind === kind);
-        const shipped =
-          (kind === "rival" || kind === "rival-top100") && !ALL_RIVAL_PLANS
-            ? firstOfEachStrategy(named)
-            : named;
+        const shipped = tree.cases.filter((c) => c.kind === kind);
         if (shipped.length === 0) {
           it.skip(`${label}: no member's index names such a document, so none is solved`, () => {});
           continue;
-        }
-        if (shipped.length < named.length) {
-          it.skip(`${label}: ${named.length - shipped.length} of ${named.length} are solved only with SHIPPED_PLANS=all or outside CI`, () => {});
         }
         it.each(shipped.map((c) => [c.entryId, c.path, c] as const))(
           `entry %i, ${label}, %s is the device's answer`,

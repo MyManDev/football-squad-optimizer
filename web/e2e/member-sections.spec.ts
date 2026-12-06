@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MESSAGES } from "../src/i18n/messages";
 import { atRest } from "./atRest";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const ENTRY = 35249001;
 const copy = MESSAGES.tr;
@@ -95,7 +96,7 @@ test("at 390x844 the strip takes no room, then sticks under the phone bar once t
     expect(box.height, name).toBeGreaterThanOrEqual(44);
     expect(box.width, name).toBeGreaterThanOrEqual(44);
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expectNoSidewaysOverflow(page);
 });
 
 test("at 390x844 each link lands its section under both bars and marks it as current", async ({

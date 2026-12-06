@@ -176,6 +176,8 @@ The API version and a document's contract version are different:
 
 Breaking a document shape requires a new contract. Breaking route semantics requires a new
 route version. Adding an optional endpoint without changing existing documents does neither.
+One change of route semantics stays on `v1` as a recorded exception: the advice GETs' `204`
+when nothing is stored ([the reasons](#implemented-advice-commands-and-jobs)).
 
 ## Read side
 
@@ -205,7 +207,7 @@ Static JSON and HTTP must validate against the same `ui_view_v1` schema.
 | --- | --- |
 | `GET /api/v1/leagues/{league_id}` | Published league connection state |
 | `GET /api/v1/leagues/{league_id}/capabilities` | `league_capabilities_v1`: strategies, windows, available switch inputs and each member's held chips |
-| `GET /api/v1/leagues/{league_id}/entries/{entry_id}/advice` | Cache lookup for strategy, window, optional rival and switches; never starts a solve |
+| `GET /api/v1/leagues/{league_id}/entries/{entry_id}/advice` | Cache lookup for strategy, window, optional rival and switches: the cached answer (`200`), or `204` with no body when nothing is stored; never starts a solve |
 | `POST /api/v1/leagues/{league_id}/entries/{entry_id}/advice` | Cached answer (`200`) or accepted job (`202`) |
 | `GET /api/v1/advice-jobs/{job_id}` | `advice_job_view_v1`: queued, running, completed or failed, with the job's place in line, the documents it has solved and the workers busy ([the job view](#the-job-view)) |
 | `GET /ready` | Injected readiness checks, or static data-root readiness in the default app |
@@ -214,6 +216,28 @@ Static JSON and HTTP must validate against the same `ui_view_v1` schema.
 Advice routes return `503 ADVICE_BACKEND_DISABLED` when their required injected service is
 absent. A missing current capture context is a readiness failure; a valid context with no
 cached answer is a cache miss. These are different states.
+
+A cache miss is an answer, not a refusal: both advice GETs, this one and
+`GET /api/v1/public/leagues/{league_id}/entries/{entry_id}/advice`, answer it with `204` and
+an empty body, and so does the public GET for a team whose inputs no POST has prepared yet.
+A browser logs a `404` as a failed load, and the member pages read the store each time a
+selection opens. Any other route that meets the same state, such as a POST that cannot
+prepare a public team's inputs, still answers `404 NOT_COMPUTED`. The website reads `204`
+and `404 NOT_COMPUTED` alike as not computed, so it works with a backend from before the
+change.
+
+Before that change both GETs answered a miss with `404 NOT_COMPUTED`, so the rule in
+[Version and media type](#version-and-media-type) would put the `204` on a new route
+version. It stays on `v1` as a deliberate exception. The website is the only browser client
+of these GETs: a browser reads them only from an origin in `SQUADOPT_BACKEND_ALLOWED_ORIGINS`,
+which names the website's origins. The website is released before the backend and reads
+both answers alike. The two checks that tell a miss from a failure accept both answers too:
+`scripts/release/vm_football_release.py`, which every release runs at its own commit (the
+host's release service reads it from the release tag, and a release from the PC copies it over
+for each step), and the live smoke (`web/e2e/live-smoke.spec.ts`). A copy of the website from before
+the change, still open in a browser, reads the `204` as an answer it cannot read. The read
+it makes as a selection opens ignores that, as it ignores any failed read; a read after a
+finished job meets the `204` only when that job's answer cannot be found.
 
 ### The job view
 
@@ -322,14 +346,14 @@ renders returned advice and retains compute controls when published advice is ab
 Which selections may request a computation is decided in one place, the selection resolver in
 `web/src/features/league/advice/adviceSelection.ts`, in one of two modes:
 
-- **No origin configured (the static site).** `canComputeAdvice` mirrors `advise_entry`'s own
-  refusals: pure points at any window, or a member strategy (`ortak-koru`, `fark-yarat`) at
-  window 1 with a rival named, and only for a combination the published index lists with both
-  switches off. The page makes no request to any service.
+- **No origin configured (the static site).** The member page asks only for the most-points
+  plan (`saf-puan`) at one, three or five weeks, and offers a computation only for a window the
+  published index lists with both switches off. The page makes no request to any service.
 - **An origin configured.** The page reads `GET /api/v1/leagues/{league_id}/capabilities` once
-  and the resolver adds a `computable` facet to the same selection: a strategy, window, rival,
-  Top 100 setting or manager's word the capabilities allow can be chosen and computed even
-  where the published tree has no file for it. A published file is still shown at once with no
+  and the resolver adds a `computable` facet to the same selection: a window, Top 100 setting
+  or manager's word the capabilities allow can be chosen and computed even where the
+  published tree has no file for it. The page does not offer the rival strategies the service
+  still computes. A published file is still shown at once with no
   request. The request names a switch only when it is on (`top100_weight`, `managers_word`),
   so a plain request is byte for byte what it was. A chosen chip stays published-only. The
   contract names no windows per switch, so the web applies the service's two rules itself: a
@@ -437,7 +461,7 @@ The advice routes add their own codes:
 
 | HTTP | Stable code | Use |
 | ---: | --- | --- |
-| 404 | `LEAGUE_NOT_CONNECTED`, `UNKNOWN_ENTRY`, `UNKNOWN_STRATEGY`, `NOT_COMPUTED` | The league, member or strategy is not served here, or nothing is cached at the address |
+| 404 | `LEAGUE_NOT_CONNECTED`, `UNKNOWN_ENTRY`, `UNKNOWN_STRATEGY`, `NOT_COMPUTED` | The league, member or strategy is not served here, or a route other than the advice GET met an address with nothing cached (the GET answers that with `204` and no body) |
 | 409 | `IDEMPOTENCY_CONFLICT` | One `Idempotency-Key` reused for a different request |
 | 409 | `REQUEST_CONFLICT` | The address already records a different request; a defect, logged |
 | 413 | `PAYLOAD_TOO_LARGE` | The POST body is over 4096 bytes (`ADVICE_BODY_MAX_BYTES`); it is refused before it is parsed |

@@ -75,7 +75,7 @@ describe("the button", () => {
     const router = mount();
     expect(await screen.findByRole("button", { name: "Heatmap" })).toBeVisible();
     await act(() => router.navigate("/league/352490"));
-    await act(() => router.navigate(`${MEMBER}/what-if`));
+    await act(() => router.navigate(`${MEMBER}/duel`));
     expect(screen.getByRole("button", { name: "Heatmap" })).toBeVisible();
     expect(asked(fetch, "/api/v1/usage/report/me")).toBe(1);
     expect(asked(fetch, "/api/v1/usage/report")).toBe(0);

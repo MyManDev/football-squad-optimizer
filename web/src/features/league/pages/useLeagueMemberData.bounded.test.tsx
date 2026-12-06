@@ -10,7 +10,6 @@ import {
 import { EXAMPLE_MEMBER, stubTree, withLeague } from "../../../testSupport/league";
 import * as clients from "../advice/adviceClient";
 import type { LeagueTree } from "../data";
-import { boundedRivalIds } from "./rivalReads";
 import { useLeagueMemberData } from "./useLeagueMemberData";
 
 afterEach(() => {
@@ -24,19 +23,8 @@ const members = Array.from({ length: 1000 }, (_, rank) => ({
 }));
 const OWN = 10_500;
 
-it("pins neighbours to standings order and refuses unknown, own and malformed IDs", () => {
-  expect(boundedRivalIds(members.toReversed(), OWN, 10_001, "10999")).toEqual([
-    10_499, 10_501, 10_001, 10_999,
-  ]);
-  for (const raw of ["10500", "99999", "1e4", "-1", "", null])
-    expect(boundedRivalIds(members, OWN, 10_499, raw)).toEqual([10_499, 10_501]);
-  expect(boundedRivalIds(members, 10_000, null, null)).toEqual([10_001]);
-  expect(boundedRivalIds(members, 10_999, null, null)).toEqual([10_998]);
-});
-
-it("reads at most four rival squads in a 1000-member league and one new typed selection", async () => {
+it("reads only the member's own squad in a 1000-member league, and one more for a named duel", async () => {
   const base = mockEntrySquadEnvelopes[EXAMPLE_MEMBER.entry_id]!;
-  const snapshot = "fpl-live-bounded-rivals";
   const index = mockEntryAdviceIndex(EXAMPLE_MEMBER.entry_id);
   Object.assign(index.payload, {
     entry_id: OWN,
@@ -52,7 +40,7 @@ it("reads at most four rival squads in a 1000-member league and one new typed se
     payload: {
       ...base.payload,
       entry: members.find((member) => member.entry_id === id)!,
-      source_snapshot_id: snapshot,
+      source_snapshot_id: "fpl-live-bounded-reads",
       device_plan: { held: [], bank_tenths: 0, free_transfers: 1, sell_tenths: {} },
     },
   }));
@@ -71,18 +59,23 @@ it("reads at most four rival squads in a 1000-member league and one new typed se
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={query}>{withLeague(children)}</QueryClientProvider>
   );
+  // An old link that names a rival reads no rival's squad: the plan is the most-points plan.
   const { result, rerender, unmount } = renderHook(
     ({ search }) => useLeagueMemberData(String(OWN), new URLSearchParams(search)),
-    { wrapper, initialProps: { search: "mode=ortak-koru&rival=10999" } },
+    { wrapper, initialProps: { search: "rival=10999" } },
   );
-  await waitFor(() => expect(result.current.deviceRivals.squads).toHaveLength(4));
+  await waitFor(() => expect(result.current.squad.isSuccess).toBe(true));
   await waitFor(() => expect(query.isFetching()).toBe(0));
-  expect(load.mock.calls.map(([id]) => id).sort()).toEqual([10_001, 10_499, OWN, 10_501, 10_999]);
-  rerender({ search: "mode=ortak-koru&rival=10998" });
-  await waitFor(() => expect(result.current.selection.request.rivalEntryId).toBe(10_998));
+  expect(load.mock.calls.map(([id]) => id)).toEqual([OWN]);
+  expect(result.current.selection.request).toMatchObject({
+    strategy: "saf-puan",
+    rivalEntryId: null,
+  });
+  // The duel compares with another member, so it reads that member's squad.
+  rerender({ search: "duel=10998" });
+  await waitFor(() => expect(load).toHaveBeenLastCalledWith(10_998));
   await waitFor(() => expect(query.isFetching()).toBe(0));
-  expect(load).toHaveBeenCalledTimes(6);
-  expect(load).toHaveBeenLastCalledWith(10_998);
+  expect(load).toHaveBeenCalledTimes(2);
   unmount();
   query.clear();
 });

@@ -1,14 +1,7 @@
 import { checkedHistory, EMPTY_HISTORY, type PlanHistory } from "./planHistory";
 import type { EntrySquad } from "../types";
 import { checkedPlanInfeasibility, type PlanInfeasibility } from "../advice/planInfeasibility";
-import {
-  MAX_MESSAGE_LENGTH,
-  MAX_QUESTION_LENGTH,
-  checkedDraft,
-  type CatalogPlayer,
-  type Clarification,
-  type PlanDraft,
-} from "./intent";
+import { checkedDraft, type CatalogPlayer, type PlanDraft } from "./intent";
 import { checkedPlanRevision, type PlanRevision } from "./planRevision";
 
 export const ALTERNATIVE_COUNT = 2;
@@ -47,7 +40,6 @@ export interface PlanConfirmation {
 export interface PlanSession {
   history?: PlanHistory;
   draft: PlanDraft;
-  clarification?: Clarification;
   confirmation?: PlanConfirmation;
   reference?: PlanRevision;
 }
@@ -222,23 +214,13 @@ export function checkedPlanSession(
   squad?: EntrySquad,
 ): PlanSession | null {
   if (!value || typeof value !== "object") return null;
-  const { draft, confirmation, clarification, reference } = value as Partial<PlanSession>;
+  const { draft, confirmation, reference } = value as Partial<PlanSession>;
   try {
     const session: PlanSession = {
       draft: checkedDraft(draft, players),
       reference: checkedPlanRevision(reference, gameweek),
       ...(squad ? { history: checkedHistory((value as PlanSession).history, squad) } : {}),
     };
-    if (
-      typeof clarification?.message === "string" &&
-      clarification.message.length <= MAX_MESSAGE_LENGTH &&
-      clarification.message.trim() &&
-      typeof clarification.question === "string" &&
-      clarification.question.length <= MAX_QUESTION_LENGTH &&
-      clarification.question.trim()
-    ) {
-      session.clarification = { message: clarification.message, question: clarification.question };
-    }
     if (
       typeof confirmation?.wildcardNotHeld === "boolean" &&
       (confirmation.followups === undefined ||

@@ -12,6 +12,9 @@ runners live in `scripts/`, and its records are committed under `docs/`.
 | --- | --- |
 | Product and research phases A to H, and where each stands | [Roadmap](../product/roadmap.md) |
 | Prediction research programme | [Research agenda](../prediction_research_agenda.md) |
+| Choosing a lineup from a fixed fifteen using the pre-deadline price | [Fixed-squad price prior pre-registration](advice_fixed_eleven_price_prereg.md) |
+| Position levels and squad selection | [Registered decision test](advice_position_levels_prereg.md) |
+| Price prior on inherited squads in GW15 to GW24 | [Prospective real-squad declaration](prospective_real_squad_price_prereg.md) |
 | Phase C gradient-boosting candidate (declaration and comparison method) | [Gradient-boosting method](phase_c_gradient_boosting_method.md) |
 | Phase C feature contract v2 (declaration and comparison method) | [Feature contract v2 method](phase_c_feature_contract_v2_method.md) |
 | Phase C points-only gradient-boosting candidate (declaration, comparison method and decision-level reading) | [Points-only gradient-boosting method](phase_c_gradient_boosting_points_method.md) |

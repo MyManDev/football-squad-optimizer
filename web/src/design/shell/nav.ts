@@ -5,12 +5,13 @@
  * league number, then the member the visitor said they are in it. Until then the first
  * item is 'Ligini bul': the league-number form with no league, or the "Sen kimsin?" step
  * of the league entered; 'Bu hafta' and 'Lig' are not there at all. Once both steps are
- * taken, LIVE, LLMOPT and VS SQUADOPT lead to the claimed member's tools. 'Bu hafta'
+ * taken, LIVE (while the live week is played), LLMOPT and VS SQUADOPT lead to the claimed
+ * member's tools. 'Bu hafta'
  * always means their own decision page (on a rival's page too). 'Lig' is the league's
- * member list, and each of the member's tools (the squad held now,
- * the what-if squad, the duel, the chips and the squad card) is a page of its own under
- * their page, and so is their weekly suggestion history. The rule holds per league, so
- * it stands unchanged with many leagues published.
+ * member list, 'Lig Röntgeni' follows it in a league that has that page, and each of the
+ * member's tools (the duel and the chips) is a page of its own under their page, and so is
+ * their weekly suggestion history. The rule holds per league, so it stands unchanged with
+ * many leagues published.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
@@ -27,17 +28,15 @@ import {
   membersAddress,
   memberToolAddress,
   MEMBER_TOOLS,
+  xrayAddress,
   type IdentityStep,
   type MemberTool,
 } from "../../lib/leagueAddresses";
 
 /** The sidebar item of each of the member's tool pages, in the sidebar's order. */
 export const TOOL_NAV = {
-  "current-squad": "currentSquad",
-  "what-if": "whatIf",
   duel: "duel",
   chips: "chips",
-  card: "squadCard",
 } as const satisfies Record<MemberTool, string>;
 
 type ToolNavKey = (typeof TOOL_NAV)[MemberTool];
@@ -48,6 +47,7 @@ export type NavKey =
   | "thisWeek"
   | "live"
   | "league"
+  | "xray"
   | "llmopt"
   | ToolNavKey
   | "history"
@@ -94,7 +94,7 @@ export interface Place {
 }
 
 const MEMBER_PAGE = /^\/league\/(\d+)\/members\/(\d+)$/;
-const MEMBER_WITHOUT_PLAN = /^\/league\/(\d+)\/members\/(\d+)\/(?:history|live|llmopt)$/;
+const MEMBER_WITHOUT_PLAN = /^\/league\/(\d+)\/members\/(\d+)\/(?:history|live|decisionopt)$/;
 const MEMBER_TOOL = /^\/league\/(\d+)\/members\/(\d+)\/([a-z-]+)$/;
 const STANDALONE_ENTRY = /^\/entry\/(\d+)(?:\/|$)/;
 
@@ -138,11 +138,14 @@ export function memberAt(
 /**
  * The sidebar's items. `lastSeen` is the claimed member's own page as last opened in this
  * visit: 'Bu hafta' and the tool pages keep its plan, only for that member in that league.
+ * `liveWeek` is whether the live week is being played now: LIVE is listed only then, and on
+ * the LIVE page itself, so the page a visitor is on is never missing from the list.
  */
 export function navItems(
   place: Place,
   identity: ShellIdentity,
   lastSeen: MemberContext | null = null,
+  liveWeek = true,
 ): NavItem[] {
   const pathname = path(place.pathname);
   const { leagueId, member } = identity;
@@ -178,12 +181,14 @@ export function navItems(
     const history = memberHistoryAddress(leagueId, entryId);
     const vs = memberVsAddress(leagueId, entryId);
     const llmopt = llmoptAddress(leagueId, entryId);
+    const xray = xrayAddress(leagueId);
     items.push(
       { key: "live", to: live, active: pathname === live },
       { key: "llmopt", to: llmopt, active: pathname === llmopt },
       { key: "vsSquadopt", to: vs, active: pathname === vs },
       { key: "thisWeek", to: `${own}${plan}`, active: pathname === own },
       { key: "league", to: league, active: pathname === league },
+      { key: "xray", to: xray, active: pathname === xray },
       ...MEMBER_TOOLS.map((tool) => {
         const page = memberToolAddress(leagueId, entryId, tool);
         return { key: TOOL_NAV[tool], to: `${page}${plan}`, active: pathname === page };
@@ -196,5 +201,5 @@ export function navItems(
   if (import.meta.env.VITE_ADVICE_API_ORIGIN) {
     items.push({ key: "contribute", to: "/contribute", active: pathname === "/contribute" });
   }
-  return items;
+  return liveWeek ? items : items.filter((item) => item.key !== "live" || item.active);
 }

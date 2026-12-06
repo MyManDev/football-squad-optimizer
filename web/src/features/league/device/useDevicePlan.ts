@@ -3,10 +3,9 @@
  *
  * Offered for the selections the published inputs describe (`selection.ts`): this
  * member's plain pure-points plan over one week, from the fifteen the page shows, with a
- * chip the member still holds played that week, a rival strategy against a named rival
- * whose entry document gives their eleven, or a Top 100 weight the member block names. The shared document (and the rival's) is read
- * when the member asks, the solve runs in a worker, and the answer is shown as the advice
- * document the page already reads. The plain plan's run also solves each chip the member
+ * chip the member still holds played that week, or at a Top 100 weight the member block
+ * names. The shared document is read when the member asks, the solve runs in a worker,
+ * and the answer is shown as the advice document the page already reads. The plain plan's run also solves each chip the member
  * holds once against that plan, for the chip timing card: the plan is shown as soon as the
  * worker posts it, and the gains join it when they arrive. A new selection starts clean,
  * and a reset or a new selection stops a solve still running: its worker is ended, not
@@ -31,10 +30,9 @@ import {
   DEVICE_LOAD_ALLOWANCE_SECONDS,
   DEVICE_REPLY_GRACE_SECONDS,
   DEVICE_SOLVE_CEILING_SECONDS,
-  DEVICE_HORIZON_SOLVE_CEILING_SECONDS,
 } from "./solve/ceiling";
 import type { DevicePlanReply, DevicePlanRequest } from "./deviceSolver.worker";
-import { offeredDeviceSelection, rivalFromSquad } from "./selection";
+import { deviceSelection } from "./selection";
 import { heldChips } from "./chipForecast/member";
 import {
   isDevicePlanEntry,
@@ -51,7 +49,7 @@ import {
  */
 export interface DeviceProgress {
   /** The stage under way. */
-  step: "inputs" | "solver" | "plan" | "horizon" | "chips";
+  step: "inputs" | "solver" | "plan" | "chips";
   /** Stages finished, of `total`. */
   done: number;
   total: number | null;
@@ -135,8 +133,6 @@ export interface DeviceSolver {
 
 export interface DevicePlanDependencies {
   loadDocument?: () => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
-  /** The rival's entry document, for a rival strategy. */
-  loadRival?: (entryId: number) => Promise<LeagueViewEnvelope<EntrySquad>>;
   createSolver?: () => DeviceSolver;
   now?: () => Date;
   /** Timers, for tests; the page's own otherwise. */
@@ -286,16 +282,10 @@ export function useDevicePlan(
   squad: EntrySquad,
   request: AdviceRequest,
   dependencies: DevicePlanDependencies = {},
-  /**
-   * The rivals the device's statement offers (`computable.ts`): a rival strategy against
-   * anyone else is not offered, because the device could not play it. Absent, any rival.
-   */
-  rivals?: readonly number[],
 ): DevicePlan {
   const { tree } = useLeague();
   const {
     loadDocument = () => tree.devicePlan(squad.source_snapshot_id),
-    loadRival = (entryId: number) => tree.entrySquad(entryId),
     createSolver = createWorker,
     now = () => new Date(),
     setTimer = startTimer,
@@ -307,7 +297,7 @@ export function useDevicePlan(
   const entry: DevicePlanEntry | null = isDevicePlanEntry(squad.device_plan)
     ? squad.device_plan
     : null;
-  const selection = offeredDeviceSelection(request, squad, rivals);
+  const selection = deviceSelection(request, squad);
   const available = entry !== null && squad.source_snapshot_id !== null && selection !== null;
   // The state is keyed by the selection it was asked for: a new selection reads idle
   // without an effect, and a late reply for the old one is ignored by its generation.
@@ -413,32 +403,9 @@ export function useDevicePlan(
     setState({ phase: "loading", progress: { step: "inputs", done: 0, total: null } });
     void (async () => {
       let document: DevicePlanDocument;
-      let strategy: DevicePlanRequest["strategy"] = null;
       try {
         const envelope = await loadDocument();
         document = envelope.payload;
-        if (selection.kind === "rival") {
-          // The rival's eleven comes from their own entry document, held to the same
-          // capture as the member's, with a full eleven and a captain to score.
-          let rivalSquad: EntrySquad;
-          try {
-            rivalSquad = (await loadRival(selection.rivalEntryId)).payload;
-          } catch {
-            // The rival's document, not the device inputs, is what is missing.
-            if (alive()) setState({ phase: "failed" });
-            return;
-          }
-          if (rivalSquad.source_snapshot_id !== squad.source_snapshot_id) {
-            if (alive()) setState({ phase: "other-capture" });
-            return;
-          }
-          const rival = rivalFromSquad(selection.rivalEntryId, rivalSquad);
-          if (rival === null) {
-            if (alive()) setState({ phase: "refused", status: "invalid rival lineup" });
-            return;
-          }
-          strategy = { name: selection.strategy, rival };
-        }
       } catch (error) {
         if (alive()) {
           setState({ phase: error instanceof LeagueDataMissing ? "unpublished" : "failed" });
@@ -507,21 +474,9 @@ export function useDevicePlan(
             ready = true;
             timing.mark("ready");
             timing.measure("load", "posted", "ready");
-            if (pending.current?.settle === settle)
-              watch(
-                selection.kind === "horizon"
-                  ? DEVICE_HORIZON_SOLVE_CEILING_SECONDS
-                  : DEVICE_SOLVE_CEILING_SECONDS,
-              );
+            if (pending.current?.settle === settle) watch(DEVICE_SOLVE_CEILING_SECONDS);
             if (alive()) {
-              setState({
-                phase: "solving",
-                progress: {
-                  step: selection.kind === "horizon" ? "horizon" : "plan",
-                  done: 2,
-                  total,
-                },
-              });
+              setState({ phase: "solving", progress: { step: "plan", done: 2, total } });
             }
             return;
           }
@@ -562,11 +517,9 @@ export function useDevicePlan(
             id: run,
             document,
             entry,
-            ...(selection.kind === "horizon" ? { window: selection.window } : {}),
             ...(request.preferences ? { preferences: request.preferences } : {}),
             chip,
-            strategy,
-            top100Weight: "weight" in selection ? (selection.weight ?? 0) : 0,
+            top100Weight: selection.kind === "top100" ? selection.weight : 0,
             ...(chipGains.length > 0 ? { chipGains } : {}),
           });
         } catch {
@@ -617,7 +570,6 @@ export function useDevicePlan(
     entry,
     selection,
     loadDocument,
-    loadRival,
     createSolver,
     now,
     setState,

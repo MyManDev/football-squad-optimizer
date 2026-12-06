@@ -1,5 +1,4 @@
 import type { Language } from "../../../i18n/messages";
-import type { WindowSize } from "../../../lib/decisionVocabulary";
 import type { AdviceJobProgress } from "./adviceClient";
 import type { WaitingPhase } from "./useAdviceJob";
 
@@ -10,12 +9,12 @@ import type { WaitingPhase } from "./useAdviceJob";
  * loads with the member page and not with every first visit. The honesty sweep
  * (`i18n/messagesNoProbability.test.ts`) walks it entry by entry, functions called.
  *
- * What it may say: that a selection can be computed now, about how long a computation took
- * when it was measured, that the page can be left open, where a waiting job stands, and, when
- * something fails, what happened in a sentence the member can act on. A duration is "about",
- * and a job's progress is the share of its stages solved, never a guess from the clock. A
- * failure is said from the service's stable code, or in the general sentence where a code
- * gives the member nothing to do; the code itself and the service's own text are never shown.
+ * What it may say: that a selection can be computed now, that the page can be left open,
+ * where a waiting job stands, and, when something fails, what happened in a sentence the
+ * member can act on. A job's progress is the share of its stages solved, never a guess from
+ * the clock. A failure is said from the service's stable code, or in the general sentence
+ * where a code gives the member nothing to do; the code itself and the service's own text are
+ * never shown.
  */
 export interface ComputeCopy {
   serverButton: string;
@@ -23,7 +22,6 @@ export interface ComputeCopy {
   locale: string;
   notPrecomputed: string;
   notComputable: string;
-  duration: Record<WindowSize, string>;
   leaveOpen: string;
   /** A queued job's place in line, said after the word for queued. */
   queueNext: string;
@@ -32,8 +30,6 @@ export interface ComputeCopy {
   workersBusy: (busy: number, total: number) => string;
   /** The service is down and nothing is published here, but the member's device solves it. */
   serviceUnreachableDevice: string;
-  /** The gameweek this page advises on has closed. */
-  deadlinePassedTitle: string;
   rateLimitedFor: (seconds: number) => string;
   failures: Record<string, string> & { unknown: string };
 }
@@ -43,18 +39,12 @@ const en: ComputeCopy = {
   locale: "en-GB",
   notPrecomputed: "You can compute it now.",
   notComputable: "Change the selection to use Compute.",
-  duration: {
-    1: "A one-week plan takes between a few seconds and half a minute to compute; a rival strategy and the settings you switch on make it longer.",
-    3: "A 3-week plan takes about a minute and a half to compute, and up to two and a half minutes for a rival strategy.",
-    5: "A 5-week pure points plan takes about three and a half minutes to compute.",
-  },
   leaveOpen: "You can leave this page open; the plan appears here when the computation finishes.",
   queueNext: "yours is next",
   queueAhead: (count) =>
     count === 1 ? "1 computation ahead of yours" : `${count} computations ahead of yours`,
   workersBusy: (busy, total) => `Workers busy: ${busy}/${total}`,
   serviceUnreachableDevice: "This selection can be computed on this device.",
-  deadlinePassedTitle: "This gameweek's deadline has passed",
   rateLimitedFor: (seconds) =>
     `Too many requests arrived in a short time. Try again in about ${seconds} seconds.`,
   failures: {
@@ -66,8 +56,8 @@ const en: ComputeCopy = {
       "The service has no club news for this gameweek. Switch the manager's word off and try again.",
     CHIP_NOT_HELD:
       "This member cannot play the chosen chip this gameweek. Choose another chip or no chip.",
-    UNKNOWN_ENTRY: "The service could not find this member or this rival in the league.",
-    UNKNOWN_STRATEGY: "The service does not compute this strategy.",
+    UNKNOWN_ENTRY: "The service could not find this member in the league.",
+    UNKNOWN_STRATEGY: "The service does not compute this plan.",
     NOT_COMPUTED:
       "The computation finished but its result was not found. You can press Compute again.",
     NOT_FOUND: "The service no longer knows this computation. You can press Compute again.",
@@ -83,7 +73,7 @@ const en: ComputeCopy = {
       "The queue could not take the request just now. Try again in a little while.",
     SERVICE_UNREACHABLE: "The compute service could not be reached.",
     CONTEXT_UNAVAILABLE: "Reload the page and try again.",
-    ENTRY_NOT_IN_CAPTURE: "No squad for this member or this rival.",
+    ENTRY_NOT_IN_CAPTURE: "No squad for this member.",
     PLAN_NOT_FOUND: "The service found no plan for this selection.",
     SWITCH_INPUTS_CHANGED:
       "The Top 100 selections or the club news were refreshed while this was computing. Press Compute again.",
@@ -100,17 +90,11 @@ const tr: ComputeCopy = {
   locale: "tr-TR",
   notPrecomputed: "Şimdi hesaplatabilirsin.",
   notComputable: "Hesapla için seçimi değiştir.",
-  duration: {
-    1: "Bir haftalık planın hesabı birkaç saniye ile yarım dakika arasında sürer; rakip stratejisi ve açtığın ayarlar süreyi uzatır.",
-    3: "3 haftalık planın hesabı yaklaşık bir buçuk dakika, rakip stratejisinde iki buçuk dakikaya kadar sürer.",
-    5: "5 haftalık saf puan planının hesabı yaklaşık üç buçuk dakika sürer.",
-  },
   leaveOpen: "Sayfayı açık bırakabilirsin; hesap bitince plan burada görünür.",
   queueNext: "sıradaki hesap senin",
   queueAhead: (count) => `önünde ${count} hesap var`,
   workersBusy: (busy, total) => `Çalışan işçi: ${busy}/${total}`,
   serviceUnreachableDevice: "Bu seçim bu cihazda hesaplanabilir.",
-  deadlinePassedTitle: "Bu oyun haftasının son tarihi geçti",
   rateLimitedFor: (seconds) =>
     `Kısa sürede çok fazla istek geldi. Yaklaşık ${seconds} saniye sonra yeniden dene.`,
   failures: {
@@ -121,8 +105,8 @@ const tr: ComputeCopy = {
     MANAGERS_WORD_UNAVAILABLE:
       "Serviste bu hafta için kulüp haberi yok. Hocanın sözünü kapatıp yeniden dene.",
     CHIP_NOT_HELD: "Bu üye seçilen çipi bu hafta oynayamıyor. Başka bir çip seç ya da çipi kapat.",
-    UNKNOWN_ENTRY: "Servis bu üyeyi ya da bu rakibi ligde bulamadı.",
-    UNKNOWN_STRATEGY: "Servis bu stratejiyi hesaplamıyor.",
+    UNKNOWN_ENTRY: "Servis bu üyeyi ligde bulamadı.",
+    UNKNOWN_STRATEGY: "Servis bu planı hesaplamıyor.",
     NOT_COMPUTED: "Hesap bitti ama sonucu bulunamadı. Yeniden Hesapla'ya basabilirsin.",
     NOT_FOUND: "Servis bu hesabı artık tanımıyor. Yeniden Hesapla'ya basabilirsin.",
     IDEMPOTENCY_CONFLICT: "İstek başka bir istekle çakıştı. Yeniden Hesapla'ya basabilirsin.",
@@ -136,7 +120,7 @@ const tr: ComputeCopy = {
     QUEUE_UNAVAILABLE: "Hesap sırası isteği şu an alamadı. Biraz sonra yeniden dene.",
     SERVICE_UNREACHABLE: "Hesaplama servisine ulaşılamadı.",
     CONTEXT_UNAVAILABLE: "Sayfayı yenileyip yeniden dene.",
-    ENTRY_NOT_IN_CAPTURE: "Bu üyenin ya da bu rakibin kadrosu yok.",
+    ENTRY_NOT_IN_CAPTURE: "Bu üyenin kadrosu yok.",
     PLAN_NOT_FOUND: "Servis bu seçim için plan bulamadı.",
     SWITCH_INPUTS_CHANGED:
       "Hesap sürerken Top 100 seçimleri ya da kulüp haberleri yenilendi. Yeniden Hesapla'ya bas.",

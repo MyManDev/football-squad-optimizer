@@ -71,7 +71,7 @@ for (const change of ["bank", "snapshot", "compute"] as const) {
       return reply(route, { job_id: "refresh-old-plan", status: "queued" });
     });
 
-    await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
+    await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
     const add = page.getByRole("button", { name: "Add rule", exact: true });
     const rolled = page.getByRole("button", { name: "Remove · Roll the transfer", exact: true });
     await add.click();
@@ -192,7 +192,7 @@ for (const failure of ["offline", "unavailable", "unreadable", "snapshot-offline
       if (route.request().method() === "GET") polls += 1;
       return reply(route, { job_id: "calendar-active-plan", status: "queued" });
     });
-    await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
+    await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
     await page.getByRole("button", { name: "Add rule", exact: true }).click();
     const rolled = page.getByRole("button", { name: "Remove · Roll the transfer", exact: true });
     const compute = page.getByRole("button", { name: /^(Compute plans|Computing…)$/ });
@@ -257,7 +257,7 @@ for (const availability of ["disabled-storage", "full-storage", "missing-calenda
         ),
       }),
     );
-    await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
+    await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
     const add = page.getByRole("button", { name: "Add rule", exact: true });
     const rolled = page.getByRole("button", { name: "Remove · Roll the transfer", exact: true });
     if (availability === "full-storage") {

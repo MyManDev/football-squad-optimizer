@@ -1,11 +1,11 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-11-27T10:37:54Z",
+  "generated_at_utc": "2026-12-05T03:05:55Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
     "season": "2026-27",
-    "gameweek": 12,
+    "gameweek": 14,
     "entry_id": 313686,
     "window": 1,
     "windows": {
@@ -39,18 +39,18 @@
       "rule_id": "gap_and_weeks_strategy_rule_v1",
       "band": "level",
       "rival_entry_id": 2199732,
-      "points_ahead_of_rival": -26,
-      "scored_gameweek": 11,
-      "gameweeks_remaining": 27,
-      "band_edge_points": 110.2
+      "points_ahead_of_rival": -21,
+      "scored_gameweek": 13,
+      "gameweeks_remaining": 25,
+      "band_edge_points": 106.0
     },
     "computed": [],
     "unavailable": [],
     "menu": "device",
-    "source_snapshot_id": "fpl-live-20261127T103417Z-2907c387f11f",
+    "source_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
     "chip_states": {
       "known": true,
-      "gameweek": 12,
+      "gameweek": 14,
       "states": {
         "wildcard": {
           "first_half": {
@@ -68,8 +68,8 @@
         },
         "freehit": {
           "first_half": {
-            "state": "available",
-            "gameweek": null,
+            "state": "used",
+            "gameweek": 12,
             "start_event": 2,
             "stop_event": 19
           },

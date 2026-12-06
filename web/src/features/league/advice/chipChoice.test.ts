@@ -7,13 +7,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
 import { chipPath, parseChip } from "./chipChoice";
 import { TOP100_WEIGHTS, top100Path } from "./top100";
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;
 
@@ -54,7 +53,7 @@ function index(chips: EntryAdviceIndex["chips"]): EntryAdviceIndex {
 }
 
 function resolve(query: string, chips: EntryAdviceIndex["chips"] = SOLVED) {
-  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, MEMBERS, index(chips));
+  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, index(chips));
 }
 
 describe("parseChip", () => {
@@ -105,14 +104,18 @@ describe("the chip selection", () => {
     expect(weighted.top100.weight).toBe(20);
   });
 
-  it("never swaps the path on a longer window or a rival strategy", () => {
+  it("never swaps the path on a longer window", () => {
     const window = resolve("mode=saf-puan&window=3&chip=bboost");
     expect(window.path).toBe(`advice/${ENTRY}/saf-puan/3.json`);
     expect(window.chip.chip).toBeNull();
+  });
 
-    const rival = resolve("mode=ortak-koru&window=1&chip=bboost");
-    expect(rival.path ?? "").not.toContain("chip-");
-    expect(rival.chip.chip).toBeNull();
+  it("reads the chip's file on an older link that named a rival strategy", () => {
+    const older = resolve("mode=ortak-koru&window=1&chip=bboost");
+    expect(older.status).toBe("ready");
+    expect(older.request).toMatchObject({ strategy: "saf-puan", rivalEntryId: null });
+    expect(older.path).toBe(`advice/${ENTRY}/saf-puan/1/chip-bboost.json`);
+    expect(older.chip).toMatchObject({ chip: "bboost", notOffered: false });
   });
 
   it("shows the plan without a chip for one the member cannot be shown", () => {
@@ -154,7 +157,6 @@ describe("the chip selection", () => {
       new URLSearchParams("mode=saf-puan&window=1"),
       LEAGUE,
       ENTRY,
-      MEMBERS,
       index(undefined),
     );
     expect(before.chip).toMatchObject({ available: false, reason: null, options: [] });

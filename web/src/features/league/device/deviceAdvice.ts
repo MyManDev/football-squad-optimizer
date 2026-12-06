@@ -1,7 +1,7 @@
 /**
  * The device's answer as the advice document the page already reads: the same fields
- * the published one-week pure-points plan carries, with a chip played or a rival
- * strategy's account where one was asked for, built from the published inputs and what
+ * the published one-week pure-points plan carries, with a chip played or a Top 100
+ * weight's account where one was asked for, built from the published inputs and what
  * the solve proved. Nothing is stated that the solve did not prove or the documents do
  * not say.
  */
@@ -9,7 +9,6 @@
 import type { AdvicePlayer, EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
 import { preferenceScope } from "../advice/decisionPreferences";
 import type { DevicePlanAnswer, DevicePlanDocument, DevicePlanPlayer } from "./types";
-import { horizonInputs } from "./lp/horizon";
 
 /** The server's name for how a chip's gain is measured: this gameweek's expected points. */
 export const CHIP_CHOICE_BASIS = "one_week_expected_points_v1";
@@ -20,7 +19,7 @@ function position(value: string): AdvicePlayer["position"] {
   return value === "GK" || value === "DEF" || value === "MID" || value === "FWD" ? value : "UNK";
 }
 
-function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
+export function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
   return {
     player_id: player.id,
     name: player.name,
@@ -69,22 +68,16 @@ export function deviceAdviceEnvelope(
     season: document.season,
     gameweek,
     entry_id: squad.entry.entry_id,
-    mode: answer.rival?.mode ?? "saf-puan",
-    window: answer.window ?? 1,
+    mode: "saf-puan",
+    window: 1,
     source_snapshot_id: document.source_snapshot_id,
     moves: answer.moves.map((move, index) => ({
       move_id: `gw${String(gameweek).padStart(2, "0")}-${index + 1}`,
       player_out: player(move.out),
       player_in: player(move.in),
       expected_points_delta: move.gain,
-      // As the server labels a one-week plan's moves: the pure-points plan's are a points
-      // gain, a rival strategy's are its trade-off (build_advice_payload's default by mode).
-      reason_code:
-        answer.rival === undefined
-          ? answer.window
-            ? "window_value"
-            : "points_gain"
-          : "mode_tradeoff",
+      // As the server labels a one-week pure-points plan's moves: a points gain.
+      reason_code: "points_gain",
     })),
     transfer_hit_points: answer.transfer_hit_points,
     expected_gain_vs_hold: answer.expected_gain_vs_hold,
@@ -101,33 +94,6 @@ export function deviceAdviceEnvelope(
     data_quality: missing.length ? "partial" : "complete",
     missing_fields: missing,
   };
-  if (answer.window && answer.plan_weeks) {
-    const inputs = horizonInputs(document, answer.window);
-    payload.expected_points_cost = 0;
-    const positions = ["GK", "DEF", "MID", "FWD", "UNK"];
-    payload.starting_xi?.sort(
-      (left, right) =>
-        positions.indexOf(left.position) - positions.indexOf(right.position) ||
-        (right.expected_points ?? 0) - (left.expected_points ?? 0) ||
-        left.player_id - right.player_id,
-    );
-    payload.plan_weeks = answer.plan_weeks.map((week, index) => {
-      const points = new Map(inputs.weeks[index]!.players.map((row) => [row.id, row]));
-      const onWeek = (id: number) => advicePlayer({ ...byId.get(id)!, ...points.get(id)! });
-      // The plain service window publishes these same rows. It does not publish
-      // per-week lineups, which would cause the page to draw additional sections.
-      return {
-        gameweek: week.gameweek,
-        transfers_in: week.transfers_in.map(onWeek),
-        transfers_out: week.transfers_out.map(onWeek),
-        transfer_hit_points: week.transfer_hit_points,
-        chip: null,
-        free_transfers_before: week.free_transfers_before,
-        free_transfers_after: week.free_transfers_after,
-        expected_points: week.expected_points,
-      };
-    });
-  }
   if (answer.preferences) {
     Object.assign(payload, {
       preferences: answer.preferences,
@@ -220,24 +186,6 @@ export function deviceAdviceEnvelope(
           }
         : {}),
     };
-  }
-  if (answer.rival !== undefined) {
-    // The band's account, as the server publishes it: every solve here was proved, so
-    // the price carries its ceiling and the control its proof.
-    const rival = answer.rival;
-    payload.rival_entry_id = rival.rival_entry_id;
-    payload.expected_points_cost = rival.expected_points_cost;
-    payload.expected_points_cost_ceiling = rival.expected_points_cost_ceiling;
-    payload.overlap_count = rival.overlap_count;
-    payload.expected_gap_vs_rival = rival.expected_gap_vs_rival;
-    payload.captain_agreement = rival.captain_agreement;
-    payload.transfer_cap = rival.transfer_cap;
-    payload.overlap_target = rival.overlap_target;
-    payload.overlap_applied = rival.overlap_applied;
-    payload.plan_kind = rival.plan_kind;
-    payload.alternative_plan = rival.alternative_plan;
-    payload.control_solver_status = "OPTIMAL";
-    payload.control_optimality_gap = 0;
   }
   if (answer.chip !== null && answer.gain_vs_no_chip !== undefined) {
     // The chip is measured against the member's own no-chip plan, which the device

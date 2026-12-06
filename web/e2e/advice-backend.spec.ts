@@ -80,7 +80,7 @@ test("LLMOPT confirms, polls and displays a three-week worker plan across reload
   const capabilities = page.waitForResponse(
     (response) => response.url() === `${league}/capabilities`,
   );
-  await page.goto(`/league/${context.leagueId}/members/${context.entryId}/llmopt`);
+  await page.goto(`/league/${context.leagueId}/members/${context.entryId}/decisionopt`);
   const grant = (await (await capabilities).json()) as Record<string, unknown>;
   expect(grant.llmopt_vnext === true).toBe(enabled);
   const words = LLMOPT_COPY.tr;
@@ -170,7 +170,7 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   await findLeague.click();
   await expect(page).toHaveURL("/league/352490/members");
   // After the number, "Sen kimsin?"; the member page then asks the service what it
-  // computes, once, and says about how long.
+  // computes, once, and offers what it computes.
   await expect(page.getByRole("heading", { level: 1, name: "Sen kimsin?" })).toBeVisible();
   const capabilities = page.waitForResponse(
     (response) =>
@@ -196,9 +196,9 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
     expect(refused.status()).toBe(422);
     expect((await refused.json()).error.code).toBe("UNSUPPORTED_ADVICE_REQUEST");
   }
-  await expect(
-    page.getByText("Bir haftalık planın hesabı birkaç saniye ile yarım dakika arasında sürer"),
-  ).toBeVisible();
+  // This publish solved no Top 100 setting: the page offers one once the service has said it
+  // computes them.
+  await expect(page.locator('input[name="top100"][value="20"]')).toBeEnabled();
   await expect(page).toHaveURL(`/league/352490/members/${context.entryId}`);
   await expect(page.locator("#sidebar").getByRole("button", { name: "Değiştir" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Browser smoke team");
@@ -279,7 +279,8 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   expect(postedAnswer.status()).toBe(200);
   expect(await postedAnswer.json()).toEqual(answer);
 
-  expect(context.rivalId).not.toBe(context.defaultRivalId);
+  // Each setting the publish did not solve is computed as a job of its own: with the plain
+  // plan above, the four jobs the fixture's worker runs and counts.
   const jobs = new Set([jobId]);
   for (const selection of [
     {
@@ -288,9 +289,9 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
       payload: { mode: "saf-puan", top100: { weight: 20 } },
     },
     {
-      query: `mode=ortak-koru&rival=${context.rivalId}`,
-      body: { strategy: "ortak-koru", window: 1, rival_entry_id: context.rivalId },
-      payload: { mode: "ortak-koru", rival_entry_id: context.rivalId },
+      query: "top100=40",
+      body: { strategy: "saf-puan", window: 1, rival_entry_id: null, top100_weight: 40 },
+      payload: { mode: "saf-puan", top100: { weight: 40 } },
     },
     {
       query: "chip=bboost",

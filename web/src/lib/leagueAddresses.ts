@@ -13,6 +13,16 @@ export function membersAddress(leagueId: number): string {
   return `${leagueAddress(leagueId)}/members`;
 }
 
+/** Lig Röntgeni: who holds whom in the league, a page every league has under its number. */
+export function xrayAddress(leagueId: number): string {
+  return `${leagueAddress(leagueId)}/xray`;
+}
+
+/** Whether a path is a league's Lig Röntgeni page, with or without a closing slash. */
+export function isXrayAddress(pathname: string): boolean {
+  return /^\/league\/\d+\/xray\/?$/.test(pathname);
+}
+
 /** A member's decision page; `search` is a query string with its leading '?', or "". */
 export function memberAddress(leagueId: number, entryId: number | string, search = ""): string {
   return `${membersAddress(leagueId)}/${entryId}${search}`;
@@ -26,14 +36,23 @@ export function entryAddress(entryId: number | string): string {
   return `/entry/${entryId}`;
 }
 
-/** The team's conversation and plans, under its league or on its own. */
+/** The team's rules and plans, DecisionOPT, under its league or on its own. */
 export function llmoptAddress(leagueId: number, entryId: number | string): string {
   const team = leagueId > 0 ? memberAddress(leagueId, entryId) : entryAddress(entryId);
-  return `${team}/llmopt`;
+  return `${team}/decisionopt`;
 }
 
 export function isLLMOptAddress(pathname: string): boolean {
-  return /^\/(?:league(?:\/\d+)?\/members|entry)\/\d+\/llmopt\/?$/.test(pathname);
+  return /^\/(?:league(?:\/\d+)?\/members|entry)\/\d+\/decisionopt\/?$/.test(pathname);
+}
+
+/**
+ * Where the address the rules page had before it was named DecisionOPT leads: the same
+ * team's page under the name it has now. Null for any other address.
+ */
+export function formerRulesAddress(pathname: string): string | null {
+  const former = /^(\/(?:league(?:\/\d+)?\/members|entry)\/\d+)\/llmopt\/?$/.exec(pathname);
+  return former === null ? null : `${former[1]}/decisionopt`;
 }
 
 export function memberHistoryAddress(leagueId: number, entryId: number | string): string {
@@ -75,14 +94,40 @@ export function liveAddress(leagueId: number, entryId: number | string): string 
 
 /**
  * The member's tools, each a page of its own under the member's page that the sidebar
- * links once the visitor has said who they are: the squad held now, the what-if squad, the duel, the chips and free transfers, and the squad card.
+ * links once the visitor has said who they are: the duel, and the chips and free transfers.
  */
-export const MEMBER_TOOLS = ["current-squad", "what-if", "duel", "chips", "card"] as const;
+export const MEMBER_TOOLS = ["duel", "chips"] as const;
 
 export type MemberTool = (typeof MEMBER_TOOLS)[number];
 
 export function isMemberTool(value: string | undefined): value is MemberTool {
   return (MEMBER_TOOLS as readonly (string | undefined)[]).includes(value);
+}
+
+/**
+ * Tool pages the member's page no longer has. An address that still names one opens another
+ * page of the same member (`retiredMemberToolAddress`).
+ */
+export const RETIRED_MEMBER_TOOLS: readonly string[] = ["current-squad", "card", "what-if"];
+
+export function isRetiredMemberTool(value: string | undefined): boolean {
+  return value !== undefined && RETIRED_MEMBER_TOOLS.includes(value);
+}
+
+/**
+ * Where an address of a retired tool page leads: the what-if squad's to the member's rules
+ * page, which carries no plan in its address; the others to the member's own page, with the
+ * plan the address carried. Null for a word that names no retired page.
+ */
+export function retiredMemberToolAddress(
+  leagueId: number,
+  entryId: number | string,
+  tool: string | undefined,
+  search = "",
+): string | null {
+  if (!isRetiredMemberTool(tool)) return null;
+  if (tool === "what-if") return llmoptAddress(leagueId, entryId);
+  return leagueId > 0 ? memberAddress(leagueId, entryId, search) : entryAddress(entryId);
 }
 
 /** A member's tool page; `search` carries the plan, as on the decision page. */

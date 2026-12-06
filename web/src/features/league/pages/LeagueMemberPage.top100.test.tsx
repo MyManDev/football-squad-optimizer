@@ -251,10 +251,9 @@ describe("a Top 100 weighted plan on the advice card", () => {
     expect(container.textContent).toContain(TOP100_COPY.en.moveReason);
   });
 
-  it("prices a strategy and the setting together, and lists no limits", () => {
-    const base = mockEntryAdviceIndex(ENTRY).payload;
-    const rival = base.default_rival_entry_id!;
-    const target = { strategy: "ortak-koru", window: 3, rivalEntryId: rival };
+  it("prices the setting on a 3-week plan as a ceiling, and lists no limits", () => {
+    // Beyond the one-week plan, the index lists each setting's document under its plan.
+    const target = { strategy: "saf-puan", window: 3, rivalEntryId: null };
     const advice = mockEntryAdviceTop100Envelope(ENTRY, 20, false, target);
     advice.payload = {
       ...advice.payload,
@@ -264,37 +263,28 @@ describe("a Top 100 weighted plan on the advice card", () => {
       optimality_gap: null,
       control_solver_status: "OPTIMAL",
       stated_limits: [
-        "The band against the rival, the overlap and the expected gap are the first week's, reached with one transfer; the later weeks are planned for points alone, because the rival's later squads are not known.",
-        "The plan was chosen with the Top 100 influence at 20; every expected-points number in this document is the base model's, without it.",
+        ...(advice.payload.stated_limits ?? []),
         "The Top 100 counts are the previous gameweek's and are repeated over every week of the window; they are read again when the next gameweek's selections are in.",
       ],
     };
-    const path = `advice/${ENTRY}/ortak-koru/3/vs-${rival}`;
     const index: EntryAdviceIndex = {
       ...INDEX,
-      windows: { ...base.windows, "ortak-koru": [1, 3] },
-      computed: [
-        ...base.computed,
-        { strategy: "ortak-koru", rival_entry_id: rival, path: `${path}.json` },
-      ],
       top100: {
         ...(INDEX.top100 as Extract<EntryAdviceIndex["top100"], { available: true }>),
         documents: [
           {
-            strategy: "ortak-koru",
+            strategy: "saf-puan",
             window: 3,
-            rival_entry_id: rival,
+            rival_entry_id: null,
             weight: 20,
-            path: `${path}/top100-20.json`,
+            path: `advice/${ENTRY}/saf-puan/3/top100-20.json`,
           },
         ],
       },
     };
     const { container } = render(
       <LanguageProvider initialLanguage="tr">
-        <MemoryRouter
-          initialEntries={[`/league/352490/members/${ENTRY}?mode=ortak-koru&window=3&top100=20`]}
-        >
+        <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?window=3&top100=20`]}>
           {withLeague(
             <LeagueMemberView
               squad={mockEntrySquadEnvelopes[ENTRY]}
@@ -307,8 +297,8 @@ describe("a Top 100 weighted plan on the advice card", () => {
       </LanguageProvider>,
     );
     const page = container.textContent ?? "";
-    expect(page).toContain(TOP100_COPY.tr.strategyCostAtMost("12,5"));
-    expect(page).not.toContain(TOP100_COPY.tr.strategyCost("12,5"));
+    expect(page).toContain(TOP100_COPY.tr.costAtMost("12,5"));
+    expect(page).not.toContain(TOP100_COPY.tr.cost("12,5"));
     for (const sentence of advice.payload.stated_limits ?? []) {
       expect(page).not.toContain(sentence);
     }

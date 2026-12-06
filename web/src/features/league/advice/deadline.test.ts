@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { FixturesPayload } from "../../fixtures/types";
-import { COMPUTE_COPY } from "./computeCopy";
 import { gameweekDeadline, passedDeadline } from "./deadline";
 
 const CALENDAR: FixturesPayload = {
@@ -38,12 +36,5 @@ describe("the deadline of the advised gameweek", () => {
     expect(passedDeadline(deadline, Date.parse(deadline))).toBe(deadline);
     expect(passedDeadline(deadline, Date.parse("2026-09-19T08:00:00Z"))).toBe(deadline);
     expect(passedDeadline(null, Date.parse("2030-01-01T00:00:00Z"))).toBeNull();
-  });
-
-  it("is told to the member without any wording of chance", () => {
-    for (const copy of Object.values(COMPUTE_COPY)) {
-      expect(copy.deadlinePassedTitle).not.toMatch(AS_A_CHANCE);
-      expect(copy.deadlinePassedTitle).not.toContain(String.fromCharCode(0x2014));
-    }
   });
 });

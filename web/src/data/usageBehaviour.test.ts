@@ -60,7 +60,7 @@ function click(element: Element, x: number, y: number) {
 /** The half second a click is watched, and the rest of the rage window it may wait for. */
 const settle = () => vi.advanceTimersByTime(800);
 
-function start(path = `${MEMBER}/what-if`) {
+function start(path = `${MEMBER}/duel`) {
   window.history.pushState({}, "", path);
   behaviour.watchUsageBehaviour();
 }
@@ -243,7 +243,7 @@ describe("what a click did", () => {
     click(pitch.querySelector("button")!, 10, 10);
     window.history.pushState({}, "", "/fixtures");
     settle();
-    expect(sent("click")[0]).toMatchObject({ mark: "none", page: "member", tool: "what-if" });
+    expect(sent("click")[0]).toMatchObject({ mark: "none", page: "member", tool: "duel" });
   });
 
   it("tells one rage event for a burst of three, and nothing for the burst's other clicks", () => {
@@ -354,7 +354,7 @@ describe("how far down a page was read", () => {
     setProperty(document, "visibilityState", "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
     expect(sent("scroll")).toEqual([
-      expect.objectContaining({ depth: 60, dwell: "s30", page: "member", tool: "what-if" }),
+      expect.objectContaining({ depth: 60, dwell: "s30", page: "member", tool: "duel" }),
     ]);
   });
 
@@ -373,7 +373,7 @@ describe("how far down a page was read", () => {
 
   it("tells the page that ends, for its own place, when the address moves", () => {
     page(2000, 1000);
-    start(`${MEMBER}/llmopt`);
+    start(`${MEMBER}/decisionopt`);
     scrollTo(1000);
     vi.advanceTimersByTime(65_000);
     move("/fixtures");
@@ -641,7 +641,7 @@ describe("every event", () => {
     };
     setProperty(document, "referrer", "https://fantasy.premierleague.com/leagues/352490");
     for (const word of behaviour.USAGE_ZONES) zone(word);
-    start(`/league/${LEAGUE}/members/${ENTRY}/current-squad?entry=${ENTRY}`);
+    start(`/league/${LEAGUE}/members/${ENTRY}/duel?entry=${ENTRY}`);
     await vi.dynamicImportSettled();
     const vitals = await import("web-vitals");
     vi.mocked(vitals.onLCP).mock.lastCall![0]({
@@ -673,7 +673,7 @@ describe("every event", () => {
     for (const event of events) {
       const fields = FIELDS[event.kind as string]!;
       expect(Object.keys(event).sort()).toEqual([...COMMON, ...Object.keys(fields)].sort());
-      expect(event).toMatchObject({ v: 2, page: "member", tool: "current-squad" });
+      expect(event).toMatchObject({ v: 2, page: "member", tool: "duel" });
       expect(event.session).toMatch(/^[0-9a-f]{16}$/);
       for (const [field, rule] of Object.entries(fields)) {
         const value = event[field];

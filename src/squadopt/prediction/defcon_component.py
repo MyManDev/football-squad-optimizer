@@ -18,10 +18,24 @@ from squadopt.data.timestamps import as_instant
 DEFCON_COMPONENT_CONTRACT_VERSION = "defcon_augmentation_2026_v1"
 DEFCON_PRIOR_APPEARANCES = 20
 DEFCON_SEASON = "2026-27"
+# The digest of ``docs/defcon_component_prereg.md`` as merged, which every candidate binds.
+DEFCON_DECLARATION_SHA256 = "7750f0a72106e7d6e3cedae0fe7bbbf69c16794d8ffe958235d56052b79063ee"
 DEFCON_CANDIDATE_VERSIONS = MappingProxyType(
     {
         "phase_c_control_components_v1": "phase_c_control_components_defcon_2026_v1",
         "phase-c-component-elite-top100-v1": "phase-c-component-elite-top100-defcon-2026-v1",
+    }
+)
+# What the weekly builder publishes. The names differ from the reading's candidates on
+# purpose: a served handoff counts only the weeks this capture has settled and is decided
+# with the club appearance return, and the declared reading must stay able to build and
+# decide its own candidate exactly as it was declared.
+DEFCON_SERVED_VERSIONS = MappingProxyType(
+    {
+        "phase_c_control_components_v1": "phase_c_control_components_defcon_return_2026_v1",
+        "phase-c-component-elite-top100-v1": (
+            "phase-c-component-elite-top100-defcon-return-2026-v1"
+        ),
     }
 )
 POSITIONS = frozenset(("GK", "DEF", "MID", "FWD"))

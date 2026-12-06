@@ -10,6 +10,7 @@ import { ScoreboardSection } from "../components/ScoreboardCard";
 import { LeagueContext } from "../LeagueContext";
 import { useLeagueMembers, useLeagueScoreboard } from "../queries";
 import { leagueRace } from "../race/leagueRace";
+import { usePlayedBoard } from "../pages/usePlayedBoard";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";
 import { useForwardedLeague } from "./ForwardedLeagueContext";
 import { MAX_STANDINGS_PAGE, type FplH2hSide } from "../forwarder/documents";
@@ -68,14 +69,15 @@ function rememberPage(leagueId: number, page: number): void {
 function ForwardedLeagueCards() {
   const scoreboard = useLeagueScoreboard();
   const members = useLeagueMembers();
+  const played = usePlayedBoard(scoreboard.data?.payload ?? null);
   const view = members.data?.payload;
   const race =
     scoreboard.data && view
-      ? leagueRace(scoreboard.data.payload, view.members, view.scored_gameweek)
+      ? leagueRace(scoreboard.data.payload, view.members, view.scored_gameweek, played)
       : null;
   return (
     <>
-      <ScoreboardSection />
+      <ScoreboardSection played={played} />
       {race && view ? <LeagueRaceCard race={race} members={view.members} /> : null}
     </>
   );

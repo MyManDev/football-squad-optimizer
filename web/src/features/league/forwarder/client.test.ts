@@ -414,6 +414,21 @@ describe("the reads' share of the rate rule", () => {
     expect(transport).toHaveBeenCalledTimes(5);
   });
 
+  it("sends a read in the lane it asks for, whatever its route's own", async () => {
+    const held = heldBudget(3, 1);
+    const transport = vi.fn<Transport>(async () => forwarded(404, { error: "entry_not_found" }));
+    const client = createForwarderClient({ fetch: transport, budget: held.budget });
+    const squads = [1, 2].map((entry) => client.entryBundle(entry, 5, { lane: "bulk" }));
+    await client.entryBundle(3, 5);
+    expect(transport.mock.calls.map(([url]) => url)).toEqual([
+      `${FORWARDER_ROOT}/entry/1/bundle?gw=5`,
+      `${FORWARDER_ROOT}/entry/3/bundle?gw=5`,
+    ]);
+    held.release();
+    await Promise.all(squads);
+    expect(transport).toHaveBeenCalledTimes(3);
+  });
+
   it("reads a stop while waiting for a turn as aborted, and sends nothing", async () => {
     const held = heldBudget(1, 1);
     const transport = vi.fn<Transport>(async () => forwarded(404, { error: "entry_not_found" }));

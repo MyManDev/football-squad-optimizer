@@ -36,6 +36,7 @@ from squadopt.optimization import (
     wall_clock_stopped_the_search,
 )
 from squadopt.optimization.models import OptimizationResult
+from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
     COMPONENT_ELITE_MODEL_VERSION,
     ELITE_EVIDENCE_MODEL_VERSION,
@@ -477,13 +478,16 @@ def render(recommendation: Recommendation) -> str:
     ]
 
     diagnostics = recommendation.diagnostics
-    if recommendation.model_version in (
-        ELITE_EVIDENCE_MODEL_VERSION,
+    # The Top-100 adjustment on the component base, with or without the defensive
+    # contribution term the weekly builder adds to that base.
+    component_elite = (
         COMPONENT_ELITE_MODEL_VERSION,
-    ):
+        DEFCON_SERVED_VERSIONS[COMPONENT_ELITE_MODEL_VERSION],
+    )
+    if recommendation.model_version in (ELITE_EVIDENCE_MODEL_VERSION, *component_elite):
         base = (
             "Phase C component projection"
-            if recommendation.model_version == COMPONENT_ELITE_MODEL_VERSION
+            if recommendation.model_version in component_elite
             else "operational control projection"
         )
         model_explanation = [

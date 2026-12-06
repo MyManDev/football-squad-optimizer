@@ -118,5 +118,5 @@ def test_observed_worker_preserves_member_choices(tmp_path, monkeypatch, window,
         client.get(
             route, params={**body, "preferences": json.dumps(preferences), "model": "current"}
         ).status_code
-        == 404
+        == 204
     )

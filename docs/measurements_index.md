@@ -1,5 +1,28 @@
 # Measurements Index
 
+- 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
+  ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
+  Across 150 paired league decisions, playing-starter choices cost the advice 715
+  points and members 519. Bench order cost 65 and 95. The total excess lineup loss
+  was 166 [46, 297]. The same two components cost 616 and 53 on 147 development folds.
+
+- 2026-12-06. [Advice regret decomposition](research/advice_regret_decomposition.md)
+  ([decision rows and gameweek intervals](research/advice_regret_decomposition.json)).
+  Of 10,272 hindsight points across 150 league advice decisions, 8,624 came from
+  squad selection, 844 from the eleven and bench, and 804 from the captain under
+  the additive ordering. The corresponding development figures across 147 fresh
+  drafts were 12,067, 700 and 953. All full and transfer-only hindsight scores
+  reached proven bounds. Descriptive only.
+
+- 2026-12-06. [Price ranks and role selections on a held fifteen](research/advice_fixed_eleven_price.md)
+  ([paired development and live decisions](research/advice_fixed_eleven_price.json)).
+  The candidate failed on all three solver seeds. Each gained 13 points across 147
+  development decisions (9,304 to 9,317), or +0.088 per decision with a 90% interval
+  of [−0.007, +0.190]. The [control-only noise envelope](research/advice_fixed_lineup_noise.json)
+  was 0.00. The registered minimum gain was 0.10 with a positive lower bound.
+  The 150 descriptive live decisions gained 44 points (7,912 to 7,956), or +0.293
+  [+0.087, +0.527].
+
 - LLMOPT one-week release. Cold and warm mixed-mode results on twenty frozen member-weeks,
   compared slot by slot with H2, and time to the main plan in a local browser under both settings.
   [Window comparison and rendering times](research/llmopt_week_first.md),
@@ -335,6 +358,7 @@ identified below rather than being silently pooled with v1 evidence.
 | [component_banked_transfer_value](research/component_banked_transfer_value.md) ([record](research/component_banked_transfer_value.json); protocol [component_banked_transfer_value_prereg](research/component_banked_transfer_value_prereg.md); [path diagnostic](research/component_banked_transfer_value_path_diagnostic.md) and [its record](research/component_banked_transfer_value_path_diagnostic.json); **reading `move` at 0.5**, no default moved) | **A small value on a held free transfer is the first transfer control that passes the gate on the served forecast, and the evidence for it is thin.** The lookahead-1 season chain on the Phase C component base (frozen handoff `b05f10c3`, 147 decisions, four development seasons, chips off, planning hit cost 8, 2025-26 not read) walked `banked_transfer_value_points` at 0 to 6 under this season's bank cap of 5 in every season (primary), under each season's own cap, and on the form-window control; 96 chains, 3469 of 3528 solves proved. Primary: **0.5 against the policy's 0 is +2.60 a week [+1.21, +4.07], seasons +0, +152, +89, +141**, the pre-registered `move`; 1 is +0.78 [-0.96, +3.17]; 1.5 and above are -0.11 to -1.14 as the planner holds three to five transfers a week and spends them late. Under each season's own cap 0.5 is +1.24 [-0.18, +2.71] (`unsupported`); on the control no level gains, as `transfer_discipline` found. Thin because 0.5 keeps a free transfer only 1 to 4 times a season: the chains split at gameweek 3 or 4 and the season gap is two paths apart, and the same 0.5 gives 2022-23 +152 under cap 5 and -48 under cap 2. A post-hoc diagnostic walked budgets 6 and 10: the policy's chains are identical to the point (proved optima do not move), so the reading stands by its declared rule but path noise was not measured. The owner's 1.2 is +0.74 [-1.11, +2.40] (-84, +76, +2, +115) at every budget, keeping a transfer 7 to 13 times a season, no hits. Standing: a value of 0.5 to 1.2 costs nothing on this evidence and 0.5 passes the gate; the owner decides whether to set one | - |
 | [component_computed_banked_value](research/component_computed_banked_value.md) ([record](research/component_computed_banked_value.json); protocol [component_computed_banked_value_prereg](research/component_computed_banked_value_prereg.md)) | 2026-11-27 | `unsupported`: a held free transfer's value computed each week from next week's one-week plan is -0.16 a week against 0 [-2.01, +1.62], worse than the constant 0.5 in every season, not separable from 1.2; no default moved |
 | [component_banked_value_model](research/component_banked_value_model.md) ([record](research/component_banked_value_model.json); protocol [component_banked_value_model_prereg](research/component_banked_value_model_prereg.md)) | 2026-11-27 | `not_separable` against 1.12: a carried free transfer valued by a Bellman model over the season (values falling with each transfer, zero at the cap and the season's end) is +1.16 a week against 1.12 [-0.35, +3.19], ahead in three seasons; +1.29 against 0, -1.31 against 0.5; no default moved |
+| [forecast_level_repair](research/forecast_level_repair.md) ([record](research/forecast_level_repair.json); decision [ADR 0027](architecture/decisions/0027-forecast-level-repair.md); descriptive, its weeks were inspected before the repair, the #1000 reading was never taken) | 2026-12-05 | The served component base expected 6,286 points on gameweeks 6 to 13 of 2026-27 and the players scored 7,242 (1.152 scored for each one expected). With the fixed defensive contribution term and the club appearance return, both decided through the live path, it expects 7,305 (0.991); the term alone gives 1.071 and the return alone 1.068. Weekly squared error 4.2243 to 4.1513, lower in 8 of 8 weeks (-0.0730, 90 percent interval -0.0961 to -0.0498); appearance log loss 0.3405 to 0.3214. Forwards (1.091) and goalkeepers (1.033) stay under; rank agreement moves in the third decimal. The weekly builder publishes the repaired version from this change on |
 
 ## Evidence handoffs
 
@@ -408,6 +432,12 @@ the #980 forwarder is built on Cloudflare.
 | `research/fpl_forwarder_probe_2026_10` ([record](research/fpl_forwarder_probe_2026_10.json), [readout](research/fpl_forwarder_probe_2026_10.md); rule in [fpl_forwarder_probe.md](fpl_forwarder_probe.md)) | **Served.** In the rule's 72-hour window (2026-10-21T21:30:13Z to 2026-10-24T21:30:13Z), 147 of 147 scheduled standings probes answered 200 JSON, against 95 percent and at least 130 probes. All 145 slots hold a probe; two slots ran twice, and counted once per slot the window is 145 of 145. The window spans the GW8 deadline, and the 24 probes within three hours of it were served. The record is the whole results answer, read 2026-10-26T05:45Z, 424 records; no member's name or score is stored. Decides only where #980 is built | #979 |
 
 ## Measurement precision
+
+- Fixed forward and goalkeeper levels changed the fifteen on 72 of 147 development folds.
+  Candidate squads scored 9,253 against 9,264 for the control, a mean change of -0.075
+  points per gameweek (90% interval -0.939 to +0.782). The registered +1.5 threshold
+  failed. [Decision-level reading](research/advice_position_levels.md),
+  [all paired decisions](research/advice_position_levels.json).
 
 | Artifact | Finding | PR |
 | --- | --- | --- |

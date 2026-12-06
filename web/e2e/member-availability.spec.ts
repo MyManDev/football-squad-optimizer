@@ -1,9 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  mockEntryAdviceIndex,
-  mockEntryAdviceEnvelope,
-  mockEntrySquadEnvelopes,
-} from "../src/fixtures/league";
+import { mockEntryAdviceIndex, mockEntryAdviceEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { installLeagueMocks } from "./leagueMocks";
 
@@ -34,80 +30,44 @@ for (const language of ["tr", "en"] as const) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(reads).toEqual([]);
   });
-
-  test(`only the selected indexed rival is fetched and named in ${language}`, async ({ page }) => {
-    const copy = MESSAGES[language].leagueMembers;
-    const row = index.payload.computed[0]!;
-    const reads: string[] = [];
-    await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
-    await installLeagueMocks(page);
-    page.on("request", (request) => {
-      if (/data\/league\/(advice|entries)\//.test(request.url()))
-        reads.push(new URL(request.url()).pathname);
-    });
-    await page.goto(
-      `/league/352490/members/${ENTRY}?mode=${row.strategy}&rival=${row.rival_entry_id}`,
-    );
-    const region = page.getByRole("region", { name: copy.rivalPlayersTitle });
-    await expect(region.getByText(copy.rivalPlayerGroups.shared)).toBeVisible();
-    const plan = mockEntryAdviceEnvelope(ENTRY, "ortak-koru", 1, row.rival_entry_id).payload;
-    const rival = mockEntrySquadEnvelopes[row.rival_entry_id]!.payload;
-    const held = new Set(rival.starting_xi.map((player) => player.player_id));
-    const names = [...plan.starting_xi!, ...plan.bench!]
-      .filter((player) => held.has(player.player_id))
-      .map((player) => player.name)
-      .join(", ");
-    await expect(
-      region.getByText(names || copy.rivalPlayersNone, { exact: true }).first(),
-    ).toBeVisible();
-    expect(reads).toContain(`/data/league/${row.path}`);
-    expect(reads.filter((url) => url.includes("/entries/")).sort()).toEqual(
-      [
-        `/data/league/entries/${ENTRY}.json`,
-        `/data/league/entries/${row.rival_entry_id}.json`,
-      ].sort(),
-    );
-  });
 }
 
-test("an unsupported saved template and direct URL cannot fetch an unlisted pair", async ({
-  page,
-}) => {
-  const reads: string[] = [];
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "squadopt.templates",
-      JSON.stringify([
-        {
-          id: "own:bad",
-          name: "Unavailable saved plan",
-          strategy: "fark-yarat",
-          window: 5,
-          rival: 99999999,
-        },
-      ]),
-    ),
-  );
-  await installLeagueMocks(page);
-  page.on("request", (request) => {
-    if (
-      /data\/league\/advice\/.*\.json/.test(request.url()) &&
-      !request.url().endsWith("index.json")
-    )
-      reads.push(request.url());
+// A link written while the page still offered rival strategies and play modes opens the
+// most-points plan for the window it asks for. The strategy and the rival it names are not
+// read: the published rival file is never asked for, and a rival number is never printed.
+for (const { query, window } of [
+  { query: "mode=fark-yarat&window=5&rival=99999999", window: 5 },
+  { query: `mode=ortak-koru&rival=${index.payload.computed[0]!.rival_entry_id}`, window: 1 },
+  { query: "mode=agresif&window=3", window: 3 },
+] as const) {
+  test(`an old link with ${query} shows the most-points plan over ${MESSAGES.en.decision.week(window)}`, async ({
+    page,
+  }) => {
+    const { leagueMembers: copy, decision } = MESSAGES.tr;
+    const reads: string[] = [];
+    await installLeagueMocks(page);
+    page.on("request", (request) => {
+      if (
+        /data\/league\/advice\/.*\.json/.test(request.url()) &&
+        !request.url().endsWith("index.json")
+      )
+        reads.push(new URL(request.url()).pathname);
+    });
+    await page.goto(`/league/352490/members/${ENTRY}?${query}`);
+    const plan = `${copy.strategies["saf-puan"].name} · ${decision.week(window)}`;
+    const settings = page.getByRole("region", { name: copy.planTitle });
+    await expect(settings.getByText(copy.planNow(plan), { exact: true })).toBeVisible();
+    await expect(settings.locator(`input[name="window"][value="${window}"]`)).toBeChecked();
+    await expect(page.getByTestId("member-selection-summary")).toHaveText(plan);
+    const captain = mockEntryAdviceEnvelope(ENTRY, "saf-puan", window).payload.captain!;
+    await expect(page.locator('[aria-labelledby="entry-advice-title"]')).toContainText(
+      captain.name,
+    );
+    await expect(page.getByText(copy.publicationStates["not-listed"].title)).toHaveCount(0);
+    expect(reads).toEqual([`/data/league/advice/${ENTRY}/saf-puan/${window}.json`]);
+    await expect(page.locator("main")).not.toContainText("99999999");
   });
-  await page.goto(`/league/352490/members/${ENTRY}?mode=fark-yarat&window=5&rival=99999999`);
-  await expect(
-    page.getByText(MESSAGES.tr.leagueMembers.publicationStates["not-listed"].title),
-  ).toBeVisible();
-  // The templates head the plan settings as presets, on the page without opening anything.
-  const saved = page.getByRole("button", { name: /^Unavailable saved plan Farkı kapat/ });
-  await expect(saved).toBeDisabled();
-  // A rival the league's list does not hold is left out, never printed as a number.
-  await expect(saved).not.toContainText("99999999");
-  await expect(page.getByRole("button", { name: "Hesapla" })).toBeDisabled();
-  expect(reads).toEqual([]);
-});
+}
 
 for (const [state, language] of (["tr", "en"] as const).flatMap((language) =>
   (["index-error", "empty", "declared", "wrong-path"] as const).map(
@@ -134,8 +94,8 @@ for (const [state, language] of (["tr", "en"] as const).flatMap((language) =>
               computed: [],
               unavailable: [
                 {
-                  strategy: pair.strategy,
-                  rival_entry_id: pair.rival_entry_id,
+                  strategy: "saf-puan",
+                  rival_entry_id: null,
                   reason: "Raw producer diagnostic: probability 97% chance",
                 },
               ],
@@ -160,9 +120,7 @@ for (const [state, language] of (["tr", "en"] as const).flatMap((language) =>
       )
         reads.push(request.url());
     });
-    await page.goto(
-      `/league/352490/members/${ENTRY}?mode=${pair.strategy}&rival=${pair.rival_entry_id}`,
-    );
+    await page.goto(`/league/352490/members/${ENTRY}`);
     const issue =
       state === "index-error" || state === "wrong-path"
         ? "index-error"
