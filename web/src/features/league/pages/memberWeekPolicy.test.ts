@@ -112,24 +112,39 @@ describe("the week the top bar names, against the week LIVE names", () => {
     }
   });
 
-  it("moves on to the coming week with LIVE once the week's last match is over", () => {
+  it("keeps the heading and starts the next countdown at the last match boundary", () => {
     // The last match kicked off at 16:30; LIVE follows it until three hours after.
     expect(bar("2026-11-29T19:29:59Z").gameweek).toBe(12);
     expect(live("2026-11-29T19:29:59Z")).toBe(12);
     const time = "2026-11-29T19:30:00Z";
-    expect(bar(time)).toEqual({ gameweek: 13, deadline: "2026-12-01T18:30:00Z", passed: false });
+    expect(bar(time)).toEqual({
+      gameweek: 12,
+      deadlineGameweek: 13,
+      deadline: "2026-12-01T18:30:00Z",
+      passed: false,
+    });
     expect(live(time)).toBe(13);
   });
 
-  it("names the next week, its deadline passed, when that deadline comes before the publish", () => {
+  it("keeps the published heading when the next deadline passes before publication", () => {
     // Week 13's deadline has passed and the tree is still on week 12: before its first
     // kickoff, while it is played, and once it is over.
     for (const time of ["2026-12-01T19:00:00Z", "2026-12-01T21:00:00Z"]) {
-      expect(bar(time)).toEqual({ gameweek: 13, deadline: "2026-12-01T18:30:00Z", passed: true });
+      expect(bar(time)).toEqual({
+        gameweek: 12,
+        deadlineGameweek: 13,
+        deadline: "2026-12-01T18:30:00Z",
+        passed: true,
+      });
       expect(live(time)).toBe(13);
     }
     const time = "2026-12-03T09:00:00Z";
-    expect(bar(time)).toEqual({ gameweek: 14, deadline: "2026-12-05T11:00:00Z", passed: false });
+    expect(bar(time)).toEqual({
+      gameweek: 12,
+      deadlineGameweek: 13,
+      deadline: "2026-12-01T18:30:00Z",
+      passed: true,
+    });
     expect(live(time)).toBe(14);
   });
 
@@ -142,6 +157,16 @@ describe("the week the top bar names, against the week LIVE names", () => {
       passed: false,
     });
     expect(live(time)).toBe(12);
+  });
+
+  it("returns to the ordinary deadline label when the next week is published", () => {
+    const time = "2026-11-30T12:00:00Z";
+    expect(bar(time, 12).deadlineGameweek).toBe(13);
+    expect(bar(time, 13)).toEqual({
+      gameweek: 13,
+      deadline: "2026-12-01T18:30:00Z",
+      passed: false,
+    });
   });
 
   it("keeps the passed week where the calendar names none after the one played", () => {

@@ -225,7 +225,7 @@ export function LeagueMembersView({
     : null;
   const state = memberWeekPolicy(view, now === undefined ? null : fixtures, scoreboard, now ?? 0);
   const deadline = state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
-  // The week LIVE names once it has moved past the published one, as on the member's page.
+  // The heading and the coming deadline follow the same policy as the member page.
   const week = topBarWeek(state, fixtures, view.season, {
     gameweek: state.weeks.topBar ?? view.gameweek,
     deadline,
@@ -261,7 +261,7 @@ export function LeagueMembersView({
   return (
     <div className={styles.page}>
       <header className={barStyles.topBar} data-zone="topbar">
-        <TopWeek {...week} />
+        <TopWeek {...week} now={week.deadlineGameweek !== undefined ? now : undefined} />
         <ScoreBug cells={cells} />
       </header>
 

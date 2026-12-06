@@ -14,6 +14,7 @@ import { useOpenRows } from "../components/useOpenRows";
 import { LeagueDataMissing } from "../dataErrors";
 import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
 import styles from "./LeagueMemberHistoryPage.module.css";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
 import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
 import { useSuggestionHistory } from "../queries";
@@ -69,6 +70,7 @@ export function LeagueMemberHistoryView({ history }: { history: SuggestionHistor
           {copy.back}
         </Link>
         <h1>{copy.title}</h1>
+        <PublicationWeekHeading history={history} />
       </header>
       <PersonalSeasonReport history={history} />
       {weeks.length === 0 ? (

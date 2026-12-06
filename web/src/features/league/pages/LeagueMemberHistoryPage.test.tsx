@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import fixture from "../../../fixtures/weeklySuggestionHistory.json";
@@ -105,7 +106,9 @@ const history = () => structuredClone(fixture) as SuggestionHistory;
 function show(value = history(), language: Language = "tr") {
   return render(
     <LanguageProvider initialLanguage={language}>
-      <MemoryRouter>{withLeague(<LeagueMemberHistoryView history={value} />)}</MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>{withLeague(<LeagueMemberHistoryView history={value} />)}</MemoryRouter>
+      </QueryClientProvider>
     </LanguageProvider>,
   );
 }

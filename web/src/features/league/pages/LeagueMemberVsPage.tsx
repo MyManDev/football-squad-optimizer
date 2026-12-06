@@ -13,6 +13,7 @@ import { summarizeHistory } from "../history/historySummary";
 import { useSuggestionHistory } from "../queries";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
 import { breakdown, movesOf, plainPlan } from "./vsBreakdown";
 import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
 
@@ -80,6 +81,7 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
           {messages.suggestionHistory.back}
         </Link>
         <h1>{copy.title}</h1>
+        <PublicationWeekHeading history={history} />
       </header>
       {week === null ? (
         <EmptyState title={messages.suggestionHistory.empty} />
