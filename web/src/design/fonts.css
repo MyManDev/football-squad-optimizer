@@ -1,9 +1,10 @@
-/* The three type families, served from this site rather than from a third-party host.
+/* The four type families, served from this site rather than from a third-party host.
 
    These are the faces the stylesheets ask for (tokens.css and the component styles):
    Bebas Neue at 400 for posters (page titles, boards and their tags), Space Grotesk at 400,
    500, 600 and 700 for text and section headings, IBM Plex Mono at 500 and 600 for figures,
-   upright only. Bebas Neue has one weight and no lower case; tokens.css turns weight
+   upright only, and Barlow Semi Condensed at 800 for the entry page's title, the face that
+   title was first set in. Bebas Neue has one weight and no lower case; tokens.css turns weight
    synthesis off, so a poster rule that asks for a heavier weight is drawn at 400 and never
    smeared. Plex Mono text that sets no weight of its own asks for 400 and is drawn with the
    500 face.
@@ -18,16 +19,50 @@
    the five Turkish letters taken out of latin-ext. Only woff2 is declared: every browser that
    runs this site's module scripts reads it.
 
-   The files come from @fontsource/bebas-neue, @fontsource/space-grotesk and
-   @fontsource/ibm-plex-mono (SIL Open Font License 1.1, see each package's LICENSE). Under that
+   The files come from @fontsource/barlow-semi-condensed, @fontsource/bebas-neue,
+   @fontsource/space-grotesk and @fontsource/ibm-plex-mono (SIL Open Font License 1.1, see each package's LICENSE). Under that
    license a cut is a Modified Version, which may not carry a Reserved Font Name. IBM Plex Mono
    reserves "Plex": IBM's license says so, although the package's LICENSE, made from the fonts'
    copyright lines, leaves that line out. Its two cuts are therefore named SquadOpt Mono inside
-   the file, and the rules below still call the face IBM Plex Mono. Bebas Neue and Space
-   Grotesk reserve no name, so their cuts keep theirs. The build copies the files into assets/
+   the file, and the rules below still call the face IBM Plex Mono. Barlow Semi Condensed, Bebas
+   Neue and Space Grotesk reserve no name, so their cuts keep theirs. The build copies the
+   files into assets/
    under hashed names, which _headers caches as immutable. fonts.test.ts checks this file
    against the packages and the cut files, and each cut against the package file it was cut
    from. */
+
+/* Barlow Semi Condensed */
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-ext-800-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0100-011D, U+0120-012F, U+0131-015D, U+0160-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("./fonts/barlow-semi-condensed-turkish-800-normal.woff2") format("woff2");
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-800-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 /* Bebas Neue */
 @font-face {

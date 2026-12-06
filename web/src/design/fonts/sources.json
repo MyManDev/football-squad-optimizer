@@ -1,4 +1,10 @@
 {
+  "barlow-semi-condensed-turkish-800-normal.woff2": {
+    "package": "@fontsource/barlow-semi-condensed",
+    "version": "5.3.0",
+    "source": "files/barlow-semi-condensed-latin-ext-800-normal.woff2",
+    "sha256": "3b6c108c546588c6c6bd5b8e6ee4c7d5973f73b09c0bb4fffe05c9165580f86e"
+  },
   "bebas-neue-turkish-400-normal.woff2": {
     "package": "@fontsource/bebas-neue",
     "version": "5.2.7",
