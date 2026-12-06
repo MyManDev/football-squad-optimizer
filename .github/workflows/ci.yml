@@ -50,11 +50,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -c constraints.txt -e ".[api,dev]"
 
+      # opentelemetry-api 1.46.0 (4 Dec 2026) changed get_logger's signature, and the newest
+      # FastAPI this lane installs calls the old one from fastapi/telemetry, so every API test
+      # fails with a TypeError. The pinned environment installs neither. Lift the bound once a
+      # FastAPI release works with it.
       - name: Install (declared ranges)
         if: matrix.python-version != '3.13'
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[api,dev]"
+          python -m pip install -e ".[api,dev]" "opentelemetry-api<1.46"
 
       - name: Weekly runtime without API or development extras
         if: matrix.python-version == '3.13'

@@ -38,6 +38,9 @@ import { recordUsage } from "../../../data/usage";
 import { useShellLayout } from "../../../design/shell/layout";
 import { useLanguage } from "../../../i18n/context";
 import { availableWeek, type WeekEvent } from "../../../lib/weekState";
+import { memberTopBar } from "../pages/memberWeekPolicy";
+import { TopWeek } from "../pages/MemberTopBar";
+import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { useFixtures } from "../../fixtures/data";
 import type { FixturesPayload } from "../../fixtures/types";
 import { GoalMomentLayer } from "../../liveScore/GoalMoment";
@@ -149,6 +152,16 @@ export function LivePage({ dependencies }: { dependencies?: LiveDependencies } =
   const unnamed = messages.leagueMembers.unknownTeam;
   // A squad held is drawn from, though a later read of it fails.
   const entry = squad.data;
+  const now = useMinuteClock();
+  const publishedWeek =
+    entry &&
+    !phase.on &&
+    !replaying &&
+    phase.nextGameweek !== null &&
+    phase.nextGameweek > entry.payload.gameweek
+      ? memberTopBar(entry.payload, fixtures.data, held, null, now).week
+      : null;
+  const gap = publishedWeek?.deadlineGameweek !== undefined ? publishedWeek : null;
   let body: ReactNode;
   if (entry === undefined) {
     body = <LiveState kind={valid && !squad.isError ? "loading" : "empty"} />;
@@ -177,7 +190,7 @@ export function LivePage({ dependencies }: { dependencies?: LiveDependencies } =
       <LiveHeader
         team={entry === undefined ? "" : (entry.payload.entry.team_name ?? unnamed)}
         gameweek={
-          entry === undefined
+          entry === undefined || gap
             ? null
             : phase.on || replaying
               ? (known?.gameweek ?? null)
@@ -185,6 +198,7 @@ export function LivePage({ dependencies }: { dependencies?: LiveDependencies } =
         }
         entryId={entryId}
         light={light}
+        weekHeading={gap ? <TopWeek {...gap} now={now} /> : undefined}
       />
       {body}
     </div>

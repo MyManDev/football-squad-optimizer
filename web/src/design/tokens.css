@@ -20,7 +20,9 @@
 
    Type (Yayın Masası, 25 Nov 2026): Bebas Neue for posters (--font-poster: page titles,
    the boards and their tags, always upper case), Space Grotesk for text and for section
-   headings at 700 (--font-display), IBM Plex Mono for codes and figures. Body is 16 px and
+   headings at 700 (--font-display), IBM Plex Mono for codes and figures. The entry page's
+   title alone keeps Barlow Semi Condensed 800 (--font-entry), as it was first set. Body is
+   16 px and
    nothing is set under 12 px (--step--2). Weight synthesis is off, so the single-weight
    poster face is never smeared into a false bold.
 
@@ -54,6 +56,7 @@
   color-scheme: light;
 
   --font-poster: "Bebas Neue", "Oswald", "Arial Narrow", system-ui, sans-serif;
+  --font-entry: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-display: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-body: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace;
@@ -389,6 +392,21 @@ a:hover {
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* A link standing on its own, out of running text, is a target at least 24 px tall
+   (WCAG 2.2, 2.5.8). Padding on an inline link grows its hit area above and below the text
+   and takes no room in the line, so the text stays where it is and wraps as it did. While
+   the keyboard is on the link the padding goes, which moves nothing either, and the focus ring
+   is drawn close around the text as on any link, clear of the line above. It weighs nothing,
+   so a rule of the link's own that sets a larger area, such as a thumb-sized one on a phone,
+   wins wherever the bundle puts it. */
+:where(.tap-target) {
+  padding-block: 4px;
+}
+
+:where(.tap-target):focus-visible {
+  padding-block: 0;
 }
 
 .visually-hidden {

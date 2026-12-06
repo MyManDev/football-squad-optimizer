@@ -37,6 +37,15 @@ function missing(route: Route) {
 }
 
 /**
+ * The advice service's answer to a GET for a plan it has not stored: 204 with no body,
+ * under the CORS headers it sends the site. A service released before that answered 404
+ * NOT_COMPUTED, which the page reads the same way (`advice-not-stored.spec.ts`).
+ */
+export function adviceNotStored(route: Route, headers: Record<string, string>) {
+  return route.fulfill({ status: 204, headers });
+}
+
+/**
  * A calendar in which the mocked league's gameweek is still open. The member page reads
  * the published calendar to say when a deadline has passed and then stops offering
  * Compute; a spec that mocks a league must not change its outcome with the wall clock,

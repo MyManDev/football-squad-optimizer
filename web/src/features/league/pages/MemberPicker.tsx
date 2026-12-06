@@ -9,7 +9,7 @@ import { LeagueDataMissing } from "../data";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { useLeagueMembers } from "../queries";
 import styles from "./MemberPicker.module.css";
-import { rowsNumbered, teamNumberIn } from "./memberSearch";
+import { rowsMatching } from "./memberSearch";
 
 /**
  * "Sen kimsin?": the league's members by name, each a button that enters as that member
@@ -17,10 +17,11 @@ import { rowsNumbered, teamNumberIn } from "./memberSearch";
  * standings. Nothing else of a member is shown here: no points, rank or value. The entry
  * number stays out of the markup too: each button carries no value attribute.
  *
- * Above the list a field takes the team number the game gives, for a visitor who would
- * rather not read a long list: the row with that number stands alone once found. While the
- * number is on none of the rows read so far and the league has more (`more`), the picker
- * asks for the next page (`onMore`) until the row turns up or the pages run out.
+ * Above the list a field takes the team's name, the manager's name or the team number the
+ * game gives, for a visitor who would rather not read a long list: the rows carrying it
+ * stand alone once found, each still a button. While none of the rows read so far carries
+ * it and the league has more (`more`), the picker asks for the next page (`onMore`) until a
+ * row turns up or the pages run out.
  *
  * A view only: the member gate decides when it shows and what a choice does.
  */
@@ -56,7 +57,7 @@ export function MemberPicker({
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [typed, setTyped] = useState("");
-  const [sought, setSought] = useState<number | null>(null);
+  const [sought, setSought] = useState<string | null>(null);
 
   const sorted = useMemo(() => {
     const collator = new Intl.Collator(locale, { sensitivity: "base" });
@@ -69,9 +70,9 @@ export function MemberPicker({
         a.entryId - b.entryId,
     );
   }, [rows, locale]);
-  const shown = useMemo(() => rowsNumbered(sorted, sought), [sorted, sought]);
+  const shown = useMemo(() => rowsMatching(sorted, sought), [sorted, sought]);
 
-  // A number none of the rows read so far carries asks for the next page, while there is one.
+  // A text none of the rows read so far carries asks for the next page, while there is one.
   const seeking = sought !== null && shown.length === 0 && more;
   useEffect(() => {
     if (seeking && !reading) onMore?.();
@@ -79,7 +80,7 @@ export function MemberPicker({
 
   function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSought(teamNumberIn(typed));
+    setSought(typed.trim() === "" ? null : typed);
   }
 
   // Arriving to choose (from the league number, or from Değiştir) puts focus on the
@@ -118,10 +119,12 @@ export function MemberPicker({
           <input
             type="text"
             className={styles.search}
-            aria-label={copy.teamNumber}
-            placeholder={copy.teamNumber}
-            inputMode="numeric"
+            aria-label={copy.search}
+            placeholder={copy.search}
             autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
             enterKeyHint="search"
             value={typed}
             onChange={(event) => {

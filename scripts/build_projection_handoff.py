@@ -67,6 +67,12 @@ def main() -> int:
         default=None,
         help="override the deadline read from the capture; normally unnecessary",
     )
+    parser.add_argument(
+        "--bare-component",
+        action="store_true",
+        help="publish the component base without the defensive contribution term, as the "
+        "scoreboard's base row needs it",
+    )
     parser.add_argument("--dry-run", action="store_true", help="report, write nothing")
     parser.add_argument(
         "--training-season",
@@ -119,6 +125,7 @@ def main() -> int:
         evidence_manifest_path=arguments.evidence_manifest,
         control_only=arguments.control_only,
         development_only=arguments.development_only,
+        defensive_contribution=not arguments.bare_component,
         **(
             {"training_seasons": tuple(arguments.training_seasons)}
             if arguments.training_seasons is not None
@@ -174,6 +181,23 @@ def main() -> int:
     elif report.get("projection_selection") == "legacy_control_fallback":
         print()
         print(f"Phase C fallback  {report['component_fallback_reason']}")
+    status = report.get("defcon_component_status")
+    if status == "added":
+        component = report["defcon_component"]
+        assert isinstance(component, dict)
+        print()
+        print("Defensive contribution term")
+        for key in (
+            "fitted_gameweeks",
+            "left_out_gameweeks",
+            "players_with_a_term",
+            "players_without_a_stated_chance",
+            "term_total",
+        ):
+            print(f"  {key:42} {component[key]}")
+    elif status == "refused":
+        print()
+        print(f"Defensive contribution term refused  {report['defcon_component_refusal']}")
     print()
     print(f"Identity  {report['model_name']} / {report['model_version']}")
     if not report["version_is_promoted"]:

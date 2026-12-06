@@ -3,15 +3,10 @@ import { atRest } from "./atRest";
 import { expect, test, type Page } from "@playwright/test";
 import { MESSAGES } from "../src/i18n/messages";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
-import { installLeagueMocks } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
 
 const apiOrigin = process.env.VITE_ADVICE_API_ORIGIN;
-
-async function noSidewaysScroll(page: Page): Promise<boolean> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-  );
-}
 
 async function blocking(page: Page) {
   await atRest(page);
@@ -85,23 +80,15 @@ function calendar(alsoPlaying: readonly string[] = []) {
   };
 }
 
-test("a bench row cut on the narrowest phone ends in an ellipsis", async ({ page }) => {
+test("the page's skeleton fits the narrowest phone while the squad is read", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 812 });
   await installLeagueMocks(page);
-  await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
-  await page.goto(`/league/352490/members/${ENTRY}/current-squad`);
-  await expect(
-    page.getByRole("heading", { level: 2, name: MESSAGES.en.leagueMembers.memberSquad }),
-  ).toBeVisible();
-  // The longest of the mock's clubs beside the longest position word runs past its column.
-  const ends = await page
-    .locator("[class*='heldMeta']")
-    .evaluateAll((rows) =>
-      rows
-        .filter((row) => row.scrollWidth > row.clientWidth)
-        .map((row) => getComputedStyle(row).textOverflow),
-    );
-  expect(new Set(ends)).toEqual(new Set(["ellipsis"]));
+  // The squad's read is left unanswered, so the page stays on its skeleton.
+  await page.route(new RegExp(`/data/league/entries/${ENTRY}\\.json(?:\\?.*)?$`), () => undefined);
+  await page.goto(`/league/352490/members/${ENTRY}`);
+  const waiting = MESSAGES.tr.leagueMembers.loadingEntry;
+  await expect(page.getByRole("status").filter({ hasText: waiting })).toBeVisible();
+  await expectNoSidewaysOverflow(page);
 });
 
 for (const language of ["tr", "en"] as const) {
@@ -135,14 +122,14 @@ for (const language of ["tr", "en"] as const) {
     await expect(advanced).not.toHaveAttribute("open");
     await advanced.locator(":scope > summary").click();
     await expect(advanced).toHaveAttribute("open", "");
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await advanced.locator(":scope > summary").click();
     // The squad section draws the plan's eleven upright on a phone, with the bench under it.
     const pitch = page.getByRole("list", { name: copy.squad.pitchLabel });
     await pitch.scrollIntoViewIfNeeded();
     await expect(pitch).toBeVisible();
     await expect(page.getByRole("region", { name: members.bench })).toBeVisible();
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
 
     // The window plan lays each week out as a block instead of scrolling sideways, and
     // stays a table with its column names for a screen reader.
@@ -169,20 +156,19 @@ for (const language of ["tr", "en"] as const) {
     for (const row of await plan.locator("tbody tr").all()) {
       expect((await row.boundingBox())!.height).toBeLessThan(120);
     }
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await page.screenshot({ path: testInfo.outputPath(`member-window-${language}.png`) });
 
     const settings = page.getByRole("region", { name: members.planTitle });
     const compute = settings.getByRole("button", { name: members.computeButton, exact: true });
     await expect(settings.getByRole("radio", { name: /^3 / })).toBeChecked();
-    // The presets head the plan, and the Top 100 influence stays in front beside it (#1248).
-    await expect(settings.getByRole("group", { name: members.templatesTitle })).toBeVisible();
+    // The Top 100 influence stays in front beside the plan (#1248).
     await expect(settings.getByRole("group", { name: /Top 100/ })).toBeVisible();
     await compute.scrollIntoViewIfNeeded();
     await expect(compute).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await blocking(page)).toEqual([]);
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     await page.screenshot({ path: testInfo.outputPath(`member-settings-${language}.png`) });
 
     // Resizing preserves the same controls and selection without a second instance.
@@ -201,16 +187,13 @@ for (const language of ["tr", "en"] as const) {
     await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
     const members = MESSAGES[language].leagueMembers;
     const titles = {
-      "current-squad": members.memberSquad,
-      "what-if": members.whatIfTitle,
       duel: members.duelTitle,
       chips: members.chipsAndTransfers,
-      card: members.cardTitle,
     };
     for (const [tool, title] of Object.entries(titles)) {
       await page.goto(`/league/352490/members/35249001/${tool}?mode=saf-puan&window=1`);
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
-      expect(await noSidewaysScroll(page)).toBe(true);
+      await expectNoSidewaysOverflow(page);
     }
   });
 
@@ -278,7 +261,7 @@ for (const language of ["tr", "en"] as const) {
         return button.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
       }),
     ).toBe(true);
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
     expect(await blocking(page)).toEqual([]);
   });
 
@@ -306,6 +289,10 @@ for (const language of ["tr", "en"] as const) {
       }
       if (route.request().method() === "POST") submissions.push(route.request().postDataJSON());
       const url = route.request().url();
+      if (route.request().method() === "GET" && new URL(url).pathname.endsWith("/advice")) {
+        await adviceNotStored(route, headers);
+        return;
+      }
       const [status, body] = url.endsWith("/capabilities")
         ? [
             200,
@@ -366,7 +353,7 @@ for (const language of ["tr", "en"] as const) {
         exact: true,
       }),
     ).toBeVisible();
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 
   test(`the fixtures open as a sheet over the page from the phone bar in ${language}`, async ({
@@ -412,13 +399,14 @@ for (const language of ["tr", "en"] as const) {
         return [!!inside?.closest("#fixture-sheet"), String(beside?.className).includes("scrim")];
       }),
     ).toEqual([true, true]);
-    // On a screen shorter than its tables it scrolls inside itself and keeps its close
-    // button in view at either end.
+    // On a screen shorter than its tables it scrolls inside itself, up and down only, and keeps
+    // its close button in view at either end.
     await page.setViewportSize({ width: 390, height: 520 });
     const sheetBody = page.locator("#fixture-sheet");
     expect(await sheetBody.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
+    await expectNothingScrollsSidewaysInside(sheetBody);
     for (const to of ["bottom", "top"] as const) {
       await sheetBody.evaluate((element, where) => {
         element.scrollTop = where === "top" ? 0 : element.scrollHeight;
@@ -464,6 +452,6 @@ for (const language of ["tr", "en"] as const) {
     await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toBeVisible();
     await page.locator("[class*=scrim]").click({ position: { x: 16, y: 300 } });
     await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toHaveCount(0);
-    expect(await noSidewaysScroll(page)).toBe(true);
+    await expectNoSidewaysOverflow(page);
   });
 }

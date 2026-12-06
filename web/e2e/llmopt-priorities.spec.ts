@@ -20,14 +20,15 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks, openCalendar } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { adviceNotStored, installLeagueMocks, openCalendar } from "./leagueMocks";
+import { chooseRules, type ChosenDraft } from "./llmoptRules";
 import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
@@ -98,12 +99,6 @@ for (const language of ["tr", "en"] as const)
           },
           { kind: "keep_player", player_id: held[2]!.player_id, ...(total ? { priority: 3 } : {}) },
         ];
-        await routeChat(page, API, (route) =>
-          answer(route, {
-            status: "draft",
-            draft: { hard: [], soft, window, ...(total ? { max_total_cost_tenths: 15 } : {}) },
-          }),
-        );
         type Body = {
           window: 1 | 3;
           preferences: DecisionPreferences;
@@ -156,9 +151,7 @@ for (const language of ["tr", "en"] as const)
               ? JSON.parse(url.searchParams.get("preference_bundle")!)
               : undefined;
             const result = cache.get(key(preferences, bundle));
-            return result
-              ? answer(route, result)
-              : answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+            return result ? answer(route, result) : adviceNotStored(route, HEADERS);
           }
           const body = request.postDataJSON() as Body;
           posts.push(body);
@@ -217,16 +210,11 @@ for (const language of ["tr", "en"] as const)
         });
         await page.clock.install();
         await page.goto(PAGE);
-        await holdModel(page);
-        await page
-          .getByRole("textbox", { name: copy.chat })
-          .fill(
-            total
-              ? "Keep the first player with high priority, avoid the second, and keep the third; total allowance 1.5 points."
-              : "Prefer keeping the first and third players and avoiding the second.",
-          );
-        await page.getByRole("button", { name: copy.send, exact: true }).click();
-        await expect(page.getByText(copy.understood, { exact: true })).toBeVisible();
+        await chooseRules(page, {
+          window,
+          soft,
+          ...(total ? { max_total_cost_tenths: 15 } : {}),
+        } as ChosenDraft);
         expect(posts).toHaveLength(0);
         if (total)
           await expect(page.getByRole("spinbutton", { name: copy.totalLimit })).toHaveValue("1.5");
@@ -290,11 +278,7 @@ for (const language of ["tr", "en"] as const)
           page.getByRole("heading", { name: copy.combinedPlan, exact: true }),
         ).toBeVisible();
         expect(posts).toHaveLength(2);
-        const size = await page.evaluate(() => ({
-          scroll: document.documentElement.scrollWidth,
-          width: globalThis.innerWidth,
-        }));
-        expect(size.scroll).toBeLessThanOrEqual(size.width);
+        await expectNoSidewaysOverflow(page);
         if (failed) {
           await expect(page.getByText(copy.combinedFailed, { exact: true })).toBeVisible();
           await page

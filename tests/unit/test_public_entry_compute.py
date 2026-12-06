@@ -18,7 +18,7 @@ from squadopt.platform.advice_queue import run_advice_worker_once
 from squadopt.platform.advice_read import AdviceBackendNotReadyError, advice_context_identity
 from squadopt.platform.advice_submit import FixedWindowRateLimiter
 from squadopt.platform.advice_worker import build_advice_compute
-from squadopt.platform.backend_runtime import build_backend
+from squadopt.platform.backend_runtime import CANONICAL_SITE_ORIGIN, SITE_ORIGINS, build_backend
 from squadopt.platform.public_entry_inputs import MAX_BUNDLE_BYTES
 
 ENTRY = 987654
@@ -61,7 +61,8 @@ def test_public_team_get_does_no_work_post_deduplicates_and_worker_answers(publi
     identity = backend.contexts.identity()
     before = dict(identity.snapshot.payloads)
     assert not backend.contexts.capture(context).provider.holds(ENTRY, 1)
-    assert client.get(route, params=BODY).status_code == 404
+    unprepared = client.get(route, params=BODY)
+    assert unprepared.status_code == 204 and unprepared.content == b""
     fetch.assert_not_called()
     assert backend.queue_depth() == 0
 
@@ -109,6 +110,29 @@ def test_public_team_get_does_no_work_post_deduplicates_and_worker_answers(publi
     fetch.assert_called_once()
     assert dict(identity.snapshot.payloads) == before
     assert not backend.contexts.capture(context).provider.holds(ENTRY, 1)
+
+
+def test_a_team_with_nothing_prepared_reads_as_204_the_site_may_read(tmp_path, monkeypatch):
+    """Before a plan request pins the team's inputs nothing is stored: 204, with no body."""
+
+    world = worker_tests._deployment(
+        tmp_path, monkeypatch, public_entries=True, allowed_origins=SITE_ORIGINS
+    )
+    backend = world["backend"]
+    fetch = Mock(side_effect=lambda entry, week: json.dumps(bundle(entry, week)).encode())
+    monkeypatch.setattr(backend.public_inputs, "_fetch", fetch)
+    client = TestClient(app_for_capture(backend, worker_tests.world_module.GW2_CAPTURED_AT))
+    for league in (239, 0):
+        response = client.get(
+            f"/api/v1/public/leagues/{league}/entries/{ENTRY}/advice",
+            params=BODY,
+            headers={"Origin": CANONICAL_SITE_ORIGIN},
+        )
+        assert response.status_code == 204
+        assert response.content == b""
+        assert response.headers["access-control-allow-origin"] == CANONICAL_SITE_ORIGIN
+    fetch.assert_not_called()
+    assert backend.queue_depth() == 0
 
 
 def test_public_input_preparation_is_shared_across_simultaneous_requests(public):

@@ -3,7 +3,7 @@ import { expect, test, type Route } from "@playwright/test";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const { leagueId, entryId } = EXAMPLE_CLAIM;
@@ -62,16 +62,6 @@ for (const stage of [
         managers_word: { available: false },
       }),
     );
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: {
-          hard: negative ? [{ kind: "avoid_player", player_id: 990001 }] : [{ kind: "no_hits" }],
-          soft: [],
-          window,
-        },
-      }),
-    );
     await page.route(`${API}/api/v1/leagues/${leagueId}/entries/${entryId}/advice**`, (route) => {
       if (route.request().method() === "OPTIONS") return answer(route, null);
       if (route.request().method() === "POST") {
@@ -117,12 +107,11 @@ for (const stage of [
         : answer(route, { job_id: "invalid-plan", status: "completed" });
     });
 
-    await page.goto(`/league/${leagueId}/members/${entryId}/llmopt`);
-    await holdModel(page);
-    await page
-      .getByRole("textbox", { name: "Plan instructions" })
-      .fill(negative ? "Avoid Excluded Signing." : "No hits.");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
+    await chooseRules(page, {
+      window,
+      hard: negative ? [{ kind: "avoid_player", player_id: 990001 }] : [{ kind: "no_hits" }],
+    });
     const compute = page.getByRole("button", { name: "Compute plans" });
     await compute.click();
     await expect(

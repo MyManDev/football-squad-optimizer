@@ -97,11 +97,13 @@ export function LiveHeader({
   gameweek,
   entryId,
   light,
+  weekHeading,
 }: {
   team: string;
   gameweek: number | null;
   entryId: number;
   light: LiveLight;
+  weekHeading?: ReactNode;
 }) {
   const { messages } = useLanguage();
   const copy = messages.live;
@@ -122,6 +124,7 @@ export function LiveHeader({
           />
         ) : null}
       </h1>
+      {weekHeading}
       {team === "" ? null : (
         <p className={styles.subtitle}>
           {gameweek === null ? team : `${team} · ${messages.suggestionHistory.gameweek(gameweek)}`}
@@ -285,13 +288,13 @@ function ScoreCardPart({
   return (
     <section
       className={styles.score}
-      aria-label={copy.livePoints}
+      aria-label={board.pointsFinal ? copy.weekPoints : copy.livePoints}
       data-live-head
       data-zone="live-score"
     >
       <dl className={styles.scoreGrid}>
         <div className={styles.total}>
-          <dt>{copy.livePoints}</dt>
+          <dt>{board.pointsFinal ? copy.weekPoints : copy.livePoints}</dt>
           <dd>
             <span className={styles.totalFigure} data-live-total>
               <LiveNumber
@@ -352,7 +355,6 @@ function FreshnessPart({
   const copy = messages.live;
   return (
     <div className={styles.fresh} data-zone="live-refresh">
-      <p className={styles.bonus}>{board.final ? copy.bonusAdded : copy.bonusPending}</p>
       <div className={styles.freshEnd}>
         <p className={styles.updated}>
           {copy.updated}{" "}
@@ -413,8 +415,11 @@ function Refresh({
   );
 }
 
+/** An assist's mark: the red square with a white A. */
+const ASSIST_MARK = "🅰️";
+
 /**
- * A ball per goal, an A per assist and a card: three drawn, then the count. A row's glyphs
+ * A ball per goal, a red A per assist and a card: three drawn, then the count. A row's glyphs
  * (`marked`) carry what its motion finds them by.
  */
 function Glyphs({
@@ -448,7 +453,7 @@ function Glyphs({
       ))}
       {repeat(assists, "assist", (index) => (
         <span key={`a${index}`} className={styles.assist} data-live-glyph={mark("assist")}>
-          A
+          {ASSIST_MARK}
         </span>
       ))}
       {card ? <span className={styles.card} data-live-glyph={mark("card")} /> : null}

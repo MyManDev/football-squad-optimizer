@@ -74,6 +74,7 @@ export function PageShell({
   onChangeMember,
   whoExtra = null,
   live = null,
+  liveWeek = true,
 }: {
   children: ReactNode;
   identity?: ShellIdentity;
@@ -82,6 +83,8 @@ export function PageShell({
   whoExtra?: ReactNode;
   /** The address the phone bar's LIVE pill opens, or null for no pill. */
   live?: string | null;
+  /** Whether the live week is being played now: the sidebar lists LIVE only then. */
+  liveWeek?: boolean;
 }) {
   const { messages } = useLanguage();
   const copy = messages.shell;
@@ -131,7 +134,7 @@ export function PageShell({
     if (!same || lastSeen.search !== search)
       setLastSeen({ leagueId: here.leagueId, entryId: here.entryId, search });
   }
-  const items = navItems(location, identity, lastSeen);
+  const items = navItems(location, identity, lastSeen, liveWeek);
 
   const closeOverlays = useCallback(() => {
     setDrawerOpen(false);

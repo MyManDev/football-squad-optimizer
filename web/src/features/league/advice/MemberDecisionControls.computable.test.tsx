@@ -1,15 +1,16 @@
 /**
  * The controls with a compute service answering: an option the publish did not solve is
- * offered wherever the service computes it, and only there. The example publish solved a
- * rival strategy at one week, no Top 100 setting and no manager's word, so everything
- * beyond that is enabled here by the capabilities alone.
+ * offered wherever the service computes it, and only there. The example publish solved the
+ * most-points plan at one, three and five weeks, no Top 100 setting and no manager's word,
+ * so everything beyond that is enabled here by the capabilities alone. Where a test needs a
+ * window nobody published, its publish solved the one week only.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { EntryAdviceIndex } from "../types";
 import type { AdviceCapabilities } from "./adviceCapabilities";
@@ -20,14 +21,10 @@ import { TOP100_WEIGHTS } from "./top100";
 
 afterEach(cleanup);
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const BASE = mockEntryAdviceIndex(ENTRY).payload;
-const DEFAULT_RIVAL = BASE.default_rival_entry_id!;
-const DECLARED = BASE.unavailable[0]!;
-const OTHER_RIVAL = BASE.rival_entry_ids.find(
-  (id) => id !== DEFAULT_RIVAL && id !== DECLARED.rival_entry_id,
-)!;
+// A publish whose most-points plan solved at one week only.
+const ONE_WEEK: EntryAdviceIndex = { ...BASE, windows: { ...BASE.windows, "saf-puan": [1] } };
 
 const WHOLE_MENU: AdviceCapabilities = {
   leagueId: BASE.league_id,
@@ -59,12 +56,7 @@ function renderControls(
   return render(
     <LanguageProvider initialLanguage="tr">
       <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}?${search}`]}>
-        <MemberDecisionControls
-          entryId={ENTRY}
-          members={MEMBERS}
-          index={index}
-          capabilities={capabilities}
-        />
+        <MemberDecisionControls entryId={ENTRY} index={index} capabilities={capabilities} />
         <Location />
       </MemoryRouter>
     </LanguageProvider>,
@@ -82,8 +74,8 @@ function enabledValues(name: string): string[] {
 }
 
 describe("the controls without capabilities", () => {
-  it("keep a rival strategy at one week, and the unsolved switches off", () => {
-    renderControls("mode=ortak-koru", null);
+  it("keep the windows the publish solved, and the unsolved switches off", () => {
+    renderControls("", null, ONE_WEEK);
     expect(enabledValues("window")).toEqual(["1"]);
     expect(enabledValues("top100")).toEqual([]);
     expect(inputs("llm")[0]!.disabled).toBe(true);
@@ -138,7 +130,7 @@ describe("the controls with the service's capabilities", () => {
       expect(query().get("top100")).toBe("20");
     },
   );
-  it.each(["mode=saf-puan&window=3", "mode=ortak-koru&window=1"])(
+  it.each(["window=3", "window=5"])(
     "says what to change where service-only chips are disabled for %s",
     (search) => {
       const { container } = renderControls(search, {
@@ -149,37 +141,35 @@ describe("the controls with the service's capabilities", () => {
       expect(inputs("chip").find((input) => input.value === "bboost")).toBeDisabled();
     },
   );
-  it("open a rival strategy's longer windows and every setting", () => {
-    renderControls("mode=ortak-koru", WHOLE_MENU);
+  it("open the longer windows nobody published, and every setting there", () => {
+    renderControls("window=3", WHOLE_MENU, ONE_WEEK);
     expect(enabledValues("window")).toEqual(["1", "3", "5"]);
     expect(enabledValues("top100")).toEqual(TOP100_WEIGHTS.map(String));
     // The word stays a one-week pure-points switch, whoever computes it.
     expect(inputs("llm")[0]!.disabled).toBe(true);
 
-    fireEvent.click(inputs("window")[1]!);
-    expect(query().get("window")).toBe("3");
+    fireEvent.click(inputs("window")[2]!);
+    expect(query().get("window")).toBe("5");
     fireEvent.click(inputs("top100")[3]!);
     expect(query().get("top100")).toBe("20");
     expect(inputs("top100")[3]!.checked).toBe(true);
   });
 
-  it("let any member be the rival at a window nobody published, except a declared pair", () => {
-    renderControls("mode=fark-yarat&window=3", WHOLE_MENU);
-    const options = Array.from(document.querySelectorAll<HTMLOptionElement>("select option"));
-    const byId = (id: number) => options.find((option) => option.value === String(id))!;
-    expect(byId(OTHER_RIVAL).disabled).toBe(false);
-    expect(byId(DEFAULT_RIVAL).disabled).toBe(false);
-    fireEvent.change(document.querySelector("select")!, { target: { value: String(OTHER_RIVAL) } });
-    expect(query().get("rival")).toBe(String(OTHER_RIVAL));
-    expect(document.querySelector<HTMLSelectElement>("select")!.value).toBe(String(OTHER_RIVAL));
-  });
-
-  it("keep a pair the producer declared impossible off", () => {
-    renderControls(`mode=${DECLARED.strategy}`, WHOLE_MENU);
-    const option = Array.from(document.querySelectorAll<HTMLOptionElement>("select option")).find(
-      (candidate) => candidate.value === String(DECLARED.rival_entry_id),
-    )!;
-    expect(option.disabled).toBe(true);
+  it("keep a window the producer declared impossible off", () => {
+    const index: EntryAdviceIndex = {
+      ...BASE,
+      unavailable: [
+        ...BASE.unavailable,
+        {
+          strategy: "saf-puan",
+          rival_entry_id: null,
+          window: 5,
+          reason: "No five-week plan exists from this squad.",
+        },
+      ],
+    };
+    renderControls("", WHOLE_MENU, index);
+    expect(enabledValues("window")).toEqual(["1", "3"]);
   });
 
   it("switch the manager's word on where only the service has it", () => {
@@ -198,26 +188,19 @@ describe("the controls with the service's capabilities", () => {
     expect(enabledValues("window")).toEqual(["1", "3", "5"]);
   });
 
-  it("offer a strategy the publish did not list when the service computes it", () => {
-    const index: EntryAdviceIndex = {
-      ...BASE,
-      strategies: ["saf-puan"],
-      windows: { "saf-puan": [1] },
-      computed: [],
-    };
-    renderControls("", null, index);
-    expect(inputs("strategy").map((input) => input.value)).toEqual(["saf-puan"]);
+  it("offer the windows the publish did not list where the service computes them", () => {
+    renderControls("", null, ONE_WEEK);
+    expect(enabledValues("window")).toEqual(["1"]);
     cleanup();
-    renderControls("", WHOLE_MENU, index);
-    expect(enabledValues("strategy")).toEqual(["saf-puan", "ortak-koru", "fark-yarat"]);
+    renderControls("", WHOLE_MENU, ONE_WEEK);
     expect(enabledValues("window")).toEqual(["1", "3", "5"]);
     cleanup();
     renderControls(
       "",
-      { ...WHOLE_MENU, strategies: { "saf-puan": WHOLE_MENU.strategies["saf-puan"]! } },
-      index,
+      { ...WHOLE_MENU, strategies: { "saf-puan": { windows: [1, 3], requiresRival: false } } },
+      ONE_WEEK,
     );
-    expect(inputs("strategy").map((input) => input.value)).toEqual(["saf-puan"]);
+    expect(enabledValues("window")).toEqual(["1", "3"]);
   });
 
   it("leave the chips exactly as they were: off while a switch is on, and the reverse", () => {

@@ -1,6 +1,7 @@
 import { Card } from "../../design/components/Card";
 import { ClubSwatch } from "../../design/components/ClubSwatch";
 import { useLanguage } from "../../i18n/context";
+import type { WeekEvent } from "../../lib/weekState";
 import { FixtureChoice } from "./FixtureChoice";
 import type { FixturesCopy } from "./fixturesCopy";
 import { fixtureDay, fixtureTime } from "./kickoff";
@@ -57,6 +58,7 @@ export function TeamFixtures({
   club,
   onChoose,
   copy,
+  events = [],
 }: {
   payload: FixturesPayload;
   now?: number;
@@ -64,9 +66,10 @@ export function TeamFixtures({
   club: FixtureTeam;
   onChoose: (code: string) => void;
   copy: FixturesCopy;
+  events?: readonly WeekEvent[];
 }) {
   const { messages } = useLanguage();
-  const weeks = clubWeeksAhead(payload, club.short_name, now);
+  const weeks = clubWeeksAhead(payload, club.short_name, now, events);
   return (
     <>
       <FixtureChoice

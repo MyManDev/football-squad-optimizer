@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
-import {
-  availableWindows,
-  canComputeAdvice,
-  selectedAdviceRequest,
-  resolvePublishedAdvice,
-} from "./adviceSelection";
+import type { EntryAdviceIndex } from "../types";
+import { availableWindows, selectedAdviceRequest, resolvePublishedAdvice } from "./adviceSelection";
 
 const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const HUMANS = MEMBERS.filter((member) => member.member_kind === "human");
@@ -15,13 +11,10 @@ const RIVAL = HUMANS[1]!.entry_id;
 
 describe("advice selection", () => {
   it("removes a rival from pure-points requests and carries the page's season and week", () => {
-    const request = selectedAdviceRequest(
-      new URLSearchParams(`rival=${RIVAL}`),
-      352490,
-      ENTRY,
-      MEMBERS,
-      { season: "2026-27", gameweek: 3 },
-    );
+    const request = selectedAdviceRequest(new URLSearchParams(`rival=${RIVAL}`), 352490, ENTRY, {
+      season: "2026-27",
+      gameweek: 3,
+    });
 
     expect(request).toEqual({
       leagueId: 352490,
@@ -32,79 +25,31 @@ describe("advice selection", () => {
       season: "2026-27",
       gameweek: 3,
     });
-    expect(canComputeAdvice(request)).toBe(true);
   });
 
-  it("preserves research selections without treating them as computable aliases", () => {
-    const request = selectedAdviceRequest(
-      new URLSearchParams(`mode=garantici&window=3&rival=${RIVAL}`),
-      352490,
-      ENTRY,
-      MEMBERS,
-    );
-
-    expect(request).toMatchObject({ strategy: "garantici", window: 3, rivalEntryId: RIVAL });
-    expect(canComputeAdvice(request)).toBe(false);
+  it("asks for the most points over the window an older link names, whatever its mode and rival", () => {
+    for (const [params, window] of [
+      [`mode=garantici&window=3&rival=${RIVAL}`, 3],
+      ["mode=agresif", 1],
+      ["mode=asiri-agresif&window=5", 5],
+      ["mode=ortak-koru", 1],
+      [`mode=fark-yarat&rival=${RIVAL}&window=5`, 5],
+      ["mode=made-up&rival=999999", 1],
+    ] as const) {
+      expect(selectedAdviceRequest(new URLSearchParams(params), 352490, ENTRY), params).toEqual({
+        leagueId: 352490,
+        entryId: ENTRY,
+        strategy: "saf-puan",
+        window,
+        rivalEntryId: null,
+      });
+    }
   });
 
-  it("gives a rival strategy the producer's default rival when none is named", () => {
-    const request = selectedAdviceRequest(
-      new URLSearchParams("mode=ortak-koru"),
-      352490,
-      ENTRY,
-      MEMBERS,
-      undefined,
-      RIVAL,
-    );
-    expect(request).toMatchObject({ strategy: "ortak-koru", window: 1, rivalEntryId: RIVAL });
-    expect(canComputeAdvice(request)).toBe(true);
-  });
-
-  it("keeps a named rival that is a league member and drops one that is not", () => {
-    const other = HUMANS[2]!.entry_id;
-    const named = selectedAdviceRequest(
-      new URLSearchParams(`mode=fark-yarat&rival=${other}`),
-      352490,
-      ENTRY,
-      MEMBERS,
-      undefined,
-      RIVAL,
-    );
-    expect(named.rivalEntryId).toBe(other);
-    const stranger = selectedAdviceRequest(
-      new URLSearchParams("mode=fark-yarat&rival=999999"),
-      352490,
-      ENTRY,
-      MEMBERS,
-      undefined,
-      RIVAL,
-    );
-    expect(stranger.rivalEntryId).toBe(RIVAL);
-  });
-
-  it("cannot compute a rival strategy without any rival, nor over a longer window", () => {
-    const alone = selectedAdviceRequest(new URLSearchParams("mode=ortak-koru"), 352490, ENTRY, []);
-    expect(alone.rivalEntryId).toBeNull();
-    expect(canComputeAdvice(alone)).toBe(false);
-    const long = selectedAdviceRequest(
-      new URLSearchParams(`mode=ortak-koru&window=3&rival=${RIVAL}`),
-      352490,
-      ENTRY,
-      MEMBERS,
-    );
-    expect(canComputeAdvice(long)).toBe(false);
-  });
-
-  it("computes pure points at three and five weeks", () => {
+  it("asks for pure points at three and five weeks", () => {
     for (const window of [3, 5]) {
-      const request = selectedAdviceRequest(
-        new URLSearchParams(`window=${window}`),
-        352490,
-        ENTRY,
-        MEMBERS,
-      );
+      const request = selectedAdviceRequest(new URLSearchParams(`window=${window}`), 352490, ENTRY);
       expect(request).toMatchObject({ strategy: "saf-puan", window, rivalEntryId: null });
-      expect(canComputeAdvice(request)).toBe(true);
     }
   });
 
@@ -122,15 +67,12 @@ describe("advice selection", () => {
 
 describe("index-authoritative advice selection", () => {
   const index = mockEntryAdviceIndex(ENTRY).payload;
+  const declaredPair = index.unavailable[0]!;
   const resolve = (params: string, publication = index) =>
-    resolvePublishedAdvice(
-      new URLSearchParams(params),
-      index.league_id,
-      ENTRY,
-      MEMBERS,
-      publication,
-      { season: index.season, gameweek: index.gameweek },
-    );
+    resolvePublishedAdvice(new URLSearchParams(params), index.league_id, ENTRY, publication, {
+      season: index.season,
+      gameweek: index.gameweek,
+    });
 
   it("resolves only listed standard pure-points windows and strips rival", () => {
     for (const window of [1, 3, 5]) {
@@ -142,34 +84,29 @@ describe("index-authoritative advice selection", () => {
     }
   });
   it.each([
-    "mode=garantici",
-    "mode=made-up",
-    "window=9",
-    "mode=ortak-koru&window=3",
-    "mode=fark-yarat&rival=99999999",
-    `mode=fark-yarat&rival=${ENTRY}`,
-  ])("rejects unsupported URL/template %s", (params) => {
-    expect(resolve(params)).toMatchObject({ status: "not-listed", path: null });
+    ["mode=garantici", 1],
+    ["mode=made-up", 1],
+    ["mode=ortak-koru&window=3", 3],
+    [`mode=ortak-koru&window=5&rival=${RIVAL}`, 5],
+    ["mode=fark-yarat&rival=99999999", 1],
+    [`mode=fark-yarat&rival=${ENTRY}`, 1],
+    [`mode=${declaredPair.strategy}&rival=${declaredPair.rival_entry_id}`, 1],
+  ])("reads the older link %s as the most-points plan for window %i", (params, window) => {
+    expect(resolve(params)).toMatchObject({
+      status: "ready",
+      path: `advice/${ENTRY}/saf-puan/${window}.json`,
+      reason: null,
+      request: { strategy: "saf-puan", window, rivalEntryId: null },
+    });
   });
-  it("requires a computed pair with the exact member, strategy, week and rival path", () => {
-    const row = index.computed[0]!;
-    const params = `mode=${row.strategy}&rival=${row.rival_entry_id}`;
-    expect(resolve(params)).toMatchObject({ status: "ready", path: row.path });
-    for (const path of [
-      "https://other.example/plan.json",
-      "../plan.json",
-      `advice/${ENTRY}/fark-yarat/1/vs-999999.json`,
-    ]) {
-      expect(resolve(params, { ...index, computed: [{ ...row, path }] })).toMatchObject({
-        status: "not-listed",
-        path: null,
-      });
-    }
-    expect(resolve(params, { ...index, computed: [] }).path).toBeNull();
-    expect(resolve(params, { ...index, rival_entry_ids: [] }).path).toBeNull();
-  });
+  it.each(["window=9", "mode=garantici&window=9"])(
+    "rejects the unsupported window in %s",
+    (params) => {
+      expect(resolve(params)).toMatchObject({ status: "not-listed", path: null });
+    },
+  );
   it("distinguishes no index, empty index, wrong context and a declared failure", () => {
-    expect(resolvePublishedAdvice(new URLSearchParams(), 352490, ENTRY, MEMBERS, null).status).toBe(
+    expect(resolvePublishedAdvice(new URLSearchParams(), 352490, ENTRY, null).status).toBe(
       "index-missing",
     );
     expect(resolve("", { ...index, strategies: [], computed: [], windows: {} })).toMatchObject({
@@ -177,30 +114,17 @@ describe("index-authoritative advice selection", () => {
       path: null,
     });
     expect(resolve("", { ...index, entry_id: ENTRY + 1 }).status).toBe("index-error");
-    const unavailable = index.unavailable[0]!;
-    expect(
-      resolve(`mode=${unavailable.strategy}&rival=${unavailable.rival_entry_id}`),
-    ).toMatchObject({
+    const declared: EntryAdviceIndex = {
+      ...index,
+      unavailable: [
+        ...index.unavailable,
+        { strategy: "saf-puan", rival_entry_id: null, window: 3, reason: "no plan" },
+      ],
+    };
+    expect(resolve("window=3", declared)).toMatchObject({
       status: "declared-unavailable",
-      reason: unavailable.reason,
+      reason: "no plan",
       path: null,
     });
-  });
-  it("keeps each declared window when one rival pair has multiple exact computed paths", () => {
-    const pair = index.computed[0]!;
-    const three = `advice/${ENTRY}/${pair.strategy}/3/vs-${pair.rival_entry_id}.json`;
-    const publication = {
-      ...index,
-      windows: { ...index.windows, [pair.strategy]: [1, 3] as (1 | 3)[] },
-      computed: [...index.computed, { ...pair, path: three }],
-    };
-    for (const window of [1, 3]) {
-      const selection = resolve(
-        `mode=${pair.strategy}&rival=${pair.rival_entry_id}&window=${window}`,
-        publication,
-      );
-      expect(selection).toMatchObject({ status: "ready", path: window === 1 ? pair.path : three });
-      expect(canComputeAdvice(selection.request)).toBe(window === 1);
-    }
   });
 });

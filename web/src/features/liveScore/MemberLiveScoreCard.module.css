@@ -15,51 +15,80 @@
   opacity: 0.65;
 }
 
-.bonus {
-  margin: 0.5rem 0 1rem;
+/* Beside the title: when the figures were read, then the refresh. The time wraps under the
+   title on a narrow phone before it squeezes the button. */
+.aside {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
 }
 
-.details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.75rem 1.5rem;
-  margin: 0;
-}
-
-.details dt,
-.substitutions small {
-  font-size: 0.8rem;
-}
-
-.details dd {
-  margin: 0.2rem 0 0;
-  overflow-wrap: anywhere;
-}
-
-.substitutions h3 {
-  font: inherit;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-
-.substitutions ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.substitutions li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 0.5rem;
-  padding-block: 0.35rem;
-}
-
-.substitutions span {
-  overflow-wrap: anywhere;
+.updated {
+  font-variant-numeric: tabular-nums;
 }
 
 /* The live score takes the GOL moment's points; it pops as a block when they arrive. */
 .total {
   display: inline-block;
+}
+
+/*
+ * The card's place while its first read is on its way (MemberLiveScoreHold): Card's region
+ * (a hairline, then its parts a gap apart) with each part as tall as the card draws it, from
+ * the same tokens and units and in the same grid, so a phone's two-column figures take the
+ * room they will, and a larger text size grows both alike.
+ */
+.hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.bone {
+  display: block;
+  border-radius: var(--radius-s);
+  background: var(--color-surface-2);
+}
+
+/* Card's heading row: the title's line beside the refresh button. */
+.holdHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Card's title: --step-1 on a 1.2 line. */
+.holdTitle {
+  inline-size: min(60%, 12rem);
+  block-size: calc(1.2 * var(--step-1));
+}
+
+/* The refresh button's own least height. */
+.holdRefresh {
+  inline-size: 5rem;
+  block-size: 44px;
+}
+
+/* StatRow's grid: three across, two on a phone. */
+.holdFigures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+/* One figure as Stat draws it: its hairline and padding, the label's 16 px line, the 2 px gap
+   and the value, --step-2 on a 1.1 line. */
+.holdFigure {
+  block-size: calc(1px + var(--space-2) + 16px + 2px + 1.1 * var(--step-2));
+}
+
+@media (max-width: 480px) {
+  .holdFigures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

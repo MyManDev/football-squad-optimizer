@@ -10,12 +10,23 @@ public bootstrap's deadlines (cached under ``data/runtime/weekly-schedule`` for 
 clock and the markers of the runs it has already started, it starts at most one weekly run, for
 the first gameweek whose deadline is still ahead:
 
-- the final run, once per gameweek, from the deadline minus the lead;
-- a morning run, once per UTC day, from the morning time, unless the final run would start
-  before a morning run could finish;
+- the final run, once per gameweek, from the deadline minus the lead, once the gameweek before
+  is over: a midweek round can close a day after the one before it, and a capture taken while
+  that week is being played is mid-gameweek, which the handoff refuses. It waits tick by tick
+  while a run still fits before the deadline;
+- a morning run, once per UTC day, from the morning time, once the gameweek before is over,
+  unless the final run would start before a morning run could finish;
 - inside a fixture gap, where that deadline is more than the lead-time window away at the
   morning time, one morning run only, the first once the gameweek before has settled, which
   publishes its settled view; the other mornings start nothing until the window (D4 on #1243).
+
+A gameweek is over once every match of it is finished in the game's fixture list, which the
+gate reads on a tick whose answer turns on it, or once its event is finished and checked in
+the bootstrap. The check follows the last match by many hours (gameweek 13 of 2026-27 was
+unchecked thirteen hours after its last kick-off with every fixture finished), and the next
+week's advice needs the matches, not the check. The settled view of a fixture gap is the one
+run that waits for the check itself: it is the only run for days, and what it publishes about
+the week before should be final.
 
 Deadlines decide, not weekdays, so a midweek deadline needs no exception. A start leaves its
 marker (``started/morning-<date>.json``, ``started/settled-<season>-gw<NN>.json`` for the
@@ -75,6 +86,8 @@ from squadopt.data.atomic import replace_retrying
 from squadopt.data.errors import DataError
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
+    FIXTURES_PAYLOAD,
+    completed_gameweeks,
     gameweek_deadlines,
     scored_gameweeks,
 )
@@ -181,6 +194,8 @@ class Decision:
     final_start: datetime
     marker: str
     reason: str
+    #: The gameweek before, when it was not over: what a morning or a final run waited for.
+    unfinished: int | None = None
 
 
 def utc_text(instant: datetime) -> str:
@@ -230,6 +245,7 @@ def decide(
     markers: Collection[str],
     *,
     settled: Collection[int] = frozenset(),
+    played: Collection[int] = frozenset(),
     morning_utc: str = MORNING_UTC,
     lead_hours: float = FINAL_LEAD_HOURS,
     run_hours: float = RUN_HOURS,
@@ -237,9 +253,11 @@ def decide(
 ) -> Decision:
     """Pure: the action of this tick, from the deadlines, the clock and the runs started.
 
-    `settled` holds the gameweeks the bootstrap says are finished and checked. A fixture gap
-    reads it for the settled view, and a morning run inside the window waits for the gameweek
-    before to be in it: until then a capture is mid-gameweek and the handoff refuses it.
+    `settled` holds the gameweeks the bootstrap says are finished and checked, and `played`
+    the ones whose every match is finished in the fixture list. A fixture gap reads `settled`
+    alone, for the settled view. Both a morning run inside the window and the final run wait
+    for the gameweek before to be in either: until then a capture is mid-gameweek and the
+    handoff refuses it. The final run waits while a run still fits before the deadline.
     """
 
     if lead_hours < run_hours:
@@ -259,8 +277,13 @@ def decide(
     morning = f"morning-{now.astimezone(UTC):%Y-%m-%d}"
     morning_from = morning_start(now, morning_utc)
 
+    listed = {week for week, _ in events}
+    before = gameweek - 1
+    over = before in settled or before in played
+    unfinished = before if before in listed and not over else None
+
     def chosen(action: Action, reason: str, marker: str = "") -> Decision:
-        return Decision(action, gameweek, deadline, final_start, marker, reason)
+        return Decision(action, gameweek, deadline, final_start, marker, reason, unfinished)
 
     if now >= final_start:
         if final in markers:
@@ -268,10 +291,19 @@ def decide(
         if deadline - now < run:
             # Rounded half away from zero, as .NET's "0" format rounds.
             minutes = math.floor((deadline - now).total_seconds() / 60 + 0.5)
+            cause = "" if unfinished is None else f"gameweek {unfinished} is not over, "
             return chosen(
                 "missed",
-                f"the final run for gameweek {gameweek} did not start: the deadline is "
+                f"the final run for gameweek {gameweek} did not start: {cause}the deadline is "
                 f"{minutes} min away and a run takes about {_hours(run_hours)} h",
+            )
+        if unfinished is not None:
+            # A final run started while the week before is being played stops at the handoff
+            # and the week has no advice, so waiting loses nothing that starting would give.
+            return chosen(
+                "none",
+                f"gameweek {unfinished} is not over yet; the final run for gameweek "
+                f"{gameweek} waits for it until {utc_text(deadline - run)}",
             )
         return chosen("final", f"the final run for gameweek {gameweek}", final)
     if now < morning_from:
@@ -306,15 +338,13 @@ def decide(
         )
     if morning in markers:
         return chosen("none", "today's morning run has already started")
-    previous = gameweek - 1
-    listed = {week for week, _ in events}
-    if previous in listed and previous not in settled:
+    if unfinished is not None:
         # GW12 of 2026-27 closed six days after GW11, inside the window while GW11 was still
         # being played; each morning run then stopped at the handoff and raised an alarm.
         return chosen(
             "none",
-            f"gameweek {previous} is not finished and checked yet; morning runs for gameweek "
-            f"{gameweek} wait for it",
+            f"gameweek {unfinished} is not over yet; morning runs for gameweek {gameweek} "
+            "wait for it",
         )
     if final_start - now < run:
         return chosen(
@@ -387,6 +417,49 @@ def published_season(workspace: Path) -> str:
 
 def fpl_bootstrap() -> bytes:
     return fetch(ENDPOINTS[BOOTSTRAP_PAYLOAD])
+
+
+def fpl_fixtures(gameweek: int) -> bytes:
+    """One gameweek's matches from the game's fixture list, a few kilobytes of it."""
+
+    return fetch(f"{ENDPOINTS[FIXTURES_PAYLOAD]}?event={gameweek}")
+
+
+def matches_over(gameweek: int, read: Callable[[int], bytes]) -> bool:
+    """Whether every match of `gameweek` is finished in the fixture list `read` answers.
+
+    A read that fails, and a list that does not read, leave the week as not over: the gate
+    waits one more tick, as it did before it read fixtures at all, and raises no alarm.
+    """
+
+    try:
+        return gameweek in completed_gameweeks(read(gameweek))
+    except (DataError, OSError) as error:
+        print(f"fixtures: gameweek {gameweek} is taken as not over, its matches did not read")
+        print(f"fixtures: {error}")
+        return False
+
+
+def decide_on_matches(
+    decided: Callable[[Collection[int]], Decision], read: Callable[[int], bytes]
+) -> Decision:
+    """The tick's decision, the gameweek before judged by its matches where they decide.
+
+    `decided` answers the decision for the gameweeks whose every match is finished. The
+    bootstrap alone answers first. Where it does not call the gameweek before finished and
+    checked, that week's matches are read only on a tick whose answer turns on them: not
+    while today's run has already started, and not inside a fixture gap, whose settled view
+    waits for the check.
+    """
+
+    waiting = decided(frozenset())
+    before = waiting.unfinished
+    if before is None:
+        return waiting
+    over = decided(frozenset({before}))
+    if (over.action, over.reason) == (waiting.action, waiting.reason):
+        return waiting
+    return over if matches_over(before, read) else waiting
 
 
 def cached_bootstrap(cache: Path, now: datetime, read: Callable[[], bytes]) -> bytes:
@@ -682,13 +755,18 @@ def alarm_text(subject: str, verb: str, stage: str, detail: str) -> str:
 
 def missed_alarm(decision: Decision, season: str, now: datetime, run_hours: float) -> str:
     minutes = math.floor((decision.deadline - now).total_seconds() / 60 + 0.5)
+    waited = (
+        ""
+        if decision.unfinished is None
+        else f"gameweek {decision.unfinished} was still not over, "
+    )
     return alarm_text(
         f"the final run for gameweek {decision.gameweek} "
         f"(`final-{season}-gw{decision.gameweek:02d}`)",
         "was missed",
         "gate",
-        f"At {utc_text(now)} the deadline {utc_text(decision.deadline)} was {minutes} min "
-        f"away and a run takes about {_hours(run_hours)} h, so no run was started.",
+        f"At {utc_text(now)} {waited}the deadline {utc_text(decision.deadline)} was {minutes} "
+        f"min away and a run takes about {_hours(run_hours)} h, so no run was started.",
     )
 
 
@@ -912,6 +990,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--bootstrap", type=Path, help="a bootstrap-static document to read instead of the FPL API"
     )
+    parser.add_argument(
+        "--fixtures",
+        type=Path,
+        help=(
+            "a fixtures document to read instead of the FPL API; with --bootstrap and without "
+            "this, no fixtures are read and only a finished and checked gameweek is over"
+        ),
+    )
     parser.add_argument("--now", type=_instant, help="the gate's clock, a UTC instant")
     parser.add_argument("--morning-utc", default=MORNING_UTC)
     parser.add_argument("--final-lead-hours", type=float, default=FINAL_LEAD_HOURS)
@@ -953,6 +1039,7 @@ def main(
     runner: Runner = run_logged,
     acquire: Acquire = club_news_acquire.main,
     read_bootstrap: Callable[[], bytes] = fpl_bootstrap,
+    read_fixtures: Callable[[int], bytes] = fpl_fixtures,
     release: Release | None = None,
     notify: Notify = comment_on_slot_issue,
     clock: Clock = time.monotonic,
@@ -960,8 +1047,9 @@ def main(
 ) -> int:
     """Decide this tick and start its run, and release the run only with ``--release``.
 
-    `runner`, `acquire`, `read_bootstrap`, `release`, `notify`, `clock` and `peaks` are seams;
-    `release` is the chain with the backend hook ``--backend`` names unless a test passes one.
+    `runner`, `acquire`, `read_bootstrap`, `read_fixtures`, `release`, `notify`, `clock` and
+    `peaks` are seams; `release` is the chain with the backend hook ``--backend`` names unless
+    a test passes one.
     """
 
     arguments = build_parser().parse_args(argv)
@@ -977,17 +1065,35 @@ def main(
             bootstrap = read_bootstrap()  # held in memory: a dry run writes nothing
         else:
             bootstrap = cached_bootstrap(state / "bootstrap.json", now, read_bootstrap)
-        decision = decide(
-            schedule_events(bootstrap),
-            now,
-            season,
-            started_markers(state / "started"),
-            settled=scored_gameweeks(bootstrap),
-            morning_utc=arguments.morning_utc,
-            lead_hours=arguments.final_lead_hours,
-            run_hours=arguments.run_hours,
-            window_days=arguments.lead_window_days,
-        )
+        events = schedule_events(bootstrap)
+        markers = started_markers(state / "started")
+        settled = scored_gameweeks(bootstrap)
+
+        def decided(played: Collection[int] = frozenset()) -> Decision:
+            """This tick's decision, given the gameweeks whose every match is finished."""
+
+            return decide(
+                events,
+                now,
+                season,
+                markers,
+                settled=settled,
+                played=played,
+                morning_utc=arguments.morning_utc,
+                lead_hours=arguments.final_lead_hours,
+                run_hours=arguments.run_hours,
+                window_days=arguments.lead_window_days,
+            )
+
+        def held_fixtures(gameweek: int) -> bytes:
+            return Path(arguments.fixtures).read_bytes()
+
+        if arguments.fixtures is not None:
+            decision = decide_on_matches(decided, held_fixtures)
+        elif arguments.bootstrap is not None:
+            decision = decided()  # a held bootstrap with no fixtures beside it reads no network
+        else:
+            decision = decide_on_matches(decided, read_fixtures)
     except (DataError, OSError, ValueError) as error:
         print(f"Refused: {error}")
         if not arguments.dry_run:

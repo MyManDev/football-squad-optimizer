@@ -12,15 +12,26 @@ ledger is read, never written.
 
 Where each number comes from, and what it is:
 
+- ``finished``: the week is over. The game's event says so, or every match of the week is
+  finished in the capture's fixture list while the event has not caught up (``early``,
+  below). ``data_checked`` stays the game's own flag, so a row with ``finished: true``
+  and ``data_checked: false`` is a week published before the game's check, and a figure
+  in it can change by a few points when the check lands.
 - ``average_entry_score`` and ``highest_score``: the game's own summary of every manager's
   week, from the live capture's bootstrap ``events[]``. Published for a finished gameweek
   only — before that the source carries ``0`` and ``null``, and a zero average is not a
-  measurement.
+  measurement. A week published before the check carries whatever the source already
+  states, and null where it states nothing yet.
 - ``members[]``: each registered member's week from that member's own
   ``entry-<id>-history.json`` in the same capture. The history's ``points`` is gross of the
   week's transfer cost (its ``total_points`` advances by ``points - event_transfers_cost``),
   so a row carries both and ``net`` is the difference — the same net our ledger records,
-  which is what makes the two columns comparable.
+  which is what makes the two columns comparable. For a week published before the check
+  the history row is short, because the game has applied no substitution yet, so each
+  member's week is scored from the picks they named and the week's live document with
+  the official rules, and the running total is the checked week before plus that net
+  (``capture_entries.early_member_week``). A week is published early only when every
+  member with a history row can be scored that way.
 - ``ours``: the ledger entry for the gameweek, when one exists: the settled net and named-
   eleven score, the hit points, the projection, and the mode the decision was made in
   (``live`` decided before its deadline from a capture that run took; ``replay`` recorded
@@ -29,6 +40,9 @@ Where each number comes from, and what it is:
   Frozen bench order and vice-captain permit ``official_autosub_captain_v2`` from
   finished, checked event-live captures at settlement time. Both publication paths
   render the persisted outcome without re-scoring. Missing inputs yield null diagnostics.
+  For a week published before the check the ledger holds no outcome yet, so our row
+  carries the outcome this capture would settle the frozen decision with, computed in
+  memory by the same scorer. The ledger is not written and still settles on the check.
   When the local ledger is empty, already published rows are retained as before,
   unless a retained row states a score without a basis, which is dropped instead.
   A row that is not settled carries ``net`` and ``scoring_basis`` both null: the basis
@@ -41,10 +55,22 @@ Where each number comes from, and what it is:
   and its number is not the same measurement as the weeks that follow. ``ours_net`` is
   null while no week is on the series basis, which reads as "nothing to total" and never
   as zero.
-- ``top100``: the Top-100 cohort's mean week, for the cohort capture's current gameweek
-  only. The cohort is re-ranked every week, so a total is never differenced across
-  captures; ``final`` says whether the gameweek was finished and checked in the cohort
-  capture's own bootstrap. ``basis`` says what the mean is:
+- ``top100``: the Top-100 cohort's mean week, one cell per gameweek, each from captures of
+  that week alone. The cohort is re-ranked every week, so a total is never differenced
+  across captures. The week of the cohort capture the run names comes from that capture
+  and its picks capture, strictly: one that does not read, or is not of the live
+  capture's season and played weeks, refuses the scoreboard. Every other played week is
+  read from the store, best effort (``top100_history``): its latest elite-picks capture
+  taken no later than the live capture, with its cohort, the latest standings capture of
+  the same season and gameweek taken no later than the picks that ranks every manager
+  they hold. A week with no such pair takes its latest standings capture alone. A stored
+  capture that does not read or does not check out is left out with one printed line and
+  never stops the scoreboard, and a week nothing covers stays ``null``. Every cell names
+  its cohort capture in ``cohort_snapshot_id`` and, when its mean is net, its picks
+  capture in ``picks_snapshot_id``; the payload's ``cohort_snapshot_id`` and
+  ``cohort_picks_snapshot_id`` name the run's. ``final`` says whether the gameweek was
+  finished and checked in the cohort capture's own bootstrap. ``basis`` says what the
+  mean is:
 
   - ``net`` — every one of ranks 1..100 was found in the elite-picks capture for that same
     gameweek, so the mean is over each member's ``entry_history.points`` minus their
@@ -59,12 +85,16 @@ Where each number comes from, and what it is:
 
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
+import pandas as pd
+
+from squadopt.application.capture_entries import early_member_weeks
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
 from squadopt.application.scoreboard_baselines import human_baseline_rows
@@ -78,13 +108,27 @@ from squadopt.contracts.league_tree import (
 )
 from squadopt.data._long_paths import addressable
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
+from squadopt.data.snapshots import (
+    CapturedSnapshot,
+    list_snapshot_ids,
+    read_snapshot,
+    snapshot_id_second,
+)
+from squadopt.data.sources import (
+    FPL_ELITE_PICKS_SOURCE,
+    FPL_LIVE_SOURCE,
+    FPL_TOP100_SOURCE,
+    FPL_TOP200_SOURCE,
+)
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
+    captured_completed_gameweeks,
     fpl_entry_history_points,
     gameweek_deadlines,
+    gameweek_is_finalised,
+    live_event_outcomes,
+    live_payload,
     scored_gameweeks,
 )
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
@@ -96,7 +140,7 @@ from squadopt.live import (
     load_ledger,
     season_from_bootstrap,
 )
-from squadopt.live.settlement import empty_diagnostics
+from squadopt.live.settlement import empty_diagnostics, score_recorded_decision
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 
 SCOREBOARD_FILE: Final = "scoreboard.json"
@@ -120,6 +164,9 @@ SERIES_SCORING_BASIS: Final = str(ScoringBasis.OFFICIAL_AUTOSUB_CAPTAIN_V2)
 _COHORT_PAGE = re.compile(r"^league-314-standings-page-(\d+)\.json$")
 #: One cohort member's picks inside an elite-picks capture.
 _COHORT_PICKS = re.compile(r"^entry-(\d+)-picks-gw(\d+)\.json$")
+#: The captures whose Overall standings hold the Top-100: the two pages the weekly run
+#: takes, and the four of a Top-200 capture, whose ranks 1..100 are the same cohort.
+_COHORT_SOURCES: Final = (FPL_TOP100_SOURCE, FPL_TOP200_SOURCE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +308,19 @@ def top100_week(
     }
 
 
+def _top100_cell(
+    cohort: CohortCapture, picks: CohortPicks | None = None
+) -> dict[str, object] | None:
+    """The scoreboard's Top-100 cell: ``top100_week``, naming its cohort capture.
+
+    Every cell is built here, the run's own week from the captures it names and every other
+    week from the store, so each one says which standings capture its mean came from.
+    """
+
+    week = top100_week(cohort, picks)
+    return None if week is None else {**week, "cohort_snapshot_id": cohort.snapshot_id}
+
+
 def _ours(entry: LedgerEntry) -> dict[str, object]:
     decision = entry.decision
     transfers = decision.get("transfers")
@@ -307,6 +367,11 @@ def _published_ours(path: Path, season: str) -> dict[int, dict[str, object]]:
     A row carrying a score but no stated basis is dropped rather than carried. Inertia is
     not evidence: a row that cannot say what produced its number does not earn a place in
     the series by having been published once before.
+
+    A score published before the game's check is not carried either. It is the one that
+    was scored from the publication's own capture in a week that capture had not checked,
+    and it stood in for a ledger outcome that did not exist yet. The row is kept as the
+    unsettled decision it was, without the number.
     """
 
     try:
@@ -319,13 +384,34 @@ def _published_ours(path: Path, season: str) -> dict[int, dict[str, object]]:
     rows = payload.get("gameweeks")
     if not isinstance(rows, list):
         return {}
+    source = payload.get("source_snapshot_id")
     return {
-        int(row["gameweek"]): dict(row["ours"])
+        int(row["gameweek"]): (
+            _without_score(row["ours"])
+            if row.get("data_checked") is False
+            and row["ours"].get("net") is not None
+            and isinstance(source, str)
+            and row["ours"].get("outcome_snapshot_id") == source
+            else dict(row["ours"])
+        )
         for row in rows
         if isinstance(row, dict)
         and isinstance(row.get("gameweek"), int)
         and isinstance(row.get("ours"), dict)
         and _states_its_basis(row["ours"])
+    }
+
+
+def _without_score(ours: Mapping[str, object]) -> dict[str, object]:
+    """A published row of ours as the unsettled decision it was before any score."""
+
+    return {
+        **ours,
+        "net": None,
+        "xi": None,
+        "scoring_basis": None,
+        "diagnostics": empty_diagnostics(),
+        "outcome_snapshot_id": None,
     }
 
 
@@ -337,6 +423,113 @@ def _member_row(entry_id: int, week: EntryGameweekPoints) -> dict[str, object]:
         "net": None if week.transfer_cost is None else week.points - week.transfer_cost,
         "total_points": week.total_points,
     }
+
+
+@dataclass(frozen=True, slots=True)
+class EarlyResults:
+    """What a live capture proves about weeks whose matches are over before their check.
+
+    The game's event flags turn true many hours after a week's last match, once the game
+    has checked it. The scoreboard moves to a week as soon as every match of it is
+    finished in the capture's fixture list, and this is what it publishes for such a week.
+    Everything here is computed in memory from the one capture; nothing is recorded.
+    """
+
+    completed: frozenset[int] = frozenset()
+    """The weeks every match of which is finished in the capture's fixture list while
+    its event list does not yet say finished and checked."""
+    members: Mapping[int, Mapping[int, EntryGameweekPoints]] = field(default_factory=dict)
+    """Gameweek to each member's week scored from picks with the official rules, for a
+    completed week the event does not call finished. A week is here only when every
+    member with a history row for it could be scored."""
+    ours: Mapping[int, Mapping[str, object]] = field(default_factory=dict)
+    """Gameweek to the outcome the capture would settle our frozen decision with."""
+    base: Mapping[int, Mapping[str, object]] = field(default_factory=dict)
+    """The same for the paired component-only decision."""
+
+
+def _early_outcome(entry: LedgerEntry, snapshot: CapturedSnapshot) -> dict[str, object] | None:
+    """The outcome ``snapshot`` would settle ``entry`` with, in memory only.
+
+    The scorer and its inputs are the ones settlement uses: the frozen decision, its own
+    frozen projections and the week's live document. ``None``, with one printed line, when
+    any of them does not read; our row then stays unsettled, as it was before.
+    """
+
+    payloads = snapshot.payloads
+    try:
+        outcomes = live_event_outcomes(
+            payloads[live_payload(entry.gameweek)],
+            payloads[BOOTSTRAP_PAYLOAD],
+            gameweek=entry.gameweek,
+        )
+        scored = score_recorded_decision(
+            entry.decision, pd.read_csv(entry.directory / "projections.csv"), outcomes
+        )
+    except (DataError, OSError, ValueError, TypeError, KeyError) as error:
+        print(
+            f"early results: our gameweek {entry.gameweek} stays unsettled, its frozen "
+            f"decision cannot be scored from {snapshot.metadata.snapshot_id} "
+            f"({type(error).__name__}: {error})"
+        )
+        return None
+    return {
+        "source_snapshot_id": snapshot.metadata.snapshot_id,
+        "realized_xi_score": scored["xi"],
+        "realized_net_score": scored["net"],
+        "scoring_basis": scored["scoring_basis"],
+        "diagnostics": scored["diagnostics"],
+    }
+
+
+def early_results(
+    snapshot: CapturedSnapshot,
+    *,
+    histories: Mapping[int, bytes],
+    ledger_entries: Sequence[LedgerEntry] = (),
+    baseline_entries: Sequence[LedgerEntry] = (),
+) -> EarlyResults:
+    """Read what ``snapshot`` proves about its played weeks that are over but unchecked."""
+
+    payloads = snapshot.payloads
+    bootstrap = payloads[BOOTSTRAP_PAYLOAD]
+    # The event list is read only when the fixture list names a played week at all.
+    completed = captured_completed_gameweeks(payloads) & frozenset(
+        played_gameweeks(bootstrap, as_of_utc=snapshot.metadata.captured_at_utc)
+    )
+    if completed:
+        completed -= scored_gameweeks(bootstrap)
+    members: dict[int, Mapping[int, EntryGameweekPoints]] = {}
+    for week in sorted(completed):
+        if gameweek_is_finalised(payloads, week):
+            # The game has finalised the week: its histories carry the substitutions.
+            continue
+        with_a_row = [
+            entry_id
+            for entry_id, payload in sorted(histories.items())
+            if any(
+                row.gameweek == week for row in fpl_entry_history_points(payload, entry_id=entry_id)
+            )
+        ]
+        scored = early_member_weeks(payloads, with_a_row, gameweek=week)
+        if scored is not None:
+            members[week] = scored
+
+    def outcomes(entries: Sequence[LedgerEntry]) -> dict[int, Mapping[str, object]]:
+        return {
+            entry.gameweek: outcome
+            for entry in entries
+            if entry.outcome is None
+            and entry.gameweek in completed
+            and (outcome := _early_outcome(entry, snapshot)) is not None
+        }
+
+    return EarlyResults(
+        completed=completed,
+        members=members,
+        ours=outcomes(ledger_entries),
+        base=outcomes(baseline_entries),
+    )
 
 
 def _mean(values: Sequence[float]) -> float | None:
@@ -393,11 +586,24 @@ def scoreboard_payload(
     generated_at_utc: str,
     baseline_entries: Sequence[LedgerEntry] = (),
     human_baselines: Mapping[int, Mapping[str, Mapping[str, object]]] | None = None,
+    top100_weeks: Mapping[int, Mapping[str, object]] | None = None,
+    early: EarlyResults | None = None,
 ) -> dict[str, object]:
     """The scoreboard envelope, from bytes and ledger entries alone; pure, so testable.
 
+    ``early`` is what the live capture proves about weeks whose matches are over before
+    the game's check (``early_results``). Such a week is published as ``finished`` with
+    ``data_checked`` still false: the members' weeks scored from their picks, our row from
+    the outcome the capture would settle it with, and every comparison the row holds a
+    source for. Without ``early`` a week waits for the event flags, as it always did.
+
     ``published_ours`` is our row per gameweek as already published, used only for a
     gameweek ``ledger_entries`` does not cover; the ledger entry wins where there is one.
+
+    ``top100_weeks`` is the Top-100 cell of other gameweeks, by gameweek, as
+    ``top100_history`` reads them from the store. The week ``cohort`` describes always
+    takes the cell ``cohort`` and ``cohort_picks`` give, and a played week neither covers
+    stays ``null``.
     """
 
     events = _events(bootstrap)
@@ -420,7 +626,7 @@ def scoreboard_payload(
                 f"The cohort capture {cohort.snapshot_id} describes season {cohort_season}, "
                 f"not {season}; its mean would sit in another season's row unmarked."
             )
-    top100 = top100_week(cohort, cohort_picks) if cohort is not None else None
+    top100 = _top100_cell(cohort, cohort_picks) if cohort is not None else None
     if top100 is not None and top100["gameweek"] not in played:
         raise DataError(
             f"The cohort capture describes gameweek {top100['gameweek']}, which the live "
@@ -429,24 +635,57 @@ def scoreboard_payload(
         )
 
     rows: list[dict[str, object]] = []
+    # Each member's week as it is published, which the running totals below read: the
+    # history row, or the week scored from picks when it is published before the check.
+    member_weeks: dict[int, dict[int, EntryGameweekPoints]] = {}
     for gameweek in played:
         event = events.get(gameweek)
         if event is None:
             raise DataError(f"The bootstrap publishes no gameweek {gameweek}.")
-        finished = event.get("finished") is True
-        members = [
-            _member_row(entry_id, weeks[entry_id][gameweek])
+        event_finished = event.get("finished") is True
+        checked = event_finished and event.get("data_checked") is True
+        # Every match of the week is finished in the fixture list, ahead of the event.
+        complete = early is not None and gameweek in early.completed
+        from_history = {
+            entry_id: weeks[entry_id][gameweek]
             for entry_id in sorted(weeks)
             if gameweek in weeks[entry_id]
-        ]
+        }
+        from_picks = (
+            early.members.get(gameweek) if early is not None and not event_finished else None
+        )
+        # Before the event finishes, a history row is short for a member whose starter
+        # did not play. The week moves only when every such row has its scored twin.
+        promoted = complete and from_picks is not None and set(from_history) <= set(from_picks)
+        member_weeks[gameweek] = (
+            {entry_id: from_picks[entry_id] for entry_id in from_history}
+            if promoted and from_picks is not None
+            else from_history
+        )
+        finished = event_finished or promoted
+        members = [_member_row(entry_id, week) for entry_id, week in member_weeks[gameweek].items()]
         nets = [float(str(row["net"])) for row in members if row["net"] is not None]
+        settled = checked or (finished and complete)
         entry = ledger.get(gameweek)
+        if (
+            entry is not None
+            and entry.outcome is None
+            and early is not None
+            and settled
+            and not checked
+            and gameweek in early.ours
+        ):
+            entry = replace(entry, outcome=early.ours[gameweek])
         our_row: dict[str, object] | None = None
         if entry is not None:
             our_row = _ours(entry)
         elif published_ours is not None and gameweek in published_ours:
             our_row = dict(published_ours[gameweek])
-        settled = finished and event.get("data_checked") is True
+        average = _number(event.get("average_entry_score")) if finished else None
+        if not event_finished and not average:
+            # Before its event finishes the source can still carry its zero, which is
+            # not a measurement.
+            average = None
         comparisons: list[dict[str, object]] = [
             {
                 "kind": kind,
@@ -468,6 +707,14 @@ def scoreboard_payload(
             )
         control = baseline.get(gameweek)
         if control is not None:
+            if (
+                control.outcome is None
+                and early is not None
+                and settled
+                and not checked
+                and gameweek in early.base
+            ):
+                control = replace(control, outcome=early.base[gameweek])
             if (
                 entry is None
                 or control.season != season
@@ -509,7 +756,7 @@ def scoreboard_payload(
                     )
         for index, value, basis in (
             (4, _mean(nets), "net"),
-            (5, _number(event.get("average_entry_score")), "source_average"),
+            (5, average, "source_average"),
         ):
             comparisons[index].update(
                 net=value if settled else None,
@@ -524,18 +771,21 @@ def scoreboard_payload(
                 "source_average",
             ):
                 raise DataError("A measured scoreboard row must name its scoring basis.")
+        if top100 is not None and top100["gameweek"] == gameweek:
+            week_top100: dict[str, object] | None = top100
+        else:
+            stored = (top100_weeks or {}).get(gameweek)
+            week_top100 = None if stored is None else dict(stored)
         rows.append(
             {
                 "gameweek": gameweek,
                 "deadline_utc": str(event.get("deadline_time", "")),
                 "finished": finished,
                 "data_checked": event.get("data_checked") is True,
-                "average_entry_score": (
-                    _number(event.get("average_entry_score")) if finished else None
-                ),
+                "average_entry_score": average,
                 "highest_score": _number(event.get("highest_score")) if finished else None,
                 "ours": our_row,
-                "top100": top100 if top100 is not None and top100["gameweek"] == gameweek else None,
+                "top100": week_top100,
                 "members": members,
                 "members_mean_net": _mean(nets),
                 "members_counted": len(nets),
@@ -583,9 +833,8 @@ def scoreboard_payload(
     ours_nets = {week: float(str(ours["net"])) for week, ours in on_basis.items()}
     through = finished_gameweeks[-1] if finished_gameweeks else None
     totals = [
-        float(weeks[entry_id][through].total_points)
-        for entry_id in sorted(weeks)
-        if through is not None and through in weeks[entry_id]
+        float(week.total_points)
+        for week in (member_weeks[through].values() if through is not None else ())
     ]
     cumulative: dict[str, object] = {
         "through_gameweek": through,
@@ -651,7 +900,10 @@ def read_cohort(
 ) -> CohortCapture:
     """A Top-100 capture's bootstrap and its Overall standings pages, in page order."""
 
-    snapshot = (read_capture or read_snapshot)(root, snapshot_id)
+    return _cohort_capture((read_capture or read_snapshot)(root, snapshot_id), snapshot_id)
+
+
+def _cohort_capture(snapshot: CapturedSnapshot, snapshot_id: str) -> CohortCapture:
     payloads = snapshot.payloads
     if BOOTSTRAP_PAYLOAD not in payloads:
         raise DataError(f"Cohort capture {snapshot_id} carries no bootstrap.")
@@ -683,7 +935,10 @@ def read_cohort_picks(
     from some rows and not others would be neither gross nor net.
     """
 
-    snapshot = (read_capture or read_snapshot)(root, snapshot_id)
+    return _cohort_picks((read_capture or read_snapshot)(root, snapshot_id), snapshot_id)
+
+
+def _cohort_picks(snapshot: CapturedSnapshot, snapshot_id: str) -> CohortPicks:
     net: dict[int, int] = {}
     hits: dict[int, int] = {}
     gameweeks: set[int] = set()
@@ -715,6 +970,278 @@ def read_cohort_picks(
             "describes one week."
         )
     return CohortPicks(snapshot_id=snapshot_id, gameweek=gameweeks.pop(), net=net, hits=hits)
+
+
+@dataclass(frozen=True, slots=True)
+class _StoredCohort:
+    """A stored standings capture the history can use: when, and every manager it ranks."""
+
+    capture: CohortCapture
+    taken: datetime
+    managers: frozenset[int]
+
+
+class _LeftOut(Exception):
+    """Why the Top-100 history passes over a stored capture, in words naming no manager."""
+
+
+def _leave_out(identifier: str, reason: str) -> None:
+    # One line per capture the history passes over. The reason never quotes an error's
+    # own text: a picks capture's payload names carry the managers' entry ids.
+    print(f"Top-100 history leaves out {identifier}: {reason}.")
+
+
+@contextmanager
+def _fails_as(reason: str) -> Iterator[None]:
+    """One check of a stored capture: any failure inside it becomes ``_LeftOut(reason)``.
+
+    Each check names itself, so the line printed for a capture left out says which check
+    failed, with the exception's type and never its text.
+    """
+
+    try:
+        yield
+    except _LeftOut:
+        raise
+    except Exception as error:
+        raise _LeftOut(f"{reason} ({type(error).__name__})") from error
+
+
+def _taken_at(snapshot: CapturedSnapshot) -> datetime:
+    """When a stored capture was taken, as its metadata records it, in UTC."""
+
+    return as_instant(
+        normalize_utc_timestamp(snapshot.metadata.captured_at_utc, label="captured_at_utc")
+    )
+
+
+def _ranked_managers(cohort: CohortCapture) -> frozenset[int]:
+    """Every manager a cohort capture's standings pages rank, at any rank."""
+
+    managers: set[int] = set()
+    for page in cohort.pages:
+        document = json.loads(page.decode("utf-8"))
+        section = document.get("standings") if isinstance(document, dict) else None
+        results = section.get("results") if isinstance(section, dict) else None
+        for row in results if isinstance(results, list) else ():
+            entry = row.get("entry") if isinstance(row, dict) else None
+            if isinstance(entry, int) and not isinstance(entry, bool):
+                managers.add(entry)
+    return frozenset(managers)
+
+
+def _windows(
+    root: Path,
+    sources: Sequence[str],
+    deadlines: Sequence[tuple[int, datetime]],
+    as_of: datetime,
+) -> dict[int, list[tuple[datetime, str]]]:
+    """Stored captures by the gameweek they were taken in, newest first, none opened.
+
+    A capture belongs to the last gameweek whose deadline had passed at the second its
+    identifier carries, and to none when no deadline had, which is where every capture of
+    an earlier season falls. A capture whose second is after ``as_of`` is not listed.
+    """
+
+    windows: dict[int, list[tuple[datetime, str]]] = {}
+    for source in sources:
+        try:
+            identifiers = list_snapshot_ids(root, source=source)
+        except Exception as error:
+            _leave_out(f"every {source} capture", f"they cannot be listed ({type(error).__name__})")
+            continue
+        for identifier in identifiers:
+            try:
+                second = snapshot_id_second(identifier)
+            except Exception as error:
+                _leave_out(identifier, f"its name carries no capture time ({type(error).__name__})")
+                continue
+            passed = [gameweek for gameweek, deadline in deadlines if deadline <= second]
+            if passed and second <= as_of:
+                windows.setdefault(max(passed), []).append((second, identifier))
+    for held in windows.values():
+        held.sort(reverse=True)
+    return windows
+
+
+def _open_cohort(
+    read: Callable[[Path, str], CapturedSnapshot],
+    root: Path,
+    identifier: str,
+    *,
+    season: str,
+    gameweek: int,
+    as_of: datetime,
+) -> _StoredCohort | None:
+    """A standings capture of ``season`` whose own bootstrap puts it in ``gameweek``.
+
+    ``None`` for a capture taken after ``as_of``, which is passed over without a line, and
+    for one that fails a check, which is left out with a line naming that check.
+    """
+
+    try:
+        with _fails_as("it does not read"):
+            snapshot = read(root, identifier)
+        with _fails_as("its capture time does not read"):
+            taken = _taken_at(snapshot)
+        if taken > as_of:
+            return None
+        with _fails_as("it carries no bootstrap or no Overall standings pages"):
+            capture = _cohort_capture(snapshot, identifier)
+        with _fails_as("its bootstrap does not name a season"):
+            described = season_from_bootstrap(capture.bootstrap)
+        if described != season:
+            raise _LeftOut(f"it describes season {described}, not {season}")
+        with _fails_as("its own deadlines do not read"):
+            played = played_gameweeks(capture.bootstrap, as_of_utc=capture.captured_at_utc)
+        if not played or played[-1] != gameweek:
+            raise _LeftOut(f"its own deadlines do not place it in gameweek {gameweek}")
+        with _fails_as("it is not one week's standings of ranks 1..100"):
+            cohort_standings(capture)
+            managers = _ranked_managers(capture)
+    except _LeftOut as reason:
+        _leave_out(identifier, str(reason))
+        return None
+    return _StoredCohort(capture, taken, managers)
+
+
+def _open_picks(
+    read: Callable[[Path, str], CapturedSnapshot],
+    root: Path,
+    identifier: str,
+    *,
+    gameweek: int,
+    as_of: datetime,
+) -> tuple[datetime, CohortPicks] | None:
+    """An elite-picks capture of ``gameweek``'s picks, with when it was taken.
+
+    ``None`` for a capture taken after ``as_of``, which is passed over without a line, and
+    for one that fails a check, which is left out with a line naming that check.
+    """
+
+    try:
+        with _fails_as("it does not read"):
+            snapshot = read(root, identifier)
+        with _fails_as("its capture time does not read"):
+            taken = _taken_at(snapshot)
+        if taken > as_of:
+            return None
+        with _fails_as("its picks are not one gameweek's points and transfer cost per manager"):
+            picks = _cohort_picks(snapshot, identifier)
+        if picks.gameweek != gameweek:
+            raise _LeftOut(f"it holds gameweek {picks.gameweek} picks and was taken in {gameweek}")
+    except _LeftOut as reason:
+        _leave_out(identifier, str(reason))
+        return None
+    return taken, picks
+
+
+def _stored_week(cohort: CohortCapture, picks: CohortPicks | None) -> dict[str, object] | None:
+    """The cell of stored captures, as ``_top100_cell`` builds it; ``None`` on failure."""
+
+    try:
+        return _top100_cell(cohort, picks)
+    except Exception as error:
+        _leave_out(
+            cohort.snapshot_id if picks is None else picks.snapshot_id,
+            f"its Top-100 week cannot be computed ({type(error).__name__})",
+        )
+        return None
+
+
+def top100_history(
+    root: Path,
+    *,
+    season: str,
+    bootstrap: bytes,
+    as_of_utc: str,
+    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+) -> dict[int, dict[str, object]]:
+    """The Top-100 cell of every played gameweek the stored captures cover, best effort.
+
+    ``bootstrap`` and ``as_of_utc`` are the live capture's. A stored capture is placed in
+    the gameweek it was taken in by the second its identifier carries, before it is opened,
+    so a week only ever opens captures taken in it. A capture of an earlier season falls in
+    no gameweek and one from a later second than the live capture is not listed, so neither
+    is opened. One from the live capture's own second is opened, and not used when the time
+    its metadata records is later than the live capture's. In each gameweek the latest
+    elite-picks capture is paired with its cohort: the latest standings capture of
+    ``season`` and that gameweek, taken no later than the picks, that ranks every manager
+    they hold. That is the capture the weekly run took seconds before the picks; a picks
+    capture records no link to it, so the pairing is proved from the bytes. The cell is
+    ``top100_week`` of the pair, net when the picks cover all hundred and gross otherwise,
+    and names its cohort capture in ``cohort_snapshot_id`` as the run's own cell does. When
+    no picks capture of the week pairs, its latest standings capture alone gives the gross
+    mean.
+
+    Never fatal: a capture that cannot be listed, read or checked is left out with one
+    printed line naming it and the check that failed, and a week nothing covers is absent.
+    Each capture is opened at most once per call.
+    """
+
+    read = read_capture or read_snapshot
+    try:
+        as_of = as_instant(normalize_utc_timestamp(as_of_utc, label="as_of_utc"))
+        deadlines = [
+            (deadline.gameweek, as_instant(deadline.deadline_utc))
+            for deadline in gameweek_deadlines(bootstrap)
+        ]
+    except Exception as error:
+        _leave_out(
+            "every stored capture",
+            f"the live capture's deadlines do not read ({type(error).__name__})",
+        )
+        return {}
+    picks_windows = _windows(root, (FPL_ELITE_PICKS_SOURCE,), deadlines, as_of)
+    cohort_windows = _windows(root, _COHORT_SOURCES, deadlines, as_of)
+    opened: dict[str, _StoredCohort | None] = {}
+
+    def stored_cohort(identifier: str, gameweek: int) -> _StoredCohort | None:
+        if identifier not in opened:
+            opened[identifier] = _open_cohort(
+                read, root, identifier, season=season, gameweek=gameweek, as_of=as_of
+            )
+        return opened[identifier]
+
+    weeks: dict[int, dict[str, object]] = {}
+    for gameweek in sorted(picks_windows.keys() | cohort_windows.keys()):
+        cohorts = cohort_windows.get(gameweek, [])
+        for second, identifier in picks_windows.get(gameweek, []):
+            held = _open_picks(read, root, identifier, gameweek=gameweek, as_of=as_of)
+            if held is None:
+                continue
+            taken, picks = held
+            paired: _StoredCohort | None = None
+            for cohort_second, cohort_id in cohorts:
+                if cohort_second > second:
+                    continue
+                stored = stored_cohort(cohort_id, gameweek)
+                if (
+                    stored is not None
+                    and stored.taken <= taken
+                    and picks.net.keys() <= stored.managers
+                ):
+                    paired = stored
+                    break
+            if paired is None:
+                _leave_out(
+                    identifier,
+                    f"no stored standings capture of gameweek {gameweek}, taken no later "
+                    "than it, ranks every manager it holds",
+                )
+                continue
+            cell = _stored_week(paired.capture, picks)
+            if cell is not None:
+                weeks[gameweek] = cell
+                break
+        if gameweek not in weeks:
+            for _, cohort_id in cohorts:
+                stored = stored_cohort(cohort_id, gameweek)
+                cell = None if stored is None else _stored_week(stored.capture, None)
+                if cell is not None:
+                    weeks[gameweek] = cell
+                    break
+    return weeks
 
 
 @dataclass(frozen=True, slots=True)
@@ -777,6 +1304,22 @@ def _retained_publication_capture(tree: Path) -> str | None:
     return capture
 
 
+def _read_once(
+    read: Callable[[Path, str], CapturedSnapshot],
+) -> Callable[[Path, str], CapturedSnapshot]:
+    """``read``, opening each capture at most once while the returned reader is held."""
+
+    held: dict[tuple[Path, str], CapturedSnapshot] = {}
+
+    def read_once(root: Path, snapshot_id: str) -> CapturedSnapshot:
+        key = (root, snapshot_id)
+        if key not in held:
+            held[key] = read(root, snapshot_id)
+        return held[key]
+
+    return read_once
+
+
 def publish_scoreboard(
     request: ScoreboardPublicationRequest,
     *,
@@ -812,10 +1355,23 @@ def publish_scoreboard(
     # Publication reads the same persisted outcome as settled_publication.
     # A later capture must never silently change a recorded score or its basis.
     entries, baseline_entries = ledger, controls
+    # A week whose matches are over is published before the game's check, from this
+    # capture alone and in memory: the ledger is read here, never written.
+    early = early_results(
+        snapshot, histories=histories, ledger_entries=entries, baseline_entries=baseline_entries
+    )
+    # The human baselines replay against the capture an entry's outcome names, which for
+    # a week published before the check is this one.
+    scored_entries = tuple(
+        replace(entry, outcome=early.ours[entry.gameweek])
+        if entry.outcome is None and entry.gameweek in early.ours
+        else entry
+        for entry in entries
+    )
     # Retain only decision and selected outcome captures, not the entire archive.
     needed_ids = {
         str(identifier)
-        for entry in entries
+        for entry in scored_entries
         for identifier in (
             entry.decision.get("snapshot_id"),
             (entry.outcome or {}).get("source_snapshot_id"),
@@ -827,7 +1383,7 @@ def publish_scoreboard(
         for name in sorted(needed_ids & set(snapshot_ids))
     )
     human_baselines = human_baseline_rows(
-        entries,
+        scored_entries,
         baseline_snapshots,
         evidence_root=request.evidence_root,
         as_of_utc=snapshot.metadata.captured_at_utc,
@@ -853,17 +1409,28 @@ def publish_scoreboard(
     # An empty ledger root beside a scoreboard that already publishes our rows: the
     # decisions were made, their local record is what is missing. Keep the rows.
     published_ours = _published_ours(target, season) if not entries else {}
+    # The named captures are the newest of their week, so the history opens them too.
+    top100_reader = _read_once(reader)
     cohort = (
-        read_cohort(request.snapshot_root, request.cohort_snapshot_id, read_capture=read_capture)
+        read_cohort(request.snapshot_root, request.cohort_snapshot_id, read_capture=top100_reader)
         if request.cohort_snapshot_id
         else None
     )
     cohort_picks = (
         read_cohort_picks(
-            request.snapshot_root, request.elite_snapshot_id, read_capture=read_capture
+            request.snapshot_root, request.elite_snapshot_id, read_capture=top100_reader
         )
         if request.elite_snapshot_id
         else None
+    )
+    # Read after the named captures, which stay strict: nothing the history meets in the
+    # store can stop the scoreboard.
+    top100_weeks = top100_history(
+        request.snapshot_root,
+        season=season,
+        bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
+        as_of_utc=snapshot.metadata.captured_at_utc,
+        read_capture=top100_reader,
     )
     document = scoreboard_payload(
         season=season,
@@ -878,6 +1445,8 @@ def publish_scoreboard(
         human_baselines=human_baselines,
         cohort=cohort,
         cohort_picks=cohort_picks,
+        top100_weeks=top100_weeks,
+        early=early,
         published_ours=published_ours or None,
         generated_at_utc=request.now_utc
         or datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),

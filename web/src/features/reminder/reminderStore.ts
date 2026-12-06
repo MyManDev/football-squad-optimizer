@@ -1,0 +1,104 @@
+/**
+ * What this browser holds of the deadline reminder (ADR 0013), kept once for the whole page.
+ * The sidebar's switch, the how-to page's switch and its status line all read this one store,
+ * so a reminder turned on in one of them shows as on in the others. The browser's own
+ * subscription is what counts: the store reads it, and turning the reminder on or off writes
+ * the answer back. Nothing here is React; the hook in useDeadlineReminder.ts reads it.
+ */
+
+import {
+  currentSubscription,
+  disableReminder,
+  enableReminder,
+  pageBrowser,
+  type ReminderBrowser,
+  type ReminderTarget,
+} from "./deadlineReminder";
+
+/** Off, on, or changing; null until the browser's subscription has been read. */
+export type Held = "off" | "on" | "busy";
+
+export interface ReminderStore {
+  subscribe(listener: () => void): () => void;
+  held(): Held | null;
+  /** Reads the browser's subscription again; an answer older than a change is dropped. */
+  read(): void;
+  enable(target: ReminderTarget): void;
+  disable(): void;
+}
+
+function createStore(browser: ReminderBrowser): ReminderStore {
+  const listeners = new Set<() => void>();
+  let held: Held | null = null;
+  let reading = false;
+  // Counts the changes made here, so a read that began before one cannot overwrite its result.
+  let turn = 0;
+  const set = (next: Held) => {
+    if (next === held) return;
+    held = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    held: () => held,
+    read() {
+      if (reading || held === "busy") return;
+      reading = true;
+      const began = turn;
+      currentSubscription(browser)
+        .then((subscription) => {
+          if (began === turn) set(subscription === null ? "off" : "on");
+        })
+        .catch(() => {
+          // A read that fails leaves what is known; a first read that fails shows off.
+          if (began === turn && held === null) set("off");
+        })
+        .finally(() => {
+          reading = false;
+        });
+    },
+    enable(target) {
+      if (held !== "off") return;
+      turn += 1;
+      set("busy");
+      enableReminder(browser, target).then(
+        (kept) => set(kept === null ? "off" : "on"),
+        () => set("off"),
+      );
+    },
+    disable() {
+      if (held !== "on") return;
+      turn += 1;
+      set("busy");
+      disableReminder(browser).then(
+        () => set("off"),
+        () => set("on"),
+      );
+    },
+  };
+}
+
+const stores = new WeakMap<ReminderBrowser, ReminderStore>();
+
+/** The one store of a browser; a test's own browser gets its own. */
+export function reminderStore(browser: ReminderBrowser): ReminderStore {
+  let store = stores.get(browser);
+  if (store === undefined) {
+    store = createStore(browser);
+    stores.set(browser, store);
+  }
+  return store;
+}
+
+let page: ReminderBrowser | undefined;
+
+/** The page's browser, the same object for every reader so that they share its store. */
+export function sharedPageBrowser(): ReminderBrowser {
+  page ??= pageBrowser();
+  return page;
+}

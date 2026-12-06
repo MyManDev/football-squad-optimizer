@@ -2,12 +2,12 @@ import { type Page, type Route } from "@playwright/test";
 import fixture from "../src/fixtures/device-plan/instances.json" with { type: "json" };
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks, openCalendar } from "./leagueMocks";
+import { adviceNotStored, installLeagueMocks, openCalendar } from "./leagueMocks";
 
 export const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 export const ENTRY = EXAMPLE_CLAIM.entryId;
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
-export const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+export const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 export const ADVICE = `${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`;
 export const DATA_ID = "a".repeat(64);
 const CORS = {
@@ -20,6 +20,8 @@ export const answer = (route: Route, json: unknown, status = 200) =>
   route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: CORS })
     : route.fulfill({ json, status, headers: CORS });
+/** The service's answer to a GET for a plan it has not stored. */
+export const notStored = (route: Route) => adviceNotStored(route, CORS);
 type Language = "tr" | "en";
 
 export async function installMember(page: Page, language: Language, chipHistory = true) {
@@ -109,14 +111,6 @@ export async function installMember(page: Page, language: Language, chipHistory 
   return { squad, block, held, players, release };
 }
 
-export async function instructions(page: Page, language: Language, text: string) {
-  await page
-    .getByRole("textbox", { name: language === "tr" ? "Plan talimatların" : "Plan instructions" })
-    .fill(text);
-  await page
-    .getByRole("button", { name: language === "tr" ? "Gönder" : "Send", exact: true })
-    .click();
-}
 export const checkButton = (page: Page, language: Language) =>
   page.getByRole("button", {
     name: language === "tr" ? "Değişiklikleri denetle" : "Check changes",

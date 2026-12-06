@@ -1,80 +1,21 @@
 import type { Language } from "../../../i18n/messages";
-import type { CatalogPlayer, Constraint, IntentRefusal } from "./intent";
-import type { OwnKeyProvider } from "./ownKey";
-
-/** A wait in seconds as a whole count of the largest unit that fits, rounded up. */
-function waitUnits(seconds: number): [number, "second" | "minute" | "hour"] {
-  if (seconds < 60) return [Math.max(1, Math.ceil(seconds)), "second"];
-  if (seconds < 3600) return [Math.ceil(seconds / 60), "minute"];
-  return [Math.ceil(seconds / 3600), "hour"];
-}
+import type { CatalogPlayer, Constraint } from "./intent";
 
 const en = {
   openingDecision: (index: number) => `Opening decision ${index}`,
-  title: "LLMOPT",
+  title: "DecisionOPT",
   usePlan: "Use this plan",
   selectedPlan: "Selected plan",
   planHistory: "Saved plans",
   savedPlan: (index: number) => `Plan ${index}`,
   undoPlan: "Previous selection",
   redoPlan: "Next selection",
-  planQuestion: "Which plan or player do you mean?",
-  planDataChanged: "Recalculate the plans to choose one with the latest data.",
-  assistant: "LLMOPT",
   back: "Back to team",
-  chat: "Plan instructions",
-  placeholder: "Roll the transfer this week and buy Saka next week.",
+  planRules: "Plan rules",
   window: "Plan window",
   oneWeek: "1 week",
   threeWeeks: "3 weeks",
   windowUnavailable: "The selected plan window is unavailable for this gameweek.",
-  send: "Send",
-  interpreting: "Reading your instructions…",
-  understood: "Instructions updated.",
-  dismissQuestion: "Dismiss question",
-  conversationTooLong:
-    "This conversation is too long. Dismiss the question and combine your request and answers into one shorter message.",
-  user: "You",
-  refusals: {
-    busy: "Chat is not answering right now. Try again shortly.",
-    limited: "The chat request limit has been reached. Wait a little and try again.",
-    tooLarge: "This request is too large to send.",
-    invalid: "The chat could not read this request.",
-    unsupported: "The chat did not accept this request.",
-    unavailable: "Chat is unavailable. You can still edit the rules below.",
-    keyRefused: "The provider refused this API key.",
-    modelRefused: "The provider did not accept this model.",
-    providerLimited: "Your provider's request limit has been reached. Wait a little and try again.",
-    providerUnreachable: "The provider could not be reached.",
-    accountRefused: "Your provider account has no credit or quota left.",
-    replyInvalid: "The model did not give a readable answer. Try again or choose another model.",
-    replyCut: "The model stopped before it finished its answer. Try another model.",
-  } satisfies Record<IntentRefusal, string>,
-  ownKey: {
-    title: "Your model",
-    needed: "Enter your model key to use the chat.",
-    provider: "Provider",
-    model: "Model",
-    key: "API key",
-    baseUrl: "Base URL",
-    save: "Save",
-    delete: "Delete",
-    invalid: "The key, model or address is not valid.",
-    providers: {
-      openai: "OpenAI",
-      anthropic: "Anthropic",
-      gemini: "Google Gemini",
-      openrouter: "OpenRouter",
-      mistral: "Mistral",
-      groq: "Groq",
-      deepseek: "DeepSeek",
-      local: "Local",
-    } satisfies Record<OwnKeyProvider, string>,
-  },
-  limitedFor: (seconds: number) => {
-    const [count, unit] = waitUnits(seconds);
-    return `The chat request limit has been reached. You can send again in ${count} ${unit}${count === 1 ? "" : "s"}.`;
-  },
   rosterUnavailable: "The current player list could not be loaded.",
   squadUnavailable: "The current squad could not be loaded.",
   serviceUnavailable: "The planning service is unavailable.",
@@ -108,6 +49,7 @@ const en = {
   hitBudgetPoints: (points: number) => `${points} points`,
   strength: "Apply as",
   player: "Player",
+  findPlayer: "Find a player",
   selectPlayer: "Select a player",
   club: "Club",
   selectClub: "Select a club",
@@ -117,7 +59,6 @@ const en = {
   clubSquad: "Final squad",
   clubTransfers: "Incoming transfers",
   remove: "Remove",
-  changes: { added: "New", changed: "Changed", removed: "Removed" },
   compute: "Compute plans",
   computing: "Computing…",
   longWait:
@@ -270,71 +211,19 @@ const en = {
 
 const tr: typeof en = {
   openingDecision: (index: number) => `İlk hafta kararı ${index}`,
-  title: "LLMOPT",
+  title: "DecisionOPT",
   usePlan: "Bu planı kullan",
   selectedPlan: "Seçilen plan",
   planHistory: "Kayıtlı planlar",
   savedPlan: (index: number) => `Plan ${index}`,
   undoPlan: "Önceki seçim",
   redoPlan: "Sonraki seçim",
-  planQuestion: "Hangi planı ya da oyuncuyu kastediyorsun?",
-  planDataChanged: "Güncel verilerle bir plan seçmek için planları yeniden hesapla.",
-  assistant: "LLMOPT",
   back: "Takıma dön",
-  chat: "Plan talimatların",
-  placeholder: "Bu hafta transferi sakla, haftaya Saka’yı al.",
+  planRules: "Plan kuralları",
   window: "Plan süresi",
   oneWeek: "1 hafta",
   threeWeeks: "3 hafta",
   windowUnavailable: "Seçilen plan süresi bu hafta için kullanılamıyor.",
-  send: "Gönder",
-  interpreting: "Talimatların okunuyor…",
-  understood: "Talimatlar güncellendi.",
-  dismissQuestion: "Soruyu kapat",
-  conversationTooLong:
-    "Bu konuşma çok uzadı. Soruyu kapatıp talimatını ve cevaplarını daha kısa tek bir mesajda birleştir.",
-  user: "Sen",
-  refusals: {
-    busy: "Sohbet şu anda yanıt vermiyor. Biraz sonra tekrar dene.",
-    limited: "Sohbet istek sınırına ulaştı. Biraz bekleyip tekrar dene.",
-    tooLarge: "Bu istek gönderilemeyecek kadar büyük.",
-    invalid: "Sohbet bu isteği okuyamadı.",
-    unsupported: "Sohbet bu isteği kabul etmedi.",
-    unavailable: "Sohbet şu anda kullanılamıyor. Kuralları aşağıdan düzenleyebilirsin.",
-    keyRefused: "Sağlayıcı bu API anahtarını kabul etmedi.",
-    modelRefused: "Sağlayıcı bu modeli kabul etmedi.",
-    providerLimited: "Sağlayıcının istek sınırına ulaşıldı. Biraz bekleyip tekrar dene.",
-    providerUnreachable: "Sağlayıcıya ulaşılamadı.",
-    accountRefused: "Sağlayıcı hesabında bakiye ya da kota kalmamış.",
-    replyInvalid: "Model okunabilir bir yanıt vermedi. Tekrar dene ya da başka bir model seç.",
-    replyCut: "Model yanıtını bitirmeden durdu. Başka bir model dene.",
-  },
-  ownKey: {
-    title: "Kendi modelin",
-    needed: "Sohbeti kullanmak için model anahtarını gir.",
-    provider: "Sağlayıcı",
-    model: "Model",
-    key: "API anahtarı",
-    baseUrl: "Temel adres",
-    save: "Kaydet",
-    delete: "Sil",
-    invalid: "Anahtar, model ya da adres geçersiz.",
-    providers: {
-      openai: "OpenAI",
-      anthropic: "Anthropic",
-      gemini: "Google Gemini",
-      openrouter: "OpenRouter",
-      mistral: "Mistral",
-      groq: "Groq",
-      deepseek: "DeepSeek",
-      local: "Yerel",
-    },
-  },
-  limitedFor: (seconds) => {
-    const [count, unit] = waitUnits(seconds);
-    const name = { second: "saniye", minute: "dakika", hour: "saat" }[unit];
-    return `Sohbet istek sınırına ulaştı. ${count} ${name} sonra tekrar gönderebilirsin.`;
-  },
   rosterUnavailable: "Güncel oyuncu listesi yüklenemedi.",
   squadUnavailable: "Güncel kadro yüklenemedi.",
   serviceUnavailable: "Planlama hizmeti şu anda kullanılamıyor.",
@@ -369,6 +258,7 @@ const tr: typeof en = {
   hitBudgetPoints: (points) => `${points} puan`,
   strength: "Uygulama şekli",
   player: "Oyuncu",
+  findPlayer: "Oyuncu ara",
   selectPlayer: "Oyuncu seç",
   club: "Kulüp",
   selectClub: "Kulüp seç",
@@ -378,7 +268,6 @@ const tr: typeof en = {
   clubSquad: "Son kadro",
   clubTransfers: "Gelen transferler",
   remove: "Kaldır",
-  changes: { added: "Yeni", changed: "Değişti", removed: "Kaldırıldı" },
   compute: "Planları hesapla",
   computing: "Hesaplanıyor…",
   longWait:

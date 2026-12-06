@@ -7,11 +7,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;
 
@@ -27,7 +26,7 @@ const SOLVED: EntryAdviceIndex["evidence"] = {
 
 function resolve(query: string, evidence: EntryAdviceIndex["evidence"]) {
   const index = { ...mockEntryAdviceIndex(ENTRY).payload, evidence };
-  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, MEMBERS, index);
+  return resolvePublishedAdvice(new URLSearchParams(query), LEAGUE, ENTRY, index);
 }
 
 describe("the manager's word switch", () => {
@@ -62,15 +61,18 @@ describe("the manager's word switch", () => {
     expect(on.evidence).toMatchObject({ available: true, on: true, appliedCount: 1 });
   });
 
-  it("stays off on a longer window and on a rival strategy, without hiding the availability", () => {
+  it("stays off on a longer window, without hiding the availability", () => {
     const window = resolve("mode=saf-puan&window=3&llm=on", SOLVED);
     expect(window.path).toBe(`advice/${ENTRY}/saf-puan/3.json`);
     expect(window.evidence).toMatchObject({ available: true, on: false });
+  });
 
-    const rival = resolve("mode=ortak-koru&window=1&llm=on", SOLVED);
-    expect(rival.status).toBe("ready");
-    expect(rival.path).not.toContain("hoca-sozu");
-    expect(rival.evidence).toMatchObject({ available: true, on: false });
+  it("points at the solved document on an older link that named a rival strategy", () => {
+    const older = resolve("mode=ortak-koru&window=1&llm=on", SOLVED);
+    expect(older.status).toBe("ready");
+    expect(older.request).toMatchObject({ strategy: "saf-puan", rivalEntryId: null });
+    expect(older.path).toBe(SOLVED && SOLVED.available ? SOLVED.path : null);
+    expect(older.evidence).toMatchObject({ available: true, on: true, appliedCount: 1 });
   });
 
   it("treats an index from before the word existed as no word", () => {
@@ -80,7 +82,6 @@ describe("the manager's word switch", () => {
       new URLSearchParams("mode=saf-puan&window=1&llm=on"),
       LEAGUE,
       ENTRY,
-      MEMBERS,
       index,
     );
     expect(selection.path).toBe(`advice/${ENTRY}/saf-puan/1.json`);

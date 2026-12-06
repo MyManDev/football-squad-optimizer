@@ -7,7 +7,6 @@
 
 import type { FixturesPayload } from "../../fixtures/types";
 import { scoreMemberWeek, type LiveWeekScore } from "../../liveScore/officialScoring";
-import { playerActivities, type PlayerActivity } from "../../liveScore/playerActivity";
 import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import { forecastSource } from "../device/chipForecast/member";
@@ -37,11 +36,17 @@ export type MemberLiveRefusal =
   | "score_refused";
 
 export interface MemberLiveScore {
+  /** The same read can score the published one-week advice without another request. */
+  inputs: {
+    live: WeekLive;
+    table: DevicePlanDocument;
+    fixtures: FixturesPayload;
+    activity: LiveActivity | null;
+  };
   gameweek: number;
   score: Extract<LiveWeekScore, { refused: false }>;
   /** The fifteen's names by element id, as the table states them. */
   names: ReadonlyMap<number, string>;
-  activity: PlayerActivity[] | null;
   lineup: PlayedLineup;
   /**
    * What the table forecast for the eleven the member fielded: each starter's expected
@@ -57,6 +62,12 @@ export interface MemberLiveScore {
    * and this says how far the week has been played.
    */
   matchesOver: number;
+  /**
+   * Whether FPL has finished every match the member's fifteen's clubs play this week. Its
+   * `finished` waits for a match's bonus to be checked, so the member's points are then the
+   * week's own: bonus, substitutions and captain settled, no longer live.
+   */
+  pointsFinal: boolean;
 }
 
 /** The forecast of the fielded eleven, on the same net basis as the live score. */
@@ -123,22 +134,34 @@ export function memberLiveScore({
     member,
   );
   if (score.refused) return { ok: false, reason: "score_refused", detail: score.reason };
+  // The pick that carries the armband is shown with what it brings, as the game shows it.
+  const armband = member.active_chip === "3xc" ? 3 : 2;
   const lineup = memberLineup(
     member,
     table,
-    new Map(live.elements.map((element) => [element.element_id, element.points])),
+    new Map(
+      live.elements.map((element) => [
+        element.element_id,
+        element.points * (element.element_id === score.captain ? armband : 1),
+      ]),
+    ),
   );
   if (lineup === null) return { ok: false, reason: "pick_not_in_table" };
+  const clubs = new Set([...resolved.values()].map((pick) => pick.club));
   return {
     ok: true,
     live: {
+      inputs: { live, table, fixtures, activity },
       gameweek: live.gameweek,
       score,
       names,
       lineup,
       forecast: forecastPoints(lineup, member),
       matchesOver: matchesOver({ live, activity, table, fixtures }),
-      activity: activity === null ? null : playerActivities(activity, member.pick_order),
+      pointsFinal: live.fixtures.every(
+        (fixture) =>
+          fixture.finished || (!clubs.has(fixture.home_club) && !clubs.has(fixture.away_club)),
+      ),
     },
   };
 }

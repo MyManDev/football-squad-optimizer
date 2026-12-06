@@ -40,6 +40,7 @@ from squadopt.data.sources.fpl_live import (
 )
 from squadopt.data.timestamps import as_instant
 from squadopt.features.cross_season import CrossSeasonConfig
+from squadopt.prediction.appearance_return import return_removed_appearances
 from squadopt.prediction.availability import (
     AvailabilityRuleConfig,
     apply_availability,
@@ -49,6 +50,7 @@ from squadopt.prediction.component_dataset import (
 )
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 from squadopt.prediction.config import BaselineProjectionConfig
+from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
     COMPONENT_ELITE_FEATURE_CONTRACT_VERSION,
     COMPONENT_ELITE_MODEL_VERSION,
@@ -73,12 +75,23 @@ PROJECTION_HANDOFF_CONTRACT_VERSION: Final = "projection_handoff_v1"
 # until an in-season control clears its gates: pinning a version here is the promotion
 # decision, made in a reviewed change, and until then a mid-season decision is refused at
 # verification rather than made from an unpromoted model.
+# The component versions that carry the defensive contribution term, each beside the base
+# it is built on. They are what the weekly builder publishes for 2026-27; the bases stay
+# promoted because a capture whose history cannot give the term travels as its base.
+COMPONENT_DEFCON_MODEL_VERSIONS: Final[tuple[str, ...]] = tuple(DEFCON_SERVED_VERSIONS.values())
 IN_SEASON_CONTROL_MODEL_VERSIONS: Final[tuple[str, ...]] = (
     COMPONENT_MODEL_VERSION,
     IN_SEASON_MODEL_VERSION,
     ELITE_EVIDENCE_MODEL_VERSION,
     COMPONENT_ELITE_MODEL_VERSION,
+    *COMPONENT_DEFCON_MODEL_VERSIONS,
 )
+# The versions whose decision returns a club's removed appearances to its fit players
+# (``prediction.appearance_return``). It is tied to the version and not applied to every
+# handoff, so a week decided before this rule existed is still decided the same way when
+# its handoff is read again: a rebuilt baseline or a replay of an old week keeps its
+# numbers.
+APPEARANCE_RETURN_MODEL_VERSIONS: Final[tuple[str, ...]] = COMPONENT_DEFCON_MODEL_VERSIONS
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +206,28 @@ class InSeasonProjection:
                 "The Phase C component model requires no external evidence fingerprint and "
                 f"the exact feature contract {COMPONENT_FEATURE_CONTRACT_VERSION!r}."
             )
+        if self.model_version in COMPONENT_DEFCON_MODEL_VERSIONS:
+            base = next(
+                name
+                for name, version in DEFCON_SERVED_VERSIONS.items()
+                if version == self.model_version
+            )
+            on_elite = base == COMPONENT_ELITE_MODEL_VERSION
+            contract = (
+                COMPONENT_ELITE_FEATURE_CONTRACT_VERSION
+                if on_elite
+                else COMPONENT_FEATURE_CONTRACT_VERSION
+            )
+            if (
+                self.augmentation_fingerprint is None
+                or self.feature_contract_version != contract
+                or (self.evidence_fingerprint is not None) != on_elite
+            ):
+                raise DataSourceError(
+                    "A component model with the defensive contribution term requires its "
+                    f"augmentation fingerprint, the base's feature contract {contract!r} "
+                    "and the base's evidence identity."
+                )
         object.__setattr__(self, "expected_points", MappingProxyType(points))
         object.__setattr__(self, "diagnostics", MappingProxyType(dict(self.diagnostics)))
         object.__setattr__(self, "appearance_probability", self._appearance())
@@ -602,11 +637,24 @@ def _project_in_season(
             [chances.get(code) for code in codes], index=table.index, dtype="float64"
         )
     adjusted = apply_availability(table, inputs.availability, config=availability_config)
+    decided = adjusted.table
+    returned: Mapping[str, object] = {}
+    if (
+        handoff.model_version in APPEARANCE_RETURN_MODEL_VERSIONS
+        and handoff.appearance_probability is not None
+    ):
+        # The rule above removed the flagged players' appearances and nothing gave them to
+        # anyone. The matches are still played by a full side, so each club's fit players
+        # take what its flagged players lost.
+        back = return_removed_appearances(table, decided, adjusted.multiplier)
+        decided = back.table
+        returned = back.diagnostics
     return Projection(
-        table=adjusted.table,
+        table=decided,
         unavailable_players=adjusted.unavailable_players,
         diagnostics={
             **dict(adjusted.diagnostics),
+            **dict(returned),
             "players": len(adjusted.table),
             "players_without_projection": 0,
             "handoff_players_not_on_roster": len(unknown),

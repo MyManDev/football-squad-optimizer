@@ -4,7 +4,7 @@
  * the tools that wait closed. Every figure is a published one; what is absent is left out.
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -258,7 +258,7 @@ describe("the top bar", () => {
     cleanup();
     show("tr", { fixtures: CALENDAR, deadlinePassed: "2026-10-10T10:00:00Z" });
     expect(screen.getByText(MESSAGES.tr.leagueMembers.deadlinePassedLabel)).toBeInTheDocument();
-    expect(screen.getByTestId("deadline-passed")).toBeVisible();
+    expect(document.querySelector("[data-closed-week]")).not.toBeNull();
     // The bank and the free transfers were this deadline's; the bug leaves them out with it.
     const copy = MESSAGES.tr.leagueMembers;
     const bug = screen.getByText(copy.rankLabel).closest("dl")!;
@@ -323,9 +323,16 @@ describe("the substitution boards", () => {
   it("gives each side the club's next three gameweeks, a double week and a blank one", () => {
     show("tr");
     const [first, second] = boards();
-    expect(within(first!).getByText(/BOU E · EVE D · TOT E/)).toBeInTheDocument();
-    expect(within(first!).getByText(/TOT E · LEE D · maç yok/)).toBeInTheDocument();
-    expect(within(second!).getByText(/BHA E · BOU D \/ EVE E · LEE E/)).toBeInTheDocument();
+    const home = MESSAGES.tr.leagueMembers.fixtureHome;
+    const away = MESSAGES.tr.leagueMembers.fixtureAway;
+    const line = (text: string) => within(first!).getByText(text, { exact: false });
+    expect(line(`BOU ${home} · EVE ${away} · TOT ${home}`)).toBeInTheDocument();
+    expect(line(`TOT ${home} · LEE ${away} · maç yok`)).toBeInTheDocument();
+    expect(
+      within(second!).getByText(`BHA ${home} · BOU ${away} / EVE ${home} · LEE ${home}`, {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
     cleanup();
     // No calendar, no strip: never a guessed fixture.
     show("tr", { fixtures: null });
@@ -484,7 +491,7 @@ describe("what the page says about a plan's proof", () => {
 
 describe("the decision heading", () => {
   it("names the selection beside the heading", () => {
-    // The list's system row has no entry id, and a plan with no rival must not read as facing it.
+    // The list's system row has no entry id; the summary names the plan, never a member.
     expect(MEMBERS.some((member) => member.entry_id === null)).toBe(true);
     show("tr", {}, `/league/352490/members/${ENTRY}?window=1`);
     expect(screen.getByTestId("member-selection-summary").textContent).toBe(
@@ -535,9 +542,6 @@ describe("honesty and the tools", () => {
     for (const name of ["llm", "chip"]) {
       expect(advanced.querySelectorAll(`input[name="${name}"]`).length).toBeGreaterThan(0);
     }
-    // The templates are the plan's presets, not a block of their own among these.
-    expect(within(advanced).queryByRole("group", { name: copy.templatesTitle })).toBeNull();
-    expect(within(advanced).queryByRole("button", { name: copy.templateSave })).toBeNull();
     const settings = screen.getByRole("region", { name: copy.planTitle });
     // The Top 100 influence stays in front, just after the plan and before the folded
     // settings (#1248).
@@ -554,10 +558,9 @@ describe("honesty and the tools", () => {
     expect(within(settings).getByRole("button", { name: "Hesapla" })).toBeVisible();
     expect(settings).toContainElement(advanced);
     // The plan's own inputs and the Top 100 influence are not in the advanced section, and
-    // each is on the page once.
-    expect(
-      advanced.querySelector('input[name="strategy"], input[name="window"], input[name="top100"]'),
-    ).toBeNull();
+    // each is on the page once. The plan is the most points: there is no strategy to choose.
+    expect(advanced.querySelector('input[name="window"], input[name="top100"]')).toBeNull();
+    expect(container.querySelectorAll('input[name="strategy"]')).toHaveLength(0);
     expect(container.querySelectorAll('input[name="window"]')).toHaveLength(3);
     expect(container.querySelectorAll('input[name="top100"]')).toHaveLength(7);
     expect(screen.getAllByRole("button", { name: "Hesapla" })).toHaveLength(1);
@@ -574,44 +577,6 @@ describe("honesty and the tools", () => {
     expect(within(chips).getByText(MESSAGES.tr.memberResources.chipsTitle)).toBeVisible();
     expect(screen.queryByRole("region", { name: copy.decisionTitle })).toBeNull();
     expect(screen.queryByRole("region", { name: copy.planTitle })).toBeNull();
-  });
-
-  it("heads the plan with its presets, which set the strategy and window the controls read", () => {
-    show("tr", {}, `/league/352490/members/${ENTRY}?mode=saf-puan&window=3`);
-    const copy = MESSAGES.tr.leagueMembers;
-    const settings = screen.getByRole("region", { name: copy.planTitle });
-    const presets = within(settings).getByRole("group", { name: copy.templatesTitle });
-    expect(presets).toBeVisible();
-    // Under the plan's heading, before the strategy they set.
-    const heading = within(settings).getByRole("heading", { name: copy.planTitle });
-    const strategy = within(settings).getByRole("group", { name: copy.strategyLegend });
-    expect(
-      heading.compareDocumentPosition(presets) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      presets.compareDocumentPosition(strategy) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(within(settings).getByRole("button", { name: copy.templateSave })).toBeVisible();
-    fireEvent.click(within(presets).getByRole("button", { name: /^Farkı koru/ }));
-    expect(within(settings).getByRole("radio", { name: /^Farkı koru/ })).toBeChecked();
-    expect(within(settings).getByRole("radio", { name: "1 hafta" })).toBeChecked();
-  });
-
-  it("names a saved template's rival from the league's members, with no number", () => {
-    const rival = 35249002;
-    window.localStorage.setItem(
-      "squadopt.templates",
-      JSON.stringify([
-        { id: "own:derbi", name: "Derbi", strategy: "fark-yarat", window: 1, rival },
-      ]),
-    );
-    show("tr");
-    window.localStorage.removeItem("squadopt.templates");
-    const copy = MESSAGES.tr.leagueMembers;
-    const presets = screen.getByRole("group", { name: copy.templatesTitle });
-    const saved = within(presets).getByRole("button", { name: /Derbi.*Farkı kapat/ });
-    expect(saved).toHaveTextContent("Mert Işık");
-    expect(saved).not.toHaveTextContent(String(rival));
   });
 
   it("keeps the experimental model with the advanced settings, not beside the plan", () => {
@@ -677,11 +642,7 @@ describe("a chip strategy the service planned", () => {
       const { container } = render(
         <LanguageProvider initialLanguage={language}>
           <MemoryRouter>
-            <AdviceDetails
-              shown={{ envelope: advice, origin: "computed" }}
-              squad={SQUAD}
-              rivalSquad={null}
-            />
+            <AdviceDetails shown={{ envelope: advice, origin: "computed" }} />
           </MemoryRouter>
         </LanguageProvider>,
       );
@@ -740,11 +701,7 @@ describe("the decision card", () => {
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter>
           <AdviceDecision shown={{ envelope: advice, origin: "published" }} squad={SQUAD} />
-          <AdviceDetails
-            shown={{ envelope: advice, origin: "published" }}
-            squad={SQUAD}
-            rivalSquad={null}
-          />
+          <AdviceDetails shown={{ envelope: advice, origin: "published" }} />
         </MemoryRouter>
       </LanguageProvider>,
     );

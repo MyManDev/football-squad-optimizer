@@ -1,4 +1,8 @@
-/** The approved week policy: publication, match time, finished rows and checked rows. */
+/**
+ * The approved week policy: publication, match time and finished rows. A row is finished once
+ * its publisher says the week's matches are over; the game's later check of the week does not
+ * hold a result back.
+ */
 
 /** Structural input only: the shared policy has no dependency on a feature layer. */
 export interface WeekCalendar {
@@ -65,6 +69,8 @@ export interface WeekState {
   nextGameweek: number | null;
   elapsedGameweek: number | null;
   planDeadline: string | null;
+  /** The named deadline can advance one week before the heading's publication advances. */
+  topBarDeadlineGameweek: number | null;
   planClosed: boolean | null;
   finishedWeeks: number[];
   checkedWeeks: number[];
@@ -107,7 +113,7 @@ export function openPlanWeek(
   );
 }
 
-/** Finished and checked are separate result policies, including for document-only views. */
+/** Results follow the finished rows; the checked rows are kept for a reader that names them. */
 export function resultWeeks(
   events: readonly WeekEvent[],
   kind: "finished" | "checked",
@@ -159,7 +165,6 @@ export function weekState({
   const publishedNext =
     elapsed !== undefined &&
     elapsedFlags?.finished === true &&
-    elapsedFlags.data_checked &&
     plan !== undefined &&
     plan.gameweek > elapsed.gameweek &&
     planClosed === false;
@@ -197,7 +202,6 @@ export function weekState({
   const finishedWeeks = resultWeeks(datedEvents, "finished", clock);
   const checkedWeeks = resultWeeks(datedEvents, "checked", clock);
   const finished = finishedWeeks.at(-1) ?? null;
-  const checked = checkedWeeks.at(-1) ?? null;
   const afterPlay = phase === "played" || phase === "finished" || phase === "checked";
   const fixturesWeek = (afterPlay ? next : focus)?.gameweek ?? null;
   // An undated assigned match can retain the calendar phase. It cannot extend LIVE
@@ -225,9 +229,9 @@ export function weekState({
     pill: liveOn ? focus!.gameweek : null,
     scoreboard: finished,
     lastResult: finished,
-    leagueTotal: checked,
-    race: checked,
-    history: checked,
+    leagueTotal: finished,
+    race: finished,
+    history: finished,
   };
   const weeks = { ...targets };
   for (const key of Object.keys(available) as WeekConsumer[]) {
@@ -242,6 +246,11 @@ export function weekState({
       }),
     ])
     .filter((time) => time > clock);
+  const followedWeek = targets.live ?? targets.liveWaiting;
+  const topBarDeadlineGameweek =
+    treeGameweek !== null && followedWeek !== null && followedWeek > treeGameweek
+      ? treeGameweek + 1
+      : treeGameweek;
   return {
     phase,
     clock,
@@ -249,6 +258,7 @@ export function weekState({
     nextGameweek: next?.gameweek ?? null,
     elapsedGameweek: elapsed?.gameweek ?? null,
     planDeadline,
+    topBarDeadlineGameweek,
     planClosed,
     finishedWeeks,
     checkedWeeks,

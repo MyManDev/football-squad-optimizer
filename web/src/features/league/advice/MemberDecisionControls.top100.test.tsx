@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { EntryAdviceIndex } from "../types";
@@ -17,7 +17,6 @@ import { TOP100_COPY } from "./top100Copy";
 
 afterEach(cleanup);
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 const WEIGHTS = TOP100_WEIGHTS.filter((weight) => weight !== 0);
 
@@ -59,7 +58,7 @@ function renderControls(
   return render(
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter initialEntries={[initial]}>
-        <MemberDecisionControls entryId={ENTRY} members={MEMBERS} index={index} />
+        <MemberDecisionControls entryId={ENTRY} index={index} />
         <Location />
       </MemoryRouter>
     </LanguageProvider>,
@@ -99,8 +98,9 @@ describe("the Top 100 influence control", () => {
     expect(settings().every((input) => input.disabled)).toBe(true);
   });
 
-  it("offers a window's and a rival strategy's settings where the index names them", () => {
+  it("offers a window's settings where the index names them, whatever strategy a link names", () => {
     const rival = mockEntryAdviceIndex(ENTRY).payload.default_rival_entry_id!;
+    // The producer still publishes a rival strategy's settings; no link reaches them.
     const documents = [
       {
         strategy: "saf-puan",
@@ -133,18 +133,20 @@ describe("the Top 100 influence control", () => {
     fireEvent.click(settings()[3]!);
     expect(query().get("top100")).toBe("20");
     first.unmount();
-    renderControls(`/league/352490/members/${ENTRY}?mode=ortak-koru&window=1`, {
+    // A link that still names the rival strategy shows the one-week most-points plan, so the
+    // row offers that plan's seven settings rather than the rival document's 5 beside 0.
+    renderControls(`/league/352490/members/${ENTRY}?mode=ortak-koru&rival=${rival}&window=1`, {
       ...SOLVED!,
       documents,
     } as EntryAdviceIndex["top100"]);
     expect(settings().map((input) => !input.disabled)).toEqual([
       true,
       true,
-      false,
-      false,
-      false,
-      false,
-      false,
+      true,
+      true,
+      true,
+      true,
+      true,
     ]);
   });
 

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 async function freezeOpeningClock(page: Page) {
   const time = new Date("2026-11-06T00:00:00Z");
@@ -38,7 +39,7 @@ for (const { width, touch } of [
       await expect(fixtures).not.toBeFocused();
       await fixtures.click();
       await expect(page).toHaveURL("/fixtures");
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await expectNoSidewaysOverflow(page);
     });
 
     test("Tab reveals the page and keeps normal keyboard navigation", async ({ page }) => {

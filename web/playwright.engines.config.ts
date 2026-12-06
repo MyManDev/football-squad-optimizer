@@ -8,7 +8,6 @@ export default defineConfig({
   testIgnore: undefined,
   testMatch: [
     "**/device-plan.spec.ts",
-    "**/what-if.spec.ts",
     "**/member-picker.spec.ts",
     "**/fixtures.spec.ts",
     "**/navigation-viewport.spec.ts",
@@ -18,6 +17,8 @@ export default defineConfig({
     "**/live-page.spec.ts",
     "**/live-motion-engines.spec.ts",
     "**/opening-signature.spec.ts",
+    // The edge reader the sideways checks above share, tested on each engine itself.
+    "**/sideways-overflow.spec.ts",
   ],
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

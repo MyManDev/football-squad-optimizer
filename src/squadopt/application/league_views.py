@@ -816,7 +816,12 @@ class MemberStanding:
     total_points: int | None = None
     transfer_cost: int | None = None
     last_rank: int | None = None
-    """Previous position from the same standings capture, not from the points history."""
+    """Previous position from the same standings capture, not from the points history.
+
+    For a week published before the game's check the standings page is one week behind
+    the points, so this is the page's own rank and ``rank`` is the place by the week's
+    totals (``league_publication.published_standings``).
+    """
 
 
 def _rank_movement(placing: MemberStanding | None) -> tuple[str, int | None]:

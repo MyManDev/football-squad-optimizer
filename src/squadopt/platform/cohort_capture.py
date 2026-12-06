@@ -37,6 +37,8 @@ from squadopt.data.errors import DataError, DataSourceError
 from squadopt.data.snapshots import write_snapshot
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
+    FPL_TOP100_SOURCE,
+    FPL_TOP200_SOURCE,
     LeagueStandingsPage,
     fpl_league_standings_page,
     gameweek_deadlines,
@@ -53,7 +55,7 @@ PRIMARY_COHORT_SIZE = 100
 # 200-rank capture gets its own label: an id that reads "top100" while carrying two
 # hundred ranks is the kind of quiet mislabel this repository refuses elsewhere, and rule
 # 7 freezes the primary cohort -- so the two kinds must not be confusable at a glance.
-SNAPSHOT_SOURCES = {100: "fpl-top100", 200: "fpl-top200"}
+SNAPSHOT_SOURCES = {100: FPL_TOP100_SOURCE, 200: FPL_TOP200_SOURCE}
 REPOSITORY_ROOT = Path.cwd()
 # How many times the standings pages are read when their ranks disagree, and the wait
 # between reads. On 9 Nov 2026 a settled run stopped on one such read; a read a few

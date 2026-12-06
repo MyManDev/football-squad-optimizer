@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
+import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { EntryAdviceIndex } from "../types";
@@ -17,7 +17,6 @@ import { MemberDecisionControls } from "./MemberDecisionControls";
 
 afterEach(cleanup);
 
-const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const ENTRY = 35249001;
 
 const SOLVED: EntryAdviceIndex["evidence"] = {
@@ -39,7 +38,7 @@ function renderControls(
   return render(
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter initialEntries={[initial]}>
-        <MemberDecisionControls entryId={ENTRY} members={MEMBERS} index={index} />
+        <MemberDecisionControls entryId={ENTRY} index={index} />
       </MemoryRouter>
     </LanguageProvider>,
   );
