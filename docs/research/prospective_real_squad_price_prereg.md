@@ -94,3 +94,14 @@ requires the complete ten-week population, validates every week before solving
 the first pair, and creates `docs/research/prospective_real_squad_price.json`
 once. No interim reading is taken. The weekly run and the site do not run this
 experiment.
+
+## Publication receipt
+
+GitHub recorded the first successful push of the declaration, runner and tests at
+**2026-12-06 10:38:06 UTC** as repository activity `53387059985`, a branch
+creation at commit `6656ab1d6d1f18f963ad3c282b7076e91fca6414`.
+This precedes the GW15 deadline of **2026-12-12 13:30:00 UTC** by 6 days,
+2 hours, 51 minutes and 54 seconds. The registered window is **GW15-24**.
+The original declaration's SHA-256 over its Git blob is
+`dbc27be00d6181982e9bb4d13e7463ca195719ffaf2a01ee68da07a889f192f6`.
+[Frozen declaration and runner](https://github.com/MyManDev/football-squad-optimizer/commit/6656ab1d6d1f18f963ad3c282b7076e91fca6414)
