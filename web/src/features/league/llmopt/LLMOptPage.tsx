@@ -431,7 +431,7 @@ function Workspace({
     (state) =>
       isWorking(state.phase) || (state.phase === "done" && state.deviceAlternativesPending),
   );
-  const editingLocked = checkingSquad || (computing && !run?.inputs.request.run);
+  const editingLocked = closed || checkingSquad || (computing && !run?.inputs.request.run);
   const busy = editingLocked || computing;
   const replayProof =
     run?.scenario && states.first.phase === "failed" && states.first.infeasibility !== undefined;
