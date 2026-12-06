@@ -105,15 +105,21 @@ async function readLive(
     }
     if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
   }
-  const week = await (
-    client
-      ? client.fetchQuery({
-          ...query,
-          ...LEAGUE_READ,
-          staleTime: refresh ? 0 : LEAGUE_READ.staleTime,
-        })
-      : query.queryFn({ signal })
-  ).catch(() => null);
+  let week: WeekLive | null;
+  if (client) {
+    // A match tick or the refresh button asks now, even if another page just read the week.
+    if (refresh)
+      await client.invalidateQueries({
+        queryKey: query.queryKey,
+        exact: true,
+        refetchType: "none",
+      });
+    await client.prefetchQuery({ ...query, ...LEAGUE_READ });
+    const state = client.getQueryState<WeekLive>(query.queryKey);
+    week = state?.status === "success" ? (state.data ?? null) : null;
+  } else {
+    week = await query.queryFn({ signal }).catch(() => null);
+  }
   const reading = week ? { week, activity: null } : null;
   if (!signal.aborted && record) {
     if (reading) record.record(reading);
