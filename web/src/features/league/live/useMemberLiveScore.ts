@@ -16,7 +16,7 @@
  * reads within half an interval of the last read.
  */
 
-import { QueryClientContext } from "@tanstack/react-query";
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { availableWeek, weekState } from "../../../lib/weekState";
 
@@ -24,16 +24,19 @@ import type { FixturesPayload } from "../../fixtures/types";
 import { advanceLiveMarks, type LiveMarks } from "../../liveScore/liveEvents";
 import { liveMoments, type LiveMoment } from "../../liveScore/liveMoments";
 import { FOLLOW_INTERVAL_MS, type LiveWindowFilter } from "../../liveScore/liveWindow";
-import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import type { DevicePlanDocument } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
-import { sharedTable } from "./liveSources";
+import { liveWeekQuery } from "../forwarded/reads";
+import { LEAGUE_READ } from "../queries";
+import { sharedTable, type LiveReading, type LiveRecord } from "./liveSources";
 import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
 
 export interface MemberLiveDependencies {
+  /** Keeps the gameweek documents used by the LIVE page and its rival comparison. */
+  record?: LiveRecord;
   /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
   forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity">;
   /** Reads the capture's table; the tree's own read unless a test injects one. */
@@ -78,25 +81,45 @@ interface Held {
   table: DevicePlanDocument;
 }
 
-/** The week to show from one live document, or null where it cannot be scored. */
-interface LiveReading {
-  week: WeekLive;
-  activity: LiveActivity | null;
-}
-
+/** The activity view includes the plain points. Keep those available to the other league pages. */
 async function readLive(
   forwarder: NonNullable<MemberLiveDependencies["forwarder"]>,
+  client: QueryClient | undefined,
+  season: string,
   gameweek: number,
   signal: AbortSignal,
+  refresh: boolean,
+  record?: LiveRecord,
 ): Promise<LiveReading | null> {
+  const query = liveWeekQuery(season, gameweek, forwarder.liveWeek.bind(forwarder));
   if (forwarder.liveActivity) {
     const result = await forwarder.liveActivity(gameweek, { signal });
-    if (result.ok) return { week: result.document.week, activity: result.document.activity };
-    if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
     if (signal.aborted) return null;
+    if (result.ok) {
+      const { week, activity } = result.document;
+      if (week.gameweek !== gameweek || week.season !== season) return null;
+      client?.setQueryData<WeekLive>(query.queryKey, (held) =>
+        held && Date.parse(held.source_time) > Date.parse(week.source_time) ? undefined : week,
+      );
+      return { week, activity };
+    }
+    if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
   }
-  const result = await forwarder.liveWeek(gameweek, { signal });
-  return result.ok ? { week: result.document, activity: null } : null;
+  const week = await (
+    client
+      ? client.fetchQuery({
+          ...query,
+          ...LEAGUE_READ,
+          staleTime: refresh ? 0 : LEAGUE_READ.staleTime,
+        })
+      : query.queryFn({ signal })
+  ).catch(() => null);
+  const reading = week ? { week, activity: null } : null;
+  if (!signal.aborted && record) {
+    if (reading) record.record(reading);
+    record.settle(gameweek);
+  }
+  return reading;
 }
 
 function scored(
@@ -251,6 +274,16 @@ export function useMemberLiveScore(
   // The reads and the calendar as this render has them, for reads that start later.
   const latest = {
     forwarder: dependencies.forwarder ?? siteForwarder,
+    readLive: (gameweek: number, signal: AbortSignal, refresh = false) =>
+      readLive(
+        dependencies.forwarder ?? siteForwarder,
+        client,
+        squad.season,
+        gameweek,
+        signal,
+        refresh,
+        dependencies.record,
+      ),
     loadTable:
       dependencies.loadTable ??
       (client === undefined
@@ -372,7 +405,7 @@ export function useMemberLiveScore(
       ]);
       if (selected !== member.gameweek) return false;
       const [live, table] = await Promise.all([
-        readLive(forwarder, member.gameweek, read.signal),
+        sources.current.readLive(member.gameweek, read.signal),
         loadTable(read.signal).then(
           (envelope) => envelope.payload,
           () => null,
@@ -479,7 +512,8 @@ export function useMemberLiveScore(
     reading.current = read;
     lastRead.current = Date.now();
     setState((current) => ({ ...current, refreshing: true }));
-    void readLive(sources.current.forwarder, inputs.member.gameweek, read.signal)
+    void sources.current
+      .readLive(inputs.member.gameweek, read.signal, true)
       .catch(() => null)
       .then((live) => {
         if (read.signal.aborted) return;
@@ -518,7 +552,8 @@ export function useMemberLiveScore(
         ? { ...current, following: true }
         : current,
     );
-    void readLive(sources.current.forwarder, inputs.member.gameweek, read.signal)
+    void sources.current
+      .readLive(inputs.member.gameweek, read.signal, true)
       .catch(() => null)
       .then((live) => {
         if (following.current === read) following.current = null;
