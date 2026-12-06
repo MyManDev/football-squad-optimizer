@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { prefersReducedMotion } from "../../../design/motion";
 import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { Breakdown } from "./vsBreakdown";
-import memberStyles from "./LeagueMemberPage.module.css";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import styles from "./VsCharts.module.css";
 
 /**
@@ -305,7 +305,7 @@ export function WeekStrip({
                 )}
               </span>
               <span className={styles.stripLabel} aria-hidden="true">
-                {week.live ? <span className={memberStyles.liveLight} /> : null}
+                {week.live ? <PlayedWeekMark compact /> : null}
                 {week.gameweek}
               </span>
             </button>

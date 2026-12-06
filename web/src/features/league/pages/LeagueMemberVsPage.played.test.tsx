@@ -30,7 +30,8 @@ describe("the VS page in the published week's deadline window", () => {
       await screen.findByRole("heading", {
         name: `${MESSAGES.en.suggestionHistory.gameweek(TEST_WEEK)} · ${MESSAGES.en.leagueMembers.liveWeek}`,
       }),
-    ).toHaveAttribute("data-live", "true");
+    ).toBeVisible();
+    expect(screen.getByText(MESSAGES.en.leagueMembers.liveWeek)).toHaveAttribute("data-live");
     expect(screen.getByTestId("vs-net-bars")).toHaveAttribute(
       "aria-label",
       `${MESSAGES.en.vsSquadopt.squadopt} 11, ${MESSAGES.en.vsSquadopt.you} 9`,

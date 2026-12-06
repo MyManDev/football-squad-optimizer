@@ -14,6 +14,7 @@ import { usePlayedReview } from "../history/usePlayedReview";
 import { useSuggestionHistory } from "../queries";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import memberStyles from "./LeagueMemberPage.module.css";
 import { breakdown, movesOf, plainPlan } from "./vsBreakdown";
 import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
@@ -186,14 +187,14 @@ function WeekAnalysis({
       aria-labelledby={`vs-week-${week.gameweek}`}
       data-testid="vs-week"
     >
-      <h2
-        id={`vs-week-${week.gameweek}`}
-        className={memberStyles.decisionTitle}
-        data-live={live || undefined}
-      >
-        {live ? <span className={memberStyles.liveLight} aria-hidden="true" /> : null}
+      <h2 id={`vs-week-${week.gameweek}`} className={memberStyles.decisionTitle}>
         {history.gameweek(week.gameweek)}
-        {live ? ` · ${messages.leagueMembers.liveWeek}` : ""}
+        {live && (
+          <>
+            {" · "}
+            <PlayedWeekMark />
+          </>
+        )}
       </h2>
       <figure className={styles.figure} data-zone="vs-score">
         <NetBars
