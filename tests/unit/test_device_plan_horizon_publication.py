@@ -58,10 +58,11 @@ def test_device_horizon_is_opt_in_at_publication(
     per_league = json.loads((tree / "device-plan.json").read_bytes())
     (entry_path,) = (tree / "entries").glob("*.json")
     entry = json.loads(entry_path.read_bytes())["payload"]["device_plan"]
-    assert "horizon" not in entry
     if enabled:
+        assert entry["horizon"] == {"windows": [3, 5]}
         assert shared["payload"]["horizon"]["windows"] == [3, 5]
         assert shared["payload"]["horizon"] == per_league["payload"]["horizon"]
     else:
+        assert "horizon" not in entry
         assert "horizon" not in shared["payload"]
         assert "horizon" not in per_league["payload"]
