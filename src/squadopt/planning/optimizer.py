@@ -80,7 +80,6 @@ from squadopt.planning.models import (
 )
 from squadopt.planning.native_highs import solve_window_model
 from squadopt.planning.pricing import sell_price_tenths
-from squadopt.planning.window_pool import reduced_player_indices
 
 # The wall ceiling bounds each phase rather than being divided between them, so a solve
 # that reached it in both phases would stop at twice this value. That is the shape
@@ -112,8 +111,6 @@ PLAN_WALL_CEILING_SECONDS: Final = 300.0
 class _PlanArtifacts:
     model: cp_model.CpModel
     players_by_week: list[pd.DataFrame]
-    full_player_count: int
-    player_ranks: Sequence[int]
     squad_vars: list[list[cp_model.IntVar]]
     starter_vars: list[list[cp_model.IntVar]]
     captain_vars: list[list[cp_model.IntVar]]
@@ -292,15 +289,8 @@ def _build_model(
     chip_tail: ChipTailTable | None = None,
     *,
     exact_chip_bonuses: bool = False,
-    player_indices: tuple[int, ...] | None = None,
 ) -> _PlanArtifacts:
     model = cp_model.CpModel()
-    full_tables = players_by_week
-    full_player_count = len(full_tables[0])
-    if player_indices is not None:
-        players_by_week = [
-            table.take(player_indices).reset_index(drop=True) for table in full_tables
-        ]
     player_count = len(players_by_week[0])
     week_count = len(players_by_week)
     first_players = players_by_week[0]
@@ -353,7 +343,7 @@ def _build_model(
         for value in transfer_config.banked_transfer_values
     ]
     bank_bound = _validate_integer_bounds(
-        full_tables,
+        players_by_week,
         initial_state,
         optimization_config,
         transfer_config,
@@ -719,8 +709,6 @@ def _build_model(
     return _PlanArtifacts(
         model=model,
         players_by_week=players_by_week,
-        full_player_count=full_player_count,
-        player_ranks=range(full_player_count) if player_indices is None else player_indices,
         squad_vars=squad_vars,
         starter_vars=starter_vars,
         captain_vars=captain_vars,
@@ -747,7 +735,7 @@ def _add_tiebreak(
     optimization_config: OptimizationConfig,
     primary_value: int,
 ) -> None:
-    flat_count = len(artifacts.players_by_week) * artifacts.full_player_count
+    flat_count = len(artifacts.players_by_week) * len(artifacts.players_by_week[0])
     largest_rank = max(0, flat_count - 1)
     max_squad_rank_sum = (
         len(artifacts.players_by_week) * optimization_config.squad_size * largest_rank
@@ -779,13 +767,14 @@ def _add_tiebreak(
         )
     artifacts.model.add(artifacts.primary_objective == primary_value)
     terms: list[cp_model.LinearExpr] = []
+    player_count = len(artifacts.players_by_week[0])
     for week_index, week_chips in enumerate(artifacts.chip_vars):
         weight = count_weight + later_weight * (week_count - 1 - week_index)
         for name in sorted(week_chips):
             terms.append(weight * week_chips[name])
     for week_index in range(len(artifacts.players_by_week)):
-        for player_index, full_index in enumerate(artifacts.player_ranks):
-            rank = week_index * artifacts.full_player_count + full_index
+        for player_index in range(player_count):
+            rank = week_index * player_count + player_index
             terms.extend(
                 (
                     rank * artifacts.squad_vars[week_index][player_index],
@@ -1540,7 +1529,6 @@ def optimize_transfer_plan(
     protect_incumbent: bool = False,
     chip_tail: ChipTailTable | None = None,
     phase_remaining: float | None = None,
-    trial_pool: bool = False,
 ) -> TransferPlanResult:
     """Optimize squads and transfers over one deterministic projection horizon.
 
@@ -1669,28 +1657,6 @@ def optimize_transfer_plan(
         optimization_config,
         settings,
     )
-    indices = None
-    reduction_seconds = 0.0
-    if (
-        trial_pool
-        and not availability.available
-        and chip_tail is None
-        and not excluded_squads
-        and first_week_overlap is None
-        and first_week_transfer_cap is None
-        and first_week_exclusion is None
-        and preferences is None
-        and not fixed_week_squads
-        and incumbent_plan is None
-        and phase_remaining is None
-    ):
-        reduction_started = perf_counter()
-        indices = reduced_player_indices(
-            players_by_week, initial_ids, optimization_config, settings
-        )
-        reduction_seconds = perf_counter() - reduction_started
-    full_count = len(players_by_week[0])
-    applied = indices is not None and len(indices) < full_count
     artifacts = _build_model(
         players_by_week,
         initial_ids,
@@ -1699,9 +1665,7 @@ def optimize_transfer_plan(
         settings,
         availability,
         chip_tail,
-        player_indices=indices if applied else None,
     )
-    players_by_week = artifacts.players_by_week
     if net_points_priority:
         # Publish the forecast values represented by the same integer coefficients used by CP-SAT.
         scale = optimization_config.expected_points_scale
@@ -1932,14 +1896,6 @@ def optimize_transfer_plan(
         "tiebreak_status": None,
         "tiebreak_completed": False,
     }
-    if trial_pool:
-        diagnostics.update(
-            pool_reduction_eligible=indices is not None,
-            pool_reduction_applied=applied,
-            pool_reduction_seconds=reduction_seconds,
-            pool_before=full_count,
-            pool_after=len(players_by_week[0]),
-        )
     if native_details:
         diagnostics["native_window"] = native_details
         diagnostics["native_verification_deterministic_time"] = float(verification_work)
