@@ -176,8 +176,14 @@ class Trace:
 
     @contextmanager
     def measure(self, seed: int, service: bool) -> Iterator[None]:
-        def config(**kwargs: Any) -> OptimizationConfig:
-            return OptimizationConfig(**kwargs, deterministic_seed=seed)
+        def config(
+            *, solver_time_limit_seconds: float, solver_deterministic_time_limit: float
+        ) -> OptimizationConfig:
+            return OptimizationConfig(
+                solver_time_limit_seconds=solver_time_limit_seconds,
+                solver_deterministic_time_limit=solver_deterministic_time_limit,
+                deterministic_seed=seed,
+            )
 
         with (
             patch.object(advice, "OptimizationConfig", config),

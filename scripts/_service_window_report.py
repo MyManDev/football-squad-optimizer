@@ -140,6 +140,7 @@ def summarize(files: Path) -> dict[str, Any]:
         records.append(trace)
     return {
         "contract": "service_window_baseline_v1",
+        "repository_commit": rows[0]["meta"]["revision"],
         "refusal_wrapper": {
             "sha256": "df01b9b6abb867a342a573da277296f458c564a3b3f8801d5b2a6a4a3012007a",
             "first_case": {"gameweek": 9, "member": 1, "window": 3, "seed": 17},
@@ -290,13 +291,21 @@ def markdown(doc: dict[str, Any]) -> str:
         [
             "",
             f"Python {meta['python']}, OR-Tools {meta['ortools']}, HiGHS {meta['highspy']}, "
-            f"{meta['machine']}, Intel Core i9-13900HX. The process used CPU {meta['cpu']}, "
-            f"single-threaded solvers and BLAS. Service source `{meta['revision']}`. The scripts "
+            f"{meta['machine']}, Intel Core i9-13900HX. The solver, native child and BLAS "
+            f"used one logical CPU ({meta['cpu']}). Large browser suites excluded CPUs 4 and 5. "
+            "Short validation processes could share the host and the measured CPU. "
+            f"Service source `{meta['revision']}`. The scripts "
             f"were added locally before running. Their concatenated SHA-256 is "
             f"`{meta['benchmark_sha256']}` in main-script-then-native-trace order. The published "
             "runner selects the reference by verified league ordinal, adds type checks and "
             "requires explicit reduction diagnostics when invoked for a candidate. The archived "
             "producer selected the same reference member using its identifier.",
+            "",
+            "The reduced trial registered the first publication of the JSON at "
+            "`4f79912e29e1b1f359054f71b32ccc67bffe0a6f`, SHA-256 "
+            "`6a7c076a4f42c3eb1c8704822a4abee2e0be6a88ec7cc2f8906b571b40d872ae` "
+            "with LF line endings. The current JSON also exposes the measured service "
+            "revision under the canonical repository_commit key.",
             "",
             "After the first 10 service cases, an outer measurement wrapper retained service "
             "wall-limit refusals as timed no-plan rows. The producer and both solver budgets "

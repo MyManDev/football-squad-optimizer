@@ -8,6 +8,7 @@ from scripts._service_window_report import phases, summarize
 from scripts.measure_service_window_speed import (
     CAPTURES,
     SEEDS,
+    Trace,
     _season_history,
     reduction_evidence,
 )
@@ -25,6 +26,17 @@ def test_only_current_history_arrays_enter_decoder(tmp_path):
     }
     with pytest.raises(ValueError, match="manifest"):
         _season_history(path, "f" * 64)
+
+
+def test_timing_wrapper_preserves_the_service_budgets():
+    with Trace().measure(seed=17, service=False):
+        config = resilience.advice.OptimizationConfig(
+            solver_time_limit_seconds=123.0,
+            solver_deterministic_time_limit=87.5,
+        )
+    assert config.solver_time_limit_seconds == 123.0
+    assert config.solver_deterministic_time_limit == 87.5
+    assert config.deterministic_seed == 17
 
 
 def test_control_cannot_be_labeled_as_reduced_without_service_evidence():
@@ -127,7 +139,7 @@ def test_complete_report_preserves_every_registration_and_refusal(tmp_path):
             "cp": [],
             "native": {},
             "native_window": None,
-            "meta": {"unused_input_label": "synthetic-player-private"},
+            "meta": {"revision": "1234567", "unused_input_label": "synthetic-player-private"},
             "backend": None,
             "players": 600,
             "identity": {
@@ -160,6 +172,7 @@ def test_complete_report_preserves_every_registration_and_refusal(tmp_path):
             }
         (tmp_path / f"baseline-{index}.json").write_text(json.dumps(row), encoding="utf-8")
     report = summarize(tmp_path)
+    assert report["repository_commit"] == "1234567"
     assert len(report["runs"]) == 92
     assert {row["primary_status"] for row in report["runs"]} == {"OPTIMAL", "NO_PLAN_WALL_LIMIT"}
     proved = next(row for row in report["runs"] if row["primary_status"] == "OPTIMAL")
