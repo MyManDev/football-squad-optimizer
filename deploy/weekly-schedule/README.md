@@ -115,7 +115,10 @@ deadlines from the public bootstrap and starts at most one weekly run
   by tick while a run still fits before the deadline (`--run-hours`), and a week that ends
   too late for that is reported as a missed final run. D2 chose 4 h, but the first run here,
   on 2026-11-04, took 4 h 29 min and its release 1 h 40 min; with the backend's move after
-  it, 4 h does not reach the deadline (#1243, 2026-11-04).
+  it, 4 h does not reach the deadline (#1243, 2026-11-04). A final run that club news refuses
+  starts once more at the first tick 20 min later, while a run still fits; its alarm says
+  so. On 2026-12-01 the model answered none of three clubs (a 503 and two timeouts), and
+  gameweek 13 kept its morning view.
 - **A gameweek is over** once every match of it is finished in the game's fixture list
   (`fixtures/?event=<week>`, read on a tick whose answer turns on it), or once the bootstrap
   calls its event finished and checked. The check follows the last match by many hours: GW11
