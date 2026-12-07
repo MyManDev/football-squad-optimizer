@@ -185,6 +185,9 @@ do not move.
 | `measure_rival_calibration.py` | measurement runner | `docs/rival_calibration.json` | 2026-09-19 |
 | `measure_rotation_ceiling.py` | measurement runner | `docs/rotation_oracle_ceiling.json` | 2026-09-26 |
 | `measure_scenario_path_dependence.py` | measurement runner | `docs/scenario_path_dependence.json` | 2026-08-19 |
+| `measure_service_window_speed.py` | measurement runner | Times each ordinary three- and five-week service solve in the declared capture, member and seed matrix; writes one resumable JSON receipt per case. | 2026-12-06 |
+| `_service_window_resilience.py` | measurement runner | Runs the same window timing producer with the service's wall-limit refusal recorded as a timed no-plan outcome. | 2026-12-06 |
+| `_service_window_report.py` | measurement runner | Checks the complete timing matrix and writes `docs/research/service_window_speed_baseline.json` and its Markdown table. | 2026-12-06 |
 | `measure_shortlist_matrix.py` | measurement runner | a fresh output directory; `docs/research/planning_shortlist_matrix.json` records this file's hash; four other runners import its `audit_plan` | 2026-09-28 |
 | `measure_strategy_bench.py` | measurement runner | `docs/strategy_bench.json` | 2026-09-26 |
 | `measure_strategy_rule_scale.py` | measurement runner | `docs/strategy_rule_scale.json`, `docs/strategy_rule_scale.md`; with `--checkpoint gw12` or `gw19`, `docs/strategy_rule_scale_gw12.*` or `_gw19.*` and never the earlier records | 2026-10-11 |
@@ -281,6 +284,7 @@ allowing the web formatter's layout.
 | `_phase_e_shadow_live.py` | helper | imported by `run_phase_e_live_shadow` | 2026-09-07 |
 | `_advice_fixed_lineup.py` | helper | Replays the original development fifteens, verifies prior prices, chooses roles and scores both arms. | 2026-12-06 |
 | `_fixed_eleven_live.py` | helper | Verifies captured pre-transfer squads and their decision-time markets for the descriptive live comparison. | 2026-12-06 |
+| `_service_window_native_trace.py` | helper | Captures presolve, search and incumbent timing inside the ordinary native service child. | 2026-12-06 |
 | `_advice_position_report.py` | helper | Computes the registered decision reading, whole-week intervals and secondary player readings. | 2026-12-06 |
 | `_prospective_price_manifest.py` | helper | Verifies each captured league membership against the week's retained advice references. | 2026-12-06 |
 | `_prospective_price_inputs.py` | helper | Loads pre-deadline squads and the exact served handoff, and verifies official settlement. | 2026-12-06 |
