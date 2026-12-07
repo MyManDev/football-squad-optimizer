@@ -3,6 +3,8 @@
  * scored. A picture of the season (expected across, scored up), a picture of each gameweek's
  * two totals, then the list: the viewer's own team as a row of its own, and under it every
  * player, the one who scored the most first, with the difference as a coloured number.
+ * Pressing a figure's heading orders the list by it, highest first, and pressed again lowest
+ * first; the viewer's own team stays on top.
  * Pressing a player, in the picture or in the list, opens his gameweeks one by one. On a
  * phone each player is a card, and on a tablet too, as in the page's ownership list.
  */
@@ -23,10 +25,14 @@ import { SeasonScatter, WeekLines } from "./ForecastCharts";
 import {
   differenceTenths,
   expectedTenths,
+  FIRST_ORDER,
   FORECAST_ROWS,
   listedSeasons,
+  orderedSeasons,
+  pressedOrder,
   type Compared,
   type ComparedWeek,
+  type ForecastColumn,
 } from "./forecastModel";
 import type { ForecastPlayer } from "./forecastRecord";
 import own from "./ForecastTab.module.css";
@@ -84,6 +90,7 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
   const [sought, setSought] = useState("");
   const [shown, setShown] = useState(FORECAST_ROWS);
   const [chosen, setChosen] = useState<number | null>(null);
+  const [order, setOrder] = useState(FIRST_ORDER);
   const fold = useOpenRows();
 
   const whole = (value: number) => value.toLocaleString(locale);
@@ -97,7 +104,7 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
   ];
 
   const listed = listedSeasons(
-    forecast.players,
+    orderedSeasons(forecast.players, order, scale),
     position === "all" ? null : position,
     sought,
     foldedName,
@@ -142,6 +149,41 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
       </button>
     );
   };
+  /** A figure's heading: pressing it orders the list by that figure. */
+  const heading = (column: ForecastColumn) => {
+    const active = order.column === column;
+    return (
+      <th
+        scope="col"
+        className={own.figureColumn}
+        aria-sort={active ? (order.descending ? "descending" : "ascending") : undefined}
+      >
+        <button
+          type="button"
+          className={own.sort}
+          data-active={active || undefined}
+          onClick={() => {
+            setOrder(pressedOrder(order, column));
+            setShown(FORECAST_ROWS);
+          }}
+        >
+          <svg
+            className={own.sortMark}
+            data-way={active ? (order.descending ? "down" : "up") : undefined}
+            viewBox="0 0 8 8"
+            width="8"
+            height="8"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M1 2.5 4 5.5 7 2.5" />
+          </svg>
+          {copy[column]}
+        </button>
+      </th>
+    );
+  };
+
   const weeks = (row: { label: string; weeks: readonly ComparedWeek[] }) => (
     <table className={own.weeks}>
       <caption className="visually-hidden">{`${row.label}, ${copy.byGameweek}`}</caption>
@@ -274,15 +316,9 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
               <thead>
                 <tr>
                   <th scope="col">{copy.player}</th>
-                  <th scope="col" className={own.figureColumn}>
-                    {copy.expected}
-                  </th>
-                  <th scope="col" className={own.figureColumn}>
-                    {copy.actual}
-                  </th>
-                  <th scope="col" className={own.figureColumn}>
-                    {copy.difference}
-                  </th>
+                  {heading("expected")}
+                  {heading("actual")}
+                  {heading("difference")}
                 </tr>
               </thead>
               <tbody>
