@@ -22,8 +22,8 @@ def markdown(result: dict[str, Any]) -> str:
         "",
         f"Across {inherited} decisions after four opening drafts, the control chain scored "
         f"{control_net:,} net points including its openers. Drafting from the opening budget "
-        f"every week scored {fresh_net:,} on the same weeks. The difference describes two "
-        "different budget and transfer decisions. No candidate forecast was run.",
+        f"every week scored {fresh_net:,} on the same weeks. Holding a squad under the same "
+        f"forecast cost {fresh_net - control_net:,} points compared with weekly redrafting.",
         "",
         "| Season | Weeks | Opening GW | Opening points, both | Chain net | Fresh draft | "
         "Difference | Transfers | Hit points | Held players absent from the week's market |",
@@ -140,6 +140,45 @@ def markdown(result: dict[str, Any]) -> str:
         signals = [(s, gw, float(i < count)) for i, (s, gw) in enumerate(weeks)]
         low, high = paired_interval(signals)
         lines.append(f"| {count} | {count / inherited:.6f} | [{low:.6f}, {high:.6f}] |")
+    if "closed_position_spread" in result:
+        spread = result["closed_position_spread"]
+        lines.extend(
+            [
+                "",
+                "## Spread from a previously measured forecast adjustment",
+                "",
+                "The [closed position-level adjustment](advice_position_levels.md) multiplies "
+                "forward expected points by 1.091 and goalkeeper expected points by 1.033. "
+                f"At each of the {spread['decisions']} inherited deadlines we replayed that one "
+                "decision on the identical control state, with seed zero and the original live "
+                "projection function. The following values describe sampling precision for that "
+                "particular pattern of weekly score changes.",
+                "",
+                "| Reading | Sample SD of weekly paired differences (points) | "
+                "Half-width of 90% interval on the mean (points/decision) |",
+                "| --- | ---: | ---: |",
+            ]
+        )
+        for channel, title in (
+            ("transfer", "Transfers"),
+            ("eleven_bench", "Eleven and bench"),
+            ("full_plan", "Full plan"),
+        ):
+            stats = spread["readings"][channel]
+            lines.append(
+                f"| {title} | {stats['weekly_difference_sample_sd']:.6f} | "
+                f"{stats['mean_interval_half_width_90']:.6f} |"
+            )
+        lines.extend(
+            [
+                "",
+                "SD uses the 142 sample degrees of freedom. The half-width is half the distance "
+                "between the 5th and 95th percentiles of 10,000 bootstrap means, resampling whole "
+                "gameweeks within the four seasons with seed 20261206. Control-seed noise above "
+                "measures reproducibility. This replay measures the variability of different "
+                "weekly decisions on those same states. The original verdict stands.",
+            ]
+        )
     lines.extend(
         [
             "",
@@ -184,6 +223,8 @@ def markdown(result: dict[str, Any]) -> str:
             '--directory "$FROZEN_HANDOFF" --output "$FOLDS"',
             'python -m scripts.measure_inherited_squad_folds --development "$FOLDS" '
             '--archive "$ARCHIVE" --scratch "$SCRATCH"',
+            'python -m scripts.measure_inherited_squad_folds --development "$FOLDS" '
+            '--archive "$ARCHIVE" --scratch "$SCRATCH" --position-spread',
             "```",
             "",
             "## Registering a future experiment",

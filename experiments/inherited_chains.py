@@ -19,7 +19,7 @@ from experiments.inherited_planning import (
 )
 
 from squadopt.evaluation import FrozenSquadDecision, score_frozen_squad_decision
-from squadopt.evaluation.inherited_inputs import InheritedFold
+from squadopt.experiments.inherited_inputs import InheritedFold
 
 # An arm sees only decision-time market rows. Outcomes and the control decision stay outside.
 Forecast = Callable[[str, int, pd.DataFrame], pd.Series]

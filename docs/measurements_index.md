@@ -3,6 +3,7 @@
 - 2026-12-06. [Development folds from an inherited squad](research/inherited_squad_folds.md)
   ([decisions, ledgers, scores and repeat checks](research/inherited_squad_folds.json)).
   On the same 147 weeks the chained control scored 8,350 net and the fresh drafts 9,304.
+  Holding a squad under the same forecast cost 954 points compared with weekly redrafting.
   On 143 inherited decisions three solver seeds gave identical transfer and eleven-and-bench
   scores. Each pooled control-seed 90% interval was [0, 0]. Both complete runs matched.
 

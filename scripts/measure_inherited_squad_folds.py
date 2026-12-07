@@ -11,13 +11,15 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+import pandas as pd
 from experiments.inherited_chains import decision_record, free_chain, ledger, paired_mode
-from experiments.inherited_noise import NoiseWeek, summarize_noise
+from experiments.inherited_noise import NoiseWeek, position_spread, summarize_noise
 from experiments.inherited_planning import replay_member_week
 from scripts._advice_fixed_lineup import SOLVER_SEEDS
 from scripts._advice_regret_folds import SEASONS
 from scripts._experiment_cli import measurement_optimization_config
 from scripts._provenance import REPOSITORY_ROOT, _git_revision
+from scripts.measure_advice_position_levels import handoffs as position_handoffs
 
 from squadopt.application.advice import TRACKED_MEMBER_LINEARIZATION_LEVEL
 from squadopt.experiments.inherited_inputs import (
@@ -164,6 +166,46 @@ def run_pass(paths: tuple[Path, Path, Path], directory: Path, workers: int) -> f
     return perf_counter() - start
 
 
+def position_forecast(season: str, gameweek: int, market: pd.DataFrame) -> pd.Series:
+    """Replay the frozen positional adjustment through its original production projection."""
+    # No historical availability flag was captured. Appearance probabilities do
+    # not alter the issued points in this case. The original handoff recomputes
+    # both arms; the identity check ensures it retains this fold's exact control.
+    arms = position_handoffs(market, season, gameweek, chances={})
+    original = market.player_id.map(arms["control"].set_index("player_id").expected_points)
+    if not original.equals(market.expected_points):
+        raise ValueError("Position replay differs from the inherited fold's control forecast.")
+    return market.player_id.map(arms["candidate"].set_index("player_id").expected_points)
+
+
+def position_differences(
+    paths: tuple[Path, Path, Path], archived: Row, digest: str
+) -> list[tuple[str, int, int, int, int]]:
+    season = archived["season"]
+    if _digest(archived) != digest:
+        raise ValueError(f"Archived control record differs from the two original runs in {season}.")
+    folds = load_inherited_folds(*paths, season=season)
+    seed = SOLVER_SEEDS[0]
+    control = free_chain(folds, seed=seed)
+    if [week.record for week in control] != archived["free_chain"]:
+        raise ValueError(f"Control states differ from the original readings in {season}.")
+    adjusted = paired_mode(folds, control, seed=seed, arm=position_forecast)
+    differences = []
+    for base, alt in zip(archived["paired"][str(seed)], adjusted, strict=True):
+        if (season, base["gameweek"], seed) != (alt["season"], alt["gameweek"], alt["seed"]):
+            raise ValueError("Mismatched decisions in the position spread reading.")
+        differences.append(
+            (
+                season,
+                base["gameweek"],
+                alt["transfer"] - base["transfer"],
+                alt["eleven_bench"] - base["eleven_bench"],
+                alt["full"]["net"] - base["full"]["net"],
+            )
+        )
+    return differences
+
+
 def combine(directory: Path, code: str, workers: int, wall: list[float]) -> Row:
     seasons, timings, hashes = [], {}, {}
     for season in SEASONS:
@@ -215,13 +257,35 @@ def main() -> None:
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=REPOSITORY_ROOT / "docs/research")
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=4)
+    parser.add_argument(
+        "--position-spread",
+        action="store_true",
+        help="Add the closed position rule's paired spread to the existing control record.",
+    )
     args = parser.parse_args()
     paths = args.development, args.plans, args.archive
     commit, dirty = _git_revision()
     if dirty:
         parser.error("Commit the experiment code before producing a research record.")
-    wall = [run_pass(paths, args.scratch / f"run-{i}", args.workers) for i in (1, 2)]
-    result = combine(args.scratch, commit, args.workers, wall)
+    if args.position_spread:
+        result = json.loads((args.output / "inherited_squad_folds.json").read_bytes())
+        started = perf_counter()
+        with ProcessPoolExecutor(max_workers=args.workers) as executor:
+            jobs = [
+                executor.submit(
+                    position_differences, paths, s, result["repeated_data_sha256"][s["season"]]
+                )
+                for s in result["seasons"]
+            ]
+            differences = [row for job in jobs for row in job.result()]
+        spread = position_spread(differences)
+        spread["repository_commit"] = commit
+        spread["elapsed_seconds"] = perf_counter() - started
+        result["closed_position_spread"] = spread
+        _write(args.scratch / "closed-position-differences.json", differences)
+    else:
+        wall = [run_pass(paths, args.scratch / f"run-{i}", args.workers) for i in (1, 2)]
+        result = combine(args.scratch, commit, args.workers, wall)
     _write(args.output / "inherited_squad_folds.json", result)
     from experiments.inherited_report import markdown
 

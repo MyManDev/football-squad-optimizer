@@ -12,13 +12,30 @@ from scripts import measure_inherited_squad_folds as runner
 from scripts._advice_regret_folds import SEASONS
 
 from squadopt.evaluation import FrozenSquadDecision
-from squadopt.evaluation.inherited_inputs import InheritedFold
+from squadopt.experiments.inherited_inputs import InheritedFold
 from squadopt.live.transfers import HeldSquad
 
 
 def roles(captain):
     ids = tuple(range(captain, captain + 15))
     return FrozenSquadDecision(pd.DataFrame({"player_id": ids}), ids[:11], ids[11:], *ids[:2])
+
+
+def test_spread_replays_the_frozen_position_factors_on_the_same_forecasts():
+    market = pd.DataFrame(
+        {
+            "player_id": [41, 32, 23, 14],
+            "name": ["A", "B", "C", "D"],
+            "position": ["FWD", "MID", "DEF", "GK"],
+            "team_id": [1, 2, 3, 4],
+            "price_tenths": [52, 50, 48, 46],
+            "expected_points": [10.0, 5.0, 0.0, 10.0],
+        },
+        index=[3, 1, 4, 2],
+    )
+    points = runner.position_forecast(SEASONS[0], 5, market)
+    assert points.index.tolist() == market.index.tolist()
+    assert points.tolist() == pytest.approx([10.91, 5.0, 0.0, 10.33])
 
 
 def state(season, gw, captain):

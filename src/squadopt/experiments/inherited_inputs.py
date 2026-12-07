@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
@@ -19,7 +20,6 @@ from squadopt.data.sources.vaastav import (
     season_directory,
 )
 from squadopt.evaluation import FrozenSquadDecision, score_frozen_squad_decision
-from squadopt.evaluation.inherited_inputs import InheritedFold
 from squadopt.experiments.config import DEFAULT_DEVELOPMENT_SEASONS
 from squadopt.live.recommendation import InSeasonProjection, RecommendationInputs, project
 from squadopt.prediction.component_dataset import FEATURE_CONTRACT_VERSION
@@ -45,6 +45,18 @@ FOLDS = tuple(
 )
 ROSTER = ["player_id", "name", "team_id", "position", "price_tenths"]
 OUTCOMES = ["player_id", "total_points", "minutes", "card_participation"]
+
+
+@dataclass(frozen=True)
+class InheritedFold:
+    """Decision inputs and settlement for one week in the historical experiment."""
+
+    season: str
+    gameweek: int
+    market: pd.DataFrame
+    outcomes: pd.DataFrame
+    opening: FrozenSquadDecision
+    opening_score: int
 
 
 class _Roles(NamedTuple):

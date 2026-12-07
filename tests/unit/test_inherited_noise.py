@@ -5,8 +5,23 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from experiments.inherited_noise import NoiseWeek, summarize_noise
+from experiments.inherited_noise import NoiseWeek, position_spread, summarize_noise
 from scripts._advice_regret_folds import SEASONS
+
+from squadopt.experiments.inherited_inputs import FOLDS
+
+
+def test_closed_rule_only_reports_paired_spread_for_complete_inherited_population():
+    points = [(s, gw, 1, 10 * int(gw % 2 == 1), -1) for s, gw in FOLDS if gw != 2]
+    stats = position_spread(list(reversed(points)))
+    assert stats["decisions"] == 143
+    exact = {"weekly_difference_sample_sd": 0.0, "mean_interval_half_width_90": 0.0}
+    assert stats["readings"]["transfer"] == stats["readings"]["full_plan"] == exact
+    assert set(stats["readings"]["eleven_bench"]) == set(exact)
+    assert 5.0 < stats["readings"]["eleven_bench"]["weekly_difference_sample_sd"] < 5.1
+    assert 0.6 < stats["readings"]["eleven_bench"]["mean_interval_half_width_90"] < 0.8
+    with pytest.raises(ValueError, match="every inherited"):
+        position_spread([*points[:-1], points[0]])
 
 
 def scores(a: int = 0, b: int = 0, c: int = 0) -> dict[int, int]:

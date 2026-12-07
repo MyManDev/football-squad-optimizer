@@ -6,6 +6,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
+from statistics import stdev
 from typing import Any
 
 from scripts._advice_fixed_lineup import (
@@ -15,6 +16,8 @@ from scripts._advice_fixed_lineup import (
     paired_interval,
 )
 from scripts._advice_regret_folds import SEASONS
+
+from squadopt.experiments.inherited_inputs import FOLDS
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,27 @@ class NoiseWeek:
     transfer: Mapping[int, int]
     eleven_bench: Mapping[int, int]
     full_plan: Mapping[int, int]
+
+
+def position_spread(differences: Sequence[tuple[str, int, int, int, int]]) -> dict[str, Any]:
+    """Report only dispersion, once per inherited deadline, for the closed position rule."""
+    population = [(season, gw) for season, gw in FOLDS if gw != 2]
+    ordered = sorted(differences)
+    if [(row[0], row[1]) for row in ordered] != population:
+        raise ValueError("The position calibration needs every inherited development week once.")
+    summaries = {}
+    for reading, scores in (
+        ("transfer", [r[2] for r in ordered]),
+        ("eleven_bench", [r[3] for r in ordered]),
+        ("full_plan", [r[4] for r in ordered]),
+    ):
+        rows = [(s, gw, d) for (s, gw), d in zip(population, scores, strict=True)]
+        low, high = paired_interval(rows)
+        summaries[reading] = {
+            "weekly_difference_sample_sd": stdev(scores),
+            "mean_interval_half_width_90": (high - low) / 2,
+        }
+    return {"decisions": len(population), "solver_seed": SOLVER_SEEDS[0], "readings": summaries}
 
 
 def _scope(rows: Sequence[NoiseWeek]) -> dict[str, Any]:
