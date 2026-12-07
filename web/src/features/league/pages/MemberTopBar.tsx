@@ -4,6 +4,7 @@ import { useLanguage } from "../../../i18n/context";
 import { deadlineLong, deadlineShort } from "../../../lib/format";
 import { liveAddress } from "../../../lib/leagueAddresses";
 import type { FixturesPayload } from "../../fixtures/types";
+import type { FplSeasonWeek } from "../forwarder/documents";
 import { minutesLeft } from "../advice/deadline";
 import type { EntrySquad, EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
 import { useLeagueId } from "../useLeague";
@@ -37,6 +38,7 @@ export function MemberTopBar({
   fixtures,
   scoreboard = null,
   tableNow = null,
+  playedFunds,
   deadlinePassed,
   now,
 }: {
@@ -44,6 +46,7 @@ export function MemberTopBar({
   members: EntryView[];
   /** The game's table laid over the published rows, while the week is being played. */
   tableNow?: TableNow | null;
+  playedFunds?: Pick<FplSeasonWeek, "bank" | "value">;
   fixtures: FixturesPayload | null;
   /** The league's published scoreboard, which LIVE reads the played weeks from as well. */
   scoreboard?: Scoreboard | null;
@@ -60,7 +63,7 @@ export function MemberTopBar({
   const { state, week } = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now);
   const humans = members.filter((member) => member.member_kind === "human").length;
   // The bank and the free transfers are what the member had for this deadline. Once it has
-  // passed they describe a decision that is over, so the bug leaves them out.
+  // passed the bank and team value come from the played week in the game's season document.
   const cells = scoreBugCells(
     entry,
     humans,
@@ -71,6 +74,7 @@ export function MemberTopBar({
       lastWeek: copy.lastWeekLabel,
       gameweekShort: messages.common.gameweekShort,
     }),
+    playedFunds,
   );
   const leagueId = useLeagueId();
   return (
