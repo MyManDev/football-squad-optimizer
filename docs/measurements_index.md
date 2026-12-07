@@ -407,6 +407,12 @@ belong to, and this section is again the two rows its first sentence describes.
 
 ## Serving capacity
 
+- 2026-12-07. [Independent service window pool confirmation](research/service_window_pool_confirmation.md)
+  ([90 paired requests](research/service_window_pool_confirmation.json)). The two arms returned the
+  same plans on all 90 new requests. Each proved all primary optima, and the reduced pool retained
+  all 78 control tie proofs and added 9. Median solve time fell from 42.388 to 10.442 seconds.
+  Neither arm proved the tie on 3 requests. The registered confirmation passed.
+
 **Not a model measurement.** One row for the serving path's own probe: request, queue,
 worker and cache under synthetic bursts. It measures no projection and no decision, and it
 selects nothing — the record itself says it does not pick a production replica count. It is
