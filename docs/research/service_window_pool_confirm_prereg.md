@@ -26,4 +26,4 @@ One failed condition ends the line. Report the aggregate counts and each failure
 
 For the separate 180-pair byte check, capture the full validated UTF-8 envelope returned by `squadopt.platform.advice_worker.build_advice_compute` (the exact `bytes` served as `Response.content` by the advice GET and cache-hit POST). Compare the two bodies directly and record SHA-256 and byte lengths without publishing the underlying member data. Include every serialized property, capture generation timestamp, financial value, proof, model and diagnostic field the member receives. Only HTTP transport headers, polling/job messages and timing collected outside that body are excluded.
 
-The registration PR records its server-observed publication time. Timing begins only after that publication.
+GitHub recorded creation of the registration branch at 2026-12-07T07:11:54Z for commit `590e14ff2566be1b0dd08fe5909797b5c313fb2f`. [The registration PR](https://github.com/MyManDev/football-squad-optimizer/pull/1624) opened at 2026-12-07T07:12:54Z. Both preceded the first timed request.

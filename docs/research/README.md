@@ -6,6 +6,8 @@ whether the result is positive or not. Its code is the laboratory side tree of t
 [architecture overview](../../ARCHITECTURE.md#3-the-research-arm-and-the-three-tiers)), its
 runners live in `scripts/`, and its records are committed under `docs/`.
 
+The [service window pool confirmation](service_window_pool_confirm_prereg.md) declares the second independent timing and plan comparison.
+
 ## Programmes
 
 | Programme | Entry point |
