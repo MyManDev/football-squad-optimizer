@@ -15,6 +15,7 @@ from scripts.check_league_tree import Tree, run_checks
 
 from squadopt.application.settled_publication import SettledPublicationRequest, publish_settled
 from squadopt.data.errors import DataError
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 
 def league_tree_findings(data: Path) -> list[str]:
@@ -45,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
                 gameweek=args.gameweek,
             ),
             league_tree_check=league_tree_findings,
+            find_tree=LEAGUE_DOCUMENTS.find_league_tree,
         )
     except (DataError, ValueError, OSError, KeyError, TypeError) as error:
         print(f"Settled publication refused: {error}", file=sys.stderr)

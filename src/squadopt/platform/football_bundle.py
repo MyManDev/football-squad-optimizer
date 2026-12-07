@@ -21,7 +21,6 @@ from squadopt.application.manager_words import load_manager_words
 from squadopt.contracts.injuries import require_official_injury_source
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE, publication_path
-from squadopt.contracts.league_tree import single_league_tree
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import document_bytes, write_bytes_once
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
@@ -34,6 +33,7 @@ from squadopt.live import infer_season, read_inputs, read_projection_handoff
 from squadopt.live.football_artifact import football_artifact_path, read_football_forecast
 from squadopt.platform.football_minute_basis import _basis_from_snapshot, football_components_path
 from squadopt.platform.official_injury_capture import REPORT_PAYLOAD, read_official_injury_capture
+from squadopt.platform.storage.league_documents import single_league_tree
 from squadopt.platform.storage.projection_retention import _safe
 from squadopt.platform.weekly_journal import WeeklyJournalError, fingerprint_paths
 

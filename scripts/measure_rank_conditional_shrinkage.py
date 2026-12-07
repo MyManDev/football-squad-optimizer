@@ -54,7 +54,6 @@ from squadopt.evaluation import (
     complete_optimization_decision,
     evaluate_prepared_folds,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.component_handoff import PhaseCComponentHandoff
 from squadopt.evaluation.promotion import PromotionPolicy
@@ -79,6 +78,7 @@ from squadopt.experiments.rank_conditional_shrinkage import (
 )
 from squadopt.experiments.shadow_report import write_document_once
 from squadopt.features import CrossSeasonConfig
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 RECORD_VERSION: Final = "rank_conditional_shrinkage_measurement_v1"
 PROTOCOL: Final = "docs/research/rank_conditional_shrinkage_prereg.md"

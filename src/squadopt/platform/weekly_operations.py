@@ -61,12 +61,7 @@ from squadopt.application.weekly_plan import (
     rotation_source_capture,
 )
 from squadopt.contracts.league_list import LEAGUE_LIST_FILE, LeagueListError, parse_league_menus
-from squadopt.contracts.league_tree import (
-    LEGACY_TREE,
-    LeagueDirectoryError,
-    PublishedLeague,
-    read_league_directory,
-)
+from squadopt.contracts.league_tree import LEGACY_TREE, LeagueDirectoryError, PublishedLeague
 from squadopt.contracts.run_logs import LOG_ROOT_NAME
 from squadopt.data.errors import DataError, SourceRevisionError
 from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
@@ -86,6 +81,7 @@ from squadopt.platform.requested_suggestion_history import (
 )
 from squadopt.platform.runlog import RunLog, configure_run_logging
 from squadopt.platform.storage._queue_lock import QueueFileLock
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS, read_league_directory
 from squadopt.platform.storage.projection_retention import (
     publish_retained_handoff,
     retained_handoff_path,
@@ -987,7 +983,9 @@ class WeeklyOperations:
         # leftover beside a directory; one that names a league the list does not have is
         # refused here rather than by the first league.
         try:
-            legacy = settle_legacy_tree(self.paths.out / "data", self.request.league_ids)
+            legacy = settle_legacy_tree(
+                self.paths.out / "data", self.request.league_ids, league_documents=LEAGUE_DOCUMENTS
+            )
         except LeagueDirectoryError as error:
             raise WeekError(str(error)) from error
         # A league dropped from the list leaves the site with its tree, and every earlier
@@ -1032,6 +1030,7 @@ class WeeklyOperations:
                     read_capture=self._capture_for_publication,
                     on_stage=on_stage,
                     baselines=baselines,
+                    league_documents=LEAGUE_DOCUMENTS,
                 )
             if result.published is not None:
                 beside.append(result.published)
@@ -1207,6 +1206,7 @@ class WeeklyOperations:
                     evidence_root=self.paths.evidence,
                 ),
                 read_capture=self._capture_for_publication,
+                league_documents=LEAGUE_DOCUMENTS,
             )
             outputs.extend(result.output_paths)
             kept[str(league_id)] = list(result.ours_kept_from_published)
