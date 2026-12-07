@@ -1,18 +1,7 @@
 """Render per-member league views: the JSON tree the site's league pages read.
 
-The web side (Package 5) reads the league's tree (``data/leagues/<league id>/``, see
-``squadopt.contracts.league_tree``): ``members.json``, ``entries/{id}.json``,
-``advice/{id}/{mode}/{window}.json``, ``advice/{id}/{strategy}/{window}/vs-{rival}.json``
-and ``advice/{id}/index.json`` under the provisional contract its
-``PROVISIONAL_CONTRACT.md`` records; this module is the producing half. It consumes the
-`EntryPicksProvider` seam — today a test double, after #127 the capture-built provider —
-and turns each member's held squad into a transfer plan with the same planner that
-decides our own gameweek — without the decide path's proof-or-refuse gate: our ledger
-refuses an unproven plan, a member's page publishes it with its ``solver_status`` and
-measured ``optimality_gap`` instead — a found plan with its missing proof stated is
-more honest than a vanished member. Given scenario paths it also prices each member's transfer
-menu per play mode against a real rival from their own league (`mode_selection`), and
-publishes one advice file per computed mode.
+The league tree contains each member's squad, pure-points plans and advice index.
+The index carries the standings neighbour used as the LIVE page's default opponent.
 
 Two rules are load-bearing and tested rather than asserted:
 
@@ -48,9 +37,7 @@ from squadopt.application.advice import (
     advise_entry,
     advise_with_managers_word,
     advise_with_top100,
-    build_advice_payload,
     solve_member_control,
-    solve_pricing_control,
     solve_word_control,
 )
 from squadopt.application.advice_chips import (
@@ -72,10 +59,7 @@ from squadopt.application.advice_record import (
     repository_commit,
 )
 from squadopt.application.advice_variants import (
-    advise_rival_window,
-    advise_rival_with_top100,
     advise_window_with_top100,
-    band_level_with_one_transfer,
 )
 from squadopt.application.chip_forecast_publication import (
     ForecastSource,
@@ -96,16 +80,8 @@ from squadopt.application.entries import (
     held_squad_from_picks,
 )
 from squadopt.application.manager_words import MANAGERS_WORD_FILE, ManagerWords
-from squadopt.application.mode_selection import (
-    MODE_SLUGS,
-    ModeSelectionError,
-    choose_rival,
-    rival_squad_from_picks,
-    select_member_modes,
-)
+from squadopt.application.mode_selection import standings_neighbour
 from squadopt.application.player_names import GameName, with_game_short_names
-from squadopt.application.strategies import STRATEGY_CATALOG
-from squadopt.application.strategies.rule import RIVAL_RULE_STRATEGIES, suggest_strategy
 from squadopt.application.top100_weight import (
     NO_TOP100_THIS_RUN,
     TOP100_WEIGHTS,
@@ -114,33 +90,12 @@ from squadopt.application.top100_weight import (
 )
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION as LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.data.errors import DataError
-from squadopt.evaluation.promotion import ExperimentError
 from squadopt.live import (
     Projection,
     RecommendationInputs,
     SeasonRules,
 )
-from squadopt.live.transfers import plan_transfer_menu
-from squadopt.optimization import wall_clock_stopped_the_search
-from squadopt.planning import TransferPlanResult
 from squadopt.planning.native_highs import NativeWindowOutcome, native_window_outcomes
-from squadopt.scenarios import RivalSquad
-from squadopt.scenarios.paths import ScenarioPathSet
-
-
-def computable_rival_strategies() -> tuple[str, ...]:
-    """The catalogue's rival strategies whose constraint reaches the solver today."""
-
-    return tuple(
-        slug
-        for slug, strategy in STRATEGY_CATALOG.items()
-        if strategy.rival_required
-        and (
-            strategy.constraints.overlap_floor is not None
-            or strategy.constraints.overlap_ceiling is not None
-        )
-    )
-
 
 #: The refusals the page has a sentence for. They name a member's own selection, never a
 #: solver, and the page keys its translation on them.
@@ -169,21 +124,13 @@ def public_reason(detail: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class MemberRenderTask:
-    """One member's unit of work: the baseline plus the rival menu, from their picks.
-
-    Primitives and tuples only, so a caller may hand the tasks to a process pool. The
-    rival ids are the other members whose picks the capture holds; the default rival is
-    the standings neighbour the site shows before any rival is chosen.
-    """
+    """The plain windows and switches to render for one member."""
 
     entry_id: int
     label: str
     season: str
     gameweek: int
     league_id: int
-    rival_ids: tuple[int, ...]
-    default_rival_id: int | None
-    rival_strategies: tuple[str, ...]
     #: The saf-puan windows beyond one week to solve; empty without a horizon builder.
     windows: tuple[int, ...] = ()
     #: The Top 100 influence weights to solve beside the one-week plan; empty without the
@@ -202,8 +149,6 @@ class MemberRender:
     entry_id: int
     baseline: dict[str, object] | None
     reason: str
-    rival_payloads: tuple[tuple[str, int, dict[str, object]], ...]
-    unavailable: tuple[tuple[str, int, str], ...]
     #: The saf-puan windows that solved, and the ones that did not, with the reason.
     window_payloads: tuple[tuple[int, dict[str, object]], ...] = ()
     window_unavailable: tuple[tuple[int, str], ...] = ()
@@ -220,12 +165,9 @@ class MemberRender:
     top100_payloads: tuple[tuple[int, bool, dict[str, object]], ...] = ()
     top100_unavailable: tuple[tuple[int, bool, str], ...] = ()
     top100_notes: tuple[str, ...] = ()
-    #: The menu beyond the one-week pure-points plan, against the default rival only:
-    #: ``(strategy, window, rival or None, setting, payload)`` for every document that
-    #: solved, and the same address with the reason for every one that did not. Setting 0
-    #: appears here only for a rival strategy over a window, which has no other home.
-    variant_payloads: tuple[tuple[str, int, int | None, int, dict[str, object]], ...] = ()
-    variant_unavailable: tuple[tuple[str, int, int | None, int, str], ...] = ()
+    #: The weighted longer windows and any refusals, keyed by window and weight.
+    variant_payloads: tuple[tuple[int, int, dict[str, object]], ...] = ()
+    variant_unavailable: tuple[tuple[int, int, str], ...] = ()
     #: The chips the member may choose this gameweek: whether their chip history was
     #: captured at all, the chips they still hold, each held chip's document
     #: (``(chip, payload)``), every chip with none (``(chip, reason code, detail)``; the
@@ -263,10 +205,7 @@ def render_member(
     chip_forecast_source: ForecastSource | None = None,
     controls: Mapping[int, MemberControl] | None = None,
 ) -> MemberRender:
-    """Solve one member's control once, then every (rival strategy, rival) from it, and
-    every saf-puan window and Top 100 weight the task names (``_render_member``), and
-    carry out which backend answered each of its window searches.
-    """
+    """Render the member and retain the solver outcomes for the operator report."""
 
     with native_window_outcomes() as native:
         render = _render_member(
@@ -297,21 +236,7 @@ def _render_member(
     chip_forecast_source: ForecastSource | None = None,
     controls: Mapping[int, MemberControl] | None = None,
 ) -> MemberRender:
-    """Solve one member's control once, then every (rival strategy, rival) from it, and
-    every saf-puan window and Top 100 weight the task names.
-
-    The baseline is ``advise_entry`` byte for byte; the rival files are ``advise_entry``
-    with the same control handed back in, so nothing here can drift from the on-demand
-    seam. One rival that cannot be priced — a band the squad cannot satisfy, a rival
-    with players the projection lacks — is recorded as unavailable with its reason and
-    the rest of the menu renders; a window that cannot be solved — a calendar the
-    capture does not publish that far, no plan inside the budget — is recorded the same
-    way, never dropped silently; a baseline that fails takes the member out of the
-    menu entirely, with the reason on the members row. The baseline, rival and window
-    solves catch ``MEMBER_SOLVE_ERRORS`` (a window the wall clock cut short raises
-    ``SolverExecutionError``), so a failure there stays this member's and does not cost
-    the other members their advice.
-    """
+    """Solve the member control and publish its requested windows and switches."""
 
     try:
         picks = provider.picks(task.entry_id, task.season, task.gameweek - 1)
@@ -342,57 +267,10 @@ def _render_member(
             task.entry_id,
             None,
             detail,
-            (),
-            (),
             public_refusal=(
                 "" if isinstance(error, (EntryError, DataError)) else public_reason(detail)
             ),
         )
-    payloads: list[tuple[str, int, dict[str, object]]] = []
-    unavailable: list[tuple[str, int, str]] = []
-    # The rival price tag's anchor depends on the member alone, so it is solved once for
-    # the whole menu. A failure here is left to each document to meet and record itself.
-    pricing: TransferPlanResult | None = None
-    if task.rival_strategies and task.rival_ids:
-        try:
-            pricing = solve_pricing_control(
-                inputs,
-                projection,
-                held_squad_from_picks(
-                    picks,
-                    current_prices={
-                        int(str(row["player_id"])): int(str(row["price_tenths"]))
-                        for _, row in inputs.players.iterrows()
-                    },
-                ),
-                rules,
-                control,
-            )
-        except TOP100_SOLVE_ERRORS:
-            pricing = None
-    for strategy in task.rival_strategies:
-        for rival_id in task.rival_ids:
-            try:
-                payload = advise_entry(
-                    AdviseEntryRequest(
-                        season=task.season,
-                        gameweek=task.gameweek,
-                        league_id=task.league_id,
-                        entry_id=task.entry_id,
-                        strategy=strategy,
-                        rival_entry_id=rival_id,
-                    ),
-                    provider=provider,
-                    inputs=inputs,
-                    projection=projection,
-                    rules=rules,
-                    control=control,
-                    pricing=pricing,
-                )
-            except MEMBER_SOLVE_ERRORS as error:
-                unavailable.append((strategy, rival_id, str(error)))
-                continue
-            payloads.append((strategy, rival_id, payload))
     window_payloads: list[tuple[int, dict[str, object]]] = []
     window_unavailable: list[tuple[int, str]] = []
     for window in task.windows:
@@ -490,10 +368,7 @@ def _render_member(
         rules=rules,
         horizon_builder=horizon_builder,
         top100_counts=top100_counts,
-        control=control,
         windows=dict(window_payloads),
-        rival_payloads=payloads,
-        pricing=pricing,
     )
     top100_notes.extend(variant_notes)
     # The chips the member may choose: each one they still hold, forced on the one-week
@@ -537,8 +412,6 @@ def _render_member(
         task.entry_id,
         baseline,
         "",
-        tuple(payloads),
-        tuple(unavailable),
         tuple(window_payloads),
         tuple(window_unavailable),
         control.transfer_config.configuration_fingerprint,
@@ -579,47 +452,26 @@ def _render_variants(
     rules: SeasonRules,
     horizon_builder: HorizonBuilder | None,
     top100_counts: Top100Counts | None,
-    control: MemberControl,
     windows: Mapping[int, dict[str, object]],
-    rival_payloads: list[tuple[str, int, dict[str, object]]],
-    pricing: TransferPlanResult | None = None,
-) -> tuple[
-    list[tuple[str, int, int | None, int, dict[str, object]]],
-    list[tuple[str, int, int | None, int, str]],
-    list[str],
-]:
-    """The menu beyond the one-week pure-points plan, from the member's own picks.
+) -> tuple[list[tuple[int, int, dict[str, object]]], list[tuple[int, int, str]], list[str]]:
+    """Render the pure-points windows at each available ownership weight."""
 
-    Pure-points windows under each Top 100 setting; and, against the default rival only,
-    each rival strategy under each setting at one week, and over each window at setting 0
-    and under each setting. The whole menu against every rival is the on-demand path's
-    work: a window solve is minutes, and the pairs grow with the square of the league.
-    Every failure is recorded at its address; none stops the member's other documents.
-    """
-
-    solved: list[tuple[str, int, int | None, int, dict[str, object]]] = []
-    failed: list[tuple[str, int, int | None, int, str]] = []
+    solved: list[tuple[int, int, dict[str, object]]] = []
+    failed: list[tuple[int, int, str]] = []
     notes: list[str] = []
-    weights = task.top100_weights if top100_counts is not None else ()
-    rival = task.default_rival_id
-
-    def request(strategy: str, window: int, rival_id: int | None) -> AdviseEntryRequest:
-        return AdviseEntryRequest(
-            season=task.season,
-            gameweek=task.gameweek,
-            league_id=task.league_id,
-            entry_id=task.entry_id,
-            strategy=strategy,
-            window=window,
-            rival_entry_id=rival_id,
-        )
-
+    if top100_counts is None:
+        return solved, failed, notes
     for window, control_payload in windows.items():
-        for weight in weights:
-            assert top100_counts is not None
+        for weight in task.top100_weights:
             try:
                 advice = advise_window_with_top100(
-                    request(COMPUTED_MODE, window, None),
+                    AdviseEntryRequest(
+                        season=task.season,
+                        gameweek=task.gameweek,
+                        league_id=task.league_id,
+                        entry_id=task.entry_id,
+                        window=window,
+                    ),
                     weight=weight,
                     counts=top100_counts,
                     provider=provider,
@@ -630,148 +482,22 @@ def _render_variants(
                     control_payload=control_payload,
                 )
             except TOP100_SOLVE_ERRORS as error:
-                failed.append((COMPUTED_MODE, window, None, weight, str(error)))
+                failed.append((window, weight, str(error)))
                 continue
-            solved.append((COMPUTED_MODE, window, None, weight, advice.payload))
+            solved.append((window, weight, advice.payload))
             notes.extend(advice.notes)
-    if rival is None:
-        return solved, failed, notes
-    references = {
-        strategy: payload for strategy, rival_id, payload in rival_payloads if rival_id == rival
-    }
-    if weights and references:
-        try:
-            if pricing is None:
-                prices = {
-                    int(str(row["player_id"])): int(str(row["price_tenths"]))
-                    for _, row in inputs.players.iterrows()
-                }
-                pricing = solve_pricing_control(
-                    inputs,
-                    projection,
-                    held_squad_from_picks(control.picks, current_prices=prices),
-                    rules,
-                    control,
-                )
-        except TOP100_SOLVE_ERRORS as error:
-            pricing = None
-            failed.extend(
-                (strategy, COMPUTED_WINDOW, rival, weight, str(error))
-                for strategy in references
-                for weight in weights
-            )
-        for strategy, reference in (references if pricing is not None else {}).items():
-            for weight in weights:
-                assert top100_counts is not None and pricing is not None
-                try:
-                    advice = advise_rival_with_top100(
-                        request(strategy, COMPUTED_WINDOW, rival),
-                        weight=weight,
-                        counts=top100_counts,
-                        provider=provider,
-                        inputs=inputs,
-                        projection=projection,
-                        rules=rules,
-                        control=control,
-                        pricing=pricing,
-                        reference_payload=reference,
-                    )
-                except TOP100_SOLVE_ERRORS as error:
-                    failed.append((strategy, COMPUTED_WINDOW, rival, weight, str(error)))
-                    continue
-                solved.append((strategy, COMPUTED_WINDOW, rival, weight, advice.payload))
-    pure = {
-        (window, weight): payload
-        for mode, window, _rival, weight, payload in solved
-        if mode == COMPUTED_MODE
-    }
-    for strategy in task.rival_strategies if windows else ():
-        try:
-            level: int | None = band_level_with_one_transfer(
-                request(strategy, COMPUTED_WINDOW, rival),
-                provider=provider,
-                inputs=inputs,
-                projection=projection,
-                rules=rules,
-            )
-        except TOP100_SOLVE_ERRORS as error:
-            failed.extend(
-                (strategy, window, rival, weight, str(error))
-                for window in windows
-                for weight in (0, *weights)
-            )
-            continue
-        for window, control_payload in windows.items():
-            at_zero: dict[str, object] | None = None
-            for weight in (0, *weights):
-                if weight and at_zero is None:
-                    failed.append(
-                        (
-                            strategy,
-                            window,
-                            rival,
-                            weight,
-                            "The strategy's window at 0 did not solve.",
-                        )
-                    )
-                    continue
-                try:
-                    advice = advise_rival_window(
-                        request(strategy, window, rival),
-                        weight=weight,
-                        counts=top100_counts,
-                        provider=provider,
-                        inputs=inputs,
-                        projection=projection,
-                        rules=rules,
-                        horizon_builder=horizon_builder,
-                        control_payload=control_payload,
-                        reference_payload=at_zero,
-                        applied_level=level,
-                        pure_payload=control_payload if weight == 0 else pure.get((window, weight)),
-                    )
-                except TOP100_SOLVE_ERRORS as error:
-                    failed.append((strategy, window, rival, weight, str(error)))
-                    continue
-                if weight == 0:
-                    at_zero = advice.payload
-                solved.append((strategy, window, rival, weight, advice.payload))
-                notes.extend(advice.notes)
     return solved, failed, notes
 
 
-def variant_path(
-    entry_id: int, strategy: str, window: int, rival_id: int | None, weight: int
-) -> str:
-    """Where one variant document is published, relative to the league tree."""
-
-    directory = f"advice/{entry_id}/{strategy}/{window}"
-    if rival_id is not None:
-        directory = f"{directory}/vs-{rival_id}"
-    return f"{directory}/{top100_file(weight)}" if weight else f"{directory}.json"
-
-
 def chip_file(chip: str) -> str:
-    """The file a chosen chip's document is published under, in the one-week directory."""
-
+    """The address of a chosen chip under the one-week directory."""
     return f"chip-{chip}.json"
 
 
-#: How a caller runs the member tasks: ``map`` in-process, or a process pool's ``map``.
 MemberMapper = Callable[
     [Callable[[MemberRenderTask], MemberRender], Iterable[MemberRenderTask]],
     Iterable[MemberRender],
 ]
-
-# The site addresses advice by mode and window. The baseline pair — saf-puan at window
-# one — is always computed, and it is always the deterministic planner's own answer.
-# The competitive modes are computed only when the caller supplies scenario paths to
-# price the member's menu on (`mode_paths`); without them the other combinations are
-# simply absent and the page says so. The saf-puan windows beyond one are computed only
-# when the caller supplies a projection horizon builder for the capture; a rival
-# strategy stays at one week. Publishing a file for a combination nobody computed would
-# make the site show an answer where none was measured, so the index names exactly the
-# windows that solved and records the ones that did not, with the reason.
 
 
 @dataclass(frozen=True, slots=True)
@@ -1032,32 +758,27 @@ def _prune_unpublished_members(
     return tuple(removed)
 
 
-def _refused_member_index(task: MemberRenderTask, *, reason: str) -> dict[str, object]:
+def _refused_member_index(
+    task: MemberRenderTask, default_opponent: int | None, *, reason: str
+) -> dict[str, object]:
     """The index of a member with no advice this week, under the successful index's shape.
 
-    Every declared strategy is listed and none is computed; the reason sits in
-    ``unavailable`` once per strategy with no rival, where the page already reads reasons.
-    ``windows`` names no window for any strategy, so a reader that checks each listed
-    window's file finds nothing promised.
+    The plain strategy has no windows. Its reason is recorded in ``unavailable``.
     """
 
-    strategies = [COMPUTED_MODE, *task.rival_strategies]
     return {
         "league_id": task.league_id,
         "season": task.season,
         "gameweek": task.gameweek,
         "entry_id": task.entry_id,
         "window": COMPUTED_WINDOW,
-        "windows": {strategy: [] for strategy in strategies},
-        "strategies": strategies,
-        "rival_entry_ids": list(task.rival_ids),
-        "default_rival_entry_id": task.default_rival_id,
+        "windows": {COMPUTED_MODE: []},
+        "strategies": [COMPUTED_MODE],
+        "rival_entry_ids": [default_opponent] if default_opponent is not None else [],
+        "default_rival_entry_id": default_opponent,
         "suggested_strategy": None,
         "computed": [],
-        "unavailable": [
-            {"strategy": strategy, "rival_entry_id": None, "reason": reason}
-            for strategy in strategies
-        ],
+        "unavailable": [{"strategy": COMPUTED_MODE, "rival_entry_id": None, "reason": reason}],
     }
 
 
@@ -1259,50 +980,6 @@ def _device_plan_block(
     return device_plan_entry(inputs, projection, held, rules, top100=top100)
 
 
-def _suggested_strategy(
-    task: MemberRenderTask,
-    *,
-    placings: Mapping[int, MemberStanding],
-    gameweek: int,
-    scored_gameweek: int | None,
-) -> dict[str, object] | None:
-    """The declared rule's pick for this member, or ``None`` when it cannot be stated.
-
-    The rule reads two numbers: the member's league total minus their default rival's,
-    and the gameweeks left in the season (``strategies/rule.py``). Both totals must be
-    proven for the same scored week — ``MemberStanding`` carries ``None`` rather than a
-    zero when they are not — and both rival strategies must actually have been computed,
-    or the rule could name a file this batch never wrote. Anything missing makes the
-    suggestion absent, which is a smaller claim than a guessed one.
-
-    The rule names a strategy, not a file. Whether that strategy solved against this
-    particular rival is a separate fact, already recorded in ``computed`` and
-    ``unavailable`` beside it, and the page reads both.
-
-    This decides which of the member's own three advice files to point at. It does not
-    enter any of them: every advice file is still computed from that member's squad
-    alone, and the invariance test pins that.
-    """
-
-    rival_id = task.default_rival_id
-    if rival_id is None or scored_gameweek is None:
-        return None
-    if any(slug not in task.rival_strategies for slug in RIVAL_RULE_STRATEGIES):
-        return None
-    mine = placings.get(task.entry_id)
-    theirs = placings.get(rival_id)
-    if mine is None or theirs is None:
-        return None
-    if mine.total_points is None or theirs.total_points is None:
-        return None
-    return suggest_strategy(
-        rival_entry_id=int(rival_id),
-        points_ahead_of_rival=int(mine.total_points) - int(theirs.total_points),
-        gameweek=int(gameweek),
-        scored_gameweek=int(scored_gameweek),
-    ).to_dict()
-
-
 def build_league_views(
     provider: EntryPicksProvider,
     registrations: tuple[EntryRegistration, ...],
@@ -1316,9 +993,6 @@ def build_league_views(
     standings: Mapping[int, MemberStanding] | None = None,
     scored_gameweek: int | None = None,
     now: datetime | None = None,
-    mode_paths: ScenarioPathSet | None = None,
-    menu_plan_count: int = 5,
-    rival_strategies: tuple[str, ...] | None = None,
     rival_menu: bool = True,
     mapper: MemberMapper = map,
     horizon_builder: HorizonBuilder | None = None,
@@ -1337,33 +1011,14 @@ def build_league_views(
     invariant to it (the test pins this bit-for-bit), and the system's row on the
     members page is rendered by the site from its own ledger views, not here.
 
-    ``rival_menu`` renders, beside the baseline, every computable rival strategy
-    (``rival_strategies``, default: the catalogue's) against every other member whose
-    picks the capture holds: ``advice/{id}/{strategy}/{window}/vs-{rival}.json``, plus
-    ``advice/{id}/{strategy}/{window}.json`` for the standings-neighbour default and
-    ``advice/{id}/index.json`` naming what was computed and what was not, with the
-    reason. ``mapper`` runs the per-member tasks — ``map`` here, or a process pool's
-    ``map`` from the site script; the bytes do not depend on which.
-
-    The index also carries ``suggested_strategy``: the declared rule's pick among the
-    three, from the member's points gap to their default rival and the gameweeks
-    remaining (``strategies/rule.py``), with those inputs published beside it so a
-    reader can re-apply the rule. It is a pointer at one of the files below, not an
-    input to any of them, and it is ``null`` whenever either total is unproven.
+    The legacy ``rival_menu`` switch controls the full index and chip menu. The
+    index retains the default LIVE opponent when the capture has eligible picks.
 
     ``horizon_builder`` turns on the saf-puan windows beyond one week
     (``advice/{id}/saf-puan/3.json``, ``5.json``): the index then lists, per strategy,
     the windows that solved (``windows``), and a window that did not is in
     ``unavailable`` with its reason. The one-week baseline's bytes are the same with or
     without it. Without a builder the index lists window one only, as before.
-
-    ``mode_paths`` — one-week scenario paths for this deadline — turns on the
-    competitive modes: each member's transfer menu is priced on the shared paths
-    against a real rival from their own league (their nearest standings neighbour),
-    and one advice file per competitive mode is written beside the baseline. The
-    baseline saf-puan file stays byte-identical either way: it is always the
-    deterministic planner's answer, never a scenario-scored re-pick. A member whose
-    menu or selection fails keeps their baseline advice, with the reason recorded.
 
     ``top100_counts`` turns on the Top 100 influence menu: for every weight above zero,
     ``advice/{id}/saf-puan/1/top100-{w}.json``, and ``top100-{w}-hoca-sozu.json`` beside it
@@ -1423,13 +1078,6 @@ def build_league_views(
         labels[registered_id] = safe_label or _entry_stand_in(registered_id)
         if label_note:
             name_notes[registered_id] = (*name_notes.get(registered_id, ()), label_note)
-    if mode_paths is not None:
-        window_weeks = tuple(int(week) for week in mode_paths.target.gameweeks)
-        if window_weeks != (int(inputs.deadline.gameweek),):
-            raise ValueError(
-                f"mode_paths cover gameweeks {window_weeks!r}; these views decide "
-                f"gameweek {int(inputs.deadline.gameweek)}."
-            )
     # A score and the week it belongs to are one fact. The members view is labelled with
     # the *upcoming* gameweek, so points travelling without their own week would be read
     # under the wrong heading — publish both or neither.
@@ -1471,10 +1119,7 @@ def build_league_views(
     results: list[MemberViewResult] = []
     member_rows: list[dict[str, object]] = []
 
-    # Every member's picks are fetched once, up front: a rival is another member's real
-    # squad, so the batch needs all of them before any single member's modes can render.
-    # The system's squad is not here — the provider reads the league capture, which
-    # cannot contain the ledger's paper entry — so rival choice preserves invariance.
+    # Fetch the picks used by member pages and the LIVE opponent fallback.
     fetched: dict[int, EntryPicks | str] = {}
     for registration in registrations:
         entry_id = int(registration.entry_id)
@@ -1482,39 +1127,18 @@ def build_league_views(
             fetched[entry_id] = provider.picks(entry_id, season, gameweek - 1)
         except (EntryError, DataError) as error:
             fetched[entry_id] = str(error)
-    rival_squads: dict[int, RivalSquad] = {}
-    for registration in registrations:
-        entry_id = int(registration.entry_id)
-        picks_or_error = fetched[entry_id]
-        if isinstance(picks_or_error, EntryPicks):
-            placing = placings.get(entry_id)
-            label = placing.team_name if placing is not None else labels[entry_id]
-            try:
-                rival_squads[entry_id] = rival_squad_from_picks(picks_or_error, label=label)
-            except ModeSelectionError:
-                # Post-autosub holdings remain usable for this member's next plan.
-                # They cannot define the fixed rival eleven without inventing an
-                # armband, so omit only this rival candidate, not the member.
-                continue
+    # A post-substitution armband on the bench excluded a member from the old
+    # default-opponent candidates. Keep the same eligibility without building squads.
+    eligible_opponents = {
+        entry
+        for entry, picks in fetched.items()
+        if isinstance(picks, EntryPicks) and picks.captain in picks.starting_xi
+    }
     ranks = {entry_id: placing.rank for entry_id, placing in placings.items()}
     prices = {
         int(str(row["player_id"])): int(str(row["price_tenths"]))
         for _, row in inputs.players.iterrows()
     }
-    strategies = (
-        tuple(rival_strategies) if rival_strategies is not None else computable_rival_strategies()
-    )
-    for slug in strategies:
-        if slug not in computable_rival_strategies():
-            raise ValueError(f"Rival strategy {slug!r} is not computable on this path.")
-
-    def _default_rival(entry_id: int) -> int | None:
-        candidates = {i: squad for i, squad in rival_squads.items() if i != entry_id}
-        chosen = choose_rival(entry_id, ranks, candidates)
-        if chosen is None:
-            return None
-        return next(i for i, squad in candidates.items() if squad is chosen)
-
     windows = (
         tuple(window for window in MEMBER_WINDOWS if window != COMPUTED_WINDOW)
         if horizon_builder is not None
@@ -1527,13 +1151,6 @@ def build_league_views(
             season=season,
             gameweek=gameweek,
             league_id=int(league_id),
-            rival_ids=(
-                tuple(i for i in rival_squads if i != int(registration.entry_id))
-                if rival_menu
-                else ()
-            ),
-            default_rival_id=_default_rival(int(registration.entry_id)) if rival_menu else None,
-            rival_strategies=strategies if rival_menu else (),
             windows=windows,
             top100_weights=(
                 tuple(weight for weight in TOP100_WEIGHTS if weight)
@@ -1599,7 +1216,6 @@ def build_league_views(
             str,
             list[PublishedAdvice],
             dict[str, object],
-            dict[str, object] | None,
         ]
     ] = []
     published_indexes: dict[int, tuple[str, bytes]] = {}
@@ -1610,6 +1226,9 @@ def build_league_views(
     for registration, task in zip(registrations, tasks, strict=True):
         entry_id = int(registration.entry_id)
         picks_or_error = fetched[entry_id]
+        default_opponent = (
+            standings_neighbour(entry_id, ranks, eligible_opponents) if rival_menu else None
+        )
         if device_only:
             block = (
                 _device_plan_block(picks_or_error, inputs, projection, rules, prices, top100_counts)
@@ -1625,7 +1244,10 @@ def build_league_views(
                 refused.add(entry_id)
                 results.append(MemberViewResult(entry_id, labels[entry_id], False, reason=reason))
                 member_rows.append(_row(entry_id, labels[entry_id], "empty"))
-                _write(f"advice/{entry_id}/index.json", _refused_member_index(task, reason=reason))
+                _write(
+                    f"advice/{entry_id}/index.json",
+                    _refused_member_index(task, default_opponent, reason=reason),
+                )
                 continue
             missing = [
                 field
@@ -1648,14 +1270,11 @@ def build_league_views(
             )
             squad_payload["device_plan"] = block
             _write(f"entries/{entry_id}.json", squad_payload)
-            index = _refused_member_index(task, reason="on_device")
+            index = _refused_member_index(task, default_opponent, reason="on_device")
             index.update(
                 menu="device",
                 unavailable=[],
                 source_snapshot_id=inputs.snapshot_id,
-                suggested_strategy=_suggested_strategy(
-                    task, placings=placings, gameweek=gameweek, scored_gameweek=scored_gameweek
-                ),
                 chip_states=squad_payload["chips"],
                 chips={"available": False, "reason": "on_device"},
                 top100={"available": False, "reason": "on_device"},
@@ -1687,7 +1306,9 @@ def build_league_views(
             refused.add(entry_id)
             _write(
                 f"advice/{entry_id}/index.json",
-                _refused_member_index(task, reason=render.public_refusal or reason),
+                _refused_member_index(
+                    task, default_opponent, reason=render.public_refusal or reason
+                ),
             )
             continue
         picks = picks_or_error
@@ -1747,7 +1368,7 @@ def build_league_views(
             )
 
         # The manager's word: the one-week plan with the evidence switched on, at its own
-        # path beside the rival files; the index says whether it exists and where the
+        # path. The index says whether it exists and where the
         # words came from, or why there is none, so the switch on the page never points
         # at a document nobody solved.
         evidence_index: dict[str, object]
@@ -1824,35 +1445,22 @@ def build_league_views(
             (word_paths if word else paths)[str(weight)] = relative
         # The menu beyond the one-week pure-points plan, each document at its own address.
         documents: list[dict[str, object]] = []
-        variant_windows: dict[str, list[int]] = {}
-        variant_computed: list[dict[str, object]] = []
-        for strategy, window, rival_id, weight, payload in render.variant_payloads:
-            relative = variant_path(entry_id, strategy, window, rival_id, weight)
+        for window, weight, payload in render.variant_payloads:
+            relative = f"advice/{entry_id}/{COMPUTED_MODE}/{window}/{top100_file(weight)}"
             switches.append(
                 PublishedAdvice(
-                    strategy, window, rival_id, relative, payload, _write(relative, payload)
+                    COMPUTED_MODE, window, None, relative, payload, _write(relative, payload)
                 )
             )
-            if weight:
-                documents.append(
-                    {
-                        "strategy": strategy,
-                        "window": window,
-                        "rival_entry_id": rival_id,
-                        "weight": weight,
-                        "path": relative,
-                    }
-                )
-            else:
-                variant_windows.setdefault(strategy, []).append(window)
-                variant_computed.append(
-                    {
-                        "strategy": strategy,
-                        "rival_entry_id": rival_id,
-                        "window": window,
-                        "path": relative,
-                    }
-                )
+            documents.append(
+                {
+                    "strategy": COMPUTED_MODE,
+                    "window": window,
+                    "rival_entry_id": None,
+                    "weight": weight,
+                    "path": relative,
+                }
+            )
         # The chips the member may choose, beside the other switches in the one-week
         # directory; the index names every file and why a chip has none.
         chip_paths: dict[str, str] = {}
@@ -1869,33 +1477,10 @@ def build_league_views(
                 )
             )
             chip_paths[chip] = relative
-        kept_variants = {
-            *paths.values(),
-            *word_paths.values(),
-            *chip_paths.values(),
-            *(
-                variant_path(entry_id, strategy, window, rival_id, weight)
-                for strategy, window, rival_id, weight, _payload in render.variant_payloads
-            ),
-            # The one-week rival files and the default rival's plain copy are written after
-            # this sweep, so they are named here: a rival this run keeps is not removed.
-            *(
-                f"advice/{entry_id}/{strategy}/{COMPUTED_WINDOW}/vs-{rival_id}.json"
-                for strategy, rival_id, _payload in render.rival_payloads
-            ),
-            *(
-                f"advice/{entry_id}/{strategy}/{COMPUTED_WINDOW}.json"
-                for strategy, rival_id, _payload in render.rival_payloads
-                if rival_id == task.default_rival_id
-            ),
-        }
+        kept_variants = {item.relative_path for item in switches}
         member_directory = out / f"advice/{entry_id}"
         if member_directory.is_dir():
-            # A setting's document, a chosen chip's, or a rival strategy's file at any
-            # window, that an earlier publish wrote and this one did not would otherwise
-            # stay beside an index that does not name it. The standings pair a member with
-            # new rivals as the table moves, so last week's one-week files against a rival
-            # who is no longer listed are among them (GW8 inherited 56 from GW7).
+            # Remove superseded switch documents and the retired strategy and scenario files.
             candidates = {
                 *member_directory.rglob("top100-*.json"),
                 *member_directory.rglob("chip-*.json"),
@@ -1907,7 +1492,7 @@ def build_league_views(
                 *(
                     path
                     for path in member_directory.glob(f"*/{COMPUTED_WINDOW}.json")
-                    if path.parent.name not in MODE_SLUGS.values()
+                    if path.parent.name != COMPUTED_MODE
                 ),
             }
             for stale_file in sorted(candidates):
@@ -1941,8 +1526,7 @@ def build_league_views(
                     {"weight": weight, "word": word, "reason": "not_solved_for_member"}
                     for weight, word, _reason in render.top100_unavailable
                 ],
-                # The settings beyond the one-week pure-points plan: pure-points windows,
-                # and the rival strategies against the default rival at every window.
+                # Weights for the longer pure-points windows.
                 "documents": documents,
                 "source": top100_counts.source_record(),
             }
@@ -1968,49 +1552,8 @@ def build_league_views(
                 "held": list(render.chips_held),
             }
 
-        # The rival menu: one file per (strategy, rival), the standings neighbour's copy
-        # at the strategy's plain path, and an index that says what exists and why not.
-        computed: list[dict[str, object]] = []
-        for strategy, rival_id, payload in render.rival_payloads:
-            relative = f"advice/{entry_id}/{strategy}/{COMPUTED_WINDOW}/vs-{rival_id}.json"
-            emitted.append(
-                PublishedAdvice(
-                    strategy,
-                    COMPUTED_WINDOW,
-                    rival_id,
-                    relative,
-                    payload,
-                    _write(relative, payload),
-                )
-            )
-            computed.append({"strategy": strategy, "rival_entry_id": rival_id, "path": relative})
-            if rival_id == task.default_rival_id:
-                default_relative = f"advice/{entry_id}/{strategy}/{COMPUTED_WINDOW}.json"
-                emitted.append(
-                    PublishedAdvice(
-                        strategy,
-                        COMPUTED_WINDOW,
-                        rival_id,
-                        default_relative,
-                        payload,
-                        _write(default_relative, payload),
-                    )
-                )
-        suggested = _suggested_strategy(
-            task, placings=placings, gameweek=gameweek, scored_gameweek=scored_gameweek
-        )
         if rival_menu or task.windows or render.chip_forecast is not None:
-            unavailable: list[dict[str, object]] = [
-                {
-                    "strategy": strategy,
-                    "rival_entry_id": rival_id,
-                    "reason": public_reason(reason),
-                }
-                for strategy, rival_id, reason in render.unavailable
-            ]
-            # A window that did not solve is a recorded reason at the same address the
-            # rival pairs use, with no rival and the window named.
-            unavailable.extend(
+            unavailable = [
                 {
                     "strategy": COMPUTED_MODE,
                     "rival_entry_id": None,
@@ -2018,18 +1561,7 @@ def build_league_views(
                     "reason": public_reason(reason),
                 }
                 for window, reason in render.window_unavailable
-            )
-            # A rival strategy's window that did not solve, at the same address.
-            unavailable.extend(
-                {
-                    "strategy": strategy,
-                    "rival_entry_id": rival_id,
-                    "window": window,
-                    "reason": public_reason(reason),
-                }
-                for strategy, window, rival_id, weight, reason in render.variant_unavailable
-                if weight == 0
-            )
+            ]
             index_path = f"advice/{entry_id}/index.json"
             index_raw = _write(
                 index_path,
@@ -2047,103 +1579,24 @@ def build_league_views(
                         if render.chip_forecast is not None
                         else {}
                     ),
-                    # Per strategy, the windows whose file exists: saf-puan's solved
-                    # windows, every rival strategy at one week.
                     "windows": {
                         COMPUTED_MODE: [
                             COMPUTED_WINDOW,
                             *(window for window, _payload in render.window_payloads),
-                        ],
-                        # A rival strategy's longer windows exist against the default
-                        # rival only; ``computed`` names the files.
-                        **{
-                            strategy: [COMPUTED_WINDOW, *variant_windows.get(strategy, [])]
-                            for strategy in task.rival_strategies
-                        },
+                        ]
                     },
-                    "strategies": [COMPUTED_MODE, *task.rival_strategies],
-                    "rival_entry_ids": list(task.rival_ids),
-                    "default_rival_entry_id": task.default_rival_id,
-                    # The declared rule's pick among the three, with the gap and the
-                    # weeks remaining it read; null when either input is unproven.
-                    "suggested_strategy": suggested,
-                    "computed": [*computed, *variant_computed],
+                    "strategies": [COMPUTED_MODE],
+                    "rival_entry_ids": [default_opponent] if default_opponent is not None else [],
+                    "default_rival_entry_id": default_opponent,
+                    "suggested_strategy": None,
+                    "computed": [],
                     "unavailable": unavailable,
                 },
             )
             if render.chip_forecast is not None:
                 published_indexes[entry_id] = (index_path, index_raw)
 
-        mode_note = ""
-        rival = (
-            choose_rival(
-                entry_id,
-                ranks,
-                {i: squad for i, squad in rival_squads.items() if i != entry_id},
-            )
-            if mode_paths is not None
-            else None
-        )
-        # Without a league neighbour the competitive modes are honestly absent, and the
-        # member's menu is not worth solving for nobody.
-        if mode_paths is not None and rival is not None:
-            try:
-                held = held_squad_from_picks(picks, current_prices=prices)
-                menu = plan_transfer_menu(
-                    inputs, projection, held, rules, plan_count=menu_plan_count
-                )
-                selection = select_member_modes(menu, mode_paths, rival)
-                for item in selection.advice:
-                    if item.mode == COMPUTED_MODE:
-                        # The published saf-puan stays the deterministic baseline above;
-                        # a scenario-mean re-pick of the same menu would let sampling
-                        # noise move the one answer the control also gives.
-                        continue
-                    chosen_plan = menu[item.plan_index][0]
-                    chosen_gap = chosen_plan.diagnostics.get("absolute_optimality_gap")
-                    mode_payload = build_advice_payload(
-                        picks,
-                        inputs,
-                        projection,
-                        rules,
-                        league_id=league_id,
-                        mode=item.mode,
-                        decision=item.decision,
-                        expected_points_cost=item.expected_points_cost,
-                        rival_label=item.rival_label,
-                        solver_status=chosen_plan.solver_status.name,
-                        # The same solve the status and the gap below come from.
-                        clock_stopped_the_search=wall_clock_stopped_the_search(
-                            chosen_plan.solver_status, chosen_plan.diagnostics
-                        ),
-                        optimality_gap=(float(str(chosen_gap)) if chosen_gap is not None else None),
-                    )
-                    mode_relative = f"advice/{entry_id}/{item.mode}/{COMPUTED_WINDOW}.json"
-                    emitted.append(
-                        PublishedAdvice(
-                            item.mode,
-                            COMPUTED_WINDOW,
-                            None,
-                            mode_relative,
-                            mode_payload,
-                            _write(mode_relative, mode_payload),
-                        )
-                    )
-            except (EntryError, DataError, ModeSelectionError, ExperimentError, KeyError) as error:
-                # One member's modes failing must not sink their baseline, or the batch.
-                # KeyError is the scenario scorer meeting a player the paths do not
-                # carry — a data gap for this member, not a reason the league fails.
-                mode_note = f"competitive modes unavailable: {error}"
-
-        # Which of the member's documents is the one we told them. The page opens on the
-        # one-week pure-points plan whatever the rule says: the rule's pick is a label on
-        # an option, never a preselection (the web MemberDecisionControls and its test pin
-        # that), so the record names that document and says why. The rule's pick is kept
-        # beside it, as the index published it and with the address of its one-week file
-        # when that file was written, so a later reader can tell what the page showed from
-        # what it marked.
         emitted.extend(switches)
-        emitted_paths = {item.relative_path for item in emitted}
         told: dict[str, object] = {
             "strategy": COMPUTED_MODE,
             "window": COMPUTED_WINDOW,
@@ -2151,29 +1604,14 @@ def build_league_views(
             "published_path": f"advice/{entry_id}/{COMPUTED_MODE}/{COMPUTED_WINDOW}.json",
             "source": "page_default",
         }
-        suggestion: dict[str, object] | None = None
-        if suggested is not None:
-            suggested_path = f"advice/{entry_id}/{suggested['strategy']}/{COMPUTED_WINDOW}.json"
-            suggestion = {
-                **suggested,
-                "published_path": suggested_path if suggested_path in emitted_paths else None,
-            }
-        publications.append((picks, render.transfer_config_fingerprint, emitted, told, suggestion))
+        publications.append((picks, render.transfer_config_fingerprint, emitted, told))
 
         # What was changed about this member's own name before it was published travels
         # on their row of the report, so the operator running the publish sees it. A name
         # we altered and never mentioned would be the quiet half of this fix.
         plan_note = "; ".join(
-            (
-                *(
-                    f"{strategy} vs {rival_id} not solved: {reason}"
-                    for strategy, rival_id, reason in render.unavailable
-                ),
-                *(
-                    f"{COMPUTED_MODE} {window} weeks not solved: {reason}"
-                    for window, reason in render.window_unavailable
-                ),
-            )
+            f"{COMPUTED_MODE} {window} weeks not solved: {reason}"
+            for window, reason in render.window_unavailable
         )
         word_note = (
             f"manager's word not solved: {render.evidence_unavailable}"
@@ -2188,10 +1626,9 @@ def build_league_views(
                     for weight, word, reason in render.top100_unavailable
                 ),
                 *(
-                    f"{strategy} {window} weeks"
-                    f"{'' if rival_id is None else f' vs {rival_id}'}, Top 100 influence "
+                    f"{COMPUTED_MODE} {window} weeks, Top 100 influence "
                     f"{weight} not solved: {reason}"
-                    for strategy, window, rival_id, weight, reason in render.variant_unavailable
+                    for window, weight, reason in render.variant_unavailable
                 ),
                 *render.top100_notes,
             )
@@ -2210,7 +1647,6 @@ def build_league_views(
             part
             for part in (
                 *name_notes.get(entry_id, ()),
-                mode_note,
                 plan_note,
                 word_note,
                 top100_note,
@@ -2279,7 +1715,7 @@ def build_league_views(
         # every member after it went unrecorded as well. Both are collected now, and every
         # member is still attempted.
         unlanded: list[str] = []
-        for picks, fingerprint, emitted, told, suggestion in publications:
+        for picks, fingerprint, emitted, told in publications:
             record = build_member_advice_record(
                 picks,
                 projection,
@@ -2289,7 +1725,7 @@ def build_league_views(
                 generated_at_utc=generated,
                 league_view_contract_version=LEAGUE_VIEW_CONTRACT_VERSION,
                 told=told,
-                suggested_strategy=suggestion,
+                suggested_strategy=None,
                 transfer_config_fingerprint=fingerprint or None,
                 commit=commit,
                 published_index=published_indexes.get(picks.entry_id),

@@ -338,9 +338,6 @@ def test_browser_computes_a_member_plan_and_reuses_its_cached_answer(
         "payload"
     ]
     rival_id = next(entry for entry in entries[1:] if entry != index["default_rival_entry_id"])
-    rival_path = baseline_path.parent.parent / "ortak-koru" / "1" / f"vs-{rival_id}.json"
-    assert rival_path.is_file()
-    rival_path.unlink()
     chip_path = baseline_path.parent / "1" / "chip-bboost.json"
     assert chip_path.is_file()
     chip_path.unlink()

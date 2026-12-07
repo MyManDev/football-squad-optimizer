@@ -296,7 +296,6 @@ def test_every_published_switch_is_recorded_with_its_bytes_and_replays(
         rendered = original(task, **kwargs)
         assert rendered.baseline is not None
         base = rendered.baseline
-        rival = 202 if task.entry_id == 101 else 101
         word = {**base, "evidence": {"binding": False, "applied": []}}
         return replace(
             rendered,
@@ -305,11 +304,7 @@ def test_every_published_switch_is_recorded_with_its_bytes_and_replays(
                 (20, False, {**base, "top100": {"weight": 20}, "expected_points_cost": 2.5}),
                 (20, True, {**word, "top100": {"weight": 20}}),
             ),
-            variant_payloads=(
-                ("saf-puan", 3, None, 20, {**base, "window": 3}),
-                ("fark-yarat", 3, rival, 0, {**base, "window": 3}),
-                ("fark-yarat", 3, rival, 20, {**base, "window": 3}),
-            ),
+            variant_payloads=((3, 20, {**base, "window": 3}),),
             chip_payloads=(("bboost", {**base, "chip": "bboost"}),),
         )
 
@@ -328,18 +323,15 @@ def test_every_published_switch_is_recorded_with_its_bytes_and_replays(
         assert documents.keys() == published
         assert len(documents) == len(record["advice"])
         paths = list(documents)
-        rival = 202 if entry == 101 else 101
         switch_start = paths.index(f"advice/{entry}/saf-puan/1/hoca-sozu.json")
         assert paths[switch_start:] == [
             f"advice/{entry}/saf-puan/1/hoca-sozu.json",
             f"advice/{entry}/saf-puan/1/top100-20.json",
             f"advice/{entry}/saf-puan/1/top100-20-hoca-sozu.json",
             f"advice/{entry}/saf-puan/3/top100-20.json",
-            f"advice/{entry}/fark-yarat/3/vs-{rival}.json",
-            f"advice/{entry}/fark-yarat/3/vs-{rival}/top100-20.json",
             f"advice/{entry}/saf-puan/1/chip-bboost.json",
         ]
-        assert any("vs-" in path for path in paths[:switch_start])
+        assert all("vs-" not in path for path in paths)
         assert any(path.endswith("hoca-sozu.json") for path in published)
         assert any(path.endswith("top100-20.json") for path in published)
         assert any(path.endswith("chip-bboost.json") for path in published)
@@ -472,14 +464,8 @@ def test_the_publish_records_what_each_member_was_told(
     assert len(str(provenance["transfer_config_fingerprint"])) == 64
     assert record["league_view_contract_version"] == "provisional_league_ui_v1"
 
-    # Level with the rival, the rule's pick is the pure-points plan itself, and it is still
-    # kept in its own field rather than folded into ``told``.
-    index = _index(out, 101)
-    assert index["suggested_strategy"]["strategy"] == "saf-puan"
-    assert record["suggested_strategy"] == {
-        **index["suggested_strategy"],
-        "published_path": "advice/101/saf-puan/1.json",
-    }
+    assert record["suggested_strategy"] is None
+    assert _index(out, 101)["suggested_strategy"] is None
 
 
 def test_the_record_carries_rebuilt_purchase_prices_and_the_rules_selling_value(
@@ -521,40 +507,15 @@ def _index(out: Path, entry_id: int) -> dict[str, Any]:
     return document
 
 
-def test_told_names_the_page_default_when_the_rule_picks_a_rival_strategy(
+def test_a_wide_standings_gap_keeps_the_published_and_recorded_plain_plan(
     world: dict[str, Any], tmp_path: Path
 ) -> None:
-    """The page opens on pure points whatever the rule marks, and the record says so.
-
-    Member 101 leads by 300 and member 202 trails by as much, far outside the band with 37
-    weeks left, so the rule marks ``ortak-koru`` for one and ``fark-yarat`` for the other.
-    The page still opens on ``saf-puan/1.json`` for both: the rule's pick is a label, never
-    a preselection. ``told`` names what the page showed, and the pick is kept beside it as
-    the index published it, with the address of the file it marks. Both marked strategies
-    solve, including 202's grandfathered holding at a relaxed overlap, so the record
-    carries each marked file while keeping ``told`` on the page's pure-points default.
-    """
-
     out, records = tmp_path / "site", tmp_path / "records"
     _build(world, out, record_root=records, totals=(400, 100))
-    for entry_id, picked in ((101, "ortak-koru"), (202, "fark-yarat")):
+    for entry_id, opponent in ((101, 202), (202, 101)):
         index = _index(out, entry_id)
-        # The premises: the rule really did pick a rival strategy for this member, and its
-        # file exists exactly when the index says the strategy solved.
-        assert index["suggested_strategy"]["strategy"] == picked
-        marked = f"advice/{entry_id}/{picked}/1.json"
-        assert (out / marked).is_file()
-        assert not any(row["strategy"] == picked for row in index["unavailable"])
-        marked_advice = json.loads((out / marked).read_bytes())["payload"]
-        assert marked_advice["mode"] == picked
-        assert marked_advice["rival_entry_id"] == index["suggested_strategy"]["rival_entry_id"]
-        if entry_id == 202:
-            assert marked_advice["moves"] == []
-            assert marked_advice["transfer_hit_points"] == 0
-            assert marked_advice["overlap_target"] == 5
-            assert marked_advice["overlap_applied"] == marked_advice["overlap_count"] == 10
-            held_players = [*marked_advice["starting_xi"], *marked_advice["bench"]]
-            assert {player["player_id"] for player in held_players} == set(_other_squad())
+        assert index["suggested_strategy"] is None
+        assert index["default_rival_entry_id"] == opponent
         record: dict[str, Any] = load_member_advice_record(
             records, SEASON, 2, entry_id, world["gw2_id"]
         )
@@ -567,12 +528,8 @@ def test_told_names_the_page_default_when_the_rule_picks_a_rival_strategy(
         }
         documents = {item["published_path"]: item for item in record["advice"]}
         assert documents[f"advice/{entry_id}/saf-puan/1.json"]["scoring_complete"] is True
-        assert record["suggested_strategy"] == {
-            **index["suggested_strategy"],
-            "published_path": marked,
-        }
-        # The marked file is preserved as a complete scoring document beside the default.
-        assert documents[marked]["scoring_complete"] is True
+        assert record["suggested_strategy"] is None
+        assert all(item["strategy"] == "saf-puan" for item in record["advice"])
 
 
 def test_a_record_with_no_rule_pick_says_so_rather_than_leaving_the_key_out(
