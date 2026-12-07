@@ -124,6 +124,15 @@ export interface DevicePlanEntry {
   sell_tenths: Record<string, number>;
   /** The Top 100 weights the shared document carries; absent where the week has none. */
   top100_weights?: number[];
+  /** The longer windows whose inputs were published for this entry. */
+  horizon?: { windows: number[] };
+}
+
+export function deviceHorizonWindows(entry: DevicePlanEntry | null | undefined): Array<3 | 5> {
+  const windows = entry?.horizon?.windows;
+  return Array.isArray(windows)
+    ? ([3, 5] as const).filter((window) => windows.includes(window))
+    : [];
 }
 
 export interface DevicePreferenceComponent {
