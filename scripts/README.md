@@ -167,7 +167,7 @@ do not move.
 | `measure_advice_fixed_eleven_price.py` | measurement runner | Compares position-specific price ranks against served forecasts on fixed squads and writes the registered decision. | 2026-12-06 |
 | `measure_advice_position_levels.py` | measurement runner | Writes `docs/research/advice_position_levels.md` and its paired decision record. | 2026-12-06 |
 | `measure_prospective_real_squad_price.py` | measurement runner | Qualifies the real-squad experiment on the old weeks and takes the one registered reading after GW24. | 2026-12-06 |
-| `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json`, `docs/research/forecast_level_repair.md`: the served component base against the same base with the defensive contribution term and the club appearance return, decided through the live path on settled 2026-27 gameweeks; reads bare component handoffs and one later capture for outcomes; decision `docs/architecture/decisions/0027-forecast-level-repair.md` | 2026-12-05 |
+| `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json` and `.md` compare the original component base with both repairs. Forward mode measures the as-served public record against official points under `docs/research/forecast_level_forward_prereg.md`. | 2026-12-06 |
 | `measure_member_plan_determinism.py` | measurement runner | `docs/member_plan_determinism.json`, `docs/member_plan_determinism.md` | 2026-09-20 |
 | `measure_member_window_proofs.py` | measurement runner | `docs/member_window_proofs.json`, `docs/member_window_proofs.md` | 2026-09-19 |
 | `measure_mode_plan_selection.py` | measurement runner | `docs/mode_plan_selection.json` | 2026-09-19 |
@@ -185,8 +185,12 @@ do not move.
 | `measure_rival_calibration.py` | measurement runner | `docs/rival_calibration.json` | 2026-09-19 |
 | `measure_rotation_ceiling.py` | measurement runner | `docs/rotation_oracle_ceiling.json` | 2026-09-26 |
 | `measure_scenario_path_dependence.py` | measurement runner | `docs/scenario_path_dependence.json` | 2026-08-19 |
+| `measure_service_window_speed.py` | measurement runner | Times each ordinary three- and five-week service solve in the declared capture, member and seed matrix; writes one resumable JSON receipt per case. | 2026-12-06 |
+| `_service_window_resilience.py` | measurement runner | Runs the same window timing producer with the service's wall-limit refusal recorded as a timed no-plan outcome. | 2026-12-06 |
+| `_service_window_report.py` | measurement runner | Checks the complete timing matrix and writes `docs/research/service_window_speed_baseline.json` and its Markdown table. | 2026-12-06 |
 | `measure_shortlist_matrix.py` | measurement runner | a fresh output directory; `docs/research/planning_shortlist_matrix.json` records this file's hash; four other runners import its `audit_plan` | 2026-09-28 |
 | `measure_strategy_bench.py` | measurement runner | `docs/strategy_bench.json` | 2026-09-26 |
+| `measure_service_window_pool_result.py` | measurement runner | Writes the paired timing, plan identity and solver proof comparison for 90 registered service requests to `docs/research/service_window_pool_result.json` and its Markdown table. | 2026-12-06 |
 | `measure_strategy_rule_scale.py` | measurement runner | `docs/strategy_rule_scale.json`, `docs/strategy_rule_scale.md`; with `--checkpoint gw12` or `gw19`, `docs/strategy_rule_scale_gw12.*` or `_gw19.*` and never the earlier records | 2026-10-11 |
 | `measure_strategy_screening.py` | measurement runner | `docs/strategy_screening.json` | 2026-09-26 |
 | `measure_template_rival.py` | measurement runner | `docs/template_rival_strength.json` (+ per-season variants) | 2026-09-19 |
@@ -270,6 +274,7 @@ allowing the web formatter's layout.
 | `_advice_regret_live.py` | helper | Reconstructs league decisions and checks them against published scores. | 2026-12-06 |
 | `_advice_regret_replay.py` | helper | Replays the selected live plans from their original captures. | 2026-12-06 |
 | `_advice_regret_transfers.py` | helper | Solves the hindsight transfers with formation and roles fixed. | 2026-12-06 |
+| `_forecast_level_forward_inputs.py` | helper | Binds public forecasts to the issued handoff and captured position, minutes, appearance probability and defensive contribution. | 2026-12-06 |
 | `_highs_native_driver.py` | helper | imported by `measure_window_solver_highs` and run by it as the native HiGHS child (`python -m scripts._highs_native_driver --job --out`, and `--version` for the guard): `highspy` and the standard library only, never OR-Tools, whose `libhighs.so.1` shares the SONAME | 2026-10-17 |
 | `_experiment_cli.py` | helper | imported by every runner that `git grep -l "from scripts._experiment_cli import" -- 'scripts/*.py' \| wc -l` counts: provenance metadata, `write_json`, `write_text` | 2026-10-12 |
 | `_phase_e_checkpoints.py` | helper | imported by `probe_phase_e_runtime` | 2026-09-07 |
@@ -280,6 +285,7 @@ allowing the web formatter's layout.
 | `_phase_e_shadow_live.py` | helper | imported by `run_phase_e_live_shadow` | 2026-09-07 |
 | `_advice_fixed_lineup.py` | helper | Replays the original development fifteens, verifies prior prices, chooses roles and scores both arms. | 2026-12-06 |
 | `_fixed_eleven_live.py` | helper | Verifies captured pre-transfer squads and their decision-time markets for the descriptive live comparison. | 2026-12-06 |
+| `_service_window_native_trace.py` | helper | Captures presolve, search and incumbent timing inside the ordinary native service child. | 2026-12-06 |
 | `_advice_position_report.py` | helper | Computes the registered decision reading, whole-week intervals and secondary player readings. | 2026-12-06 |
 | `_prospective_price_manifest.py` | helper | Verifies each captured league membership against the week's retained advice references. | 2026-12-06 |
 | `_prospective_price_inputs.py` | helper | Loads pre-deadline squads and the exact served handoff, and verifies official settlement. | 2026-12-06 |

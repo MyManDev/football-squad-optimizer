@@ -176,6 +176,7 @@ function LeagueMemberContent({
   fixturesPending = false,
   scoreboard = null,
   tableNow = null,
+  playedFunds,
   history = null,
   tool,
 }: LeagueMemberViewProps) {
@@ -605,6 +606,7 @@ function LeagueMemberContent({
               fixtures={fixtures}
               scoreboard={scoreboard}
               tableNow={tableNow}
+              playedFunds={playedFunds}
               deadlinePassed={deadlinePassed}
               now={now}
             />
@@ -635,6 +637,7 @@ function LeagueMemberContent({
             fixtures={fixtures}
             scoreboard={scoreboard}
             tableNow={tableNow}
+            playedFunds={playedFunds}
             deadlinePassed={deadlinePassed}
             now={now}
           />
