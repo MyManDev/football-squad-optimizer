@@ -37,6 +37,13 @@ always is, first acquires the week's club news in this process and passes it to 
 manager's word; a morning run is a Tuesday-kind run with no club news (D3 on #1243) and no
 manager's word, so its pages offer none.
 
+A final run that club news refuses leaves a second marker,
+``started/final-<season>-gw<NN>-news-refused-<stamp>.json``, and starts once more at the first
+tick `NEWS_AGAIN_MINUTES` after the refusal while a run still fits before the deadline, under
+``started/final-<season>-gw<NN>-again.json``. On 2026-12-01 the model answered none of the
+three clubs' calls (one 503, two timeouts), club news refused gameweek 13's final run, and
+the week kept its morning view; a refusal of its own stands, and nothing starts a third time.
+
 A run ends at its site pull request. D1 on #1243 (6559389043) releases it only after İbo has
 seen its preview and said yes, by ``python -m squadopt.platform.weekly_release --run-id <id>``.
 ``--release`` would release a run the gate started in the same tick, once its weekly command
@@ -102,6 +109,14 @@ from squadopt.platform.weekly_publish import WEEKLY_RUNS
 MORNING_UTC: Final = "02:00"
 FINAL_LEAD_HOURS: Final = 4.0
 RUN_HOURS: Final = 3.5
+#: How long after club news refused a final run it starts once more: long enough for a
+#: model's 503 or timeouts to pass, and short enough to fit a host whose final run has an hour
+#: to spare (``--final-lead-hours 8 --run-hours 7``: the refusal came 8 min into the run).
+NEWS_AGAIN_MINUTES: Final = 20
+#: The marker of a final run's second start, and the stamp of a club-news refusal's marker.
+AGAIN: Final = "-again"
+NEWS_REFUSED: Final = "-news-refused-"
+NEWS_STAMP: Final = "%Y%m%dT%H%MZ"
 #: D3 on #1243 (6559389043): club news on the final run only. A morning run is a Tuesday-kind
 #: run, which acquires no club news, so makes no model call, and passes no ``--rotation``.
 MORNING_KIND: Final = "tuesday"
@@ -287,7 +302,28 @@ def decide(
 
     if now >= final_start:
         if final in markers:
-            return chosen("none", f"the final run for gameweek {gameweek} has already started")
+            refused = news_refusal(markers, final)
+            if refused is None or f"{final}{AGAIN}" in markers:
+                return chosen("none", f"the final run for gameweek {gameweek} has already started")
+            again = refused + timedelta(minutes=NEWS_AGAIN_MINUTES)
+            if deadline - now < run:
+                return chosen(
+                    "none",
+                    f"club news refused the final run for gameweek {gameweek} at "
+                    f"{utc_text(refused)}, and a second start no longer fits before the deadline",
+                )
+            if now < again:
+                return chosen(
+                    "none",
+                    f"club news refused the final run for gameweek {gameweek} at "
+                    f"{utc_text(refused)}; it starts once more at {utc_text(again)}",
+                )
+            return chosen(
+                "final",
+                f"the final run for gameweek {gameweek}, once more: club news refused it at "
+                f"{utc_text(refused)}",
+                f"{final}{AGAIN}",
+            )
         if deadline - now < run:
             # Rounded half away from zero, as .NET's "0" format rounds.
             minutes = math.floor((deadline - now).total_seconds() / 60 + 0.5)
@@ -555,6 +591,29 @@ def run_logged(arguments: Sequence[str], cwd: Path, log: Path) -> int:
             check=False,
         )
     return completed.returncode
+
+
+def news_refusal(markers: Collection[str], final: str) -> datetime | None:
+    """When club news last refused the final run `final`, from its markers; None if never."""
+
+    prefix = f"{final}{NEWS_REFUSED}"
+    stamps = []
+    for marker in markers:
+        if marker.startswith(prefix):
+            with contextlib.suppress(ValueError):
+                stamps.append(datetime.strptime(marker[len(prefix) :], NEWS_STAMP))
+    return max(stamps).replace(tzinfo=UTC) if stamps else None
+
+
+def write_news_refusal(directory: Path, final: str, refused: datetime) -> datetime:
+    """Leave the marker that lets the final run `final` start once more; the refusal's minute."""
+
+    stamp = refused.astimezone(UTC).strftime(NEWS_STAMP)
+    directory.mkdir(parents=True, exist_ok=True)
+    document = {"final": final, "refused_at_utc": utc_text(refused)}
+    path = directory / f"{final}{NEWS_REFUSED}{stamp}.json"
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    return datetime.strptime(stamp, NEWS_STAMP).replace(tzinfo=UTC)
 
 
 def write_marker(
@@ -910,9 +969,22 @@ def start_run(
             "largest_process_bytes": measured.largest,
         },
     )
+    once_more = ""
+    if (
+        decision.action == "final"
+        and outcome.stage == "club news"
+        and not decision.marker.endswith(AGAIN)
+    ):
+        refused = write_news_refusal(workspace / SCHEDULE_STATE / "started", decision.marker, ended)
+        again = refused + timedelta(minutes=NEWS_AGAIN_MINUTES)
+        if decision.deadline - again >= timedelta(hours=run_hours):
+            once_more = (
+                f" The gate starts the final run once more from {utc_text(again)}, if a run "
+                "still fits before the deadline."
+            )
     notify(workspace, end_text(identity, outcome, ended, seconds, measured))
     if outcome.code != 0:
-        notify(workspace, outcome_alarm(identity, outcome))
+        notify(workspace, outcome_alarm(identity, outcome) + once_more)
     elif late:
         notify(workspace, late)
     return outcome.code
