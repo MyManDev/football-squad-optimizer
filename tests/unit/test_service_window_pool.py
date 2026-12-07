@@ -14,7 +14,8 @@ from squadopt.application.lineup_publication import lineup_decision_fields
 from squadopt.optimization import SolverStatus
 from squadopt.planning import optimizer
 from squadopt.planning.models import FirstWeekOverlap
-from squadopt.planning.native_highs import native_solve, native_window_executor
+from squadopt.planning.native_highs import native_window_executor
+from squadopt.platform.native_windows import execute_native_window
 
 
 def _problem(world: dict[str, Any], window: int) -> tuple[Any, ...]:
@@ -85,9 +86,8 @@ def test_reduced_service_window_retains_proved_plan(
 
 
 def test_native_verifies_reduced_primary(window_world: dict[str, Any]) -> None:
-    pytest.importorskip("highspy")
     with (
-        native_window_executor(native_solve),
+        native_window_executor(execute_native_window),
         patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", True),
     ):
         plan = solve_window_plan(*_problem(window_world, 3), window=3)
