@@ -1,4 +1,4 @@
-"""Read and verify the Phase C component OOF table and decision roster.
+"""Validate the Phase C component OOF table and decision roster.
 
 Two contracts are read here and kept apart. The default is the frozen v1 handoff, which
 proves that the locked 2025-26 holdout was not read. The other is the separate Phase C v2
@@ -13,12 +13,26 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import pandas as pd
 
+from squadopt._compat import document_exports as _document_exports
 from squadopt.evaluation.models import EvaluationValidationError
+
+__getattr__, __dir__ = _document_exports(globals())
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    def read_phase_c_component_handoff(
+        table_path: Path,
+        roster_path: Path,
+        manifest_path: Path,
+        *,
+        development_contract: str | None = None,
+    ) -> PhaseCComponentHandoff: ...
+
 
 OOF_CONTRACT_VERSION: Final = "phase_c_component_oof_v1"
 DEVELOPMENT_OOF_CONTRACT_VERSION: Final = "phase_c_component_oof_development_v2"
@@ -87,33 +101,30 @@ class PhaseCComponentHandoff:
     weighting: str | None = None
 
 
-def _manifest(path: Path) -> dict[str, object]:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise EvaluationValidationError(f"Cannot read Phase C manifest {path}: {error}") from error
-    if not isinstance(value, dict):
-        raise EvaluationValidationError("Phase C manifest must be a JSON object.")
-    return value
+@dataclass(frozen=True, slots=True)
+class ComponentManifest:
+    """Manifest values required when decoding and checking the two CSV tables."""
+
+    document: dict[str, object]
+    sha256: str
+    repository_commit: str
+    development_contract: str | None
+    holdout_declared: bool
+    weighting: str | None
+
+    def column_dtypes(self, *, roster: bool) -> dict[str, str]:
+        prefix = "roster" if roster else "table"
+        expected = ROSTER_ARTIFACT_COLUMNS if roster else OOF_ARTIFACT_COLUMNS
+        return _schema(self.document, f"{prefix}_columns", f"{prefix}_column_dtypes", expected)
 
 
-def _sha256(path: Path, field: object, label: str) -> str:
-    try:
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError as error:
-        raise EvaluationValidationError(f"Cannot read Phase C {label} {path}: {error}") from error
-    if field != digest:
+def verified_component_digest(content: bytes, expected: object, label: str) -> str:
+    digest = hashlib.sha256(content).hexdigest()
+    if expected != digest:
         raise EvaluationValidationError(
             f"Phase C {label} checksum {digest} does not match its manifest."
         )
     return digest
-
-
-def _file_sha256(path: Path, label: str) -> str:
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError as error:
-        raise EvaluationValidationError(f"Cannot read Phase C {label} {path}: {error}") from error
 
 
 def _schema(
@@ -131,16 +142,6 @@ def _schema(
     ):
         raise EvaluationValidationError(f"Phase C manifest {dtypes_field} is incomplete.")
     return {str(column): str(raw[column]) for column in expected}
-
-
-def _read_csv(path: Path, columns: tuple[str, ...], dtypes: dict[str, str]) -> pd.DataFrame:
-    try:
-        frame = pd.read_csv(path, dtype=dtypes)
-    except (OSError, TypeError, ValueError, pd.errors.ParserError) as error:
-        raise EvaluationValidationError(f"Cannot read Phase C CSV {path}: {error}") from error
-    if tuple(frame.columns) != columns:
-        raise EvaluationValidationError(f"Phase C CSV {path.name!r} does not match its schema.")
-    return frame
 
 
 def _fold_rank(fold_id: object, season_ranks: dict[str, int]) -> tuple[int, int]:
@@ -236,33 +237,41 @@ def _development_weighting(document: dict[str, object]) -> str:
     return str(weighting["label"])
 
 
-def read_phase_c_component_handoff(
-    table_path: Path,
-    roster_path: Path,
-    manifest_path: Path,
-    *,
-    development_contract: str | None = None,
-) -> PhaseCComponentHandoff:
-    """Return checksum-, schema- and chronology-verified Phase C component data.
-
-    Without ``development_contract`` this is the frozen v1 reader and refuses any trace of
-    the locked holdout. With it -- and it must equal
-    :data:`DEVELOPMENT_OOF_CONTRACT_VERSION` -- the artifact must instead carry the v2
-    development contract, declare ``development_only``, name its weighting, and say
-    honestly whether 2025-26 was read; only then may its rows contain that season.
-    """
-
-    table_path, roster_path, manifest_path = map(Path, (table_path, roster_path, manifest_path))
-    if development_contract is not None and development_contract != (
-        DEVELOPMENT_OOF_CONTRACT_VERSION
+def validate_component_contract(development_contract: str | None) -> None:
+    if (
+        development_contract is not None
+        and development_contract != DEVELOPMENT_OOF_CONTRACT_VERSION
     ):
         raise EvaluationValidationError(
             f"Unsupported Phase C development contract {development_contract!r}."
         )
+
+
+def parse_component_manifest_document(content: bytes, label: str) -> dict[str, object]:
+    try:
+        # Match UTF-8 text-mode input, including its newline normalization in JSON errors.
+        text = content.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        document = json.loads(text)
+    except (UnicodeError, json.JSONDecodeError) as error:
+        raise EvaluationValidationError(f"Cannot read Phase C manifest {label}: {error}") from error
+    if not isinstance(document, dict):
+        raise EvaluationValidationError("Phase C manifest must be a JSON object.")
+    return document
+
+
+def parse_component_manifest(
+    content: bytes,
+    *,
+    label: str,
+    table_name: str,
+    roster_name: str,
+    development_contract: str | None = None,
+) -> ComponentManifest:
+    """Verify the manifest against the supplied filenames and requested contract."""
+    validate_component_contract(development_contract)
     development = development_contract is not None
     expected_contract = DEVELOPMENT_OOF_CONTRACT_VERSION if development else OOF_CONTRACT_VERSION
-    document = _manifest(manifest_path)
-    manifest_digest = _file_sha256(manifest_path, "manifest")
+    document = parse_component_manifest_document(content, label)
     required = {
         "contract_version",
         "model_version",
@@ -317,7 +326,7 @@ def read_phase_c_component_handoff(
         weighting = _development_weighting(document)
     elif document["locked_holdout_read"] is not False:
         raise EvaluationValidationError("Phase C artifact does not prove locked-holdout exclusion.")
-    if document["table_file"] != table_path.name or document["roster_file"] != roster_path.name:
+    if document["table_file"] != table_name or document["roster_file"] != roster_name:
         raise EvaluationValidationError("Phase C manifest names different artifact files.")
     repository_commit = document["repository_commit"]
     if (
@@ -326,18 +335,33 @@ def read_phase_c_component_handoff(
     ):
         raise EvaluationValidationError("Phase C repository_commit must be a full Git SHA.")
 
-    table_digest = _sha256(table_path, document["table_sha256"], "OOF table")
-    roster_digest = _sha256(roster_path, document["roster_sha256"], "roster")
-    table = _read_csv(
-        table_path,
-        OOF_ARTIFACT_COLUMNS,
-        _schema(document, "table_columns", "table_column_dtypes", OOF_ARTIFACT_COLUMNS),
+    return ComponentManifest(
+        document=document,
+        sha256=hashlib.sha256(content).hexdigest(),
+        repository_commit=repository_commit,
+        development_contract=development_contract,
+        holdout_declared=holdout_declared,
+        weighting=weighting,
     )
-    roster = _read_csv(
-        roster_path,
-        ROSTER_ARTIFACT_COLUMNS,
-        _schema(document, "roster_columns", "roster_column_dtypes", ROSTER_ARTIFACT_COLUMNS),
-    )
+
+
+def validate_component_csv_columns(
+    frame: pd.DataFrame, columns: tuple[str, ...], filename: str
+) -> None:
+    if tuple(frame.columns) != columns:
+        raise EvaluationValidationError(f"Phase C CSV {filename!r} does not match its schema.")
+
+
+def validate_component_rows(
+    manifest: ComponentManifest,
+    table: pd.DataFrame,
+    roster: pd.DataFrame,
+    *,
+    table_digest: str,
+    roster_digest: str,
+) -> PhaseCComponentHandoff:
+    """Validate the parsed records and join each player's position to the OOF table."""
+    document = manifest.document
     if document["row_count"] != len(table) or document["roster_row_count"] != len(roster):
         raise EvaluationValidationError("Phase C manifest row counts do not match the CSV files.")
     if (
@@ -346,7 +370,7 @@ def read_phase_c_component_handoff(
         or roster.duplicated(list(HANDOFF_KEY)).any()
     ):
         raise EvaluationValidationError("Phase C handoff keys must be non-empty and unique.")
-    if not holdout_declared and (
+    if not manifest.holdout_declared and (
         LOCKED_HOLDOUT_SEASON in set(table["season"])
         or LOCKED_HOLDOUT_SEASON in set(roster["season"])
     ):
@@ -369,7 +393,7 @@ def read_phase_c_component_handoff(
         )
     if bool(roster[["name", "team_id", "position", "price_tenths"]].isna().any().any()):
         raise EvaluationValidationError("Phase C roster has missing optimizer fields.")
-    _validate_chronology(document, table, locked_holdout_allowed=holdout_declared)
+    _validate_chronology(document, table, locked_holdout_allowed=manifest.holdout_declared)
 
     table_keys = (
         table.loc[:, list(HANDOFF_KEY)].sort_values(list(HANDOFF_KEY)).reset_index(drop=True)
@@ -390,14 +414,14 @@ def read_phase_c_component_handoff(
         roster=roster.copy(deep=True),
         table_sha256=table_digest,
         roster_sha256=roster_digest,
-        manifest_sha256=manifest_digest,
-        repository_commit=repository_commit,
+        manifest_sha256=manifest.sha256,
+        repository_commit=manifest.repository_commit,
         model_version=str(document["model_version"]),
         feature_contract_version=str(document["feature_contract_version"]),
         target_contract_version=str(document["target_contract_version"]),
         dataset_contract_version=str(document["dataset_contract_version"]),
-        development_contract=development_contract,
-        weighting=weighting,
+        development_contract=manifest.development_contract,
+        weighting=manifest.weighting,
     )
 
 
@@ -408,6 +432,13 @@ __all__ = [
     "OOF_CONTRACT_VERSION",
     "ROSTER_ARTIFACT_COLUMNS",
     "ROSTER_CONTRACT_VERSION",
+    "ComponentManifest",
     "PhaseCComponentHandoff",
+    "parse_component_manifest",
+    "parse_component_manifest_document",
     "read_phase_c_component_handoff",
+    "validate_component_contract",
+    "validate_component_csv_columns",
+    "validate_component_rows",
+    "verified_component_digest",
 ]

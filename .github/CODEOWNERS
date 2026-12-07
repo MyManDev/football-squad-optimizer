@@ -42,6 +42,7 @@
 /pyproject.toml                    @ErtugrulS32175
 /constraints.txt                   @ErtugrulS32175
 /src/squadopt/__init__.py          @ErtugrulS32175
+/src/squadopt/_compat.py           @ErtugrulS32175
 /src/squadopt/integration.py       @ErtugrulS32175
 /src/squadopt/application/         @ErtugrulS32175
 # Thin CLI over application/site_publication.py; owned with the module it delegates to.

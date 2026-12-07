@@ -17,7 +17,28 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
+
+from squadopt._compat import document_exports as _document_exports
+
+__getattr__, __dir__ = _document_exports(globals())
+
+if TYPE_CHECKING:
+
+    def read_league_list(path: Path) -> tuple[int, ...]: ...
+
+
+__all__ = [
+    "LEAGUE_LIST_CONTRACT_VERSION",
+    "LEAGUE_LIST_FILE",
+    "LEGACY_ADVICE_RECORDS_FIELD",
+    "LeagueListError",
+    "parse_league_list",
+    "parse_league_list_text",
+    "parse_league_menus",
+    "parse_legacy_record_league",
+    "read_league_list",
+]
 
 LEAGUE_LIST_CONTRACT_VERSION: Final = "league_list_v1"
 LEAGUE_LIST_FILE: Final = Path("config") / "leagues.json"
@@ -62,15 +83,13 @@ def parse_league_list(document: Any) -> tuple[int, ...]:
     return ids
 
 
-def read_league_list(path: Path) -> tuple[int, ...]:
-    """The league ids the file at ``path`` lists."""
+def parse_league_list_text(text: str, source: Path) -> tuple[int, ...]:
+    """Validate the operator's league list, using its source in a JSON error."""
 
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise LeagueListError(f"No league list at {path}.") from error
+        document = json.loads(text)
     except ValueError as error:
-        raise LeagueListError(f"{path} does not parse as JSON.") from error
+        raise LeagueListError(f"{source} does not parse as JSON.") from error
     return parse_league_list(document)
 
 

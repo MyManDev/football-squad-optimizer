@@ -42,6 +42,7 @@ from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.vaastav import SUPPORTED_SEASONS
 from squadopt.live.recommendation import Projection
 from squadopt.platform.publication_workers import league_mapper
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 NOW = datetime(2026, 8, 27, 10, tzinfo=UTC)
 
@@ -236,7 +237,7 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
 
     monkeypatch.setattr(league_views, "record_member_advice", record_with_forecast)
     request = publication_world(tmp_path, complete_chip_calendar=True)
-    first = publish_league(request)
+    first = publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     assert first.report.rendered_count == 1
     assert first.gameweek == 2 and first.snapshot_id == request.snapshot_id
     assert all(path.is_file() for path in first.output_paths)
@@ -295,7 +296,9 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
     )
     baselines = prepare_tracked_baselines([parallel])
     with league_mapper(parallel, workers=2) as mapper:
-        second = publish_league(parallel, mapper=mapper, baselines=baselines)
+        second = publish_league(
+            parallel, mapper=mapper, baselines=baselines, league_documents=LEAGUE_DOCUMENTS
+        )
     assert first.report.files == second.report.files
     for output in (request.out_dir, parallel.out_dir):
         index = output / "data/leagues/352490/advice" / str(member_fixture.ENTRY_ID) / "index.json"
@@ -336,7 +339,7 @@ def test_with_top100_counts_the_capture_table_is_the_tree_copy_plus_its_own_fiel
 
     monkeypatch.setattr(league_publication, "load_publication_top100", counts)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     data = request.out_dir / "data"
     table = data / "device" / request.snapshot_id / "device-plan.json"
     shared = json.loads(table.read_text(encoding="utf-8"))["payload"]
@@ -395,7 +398,7 @@ def test_the_history_counts_only_the_captures_the_published_trees_carried(
     (league / "entries").mkdir(parents=True)
     (league / "entries" / f"{entry_id}.json").write_text(json.dumps(page), encoding="utf-8")
 
-    publish_league(request)
+    publish_league(request, league_documents=LEAGUE_DOCUMENTS)
 
     history = json.loads((league / "history" / f"{entry_id}.json").read_text(encoding="utf-8"))
     weeks = {row["gameweek"]: row for row in history["payload"]["weeks"]}
@@ -445,7 +448,8 @@ def test_second_league_publishes_empty_histories_without_inventing_records(tmp_p
             record_root=None,
             history_record_root=tmp_path / "empty-records",
             rival_menu=False,
-        )
+        ),
+        league_documents=LEAGUE_DOCUMENTS,
     )
     history = request.out_dir / "data/leagues/755941/history" / f"{member_fixture.ENTRY_ID}.json"
     assert history in result.output_paths
@@ -479,7 +483,7 @@ def test_a_second_league_shows_no_week_only_the_recording_league_recorded(
         snapshot_id=identifier,
         handoff_path=handoff_fixture._handoff(tmp_path / "shared-handoff", identifier),
     )
-    publish_league(first)
+    publish_league(first, league_documents=LEAGUE_DOCUMENTS)
     records = world.record_root
     assert (records / "2026-27" / "gw02" / f"entry-{entry_id}" / identifier).is_dir()
     leagues = first.out_dir / "data" / "leagues"
@@ -489,7 +493,7 @@ def test_a_second_league_shows_no_week_only_the_recording_league_recorded(
     # The weekly run's request for a league that records nothing: the shared root to read.
     second = replace(first, league_id=755941, record_root=None, history_record_root=records)
     for _ in range(2):  # A rerender reads its own history back and finds nothing dropped.
-        publish_league(second)
+        publish_league(second, league_documents=LEAGUE_DOCUMENTS)
         history = leagues / "755941" / "history" / f"{entry_id}.json"
         payload = json.loads(history.read_text(encoding="utf-8"))["payload"]
         assert payload["league_id"] == 755941 and payload["weeks"] == []
@@ -527,7 +531,8 @@ def test_a_league_renders_the_members_its_standings_page_names(tmp_path: Path) -
             league_id=9,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        league_documents=LEAGUE_DOCUMENTS,
     )
     assert board.target == request.out_dir / "data/leagues/9/scoreboard.json"
 
@@ -561,7 +566,8 @@ def test_a_league_renders_only_the_registered_entries_its_page_names(tmp_path: P
             league_id=9,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        league_documents=LEAGUE_DOCUMENTS,
     )
     assert board.document["payload"]["registered_members"] == 1
 
@@ -582,9 +588,9 @@ def test_a_build_of_one_league_keeps_the_others_of_its_capture_and_refuses_anoth
     lines = [_tree(tmp_path, 7, "capture-a"), _tree(tmp_path, 9, "capture-a")]
     write_league_directory(tmp_path, [*lines, _published_line(11)], generated_at_utc="x")
     # League 11's tree is gone, so it is not kept; 9 is the league being built.
-    assert leagues_beside(tmp_path, 9, "capture-a") == [lines[0]]
+    assert leagues_beside(tmp_path, 9, "capture-a", league_documents=LEAGUE_DOCUMENTS) == [lines[0]]
     with pytest.raises(DataError, match="two captures"):
-        leagues_beside(tmp_path, 9, "capture-b")
+        leagues_beside(tmp_path, 9, "capture-b", league_documents=LEAGUE_DOCUMENTS)
     # A line whose device-plan table is another capture's is refused the same way; one
     # whose table is this capture's, with the digest of the bytes on disk, is kept.
     table = tmp_path / "device" / "capture-a" / "device-plan.json"
@@ -595,24 +601,24 @@ def test_a_build_of_one_league_keeps_the_others_of_its_capture_and_refuses_anoth
         lines[0], device_plan="device/capture-a/device-plan.json", device_plan_sha256=digest
     )
     write_league_directory(tmp_path, [own, lines[1]], generated_at_utc="x")
-    assert leagues_beside(tmp_path, 9, "capture-a") == [own]
+    assert leagues_beside(tmp_path, 9, "capture-a", league_documents=LEAGUE_DOCUMENTS) == [own]
     # A table replaced since the line was written, or gone, is not the one the line names.
     table.write_bytes(b'{"payload": {"players": [1]}}\n')
     with pytest.raises(DataError, match="bytes are not the ones its line names"):
-        leagues_beside(tmp_path, 9, "capture-a")
+        leagues_beside(tmp_path, 9, "capture-a", league_documents=LEAGUE_DOCUMENTS)
     table.unlink()
     with pytest.raises(DataError, match="bytes are not the ones its line names"):
-        leagues_beside(tmp_path, 9, "capture-a")
+        leagues_beside(tmp_path, 9, "capture-a", league_documents=LEAGUE_DOCUMENTS)
     other = replace(
         lines[0], device_plan="device/capture-b/device-plan.json", device_plan_sha256=digest
     )
     write_league_directory(tmp_path, [other, lines[1]], generated_at_utc="x")
     with pytest.raises(DataError, match="device-plan table of capture capture-b"):
-        leagues_beside(tmp_path, 9, "capture-a")
+        leagues_beside(tmp_path, 9, "capture-a", league_documents=LEAGUE_DOCUMENTS)
     odd = replace(lines[0], device_plan="elsewhere/device-plan.json", device_plan_sha256=digest)
     write_league_directory(tmp_path, [odd, lines[1]], generated_at_utc="x")
     with pytest.raises(DataError, match="no per-capture table"):
-        leagues_beside(tmp_path, 9, "capture-a")
+        leagues_beside(tmp_path, 9, "capture-a", league_documents=LEAGUE_DOCUMENTS)
 
 
 def test_the_capture_s_device_plan_table_is_written_once_and_never_replaced(
@@ -669,7 +675,7 @@ def test_a_table_of_another_payload_refuses_the_publication_before_any_member_is
     monkeypatch.setattr(league_views, "build_league_views", no_solve)
     monkeypatch.setattr("squadopt.application.league_publication.build_league_views", no_solve)
     with pytest.raises(DataError, match="already holds another device-plan table") as refused:
-        publish_league(request)
+        publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     # The builder names the weekly run's league list. Removing the table by hand is no way
     # out for it on a site with two or more leagues: a build of one league then refuses
     # every other line whose table is gone.
@@ -699,20 +705,23 @@ def _published_line(league_id: int) -> PublishedLeague:
 
 
 def test_the_legacy_tree_is_settled_before_any_league_renders(tmp_path: Path) -> None:
-    assert settle_legacy_tree(tmp_path, (1,)) is None
+    assert settle_legacy_tree(tmp_path, (1,), league_documents=LEAGUE_DOCUMENTS) is None
     legacy = tmp_path / "league"
     legacy.mkdir()
     (legacy / "members.json").write_text("{", encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match=r"no readable members.json"):
-        settle_legacy_tree(tmp_path, (1,))
+        settle_legacy_tree(tmp_path, (1,), league_documents=LEAGUE_DOCUMENTS)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(5)), encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match="names league 5"):
-        settle_legacy_tree(tmp_path, (1, 2))
-    assert settle_legacy_tree(tmp_path, (1, 5)) == ("adopted", 5)
+        settle_legacy_tree(tmp_path, (1, 2), league_documents=LEAGUE_DOCUMENTS)
+    assert settle_legacy_tree(tmp_path, (1, 5), league_documents=LEAGUE_DOCUMENTS) == ("adopted", 5)
     assert (tmp_path / "leagues" / "5" / "members.json").is_file()
     write_league_directory(tmp_path, [_published_line(5)], generated_at_utc="x")
     legacy.mkdir()
-    assert settle_legacy_tree(tmp_path, (1,)) == ("removed", None)
+    assert settle_legacy_tree(tmp_path, (1,), league_documents=LEAGUE_DOCUMENTS) == (
+        "removed",
+        None,
+    )
     assert not legacy.exists()
 
 
@@ -743,7 +752,7 @@ def test_a_tree_from_before_the_directory_is_adopted_with_its_histories(
     page = {"payload": {"gameweek": 1, "source_snapshot_id": "gw1"}}
     (legacy / "entries" / f"{entry_id}.json").write_text(json.dumps(page), encoding="utf-8")
 
-    result = publish_league(request)
+    result = publish_league(request, league_documents=LEAGUE_DOCUMENTS)
 
     assert result.legacy_tree == "adopted"
     assert not legacy.exists()
@@ -765,7 +774,7 @@ def test_a_tree_from_before_the_directory_naming_another_league_is_refused(
     legacy.mkdir(parents=True)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(7)), encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match="names league 7"):
-        publish_league(request)
+        publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     assert legacy.is_dir()
 
 
@@ -774,11 +783,13 @@ def test_a_legacy_tree_beside_a_directory_is_a_leftover_and_is_removed(
 ) -> None:
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     legacy = request.out_dir / "data" / "league"
     legacy.mkdir(parents=True)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(352490)), encoding="utf-8")
-    result = publish_league(replace(request, out_dir=request.out_dir))
+    result = publish_league(
+        replace(request, out_dir=request.out_dir), league_documents=LEAGUE_DOCUMENTS
+    )
     assert result.legacy_tree == "removed"
     assert not legacy.exists()
 
@@ -804,7 +815,8 @@ def test_scoreboard_service_uses_the_named_capture_and_returns_the_written_path(
             league_id=request.league_id,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        league_documents=LEAGUE_DOCUMENTS,
     )
     assert result.output_paths == (request.out_dir / "data/leagues/352490/scoreboard.json",)
     assert result.snapshot_id == request.snapshot_id

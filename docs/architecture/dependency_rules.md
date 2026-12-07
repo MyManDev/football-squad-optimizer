@@ -12,9 +12,11 @@ For the boundary above the application layer, see
 ## The order
 
 A package may import any **lower-level** package, never a higher-level one. The diagram
-lists the levels from lowest to highest; dependencies point toward `contracts`.
+lists the levels from lowest to highest. The one-release compatibility declarations sit below
+`contracts` and depend only on the standard library.
 
 ```
+_compat
 contracts
   data
     features
@@ -44,8 +46,9 @@ as a layer of its own, and the layer goes with the module in the release after t
 
 `application`, `platform`, and the optional `api` adapter now exist and are enforced as the
 highest package layers in `pyproject.toml`, with only the one-release `integration` layer
-between `application` and `platform`. `contracts` is the lowest package and
-imports no other `squadopt` layer; `application` may reach everything below it; and `platform` may consume
+between `application` and `platform`. `contracts` uses `_compat` to expose the old document
+reader names for one release. The package root supplies their resolution. `application` may
+reach lower layers and `platform` may consume
 application contracts without allowing HTTP, persistence, queue, authentication, or
 deployment concerns to flow back into them. `api` is the concrete FastAPI entry point and may
 consume `platform` and `application` public contracts. Other entry points mean CLI, workers,
@@ -222,6 +225,7 @@ layers = [
     "features",
     "data",
     "contracts",
+    "_compat",
 ]
 ```
 
@@ -259,7 +263,9 @@ entries, and they may only shrink (rule 1 above):
 7. `The decision core imports no storage or source module`: the same five packages,
    `prediction` (with its zone owner's agreement, #1081) and `application.ports`, the home ADR
    0011 gives the use-case storage ports, import none of the storage and source modules of
-   `data`.
+   `data`. The core file-access scan also requires zero direct file operations in the six
+   core packages. League document files and Phase C handoff files are read in `platform.storage`
+   and `platform.runs` respectively.
 8. `The CP-SAT solver stays in the decision core`: only `optimization`, `planning`,
    `scenarios`, `evaluation` and `backtest` may import `ortools`. The same boundary holds
    `highspy`; `planning/native_highs.py` is its only importer, checked by the native-window
@@ -300,7 +306,7 @@ packages fall into five groups, each importing only groups below it:
 | runtime | `platform` |
 | use cases | `application`, `integration` |
 | domain | `live`, `planning`, `optimization`, `evaluation`, `scenarios`, `prediction`, `features` |
-| data | `data`, `contracts` |
+| data | `data`, `contracts`, `_compat` |
 
 The measurement **laboratory** (`experiments`, `backtest`, `bayesopt`, `recalibration`,
 `preflight`) is a side tree, not a group in that column. It may import domain and data, and no
@@ -333,7 +339,7 @@ been removed with their runners (2026-10-12), and their entries left the contrac
 [ADR 0010](decisions/0010-clean-architecture-rings-and-repository-layout.md), an accepted record,
 names the rings these groups map to, and the [architecture overview](../../ARCHITECTURE.md)
 gives the ring of every package, the contracts that enforce them and the known violations. The
-groups above correspond as follows: `contracts` and the schema half of `data` are R1
+groups above correspond as follows: `_compat`, `contracts` and the schema half of `data` are R1
 (vocabulary); the domain group is R2; the use cases group is R3; `api`, `platform` and the
 storage half of `data` are R4 (adapters) and, for their entry points, R5 (composition). The
 laboratory is the research side tree. Naming the rings changed one thing in the order: the
