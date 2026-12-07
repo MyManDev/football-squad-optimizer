@@ -132,6 +132,7 @@ do not move.
 | `freeze_candidate_declaration.py` | measurement runner | `docs/issue43_candidate_declaration.json` | 2026-08-19 |
 | `measure_anchored_calibration.py` | measurement runner | `docs/anchored_calibration.json` | 2026-09-19 |
 | `measure_appearance_recalibration.py` | measurement runner | `docs/appearance_recalibration.json`, `docs/appearance_recalibration.md`, once (it refuses to overwrite them); protocol `docs/appearance_recalibration_prereg.md` | 2026-09-21 |
+| `measure_autosub_objective.py` | measurement runner | a fresh `--out` folder per run (#1393, protocol `docs/research/autosub_objective_prereg.md`): stage 1 writes the decisions of every objective without opening the outcomes, stage 2 scores them and writes `decisions_autosub.csv`, `paired_autosub.csv`, `intervals_autosub.csv`, `validation_autosub.csv` and `manifest_autosub.json`; `--pilot` writes `convergence_S.csv` and the choice of S; reads the owner's bundle and imports the driver from `--driver` at run time; nothing it writes is committed | 2026-11-17 |
 | `measure_benchmark_v2.py` | measurement runner | `docs/benchmark_v2.json` | 2026-09-01 |
 | `measure_calendar_chip.py` | measurement runner | a fresh output directory; `docs/research/calendar_chip_tail.json` records this file's hash | 2026-09-28 |
 | `measure_capture_lead_time.py` | measurement runner | `docs/capture_lead_time.json`; also `docs/weekly_runbook.md` | 2026-09-08 |
@@ -233,6 +234,7 @@ do not move.
 | `run_phase_e_live_shadow.py` | artifact-only runner | E4 decide entry point; named by nothing | 2026-09-05 |
 | `run_phase_e_shadow.py` | artifact-only runner | `--json-output` (internal destination) | 2026-09-07 |
 | `run_transfer_horizon_batch.py` | artifact-only runner | `artifacts/live/`; `docs/projection_horizon_contract.md` | 2026-08-31 |
+| `validate_autosub_admission.py` | artifact-only runner | the row `count_only_admission` of `validation_autosub.csv` (#1393, validation item 2), to `--out` or stdout: formulation A's count-only admission rule against the scorer's walk on all 1,795,984 position-level cases; reads no data; `tests/unit/test_autosub_admission.py` imports its enumeration | 2026-11-16 |
 
 ## Fixture and code generators
 
