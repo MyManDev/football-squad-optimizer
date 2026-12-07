@@ -132,14 +132,9 @@ class BackendConfigError(ValueError):
 
 
 def computable_strategies() -> dict[str, bool]:
-    """Every strategy this deployment computes, mapped to whether it needs a rival.
+    """The strategies offered on the service menu."""
 
-    Derived from the catalogue rather than listed, and derived with **the same condition
-    ``advise_entry`` applies** — a band that reaches the solver. A read side that admitted
-    a strategy the writer refuses would accept requests nobody can ever answer.
-    """
-
-    return {slug: value.requires_rival for slug, value in advice_capabilities().items()}
+    return {slug: value.requires_rival for slug, value in menu_capabilities().items()}
 
 
 def configuration_fingerprint(
@@ -149,9 +144,8 @@ def configuration_fingerprint(
 
     Paths are deliberately absent. Where the store is mounted is deployment placement, not
     computation: moving the mount must not invalidate a cache whose entries are still
-    correct. What is here is what a different value of would make an old answer wrong —
-    the served document's contract, the computed mode and window, and the catalogue's
-    bands, which are the constraints the solver actually receives.
+    correct. The document includes the original catalogue bands so stored answers
+    keep their addresses when a strategy is retired.
 
     The two switches' rule versions (``TOP100_PRICE_BASIS``, ``MANAGERS_WORD_RULE_VERSION``)
     are deliberately **not** here. This digest is in every plain key already written, so
@@ -171,7 +165,8 @@ def configuration_fingerprint(
                 STRATEGY_CATALOG[slug].constraints.overlap_floor,
                 STRATEGY_CATALOG[slug].constraints.overlap_ceiling,
             ]
-            for slug in sorted(computable_strategies())
+            # Keep the original configuration identity for the surviving selections.
+            for slug in sorted(advice_capabilities())
             if slug in STRATEGY_CATALOG
         },
     }

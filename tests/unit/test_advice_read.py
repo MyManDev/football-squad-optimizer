@@ -144,7 +144,7 @@ def test_every_refusal_is_typed(tmp_path: Path) -> None:
         store.read_advice(league_id=1, entry_id=313686, strategy="saf-puan", window=1)
     with pytest.raises(UnknownEntryError):
         store.read_advice(league_id=LEAGUE_ID, entry_id=42, strategy="saf-puan", window=1)
-    with pytest.raises(UnknownEntryError):
+    with pytest.raises(UnsupportedAdviceRequestError):
         store.read_advice(
             league_id=LEAGUE_ID,
             entry_id=313686,

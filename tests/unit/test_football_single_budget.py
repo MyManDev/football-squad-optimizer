@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from tests.unit.test_advice_menu import _collaborators, _request
-from tests.unit.test_advice_variants import RIVAL, _world
+from tests.unit.test_advice_variants import _world
 from tests.unit.test_member_windows import _window_world
 
 import squadopt.application.advice_chip_strategy as chip_module
@@ -147,46 +147,3 @@ def test_current_model_keeps_its_paired_zero_setting_comparison(world, monkeypat
     assert calls[0][1]["weight"] == 20
     assert lookups[0].top100_weight == 0
     assert lookups[0].window == window
-
-
-def test_football_rival_keeps_both_existing_comparison_lookups(world, monkeypatch):
-    projection = replace(
-        world["projection"],
-        diagnostics={
-            **world["projection"].diagnostics,
-            "model_name": "fixture_football_candidate",
-        },
-    )
-    control = {"control": "already computed"}
-    reference = {"rival": "already computed"}
-    expected = {"legacy": "paired rival"}
-    lookups = []
-    calls = []
-
-    def prerequisite(request):
-        lookups.append(request)
-        return control if request.strategy == "saf-puan" else reference
-
-    def rival(request, **kwargs):
-        calls.append((request, kwargs))
-        return SimpleNamespace(payload=expected)
-
-    def unexpected(*args, **kwargs):
-        pytest.fail("The rival strategy keeps its existing comparison route.")
-
-    monkeypatch.setattr(menu, "advise_chip_strategy", unexpected)
-    monkeypatch.setattr(menu, "advise_rival_window", rival)
-    payload = menu.advise_menu_entry(
-        _request(strategy="ortak-koru", window=3, rival_entry_id=RIVAL, top100_weight=20),
-        **{**_collaborators(world), "projection": projection},
-        top100_counts=world["counts"],
-        prerequisite=prerequisite,
-    )
-    assert payload is expected
-    assert len(calls) == 1
-    assert [(r.strategy, r.top100_weight) for r in lookups] == [
-        ("saf-puan", 0),
-        ("ortak-koru", 0),
-    ]
-    assert calls[0][1]["control_payload"] == control
-    assert calls[0][1]["reference_payload"] == reference
