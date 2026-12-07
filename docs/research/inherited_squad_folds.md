@@ -1,6 +1,6 @@
 # Development decisions from an inherited squad
 
-Across 143 decisions after four opening drafts, the control chain scored 8,350 net points including its openers. Drafting from the opening budget every week scored 9,304 on the same weeks. The difference describes two different budget and transfer decisions. No candidate forecast was run.
+Across 143 decisions after four opening drafts, the control chain scored 8,350 net points including its openers. Drafting from the opening budget every week scored 9,304 on the same weeks. Holding a squad under the same forecast cost 954 points compared with weekly redrafting.
 
 | Season | Weeks | Opening GW | Opening points, both | Chain net | Fresh draft | Difference | Transfers | Hit points | Held players absent from the week's market |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -47,6 +47,18 @@ The smallest nonzero pooled change is one point across all decisions. A positive
 | 2 | 0.013986 | [0.000000, 0.027972] |
 | 3 | 0.020979 | [0.006993, 0.041958] |
 
+## Spread from a previously measured forecast adjustment
+
+The [closed position-level adjustment](advice_position_levels.md) multiplies forward expected points by 1.091 and goalkeeper expected points by 1.033. At each of the 143 inherited deadlines we replayed that one decision on the identical control state, with seed zero and the original live projection function. The following values describe sampling precision for that particular pattern of weekly score changes.
+
+| Reading | Sample SD of weekly paired differences (points) | Half-width of 90% interval on the mean (points/decision) |
+| --- | ---: | ---: |
+| Transfers | 3.506898 | 0.472028 |
+| Eleven and bench | 0.775054 | 0.104895 |
+| Full plan | 4.871267 | 0.661014 |
+
+SD uses the 142 sample degrees of freedom. The half-width is half the distance between the 5th and 95th percentiles of 10,000 bootstrap means, resampling whole gameweeks within the four seasons with seed 20261206. Control-seed noise above measures reproducibility. This replay measures the variability of different weekly decisions on those same states. The original verdict stands.
+
 ## Reproduction and cost
 
 The independent replay at 2021-22 GW3 reconstructed entry picks from the previous decisions and acquisition prices, then invoked the normal member control. It scored 41 net, with the same transfers, roles, bank, free transfers and purchase ledger as the chain. The full decision and ledger are included in the JSON.
@@ -67,6 +79,7 @@ Prepare the decision tables from the original hash-pinned four-season handoff. T
 ```sh
 python -m scripts._advice_regret_folds --archive "$ARCHIVE" --directory "$FROZEN_HANDOFF" --output "$FOLDS"
 python -m scripts.measure_inherited_squad_folds --development "$FOLDS" --archive "$ARCHIVE" --scratch "$SCRATCH"
+python -m scripts.measure_inherited_squad_folds --development "$FOLDS" --archive "$ARCHIVE" --scratch "$SCRATCH" --position-spread
 ```
 
 ## Registering a future experiment

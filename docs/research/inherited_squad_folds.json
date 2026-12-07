@@ -1,4 +1,24 @@
 {
+  "closed_position_spread": {
+    "decisions": 143,
+    "elapsed_seconds": 224.96110059999955,
+    "readings": {
+      "eleven_bench": {
+        "mean_interval_half_width_90": 0.1048951048951049,
+        "weekly_difference_sample_sd": 0.7750542884243172
+      },
+      "full_plan": {
+        "mean_interval_half_width_90": 0.6610139860139859,
+        "weekly_difference_sample_sd": 4.8712670413761465
+      },
+      "transfer": {
+        "mean_interval_half_width_90": 0.47202797202797203,
+        "weekly_difference_sample_sd": 3.506898268748261
+      }
+    },
+    "repository_commit": "41f2d2404aa55289a7fe336258be611412208d0e",
+    "solver_seed": 0
+  },
   "contract": "inherited_squad_folds_v1",
   "input_sha256": {
     "decision_tables": "3d0442fff00240d7306844bb625edf4afba80e9bba8eaba50975b745c3ad91ac",
