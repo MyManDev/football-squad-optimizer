@@ -301,6 +301,47 @@ describe("Lig Röntgeni's forecast tab", () => {
     ]);
   });
 
+  it("orders the list by a figure's heading, the other way on a second press", async () => {
+    const user = userEvent.setup();
+    mount();
+    await screen.findByRole("table", { name: "Tahmin, Sezon toplamı" });
+    const sorting = () =>
+      screen
+        .getAllByRole("columnheader")
+        .map((header) => [header.textContent, header.getAttribute("aria-sort")]);
+    const figures = (column: number) =>
+      listRows()
+        .slice(1)
+        .map((row) => Number(row[column]!.replace("−", "-").replace(",", ".")));
+    const highestFirst = (values: number[]) =>
+      values.every((value, at) => at === 0 || values[at - 1]! >= value);
+    const lowestFirst = (values: number[]) =>
+      values.every((value, at) => at === 0 || values[at - 1]! <= value);
+    expect(sorting()).toEqual([
+      ["Oyuncu", null],
+      ["Beklenen", null],
+      ["Gerçek", "descending"],
+      ["Fark", null],
+    ]);
+    await user.click(screen.getByRole("button", { name: "Fark" }));
+    expect(sorting()[3]).toEqual(["Fark", "descending"]);
+    expect(sorting()[2]).toEqual(["Gerçek", null]);
+    expect(listRows()[0]![0]).toBe("Kadrom, Hafta hafta");
+    expect(highestFirst(figures(3))).toBe(true);
+    expect(listRows()[1]![0]).toBe("Player 17 EVE D, Hafta hafta");
+    await user.click(screen.getByRole("button", { name: "Fark" }));
+    expect(sorting()[3]).toEqual(["Fark", "ascending"]);
+    expect(listRows()[0]![0]).toBe("Kadrom, Hafta hafta");
+    expect(lowestFirst(figures(3))).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Beklenen" }));
+    expect(sorting()[1]).toEqual(["Beklenen", "descending"]);
+    expect(highestFirst(figures(1))).toBe(true);
+    expect(lowestFirst(figures(1))).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Gerçek" }));
+    expect(highestFirst(figures(2))).toBe(true);
+    expect(listRows()).toHaveLength(23);
+  });
+
   it("draws each player as a card on a phone, the viewer's team the first", async () => {
     const user = userEvent.setup();
     screenWhere(PHONE_QUERY);

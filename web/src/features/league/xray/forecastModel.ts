@@ -201,6 +201,44 @@ export function squadSeason(
   return { weeks: ordered, ...total(ordered) };
 }
 
+/** A figure the list can be ordered by. */
+export type ForecastColumn = "expected" | "actual" | "difference";
+
+/** The list's order: the figure, and whether the highest comes first. */
+export interface ForecastOrder {
+  column: ForecastColumn;
+  descending: boolean;
+}
+
+/** The list's first order: the most points first, as `playerSeasons` leaves it. */
+export const FIRST_ORDER: ForecastOrder = { column: "actual", descending: true };
+
+/** The order after a figure's heading is pressed: highest first, and pressed again, lowest. */
+export function pressedOrder(order: ForecastOrder, column: ForecastColumn): ForecastOrder {
+  return order.column === column
+    ? { column, descending: !order.descending }
+    : { column, descending: true };
+}
+
+/**
+ * The players in `order`, by the figure as the page prints it. Among equals they keep the
+ * order they came in, the most points first.
+ */
+export function orderedSeasons(
+  seasons: readonly PlayerSeason[],
+  order: ForecastOrder,
+  scale: number,
+): PlayerSeason[] {
+  const figure = (season: PlayerSeason): number =>
+    order.column === "expected"
+      ? expectedTenths(season, scale)
+      : order.column === "actual"
+        ? season.actual
+        : differenceTenths(season, scale);
+  const sign = order.descending ? -1 : 1;
+  return [...seasons].sort((a, b) => sign * (figure(a) - figure(b)));
+}
+
 /**
  * The list as the page draws it: the players of the chosen position whose name carries what
  * is typed, the first `shown` of them, and whether more stand behind. `fold` is how a name is
