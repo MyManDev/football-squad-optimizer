@@ -21,10 +21,17 @@ export const FAVOURITE_CARDS = 10;
 /** The players nobody in the league holds that the favourites list, by season points. */
 export const UNHELD_CARDS = 10;
 /**
- * A niche pick is held by this many teams or fewer. Two, so that the ownership list's last
- * rows in a league of fifteen, held by three, are not niche picks as well.
+ * A niche pick is held by at most this share of the league's teams, two in fifteen: two
+ * teams in a league of fifteen, so that the ownership list's last rows there, held by
+ * three, are not niche picks as well, and six in a league of fifty.
  */
-export const NICHE_TEAMS = 2;
+export const NICHE_SHARE = { teams: 2, of: 15 } as const;
+/** A league of more teams than this is a large one: its niche tab draws part of its lists. */
+export const LARGE_LEAGUE_TEAMS = 20;
+/** The niche picks a large league's tab draws. */
+export const NICHE_CARDS = 20;
+/** The members a large league's niche ranking draws before the viewer's own row. */
+export const NICHE_RANKS = 10;
 /** The last gameweek a bundle can be asked for as its table gameweek. */
 const LAST_TABLE_GAMEWEEK = 38;
 
@@ -249,11 +256,29 @@ export function unheldPlayers(
     .slice(0, UNHELD_CARDS);
 }
 
-/** The niche picks: held by `NICHE_TEAMS` teams or fewer, the rarest first. */
-export function nicheRows(rows: readonly OwnershipRow[]): OwnershipRow[] {
-  return rows
-    .filter((row) => row.count <= NICHE_TEAMS)
-    .sort((a, b) => a.count - b.count || byCount(a, b));
+/** The most teams that may hold a niche pick in a league of `teams`: never fewer than one. */
+export function nicheTeams(teams: number): number {
+  return Math.max(1, Math.floor((teams * NICHE_SHARE.teams) / NICHE_SHARE.of));
+}
+
+/** The niche picks of a league of `teams`: held by `nicheTeams` or fewer, the rarest first. */
+export function nicheRows(rows: readonly OwnershipRow[], teams: number): OwnershipRow[] {
+  const most = nicheTeams(teams);
+  return rows.filter((row) => row.count <= most).sort((a, b) => a.count - b.count || byCount(a, b));
+}
+
+/**
+ * The niche picks the tab draws. A league of `LARGE_LEAGUE_TEAMS` or fewer draws them all
+ * as they come. A larger one draws the `NICHE_CARDS` with the most season points, the most
+ * first; a pick whose season points are not read comes after those that have them, and
+ * equals keep the order they came in.
+ */
+export function listedNiche(picks: readonly OwnershipRow[], teams: number): OwnershipRow[] {
+  if (teams <= LARGE_LEAGUE_TEAMS) return [...picks];
+  const points = (row: OwnershipRow) => row.seasonPoints ?? Number.NEGATIVE_INFINITY;
+  return [...picks]
+    .sort((a, b) => (points(a) === points(b) ? 0 : points(b) - points(a)))
+    .slice(0, NICHE_CARDS);
 }
 
 export interface NicheRank {
@@ -268,7 +293,7 @@ export function nicheRanking(
   squads: WeekSquads,
   rows: readonly OwnershipRow[],
 ): NicheRank[] {
-  const niche = nicheRows(rows);
+  const niche = nicheRows(rows, teamCount(members, squads));
   return members
     .filter((member) => squads.has(member.entryId))
     .map((member) => ({
@@ -276,6 +301,22 @@ export function nicheRanking(
       count: niche.filter((row) => row.holders.includes(member)).length,
     }))
     .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * The ranking the tab draws. A league of `LARGE_LEAGUE_TEAMS` or fewer draws every member.
+ * A larger one draws the first `NICHE_RANKS` and, where they are not among those, the
+ * viewer's own row after them.
+ */
+export function listedRanking(
+  ranking: readonly NicheRank[],
+  viewer: number | null,
+  teams: number,
+): NicheRank[] {
+  if (teams <= LARGE_LEAGUE_TEAMS) return [...ranking];
+  const first = ranking.slice(0, NICHE_RANKS);
+  const own = ranking.find((rank) => rank.member.entryId === viewer);
+  return own === undefined || first.includes(own) ? first : [...first, own];
 }
 
 /**
