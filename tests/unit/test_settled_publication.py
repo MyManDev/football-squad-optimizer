@@ -22,11 +22,11 @@ from squadopt.application.contract import ui_view_schema
 from squadopt.application.fixtures_view import fixtures_schema
 from squadopt.application.live_score import live_score_schema
 from squadopt.application.views import SiteIndex, ViewEnvelope
-from squadopt.contracts.league_tree import PublishedLeague, write_league_directory
+from squadopt.contracts.league_tree import PublishedLeague
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import write_snapshot
 from squadopt.live.ledger import write_manifest
-from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS, write_league_directory
 
 SEASON = "2026-27"
 STAMP = "2026-09-22T09:00:00Z"

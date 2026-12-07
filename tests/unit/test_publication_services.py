@@ -32,17 +32,13 @@ from squadopt.application.league_publication import (
 )
 from squadopt.application.site_publication import SitePublicationRequest, publish_site
 from squadopt.application.top100_weight import Top100Counts
-from squadopt.contracts.league_tree import (
-    LeagueDirectoryError,
-    PublishedLeague,
-    write_league_directory,
-)
+from squadopt.contracts.league_tree import LeagueDirectoryError, PublishedLeague
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.vaastav import SUPPORTED_SEASONS
 from squadopt.live.recommendation import Projection
 from squadopt.platform.publication_workers import league_mapper
-from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS, write_league_directory
 
 NOW = datetime(2026, 8, 27, 10, tzinfo=UTC)
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from io import BytesIO
 from pathlib import Path
 
@@ -13,7 +12,6 @@ from squadopt.evaluation.component_handoff import (
     ROSTER_ARTIFACT_COLUMNS,
     PhaseCComponentHandoff,
     parse_component_manifest,
-    parse_component_manifest_document,
     validate_component_contract,
     validate_component_csv_columns,
     validate_component_rows,
@@ -27,18 +25,6 @@ def _read_bytes(path: Path, label: str) -> bytes:
         return path.read_bytes()
     except OSError as error:
         raise EvaluationValidationError(f"Cannot read Phase C {label} {path}: {error}") from error
-
-
-def _manifest(path: Path) -> dict[str, object]:
-    return parse_component_manifest_document(_read_bytes(path, "manifest"), str(path))
-
-
-def _file_sha256(path: Path, label: str) -> str:
-    return hashlib.sha256(_read_bytes(path, label)).hexdigest()
-
-
-def _sha256(path: Path, field: object, label: str) -> str:
-    return verified_component_digest(_read_bytes(path, label), field, label)
 
 
 class _NamedCSVBytes(BytesIO):
@@ -62,10 +48,6 @@ def _parse_csv(
         raise EvaluationValidationError(f"Cannot read Phase C CSV {path}: {error}") from error
     validate_component_csv_columns(frame, columns, path.name)
     return frame
-
-
-def _read_csv(path: Path, columns: tuple[str, ...], dtypes: dict[str, str]) -> pd.DataFrame:
-    return _parse_csv(path, _read_bytes(path, "CSV"), columns, dtypes)
 
 
 def read_phase_c_component_handoff(

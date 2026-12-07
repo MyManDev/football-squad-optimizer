@@ -151,7 +151,6 @@ layers = [
     "features",
     "data",
     "contracts",
-    "_compat",  # One-release import hook. It has no dependencies on any package layer.
 ]
 
 # Neither the product nor the domain imports the measurement laboratory. The layers contract
@@ -177,7 +176,6 @@ source_modules = [
     "squadopt.data",
     "squadopt.contracts",
     "squadopt.integration",
-    "squadopt._compat",
 ]
 forbidden_modules = [
     "squadopt.experiments",

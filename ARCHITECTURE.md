@@ -41,14 +41,13 @@ arm is a side tree beside the product rings.
 | R5 | Composition and delivery | Entry points that wire adapters to use cases, and the deliverables outside the package: `scripts/`, `web/`, `workers/`, `deploy/`, `config/`, `.github/` | Any product ring |
 | Research | Laboratory side tree | Measurement code behind the committed records | R1, R2, the storage half of `data`, and research packages below it in the layer order; no product ring may import it |
 
-Each package directly under `src/squadopt` and each top-level module (`_compat.py` and
-`integration.py`) has one row below. A package that spans two rings names both, innermost first; the split is listed
+Every package directly under `src/squadopt`, and the one top-level module `integration.py`, has
+one row below. A package that spans two rings names both, innermost first; the split is listed
 under [known violations](#7-known-violations).
 
 | Package | Ring | Role |
 | --- | --- | --- |
-| `_compat` | R1 | Declares the import hook that the package root supplies for one release. It depends only on the standard library. |
-| `contracts` | R1 | Shared vocabulary for players, point accounting, preferences, league lists and directory documents. File readers at their old names resolve through `_compat` for one release. |
+| `contracts` | R1 | Shared vocabulary: positions, required projection columns and canonical player ordering, the factor grid, raw FPL point accounting, preferences, league list and league tree identity, honesty stems. Imports no other `squadopt` package. |
 | `data` | R1, R4 | The canonical data layer. The schema and validation modules (`schema`, `errors`, `timestamps`, `identity`, `claim_identity`, `validation`, `cleaning`, `cohorts`, `fixtures`) are vocabulary; the storage and source modules (`snapshots`, `loaders`, `atomic`, `adapters`, `checksums`, `tables`, `pipeline`, `source_revision`, `_long_paths` and the `sources` subpackage) are adapters. |
 | `features` | R2 | Leakage-safe feature engineering for the model lane. |
 | `prediction` | R2 | Player projections and the optimizer-ready projection table. |
@@ -161,6 +160,7 @@ The tests in `tests/architecture/` hold the rules that an import graph cannot se
 | `tests/architecture/test_storage_ratchet.py` | The `ignore_imports` entries of the storage ratchet are exactly a frozen baseline of today's direct storage imports, each with its remedy and phase; a new import, a new entry or an entry whose import is gone fails, and the size of the baseline is pinned by package. |
 | `tests/architecture/test_platform_layout.py` | Each module `platform` has moved into a deployment unit is registered once, with its new path and the kind of alias left at the old one; every name the alias exports is the moved object; no code outside the alias imports the old path; the units contract's ignore list is exactly the flat modules; the platform guide places the moved modules under `storage/`. |
 | `tests/architecture/test_core_file_io.py` | The scan requires zero direct file operations in `contracts`, `optimization`, `planning`, `scenarios`, `evaluation` and `prediction`. It checks the `open` builtin, filesystem methods, pandas readers and writers, OS, NumPy and joblib file functions, and imports of `shutil`, `tempfile` and `glob`. |
+| `tests/architecture/test_core_platform_boundary.py` | Inner packages must keep platform imports out of their modules, including imports deferred to a function or triggered by looking up a module attribute. |
 | `tests/architecture/test_use_case_file_io.py` | The same scan finds file access in `application`, `live` and `features` only in 33 allowlisted modules: 24 in `application`, 6 in `live` and 3 in `features`. The allowlist only shrinks, and its size is pinned by package. |
 | `tests/architecture/test_contract_schema_paths.py` | Every path into `docs/contracts` comes from `contract_schema_path` in `squadopt.contracts.schema_paths` (ADR 0011, decision 6): the resolver answers the relative path the modules built before and refuses a name that is not `<name>_v<N>`; each `*_SCHEMA_PATH` constant is pinned to its former literal and names a file git tracks; no module under `src/squadopt` other than the resolver and the allowlisted `platform.history_documents` names the folder, and the allowlist only shrinks. |
 | `tests/architecture/test_private_imports.py` | A single-underscore name is imported from another package under `src/squadopt` only by one of 20 allowlisted (importing module, imported module, name) entries, each with its remedy; the allowlist only shrinks, and no entry names a module of `optimization`. |

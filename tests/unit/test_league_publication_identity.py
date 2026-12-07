@@ -196,7 +196,8 @@ def test_seed_refuses_changed_inherited_tree_before_copy(tmp_path, layout):
     source = tmp_path / "published"
     tree = release_tree(source, "decision", "settled")
     if layout == "directory":
-        from squadopt.contracts.league_tree import PublishedLeague, write_league_directory
+        from squadopt.contracts.league_tree import PublishedLeague
+        from squadopt.platform.storage.league_documents import write_league_directory
 
         target = source / "leagues/9"
         target.parent.mkdir()

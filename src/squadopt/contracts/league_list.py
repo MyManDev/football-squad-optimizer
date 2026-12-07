@@ -17,28 +17,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
-
-from squadopt._compat import document_exports as _document_exports
-
-__getattr__, __dir__ = _document_exports(globals())
-
-if TYPE_CHECKING:
-
-    def read_league_list(path: Path) -> tuple[int, ...]: ...
-
-
-__all__ = [
-    "LEAGUE_LIST_CONTRACT_VERSION",
-    "LEAGUE_LIST_FILE",
-    "LEGACY_ADVICE_RECORDS_FIELD",
-    "LeagueListError",
-    "parse_league_list",
-    "parse_league_list_text",
-    "parse_league_menus",
-    "parse_legacy_record_league",
-    "read_league_list",
-]
+from typing import Any, Final
 
 LEAGUE_LIST_CONTRACT_VERSION: Final = "league_list_v1"
 LEAGUE_LIST_FILE: Final = Path("config") / "leagues.json"

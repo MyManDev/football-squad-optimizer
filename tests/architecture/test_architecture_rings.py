@@ -8,8 +8,8 @@ in `pyproject.toml`, and the `LABORATORY` list of `tests/architecture/test_run_b
 ring written in prose drifts from the code the first time a package is added or moved, so this
 file holds the five to one another:
 
-- the mapping names exactly the entries under `src/squadopt` (the packages and the top-level
-  modules `_compat.py` and `integration.py`), and exactly the entries of the exhaustive layers list;
+- the mapping names exactly the entries under `src/squadopt` (the packages and the one
+  top-level module, `integration.py`), and exactly the packages of the exhaustive layers list;
 - read from the bottom, the layer order reaches each product package only after every package
   of an inner ring, with no exception, and reaches the research arm only after every R2
   package;
@@ -49,7 +49,6 @@ RESEARCH = "Research"
 #: The ring of every entry under `src/squadopt`, written as the package table of
 #: ARCHITECTURE.md writes it.
 RINGS: dict[str, str] = {
-    "_compat": "R1",
     "contracts": "R1",
     "data": "R1, R4",
     "features": "R2",

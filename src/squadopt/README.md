@@ -43,7 +43,6 @@ to `pyproject.toml`.
 | `features` | R2 | 16 | İbrahim | C1, C2, C4, C5, C8, C10 | imports the storage half of `data`; reads files |
 | `data` | R1, R4 | 17 | İbrahim; `schema.py` both | C1, C2, C4, C5, C8 | one package in two rings, near the bottom of the layer order; three vocabulary modules import the storage half |
 | `contracts` | R1 | 18 | both | C1, C2, C4, C5, C6, C7, C8 | names `docs/contracts` by a relative path (`schema_paths.py`, the shared resolver) |
-| `_compat` | R1 | 19 | the owner | C1, C2 | none |
 
 The import contracts, in the order `pyproject.toml` declares them:
 
@@ -94,7 +93,6 @@ packages has no row in its guide, has two, or a row names a module that is not t
 | `features` | Leakage-safe features (`builder`, `rolling`, `config`, `fixtures`, `strength`, `cross_season`); deadline evidence (`evidence`, `evidence_artifact`, `rotation_evidence`, `rotation_evidence_artifact`); what happened (`component_targets`, `settled_outcomes`); the inputs of the private football models (8 `football_*` modules): [features guide](features/README.md) |
 | `data` | Vocabulary (`schema`, `errors`, `timestamps`, `identity`, `claim_identity`, `validation`, `cleaning`, `cohorts`, `fixtures`); storage (`snapshots`, `loaders`, `atomic`, `adapters`, `checksums`, `tables`, `pipeline`, `source_revision`, `_long_paths`); `sources/`: the FPL API (`fpl_live`, `fpl_information`, `fpl_set_pieces`), the historical archive (`vaastav`, `football_history`), club news (8 `club_news*` modules) and the official injury list (`premier_league_injuries`): [data guide](data/README.md) |
 | `contracts` | Shared vocabulary (`players`, `factors`, `preferences`, `information`, `injuries`, `run_logs`), league document validation (`league`, `league_list`, `league_tree`, `league_publication_identity`), point accounting and explanations, the committed schema paths, and generated `honesty_stems`. |
-| `_compat` | Declares the import and discovery hooks that the package root supplies for the moved document readers during one release. |
 
 ## Two cross-cutting names
 
@@ -108,7 +106,7 @@ it sit in `experiments` and `bayesopt`. Its six private model experiments, the
 `tests/architecture/test_run_boundary.py` fails if a module whose name ends in `_experiment`
 appears in `application`.
 
-**`integration.py`.** The
+**`integration.py`.** The only module directly under `squadopt` besides `__init__.py`. The
 use case it held, reading a canonical projection CSV and optimizing a squad from it, lives in
 `application/projection_csv.py`. `integration.py` now only re-exports `optimize_squad_from_csv`
 from there, for one release

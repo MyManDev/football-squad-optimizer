@@ -14,17 +14,19 @@ from squadopt.contracts.league_tree import (
     PublishedLeague,
     device_plan_capture,
     device_plan_path,
-    device_plan_sha256,
-    find_league_tree,
     league_tree,
     league_tree_dir,
+)
+from squadopt.platform.storage.league_documents import (
+    LEAGUE_DOCUMENTS,
+    device_plan_sha256,
+    find_league_tree,
     legacy_tree_league_id,
     published_league_trees,
     read_league_directory,
     single_league_tree,
     write_league_directory,
 )
-from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 
 def _league(league_id: int, **changes: object) -> PublishedLeague:

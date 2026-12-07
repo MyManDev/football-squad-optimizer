@@ -14,9 +14,8 @@ from squadopt.evaluation import (
     ROSTER_ARTIFACT_COLUMNS,
     EvaluationValidationError,
     evaluate_component_oof,
-    read_phase_c_component_handoff,
 )
-from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff as read_files
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 
 def _artifacts(directory: Path) -> tuple[Path, Path, Path]:
@@ -224,7 +223,7 @@ def test_compressed_table_is_parsed_from_its_verified_bytes(
         return contents
 
     monkeypatch.setattr(Path, "read_bytes", read_and_replace)
-    handoff = read_files(table, roster, manifest, development_contract=contract)
+    handoff = read_phase_c_component_handoff(table, roster, manifest, development_contract=contract)
     assert handoff.rows["season"].tolist() == ["2022-23"]
     assert handoff.table_sha256 == doc["table_sha256"]
     assert handoff.development_contract == contract
@@ -237,4 +236,4 @@ def test_both_checksums_precede_table_schema_validation(tmp_path: Path) -> None:
     _write_document(manifest, doc)
     roster.write_bytes(roster.read_bytes() + b"\n")
     with pytest.raises(EvaluationValidationError, match="Phase C roster checksum"):
-        read_files(table, roster, manifest)
+        read_phase_c_component_handoff(table, roster, manifest)

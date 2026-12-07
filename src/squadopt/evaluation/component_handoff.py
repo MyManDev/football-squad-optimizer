@@ -13,26 +13,11 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 import pandas as pd
 
-from squadopt._compat import document_exports as _document_exports
 from squadopt.evaluation.models import EvaluationValidationError
-
-__getattr__, __dir__ = _document_exports(globals())
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    def read_phase_c_component_handoff(
-        table_path: Path,
-        roster_path: Path,
-        manifest_path: Path,
-        *,
-        development_contract: str | None = None,
-    ) -> PhaseCComponentHandoff: ...
-
 
 OOF_CONTRACT_VERSION: Final = "phase_c_component_oof_v1"
 DEVELOPMENT_OOF_CONTRACT_VERSION: Final = "phase_c_component_oof_development_v2"
@@ -247,7 +232,7 @@ def validate_component_contract(development_contract: str | None) -> None:
         )
 
 
-def parse_component_manifest_document(content: bytes, label: str) -> dict[str, object]:
+def _parse_component_manifest_document(content: bytes, label: str) -> dict[str, object]:
     try:
         # Match UTF-8 text-mode input, including its newline normalization in JSON errors.
         text = content.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
@@ -271,7 +256,7 @@ def parse_component_manifest(
     validate_component_contract(development_contract)
     development = development_contract is not None
     expected_contract = DEVELOPMENT_OOF_CONTRACT_VERSION if development else OOF_CONTRACT_VERSION
-    document = parse_component_manifest_document(content, label)
+    document = _parse_component_manifest_document(content, label)
     required = {
         "contract_version",
         "model_version",
@@ -435,8 +420,6 @@ __all__ = [
     "ComponentManifest",
     "PhaseCComponentHandoff",
     "parse_component_manifest",
-    "parse_component_manifest_document",
-    "read_phase_c_component_handoff",
     "validate_component_contract",
     "validate_component_csv_columns",
     "validate_component_rows",

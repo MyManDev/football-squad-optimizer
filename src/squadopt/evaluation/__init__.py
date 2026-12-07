@@ -1,8 +1,5 @@
 """Public prepared-fold evaluation interface."""
 
-from typing import TYPE_CHECKING
-
-from squadopt._compat import document_exports as _document_exports
 from squadopt.evaluation.appearance import (
     APPEARANCE_DIAGNOSTICS_VERSION,
     APPEARANCE_LOG_LOSS_EPSILON,
@@ -74,11 +71,6 @@ from squadopt.evaluation.scoring import (
     score_realized_squad_points,
 )
 
-__getattr__, __dir__ = _document_exports(globals())
-
-if TYPE_CHECKING:
-    from squadopt.evaluation.component_handoff import read_phase_c_component_handoff
-
 __all__ = [
     "APPEARANCE_DIAGNOSTICS_VERSION",
     "APPEARANCE_LOG_LOSS_EPSILON",
@@ -131,7 +123,6 @@ __all__ = [
     "evaluate_phase_c_component_decisions",
     "evaluate_prepared_folds",
     "prepare_phase_c_component_folds",
-    "read_phase_c_component_handoff",
     "score_frozen_squad_decision",
     "score_realized_squad_points",
     "select_as_of_top_100",

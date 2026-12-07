@@ -25,55 +25,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Final
-
-from squadopt._compat import document_exports as _document_exports
-
-__getattr__, __dir__ = _document_exports(globals())
-
-if TYPE_CHECKING:
-
-    def device_plan_sha256(site_data_root: Path, device_plan: str) -> str | None: ...
-    def find_league_tree(site_data_root: Path, league_id: int) -> Path | None: ...
-    def legacy_tree_league_id(site_data_root: Path) -> int | None: ...
-    def published_league_trees(site_data_root: Path) -> list[Path]: ...
-    def read_league_directory(site_data_root: Path) -> list[PublishedLeague]: ...
-    def single_league_tree(site_data_root: Path, league_id: int | None = None) -> Path: ...
-    def write_league_directory(
-        site_data_root: Path,
-        leagues: Iterable[PublishedLeague],
-        *,
-        generated_at_utc: str,
-        source_kind: str = "live",
-    ) -> Path: ...
-
-
-__all__ = [
-    "DEVICE_PLAN_FILE",
-    "DEVICE_ROOT",
-    "LEAGUES_ROOT",
-    "LEAGUE_DIRECTORY_CONTRACT_VERSION",
-    "LEAGUE_DIRECTORY_FILE",
-    "LEGACY_TREE",
-    "PLAYER_FIGURES_FILE",
-    "LeagueDirectoryError",
-    "PublishedLeague",
-    "device_plan_capture",
-    "device_plan_path",
-    "device_plan_sha256",
-    "find_league_tree",
-    "league_directory_document",
-    "league_tree",
-    "league_tree_dir",
-    "legacy_tree_league_id",
-    "parse_league_directory",
-    "parse_legacy_tree_league_id",
-    "player_figures_path",
-    "published_league_trees",
-    "read_league_directory",
-    "single_league_tree",
-    "write_league_directory",
-]
+from typing import Any, Final
 
 LEAGUE_DIRECTORY_CONTRACT_VERSION: Final = "league_directory_v1"
 LEAGUE_DIRECTORY_FILE: Final = "leagues.json"
