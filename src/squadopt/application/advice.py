@@ -103,6 +103,8 @@ from squadopt.prediction.elite_evidence import COMPONENT_ELITE_MODEL_VERSION
 #: deterministic units per gameweek, under one wall-clock ceiling. A plan the budget
 #: cannot prove is published FEASIBLE with its gap, never dropped.
 WINDOW_DETERMINISTIC_UNITS_PER_WEEK = 20.0
+# A change to the served solver needs the owner's separate promotion decision.
+SERVICE_WINDOW_POOL_REDUCTION_ENABLED = False
 #: The wall-clock ceiling is a safety stop, never a budget. Only the deterministic budget
 #: above may decide where a truncated search stops, because only it is a function of the
 #: inputs; ``build_window_payload`` refuses a plan this ceiling cut short rather than
@@ -952,6 +954,7 @@ def solve_window_plan(
     *,
     window: int,
     first_week_overlap: FirstWeekOverlap | None = None,
+    weighted_points: bool = False,
 ) -> TransferPlanResult:
     """The multi-week plan under the member window's budget, or a refusal.
 
@@ -975,6 +978,12 @@ def solve_window_plan(
         ),
         first_week_overlap=first_week_overlap,
         linearization_level=WINDOW_LINEARIZATION_LEVEL,
+        reduce_player_pool=(
+            SERVICE_WINDOW_POOL_REDUCTION_ENABLED
+            and window in (3, 5)
+            and first_week_overlap is None
+            and not weighted_points
+        ),
     )
     if wall_clock_stopped_the_search(plan.solver_status, plan.diagnostics):
         raise SolverWallTimeLimit(
