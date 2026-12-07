@@ -121,7 +121,7 @@ class LineupSearch:
         self.problem = problem
         self._appear = problem.appear.astype(np.bool_)
         self._points = problem.points_milli
-        self._totals = self._points.sum(axis=1)
+        self._totals: npt.NDArray[np.int64] = self._points.sum(axis=1, dtype=np.int64)
         self._positive = np.maximum(self._points, 0)
         self._code = np.array(
             [
