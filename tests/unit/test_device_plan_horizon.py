@@ -16,7 +16,7 @@ from tests.unit.test_league_views import DISCRETIONARY_SQUAD, _Provider
 from tests.unit.test_live_transfers import _bootstrap, _elements
 from tests.unit.test_projection_horizon_builder import _calendar
 
-from squadopt.application.advice import member_horizon_builder
+from squadopt.application.advice import member_horizon_builder, window_payload
 from squadopt.application.device_plan import (
     DEVICE_PLAN_HORIZON_CONTRACT_VERSION,
     device_plan_capture_table,
@@ -108,6 +108,24 @@ def held_member(world: dict[str, Any], free: int, bank: int = 50) -> HeldSquad:
     )
 
 
+def member_picks(world: dict[str, Any], held: HeldSquad, entry_id: int = 1) -> EntryPicks:
+    return EntryPicks(
+        entry_id=entry_id,
+        season=SEASON,
+        gameweek=1,
+        squad=tuple(held.squad_player_ids),
+        starting_xi=tuple(held.squad_player_ids[:11]),
+        captain=1001,
+        vice_captain=1002,
+        bank_tenths=held.bank_tenths,
+        free_transfers=held.free_transfers,
+        purchase_prices=held.purchase_prices,
+        purchase_prices_known=True,
+        free_transfers_known=True,
+        source_snapshot_id=world["inputs"].snapshot_id,
+    )
+
+
 def build_horizon_fixture(root: Path) -> dict[str, Any]:
     world = horizon_world(root)
     inputs, projection, rules = (world[key] for key in ("inputs", "projection", "rules"))
@@ -173,11 +191,33 @@ def build_horizon_fixture(root: Path) -> dict[str, Any]:
             uniqueness.parameters.max_deterministic_time = 10
             uniqueness_status = uniqueness.solve(alternative)
             assert uniqueness_status in (cp_model.INFEASIBLE, cp_model.OPTIMAL, cp_model.FEASIBLE)
+            published = window_payload(
+                member_picks(world, held, entry_id),
+                projection,
+                result.plan,
+                league_id=9,
+                window=window,
+            )
             references[str(window)] = {
                 "objective": result.plan.objective_value,
                 "objective_scaled": primary,
                 "unique_moves": uniqueness_status == cp_model.INFEASIBLE,
                 "tiebreak_completed": result.plan.diagnostics["tiebreak_completed"],
+                "presentation": {
+                    field: published[field]
+                    for field in (
+                        "window",
+                        "moves",
+                        "transfer_hit_points",
+                        "expected_gain_vs_hold",
+                        "expected_own_points",
+                        "captain",
+                        "vice_captain",
+                        "starting_xi",
+                        "bench",
+                        "plan_weeks",
+                    )
+                },
                 "weeks": [
                     {
                         "gameweek": week.gameweek,
@@ -198,7 +238,7 @@ def build_horizon_fixture(root: Path) -> dict[str, Any]:
         members.append(
             {
                 "entry_id": entry_id,
-                "entry": device_plan_entry(inputs, projection, held, rules),
+                "entry": device_plan_entry(inputs, projection, held, rules, horizon=horizon),
                 "reference": references,
             }
         )
@@ -391,9 +431,40 @@ def test_horizon_inputs_change_only_the_device_document_in_the_built_tree(tmp_pa
         path.relative_to(after) for path in after.rglob("*") if path.is_file()
     }
     for path in before.rglob("*"):
-        if path.is_file() and path.name != "device-plan.json":
-            assert path.read_bytes() == (after / path.relative_to(before)).read_bytes(), path.name
+        if not path.is_file() or path.name == "device-plan.json":
+            continue
+        relative = path.relative_to(before)
+        updated = after / relative
+        if relative.parts[0] == "entries":
+            entry = json.loads(updated.read_text(encoding="utf-8"))
+            assert entry["payload"]["device_plan"].pop("horizon") == {"windows": [3, 5]}
+            assert path.read_bytes() == json.dumps(entry, indent=2).encode(), path.name
+        else:
+            assert path.read_bytes() == updated.read_bytes(), path.name
     assert check_tree([str(after.parent)]) == 0
+
+
+@pytest.mark.parametrize("windows", [None, [3], [3, 5]])
+def test_member_device_metadata_changes_no_existing_one_week_field(
+    tmp_path: Path, windows: list[int] | None
+) -> None:
+    world = horizon_world(tmp_path)
+    inputs, projection, rules = (world[key] for key in ("inputs", "projection", "rules"))
+    held = held_member(world, 1)
+    before = device_plan_entry(inputs, projection, held, rules)
+    after = device_plan_entry(
+        inputs,
+        projection,
+        held,
+        rules,
+        horizon=None if windows is None else {"windows": windows},
+    )
+    assert after is not None
+    if windows is None:
+        assert "horizon" not in after
+    else:
+        assert after.pop("horizon") == {"windows": windows}
+    assert json.dumps(before).encode() == json.dumps(after).encode()
 
 
 def test_recorded_horizon_answers_are_the_server_application_answers(tmp_path: Path) -> None:
