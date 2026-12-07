@@ -5,6 +5,7 @@ import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { PublishedAdviceStatus } from "../advice/adviceSelection";
 import type { DevicePlanDependencies } from "../device/useDevicePlan";
+import type { FplSeasonWeek } from "../forwarder/documents";
 import type { SuggestionHistory } from "../history/historyData";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
 import type {
@@ -84,6 +85,7 @@ export interface LeagueMemberViewProps {
   scoreboard?: Scoreboard | null;
   /** The game's table laid over the published rows, while the week is being played. */
   tableNow?: TableNow | null;
+  playedFunds?: Pick<FplSeasonWeek, "bank" | "value">;
   /** The member's suggestion history, read once the scoreboard has a week for the card. */
   history?: SuggestionHistory | null;
   /** The one tool the address names, drawn as its own page in place of the decision. */

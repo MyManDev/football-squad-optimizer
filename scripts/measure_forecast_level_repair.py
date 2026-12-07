@@ -19,24 +19,41 @@ The record is descriptive. The weeks it scores were already inspected when the r
 were designed, so it measures how far they close the gap that was found there and is not
 a prospective test. The appearance return has no fitted constant; the term's constants are
 those of ``docs/defcon_component_prereg.md``, frozen before these weeks were played.
+
+Forward mode measures the issued forecast in a local copy of the public season record.
+Use ``--forward replay`` with explicit JSON and Markdown outputs for gameweeks 6 to 13.
+Use ``--forward final`` once gameweeks 15 to 18 and the separate GW14 are settled. Both
+read the matching handoffs and captures via the same root options and take
+``--forecast-record``. The final writes to the registered research record.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from collections.abc import Mapping, Sequence
+from itertools import product
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple, SupportsFloat, SupportsInt, cast
 
 import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
+from scripts._forecast_level_forward_inputs import (
+    PlayerDetail,
+    forward_week_details,
+    prior_minutes,
+    week_outcomes,
+)
 from scripts._provenance import REPOSITORY_ROOT, _git_revision, write_json, write_text
 
 from squadopt.application.defcon_component import served_handoff
+from squadopt.application.forecast_record import check_forecast_record
+from squadopt.data.atomic import write_bytes_once, write_document_once
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_payload
+from squadopt.data.timestamps import as_instant
 from squadopt.live import handoff_path_for, read_projection_handoff
 from squadopt.live.recommendation import project, read_inputs
 
@@ -49,52 +66,11 @@ POSITIONS = ("GK", "DEF", "MID", "FWD")
 MINUTES_CLASSES = ("60_and_above", "30_to_60", "under_30", "none")
 BOOTSTRAP_DRAWS = 10_000
 BOOTSTRAP_SEED = 20261205
-PRIOR_WEEKS = 3
-
-
-def _document(snapshot: CapturedSnapshot, name: str) -> Any:
-    return json.loads(snapshot.payloads[name])
-
-
-def _codes(snapshot: CapturedSnapshot) -> dict[int, int]:
-    return {
-        int(element["id"]): int(element["code"])
-        for element in _document(snapshot, BOOTSTRAP_PAYLOAD)["elements"]
-    }
-
-
-def _week_outcomes(snapshot: CapturedSnapshot, week: int) -> dict[int, dict[str, int]]:
-    """Total points, minutes and awarded defensive contribution points by player code."""
-
-    codes = _codes(snapshot)
-    result: dict[int, dict[str, int]] = {}
-    for element in _document(snapshot, live_payload(week))["elements"]:
-        code = codes.get(int(element["id"]))
-        if code is None:
-            continue
-        award = sum(
-            int(stat["points"])
-            for fixture in element["explain"]
-            for stat in fixture["stats"]
-            if stat["identifier"] == "defensive_contribution"
-        )
-        result[code] = {
-            "points": int(element["stats"]["total_points"]),
-            "minutes": int(element["stats"]["minutes"]),
-            "defensive_contribution": award,
-        }
-    return result
-
-
-def _prior_minutes(snapshot: CapturedSnapshot, week: int) -> dict[int, float]:
-    """Mean minutes over the gameweeks just before ``week``, from the decision capture."""
-
-    totals: dict[int, float] = {}
-    weeks = [value for value in range(week - PRIOR_WEEKS, week) if value >= 1]
-    for prior in weeks:
-        for code, outcome in _week_outcomes(snapshot, prior).items():
-            totals[code] = totals.get(code, 0.0) + outcome["minutes"]
-    return {code: total / len(weeks) for code, total in totals.items()}
+FORWARD_BAND = (0.968, 1.032)
+REPLAY_WEEKS = tuple(range(6, 14))
+FORWARD_WEEKS = (15, 16, 17, 18)
+FINAL_JSON = DEFAULT_JSON_OUTPUT.with_name("forecast_level_forward.json")
+FINAL_MARKDOWN = DEFAULT_MARKDOWN_OUTPUT.with_name("forecast_level_forward.md")
 
 
 def _minutes_class(mean_minutes: float) -> str:
@@ -103,6 +79,11 @@ def _minutes_class(mean_minutes: float) -> str:
     if mean_minutes >= 30:
         return "30_to_60"
     return "under_30" if mean_minutes > 0 else "none"
+
+
+def _number(value: object) -> float:
+    """Read a numeric projection or diagnostic from its untyped container."""
+    return float(cast(SupportsFloat, value))
 
 
 def _week_rows(
@@ -119,22 +100,22 @@ def _week_rows(
     old = before.table.set_index("player_id")
     new = after.table.set_index("player_id")
     stated = dict(base.appearance_probability or {})
-    realized = _week_outcomes(outcome, week)
-    minutes = _prior_minutes(snapshot, week)
+    realized = week_outcomes(outcome, week)
+    minutes = prior_minutes(snapshot, week)
     rows: list[dict[str, object]] = []
     for code in old.index.tolist():
         if code not in realized:
             continue
         chance = stated.get(code)
-        decided = float(old.at[code, "appearance_probability"]) if chance is not None else None
+        decided = _number(old.at[code, "appearance_probability"]) if chance is not None else None
         if chance is None or chance <= 0.0:
             multiplier = 1.0
         else:
             assert decided is not None
             multiplier = decided / chance
         term = float(served.expected_points[code] - base.expected_points[code])
-        served_points = float(old.at[code, "expected_points"])
-        lifted = None if chance is None else float(new.at[code, "appearance_probability"])
+        served_points = _number(old.at[code, "expected_points"])
+        lifted = None if chance is None else _number(new.at[code, "appearance_probability"])
         factor = 1.0 if not decided or lifted is None else lifted / decided
         rows.append(
             {
@@ -148,7 +129,7 @@ def _week_rows(
                 "served": served_points,
                 "term_only": served_points + term * multiplier,
                 "return_only": served_points * factor,
-                "repaired": float(new.at[code, "expected_points"]),
+                "repaired": _number(new.at[code, "expected_points"]),
                 "term_decided": term * multiplier * factor,
                 "base_unconditional": float(base.expected_points[code]),
                 "points": realized[code]["points"],
@@ -168,9 +149,9 @@ def _week_rows(
         "repaired_fingerprint": served.fingerprint,
         "fitted_gameweeks": component["fitted_gameweeks"],
         "term_total_unconditional": round(float(component["term_total"]), 6),
-        "appearances_removed": round(float(after.diagnostics["appearance_return_removed"]), 6),
-        "appearances_returned": round(float(after.diagnostics["appearance_return_returned"]), 6),
-        "players_raised": int(after.diagnostics["appearance_return_players"]),
+        "appearances_removed": round(_number(after.diagnostics["appearance_return_removed"]), 6),
+        "appearances_returned": round(_number(after.diagnostics["appearance_return_returned"]), 6),
+        "players_raised": int(cast(SupportsInt, after.diagnostics["appearance_return_players"])),
         "paired_players": len(rows),
     }
     return pd.DataFrame(rows), week_record
@@ -231,7 +212,10 @@ def _change(frame: pd.DataFrame, arm: str, against: str) -> dict[str, object]:
             round(float(np.quantile(means, 0.05, method="linear")), 6),
             round(float(np.quantile(means, 0.95, method="linear")), 6),
         ],
-        "by_gameweek": {str(int(week)): round(float(value), 6) for week, value in delta.items()},
+        "by_gameweek": {
+            str(int(cast(SupportsInt, week))): round(float(value), 6)
+            for week, value in delta.items()
+        },
         "weeks_lower": int((values < 0).sum()),
     }
 
@@ -240,7 +224,7 @@ def _appearance(frame: pd.DataFrame, column: str) -> dict[str, object]:
     modelled = frame.loc[frame["stated_chance"].notna()]
     chance = modelled[column].astype("float64").clip(1e-6, 1.0 - 1e-6)
     played = modelled["minutes"].gt(0).astype("float64")
-    log_loss = -(played * np.log(chance) + (1.0 - played) * np.log(1.0 - chance)).mean()
+    log_loss: float = -(played * np.log(chance) + (1.0 - played) * np.log(1.0 - chance)).mean()
     return {
         "players": len(modelled),
         "appearances_stated": round(float(modelled[column].sum()), 3),
@@ -257,7 +241,7 @@ def _bins(frame: pd.DataFrame, chance: str, arm: str) -> list[dict[str, object]]
     for index, group in modelled.groupby("bin"):
         result.append(
             {
-                "from": round(int(index) / 10, 1),
+                "from": round(int(cast(SupportsInt, index)) / 10, 1),
                 "players": len(group),
                 "mean_chance": round(float(group[chance].mean()), 4),
                 "share_that_played": round(float(group["minutes"].gt(0).mean()), 4),
@@ -557,20 +541,384 @@ def _markdown(record: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _public_weeks(document: Mapping[str, Any], weeks: tuple[int, ...]) -> dict[str, Any]:
+    """Check every required week before examining its numerical columns or opening a handoff."""
+    payload = document["payload"]
+    if payload["season"] != SEASON:
+        raise ValueError("A forward reading requires the 2026-27 public record.")
+    selected = [row for row in payload["gameweeks"] if row["gameweek"] in weeks]
+    if tuple(r["gameweek"] for r in selected) != weeks or any(
+        r["actual_checked"] is not True or r["actual"] is None for r in selected
+    ):
+        raise ValueError("All named gameweeks must be present, settled and checked.")
+    checked = check_forecast_record({**document, "payload": {**payload, "gameweeks": selected}})
+    for row in selected:
+        deadline = as_instant(row["deadline_utc"])
+        if (
+            as_instant(row["forecast_generated_at_utc"]) >= deadline
+            or as_instant(row["actual_captured_at_utc"]) <= deadline
+        ):
+            raise ValueError("The public forecast or outcome is on the wrong side of the deadline.")
+        if any(
+            x is not None and y is None
+            for x, y in zip(row["expected_scaled"], row["actual"], strict=True)
+        ):
+            raise ValueError("A forecasted player is missing a final public score.")
+        if not any(x is not None for x in row["expected_scaled"]):
+            raise ValueError("The public forecast contains no players for a required week.")
+    return checked
+
+
+class _PlayerWeek(NamedTuple):
+    expected_scaled: int
+    scored: int
+    detail: PlayerDetail | None
+
+
+def _points(rows: Sequence[_PlayerWeek], scale: int) -> dict[str, Any]:
+    expected = sum(row.expected_scaled for row in rows)
+    scored = sum(row.scored for row in rows)
+    return {
+        "player_weeks": len(rows),
+        "expected_scaled": expected,
+        "expected_points": expected / scale,
+        "scored_points": scored,
+        "ratio": scored * scale / expected if expected else None,
+    }
+
+
+def _level_details(rows: Sequence[_PlayerWeek], scale: int) -> dict[str, Any]:
+    paired = [(row, row.detail) for row in rows if row.detail is not None]
+    left_alone = [detail for _, detail in paired if detail.left_alone]
+    stated = [
+        (d.appeared, d.appearance_probability)
+        for d in left_alone
+        if d.appearance_probability is not None
+    ]
+    return {
+        "player_weeks_verified": len(paired),
+        "by_position": {
+            p: _points([row for row, d in paired if d.position == p], scale) for p in POSITIONS
+        },
+        "by_prior_minutes": {
+            c: _points(
+                [row for row, d in paired if _minutes_class(d.mean_prior_minutes) == c], scale
+            )
+            for c in MINUTES_CLASSES
+        },
+        "defensive_contribution": {
+            "forecast_points": sum(d.defcon_forecast for _, d in paired),
+            "scored_points": sum(d.defcon_scored for _, d in paired),
+        },
+        "appearance_left_alone": {
+            "eligible": len(left_alone),
+            "stated": len(stated),
+            "missing_probability": len(left_alone) - len(stated),
+            "appearances_all": sum(d.appeared for d in left_alone),
+            "appearances": sum(a for a, _ in stated),
+            "expected_appearances": sum(p for _, p in stated),
+        },
+    }
+
+
+def _resampled_ratios(weekly: Sequence[Mapping[str, Any]], sample_size: int) -> NDArray[np.float64]:
+    """Enumerate ordered draws of whole gameweeks, preserving their numerator/denominator pairs."""
+    actual = np.array([w["scored_points"] for w in weekly], dtype=float)
+    expected = np.array([w["expected_points"] for w in weekly], dtype=float)
+    if not len(expected) or np.any(expected <= 0):
+        raise ValueError("Each whole week needs a positive forecast total for a ratio interval.")
+    draws = np.array(list(product(range(len(weekly)), repeat=sample_size)), dtype=int)
+    return np.asarray(actual[draws].sum(axis=1) / expected[draws].sum(axis=1), dtype=np.float64)
+
+
+def measure_forward(
+    document: Mapping[str, Any], mode: str, snapshot_root: Path, handoff_root: Path
+) -> dict[str, Any]:
+    if mode not in ("replay", "final"):
+        raise ValueError("Use the historical replay or the complete registered final window.")
+    replay = mode == "replay"
+    weeks = REPLAY_WEEKS if replay else (14, *FORWARD_WEEKS)
+    payload = _public_weeks(document, weeks)
+    scale = payload["points_scale"]
+    players = payload["players"]
+    evidence = {
+        w["gameweek"]: forward_week_details(
+            snapshot_root=snapshot_root,
+            handoff_root=handoff_root,
+            week=w,
+            players=players,
+            scale=scale,
+        )
+        for w in payload["gameweeks"]
+    }
+    if not replay:
+        for gw in weeks:
+            if evidence[gw].status == "unavailable":
+                raise ValueError(
+                    f"GW{gw} is missing its capture or served handoff: {evidence[gw].reason}"
+                )
+    pooled_rows: list[_PlayerWeek] = []
+    weekly: list[dict[str, Any]] = []
+    context = None
+    for week in payload["gameweeks"]:
+        gw = week["gameweek"]
+        details = evidence[gw]
+        record: dict[str, Any] = {
+            "gameweek": gw,
+            "status": details.status,
+            "reason": details.reason,
+            "forecast_snapshot_id": week["forecast_snapshot_id"],
+            "actual_snapshot_id": week["actual_snapshot_id"],
+            "model_version": details.model_version,
+            "defcon_component_status": details.component_status,
+            "handoff_fingerprint": details.handoff_fingerprint,
+        }
+        if replay or details.status == "valid":
+            pairs = {
+                p["id"]: (x, y)
+                for p, x, y in zip(players, week["expected_scaled"], week["actual"], strict=True)
+                if x is not None
+            }
+            if details.status == "valid" and pairs.keys() != details.players.keys():
+                raise ValueError(
+                    f"GW{gw} enrichment and the public forecast have different players."
+                )
+            rows = [
+                _PlayerWeek(x, y, details.players.get(code) if details.status == "valid" else None)
+                for code, (x, y) in pairs.items()
+            ]
+            record["points"] = _points(rows, scale)
+            if gw == 14:
+                record["details"] = _level_details(rows, scale)
+            else:
+                pooled_rows.extend(rows)
+        if gw == 14:
+            context = record
+            continue
+        weekly.append(record)
+    result: dict[str, Any] = {
+        "contract_version": "forecast_level_forward_v1",
+        "season": SEASON,
+        "mode": mode,
+        "points_scale": scale,
+        "weeks": weekly,
+        "gw14_old_version_comparison": context,
+        "level_band": list(FORWARD_BAND),
+        "details": _level_details(pooled_rows, scale),
+        "verified_weeks": [w["gameweek"] for w in weekly if w["status"] == "valid"],
+    }
+    pooled = _points(pooled_rows, scale)
+    if replay:
+        ratios = _resampled_ratios([w["points"] for w in weekly], 4)
+        q90 = float(np.quantile(np.abs(ratios - pooled["ratio"]), 0.90, method="linear"))
+        width = math.ceil(q90 * 1000) / 1000
+        result.update(
+            headline=pooled,
+            classification="historical_replay",
+            historical_band={
+                "groups": len(weekly),
+                "ordered_draws_of_four": len(ratios),
+                "absolute_deviation_q90": q90,
+                "half_width_rounded_up": width,
+                "derived_band": [1.0 - width, 1.0 + width],
+            },
+        )
+    elif all(w["status"] == "valid" for w in weekly):
+        ratios = _resampled_ratios([w["points"] for w in weekly], len(FORWARD_WEEKS))
+        low, high = np.quantile(ratios, (0.05, 0.95), method="linear")
+        result.update(
+            headline={
+                **pooled,
+                "interval_90": [float(low), float(high)],
+                "groups": 4,
+                "ordered_draws": len(ratios),
+            },
+            classification="within_band"
+            if FORWARD_BAND[0] <= pooled["ratio"] <= FORWARD_BAND[1]
+            else "outside_band",
+        )
+    else:
+        result.update(
+            headline=None, classification="void_four_week_reading", valid_subset_descriptive=pooled
+        )
+    return result
+
+
+def _forward_markdown(record: Mapping[str, Any]) -> str:
+    def ratio(p: Mapping[str, Any]) -> str:
+        return "unavailable" if p["ratio"] is None else f"{p['ratio']:.3f}"
+
+    lines = ["# Forecast level forward check", ""]
+    primary = record["headline"]
+    if primary is None:
+        lines.append("At least one served week was void. The four-week reading is unavailable.")
+    else:
+        lines.append(
+            f"The public record contains {primary['player_weeks']:,} forecast player-weeks, "
+            f"{primary['expected_points']:,.3f} expected points and {primary['scored_points']:,} "
+            f"scored points. Scored divided by expected was **{ratio(primary)}**."
+        )
+        if "interval_90" in primary:
+            low, high = primary["interval_90"]
+            lines.append(
+                f"The four gameweeks supply four resampling groups. The central 90% interval "
+                f"was [{low:.3f}, {high:.3f}] over 256 ordered draws. The point estimate was "
+                f"{'within' if record['classification'] == 'within_band' else 'outside'} "
+                "the registered band [0.968, 1.032]."
+            )
+        else:
+            lines.append(
+                "The eight historical weeks supplied 4,096 ordered draws of four "
+                "gameweeks for the registered level band [0.968, 1.032]."
+            )
+    lines.extend(
+        [
+            "",
+            "| GW | Served version | Handoff replay | Player-weeks | Expected | Scored | Ratio |",
+            "| ---: | --- | --- | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for w in record["weeks"]:
+        p = w.get("points")
+        values = (
+            f"{p['player_weeks']:,} | {p['expected_points']:,.3f} | "
+            f"{p['scored_points']:,} | {ratio(p)}"
+            if p
+            else " | | | "
+        )
+        status = w["status"] if not w["reason"] else f"{w['status']} ({w['reason']})"
+        lines.append(
+            f"| {w['gameweek']} | {w['model_version'] or 'unknown'} | {status} | {values} |"
+        )
+    context = record["gw14_old_version_comparison"]
+    if context and "points" in context:
+        p = context["points"]
+        lines.extend(
+            [
+                "",
+                f"GW14 is reported separately. Its {p['expected_points']:,.3f} forecast points "
+                f"and {p['scored_points']:,} scored points give a ratio of {ratio(p)}. "
+                f"Handoff verification was {context['status']} "
+                f"({context['model_version'] or 'unknown'}).",
+            ]
+        )
+    elif context:
+        lines.extend(
+            [
+                "",
+                f"GW14 is separate. The old-version comparison is void. "
+                f"The handoff named {context['model_version'] or 'an unknown version'} "
+                f"({context['reason']}).",
+            ]
+        )
+    details = record["details"]
+    lines.extend(
+        [
+            "",
+            f"Verified player-week detail covers {details['player_weeks_verified']:,} rows.",
+            "",
+            "| Group | Player-weeks | Expected | Scored | Ratio |",
+            "| --- | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for label, p in {**details["by_position"], **details["by_prior_minutes"]}.items():
+        lines.append(
+            f"| {label.replace('_', ' ')} | {p['player_weeks']:,} | {p['expected_points']:,.3f} "
+            f"| {p['scored_points']:,} | {ratio(p)} |"
+        )
+    dc = details["defensive_contribution"]
+    a = details["appearance_left_alone"]
+    lines.extend(
+        [
+            "",
+            f"Defensive contribution accounted for {dc['scored_points']:,} scored points "
+            f"and {dc['forecast_points']:,.3f} forecast points. The availability rule left "
+            f"{a['eligible']:,} rows alone. Across {a['stated']:,} rows with a stated probability, "
+            f"{a['appearances']:,} appeared and {a['expected_appearances']:,.3f} were expected. "
+            f"{a['missing_probability']:,} rows had no stated probability.",
+            "",
+            "This reading measures the level of player forecasts.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--snapshot-root", type=Path, required=True)
     parser.add_argument("--handoff-root", type=Path, required=True)
-    parser.add_argument("--outcome-snapshot-id", required=True)
-    parser.add_argument("--first-gameweek", type=int, default=6)
-    parser.add_argument("--last-gameweek", type=int, required=True)
-    parser.add_argument("--json-output", type=Path, default=DEFAULT_JSON_OUTPUT)
-    parser.add_argument("--markdown-output", type=Path, default=DEFAULT_MARKDOWN_OUTPUT)
-    return parser.parse_args(argv)
+    parser.add_argument("--forward", choices=("replay", "final"))
+    parser.add_argument("--forecast-record", type=Path)
+    parser.add_argument("--outcome-snapshot-id")
+    parser.add_argument("--first-gameweek", type=int)
+    parser.add_argument("--last-gameweek", type=int)
+    parser.add_argument("--json-output", type=Path)
+    parser.add_argument("--markdown-output", type=Path)
+    args = parser.parse_args(argv)
+    if args.forward:
+        if not args.forecast_record:
+            parser.error("--forward requires the local copy supplied by --forecast-record.")
+        if args.forward == "final":
+            args.json_output = args.json_output or FINAL_JSON
+            args.markdown_output = args.markdown_output or FINAL_MARKDOWN
+            if (args.json_output.resolve(), args.markdown_output.resolve()) != (
+                FINAL_JSON.resolve(),
+                FINAL_MARKDOWN.resolve(),
+            ):
+                parser.error("The final reading uses the registered JSON and Markdown paths.")
+        elif not args.json_output or not args.markdown_output:
+            parser.error("Historical replay requires --json-output and --markdown-output.")
+        outputs = {args.json_output.resolve(), args.markdown_output.resolve()}
+        protected = {
+            DEFAULT_JSON_OUTPUT.resolve(),
+            DEFAULT_MARKDOWN_OUTPUT.resolve(),
+            args.forecast_record.resolve(),
+        }
+        if args.forward == "replay":
+            protected.update((FINAL_JSON.resolve(), FINAL_MARKDOWN.resolve()))
+        if len(outputs) != 2 or not outputs.isdisjoint(protected):
+            parser.error(
+                "The forward reading needs separate output paths outside the protected records."
+            )
+        if any(path.exists() for path in outputs):
+            parser.error("A forward output already exists. The saved reading is preserved.")
+        if any(
+            x is not None
+            for x in (args.outcome_snapshot_id, args.first_gameweek, args.last_gameweek)
+        ):
+            parser.error("Forward mode uses only its complete registered window.")
+    else:
+        if not args.outcome_snapshot_id or args.last_gameweek is None or args.forecast_record:
+            parser.error(
+                "The repair measurement requires --outcome-snapshot-id and --last-gameweek."
+            )
+        args.first_gameweek = 6 if args.first_gameweek is None else args.first_gameweek
+        args.json_output = args.json_output or DEFAULT_JSON_OUTPUT
+        args.markdown_output = args.markdown_output or DEFAULT_MARKDOWN_OUTPUT
+    return args
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parse_arguments(argv)
+    if arguments.forward:
+        raw = arguments.forecast_record.read_bytes()
+        forward = measure_forward(
+            json.loads(raw), arguments.forward, arguments.snapshot_root, arguments.handoff_root
+        )
+        forward["public_record_sha256"] = hashlib.sha256(raw).hexdigest()
+        forward["repository_commit"], forward["repository_dirty"] = _git_revision()
+        markdown = _forward_markdown(forward).encode("utf-8")
+        if write_document_once(forward, arguments.json_output) != "written":
+            raise FileExistsError("Another process already recorded this reading.")
+        try:
+            if write_bytes_once(markdown, arguments.markdown_output) != "written":
+                raise FileExistsError("Another process already recorded this report.")
+        except Exception:
+            arguments.json_output.unlink()
+            raise
+        print(f"Wrote {arguments.json_output} and {arguments.markdown_output}.")
+        return 0
     if not 2 <= arguments.first_gameweek <= arguments.last_gameweek:
         raise SystemExit("The gameweeks must be an in-season range.")
     record = measure(
@@ -580,7 +928,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         first_gameweek=arguments.first_gameweek,
         last_gameweek=arguments.last_gameweek,
     )
-    if not all(math.isfinite(float(arm["expected_points"])) for arm in record["arms"].values()):  # type: ignore[union-attr]
+    arms = record["arms"]
+    assert isinstance(arms, Mapping)
+    if not all(math.isfinite(float(arm["expected_points"])) for arm in arms.values()):
         raise SystemExit("An arm's total is not finite.")
     write_json(arguments.json_output, record)
     write_text(arguments.markdown_output, _markdown(record))
