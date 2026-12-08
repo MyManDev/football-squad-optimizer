@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -596,3 +597,37 @@ def test_the_reading_stops_on_code_from_another_tree_or_a_missing_amendment_comm
     monkeypatch.setattr(runner, "_git", missing)
     with pytest.raises(SystemExit, match="does not hold"):
         runner.check_tree({"squadopt.a": inside})
+
+
+def _in_runner_order(result: dict[str, Any]) -> dict[str, Any]:
+    """The development result with every mapping its readout walks in the runner's order.
+
+    The record is written with sorted keys, so its own order carries no meaning; the runner
+    rendered the readout from the result in the order of its constants.
+    """
+
+    secondary = result["reading"]["secondary"]
+    reading = {
+        **result["reading"],
+        "secondary": {
+            f"{left}_minus_{right}": secondary[f"{left}_minus_{right}"]
+            for left, right in study.SECONDARY_CONTRASTS
+        },
+    }
+    swap = {
+        planner: {timing: result["swap"][planner][timing] for timing in study.SHARE_TIMINGS}
+        for planner in study.SWAP_PLANNERS
+    }
+    optimism = {name: result["selection_optimism"][name] for name in runner.DECIDED}
+    return {**result, "reading": reading, "swap": swap, "selection_optimism": optimism}
+
+
+def test_the_committed_development_readout_renders_the_committed_record() -> None:
+    """The readout changes only by regeneration; hand-written lines go in its note."""
+
+    research = Path(__file__).resolve().parents[2] / "docs" / "research"
+    record = json.loads((research / "crowd_transfer_development.json").read_text(encoding="utf-8"))
+    readout = (research / "crowd_transfer_development.md").read_bytes().replace(b"\r\n", b"\n")
+    assert record["mode"] == "development"
+    rendered = runner._markdown("development", _in_runner_order(record["result"]))
+    assert rendered.encode("utf-8") == readout
