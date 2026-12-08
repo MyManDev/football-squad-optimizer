@@ -432,6 +432,7 @@ def test_the_page_puts_each_seed_reading_under_its_own_seed():
                     **readings[seed],
                     "mean": int(seed) / 1000,
                     "t_interval_90": [int(seed) / 1000 - 1, int(seed) / 1000 + 1],
+                    "weekly_mean_spread": 1 + int(seed) / 1000,
                 }
                 for seed in sorted(readings)
             }
@@ -450,8 +451,16 @@ def test_the_page_puts_each_seed_reading_under_its_own_seed():
             assert cells[4] == "[\u22120.995, +1.005]"
     assert "## Room left by one kind of perfect information (seed 5)" in lines
     assert "- Member-weeks whose decision differs between seeds 5, 17 and 29: " in page
-    assert "Ranked by the lower endpoint on the plan with transfers (seed 5): " in page
+    ranking = next(line for line in lines if line.startswith("Ranked by the lower endpoint"))
+    assert ranking.startswith("Ranked by the lower endpoint on the plan with transfers (seed 5): ")
+    ranked = ranking.split(": ", 1)[1].split("]. ", 1)[0].split("; ")
+    assert len(ranked) == len(record["candidates"]) - 1
+    assert {entry.split(" ")[1] for entry in ranked} == {"+0.005"}
     assert "spread of weekly mean differences here (seed 5) as known" in page
+    for arm in record["candidates"]:
+        for kind in KINDS:
+            row = next(line for line in lines if line.startswith(f"| {arm} | {kind} | "))
+            assert row.split(" | ")[2] == "1.005"
     assert "Players the control's own plans with transfers chose, seed 5:" in lines
     assert "seed 0" not in page.lower() and "seeds 0" not in page.lower()
 
