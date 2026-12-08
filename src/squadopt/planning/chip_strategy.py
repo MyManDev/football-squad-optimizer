@@ -3,6 +3,7 @@
 import math
 from dataclasses import replace
 
+from squadopt.contracts.advice_versions import CHIP_STRATEGY_VERSION as CHIP_STRATEGY_VERSION
 from squadopt.contracts.preferences import DecisionPreferences
 from squadopt.optimization import OptimizationConfig, SolverExecutionError, SolverStatus
 from squadopt.planning.chip_tail import (
@@ -20,7 +21,6 @@ from squadopt.planning.models import (
 )
 from squadopt.planning.optimizer import PLAN_DETERMINISTIC_TIME_LIMIT, optimize_transfer_plan
 
-CHIP_STRATEGY_VERSION = "dated_joint_opportunity_v3"
 CHIP_STRATEGY_LIMITS = (
     "Future chip opportunities are explicitly dated input values, not a calibrated season policy.",
     "Future rights compete for the same dates; expiry, renewal and consecutive "

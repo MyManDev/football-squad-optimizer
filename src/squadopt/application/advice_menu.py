@@ -52,7 +52,7 @@ from squadopt.application.advice_capabilities import (
 )
 from squadopt.application.advice_chip_strategy import advise_chip_strategy
 from squadopt.application.advice_chips import ChipUnavailable as ChipUnavailable
-from squadopt.application.advice_chips import advise_with_chip, member_chip_menu
+from squadopt.application.advice_chips import advise_with_chip
 from squadopt.application.advice_variants import (
     TOP100_WINDOW_LIMIT,
     advise_rival_window,
@@ -69,6 +69,8 @@ from squadopt.application.manager_words import ManagerWords
 from squadopt.application.top100_weight import Top100Counts
 from squadopt.contracts.preferences import NO_PREFERENCES, DecisionPreferences
 from squadopt.contracts.priority_preferences import PriorityProgram, PriorityReference
+from squadopt.data.member_inputs import held_member_chips as held_member_chips
+from squadopt.data.member_inputs import held_member_squad as held_member_squad
 from squadopt.live import Projection, RecommendationInputs, SeasonRules
 from squadopt.optimization import SolverExecutionError
 from squadopt.planning import TransferPlanningError
@@ -171,33 +173,6 @@ class MenuRequest:
             and self.chip is None
             and not self.preferences.active
         )
-
-
-def held_member_chips(
-    request: AdviseEntryRequest,
-    *,
-    provider: EntryPicksProvider,
-    inputs: RecommendationInputs,
-    rules: SeasonRules,
-) -> tuple[str, ...] | None:
-    """Read captured chip availability without solving; None means unknown history."""
-    picks = _requested_picks(request, request.entry_id, provider=provider, inputs=inputs)
-    menu = member_chip_menu(rules, request.gameweek, picks.chips_used)
-    return menu.held if menu.known else None
-
-
-def held_member_squad(
-    request: AdviseEntryRequest,
-    *,
-    provider: EntryPicksProvider,
-    inputs: RecommendationInputs,
-) -> tuple[int, ...]:
-    """The fifteen codes the member holds going into the deadline, read without solving.
-
-    The same picks, read the same way, that become the planner's held squad, so a kept
-    player accepted against this is one the solver accepts too.
-    """
-    return _requested_picks(request, request.entry_id, provider=provider, inputs=inputs).squad
 
 
 #: Where a document this computation depends on may already exist: handed the address,

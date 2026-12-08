@@ -30,7 +30,7 @@ AGENT_MARKERS = {
     "CODEX_SESSION_ID",
 }
 TUNNEL = REPOSITORY_ROOT / "deploy" / "cloudflared" / "config.example.yml"
-BACKEND_RUNTIME = REPOSITORY_ROOT / "src" / "squadopt" / "platform" / "backend_runtime.py"
+BACKEND_RUNTIME = REPOSITORY_ROOT / "src" / "squadopt" / "platform" / "backend" / "config.py"
 
 
 def _launcher_code(path: Path = LAUNCHER) -> str:

@@ -25,16 +25,16 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Final, Protocol
 
-from squadopt.application.advice_capabilities import (
+from squadopt.contracts.advice_options import MEMBER_WINDOWS, PREDICTION_MODELS
+from squadopt.contracts.advice_selection import (
     COMPUTED_MODE,
     COMPUTED_WINDOW,
-    MEMBER_WINDOWS,
-    PREDICTION_MODELS,
     TOP100_WEIGHTS,
     AdviceCapability,
+    EntryError,
     validate_advice_selection,
 )
-from squadopt.application.entries import EntryError
+from squadopt.contracts.advice_versions import CHIP_STRATEGY_VERSION
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_tree import (
     LeagueDirectoryError,
@@ -44,7 +44,6 @@ from squadopt.contracts.league_tree import (
 from squadopt.contracts.llmopt_run import workflow_enabled
 from squadopt.contracts.preference_bundle import BUNDLE_SWITCH, BUNDLE_VERSION, PreferenceBundle
 from squadopt.contracts.preferences import NO_PREFERENCES, DecisionPreferences
-from squadopt.planning.chip_strategy import CHIP_STRATEGY_VERSION
 from squadopt.platform.advice_cache import AdviceCacheRepository, advice_cache_key
 from squadopt.platform.advice_documents import (
     LEAGUE_CAPABILITIES_CONTRACT_VERSION,
@@ -54,7 +53,7 @@ from squadopt.platform.advice_documents import (
     validate_league_state,
 )
 from squadopt.platform.advice_plan_cache import PlanAdviceCache
-from squadopt.platform.advice_switches import (
+from squadopt.platform.backend.switch_identity import (
     MANAGERS_WORD_SWITCH,
     MODEL_SWITCH,
     TOP100_SWITCH,

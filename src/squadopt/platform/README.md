@@ -27,7 +27,7 @@ Review: either owner approves a change here; the `club_news_*` modules are İbra
 | Weekly run | `python -m squadopt.platform.weekly_operations` | Weekly run, captures, run records |
 | Weekly schedule | `python -m squadopt.platform.weekly_schedule`, every 15 minutes from the host's scheduler (`deploy/weekly-schedule/` on Linux) | Weekly run (it starts the weekly run, which ends at its site pull request), `fpl_capture`, club news |
 | Weekly release | `python -m squadopt.platform.weekly_release --run-id <id>`, by hand after the run's preview and a yes (D1 on #1243) | Weekly run (its journal, log and preview), the release scripts |
-| Advice API | `uvicorn --factory squadopt.api.runtime:build_app` | Advice API services, built by `backend_runtime` |
+| Advice API | `uvicorn --factory squadopt.api.runtime:build_app` | Advice API services, built by `backend/read` |
 | Advice worker | `python -m squadopt.platform.advice_worker` | Advice queue and workers, with the services `backend_runtime` builds |
 | Installed CLI | the `squadopt` console script (`squadopt.platform.cli:main`) | Installed CLI, run records, `fpl_capture` |
 | Club news capture | `python -m scripts.capture_club_news` | Club news and the model adapter |
@@ -67,7 +67,7 @@ What the API process serves, and the composition root that wires the backend's p
 
 | Module | What it does |
 | --- | --- |
-| `backend_runtime.py` | The composition root: the one place the backend's parts are wired to each other, for the API and the worker. |
+| `backend_runtime.py` | The worker composition root, including execution of admitted work. |
 | `advice_read.py` | The read side of on-demand advice: league state and pure cache lookups. |
 | `advice_submit.py` | The write side: one request becomes a job record, with rate and open-job limits. |
 | `advice_runs.py` | Durable four-job admission, pre-reserved solver capacity, restart fencing and cancellation for one confirmed planning run (ADR 0018). |
@@ -177,7 +177,13 @@ file only until their modules move, one pull request per unit.
 | `capture/__init__.py` | FPL network captures; empty until its modules move. |
 | `club_news/__init__.py` | Club pages, the official injury capture and the model clients; empty until its modules move. |
 | `football/__init__.py` | Football input artifacts; empty until its modules move. |
-| `backend/__init__.py` | The API and worker cluster; empty until its modules move. |
+| `backend/__init__.py` | API and worker composition and shared inputs. |
+| `backend/read.py` | Assembles the queue, read store and admission services. |
+| `backend/config.py` | Resolves deployment configuration and the repository revision. |
+| `backend/projection.py` | Loads projected inputs when a job or configured switch needs them. |
+| `backend/capture_identity.py` | Validates capture identity and binds the matching handoff. |
+| `backend/run_admission.py` | Stores run reservations, cancellation and admission transactions. |
+| `backend/switch_identity.py` | Identifies the inputs selected for a member's request. |
 | `operations/__init__.py` | The CLI, the weekly run and the publication workers; empty until its modules move. |
 
 ## Aliases at the old paths
@@ -216,8 +222,8 @@ decision 7). The other seven are seams inside an adapter and stay here by design
 | `AdviceCacheRepository` | `advice_cache.py` | The immutable answer cache | `FileAdviceCache` in the same module |
 | `AdviceJobSpecStore` | `advice_job_spec.py` | Stored job specifications | `FileAdviceJobSpecStore` in the same module |
 | `PublishedViewStore` | `queries.py` | Reads of the published view tree | `FilePublishedViewStore` in `squadopt/api/views.py` |
-| `AdviceContextProvider` | `advice_read.py` | The current capture context, or none while not ready | `CaptureContextProvider` in `backend_runtime.py` |
-| `SwitchInputsProvider` | `advice_read.py` | The inputs a context offers a request's switches | `CaptureContextProvider` in `backend_runtime.py` |
+| `AdviceContextProvider` | `advice_read.py` | The current capture context, or none while not ready | `CaptureContextProvider` in `backend/read.py` |
+| `SwitchInputsProvider` | `advice_read.py` | The inputs a context offers a request's switches | `CaptureContextProvider` in `backend/read.py` |
 | `LeagueDirectory` | `advice_read.py` | The connected leagues the read side may know | `FileLeagueDirectory` in the same module |
 | `RateLimiter` | `advice_submit.py` | Per-client request limits | `FixedWindowRateLimiter` in the same module |
 | `ApiDocument` | `api_contract.py` | An API document that serializes to JSON | The request, response, error and service-info documents of the same module |

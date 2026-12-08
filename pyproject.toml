@@ -511,8 +511,7 @@ ignore_imports = [
     "squadopt.application.weekly_plan -> squadopt.data.sources.fpl_live",
     "squadopt.application.weekly_suggestion_eval -> squadopt.data.snapshots",
     "squadopt.application.weekly_suggestion_eval -> squadopt.data.sources.fpl_live",
-    # live: 17 edges from 9 modules
-    "squadopt.live.banking -> squadopt.data.sources.fpl_live",
+    # live: 10 edges from 5 modules
     "squadopt.live.calibration -> squadopt.data.snapshots",
     "squadopt.live.free_hit -> squadopt.data.sources.fpl_live",
     "squadopt.live.horizon -> squadopt.data.snapshots",
@@ -521,12 +520,6 @@ ignore_imports = [
     "squadopt.live.ledger -> squadopt.data.atomic",
     "squadopt.live.ledger -> squadopt.data.snapshots",
     "squadopt.live.ledger -> squadopt.data.sources.fpl_live",
-    "squadopt.live.purchase_prices -> squadopt.data.sources.fpl_live",
-    "squadopt.live.recommendation -> squadopt.data.snapshots",
-    "squadopt.live.recommendation -> squadopt.data.sources.fpl_information",
-    "squadopt.live.recommendation -> squadopt.data.sources.fpl_live",
-    "squadopt.live.rules -> squadopt.data.snapshots",
-    "squadopt.live.rules -> squadopt.data.sources.fpl_live",
     "squadopt.live.tick -> squadopt.data.snapshots",
     "squadopt.live.tick -> squadopt.data.sources.fpl_live",
     # features: 16 edges from 4 modules

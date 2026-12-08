@@ -43,7 +43,7 @@ Of third-party libraries it imports pandas and NumPy.
 | --- | --- | --- |
 | `contracts` | No: it sits below `data` in the layer order | No |
 | `optimization`, `planning`, `scenarios`, `evaluation`, `prediction` | Yes | No: "The decision core imports no storage or source module" |
-| `features`, `live`, `application` | Yes | Only today's 122 direct import edges: "Use cases, domain records and features import no storage or source module" |
+| `features`, `live`, `application` | Yes | Only today's 115 direct import edges: "Use cases, domain records and features import no storage or source module" |
 | `platform`, `integration`, the laboratory, `scripts/` | Yes | Yes |
 | `api` | No: "HTTP adapter uses only public boundaries" | No |
 
@@ -55,6 +55,13 @@ names (`tests/architecture/test_storage_imports.py`).
 | Module | What it does |
 | --- | --- |
 | `schema.py` | The canonical player-gameweek schema: column names, controlled vocabularies, price factors and grouping and sorting keys, which no other data, feature or prediction module may hard-code. |
+| `player_catalog.py` | Validates the catalog of players and their club codes. |
+| `member_inputs.py` | Binds a team's request to its captured squad and chip history. |
+| `member_prices.py` | Rebuilds purchase prices and transfer balances from recorded events. |
+| `member_picks.py` | Reads the captured picks and basis used for a team. |
+| `member_rules.py` | Reads the season's scoring, transfer and chip rules from held bootstrap data. |
+| `sale_price.py` | Calculates a player's selling price in tenths. |
+| `capture_inputs.py` | Validates the captured deadline, roster and projection handoff. |
 | `errors.py` | The data layer's exception hierarchy and error formatting, kept apart from the optimizer's errors. |
 | `timestamps.py` | One canonical spelling for the instants this project compares, capture times and deadlines; a naive or local-time timestamp is refused. |
 | `identity.py` | Reconciles a live capture's player identities against known history by the persistent player code. |

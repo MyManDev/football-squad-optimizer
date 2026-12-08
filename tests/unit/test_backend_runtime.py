@@ -25,8 +25,9 @@ from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.live import InSeasonProjection, write_projection_handoff
 from squadopt.live import recommendation as live_recommendation
 from squadopt.live.tick import handoff_path_for
-from squadopt.platform import backend_runtime, capture_context
 from squadopt.platform.advice_observability import AdviceLog
+from squadopt.platform.backend import capture_identity as capture_context
+from squadopt.platform.backend import read as backend_runtime
 from squadopt.platform.backend_runtime import (
     SITE_ORIGINS,
     BackendConfig,

@@ -27,7 +27,6 @@ from squadopt.api.views import (
     PublishedViewNotFoundError,
     PublishedViewStore,
 )
-from squadopt.application.advice_capabilities import MEMBER_WINDOWS, PREDICTION_MODELS
 from squadopt.platform import BACKEND_API_VERSION, ApiError, ApiErrorResponse, ApiServiceInfo
 from squadopt.platform.advice_documents import AdviceDocumentError
 from squadopt.platform.advice_job_spec import AdviceJobSpecConflictError
@@ -58,6 +57,8 @@ from squadopt.platform.advice_submit import (
 from squadopt.platform.api_contract import (
     ADVISE_CHIPS,
     ADVISE_TOP100_WEIGHTS,
+    MEMBER_WINDOWS,
+    PREDICTION_MODELS,
     BackendApiContractError,
     DecisionPreferences,
     PreferenceBundle,
