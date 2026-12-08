@@ -47,10 +47,10 @@ from squadopt.data.sources.vaastav import (
 )
 from squadopt.evaluation import (
     FrozenSquadDecision,
+    PhaseCComponentHandoff,
     build_constrained_ownership_template,
     complete_optimization_decision,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
     score_frozen_squad_decision,
 )
 from squadopt.evaluation.benchmarks import OwnershipTemplateResult
@@ -971,13 +971,15 @@ def load_development_weeks(
     roster_path: Path,
     manifest_path: Path,
     *,
+    read_handoff: Callable[[Path, Path, Path], PhaseCComponentHandoff],
     seasons: Sequence[str] = DEVELOPMENT_SEASONS,
 ) -> DevelopmentWeeks:
     """The 147 development folds with the component base, both reference planners and the
     crowd's latest earlier round.
 
-    The component base is the frozen Phase C handoff composed with the ridge control as its
-    evaluation record composes it; the ridge control's own projection and the form-window
+    The component base is the frozen Phase C handoff, read by ``read_handoff`` (the frozen v1
+    reader, which the caller supplies from the platform), composed with the ridge control as
+    its evaluation record composes it; the ridge control's own projection and the form-window
     control's are carried beside it. A player with no earlier round has a zero holding share
     and zero net transfers, and the week says how many.
     """
@@ -989,7 +991,7 @@ def load_development_weeks(
     residuals = build_control_residual_table(
         panel, PolicyObjectiveConfig(development_seasons=development)
     )
-    handoff = read_phase_c_component_handoff(table_path, roster_path, manifest_path)
+    handoff = read_handoff(table_path, roster_path, manifest_path)
     controls = build_walk_forward_folds(
         panel,
         seasons=development,
