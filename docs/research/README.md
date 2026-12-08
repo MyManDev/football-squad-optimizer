@@ -87,7 +87,7 @@ reaches, and a backticked name is not a link.
 | [Single sequential seed](single_seed_lookahead_protocol.md) | Recorded in [results of 2026-10-01](single_seed_lookahead_results_2026-10-01.md) |
 | [Three-week repair](triple_repair_protocol.md) | Recorded in [triple refinement measurement](triple_refinement_measurement.md) |
 | [Planner policy chain](planner_policy_chain_prereg.md) | Read after GW20 (interim) and GW38 (final); no record yet |
-| [Crowd choices and an exact planner, GW15 to GW38](crowd_transfer_prereg.md) | Read once after GW38; no record yet. Outcome-free [dry run](crowd_transfer_dry_run.md) |
+| [Crowd choices and an exact planner, GW15 to GW38](crowd_transfer_prereg.md) | Read once after GW38; no record yet. Outcome-free [dry run](crowd_transfer_dry_run.md); exploratory [development reading](crowd_transfer_development.md) |
 | [Published fixture difficulty, live](published_difficulty_live_prereg.md) | Runner described in [the live runner](published_difficulty_live_runner.md); no record yet |
 | [Available attacking shares](football_available_shares_prereg.md) | No record names it yet |
 | [Mean-reversion discount for later plan weeks](mean_reversion_discount_prereg.md) | Recorded in [mean-reversion discount](mean_reversion_discount.md): measured, not certified |
