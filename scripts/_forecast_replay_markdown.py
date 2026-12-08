@@ -11,9 +11,23 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from scripts._forecast_replay_prepare import ARMS, CANDIDATES, ORACLES, POSITIONS
+from scripts._forecast_replay_provenance import TABLE_MODULES
 from scripts._forecast_replay_solve import KINDS
 
 MINUS = chr(0x2212)
+
+HISTORY_CLASSES = (
+    "unprojected",
+    "direct_control",
+    "component_no_recent_minutes",
+    "component_recent_minutes",
+)
+"""The history classes in reading order: no forecast, the direct control, then the
+component model without and with recent minutes."""
+
+ROLES = ("bought", "sold", "eleven", "captain")
+"""The roles of the control's selection in reading order."""
 
 
 def _signed(value: float, digits: int = 3) -> str:
@@ -38,10 +52,34 @@ def _commits(commits: Sequence[str]) -> str:
     return ", ".join(f"`{commit[:12]}`" for commit in commits)
 
 
+def _ordered(entries: Mapping[str, Any], order: Sequence[str]) -> list[tuple[str, Any]]:
+    """A mapping's entries in the given order. The JSON is written with sorted keys, so
+    the page imposes every row order itself and renders the record read back from its
+    file as the one the report built. A key the order does not name is refused, not
+    dropped."""
+
+    unknown = sorted(set(entries) - set(order))
+    if unknown:
+        raise ValueError(f"no row order for {', '.join(unknown)}")
+    return [(key, entries[key]) for key in order if key in entries]
+
+
+def _candidates(record: Mapping[str, Any]) -> list[tuple[str, Any]]:
+    return _ordered(record["candidates"], tuple(CANDIDATES))
+
+
+def _oracles(record: Mapping[str, Any]) -> list[tuple[str, Any]]:
+    return _ordered(record["oracles"], tuple(ORACLES))
+
+
+def _band_start(band: str) -> float:
+    return float(band.rstrip("+").split("-")[0])
+
+
 def markdown(record: Mapping[str, Any]) -> str:
     provenance = record["provenance"]
     prepared = provenance["preparing_commits"]
-    candidates = [arm for arm in record["candidates"] if arm != "pre_repair"]
+    candidates = [arm for arm, _ in _candidates(record) if arm != "pre_repair"]
     lines = [
         "# Forecast candidates on the settled league weeks",
         "",
@@ -76,7 +114,7 @@ def markdown(record: Mapping[str, Any]) -> str:
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     seed = str(record["solver_seeds"][0])
-    for arm, entry in record["candidates"].items():
+    for arm, entry in _candidates(record):
         cells = [
             f"{_signed(r['mean'])} {_interval(r['interval_90'])}"
             for r in entry["transfers"]["by_seed"].values()
@@ -94,7 +132,7 @@ def markdown(record: Mapping[str, Any]) -> str:
         "| Arm | Seed 0 | Seed 17 | Seed 29 | t interval, seed 0 | Changed decisions |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
-    for arm, entry in record["candidates"].items():
+    for arm, entry in _candidates(record):
         cells = [
             f"{_signed(r['mean'])} {_interval(r['interval_90'])}"
             for r in entry["fixed"]["by_seed"].values()
@@ -110,7 +148,7 @@ def markdown(record: Mapping[str, Any]) -> str:
         "| Oracle | Transfers | t interval | Fixed fifteen | t interval |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for arm, entry in record["oracles"].items():
+    for arm, entry in _oracles(record):
         lines.append(
             f"| {arm} | {_signed(entry['transfers']['mean'])} "
             f"{_interval(entry['transfers']['interval_90'])} | {_t_cell(entry['transfers'])} | "
@@ -133,7 +171,7 @@ def markdown(record: Mapping[str, Any]) -> str:
     ]
     lines += _power(record) + _diagnosis(record["diagnosis"]) + _checks(record)
     lines += ["", "## Arms", "", f"- `control`: {record['control']['description']}"]
-    for arm, entry in {**record["candidates"], **record["oracles"]}.items():
+    for arm, entry in [*_candidates(record), *_oracles(record)]:
         lines.append(f"- `{arm}`: {entry['description']}")
     return "\n".join(lines) + "\n"
 
@@ -162,13 +200,13 @@ def _verdict(record: Mapping[str, Any]) -> list[str]:
     ranked = sorted(
         (
             (entry["transfers"]["by_seed"][seed], arm)
-            for arm, entry in record["candidates"].items()
+            for arm, entry in _candidates(record)
             if arm != "pre_repair"
         ),
         key=lambda item: item[0]["interval_90"][0],
         reverse=True,
     )
-    passed = [arm for arm, entry in record["candidates"].items() if entry["transfers"]["qualifies"]]
+    passed = [arm for arm, entry in _candidates(record) if entry["transfers"]["qualifies"]]
     oracles = record["oracles"]
     lines = [
         "## Verdict",
@@ -229,7 +267,7 @@ def _power(record: Mapping[str, Any]) -> list[str]:
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     seed = str(record["solver_seeds"][0])
-    for arm, entry in record["candidates"].items():
+    for arm, entry in _candidates(record):
         for kind in KINDS:
             r = entry[kind]["by_seed"][seed]
             mde = r["minimum_detectable_gain_10_weeks"]
@@ -253,7 +291,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| Position | Rows | Forecast | Realized | Ratio | Rows forecast 2+ | Ratio there |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for position, entry in diagnosis["calibration_by_position"].items():
+    for position, entry in _ordered(diagnosis["calibration_by_position"], POSITIONS):
         a, b = entry["all_rows"], entry["forecast_at_least_2"]
         lines.append(
             f"| {position} | {a['player_weeks']} | {a['forecast']:.1f} | {a['realized']} | "
@@ -265,7 +303,9 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| Forecast band | Rows | Forecast | Realized | Ratio |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for band, entry in diagnosis["calibration_by_forecast_band"].items():
+    for band, entry in sorted(
+        diagnosis["calibration_by_forecast_band"].items(), key=lambda item: _band_start(item[0])
+    ):
         lines.append(
             f"| {band} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
             f"{entry['realized']} | {entry['realized_per_forecast']:.3f} |"
@@ -278,7 +318,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| History class | Rows | Forecast | Realized | Ratio | Hauls of 10+ |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
-    for name, entry in diagnosis["calibration_by_history"].items():
+    for name, entry in _ordered(diagnosis["calibration_by_history"], HISTORY_CLASSES):
         ratio = entry["realized_per_forecast"]
         lines.append(
             f"| {name} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
@@ -295,7 +335,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| Position | Declared defensive contribution term | Points awarded for it |",
         "| --- | --- | --- |",
     ]
-    for position, entry in diagnosis["defensive_contribution_by_position"].items():
+    for position, entry in sorted(diagnosis["defensive_contribution_by_position"].items()):
         lines.append(f"| {position} | {entry['declared_term']:.1f} | {entry['awarded']} |")
     lines += [
         "",
@@ -304,7 +344,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| Position | Fifth | Rows | Mean declared term | Mean awarded |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for position, fifths in diagnosis["defensive_contribution_by_term_fifth"].items():
+    for position, fifths in sorted(diagnosis["defensive_contribution_by_term_fifth"].items()):
         for entry in fifths:
             lines.append(
                 f"| {position} | {entry['fifth']} | {entry['rows']} | "
@@ -317,7 +357,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| Role | Players | Mean forecast | Mean realized | Played |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for role, entry in diagnosis["selection"].items():
+    for role, entry in _ordered(diagnosis["selection"], ROLES):
         lines.append(
             f"| {role} | {entry['players']} | {entry['mean_forecast']:.3f} | "
             f"{entry['mean_realized']:.3f} | {entry['played_share']:.3f} |"
@@ -347,7 +387,7 @@ def _checks(record: Mapping[str, Any]) -> list[str]:
     provenance = record["provenance"]
     invariance = [
         f"{arm} {kind} {entry[kind]['seed_invariance']['decisions_differing']}"
-        for arm, entry in record["candidates"].items()
+        for arm, entry in _candidates(record)
         for kind in KINDS
     ]
     limits = record["solves"]["limits"]
@@ -356,7 +396,9 @@ def _checks(record: Mapping[str, Any]) -> list[str]:
         "## Checks",
         "",
         f"- Solves: {record['solves']['count']}; "
-        + "; ".join(f"{status}: {count}" for status, count in record["solves"]["by_status"].items())
+        + "; ".join(
+            f"{status}: {count}" for status, count in sorted(record["solves"]["by_status"].items())
+        )
         + f". Unproved solves: {len(record['solves']['unproved'])}, each listed in the JSON "
         "record and left out of every reading. Every solve ran with "
         f"{limits['search_workers']} search worker"
@@ -412,7 +454,7 @@ def _rerun_lines(record: Mapping[str, Any]) -> list[str]:
     if "rerun_check" not in record:
         return []
     rerun = record["rerun_check"]
-    missing = rerun["tasks_not_compared_by_arm"]
+    missing = dict(_ordered(rerun["tasks_not_compared_by_arm"], ARMS))
     line = (
         f"- An earlier, independent solve run at {_commits(rerun['earlier_commits'])} wrote "
         f"{rerun['tasks_compared']} of these tasks; {len(rerun['tasks_differing'])} differ in "
@@ -487,7 +529,7 @@ def _provenance_lines(provenance: Mapping[str, Any]) -> list[str]:
     code = provenance["table_code"]
     modules = {
         Path(path).stem.removeprefix("_forecast_replay_"): entry
-        for path, entry in code["modules"].items()
+        for path, entry in _ordered(code["modules"], TABLE_MODULES)
     }
     groups = {
         "byte-identical": [name for name, e in modules.items() if e["bytes_identical"]],

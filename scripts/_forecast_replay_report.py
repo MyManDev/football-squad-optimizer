@@ -637,11 +637,15 @@ def rerun_check(results: Results, earlier: Path) -> dict[str, Any]:
 def report(
     work: Path, json_output: Path, markdown_output: Path, earlier: Path | None = None
 ) -> None:
+    """Write the record, then render the page from the record as written, so the page is
+    the committed JSON rendered whatever order the record was built in."""
+
     record = build(work)
     if earlier is not None:
         record["rerun_check"] = rerun_check(load(work)[1], earlier)
     write_record(json_output, record)
-    write_text(markdown_output, markdown(record))
+    written = json.loads(json_output.read_text(encoding="utf-8"))
+    write_text(markdown_output, markdown(written))
 
 
 def write_record(path: Path, record: Mapping[str, Any]) -> None:
