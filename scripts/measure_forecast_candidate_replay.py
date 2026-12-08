@@ -2,18 +2,24 @@
 
     python -m scripts.measure_forecast_candidate_replay prepare \
         --data DATA --tree LEAGUE_TREE --archive ARCHIVE --work WORK
+    python -m scripts.measure_forecast_candidate_replay check \
+        --data DATA --tree LEAGUE_TREE --work WORK
     python -m scripts.measure_forecast_candidate_replay solve --data DATA --work WORK --workers 10
     python -m scripts.measure_forecast_candidate_replay report --work WORK \
         --json-output docs/research/forecast_candidate_replay.json \
         --markdown-output docs/research/forecast_candidate_replay.md
 
-Every arm is decided under today's recipe from the retained bare base of the week's
-published decision capture, for every member from their recorded starting state: the
-one-week plan with transfers the live card makes, and the fixed fifteen. Both are scored
-with the official scorer on the week's settled outcomes. The record is descriptive: these
-weeks were already read by the regret decomposition, the eleven-loss study, the price
-replay and the level repair, so a ranking here is a reason to register a candidate on
-unplayed weeks and never evidence of its own.
+Every arm is decided from the retained bare base of the week's published decision capture,
+for every member from their recorded starting state: the one-week plan with transfers the
+live card makes, and the fixed fifteen. The control and the five candidates go through
+today's recipe; the pre-repair reference and the hindsight arms are built as their
+descriptions say. Both decisions are scored with the official scorer on the week's settled
+outcomes. The record is descriptive: these weeks were already read by the regret
+decomposition, the eleven-loss study, the price replay and the level repair, so a ranking
+here is a reason to register a candidate on unplayed weeks and never evidence of its own.
+
+prepare, check and solve each refuse a dirty tree and leave a stamp naming their commit in
+the work directory; the report refuses a work directory solved at more than one commit.
 """
 
 from __future__ import annotations
@@ -27,8 +33,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from scripts._forecast_replay_checks import check, file_digest, input_digests, week_digests
 from scripts._forecast_replay_prepare import ARMS, CANDIDATES, prepare
 from scripts._forecast_replay_solve import (
+    KINDS,
     SOLVER_SEEDS,
     fixed_decision,
     scoring_week,
@@ -44,13 +52,12 @@ from squadopt.live.recommendation import Projection, read_inputs
 from squadopt.live.rules import read_season_rules
 from squadopt.optimization import SolverExecutionError
 
-KINDS = ("transfers", "fixed")
-
 
 @cache
-def _week(work: str, gameweek: int) -> dict[str, Any]:
-    document: dict[str, Any] = pickle.loads((Path(work) / f"week-{gameweek:02d}.pkl").read_bytes())
-    return document
+def _week(work: str, gameweek: int) -> tuple[dict[str, Any], str]:
+    path = Path(work) / f"week-{gameweek:02d}.pkl"
+    document: dict[str, Any] = pickle.loads(path.read_bytes())
+    return document, file_digest(path)
 
 
 @cache
@@ -74,9 +81,12 @@ def _picks(row: dict[str, Any]) -> EntryPicks:
 def _solve(task: tuple[str, str, int, str, int, str]) -> str:
     data, work, gameweek, arm, seed, kind = task
     output = Path(work) / "results" / f"gw{gameweek:02d}-{arm}-s{seed}-{kind}.json"
+    week, digest = _week(work, gameweek)
     if output.exists():
+        solved_from = json.loads(output.read_bytes()).get("week_sha256")
+        if solved_from is not None and solved_from != digest:
+            raise ValueError(f"{output.name} was solved from another week file; remove it.")
         return f"{output.name} kept"
-    week = _week(work, gameweek)
     inputs, rules = _capture(data, week["capture"], gameweek)
     table = week["tables"][arm]
     projection = Projection(table=table, unavailable_players=(), diagnostics={})
@@ -103,11 +113,21 @@ def _solve(task: tuple[str, str, int, str, int, str]) -> str:
                 "status": decision.status,
                 "model_objective": decision.model_objective,
                 "budget": decision.budget,
+                "seed": decision.seed,
+                "search_workers": decision.search_workers,
             }
         )
     output.parent.mkdir(parents=True, exist_ok=True)
     write_document_once(
-        {"gameweek": gameweek, "arm": arm, "seed": seed, "kind": kind, "rows": rows}, output
+        {
+            "gameweek": gameweek,
+            "arm": arm,
+            "seed": seed,
+            "kind": kind,
+            "week_sha256": digest,
+            "rows": rows,
+        },
+        output,
     )
     return f"{output.name} written"
 
@@ -123,11 +143,46 @@ def tasks(data: Path, work: Path) -> list[tuple[str, str, int, str, int, str]]:
     return planned
 
 
-def solve(data: Path, work: Path, workers: int) -> None:
-    planned = tasks(data, work)
+def _clean_revision(stage: str) -> str:
     revision, dirty = _git_revision()
     if dirty:
-        raise SystemExit("Solve from a clean tree, so the record can name the solving commit.")
+        raise SystemExit(f"Run {stage} from a clean tree, so the record can name its commit.")
+    return revision
+
+
+def prepare_stamped(data: Path, tree: Path, archive: Path, work: Path) -> None:
+    """Prepare the weeks, then stamp the commit and the digests of what prepare left."""
+
+    revision = _clean_revision("prepare")
+    stamp = work / f"prepared-at-{revision[:12]}.json"
+    if stamp.exists():
+        raise SystemExit(f"{stamp.name} exists: this commit has already prepared {work}.")
+    prepare(data, tree, archive, work, REPLAY_WEEKS)
+    write_document_once(
+        {
+            "repository_commit": revision,
+            "week_files": week_digests(work, REPLAY_WEEKS),
+            "inputs": input_digests(work),
+        },
+        stamp,
+    )
+
+
+def check_stamped(data: Path, tree: Path, work: Path) -> None:
+    """Measure what prepare checked for every week and stamp it with the commit."""
+
+    revision = _clean_revision("check")
+    stamp = work / f"checked-at-{revision[:12]}.json"
+    if stamp.exists():
+        raise SystemExit(f"{stamp.name} exists: this commit has already checked {work}.")
+    write_document_once(
+        {"repository_commit": revision, **check(data, tree, work, REPLAY_WEEKS)}, stamp
+    )
+
+
+def solve(data: Path, work: Path, workers: int) -> None:
+    planned = tasks(data, work)
+    revision = _clean_revision("solve")
     (work / "results").mkdir(parents=True, exist_ok=True)
     write_document_once({"repository_commit": revision}, work / f"solved-at-{revision[:12]}.json")
     # One solver thread per process; the pool supplies the parallelism.
@@ -171,6 +226,10 @@ def main() -> None:
     first.add_argument("--tree", type=Path, required=True)
     first.add_argument("--archive", type=Path, required=True)
     first.add_argument("--work", type=Path, required=True)
+    checking = commands.add_parser("check")
+    checking.add_argument("--data", type=Path, required=True)
+    checking.add_argument("--tree", type=Path, required=True)
+    checking.add_argument("--work", type=Path, required=True)
     second = commands.add_parser("solve")
     second.add_argument("--data", type=Path, required=True)
     second.add_argument("--work", type=Path, required=True)
@@ -186,7 +245,9 @@ def main() -> None:
     )
     args = parser.parse_args()
     if args.command == "prepare":
-        prepare(args.data, args.tree, args.archive, args.work, REPLAY_WEEKS)
+        prepare_stamped(args.data, args.tree, args.archive, args.work)
+    elif args.command == "check":
+        check_stamped(args.data, args.tree, args.work)
     elif args.command == "solve":
         solve(args.data, args.work, args.workers)
     else:

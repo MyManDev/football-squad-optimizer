@@ -1,12 +1,13 @@
-"""The forecasts the replay compares, each decided under today's recipe in memory.
+"""The arithmetic that builds the replay's forecasts, in memory only.
 
-Every arm starts from the bare component base of the week's decision capture. An arm may
-replace the appearance chance, the points if the player appears, or the decided expected
-points; the defensive contribution term is then recomputed with the arm's own chance (the
-declared arithmetic of ``served_handoff``), and the availability rule and the club
-appearance return are applied exactly as ``live.recommendation`` applies them. Nothing is
-written to any handoff store and no version map is touched: an arm exists only inside the
-replay.
+Every arm starts from the bare component base of the week's decision capture. A candidate
+may replace the appearance chance, the points if the player appears, or the decided
+expected points; the defensive contribution term is then recomputed with the arm's own
+chance (the declared arithmetic of ``served_handoff``), and the availability rule and the
+club appearance return are applied exactly as ``live.recommendation`` applies them. The
+pre-repair reference and the hindsight arms are assembled from the same pieces as their
+descriptions in the prepare stage say. Nothing is written to any handoff store and no
+version map is touched: an arm exists only inside the replay.
 
 Component refits mirror ``projection_handoff._component_table``: the declared training
 seasons 2021-22 to 2024-25 (the archive's 2025-26 is never read), the v1 feature contract,
@@ -200,9 +201,10 @@ def conditional_points(base: InSeasonProjection) -> dict[int, float]:
     """The served base's points if the player appears, recovered as ``expected / chance``.
 
     Exact for the component route, where the base is ``chance * max(0, conditional)``. A
-    player with a zero chance has no recoverable conditional mean; zero is returned, which
-    keeps their composed number at zero under any chance an arm gives them only if that
-    chance is zero too, so the runner refuses such an arm rather than guess.
+    player with a zero chance has no recoverable conditional mean, and zero is returned for
+    him, so an arm that gives him a positive chance with these points composes zero for him
+    all the same. Nothing refuses that case; the check stage counts the modelled players
+    with a zero chance in every week, and the report states the count.
     """
 
     result: dict[int, float] = {}

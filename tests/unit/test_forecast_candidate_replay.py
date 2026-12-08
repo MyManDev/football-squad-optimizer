@@ -1,20 +1,36 @@
+import json
 import math
+import pickle
 
 import pandas as pd
 import pytest
+from scripts._advice_regret import Plan
 from scripts._forecast_replay_arms import REPLAY_VERSION, compose, conditional_points
 from scripts._forecast_replay_defcon import MINIMUM_PLAYERS, WEIGHT_BOUNDS, prior_weight
-from scripts._forecast_replay_prepare import POSITION_LEVEL_PRIOR_POINTS, _position_factors
+from scripts._forecast_replay_prepare import (
+    CANDIDATES,
+    ORACLES,
+    POSITION_LEVEL_PRIOR_POINTS,
+    _position_factors,
+)
+from scripts._forecast_replay_provenance import code_without_docstrings
 from scripts._forecast_replay_report import (
     PROSPECTIVE_WEEKS,
     Z_ONE_SIDED,
     Z_POWER_80,
+    _calibration,
+    _capture_priced_states,
     _qualifies,
+    build,
+    paired,
     reading,
     seed_invariance,
+    t_quantile,
+    write_record,
 )
-from scripts._forecast_replay_solve import SOLVER_SEEDS, _budgeted
+from scripts._forecast_replay_solve import SOLVER_SEEDS, _budgeted, scoring_week
 from scripts._forecast_replay_weeks import REPLAY_WEEKS
+from scripts.measure_forecast_candidate_replay import tasks
 
 from squadopt.application.entries import EntryPicks
 from squadopt.live.recommendation import (
@@ -189,6 +205,14 @@ def test_qualification_needs_every_seed_and_seed_free_decisions():
     assert not _qualifies({"0": passing, "17": passing, "29": passing}, {"decisions_differing": 1})
 
 
+def test_qualification_needs_a_lower_endpoint_above_zero_at_every_seed():
+    passing = {"mean": 0.12, "interval_90": [0.01, 0.3]}
+    steady = {"decisions_differing": 0}
+    for lower in (0.0, -0.01):
+        wide = {"mean": 0.15, "interval_90": [lower, 0.3]}
+        assert not _qualifies({"0": passing, "17": wide, "29": passing}, steady)
+
+
 def rates_with(awards_by_player, appearances=10):
     players = {code: appearances for code in awards_by_player}
     return DefconRates(
@@ -216,6 +240,18 @@ def test_a_real_spread_of_rates_lightens_the_prior_within_its_bounds():
     assert weight == pytest.approx(max(WEIGHT_BOUNDS[0], mean * (1 - mean) / between - 1))
 
 
+def test_an_interior_spread_gives_the_moment_weight():
+    awards = {code: (8 if code <= 10 else 24) for code in range(1, 21)}
+    rates = rates_with(awards, appearances=40)
+    positions = dict.fromkeys(range(1, 21), "DEF")
+    mean = 0.4
+    between = pd.Series([a / 40 for a in awards.values()]).var(ddof=1) - mean * (1 - mean) / 40
+    expected = mean * (1 - mean) / between - 1
+    assert WEIGHT_BOUNDS[0] < expected < WEIGHT_BOUNDS[1]
+    assert prior_weight(rates, positions, "DEF") == pytest.approx(expected)
+    assert expected == pytest.approx(5.647, abs=5e-4)
+
+
 def test_too_few_players_keep_the_declared_weight():
     awards = {code: (0 if code % 2 else 8) for code in range(1, MINIMUM_PLAYERS)}
     rates = rates_with(awards)
@@ -230,3 +266,130 @@ def test_an_unproved_pair_is_set_aside_and_counted():
     assert result["unproved_pairs_set_aside"] == 1
     assert result["decisions"] == 3
     assert result["difference"] == 2
+
+
+def test_the_t_interval_and_the_conservative_power_come_from_the_weekly_means():
+    result = reading(rows({4: [2, 0, 0], 5: [0, -1, 0], 6: [3, 0, 0]}))
+    weekly = pd.Series([2 / 3, -1 / 3, 1.0])
+    half = t_quantile(0.95, 2) * weekly.std(ddof=1) / math.sqrt(3)
+    low, high = result["t_interval_90"]
+    assert (low, high) == pytest.approx((weekly.mean() - half, weekly.mean() + half))
+    floor = pd.Series([2, 0, 0, 0, -1, 0, 3, 0, 0]).std(ddof=1) / math.sqrt(3)
+    assert result["independence_floor"] == pytest.approx(floor)
+    spread = max(weekly.std(ddof=1), floor) / math.sqrt(PROSPECTIVE_WEEKS)
+    degrees = PROSPECTIVE_WEEKS - 1
+    assert result["minimum_detectable_gain_10_weeks_conservative"]["alpha_0.05"] == pytest.approx(
+        (t_quantile(0.95, degrees) + t_quantile(0.80, degrees)) * spread
+    )
+    assert reading(rows({4: [1, 0]}))["t_interval_90"] is None
+
+
+def control_row(points=50, seed=None):
+    row = {**result_row(1, points), "proved": True}
+    if seed is not None:
+        row["seed"] = seed
+    return row
+
+
+def test_pairing_refuses_other_members_a_missing_seed_and_a_row_of_another_seed():
+    results = {
+        (gameweek, arm, 0, "fixed"): {1: control_row(), 2: control_row()}
+        for gameweek in REPLAY_WEEKS
+        for arm in ("control", "arm")
+    }
+    assert len(paired(results, "arm", 0, "fixed")) == 2 * len(REPLAY_WEEKS)
+    other = dict(results)
+    other[(REPLAY_WEEKS[0], "arm", 0, "fixed")] = {1: control_row(), 3: control_row()}
+    with pytest.raises(ValueError, match="other members"):
+        paired(other, "arm", 0, "fixed")
+    with pytest.raises(ValueError, match="no fixed decisions at seed 17"):
+        paired(results, "arm", 17, "fixed")
+    shifted = dict(results)
+    shifted[(REPLAY_WEEKS[-1], "control", 0, "fixed")] = {1: control_row(), 2: control_row(seed=17)}
+    with pytest.raises(ValueError, match="ran at another"):
+        paired(shifted, "arm", 0, "fixed")
+
+
+def test_scoring_counts_a_missing_outcome_as_zero_and_charges_the_hit_once():
+    positions = ["GK"] * 2 + ["DEF"] * 5 + ["MID"] * 5 + ["FWD"] * 3
+    market = pd.DataFrame(
+        {
+            "player_id": range(1, 16),
+            "position": positions,
+            "team_id": range(1, 16),
+            "price_tenths": [50] * 15,
+            "expected_points": [2.0] * 15,
+        }
+    )
+    xi = (1, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14)
+    bench = (2, 7, 12, 15)
+    played = [player for player in xi if player != 14]
+    outcomes = pd.DataFrame(
+        {
+            "player_id": played,
+            "total_points": [2] * len(played),
+            "minutes": [90] * len(played),
+            "card_participation": [False] * len(played),
+        }
+    )
+    week = scoring_week(market, outcomes)
+    assert week.points[14] == 0 and week.minutes[14] == 0
+    plan = Plan(xi, bench, captain=3, vice=4, hit=4)
+    # Ten starters scored 2 each, the captain's 2 count twice, and the hit is paid once.
+    assert week.official(plan) == 10 * 2 + 2 - 4
+
+
+def test_the_task_list_has_three_seeds_for_candidates_and_one_for_hindsight(tmp_path):
+    planned = tasks(tmp_path, tmp_path)
+    assert len(planned) == 572
+    assert len(set(planned)) == len(planned)
+    seeds: dict[str, set[int]] = {}
+    for _, _, _, arm, seed, _ in planned:
+        seeds.setdefault(arm, set()).add(seed)
+    assert all(seeds[arm] == set(SOLVER_SEEDS) for arm in CANDIDATES)
+    assert all(seeds[arm] == {SOLVER_SEEDS[0]} for arm in ORACLES)
+
+
+def test_the_report_refuses_a_work_directory_with_a_missing_task(tmp_path):
+    for gameweek in REPLAY_WEEKS:
+        (tmp_path / f"week-{gameweek:02d}.pkl").write_bytes(pickle.dumps({}))
+    results = tmp_path / "results"
+    results.mkdir()
+    for _, _, gameweek, arm, seed, kind in tasks(tmp_path, tmp_path)[1:]:
+        document = {"gameweek": gameweek, "arm": arm, "seed": seed, "kind": kind, "rows": []}
+        (results / f"gw{gameweek:02d}-{arm}-s{seed}-{kind}.json").write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="1 solve results are missing"):
+        build(tmp_path)
+
+
+def test_an_empty_class_has_no_ratio_and_the_record_refuses_nan(tmp_path):
+    empty = pd.DataFrame({"expected_points": [], "total_points": []})
+    assert _calibration(empty)["realized_per_forecast"] is None
+    write_record(tmp_path / "record.json", {"ratio": None})
+    assert json.loads((tmp_path / "record.json").read_text()) == {"ratio": None}
+    with pytest.raises(ValueError):
+        write_record(tmp_path / "bad.json", {"ratio": float("nan")})
+
+
+def test_budget_labels_are_counted_by_week_and_must_agree_across_arms():
+    results = {
+        (4, "control", 0, "transfers"): {1: {"budget": "market_prices"}, 2: {"budget": "recorded"}},
+        (4, "arm", 17, "transfers"): {1: {"budget": "market_prices"}, 2: {"budget": "recorded"}},
+        (4, "arm", 0, "fixed"): {1: {"budget": "recorded"}, 2: {"budget": "recorded"}},
+        (5, "control", 0, "transfers"): {1: {"budget": "recorded"}},
+    }
+    counts = _capture_priced_states(results)
+    assert counts["4"] == 1 and counts["5"] == 0
+    results[(5, "arm", 0, "transfers")] = {1: {"budget": "market_prices"}}
+    with pytest.raises(ValueError, match="two budgets"):
+        _capture_priced_states(results)
+
+
+def test_a_docstring_change_keeps_the_code_and_a_statement_change_does_not():
+    before = (
+        b'"""Module."""\n\nWEIGHT = 20\n"""Weight."""\n\ndef f(x):\n    """Old."""\n    return x\n'
+    )
+    reworded = b'"""Other words."""\n\nWEIGHT = 20\n\ndef f(x):\n    """New."""\n    return x\n'
+    changed = b'"""Module."""\n\nWEIGHT = 21\n\ndef f(x):\n    return x\n'
+    assert code_without_docstrings(before) == code_without_docstrings(reworded)
+    assert code_without_docstrings(before) != code_without_docstrings(changed)

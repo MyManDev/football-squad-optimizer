@@ -9,8 +9,9 @@ here solves or scores; nothing here writes.
 The weeks before GW15 were served the bare base (``phase_c_control_components_v1``). The
 forecast the weekly builder publishes today is that base plus the fixed defensive
 contribution term, decided through ``project`` with the availability rule and the club
-appearance return. Both are rebuilt here from the retained base and the capture, so every
-arm of the replay is decided under today's recipe.
+appearance return. Both are rebuilt here from the retained base and the capture, so the
+replay's control is decided under today's recipe and its candidates under that recipe with
+one change each.
 """
 
 from __future__ import annotations

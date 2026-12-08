@@ -18,6 +18,7 @@ transfers it pays for.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import cast
 
@@ -39,6 +40,8 @@ from squadopt.optimization import SolverStatus
 from squadopt.planning import InitialSquadState, PlanningHorizon, optimize_transfer_plan
 
 SOLVER_SEEDS = (0, 17, 29)
+KINDS = ("transfers", "fixed")
+"""The two decisions of a member-week: the plan with transfers and the fixed fifteen."""
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,8 @@ class Decision:
     status: str
     model_objective: float | None
     budget: str = "recorded"
+    seed: int | None = None
+    search_workers: int | None = None
 
 
 def _budgeted(picks: EntryPicks, prices: dict[int, int]) -> tuple[EntryPicks, str]:
@@ -66,6 +71,17 @@ def _budgeted(picks: EntryPicks, prices: dict[int, int]) -> tuple[EntryPicks, st
         return picks, "recorded"
     market = {player: prices[player] for player in picks.squad}
     return replace(picks, purchase_prices=market, purchase_prices_known=True), "market_prices"
+
+
+def _ran_with(diagnostics: Mapping[str, object]) -> tuple[int | None, int | None]:
+    """The seed and the search worker count the solver was configured with, as it reports
+    them, so a result row carries what ran rather than what was asked for."""
+
+    values = []
+    for key in ("deterministic_seed", "num_search_workers"):
+        value = diagnostics.get(key)
+        values.append(None if value is None else int(cast(int, value)))
+    return values[0], values[1]
 
 
 def _roles(week: object) -> tuple[tuple[int, ...], tuple[int, ...], int, int]:
@@ -120,6 +136,7 @@ def transfer_decision(
         plan.diagnostics.get("tiebreak_completed")
     )
     objective = plan.diagnostics.get("scaled_model_objective_value")
+    ran_seed, workers = _ran_with(plan.diagnostics)
     del decision
     return Decision(
         plan=Plan(xi, bench, captain, vice, round(float(week.transfer_hit_points))),
@@ -129,6 +146,8 @@ def transfer_decision(
         status=plan.solver_status.name,
         model_objective=None if objective is None else float(cast(float, objective)),
         budget=budget,
+        seed=ran_seed,
+        search_workers=workers,
     )
 
 
@@ -167,6 +186,7 @@ def fixed_decision(
         raise ValueError("The fixed-squad planner changed the starting state.")
     xi, bench, captain, vice = _roles(week)
     objective = result.diagnostics.get("scaled_model_objective_value")
+    ran_seed, workers = _ran_with(result.diagnostics)
     return Decision(
         plan=Plan(xi, bench, captain, vice, 0),
         bought=(),
@@ -175,6 +195,8 @@ def fixed_decision(
         and bool(result.diagnostics.get("tiebreak_completed")),
         status=result.solver_status.name,
         model_objective=None if objective is None else float(cast(float, objective)),
+        seed=ran_seed,
+        search_workers=workers,
     )
 
 

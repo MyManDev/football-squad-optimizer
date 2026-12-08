@@ -11,6 +11,11 @@ The qualification rule was fixed before any solve was read: a candidate earns a
 pre-registered prospective reading only when, on the one-week plan with transfers, its
 mean gain is at least 0.10 points per decision with a 90% lower endpoint above zero at
 every seed, and its decisions do not depend on the seed.
+
+Beside each reading the record keeps a t interval on the weekly means and a conservative
+power figure. With eleven weekly clusters the percentile interval is narrower than a t
+interval on the same weeks, and a spread of eleven weekly means can fall below what the
+member differences inside a week allow. Neither enters the rule, which stays as fixed.
 """
 
 from __future__ import annotations
@@ -26,24 +31,28 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 from scripts._experiment_cli import (
     MEASUREMENT_DETERMINISTIC_TIME_LIMIT,
     MEASUREMENT_WALL_TIME_LIMIT_SECONDS,
 )
+from scripts._forecast_replay_markdown import markdown
 from scripts._forecast_replay_prepare import CANDIDATES, ORACLES, POSITIONS
-from scripts._forecast_replay_solve import SOLVER_SEEDS
+from scripts._forecast_replay_provenance import search_workers, work_provenance
+from scripts._forecast_replay_solve import KINDS, SOLVER_SEEDS
 from scripts._forecast_replay_weeks import LEAGUE, REPLAY_WEEKS, SEASON
-from scripts._provenance import _git_revision, write_json, write_text
+from scripts._provenance import _git_revision, write_text
 
-KINDS = ("transfers", "fixed")
 BOOTSTRAP_SEED = 20261208
 BOOTSTRAP_DRAWS = 10_000
 QUALIFYING_MEAN = 0.10
 PROSPECTIVE_WEEKS = 10
 Z_ONE_SIDED = {"alpha_0.05": 1.6448536269514722, "alpha_0.025": 1.959963984540054}
 Z_POWER_80 = 0.8416212335729143
+ALPHAS = {"alpha_0.05": 0.05, "alpha_0.025": 0.025}
+POWER = 0.80
+LEVEL = 0.90
 FORECAST_BANDS = (0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, float("inf"))
-MINUS = chr(0x2212)
 
 Row = dict[str, Any]
 Results = dict[tuple[int, str, int, str], dict[int, Row]]
@@ -74,14 +83,26 @@ def _decision(row: Row) -> tuple[object, ...]:
 
 
 def paired(results: Results, arm: str, seed: int, kind: str) -> list[Row]:
+    """Each member-week's points under one arm beside the control's, at one seed.
+
+    Both sides must hold the same members, decided at the seed asked for; a row that
+    names the seed its solver ran with must name this one.
+    """
+
     rows = []
     for gameweek in REPLAY_WEEKS:
-        candidate = results[(gameweek, arm, seed, kind)]
-        control = results[(gameweek, "control", seed, kind)]
+        sides = []
+        for name in (arm, "control"):
+            if (gameweek, name, seed, kind) not in results:
+                raise ValueError(f"GW{gameweek}: {name} has no {kind} decisions at seed {seed}.")
+            sides.append(results[(gameweek, name, seed, kind)])
+        candidate, control = sides
         if set(candidate) != set(control):
             raise ValueError(f"GW{gameweek}: {arm} and the control decided other members.")
         for member in sorted(control):
             a, b = candidate[member], control[member]
+            if any(side.get("seed") not in (None, seed) for side in (a, b)):
+                raise ValueError(f"GW{gameweek}: a {kind} decision of seed {seed} ran at another.")
             rows.append(
                 {
                     "gameweek": gameweek,
@@ -123,6 +144,13 @@ def reading(paired_rows: Sequence[Row]) -> dict[str, Any]:
     weekly = totals / counts
     spread = float(np.std(weekly, ddof=1)) if len(weekly) > 1 else 0.0
     error = spread / np.sqrt(PROSPECTIVE_WEEKS)
+    floor = (
+        float(np.std(differences, ddof=1)) / math.sqrt(len(rows) / len(weeks))
+        if len(rows) > 1
+        else 0.0
+    )
+    conservative = max(spread, floor) / math.sqrt(PROSPECTIVE_WEEKS)
+    degrees = PROSPECTIVE_WEEKS - 1
     return {
         "gameweeks": len(weeks),
         "decisions": len(rows),
@@ -145,7 +173,35 @@ def reading(paired_rows: Sequence[Row]) -> dict[str, Any]:
         "minimum_detectable_gain_10_weeks": {
             level: float((z + Z_POWER_80) * error) for level, z in Z_ONE_SIDED.items()
         },
+        "t_interval_90": t_interval(weekly),
+        "independence_floor": floor,
+        "minimum_detectable_gain_10_weeks_conservative": {
+            level: (t_quantile(1.0 - alpha, degrees) + t_quantile(POWER, degrees)) * conservative
+            for level, alpha in ALPHAS.items()
+        },
     }
+
+
+def t_quantile(probability: float, degrees: int) -> float:
+    """Student's t quantile; SciPy is untyped, so its calls are kept to these two helpers."""
+
+    return float(stats.t.ppf(probability, degrees))
+
+
+def t_cdf(value: float, degrees: int) -> float:
+    return float(stats.t.cdf(value, degrees))
+
+
+def t_interval(weekly: Sequence[float] | np.ndarray) -> list[float] | None:
+    """The two-sided 90% t interval on the weekly means, or None below two weeks."""
+
+    values = np.asarray(weekly, dtype="float64")
+    if len(values) < 2:
+        return None
+    centre = float(values.mean())
+    half = t_quantile(0.5 + LEVEL / 2, len(values) - 1) * float(np.std(values, ddof=1))
+    half /= math.sqrt(len(values))
+    return [centre - half, centre + half]
 
 
 def seed_invariance(results: Results, arm: str, kind: str) -> dict[str, int]:
@@ -185,14 +241,14 @@ def _frame(weeks: Mapping[int, Mapping[str, Any]], arm: str = "control") -> pd.D
     return combined
 
 
-def _calibration(group: pd.DataFrame) -> dict[str, float | int]:
+def _calibration(group: pd.DataFrame) -> dict[str, float | int | None]:
     forecast = float(group.expected_points.sum())
     realized = float(group.total_points.sum())
     return {
         "player_weeks": len(group),
         "forecast": round(forecast, 1),
         "realized": int(realized),
-        "realized_per_forecast": round(realized / forecast, 3) if forecast else float("nan"),
+        "realized_per_forecast": round(realized / forecast, 3) if forecast else None,
     }
 
 
@@ -291,19 +347,71 @@ def selection(weeks: Mapping[int, Mapping[str, Any]], results: Results) -> dict[
     return summary
 
 
-def _published_check(weeks: Mapping[int, Mapping[str, Any]], results: Results) -> dict[str, int]:
-    """How often the bare base, decided by today's planner, gives the published points."""
+PUBLISHED_COUNTS = ("compared", "equal_points", "equal_squad", "equal_captain", "published_chip")
 
-    same = compared = 0
-    for gameweek, week in weeks.items():
+
+def _published_check(
+    weeks: Mapping[int, Mapping[str, Any]],
+    results: Results,
+    published: Mapping[str, Mapping[str, Mapping[str, Any]]],
+) -> dict[str, Any]:
+    """How often the bare base, decided by today's planner, gives the published suggestion.
+
+    The pre-repair arm's plan with transfers at the first seed is set beside each published
+    suggestion: its points, its fifteen and its captain. Equal points can come from other
+    decisions and the counts say where the two decisions part, not why.
+    """
+
+    by_week: dict[str, dict[str, int]] = {}
+    parted = dict.fromkeys(("other_squad", "same_squad_other_captain", "same_squad_and_captain"), 0)
+    for gameweek, week in sorted(weeks.items()):
         replayed = results[(gameweek, "pre_repair", SOLVER_SEEDS[0], "transfers")]
+        counts = dict.fromkeys(PUBLISHED_COUNTS, 0)
         for member in week["members"]:
-            published = member["published_net_points"]
-            if published is None:
+            net = member["published_net_points"]
+            if net is None:
                 continue
-            compared += 1
-            same += replayed[member["member"]]["points"] == published
-    return {"compared": compared, "equal_points": same}
+            row = replayed[member["member"]]
+            suggestion = published[str(gameweek)][str(member["member"])]
+            squad = sorted(row["xi"] + row["bench"]) == suggestion["squad"]
+            captain = row["captain"] == suggestion["captain"]
+            counts["compared"] += 1
+            counts["equal_points"] += row["points"] == net
+            counts["equal_squad"] += squad
+            counts["equal_captain"] += captain
+            counts["published_chip"] += suggestion["chip"] is not None
+            if row["points"] != net:
+                if not squad:
+                    parted["other_squad"] += 1
+                elif not captain:
+                    parted["same_squad_other_captain"] += 1
+                else:
+                    parted["same_squad_and_captain"] += 1
+        by_week[str(gameweek)] = counts
+    totals = {key: sum(counts[key] for counts in by_week.values()) for key in PUBLISHED_COUNTS}
+    return {**totals, "other_points": parted, "by_gameweek": by_week}
+
+
+def _capture_priced_states(results: Results) -> dict[str, int]:
+    """Member-weeks planned on the capture's prices, by gameweek.
+
+    Such a state records neither purchase prices nor a squad selling value. The label is
+    read from every plan with transfers, so a state planned on two budgets is refused.
+    """
+
+    labels: dict[tuple[int, int], str] = {}
+    for (gameweek, _, _, kind), rows in results.items():
+        if kind != "transfers":
+            continue
+        for member, row in rows.items():
+            if labels.setdefault((gameweek, member), row["budget"]) != row["budget"]:
+                raise ValueError(f"GW{gameweek}: one member state was planned on two budgets.")
+    return {
+        str(gameweek): sum(
+            1 for (week, _), label in labels.items() if week == gameweek and label != "recorded"
+        )
+        for gameweek in REPLAY_WEEKS
+    }
 
 
 def _points_table(results: Results, arms: Iterable[str]) -> dict[str, Any]:
@@ -353,6 +461,8 @@ def build(work: Path) -> dict[str, Any]:
     missing = sorted(expected - set(results))
     if missing:
         raise ValueError(f"{len(missing)} solve results are missing, first {missing[0]!r}.")
+    provenance, checked = work_provenance(work, weeks)
+    workers, workers_source = search_workers(results)
     unproved = sorted(
         [gameweek, arm, seed, kind, member, row["status"]]
         for (gameweek, arm, seed, kind), rows in results.items()
@@ -388,7 +498,8 @@ def build(work: Path) -> dict[str, Any]:
         }
         for arm in ORACLES
     }
-    control = {
+    control: dict[str, Any] = {"description": CANDIDATES["control"]}
+    control |= {
         kind: {
             "points": int(
                 sum(
@@ -402,10 +513,9 @@ def build(work: Path) -> dict[str, Any]:
         for kind in KINDS
     }
     revision, dirty = _git_revision()
-    solved = sorted(
-        json.loads(path.read_bytes())["repository_commit"] for path in work.glob("solved-at-*.json")
-    )
     first = weeks[REPLAY_WEEKS[0]]
+    clusters = len(REPLAY_WEEKS)
+    shrink = Z_ONE_SIDED["alpha_0.05"] * math.sqrt((clusters - 1) / clusters)
     return {
         "measurement": "forecast_candidate_replay",
         "season": SEASON,
@@ -414,9 +524,31 @@ def build(work: Path) -> dict[str, Any]:
         "decisions_per_arm": sum(len(week["members"]) for week in weeks.values()),
         "repository_commit": revision,
         "repository_dirty": dirty,
-        "solving_commits": solved,
+        "solving_commits": [provenance["solving_commit"]],
+        "provenance": provenance,
         "solver_seeds": list(SOLVER_SEEDS),
-        "bootstrap": {"draws": BOOTSTRAP_DRAWS, "seed": BOOTSTRAP_SEED, "unit": "gameweek"},
+        "bootstrap": {
+            "draws": BOOTSTRAP_DRAWS,
+            "seed": BOOTSTRAP_SEED,
+            "unit": "gameweek",
+            "percentile_half_width_over_t": shrink / t_quantile(0.5 + LEVEL / 2, clusters - 1),
+            "two_sided_coverage_if_weekly_means_are_normal": 2 * t_cdf(shrink, clusters - 1) - 1,
+        },
+        "t_interval": {"unit": "weekly mean", "level": LEVEL, "degrees_of_freedom": clusters - 1},
+        "power": {
+            "weeks": PROSPECTIVE_WEEKS,
+            "members_per_week": sum(len(w["members"]) for w in weeks.values()) / len(weeks),
+            "power": POWER,
+            "test": "one-sided z test, the weekly-mean spread seen here taken as known",
+            "conservative_test": (
+                f"one-sided t test with {PROSPECTIVE_WEEKS - 1} degrees of freedom, the spread "
+                "no lower than the independence floor"
+            ),
+            "independence_floor": (
+                "standard deviation of the member-week differences over the square root of "
+                "the members per week"
+            ),
+        },
         "qualification_rule": {
             "decision": "transfers",
             "minimum_mean_gain": QUALIFYING_MEAN,
@@ -431,7 +563,7 @@ def build(work: Path) -> dict[str, Any]:
                 "deadline_utc": week["deadline_utc"],
                 "base_fingerprint": week["base_fingerprint"],
                 "control_fingerprint": week["control_fingerprint"],
-                "chances_restored": week["chances_restored"],
+                "chances_restored": checked["weeks"][str(gameweek)]["chances_restored"],
             }
             for gameweek, week in sorted(weeks.items())
         },
@@ -449,317 +581,20 @@ def build(work: Path) -> dict[str, Any]:
             "limits": {
                 "deterministic_time": MEASUREMENT_DETERMINISTIC_TIME_LIMIT,
                 "wall_clock_seconds": MEASUREMENT_WALL_TIME_LIMIT_SECONDS,
-                "search_workers": 1,
+                "search_workers": workers,
+                "search_workers_read_from": workers_source,
             },
         },
         "control": control,
         "candidates": candidates,
         "oracles": oracles,
-        "published_reproduction": _published_check(weeks, results),
+        "published_reproduction": _published_check(weeks, results, checked["published"]),
+        "states_planned_on_capture_prices": _capture_priced_states(results),
+        "week_checks": checked["weeks"],
         "diagnosis": diagnosis(weeks, results),
         "points": _points_table(results, arms),
         "first_week_defcon_component": first["defcon"],
     }
-
-
-def _signed(value: float, digits: int = 3) -> str:
-    return f"{value:+.{digits}f}".replace("-", MINUS)
-
-
-def _interval(values: Sequence[float]) -> str:
-    return f"[{_signed(values[0])}, {_signed(values[1])}]"
-
-
-def markdown(record: Mapping[str, Any]) -> str:
-    lines = [
-        "# Forecast candidates on the settled league weeks",
-        "",
-        f"League {record['league_id']}, {record['season']}, GW{record['gameweeks'][0]} to "
-        f"GW{record['gameweeks'][-1]}: {record['decisions_per_arm']} member-weeks per arm. "
-        f"Commit `{str(record['repository_commit'])[:12]}`; the numbers are in "
-        "[the JSON record](forecast_candidate_replay.json).",
-        "",
-        "Every arm is decided under today's recipe from the bare base retained for the week's "
-        "published decision capture, for every member from the recorded starting state. The "
-        "one-week plan with transfers is the decision the live card makes; the fixed fifteen "
-        "keeps the recorded squad and chooses only the eleven, bench order and captains. Both "
-        "are scored with the official scorer on the settled week. These weeks were already "
-        "read by the regret decomposition, the eleven-loss study, the price replay and the "
-        "level repair, so this record is descriptive: a ranking here is a reason to register "
-        "a candidate on unplayed weeks, never evidence of its own.",
-        "",
-        *_verdict(record),
-        "## Candidates against the control, one-week plan with transfers",
-        "",
-        "Mean gain per decision with the whole-gameweek 90% interval, by solver seed.",
-        "",
-        "| Arm | Seed 0 | Seed 17 | Seed 29 | Changed squads | Wins / ties / losses | Qualifies |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-    ]
-    for arm, entry in record["candidates"].items():
-        cells = [
-            f"{_signed(r['mean'])} {_interval(r['interval_90'])}"
-            for r in entry["transfers"]["by_seed"].values()
-        ]
-        first = entry["transfers"]["by_seed"][str(record["solver_seeds"][0])]
-        lines.append(
-            f"| {arm} | {' | '.join(cells)} | {first['changed_squads']} | "
-            f"{first['wins']} / {first['ties']} / {first['losses']} | "
-            f"{'yes' if entry['transfers']['qualifies'] else 'no'} |"
-        )
-    lines += [
-        "",
-        "## Candidates against the control, fixed fifteen",
-        "",
-        "| Arm | Seed 0 | Seed 17 | Seed 29 | Changed decisions |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for arm, entry in record["candidates"].items():
-        cells = [
-            f"{_signed(r['mean'])} {_interval(r['interval_90'])}"
-            for r in entry["fixed"]["by_seed"].values()
-        ]
-        first = entry["fixed"]["by_seed"][str(record["solver_seeds"][0])]
-        lines.append(f"| {arm} | {' | '.join(cells)} | {first['changed_decisions']} |")
-    lines += [
-        "",
-        "## Room left by one kind of perfect information (seed 0)",
-        "",
-        "| Oracle | Transfers | Fixed fifteen |",
-        "| --- | --- | --- |",
-    ]
-    for arm, entry in record["oracles"].items():
-        lines.append(
-            f"| {arm} | {_signed(entry['transfers']['mean'])} "
-            f"{_interval(entry['transfers']['interval_90'])} | "
-            f"{_signed(entry['fixed']['mean'])} {_interval(entry['fixed']['interval_90'])} |"
-        )
-    lines += [
-        "",
-        "## What the decisions see",
-        "",
-        "Both decisions read expected points alone. The one-week planner drops the appearance "
-        "chance before it builds its horizon and orders the bench by expected points, and the "
-        "fixed fifteen does the same, so an arm that changes only the chance reaches a "
-        "decision through the chance times the points if the player appears and through the "
-        "defensive contribution term, which is linear in the chance. Minutes never reach "
-        "either decision. The 147 development folds pass expected points only as well, so "
-        "the two harnesses see the same channel.",
-    ]
-    lines += _power(record) + _diagnosis(record["diagnosis"]) + _checks(record)
-    lines += ["", "## Arms", ""]
-    for arm, entry in {**record["candidates"], **record["oracles"]}.items():
-        lines.append(f"- `{arm}`: {entry['description']}")
-    return "\n".join(lines) + "\n"
-
-
-def _verdict(record: Mapping[str, Any]) -> list[str]:
-    """The qualification outcome and the ranking, from the numbers alone."""
-
-    seed = str(record["solver_seeds"][0])
-    rule = record["qualification_rule"]
-    ranked = sorted(
-        (
-            (entry["transfers"]["by_seed"][seed], arm)
-            for arm, entry in record["candidates"].items()
-            if arm != "pre_repair"
-        ),
-        key=lambda item: item[0]["interval_90"][0],
-        reverse=True,
-    )
-    passed = [arm for arm, entry in record["candidates"].items() if entry["transfers"]["qualifies"]]
-    oracles = record["oracles"]
-    lines = [
-        "## Verdict",
-        "",
-        "The qualification rule was fixed before the first solve was read: on the one-week plan "
-        f"with transfers, a mean gain of at least {rule['minimum_mean_gain']:.2f} points per "
-        "decision with a 90% lower endpoint above zero at every seed, and decisions that do not "
-        "depend on the seed.",
-        "",
-    ]
-    if passed:
-        lines.append(f"Candidates that meet it: {', '.join(passed)}.")
-    else:
-        lines.append(
-            "No candidate meets it. No arm is shown to beat the served forecast on these weeks, "
-            "and nothing here earns a pre-registered prospective reading."
-        )
-    lines += [
-        "",
-        "Ranked by the lower endpoint on the plan with transfers (seed 0): "
-        + "; ".join(
-            f"{arm} {_signed(r['mean'])} {_interval(r['interval_90'])}" for r, arm in ranked
-        )
-        + ". `defcon_sharp` was added after the diagnosis and the hindsight arms were seen, so "
-        "its reading carries that selection as well.",
-        "",
-        "Hindsight on defensive contribution would have been worth "
-        f"{_signed(oracles['oracle_defcon']['transfers']['mean'])} "
-        f"{_interval(oracles['oracle_defcon']['transfers']['interval_90'])} per decision with "
-        "transfers, against "
-        f"{_signed(oracles['oracle_appearance']['transfers']['mean'])} for knowing who plays and "
-        f"{_signed(oracles['oracle_position_level']['transfers']['mean'])} for knowing each "
-        "position's level. Knowing the points of those who play is almost all of the room: "
-        f"{_signed(oracles['oracle_conditional']['transfers']['mean'], 1)} of "
-        f"{_signed(oracles['oracle_points']['transfers']['mean'], 1)}.",
-        "",
-    ]
-    return lines
-
-
-def _power(record: Mapping[str, Any]) -> list[str]:
-    lines = [
-        "",
-        f"## What a {PROSPECTIVE_WEEKS}-week prospective reading could detect",
-        "",
-        "The smallest mean gain a one-sided test would detect with 80% power over ten weeks "
-        "of fifteen members, from the spread of each candidate's weekly mean difference "
-        "here (seed 0).",
-        "",
-        "| Arm | Decision | Weekly spread | At 5% | At 2.5% |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    seed = str(record["solver_seeds"][0])
-    for arm, entry in record["candidates"].items():
-        for kind in KINDS:
-            r = entry[kind]["by_seed"][seed]
-            mde = r["minimum_detectable_gain_10_weeks"]
-            lines.append(
-                f"| {arm} | {kind} | {r['weekly_mean_spread']:.3f} | "
-                f"{mde['alpha_0.05']:.3f} | {mde['alpha_0.025']:.3f} |"
-            )
-    return lines
-
-
-def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
-    lines = [
-        "",
-        "## Where the control forecast missed",
-        "",
-        "Every market row of every week, control forecast against official points.",
-        "",
-        "| Position | Rows | Forecast | Realized | Ratio | Rows forecast 2+ | Ratio there |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-    ]
-    for position, entry in diagnosis["calibration_by_position"].items():
-        a, b = entry["all_rows"], entry["forecast_at_least_2"]
-        lines.append(
-            f"| {position} | {a['player_weeks']} | {a['forecast']:.1f} | {a['realized']} | "
-            f"{a['realized_per_forecast']:.3f} | {b['player_weeks']} | "
-            f"{b['realized_per_forecast']:.3f} |"
-        )
-    lines += [
-        "",
-        "| Forecast band | Rows | Forecast | Realized | Ratio |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for band, entry in diagnosis["calibration_by_forecast_band"].items():
-        lines.append(
-            f"| {band} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
-            f"{entry['realized']} | {entry['realized_per_forecast']:.3f} |"
-        )
-    lines += [
-        "",
-        "Recent history is the newcomer proxy: no minutes in the five weeks before the "
-        "decision, read from the capture alone.",
-        "",
-        "| History class | Rows | Forecast | Realized | Ratio | Hauls of 10+ |",
-        "| --- | --- | --- | --- | --- | --- |",
-    ]
-    for name, entry in diagnosis["calibration_by_history"].items():
-        ratio = entry["realized_per_forecast"]
-        lines.append(
-            f"| {name} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
-            f"{entry['realized']} | {'n/a' if math.isnan(ratio) else f'{ratio:.3f}'} | "
-            f"{entry['hauls_of_10_or_more']} |"
-        )
-    rule = diagnosis["availability_rule"]
-    lines += [
-        "",
-        f"The availability rule removed {rule['removed_rows']} modelled rows with a base "
-        f"forecast above 0.5; {rule['removed_rows_that_played']} of them played and scored "
-        f"{rule['points_of_removed_rows']} points in all.",
-        "",
-        "| Position | Declared defensive contribution term | Points awarded for it |",
-        "| --- | --- | --- |",
-    ]
-    for position, entry in diagnosis["defensive_contribution_by_position"].items():
-        lines.append(f"| {position} | {entry['declared_term']:.1f} | {entry['awarded']} |")
-    lines += [
-        "",
-        "Defenders and midfielders with a chance above 0.8, in fifths of the declared term:",
-        "",
-        "| Position | Fifth | Rows | Mean declared term | Mean awarded |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for position, fifths in diagnosis["defensive_contribution_by_term_fifth"].items():
-        for entry in fifths:
-            lines.append(
-                f"| {position} | {entry['fifth']} | {entry['rows']} | "
-                f"{entry['mean_declared_term']:.3f} | {entry['mean_awarded']:.3f} |"
-            )
-    lines += [
-        "",
-        "Players the control's own plans with transfers chose, seed 0:",
-        "",
-        "| Role | Players | Mean forecast | Mean realized | Played |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for role, entry in diagnosis["selection"].items():
-        lines.append(
-            f"| {role} | {entry['players']} | {entry['mean_forecast']:.3f} | "
-            f"{entry['mean_realized']:.3f} | {entry['played_share']:.3f} |"
-        )
-    return lines
-
-
-def _checks(record: Mapping[str, Any]) -> list[str]:
-    published = record["published_reproduction"]
-    invariance = [
-        f"{arm} {kind} {entry[kind]['seed_invariance']['decisions_differing']}"
-        for arm, entry in record["candidates"].items()
-        for kind in KINDS
-    ]
-    return [
-        "",
-        "## Checks",
-        "",
-        f"- Solves: {record['solves']['count']}; "
-        + "; ".join(f"{status}: {count}" for status, count in record["solves"]["by_status"].items())
-        + f". Unproved solves: {len(record['solves']['unproved'])}, each listed in the JSON "
-        "record and left out of every reading. Every solve ran one search worker under a "
-        f"deterministic limit of {record['solves']['limits']['deterministic_time']:g} with a "
-        f"wall clock of {record['solves']['limits']['wall_clock_seconds']:g} seconds far above "
-        "it, so a proved decision does not depend on the machine's speed.",
-        "- Member-weeks whose decision differs between the three seeds: "
-        + ", ".join(invariance)
-        + "; control "
-        + ", ".join(
-            f"{kind} {record['control'][kind]['seed_invariance']['decisions_differing']}"
-            for kind in KINDS
-        )
-        + ".",
-        f"- The bare base decided by today's planner gave the published points in "
-        f"{published['equal_points']} of {published['compared']} member-weeks; the rest were "
-        "published under earlier planning rules.",
-        *(
-            [
-                f"- An earlier, independent solve run at "
-                f"`{', '.join(c[:12] for c in record['rerun_check']['earlier_commits'])}` wrote "
-                f"{record['rerun_check']['tasks_compared']} of these tasks; "
-                f"{len(record['rerun_check']['tasks_differing'])} differ in any decision, "
-                "point or proof status."
-            ]
-            if "rerun_check" in record
-            else []
-        ),
-        "- GW4 states record neither purchase prices nor a squad selling value; every arm "
-        "plans them at the capture's prices, as that week's advice did.",
-        "- GW4 and GW5 bases were written before handoffs carried chances; the chances were "
-        "restored from a refit of the same declared model, checked to give back every served "
-        "number to 1e-9.",
-    ]
 
 
 def rerun_check(results: Results, earlier: Path) -> dict[str, Any]:
@@ -771,6 +606,7 @@ def rerun_check(results: Results, earlier: Path) -> dict[str, Any]:
     )
     compared = 0
     differing = []
+    seen = set()
     keys = ("points", "hit", "xi", "bench", "captain", "vice", "bought", "sold", "proved")
     for path in sorted((earlier / "results").glob("*.json")):
         document = json.loads(path.read_bytes())
@@ -778,11 +614,24 @@ def rerun_check(results: Results, earlier: Path) -> dict[str, Any]:
         if key not in results:
             continue
         compared += 1
+        seen.add(key)
         then = {int(row["member"]): [row[k] for k in keys] for row in document["rows"]}
         now = {member: [row[k] for k in keys] for member, row in results[key].items()}
         if then != now:
             differing.append(list(key))
-    return {"earlier_commits": commits, "tasks_compared": compared, "tasks_differing": differing}
+    by_arm: dict[str, int] = defaultdict(int)
+    missing: dict[str, int] = defaultdict(int)
+    for key in results:
+        by_arm[key[1]] += 1
+        if key not in seen:
+            missing[key[1]] += 1
+    return {
+        "earlier_commits": commits,
+        "tasks_compared": compared,
+        "tasks_differing": differing,
+        "tasks_by_arm": dict(sorted(by_arm.items())),
+        "tasks_not_compared_by_arm": dict(sorted(missing.items())),
+    }
 
 
 def report(
@@ -791,5 +640,14 @@ def report(
     record = build(work)
     if earlier is not None:
         record["rerun_check"] = rerun_check(load(work)[1], earlier)
-    write_json(json_output, record)
+    write_record(json_output, record)
     write_text(markdown_output, markdown(record))
+
+
+def write_record(path: Path, record: Mapping[str, Any]) -> None:
+    """The record as ``write_json`` writes one, refusing a NaN or an infinity rather than
+    writing a token a strict JSON parser rejects."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(record, indent=2, sort_keys=True, allow_nan=False)
+    path.write_text(text + "\n", encoding="utf-8")
