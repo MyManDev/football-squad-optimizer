@@ -19,7 +19,6 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHttpException
 
-from squadopt.api.llmopt import intent_routes
 from squadopt.api.views import (
     FilePublishedViewStore,
     JsonDocument,
@@ -211,8 +210,6 @@ def parse_advice_selection(fields: Mapping[str, Any]) -> AdviceSelection:
 def create_app(
     *,
     data_root: str | Path = DEFAULT_SITE_DATA_ROOT,
-    llmopt_vnext: bool = False,
-    llmopt_vnext_three_week: bool = False,
     view_store: PublishedViewStore | None = None,
     advice_store: AdviceReadStore | None = None,
     advice_submit: AdviceSubmitService | None = None,
@@ -238,14 +235,6 @@ def create_app(
         title="SquadOpt API",
         description="Read-only access to published SquadOpt application views.",
         version=BACKEND_API_VERSION,
-    )
-    identity_store = advice_store if advice_store is not None else public_advice_store
-    application.include_router(
-        intent_routes(
-            llmopt_vnext=llmopt_vnext,
-            llmopt_vnext_three_week=llmopt_vnext_three_week,
-            server_data_id=identity_store.plan_data_id if identity_store is not None else None,
-        )
     )
 
     @application.exception_handler(RunAdmissionError)
