@@ -8,6 +8,7 @@ recomputation of the runner to agree with it, and require an edited record to be
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
@@ -351,7 +352,10 @@ PROTOCOL = (
     "declaration's SHA-256 is\n`" + "ab" * 32 + "`.\n\n## Amendment 1, 8 December 2026\n\n"
     "A table of void weeks, with `" + "cd" * 32 + "` for the runner.\n\n"
     "### Receipt of Amendment 1\n\nPushed at **2026-12-08 15:30:00 UTC**; the amended "
-    "declaration's SHA-256 is\n`" + "ef" * 32 + "`.\n"
+    "declaration's SHA-256 is\n`" + "ef" * 32 + "`.\n\n## Amendment 2, 8 December 2026\n\n"
+    "Two stops restored, with `" + "12" * 32 + "` for the runner.\n\n"
+    "### Receipt of Amendment 2\n\nPushed at **2026-12-08 18:30:00 UTC**; the declaration's "
+    "SHA-256 is\n`" + "34" * 32 + "`.\n"
 )
 
 
@@ -377,10 +381,40 @@ COMPONENT_EVALUATION = {
             "missing_appearance_prediction_rows": 13,
             "missing_minutes_prediction_rows": 13,
             "missing_points_prediction_rows": 13,
-            "points": {"observations": 987},
+            "points": {"observations": 987, "mean_error": -0.003},
         }
     },
 }
+#: Rows by position of the benchmark of the form-window and ridge forecasts, which add up to
+#: the component evaluation's player-gameweeks, and each forecast's mean error by position.
+BENCHMARK_POSITIONS = (("GK", 100), ("DEF", 300), ("MID", 450), ("FWD", 150))
+BENCHMARK_ERRORS = {
+    "baseline": (0.01, 0.008, -0.002, 0.012),
+    "learned": (0.04, 0.03, -0.01, -0.01),
+}
+
+
+def _learned_benchmark(development: Mapping[str, Any]) -> dict[str, Any]:
+    """The benchmark that first compared the form-window and ridge forecasts, on the
+    development record's gameweeks, with each forecast's mean error by position."""
+
+    rows = sum(count for _, count in BENCHMARK_POSITIONS)
+    metrics: dict[str, Any] = {}
+    for key, errors in BENCHMARK_ERRORS.items():
+        by_position = [
+            {"position": position, "observations": count, "mean_error": error}
+            for (position, count), error in zip(BENCHMARK_POSITIONS, errors, strict=True)
+        ]
+        metrics[key] = {
+            "observations": rows,
+            "mean_error": sum(item["mean_error"] * item["observations"] for item in by_position)
+            / rows,
+            "by_position": by_position,
+        }
+    return {
+        "folds": [{"fold_id": row[0]} for row in development["result"]["folds"]["rows"]],
+        "prediction_metrics": metrics,
+    }
 
 
 def _write_text(path: Path, text: str) -> str:
@@ -392,6 +426,9 @@ def _arguments(
     tmp_path: Path,
     development: dict[str, Any],
     evaluation: Mapping[str, Any] = COMPONENT_EVALUATION,
+    *,
+    benchmark: Mapping[str, Any] | None = None,
+    protocol: str = PROTOCOL,
 ) -> list[str]:
     return [
         "--development",
@@ -401,9 +438,14 @@ def _arguments(
         "--two-by-two",
         _write(tmp_path / "two_by_two.json", _two_by_two(development)),
         "--protocol",
-        _write_text(tmp_path / "protocol.md", PROTOCOL),
+        _write_text(tmp_path / "protocol.md", protocol),
         "--component-evaluation",
         _write(tmp_path / "component_evaluation.json", evaluation),
+        "--learned-benchmark",
+        _write(
+            tmp_path / "learned_benchmark.json",
+            _learned_benchmark(development) if benchmark is None else benchmark,
+        ),
         "--output-dir",
         str(tmp_path / "out"),
     ]
@@ -456,8 +498,21 @@ def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
     assert "\\newcommand{\\pubTime}{8 December 2026 at 12:30 UTC}" in macros
     assert "\\newcommand{\\pubLeadHours}{97}" in macros
     assert "\\newcommand{\\pubSha}{" + "ab" * 32 + "}" in macros
-    assert "\\newcommand{\\amendTime}{8 December 2026 at 15:30 UTC}" in macros
-    assert "\\newcommand{\\amendSha}{" + "ef" * 32 + "}" in macros
+    assert "\\newcommand{\\amendOneTime}{8 December 2026 at 15:30 UTC}" in macros
+    assert "\\newcommand{\\amendOneLeadHours}{94}" in macros
+    assert "\\newcommand{\\amendTwoTime}{8 December 2026 at 18:30 UTC}" in macros
+    assert "\\newcommand{\\amendTwoLeadHours}{91}" in macros
+    # Only the first publication's checksum is quoted from a receipt; the registered one is
+    # the checksum of the declaration file itself, with LF line endings.
+    registered = hashlib.sha256(PROTOCOL.encode("utf-8")).hexdigest()
+    assert "\\newcommand{\\protocolSha}{" + registered + "}" in macros
+    assert "ef" * 32 not in macros and "34" * 32 not in macros
+    assert "\\newcommand{\\biasForm}{$+$0.0043}" in macros
+    assert "\\newcommand{\\biasRidge}{$+$0.0070}" in macros
+    assert "\\newcommand{\\biasComp}{$-$0.0030}" in macros
+    assert "\\newcommand{\\compCoveredRows}{987}" in macros
+    assert "\\newcommand{\\biasBound}{0.01}" in macros
+    assert "\\newcommand{\\biasSquadBound}{0.09}" in macros
     assert "\\newcommand{\\drySAtLeastAbove}" in macros
     assert "\\newcommand{\\tbtClockSeconds}{10}" in macros
     assert "\\newcommand{\\devPrimaryReading}{" in macros
@@ -472,9 +527,14 @@ def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
         "optRidgeOverBaseSquadLow",
         "devPrimaryBlockSe",
         "devPrimaryAtLeastNeeds",
+        "devPrimaryAtLeastNeedsBlock",
         "gammaOwnLast",
         "slopeCrowdCalLast",
         "circularSentence",
+        "optRidgeSquadCircularSeedsCoverZero",
+        "optRidgeSquadResampleMean",
+        "optRidgeSquadEdgeMean",
+        "optRidgeSquadMiddleMean",
         "figOneXmax",
         "drySSeasonsForPower",
     ):
@@ -498,19 +558,17 @@ def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
             "figure1.csv",
             "numbers.tex",
             "provenance.csv",
-            *(f"table{index}.tex" for index in ("1", "2", "3", "S1", "S2", "S3", "S4")),
+            *(f"table{index}.tex" for index in ("1", "2", "3", "S1", "S2", "S3", "S4", "S5")),
         ]
     )
     for name in written:
         assert (output / name).stat().st_size > 0
-    optimism = (output / "table2.tex").read_text(encoding="utf-8").splitlines()
-    assert [line.split(" & ")[0] for line in optimism] == [
-        "Component",
-        "Ridge",
-        "Form window",
-        r"\addlinespace",
-        "Ridge $-$ component",
-    ]
+    labels = ["Component", "Ridge", "Form window", r"\addlinespace", "Ridge $-$ component"]
+    for table in ("table2.tex", "tableS4.tex"):
+        lines = (output / table).read_text(encoding="utf-8").splitlines()
+        assert [line.split(" & ")[0] for line in lines] == labels
+    seeds = (output / "tableS2.tex").read_text(encoding="utf-8").splitlines()
+    assert seeds[0].startswith("Crowd $-$ component, previous, total & ")
 
 
 def test_the_squad_scale_counts_the_captain_twice(tmp_path: Path) -> None:
@@ -534,6 +592,33 @@ def test_an_evaluation_of_another_component_table_is_refused(tmp_path: Path) -> 
     assert tables.main(_arguments(tmp_path, development, other)) == 1
     checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
     assert "FAIL  the component evaluation read the development record's table_sha256" in checks
+
+
+def test_a_benchmark_of_other_gameweeks_is_refused(tmp_path: Path) -> None:
+    development = _development(_rows(random.Random(5)))
+    benchmark = _learned_benchmark(development)
+    benchmark["folds"][0]["fold_id"] = "2020-21-gw02"
+
+    assert tables.main(_arguments(tmp_path, development, benchmark=benchmark)) == 1
+    checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
+    assert "FAIL  the benchmark of the form-window and ridge forecasts decided" in checks
+
+
+def test_a_protocol_without_the_second_amendment_receipt_is_refused(tmp_path: Path) -> None:
+    development = _development(_rows(random.Random(5)))
+    protocol = PROTOCOL.partition("### Receipt of Amendment 2")[0]
+
+    assert tables.main(_arguments(tmp_path, development, protocol=protocol)) == 1
+    assert not (tmp_path / "out" / "numbers.tex").exists()
+
+
+def test_receipts_out_of_order_are_refused(tmp_path: Path) -> None:
+    development = _development(_rows(random.Random(5)))
+    protocol = PROTOCOL.replace("2026-12-08 18:30:00 UTC", "2026-12-08 14:30:00 UTC")
+
+    assert tables.main(_arguments(tmp_path, development, protocol=protocol)) == 1
+    checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
+    assert "FAIL  the receipts' push times follow one another" in checks
 
 
 def test_a_gap_on_another_side_than_the_text_states_is_refused(

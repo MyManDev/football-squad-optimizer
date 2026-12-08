@@ -1,6 +1,9 @@
 % What does the fantasy crowd add to an exact squad planner? Anonymised manuscript.
 % Build: after the tables step, pdflatex three times from this directory with -output-directory ../../artifacts/paper_crowd.
 \documentclass[12pt,a4paper]{article}
+% No build date or file identifier in the PDF, so the file names no machine or time.
+\pdfinfoomitdate=1
+\pdftrailerid{}
 
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
@@ -56,7 +59,7 @@
 \input{results}
 
 \section*{Data Availability Statement}
-The development data are a public archive of Fantasy Premier League player statistics \citep{anand2022}, read at a fixed revision. The 2026--27 data are captures of the game's public player lists taken before each deadline; the game's terms permit private use only, so the captures cannot be shared. The component forecasts the season test uses are published before each deadline in a public record whose location is withheld for review. The supplementary package contains the per-gameweek values behind every table and figure, the code that computes them from those values, the formulation of the planner, the full protocol of the season test and checksums of every input.
+The development data are a public archive of Fantasy Premier League player statistics \citep{anand2022}, read at a fixed revision. The 2026--27 data are captures of the game's public player lists taken before each deadline; the game's terms permit private use only, so the captures cannot be shared. The component forecasts are published before each deadline in a public record whose location is withheld for review; the season test uses them as published from gameweek 15 and rebuilds those of gameweeks 6 to 14, published without the defensive-contribution term, from the same captures. The supplementary package contains the per-gameweek values behind every table and figure, the code that computes them from those values, the formulation of the planner, the full protocol of the season test and checksums of every input.
 
 \singlespacing
 \input{references}
