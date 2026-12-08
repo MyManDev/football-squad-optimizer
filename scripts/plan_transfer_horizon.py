@@ -19,6 +19,7 @@ from scripts._experiment_cli import REPOSITORY_ROOT
 from squadopt.application import HorizonPlanRequest, plan_horizon
 from squadopt.data.errors import DataError
 from squadopt.planning import TransferPlanningError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
 LEDGER_ROOT = REPOSITORY_ROOT / "data" / "ledger"
@@ -72,7 +73,8 @@ def main() -> int:
                 allow_feasible_shadow=arguments.allow_feasible_shadow,
                 in_season_projection=arguments.in_season_projection,
                 output_path=arguments.output,
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
     except (DataError, TransferPlanningError, OSError, TypeError, ValueError) as error:
         print(f"Could not plan the transfer horizon:\n  {error}")

@@ -68,6 +68,7 @@ from squadopt.contracts.league_tree import (
     read_league_directory,
 )
 from squadopt.contracts.run_logs import LOG_ROOT_NAME
+from squadopt.data.capture import CaptureReaderWithRead
 from squadopt.data.errors import DataError, SourceRevisionError
 from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
 from squadopt.data.source_revision import source_revision
@@ -86,6 +87,7 @@ from squadopt.platform.requested_suggestion_history import (
 )
 from squadopt.platform.runlog import RunLog, configure_run_logging
 from squadopt.platform.storage._queue_lock import QueueFileLock
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.projection_retention import (
     publish_retained_handoff,
     retained_handoff_path,
@@ -247,6 +249,9 @@ class WeeklyOperations:
             request.season, request.gameweek, "decision", publish_suffix
         )
         self.values: dict[str, dict[str, Any]] = {}
+        self._publication_reader = CaptureReaderWithRead(
+            FILE_CAPTURE_READER, self._capture_for_publication
+        )
         self._publication_captures: dict[tuple[Path, str], CapturedSnapshot] = {}
         self.plan = request.plan()
         if handoff is not None and not request.skip_top100:
@@ -269,7 +274,9 @@ class WeeklyOperations:
         self.stages.extend(("league", "site", "scoreboard"))
         if request.publish:
             self.stages.append("publish")
-        self.rule_snapshot = request.snapshot_id or latest_live_snapshot(paths.snapshots)
+        self.rule_snapshot = request.snapshot_id or latest_live_snapshot(
+            paths.snapshots, capture_reader=FILE_CAPTURE_READER
+        )
         self.ledger_inputs = sorted((paths.ledger / request.season).glob("gw*"))
         self.record_inputs = [
             *recorded_capture_directories(paths.records, request.season),
@@ -491,7 +498,9 @@ class WeeklyOperations:
             identifier = new_snapshot(
                 before, list_snapshot_ids(self.paths.snapshots), "fpl-top100-"
             )
-        week, deadline, _ = capture_deadline(self.paths.snapshots, identifier)
+        week, deadline, _ = capture_deadline(
+            self.paths.snapshots, identifier, capture_reader=FILE_CAPTURE_READER
+        )
         if week != self.request.gameweek:
             raise WeekError("The cohort capture is open for another gameweek.")
         return self._receipt(
@@ -544,7 +553,8 @@ class WeeklyOperations:
                     self.paths.evidence,
                     table.stem,
                     self.repository_commit,
-                )
+                ),
+                capture_reader=FILE_CAPTURE_READER,
             )
         read_player_evidence_artifact(table, manifest)
         return self._receipt(
@@ -563,7 +573,9 @@ class WeeklyOperations:
             if captured is None:
                 raise WeekError("The capture wrote nothing.")
             identifier = captured.snapshot_id
-        week, deadline, captured_at = capture_deadline(self.paths.snapshots, identifier)
+        week, deadline, captured_at = capture_deadline(
+            self.paths.snapshots, identifier, capture_reader=FILE_CAPTURE_READER
+        )
         if week != self.request.gameweek:
             raise WeekError(f"Capture is open for gameweek {week}, not {self.request.gameweek}.")
         self._refuse_leagues_the_capture_cannot_tell_apart(identifier)
@@ -594,7 +606,8 @@ class WeeklyOperations:
                 self.repository_commit,
                 self._capture_id(),
                 self.request.gameweek,
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
         return self._receipt(
             "settled",
@@ -747,6 +760,7 @@ class WeeklyOperations:
                     table_name=table.stem,
                 ),
                 repository_commit=self.repository_commit,
+                capture_reader=FILE_CAPTURE_READER,
             )
             # A club whose answer the reader refused is absent from the covered list, and
             # the manifest cannot say why: its keys are the artifact contract's. The reason
@@ -795,6 +809,7 @@ class WeeklyOperations:
                 evidence_table_path=Path(evidence["table"]) if evidence else None,
                 evidence_manifest_path=Path(evidence["manifest"]) if evidence else None,
                 writer=publish_retained_handoff,
+                capture_reader=FILE_CAPTURE_READER,
             )
         if (projection.source_snapshot_id, projection.season, projection.gameweek) != (
             self._capture_id(),
@@ -856,7 +871,8 @@ class WeeklyOperations:
                 in_season_projection=Path(self.values["handoff"]["path"]),
                 chip=self.request.chip,
                 mode=mode,
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
         return self._receipt(
             "decide", {"snapshot_id": result.snapshot_id, "mode": result.mode}, result.output_paths
@@ -959,7 +975,7 @@ class WeeklyOperations:
                     tuple(
                         self._league_request(league, False) for league in self.request.league_ids
                     ),
-                    read_capture=self._capture_for_publication,
+                    capture_reader=self._publication_reader,
                 )
             except Exception as error:
                 # A full menu needs these controls to render, so its run stops here as it
@@ -1029,9 +1045,9 @@ class WeeklyOperations:
                     request,
                     mapper=mapper,
                     beside=beside,
-                    read_capture=self._capture_for_publication,
                     on_stage=on_stage,
                     baselines=baselines,
+                    capture_reader=self._publication_reader,
                 )
             if result.published is not None:
                 beside.append(result.published)
@@ -1163,7 +1179,8 @@ class WeeklyOperations:
                 self.paths.out,
                 season=self.request.season,
                 snapshot_id=self._capture_id(),
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
         return WeeklyStageResult(
             result.output_paths,
@@ -1206,7 +1223,7 @@ class WeeklyOperations:
                     elite_snapshot_id=self._elite_id(),
                     evidence_root=self.paths.evidence,
                 ),
-                read_capture=self._capture_for_publication,
+                capture_reader=self._publication_reader,
             )
             outputs.extend(result.output_paths)
             kept[str(league_id)] = list(result.ours_kept_from_published)

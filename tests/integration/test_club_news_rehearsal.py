@@ -65,6 +65,7 @@ from squadopt.platform.club_news_provider import (
     CodingProviderConfig,
     register_provider,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SAMPLE = Path(__file__).resolve().parents[2] / "data" / "sample"
 FIXTURE = SAMPLE / "club_news_v1.fixture.json"
@@ -280,6 +281,7 @@ def test_a_week_is_acquired_and_exported_without_a_key(
             table_name="table",
         ),
         repository_commit=COMMIT,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     table = pd.read_csv(output / "table.csv")
@@ -338,6 +340,7 @@ def test_the_timing_guard_refuses_a_document_read_after_the_decision(
                 table_name="table",
             ),
             repository_commit=COMMIT,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
     # A late fetch also completes late, so the completion guard refuses this first.

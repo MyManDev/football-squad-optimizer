@@ -71,8 +71,8 @@ from squadopt.application.views import (
 )
 from squadopt.contracts.league_tree import device_plan_path
 from squadopt.data.atomic import replace_retrying
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.live.ledger import LedgerEntry, load_ledger
 from squadopt.live.tick import LedgerState, TickPlan
 

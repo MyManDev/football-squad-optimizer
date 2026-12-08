@@ -328,6 +328,8 @@ source_modules = [
     "squadopt.prediction",
     "squadopt.application.ports",
     "squadopt.data.payloads",
+    "squadopt.data.capture",
+    "squadopt.data.canonical",
 ]
 forbidden_modules = [
     "squadopt.data.snapshots",
@@ -396,8 +398,8 @@ allow_indirect_imports = true
 # or source module", that an inner ring reaches the storage and source modules of `data` only
 # through an outer one, is broken today by `application`, `live` and `features`, so this
 # contract states it for them with today's imports as its baseline. Each `ignore_imports`
-# entry is one direct import edge, from one module to one module, that exists today: 81 edges
-# from 37 modules. A new edge fails the gate, and so does an entry whose edge is gone, because
+# entry is one direct import edge, from one module to one module, that exists today: 48 edges
+# from 20 modules. A new edge fails the gate, and so does an entry whose edge is gone, because
 # import-linter refuses an entry that matches no import; the entry then leaves this list. The
 # list may only shrink: `tests/architecture/test_storage_ratchet.py` holds it to a frozen copy
 # that gives each entry its remedy and phase, and `tests/architecture/test_storage_imports.py`
@@ -423,80 +425,47 @@ forbidden_modules = [
 ]
 ignore_imports = [
     # application: 89 edges from 30 modules
-    "squadopt.application.advice -> squadopt.data.snapshots",
     "squadopt.application.advice_record -> squadopt.data._long_paths",
     "squadopt.application.advice_record -> squadopt.data.atomic",
     "squadopt.application.advice_record -> squadopt.data.source_revision",
-    "squadopt.application.chip_forecast_publication -> squadopt.data.snapshots",
-    "squadopt.application.commands -> squadopt.data.snapshots",
     "squadopt.application.commands -> squadopt.data.sources.vaastav",
-    "squadopt.application.defcon_component -> squadopt.data.snapshots",
-    "squadopt.application.fixtures_view -> squadopt.data.snapshots",
-    "squadopt.application.football_live -> squadopt.data.snapshots",
     "squadopt.application.football_live -> squadopt.data.sources.football_history",
     "squadopt.application.football_live -> squadopt.data.sources.fpl_set_pieces",
-    "squadopt.application.horizon_plans -> squadopt.data.snapshots",
-    "squadopt.application.league -> squadopt.data.snapshots",
     "squadopt.application.league_publication -> squadopt.data.atomic",
-    "squadopt.application.league_publication -> squadopt.data.snapshots",
     "squadopt.application.league_publication -> squadopt.data.sources.vaastav",
     "squadopt.application.league_tree_identity -> squadopt.data._long_paths",
     "squadopt.application.league_tree_identity -> squadopt.data.atomic",
-    "squadopt.application.live_score -> squadopt.data.snapshots",
     "squadopt.application.manager_words -> squadopt.data._long_paths",
-    "squadopt.application.manager_words -> squadopt.data.snapshots",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news_capture",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news_coding",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news_metadata",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news_scope",
-    "squadopt.application.player_catalog -> squadopt.data.snapshots",
     "squadopt.application.player_evidence -> squadopt.data.atomic",
     "squadopt.application.player_evidence -> squadopt.data.checksums",
-    "squadopt.application.player_evidence -> squadopt.data.snapshots",
     "squadopt.application.player_evidence -> squadopt.data.tables",
     "squadopt.application.projection_csv -> squadopt.data.loaders",
-    "squadopt.application.projection_handoff -> squadopt.data.snapshots",
     "squadopt.application.projection_handoff -> squadopt.data.sources.vaastav",
     "squadopt.application.rotation_export -> squadopt.data._long_paths",
     "squadopt.application.rotation_export -> squadopt.data.atomic",
-    "squadopt.application.rotation_export -> squadopt.data.snapshots",
     "squadopt.application.rotation_export -> squadopt.data.sources.club_news",
     "squadopt.application.rotation_export -> squadopt.data.sources.club_news_capture",
     "squadopt.application.rotation_export -> squadopt.data.sources.club_news_claims",
     "squadopt.application.rotation_export -> squadopt.data.sources.club_news_coding",
     "squadopt.application.rotation_export -> squadopt.data.tables",
     "squadopt.application.scoreboard -> squadopt.data._long_paths",
-    "squadopt.application.scoreboard -> squadopt.data.snapshots",
-    "squadopt.application.scoreboard_baselines -> squadopt.data.snapshots",
-    "squadopt.application.season -> squadopt.data.snapshots",
     "squadopt.application.season -> squadopt.data.sources.vaastav",
     "squadopt.application.settled_outcomes -> squadopt.data.atomic",
     "squadopt.application.settled_outcomes -> squadopt.data.checksums",
-    "squadopt.application.settled_outcomes -> squadopt.data.snapshots",
     "squadopt.application.settled_outcomes -> squadopt.data.tables",
     "squadopt.application.settled_publication -> squadopt.data.atomic",
-    "squadopt.application.settled_publication -> squadopt.data.snapshots",
     "squadopt.application.site -> squadopt.data.atomic",
-    "squadopt.application.site -> squadopt.data.snapshots",
-    "squadopt.application.site_publication -> squadopt.data.snapshots",
-    "squadopt.application.weekly_plan -> squadopt.data.snapshots",
-    "squadopt.application.weekly_suggestion_eval -> squadopt.data.snapshots",
     # live: 17 edges from 9 modules
-    "squadopt.live.calibration -> squadopt.data.snapshots",
-    "squadopt.live.horizon -> squadopt.data.snapshots",
     "squadopt.live.ledger -> squadopt.data._long_paths",
     "squadopt.live.ledger -> squadopt.data.atomic",
-    "squadopt.live.ledger -> squadopt.data.snapshots",
-    "squadopt.live.recommendation -> squadopt.data.snapshots",
     "squadopt.live.recommendation -> squadopt.data.sources.fpl_information",
-    "squadopt.live.rules -> squadopt.data.snapshots",
-    "squadopt.live.tick -> squadopt.data.snapshots",
     # features: 16 edges from 4 modules
-    "squadopt.features.evidence -> squadopt.data.snapshots",
-    "squadopt.features.football_phase_inputs -> squadopt.data.snapshots",
     "squadopt.features.football_phase_inputs -> squadopt.data.sources.fpl_set_pieces",
-    "squadopt.features.rotation_evidence -> squadopt.data.snapshots",
     "squadopt.features.rotation_evidence -> squadopt.data.sources.club_news",
     "squadopt.features.rotation_evidence -> squadopt.data.sources.club_news_claims",
     "squadopt.features.rotation_evidence -> squadopt.data.sources.club_news_coding",

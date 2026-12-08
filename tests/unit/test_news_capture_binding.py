@@ -26,6 +26,7 @@ from squadopt.data.sources.club_news_coding import (
 from squadopt.features.rotation_evidence_artifact import read_rotation_evidence_artifact
 from squadopt.live import read_inputs
 from squadopt.platform.advice_switches import _rotation_manifest_binding, load_switch_inputs
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 CLUB = "Man Utd"
 BINDING_FIELDS = ("club_news_snapshot_id", "club_news_captured_at_utc")
@@ -76,7 +77,9 @@ def case(tmp_path, mode="quiet", *, completed=NEWS_CAPTURED_AT):
 
 
 def publish_case(state):
-    return export_rotation_evidence(state[0], repository_commit=COMMIT)
+    return export_rotation_evidence(
+        state[0], repository_commit=COMMIT, capture_reader=FILE_CAPTURE_READER
+    )
 
 
 def load_case(state):

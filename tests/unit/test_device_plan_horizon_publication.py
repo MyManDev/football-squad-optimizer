@@ -11,6 +11,7 @@ from squadopt.application import league_publication
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.fpl_live import FIXTURES_PAYLOAD
 from squadopt.live import read_projection_handoff, write_projection_handoff
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 @pytest.mark.parametrize("enabled", [False, True], ids=["default", "enabled"])
@@ -51,7 +52,7 @@ def test_device_horizon_is_opt_in_at_publication(
             lambda *args: pytest.fail("Disabled device horizons must not be built."),
         )
 
-    league_publication.publish_league(request)
+    league_publication.publish_league(request, capture_reader=FILE_CAPTURE_READER)
     data = request.out_dir / "data"
     tree = data / "leagues" / str(request.league_id)
     shared = json.loads((data / "device" / request.snapshot_id / "device-plan.json").read_bytes())

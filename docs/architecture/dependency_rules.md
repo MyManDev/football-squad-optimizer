@@ -270,7 +270,7 @@ entries, and they may only shrink (rule 1 above):
    module directly.
 10. `Use cases, domain records and features import no storage or source module`:
     `application`, `live` and `features` import none of the storage and source modules of
-    `data` beyond the 81 direct import edges from 37 modules they have today, each an
+    `data` beyond the 48 direct import edges from 20 modules they have today, each an
     `ignore_imports` entry; `tests/architecture/test_storage_ratchet.py` holds the entries to
     a frozen copy whose size it pins by package, so the list only shrinks.
 11. `Platform deployment units import only the shared adapters below them`: inside `platform`,

@@ -32,6 +32,7 @@ from squadopt.application.scoreboard import (
     top100_history,
     top100_week,
 )
+from squadopt.data.capture import CaptureReaderWithRead
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot, write_snapshot
 from squadopt.data.sources import (
     BOOTSTRAP_PAYLOAD,
@@ -40,6 +41,7 @@ from squadopt.data.sources import (
     FPL_TOP100_SOURCE,
     FPL_TOP200_SOURCE,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SEASON = "2026-27"
 DEADLINES = {
@@ -152,7 +154,13 @@ class Spy:
 
 def history(root: Path, *, as_of: str = LIVE_AT, read: Spy | None = None) -> dict[int, Any]:
     return top100_history(
-        root, season=SEASON, bootstrap=_bootstrap(3), as_of_utc=as_of, read_capture=read
+        root,
+        season=SEASON,
+        bootstrap=_bootstrap(3),
+        as_of_utc=as_of,
+        capture_reader=FILE_CAPTURE_READER
+        if read is None
+        else CaptureReaderWithRead(FILE_CAPTURE_READER, read),
     )
 
 
@@ -177,7 +185,10 @@ def test_every_week_a_stored_pair_covers_gets_its_own_mean(tmp_path: Path) -> No
 
     assert sorted(weeks) == [2, 3, 4]
     assert weeks[2] == {
-        **top100_week(read_cohort(tmp_path, two), read_cohort_picks(tmp_path, two_picks)),
+        **top100_week(
+            read_cohort(tmp_path, two, capture_reader=FILE_CAPTURE_READER),
+            read_cohort_picks(tmp_path, two_picks, capture_reader=FILE_CAPTURE_READER),
+        ),
         "cohort_snapshot_id": two,
     }
     assert (weeks[2]["basis"], weeks[2]["hit_points"], weeks[2]["final"]) == ("net", 100.0, True)
@@ -248,8 +259,8 @@ def test_another_seasons_captures_are_never_opened(tmp_path: Path) -> None:
     """A gameweek number repeats every season: last season's GW3 pair must not fill this
     season's GW3. Taken before this season's first deadline, it is never opened."""
 
-    cohort(tmp_path, "2025-09-10T10:00:00Z", finished_through=3, year=2025)
-    picks(tmp_path, "2025-09-10T10:00:20Z", gameweek=3)
+    cohort(tmp_path, "2024-09-10T10:00:00Z", finished_through=3, year=2024)
+    picks(tmp_path, "2024-09-10T10:00:20Z", gameweek=3)
     spy = Spy()
 
     assert history(tmp_path, read=spy) == {}
@@ -259,12 +270,12 @@ def test_another_seasons_captures_are_never_opened(tmp_path: Path) -> None:
 def test_a_standings_capture_of_another_season_is_left_out_with_a_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    stray = cohort(tmp_path, "2026-09-10T10:00:00Z", finished_through=3, year=2025)
+    stray = cohort(tmp_path, "2026-09-10T10:00:00Z", finished_through=3, year=2024)
     picks(tmp_path, "2026-09-10T10:00:20Z", gameweek=3)
 
     assert history(tmp_path) == {}
     assert (
-        f"Top-100 history leaves out {stray}: it describes season 2025-26, not 2026-27."
+        f"Top-100 history leaves out {stray}: it describes season 2024-25, not 2026-27."
         in capsys.readouterr().out
     )
 
@@ -360,7 +371,11 @@ def test_a_capture_whose_recorded_time_does_not_read_is_left_out_with_a_line(
         )
 
     weeks = top100_history(
-        tmp_path, season=SEASON, bootstrap=_bootstrap(3), as_of_utc=LIVE_AT, read_capture=zoneless
+        tmp_path,
+        season=SEASON,
+        bootstrap=_bootstrap(3),
+        as_of_utc=LIVE_AT,
+        capture_reader=CaptureReaderWithRead(FILE_CAPTURE_READER, zoneless),
     )
 
     assert weeks == {}
@@ -470,7 +485,16 @@ def test_a_live_bootstrap_without_deadlines_leaves_the_history_empty(
 ) -> None:
     cohort(tmp_path, "2026-09-10T10:00:00Z", finished_through=3)
 
-    assert top100_history(tmp_path, season=SEASON, bootstrap=b"{}", as_of_utc=LIVE_AT) == {}
+    assert (
+        top100_history(
+            tmp_path,
+            season=SEASON,
+            bootstrap=b"{}",
+            as_of_utc=LIVE_AT,
+            capture_reader=FILE_CAPTURE_READER,
+        )
+        == {}
+    )
     assert "the live capture's deadlines do not read" in capsys.readouterr().out
 
 
@@ -481,7 +505,11 @@ def test_the_named_week_keeps_its_own_cell_and_stored_cells_fill_the_rest(
     does not describe, and the named week's cell names its cohort capture as a stored one
     does."""
 
-    named = read_cohort(tmp_path, cohort(tmp_path, "2026-09-13T10:00:00Z", finished_through=3))
+    named = read_cohort(
+        tmp_path,
+        cohort(tmp_path, "2026-09-13T10:00:00Z", finished_through=3),
+        capture_reader=FILE_CAPTURE_READER,
+    )
     stored = {
         week: {"gameweek": week, "basis": "gross", "mean_score": float(week)} for week in (2, 4, 5)
     }
@@ -562,7 +590,7 @@ def test_the_publication_keeps_the_named_week_and_fills_the_others(tmp_path: Pat
 
     result = publish_scoreboard(
         _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks),
-        read_capture=spy,
+        capture_reader=CaptureReaderWithRead(FILE_CAPTURE_READER, spy),
     )
 
     payload = result.document["payload"]
@@ -571,7 +599,10 @@ def test_the_publication_keeps_the_named_week_and_fills_the_others(tmp_path: Pat
     assert (rows[2]["cohort_snapshot_id"], rows[2]["picks_snapshot_id"]) == (two, two_picks)
     assert rows[3]["picks_snapshot_id"] == three_picks
     assert rows[4] == {
-        **top100_week(read_cohort(root, named), read_cohort_picks(root, named_picks)),
+        **top100_week(
+            read_cohort(root, named, capture_reader=FILE_CAPTURE_READER),
+            read_cohort_picks(root, named_picks, capture_reader=FILE_CAPTURE_READER),
+        ),
         "cohort_snapshot_id": named,
     }
     assert (payload["cohort_snapshot_id"], payload["cohort_picks_snapshot_id"]) == (
@@ -589,7 +620,9 @@ def test_without_named_captures_the_store_fills_every_week_it_covers(tmp_path: P
     cohort(root, "2026-09-13T10:00:00Z", finished_through=3)
     latest = picks(root, "2026-09-13T10:00:20Z", gameweek=4)
 
-    payload = publish_scoreboard(_request(root, tmp_path)).document["payload"]
+    payload = publish_scoreboard(
+        _request(root, tmp_path), capture_reader=FILE_CAPTURE_READER
+    ).document["payload"]
 
     assert payload["gameweeks"][3]["top100"]["picks_snapshot_id"] == latest
     assert (payload["cohort_snapshot_id"], payload["cohort_picks_snapshot_id"]) == (None, None)
@@ -608,7 +641,8 @@ def test_a_broken_store_never_stops_the_publication(
     named_picks = picks(root, "2026-09-13T10:00:20Z", gameweek=4)
 
     result = publish_scoreboard(
-        _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks)
+        _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     rows = {row["gameweek"]: row["top100"] for row in result.document["payload"]["gameweeks"]}

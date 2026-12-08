@@ -42,6 +42,7 @@ from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.vaastav import SUPPORTED_SEASONS
 from squadopt.live.recommendation import Projection
 from squadopt.platform.publication_workers import league_mapper
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 NOW = datetime(2026, 8, 27, 10, tzinfo=UTC)
 
@@ -149,7 +150,7 @@ def test_preparing_a_named_capture_neither_solves_nor_writes(tmp_path: Path) -> 
     request = publication_world(tmp_path)
     # The panel is not needed for a dry run. Its absence would fail a real publication.
     request = replace(request, archive_root=tmp_path / "not-present")
-    prepared = prepare_league_publication(request)
+    prepared = prepare_league_publication(request, capture_reader=FILE_CAPTURE_READER)
     assert prepared.request.snapshot_id == request.snapshot_id
     assert prepared.inputs.deadline.gameweek == 2
     assert len(prepared.registrations) == 1
@@ -187,7 +188,9 @@ def test_preparation_carries_the_captured_previous_rank(
         captured_at_utc=snapshot.metadata.captured_at_utc,
         payloads=payloads,
     ).snapshot_id
-    prepared = prepare_league_publication(replace(request, snapshot_id=snapshot_id))
+    prepared = prepare_league_publication(
+        replace(request, snapshot_id=snapshot_id), capture_reader=FILE_CAPTURE_READER
+    )
     assert prepared.standings[member_fixture.ENTRY_ID].last_rank == (previous or None)
     # This payload states no league name, and none is made up at this level.
     assert prepared.league_name is None
@@ -219,7 +222,9 @@ def test_preparation_calls_the_league_by_the_name_its_standings_state(tmp_path: 
         captured_at_utc=snapshot.metadata.captured_at_utc,
         payloads=payloads,
     ).snapshot_id
-    prepared = prepare_league_publication(replace(request, snapshot_id=snapshot_id))
+    prepared = prepare_league_publication(
+        replace(request, snapshot_id=snapshot_id), capture_reader=FILE_CAPTURE_READER
+    )
     assert prepared.league_name == "Friends of the solver"
 
 
@@ -236,7 +241,7 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
 
     monkeypatch.setattr(league_views, "record_member_advice", record_with_forecast)
     request = publication_world(tmp_path, complete_chip_calendar=True)
-    first = publish_league(request)
+    first = publish_league(request, capture_reader=FILE_CAPTURE_READER)
     assert first.report.rendered_count == 1
     assert first.gameweek == 2 and first.snapshot_id == request.snapshot_id
     assert all(path.is_file() for path in first.output_paths)
@@ -293,9 +298,11 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
     parallel = replace(
         request, out_dir=tmp_path / "parallel", baseline_record_root=tmp_path / "baselines"
     )
-    baselines = prepare_tracked_baselines([parallel])
+    baselines = prepare_tracked_baselines([parallel], capture_reader=FILE_CAPTURE_READER)
     with league_mapper(parallel, workers=2) as mapper:
-        second = publish_league(parallel, mapper=mapper, baselines=baselines)
+        second = publish_league(
+            parallel, mapper=mapper, baselines=baselines, capture_reader=FILE_CAPTURE_READER
+        )
     assert first.report.files == second.report.files
     for output in (request.out_dir, parallel.out_dir):
         index = output / "data/leagues/352490/advice" / str(member_fixture.ENTRY_ID) / "index.json"
@@ -336,7 +343,7 @@ def test_with_top100_counts_the_capture_table_is_the_tree_copy_plus_its_own_fiel
 
     monkeypatch.setattr(league_publication, "load_publication_top100", counts)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, capture_reader=FILE_CAPTURE_READER)
     data = request.out_dir / "data"
     table = data / "device" / request.snapshot_id / "device-plan.json"
     shared = json.loads(table.read_text(encoding="utf-8"))["payload"]
@@ -395,7 +402,7 @@ def test_the_history_counts_only_the_captures_the_published_trees_carried(
     (league / "entries").mkdir(parents=True)
     (league / "entries" / f"{entry_id}.json").write_text(json.dumps(page), encoding="utf-8")
 
-    publish_league(request)
+    publish_league(request, capture_reader=FILE_CAPTURE_READER)
 
     history = json.loads((league / "history" / f"{entry_id}.json").read_text(encoding="utf-8"))
     weeks = {row["gameweek"]: row for row in history["payload"]["weeks"]}
@@ -445,7 +452,8 @@ def test_second_league_publishes_empty_histories_without_inventing_records(tmp_p
             record_root=None,
             history_record_root=tmp_path / "empty-records",
             rival_menu=False,
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     history = request.out_dir / "data/leagues/755941/history" / f"{member_fixture.ENTRY_ID}.json"
     assert history in result.output_paths
@@ -479,7 +487,7 @@ def test_a_second_league_shows_no_week_only_the_recording_league_recorded(
         snapshot_id=identifier,
         handoff_path=handoff_fixture._handoff(tmp_path / "shared-handoff", identifier),
     )
-    publish_league(first)
+    publish_league(first, capture_reader=FILE_CAPTURE_READER)
     records = world.record_root
     assert (records / "2026-27" / "gw02" / f"entry-{entry_id}" / identifier).is_dir()
     leagues = first.out_dir / "data" / "leagues"
@@ -489,7 +497,7 @@ def test_a_second_league_shows_no_week_only_the_recording_league_recorded(
     # The weekly run's request for a league that records nothing: the shared root to read.
     second = replace(first, league_id=755941, record_root=None, history_record_root=records)
     for _ in range(2):  # A rerender reads its own history back and finds nothing dropped.
-        publish_league(second)
+        publish_league(second, capture_reader=FILE_CAPTURE_READER)
         history = leagues / "755941" / "history" / f"{entry_id}.json"
         payload = json.loads(history.read_text(encoding="utf-8"))["payload"]
         assert payload["league_id"] == 755941 and payload["weeks"] == []
@@ -512,8 +520,12 @@ def test_a_league_renders_the_members_its_standings_page_names(tmp_path: Path) -
         payloads=payloads,
     ).snapshot_id
     with pytest.raises(DataError, match="None of the registered entries is in league 7"):
-        prepare_league_publication(replace(request, snapshot_id=other, league_id=7))
-    prepared = prepare_league_publication(replace(request, snapshot_id=other, league_id=9))
+        prepare_league_publication(
+            replace(request, snapshot_id=other, league_id=7), capture_reader=FILE_CAPTURE_READER
+        )
+    prepared = prepare_league_publication(
+        replace(request, snapshot_id=other, league_id=9), capture_reader=FILE_CAPTURE_READER
+    )
     assert [entry.entry_id for entry in prepared.registrations] == [member_fixture.ENTRY_ID]
     assert prepared.league_name == "League 9"
     # The scoreboard lists the league's members the same way.
@@ -527,7 +539,8 @@ def test_a_league_renders_the_members_its_standings_page_names(tmp_path: Path) -
             league_id=9,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert board.target == request.out_dir / "data/leagues/9/scoreboard.json"
 
@@ -549,7 +562,9 @@ def test_a_league_renders_only_the_registered_entries_its_page_names(tmp_path: P
         captured_at_utc=snapshot.metadata.captured_at_utc,
         payloads=payloads,
     ).snapshot_id
-    prepared = prepare_league_publication(replace(request, snapshot_id=other, league_id=9))
+    prepared = prepare_league_publication(
+        replace(request, snapshot_id=other, league_id=9), capture_reader=FILE_CAPTURE_READER
+    )
     assert [entry.entry_id for entry in prepared.registrations] == [member_fixture.ENTRY_ID]
     board = scoreboard.publish_scoreboard(
         scoreboard.ScoreboardPublicationRequest(
@@ -561,7 +576,8 @@ def test_a_league_renders_only_the_registered_entries_its_page_names(tmp_path: P
             league_id=9,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert board.document["payload"]["registered_members"] == 1
 
@@ -669,7 +685,7 @@ def test_a_table_of_another_payload_refuses_the_publication_before_any_member_is
     monkeypatch.setattr(league_views, "build_league_views", no_solve)
     monkeypatch.setattr("squadopt.application.league_publication.build_league_views", no_solve)
     with pytest.raises(DataError, match="already holds another device-plan table") as refused:
-        publish_league(request)
+        publish_league(request, capture_reader=FILE_CAPTURE_READER)
     # The builder names the weekly run's league list. Removing the table by hand is no way
     # out for it on a site with two or more leagues: a build of one league then refuses
     # every other line whose table is gone.
@@ -743,7 +759,7 @@ def test_a_tree_from_before_the_directory_is_adopted_with_its_histories(
     page = {"payload": {"gameweek": 1, "source_snapshot_id": "gw1"}}
     (legacy / "entries" / f"{entry_id}.json").write_text(json.dumps(page), encoding="utf-8")
 
-    result = publish_league(request)
+    result = publish_league(request, capture_reader=FILE_CAPTURE_READER)
 
     assert result.legacy_tree == "adopted"
     assert not legacy.exists()
@@ -765,7 +781,7 @@ def test_a_tree_from_before_the_directory_naming_another_league_is_refused(
     legacy.mkdir(parents=True)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(7)), encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match="names league 7"):
-        publish_league(request)
+        publish_league(request, capture_reader=FILE_CAPTURE_READER)
     assert legacy.is_dir()
 
 
@@ -774,11 +790,13 @@ def test_a_legacy_tree_beside_a_directory_is_a_leftover_and_is_removed(
 ) -> None:
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, capture_reader=FILE_CAPTURE_READER)
     legacy = request.out_dir / "data" / "league"
     legacy.mkdir(parents=True)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(352490)), encoding="utf-8")
-    result = publish_league(replace(request, out_dir=request.out_dir))
+    result = publish_league(
+        replace(request, out_dir=request.out_dir), capture_reader=FILE_CAPTURE_READER
+    )
     assert result.legacy_tree == "removed"
     assert not legacy.exists()
 
@@ -804,7 +822,8 @@ def test_scoreboard_service_uses_the_named_capture_and_returns_the_written_path(
             league_id=request.league_id,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert result.output_paths == (request.out_dir / "data/leagues/352490/scoreboard.json",)
     assert result.snapshot_id == request.snapshot_id
@@ -837,7 +856,8 @@ def test_site_publication_pins_its_read_only_status_and_league_to_one_capture(
             out_dir=request.out_dir,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert result.snapshot_id == request.snapshot_id
     assert result.report.status_written and result.report.league_written
@@ -868,7 +888,8 @@ def test_site_publication_rejects_a_pinned_non_live_capture(tmp_path: Path) -> N
                 out_dir=request.out_dir,
                 season=request.season,
                 now_utc="2026-08-27T10:00:00Z",
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
     assert not request.out_dir.exists()
 

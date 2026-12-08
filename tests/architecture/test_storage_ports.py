@@ -15,11 +15,7 @@ the annotation; this file holds what mypy does not see. Each registered adapter
   drift apart in a parameter's name, kind, default or annotation;
 - answers a sample call with what the wrapped `data` function answers for the same arguments.
 
-The registry is empty: ADR 0011 created the two homes before the first group lands, and the
-pull request that lands a group registers its adapters here, one entry per wrapped function,
-and deletes the one test that states the homes are empty. Both homes are docstrings only, with
-no barrel, and a port or adapter module that arrives without a registration fails the coverage
-test. While the registry is empty the per-adapter tests report an empty parameter set.
+Every storage adapter and port module is accounted for by the registry below.
 """
 
 from __future__ import annotations
@@ -39,6 +35,9 @@ import pytest
 
 import squadopt.application.ports as ports_home
 import squadopt.platform.storage as storage_home
+from squadopt.data.capture import CaptureReader
+from squadopt.data.snapshots import list_snapshot_ids, read_snapshot, write_snapshot
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
@@ -62,9 +61,28 @@ class Registration(NamedTuple):
     sample: Callable[[Path], Arguments]
 
 
-#: Every adapter of `squadopt.platform.storage`, one entry per wrapped `data` function,
-#: registered by the pull request that lands it.
-REGISTRY: tuple[Registration, ...] = ()
+def _read_capture(tmp_path: Path) -> Arguments:
+    metadata = write_snapshot(
+        tmp_path,
+        source="synthetic",
+        captured_at_utc="2026-09-01T12:00:00Z",
+        payloads={"example.json": b"{}"},
+    )
+    return (tmp_path, metadata.snapshot_id), {}
+
+
+def _list_captures(tmp_path: Path) -> Arguments:
+    _read_capture(tmp_path)
+    return (tmp_path,), {"source": "synthetic"}
+
+
+#: One registration per wrapped data function of each storage adapter.
+REGISTRY: tuple[Registration, ...] = (
+    Registration(CaptureReader, FILE_CAPTURE_READER, "read_snapshot", read_snapshot, _read_capture),
+    Registration(
+        CaptureReader, FILE_CAPTURE_READER, "list_snapshot_ids", list_snapshot_ids, _list_captures
+    ),
+)
 
 #: The shared durable-state primitives `platform.storage` holds beside the adapters (ADR 0011,
 #: decision 3; moved there by the first unit pull request): the queue lock, the store probe,
@@ -154,20 +172,6 @@ def test_the_registry_covers_every_module_of_both_homes() -> None:
         for module in sorted(registered_ports)
         if module not in PORT_HOMES and module.rpartition(".")[0] not in PORT_HOMES
     ] == []
-
-
-def test_the_homes_hold_no_module_until_the_first_group_lands() -> None:
-    """The one test the first group's pull request deletes: both homes hold no adapter today.
-
-    It states the empty registry as a fact of this tree, rather than leaving it to a
-    parametrize that matched nothing; the coverage test above keeps the registry and the homes
-    in step once it goes. The storage home already holds the shared primitives, which are not
-    adapters.
-    """
-
-    assert _modules(PORTS) == set()
-    assert _modules(STORAGE) == SHARED_PRIMITIVES
-    assert REGISTRY == ()
 
 
 @each_adapter

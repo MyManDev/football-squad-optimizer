@@ -33,6 +33,7 @@ from squadopt.data.sources.fpl_live import league_standings_payload
 from squadopt.experiments import ExperimentError
 from squadopt.platform.capture_context import latest_snapshot_id
 from squadopt.platform.cli import _snapshot_files
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 LEAGUE_ID = 352490
 EARLY_LIVE_AT = "2026-08-14T09:00:00Z"
@@ -94,7 +95,7 @@ def test_deciding_resolves_the_latest_live_capture(tmp_path: Path) -> None:
     live = _live(tmp_path)
     _cohort(tmp_path)
 
-    assert resolve_for_decide(tmp_path, None)[0] == live
+    assert resolve_for_decide(tmp_path, None, capture_reader=FILE_CAPTURE_READER)[0] == live
 
 
 def test_deciding_still_replays_a_capture_named_outright(tmp_path: Path) -> None:
@@ -107,16 +108,18 @@ def test_deciding_still_replays_a_capture_named_outright(tmp_path: Path) -> None
     _live(tmp_path)
     cohort = _cohort(tmp_path)
 
-    assert resolve_for_decide(tmp_path, cohort)[0] == cohort
+    assert resolve_for_decide(tmp_path, cohort, capture_reader=FILE_CAPTURE_READER)[0] == cohort
     with pytest.raises(DataError, match="No snapshot"):
-        resolve_for_decide(tmp_path, "fpl-live-20260101T000000Z-000000000000")
+        resolve_for_decide(
+            tmp_path, "fpl-live-20260101T000000Z-000000000000", capture_reader=FILE_CAPTURE_READER
+        )
 
 
 def test_deciding_from_a_cohort_only_root_asks_for_a_live_capture(tmp_path: Path) -> None:
     _cohort(tmp_path)
 
     with pytest.raises(DataError, match="No fpl-live snapshots"):
-        resolve_for_decide(tmp_path, None)
+        resolve_for_decide(tmp_path, None, capture_reader=FILE_CAPTURE_READER)
 
 
 # --- squadopt.application.horizon_plans ----------------------------------------------
@@ -129,14 +132,14 @@ def test_the_horizon_plan_resolves_the_latest_live_capture(tmp_path: Path) -> No
     live = _live(tmp_path)
     _cohort(tmp_path)
 
-    assert resolve_for_horizon(tmp_path, None)[0] == live
+    assert resolve_for_horizon(tmp_path, None, capture_reader=FILE_CAPTURE_READER)[0] == live
 
 
 def test_the_horizon_plan_still_replays_a_capture_named_outright(tmp_path: Path) -> None:
     _live(tmp_path)
     cohort = _cohort(tmp_path)
 
-    assert resolve_for_horizon(tmp_path, cohort)[0] == cohort
+    assert resolve_for_horizon(tmp_path, cohort, capture_reader=FILE_CAPTURE_READER)[0] == cohort
 
 
 # --- squadopt.platform.capture_context -----------------------------------------------
@@ -176,7 +179,7 @@ def test_a_bare_decide_takes_the_latest_live_capture(tmp_path: Path) -> None:
     live = _live(tmp_path)
     _cohort(tmp_path)
 
-    identifier, files = _snapshot_files(tmp_path, None)
+    identifier, files = _snapshot_files(tmp_path, None, capture_reader=FILE_CAPTURE_READER)
 
     assert identifier == live
     assert all(path.is_file() for path in files)
@@ -186,7 +189,7 @@ def test_a_named_capture_is_still_found_whatever_took_it(tmp_path: Path) -> None
     _live(tmp_path)
     cohort = _cohort(tmp_path)
 
-    assert _snapshot_files(tmp_path, cohort)[0] == cohort
+    assert _snapshot_files(tmp_path, cohort, capture_reader=FILE_CAPTURE_READER)[0] == cohort
 
 
 # --- scripts.seed_entry_registry -----------------------------------------------------
@@ -327,13 +330,13 @@ def test_the_weekly_loop_finds_the_latest_live_capture(tmp_path: Path) -> None:
     _cohort(tmp_path)
     _elite(tmp_path)
 
-    assert run_week.latest_live_snapshot(tmp_path) == live
+    assert run_week.latest_live_snapshot(tmp_path, capture_reader=FILE_CAPTURE_READER) == live
 
 
 def test_the_weekly_loop_reports_no_live_capture_as_none(tmp_path: Path) -> None:
     _cohort(tmp_path)
 
-    assert run_week.latest_live_snapshot(tmp_path) is None
+    assert run_week.latest_live_snapshot(tmp_path, capture_reader=FILE_CAPTURE_READER) is None
 
 
 # --- scripts.build_scoreboard ---------------------------------------------------------
@@ -352,20 +355,30 @@ def test_the_scoreboard_resolves_the_latest_live_capture(tmp_path: Path) -> None
     _cohort(tmp_path)
     _elite(tmp_path)
 
-    assert scoreboard_cli.resolve_live_snapshot_id(tmp_path, None) == live
+    assert (
+        scoreboard_cli.resolve_live_snapshot_id(tmp_path, None, capture_reader=FILE_CAPTURE_READER)
+        == live
+    )
 
 
 def test_the_scoreboard_still_reads_a_capture_named_outright(tmp_path: Path) -> None:
     _live(tmp_path)
     cohort = _cohort(tmp_path)
 
-    assert scoreboard_cli.resolve_live_snapshot_id(tmp_path, cohort) == cohort
+    assert (
+        scoreboard_cli.resolve_live_snapshot_id(
+            tmp_path, cohort, capture_reader=FILE_CAPTURE_READER
+        )
+        == cohort
+    )
     with pytest.raises(DataError, match="No snapshot"):
-        scoreboard_cli.resolve_live_snapshot_id(tmp_path, "fpl-live-20260101T000000Z-000000000000")
+        scoreboard_cli.resolve_live_snapshot_id(
+            tmp_path, "fpl-live-20260101T000000Z-000000000000", capture_reader=FILE_CAPTURE_READER
+        )
 
 
 def test_the_scoreboard_reports_a_root_holding_no_live_capture(tmp_path: Path) -> None:
     _cohort(tmp_path)
 
     with pytest.raises(DataError, match="No fpl-live-\\* snapshots"):
-        scoreboard_cli.resolve_live_snapshot_id(tmp_path, None)
+        scoreboard_cli.resolve_live_snapshot_id(tmp_path, None, capture_reader=FILE_CAPTURE_READER)

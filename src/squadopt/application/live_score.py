@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from squadopt.application.views import JsonValue, _View
+from squadopt.data.capture import CapturedSnapshot, payload_checksum
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -20,7 +21,6 @@ from squadopt.data.payloads.fpl_live import (
     live_payload,
     player_codes,
 )
-from squadopt.data.snapshots import CapturedSnapshot, payload_checksum
 from squadopt.data.timestamps import as_instant
 from squadopt.live.ledger import LedgerEntry, LedgerError, score_named_eleven
 

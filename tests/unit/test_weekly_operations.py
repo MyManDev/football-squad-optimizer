@@ -606,7 +606,7 @@ def test_a_settled_outcome_refusal_is_stated_at_the_run_boundary(
 
     _, paths, args = _git_checkout(tmp_path)
 
-    def refuse(request):
+    def refuse(request, *, capture_reader):
         raise SettledOutcomeExportError("synthetic: manifest describes a different artifact")
 
     monkeypatch.setattr(weekly, "export_settled_outcomes", refuse)
@@ -651,7 +651,7 @@ def test_rotation_export_is_capture_pinned_and_existing_pair_is_validated(
     )
     calls = []
 
-    def export(request, *, repository_commit):
+    def export(request, *, repository_commit, capture_reader):
         calls.append(request)
         assert repository_commit == "b" * 40
         table.parent.mkdir(parents=True, exist_ok=True)
@@ -660,7 +660,7 @@ def test_rotation_export_is_capture_pinned_and_existing_pair_is_validated(
         return {}
 
     if existing:
-        export(None, repository_commit="b" * 40)
+        export(None, repository_commit="b" * 40, capture_reader=weekly.FILE_CAPTURE_READER)
         calls.clear()
     checked = []
     # The subject here is the reuse branch, so the premise is stated rather than built: an
@@ -697,7 +697,7 @@ def test_an_answer_the_export_refused_is_kept_in_the_stage_receipt(
     )
     refusal = {"clubs": ["Arsenal"], "reason": "Saka is coded twice in one response."}
 
-    def export(request, *, repository_commit):
+    def export(request, *, repository_commit, capture_reader):
         table.parent.mkdir(parents=True, exist_ok=True)
         table.write_text("table")
         manifest.write_text("manifest")
@@ -762,7 +762,7 @@ def test_a_named_capture_reaches_the_export_from_the_stage_that_runs_it(
 
     calls = []
 
-    def export(request, *, repository_commit):
+    def export(request, *, repository_commit, capture_reader):
         calls.append(request)
         table.parent.mkdir(parents=True, exist_ok=True)
         table.write_text("table")
@@ -810,7 +810,7 @@ def test_the_stage_re_exports_a_pair_it_cannot_read(
 
     calls = []
 
-    def export(request, *, repository_commit):
+    def export(request, *, repository_commit, capture_reader):
         calls.append(request)
         table.write_text("table")
         manifest.write_text("manifest")

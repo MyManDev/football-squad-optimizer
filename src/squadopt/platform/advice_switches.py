@@ -74,6 +74,7 @@ from squadopt.platform.football_minute_basis import (
     football_components_path,
     load_football_minute_basis,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.prediction.football_capabilities import (
     COMPOSITE_REPROJECTION_VERSION,
     football_capabilities,
@@ -536,7 +537,9 @@ def load_switch_inputs(
     else:
         try:
             source = Path(club_news_source)
-            news_id = club_news_capture_id(source, snapshot_root=snapshot_root)
+            news_id = club_news_capture_id(
+                source, snapshot_root=snapshot_root, capture_reader=FILE_CAPTURE_READER
+            )
             source_id = rotation_source_capture(inputs.snapshot_id, news_id)
             pairs = (
                 ((bundle.files["rotation_table"], bundle.files["rotation_manifest"]),)
@@ -574,7 +577,10 @@ def load_switch_inputs(
                     document, inputs, news_id, news_captured_at_utc=news_completed
                 )
                 words = load_manager_words(
-                    table, club_news_source=source, snapshot_root=snapshot_root
+                    table,
+                    club_news_source=source,
+                    snapshot_root=snapshot_root,
+                    capture_reader=FILE_CAPTURE_READER,
                 )
                 if (words.season, words.gameweek) != (season, gameweek):
                     raise ValueError(f"the table is for {words.season} gameweek {words.gameweek}")

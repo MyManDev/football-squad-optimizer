@@ -30,6 +30,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.cohorts import (
     MEMBERS_PER_PAGE,
     RankedCohort,
@@ -45,7 +46,6 @@ from squadopt.data.payloads.fpl_live import (
     league_standings_page_payload,
     player_codes,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.timestamps import as_instant
 
 CONTRACT_VERSION: Final = "player_evidence_v1"

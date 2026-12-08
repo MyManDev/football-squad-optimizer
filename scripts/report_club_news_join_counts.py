@@ -87,6 +87,7 @@ from squadopt.features.rotation_evidence import (
 )
 from squadopt.features.rotation_evidence_artifact import read_rotation_evidence_artifact
 from squadopt.platform.club_news_fetch import load_club_sources
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 #: The record's own shape. A field added, removed or recomputed is a new version. Version 2
 #: is the protocol's amendment of 2026-10-22, made before any GW8 data existed: it adds
@@ -720,12 +721,15 @@ def build_record(
         raise JoinCountError("The raw claims do not add up to their places.")
 
     words = load_manager_words(
-        table_path, club_news_source=snapshot_root / news_id, snapshot_root=snapshot_root
+        table_path,
+        club_news_source=snapshot_root / news_id,
+        snapshot_root=snapshot_root,
+        capture_reader=FILE_CAPTURE_READER,
     )
     exclusion = words.exclusion()
     acting = [word for word in words.words if word.disposition in NOT_CAPTAIN_DISPOSITIONS]
     # The decision capture's calendar as the reader read it for these statements.
-    basis = _decision_fixture_basis(published, snapshot_root)
+    basis = _decision_fixture_basis(published, snapshot_root, capture_reader=FILE_CAPTURE_READER)
     not_applied = [
         (word, not_applied_reading(word, basis, words.gameweek))
         for word in acting

@@ -2,7 +2,7 @@
 
 Hand-built rather than captured, for the reason ``test_build_league_site`` gives: the
 captures are gitignored, and a test that needs one passes only where one exists. What is
-pinned here is every rule the scoreboard rests on — a member's week is gross in the source
+pinned here is every rule the scoreboard rests on â€” a member's week is gross in the source
 and net on the board, an unfinished week has no average, our row is the ledger entry with
 its mode and the basis its number is on, the Top-100 mean belongs to the cohort capture's
 own week and is net only when a picks capture covers all hundred, and the cumulative
@@ -42,6 +42,7 @@ from squadopt.data.snapshots import CapturedSnapshot, SnapshotMetadata, write_sn
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_payload
 from squadopt.live import LedgerEntry
 from squadopt.live.ledger import LedgerError, write_manifest
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SEASON = "2026-27"
 
@@ -330,7 +331,7 @@ def test_our_row_is_the_ledger_entry_with_its_mode_and_null_where_unsettled() ->
 def test_our_row_says_its_net_is_the_named_eleven_and_names_no_vice_captain() -> None:
     """Our net is ``score_named_eleven`` minus hits: no automatic substitutions, and the
     frozen decision names no vice-captain to recover a captain who did not play. Both
-    only ever add points, so the row reads low beside a member's own net — and the basis
+    only ever add points, so the row reads low beside a member's own net â€” and the basis
     travels with the number rather than being left for the reader to infer."""
 
     entry = _entry(1, mode="live", settled=True, basis="named_eleven_no_autosubs")
@@ -402,7 +403,7 @@ def test_the_top100_mean_belongs_to_the_cohort_captures_own_week_only() -> None:
 
 
 def test_the_standings_event_total_is_gross_so_the_picks_capture_is_what_nets_it() -> None:
-    """A standings row's ``event_total`` is the week before the transfer cost — in the
+    """A standings row's ``event_total`` is the week before the transfer cost â€” in the
     2026-09-07 capture, entry 7018833 reads ``event_total 78`` in the league standings and
     ``points 78, event_transfers_cost 4`` in its own history. The same is true of the
     Overall standings the cohort is read from, so the cohort's own picks capture, which
@@ -428,7 +429,7 @@ def test_the_standings_event_total_is_gross_so_the_picks_capture_is_what_nets_it
 
 
 def test_a_picks_capture_missing_one_of_the_hundred_publishes_a_gross_mean() -> None:
-    """One unreadable member is not a failed capture — ``capture_elite_picks`` skips it —
+    """One unreadable member is not a failed capture â€” ``capture_elite_picks`` skips it â€”
     but a mean netted over 99 and grossed over the hundredth would be neither. The whole
     mean falls back to gross, and it says gross."""
 
@@ -470,17 +471,17 @@ def test_a_cohort_from_another_season_is_refused_not_matched_on_a_week_number() 
     Nothing prunes the snapshot root, so once a season rolls over it holds cohort captures
     from both. Last season's GW2 capture against this season's GW2 live capture passes a
     number-only check, and its mean is published in this season's row marked only ``gross``
-    or ``net`` — a transfer-cost basis, not a season. Both seasons come from the captures'
+    or ``net`` â€” a transfer-cost basis, not a season. Both seasons come from the captures'
     own published deadlines.
     """
 
     last_season = [
-        {**event, "deadline_time": event["deadline_time"].replace("2026-", "2025-")}
+        {**event, "deadline_time": event["deadline_time"].replace("2026-", "2024-")}
         for event in THREE_WEEKS
     ]
-    cohort = _cohort(last_season, captured="2025-09-07T13:11:12Z")
+    cohort = _cohort(last_season, captured="2024-09-07T13:11:12Z")
 
-    with pytest.raises(DataError, match="describes season 2025-26, not 2026-27"):
+    with pytest.raises(DataError, match="describes season 2024-25, not 2026-27"):
         _payload(cohort=cohort)
 
 
@@ -497,7 +498,7 @@ def test_a_cohort_captured_before_any_deadline_has_no_week() -> None:
 
 def test_the_picks_capture_is_read_as_one_weeks_net_per_entry(tmp_path: Path) -> None:
     """``read_cohort_picks`` reads the block ``capture_elite_picks`` wrote: one gameweek,
-    one ``entry_history`` per member, and a cost on every row — a mean netted from some
+    one ``entry_history`` per member, and a cost on every row â€” a mean netted from some
     rows and grossed on others would be neither."""
 
     snapshots = tmp_path / "snapshots"
@@ -511,7 +512,7 @@ def test_the_picks_capture_is_read_as_one_weeks_net_per_entry(tmp_path: Path) ->
         },
     )
 
-    picks = read_cohort_picks(snapshots, written.snapshot_id)
+    picks = read_cohort_picks(snapshots, written.snapshot_id, capture_reader=FILE_CAPTURE_READER)
     assert picks.gameweek == 3
     assert picks.net == {900001: 66, 900002: 74}
     assert picks.hits == {900001: 0, 900002: 4}
@@ -527,7 +528,7 @@ def test_a_picks_row_without_a_transfer_cost_refuses_the_whole_capture(tmp_path:
         payloads={"entry-900001-picks-gw03.json": payload},
     )
     with pytest.raises(DataError, match="event_transfers_cost"):
-        read_cohort_picks(snapshots, written.snapshot_id)
+        read_cohort_picks(snapshots, written.snapshot_id, capture_reader=FILE_CAPTURE_READER)
 
 
 # --- cumulative: each figure names what it covers --------------------------------------
@@ -594,7 +595,7 @@ def test_the_members_cumulative_names_the_weeks_it_covers_when_they_differ() -> 
     ``ours_net`` and ``average_entry_score`` are summed over the finished weeks; the
     members' figure is FPL's own running total at the last finished week, which advances
     for every week they played, finished or not. Those are the same weeks while the
-    finished ones run without a gap. Leave GW2 unfinished — a postponed fixture — with GW3
+    finished ones run without a gap. Leave GW2 unfinished â€” a postponed fixture â€” with GW3
     finished, and the members' column silently spans a week the other two exclude.
     """
 
@@ -873,7 +874,8 @@ def _settlement_world(
                 gameweek=1,
                 season=SEASON,
                 summary_root=tmp_path / "summaries",
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
     return ScoreboardPublicationRequest(
         snapshot_root=snapshots,
@@ -891,7 +893,7 @@ def test_publication_reads_official_persisted_outcome_without_writing_the_ledger
 ) -> None:
     request, ledger = _settlement_world(tmp_path)
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
-    result = publish_scoreboard(request)
+    result = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER)
     week = result.document["payload"]["gameweeks"][0]
     assert week["ours"]["net"] == 96
     assert week["ours"]["outcome_snapshot_id"] == request.snapshot_id
@@ -899,20 +901,22 @@ def test_publication_reads_official_persisted_outcome_without_writing_the_ledger
     _comparison_validator().validate(week)
     assert {p.name: p.read_bytes() for p in ledger.iterdir()} == before
     # The retained publication survives loss of the local ledger without a reconstruction.
-    retained = publish_scoreboard(replace(request, ledger_root=tmp_path / "missing"))
+    retained = publish_scoreboard(
+        replace(request, ledger_root=tmp_path / "missing"), capture_reader=FILE_CAPTURE_READER
+    )
     assert retained.ours_kept_from_published == (1,)
     assert retained.document["payload"]["gameweeks"][0]["comparisons"][0] == week["comparisons"][0]
 
 
 def test_invalid_settlement_preserves_the_last_publication(tmp_path: Path) -> None:
     request, ledger = _settlement_world(tmp_path)
-    target = publish_scoreboard(request).target
+    target = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER).target
     before = target.read_bytes()
     path = ledger / "projections.csv"
     projections = path.read_text(encoding="utf-8").replace("GK", "INVALID")
     path.write_text(projections, encoding="utf-8")
     with pytest.raises((DataError, LedgerError)):
-        publish_scoreboard(request)
+        publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER)
     assert target.read_bytes() == before
 
 
@@ -992,7 +996,7 @@ def test_human_comparisons_keep_provenance_and_wait_for_checked_results(settled:
 
 def test_publication_does_not_settle_an_unrecorded_outcome(tmp_path: Path) -> None:
     request, ledger = _settlement_world(tmp_path, settled=False)
-    result = publish_scoreboard(request)
+    result = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER)
     assert result.document["payload"]["gameweeks"][0]["ours"]["net"] is None
     assert not (ledger / "outcome.json").exists()
 
@@ -1000,7 +1004,7 @@ def test_publication_does_not_settle_an_unrecorded_outcome(tmp_path: Path) -> No
 def test_later_capture_cannot_change_recorded_score_or_basis(tmp_path: Path) -> None:
     request, ledger = _settlement_world(tmp_path)
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
-    original = publish_scoreboard(request).document["payload"]
+    original = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER).document["payload"]
     source = capture("later", "2026-08-25T12:00:00Z", bonus=10)
     later = write_snapshot(
         request.snapshot_root,
@@ -1008,9 +1012,9 @@ def test_later_capture_cannot_change_recorded_score_or_basis(tmp_path: Path) -> 
         captured_at_utc=source.metadata.captured_at_utc,
         payloads=source.payloads,
     )
-    updated = publish_scoreboard(replace(request, snapshot_id=later.snapshot_id)).document[
-        "payload"
-    ]
+    updated = publish_scoreboard(
+        replace(request, snapshot_id=later.snapshot_id), capture_reader=FILE_CAPTURE_READER
+    ).document["payload"]
     assert updated["gameweeks"][0]["ours"] == original["gameweeks"][0]["ours"]
     assert {p.name: p.read_bytes() for p in ledger.iterdir()} == before
 
@@ -1023,7 +1027,9 @@ def test_both_publishers_render_the_same_persisted_score(tmp_path: Path) -> None
     from squadopt.data.snapshots import read_snapshot
 
     request, ledger = _settlement_world(tmp_path)
-    ordinary = publish_scoreboard(request).document["payload"]["gameweeks"][0]
+    ordinary = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER).document["payload"][
+        "gameweeks"
+    ][0]
     candidate = tmp_path / "settled-site"
     (candidate / "data/league").mkdir(parents=True)
     settled_request = SettledPublicationRequest(
@@ -1216,7 +1222,9 @@ def test_our_row_is_scored_before_the_check_and_the_ledger_is_not_written(
     request, ledger, _ = _early_world(tmp_path)
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
 
-    week = publish_scoreboard(request).document["payload"]["gameweeks"][0]
+    week = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER).document["payload"][
+        "gameweeks"
+    ][0]
 
     assert week["finished"] is True and week["data_checked"] is False
     assert week["ours"]["net"] == 96 and week["ours"]["xi"] == 100
@@ -1239,7 +1247,9 @@ def test_the_early_row_is_the_outcome_settlement_records_after_the_check(
     from squadopt.application import SettleRequest, settle
 
     request, ledger, source = _early_world(tmp_path)
-    early = publish_scoreboard(request).document["payload"]["gameweeks"][0]["ours"]
+    early = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER).document["payload"][
+        "gameweeks"
+    ][0]["ours"]
     bootstrap = json.loads(source.payloads[BOOTSTRAP_PAYLOAD])
     bootstrap["events"][0].update(finished=True, data_checked=True)
     checked = write_snapshot(
@@ -1256,12 +1266,13 @@ def test_the_early_row_is_the_outcome_settlement_records_after_the_check(
             gameweek=1,
             season=SEASON,
             summary_root=tmp_path / "summaries",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
-    week = publish_scoreboard(replace(request, snapshot_id=checked.snapshot_id)).document[
-        "payload"
-    ]["gameweeks"][0]
+    week = publish_scoreboard(
+        replace(request, snapshot_id=checked.snapshot_id), capture_reader=FILE_CAPTURE_READER
+    ).document["payload"]["gameweeks"][0]
 
     assert week["finished"] is True and week["data_checked"] is True
     assert week["ours"] == {**early, "outcome_snapshot_id": checked.snapshot_id}
@@ -1274,10 +1285,14 @@ def test_an_early_score_is_not_carried_when_the_ledger_is_lost(tmp_path: Path) -
     the row is kept as the unsettled decision it was."""
 
     request, _, _ = _early_world(tmp_path)
-    published = publish_scoreboard(request).document["payload"]["gameweeks"][0]["ours"]
+    published = publish_scoreboard(request, capture_reader=FILE_CAPTURE_READER).document["payload"][
+        "gameweeks"
+    ][0]["ours"]
     assert published["net"] == 96
 
-    retained = publish_scoreboard(replace(request, ledger_root=tmp_path / "missing"))
+    retained = publish_scoreboard(
+        replace(request, ledger_root=tmp_path / "missing"), capture_reader=FILE_CAPTURE_READER
+    )
 
     ours = retained.document["payload"]["gameweeks"][0]["ours"]
     assert ours["net"] is None and ours["scoring_basis"] is None

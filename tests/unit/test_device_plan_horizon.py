@@ -36,6 +36,7 @@ from squadopt.live.transfers import member_planning_policy, member_window_policy
 from squadopt.optimization import OptimizationConfig, SolverStatus
 from squadopt.optimization.coefficients import objective_coefficients
 from squadopt.planning import optimizer as server_model
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 FIXTURE = Path(__file__).resolve().parents[2] / "web/src/fixtures/device-plan/horizons.json"
 SEASON = "2026-27"
@@ -144,7 +145,7 @@ def build_horizon_fixture(root: Path) -> dict[str, Any]:
                 ),
                 patch.object(server_model, "_build_model", side_effect=capture_model),
             ):
-                result = plan_horizon(request)
+                result = plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
             assert result.solver_status is SolverStatus.OPTIMAL
             primary = round(
                 result.plan.diagnostics["scaled_model_objective_value"]

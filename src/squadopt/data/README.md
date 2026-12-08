@@ -43,7 +43,7 @@ Of third-party libraries it imports pandas and NumPy.
 | --- | --- | --- |
 | `contracts` | No: it sits below `data` in the layer order | No |
 | `optimization`, `planning`, `scenarios`, `evaluation`, `prediction` | Yes | No: "The decision core imports no storage or source module" |
-| `features`, `live`, `application` | Yes | Only today's 81 direct import edges: "Use cases, domain records and features import no storage or source module" |
+| `features`, `live`, `application` | Yes | Only today's 48 direct import edges: "Use cases, domain records and features import no storage or source module" |
 | `platform`, `integration`, the laboratory, `scripts/` | Yes | Yes |
 | `api` | No: "HTTP adapter uses only public boundaries" | No |
 
@@ -61,6 +61,8 @@ names (`tests/architecture/test_storage_imports.py`).
 | `claim_identity.py` | Resolves a claim that names a player in text to the persistent code it means. |
 | `validation.py` | Integrity validation of the cleaned canonical dataset; it judges and never repairs. |
 | `cleaning.py` | Type coercion and value normalization for canonical player-gameweek data, the one place types change. |
+| `canonical.py` | Digest of canonical raw bytes shared by files and capture records. |
+| `capture.py` | Capture metadata, verified payloads, identity and the capture reader protocol. |
 | `cohorts.py` | Nested elite cohorts: who stood in the official Overall league's first N ranks at one pre-deadline capture. |
 | `fixtures.py` | Validation of the fixture-level table both sources feed, one row per team per fixture. |
 

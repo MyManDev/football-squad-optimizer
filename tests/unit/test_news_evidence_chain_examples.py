@@ -55,6 +55,7 @@ from squadopt.data.sources.club_news_coding import (
 from squadopt.data.sources.club_news_scope import verified_fixture_scope
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.features.rotation_evidence_artifact import read_rotation_evidence_artifact
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 ABSENCE = "Saka will miss the next Premier League match."
 #: The instant the held document states for itself (see ``_document``).
@@ -145,6 +146,7 @@ def _chain(
             table_name="table",
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     return result["table_path"], result["manifest_path"], root / news.snapshot_id
 
@@ -160,7 +162,9 @@ def _observed(table_path: Path, manifest_path: Path) -> Any:
 def _word(table_path: Path, source: Path) -> ManagerWord:
     """The one statement the reader makes of the table and its held source."""
 
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     return word
 
 
@@ -772,7 +776,9 @@ def test_legacy_coded_evidence_reads_without_assurance(tmp_path: Path, version: 
     assert not bool(row.rotation_claim_publication_verified)
     assert pd.isna(row.rotation_claim_publication_source)
 
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert word.words == ABSENCE
     assert not word.scope_verified and not word.publication_verified
@@ -789,4 +795,4 @@ def test_legacy_coded_evidence_reads_without_assurance(tmp_path: Path, version: 
         rotation_claim_publication_verified=True,
     )
     with pytest.raises(DataValidationError):
-        load_manager_words(table_path, club_news_source=source)
+        load_manager_words(table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER)

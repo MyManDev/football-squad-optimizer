@@ -45,6 +45,7 @@ from squadopt.platform.advice_switches import load_switch_inputs
 from squadopt.platform.club_news_fetch import ClubSource
 from squadopt.platform.club_news_openai import OpenAIClubNewsProvider, OpenAIReply
 from squadopt.platform.club_news_provider import resolve_provider_config
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 CLUB = "Club 3"
 URL = "https://club.example/news/team-update"
@@ -223,6 +224,7 @@ def _sealed_news(case, tmp_path, capture_id):
             club_news_snapshot=capture_id,
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     return football_bundle.seal_football_bundle(
         **case, news_capture_id=capture_id, rotation_table_path=exported["table_path"]

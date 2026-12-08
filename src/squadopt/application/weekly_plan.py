@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Literal
 
 from squadopt.application.entries import EntryRegistry
+from squadopt.data.capture import CaptureReader
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE, gameweek_deadlines, next_open_deadline
-from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 from squadopt.features.rotation_evidence import (
     CONTRACT_VERSION as ROTATION_EVIDENCE_CONTRACT_VERSION,
@@ -556,21 +556,23 @@ def preflight_decide(
     return None
 
 
-def latest_live_snapshot(root: Path) -> str | None:
+def latest_live_snapshot(root: Path, *, capture_reader: CaptureReader) -> str | None:
     """The newest live capture held, or ``None``.
 
     This step's own cohort and elite captures land in the same root, so the listing has
     to name the source it means; `list_snapshot_ids` takes that as a `source=` filter.
     """
 
-    live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+    live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
     return live[-1] if live else None
 
 
-def capture_deadline(root: Path, snapshot_id: str) -> tuple[int, str, str]:
+def capture_deadline(
+    root: Path, snapshot_id: str, *, capture_reader: CaptureReader
+) -> tuple[int, str, str]:
     """The gameweek a capture is open for, its deadline, and when it was captured."""
 
-    snapshot = read_snapshot(root, snapshot_id)
+    snapshot = capture_reader.read_snapshot(root, snapshot_id)
     captured_at = snapshot.metadata.captured_at_utc
     target = next_open_deadline(
         gameweek_deadlines(snapshot.payloads["bootstrap-static.json"]), as_of_utc=captured_at

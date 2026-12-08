@@ -51,6 +51,7 @@ from squadopt.data.sources.club_news_coding import (
 from squadopt.data.sources.club_news_scope import is_whole_sentence
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, GameweekDeadline
 from squadopt.features.rotation_evidence_artifact import read_rotation_evidence_artifact
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _pair(
@@ -123,6 +124,7 @@ def _pair(
             table_name="table",
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     return result["table_path"], result["manifest_path"], root / news.snapshot_id
 
@@ -134,7 +136,9 @@ def test_real_export_and_reader_bind_scope_publication_and_role(tmp_path):
     assert bool(row.rotation_claim_scope_verified)
     assert bool(row.rotation_claim_publication_verified)
     assert row.rotation_claim_fixture_scope == "upcoming_premier_league"
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert word.scope_verified and word.publication_verified
     assert word.role == "not_starting"
@@ -217,7 +221,9 @@ def test_page_table_reader_and_both_consumers_report_double_fixture_reason(tmp_p
     table = read_rotation_evidence_artifact(table_path, manifest_path)
     row = table.loc[table.rotation_claim_observed].iloc[0]
     assert bool(row.rotation_claim_scope_verified) is not double
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert word.publication_verified
     assert word.scope_verified is not double
@@ -283,7 +289,9 @@ def test_double_fixture_label_does_not_replace_another_scope_failure(tmp_path, q
             "provisional_start_time": False,
         },
     )
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert not word.scope_verified
     assert word.fixture_binding_reason is None
 
@@ -351,7 +359,9 @@ def test_another_failure_never_becomes_a_double_fixture_reason(tmp_path, case, d
             ),
         )
     table = read_rotation_evidence_artifact(table_path, manifest_path)
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert not word.scope_verified
     assert word.fixture_binding_reason is None, case
@@ -372,7 +382,9 @@ def test_another_failure_never_becomes_a_double_fixture_reason(tmp_path, case, d
 )
 def test_real_export_preserves_wrong_or_uncertain_scope_without_a_role(tmp_path, quote):
     table_path, _, source = _pair(tmp_path, quote=quote)
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert word.words == quote and word.publication_verified
     assert not word.scope_verified and word.role is None
@@ -381,7 +393,9 @@ def test_real_export_preserves_wrong_or_uncertain_scope_without_a_role(tmp_path,
 @pytest.mark.parametrize("version", ["rotation_claim_coding_v1", "rotation_claim_coding_v2"])
 def test_replayed_legacy_evidence_never_silently_acquires_attestation(tmp_path, version):
     table_path, _, source = _pair(tmp_path, version=version)
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.words is not None
     assert not word.scope_verified and not word.publication_verified
     assert word.role is None
@@ -413,7 +427,9 @@ def test_forged_legacy_attestation_is_withheld_after_manifest_is_resealed(tmp_pa
     observed = table.loc[table.rotation_claim_observed].iloc[0]
     assert bool(observed.rotation_claim_scope_verified)
     assert bool(observed.rotation_claim_publication_verified)
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.words is not None
     assert not word.scope_verified and not word.publication_verified
     assert word.role is None
@@ -424,7 +440,9 @@ def test_response_index_prompt_digest_must_match_its_recorded_model(tmp_path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["prompt_sha256"] = coding_prompt_sha256("synthetic-stub")
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.words is not None
     assert not word.scope_verified and not word.publication_verified
 
@@ -434,7 +452,9 @@ def test_manifest_response_digests_must_match_bound_capture(tmp_path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["response_sha256s"] = ["f" * 64]
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.words is not None
     assert not word.scope_verified and not word.publication_verified
 
@@ -462,10 +482,14 @@ def test_each_coding_attestation_condition_is_checked_independently(
 ):
     table_path, manifest_path, source = _pair(tmp_path)
     table = read_rotation_evidence_artifact(table_path, manifest_path)
-    _, kind, label = documents_from_source(source)
-    snapshot = manager_words._club_news_snapshot(source, source.parent)
+    _, kind, label = documents_from_source(source, capture_reader=FILE_CAPTURE_READER)
+    snapshot = manager_words._club_news_snapshot(
+        source, source.parent, capture_reader=FILE_CAPTURE_READER
+    )
     responses = read_captured_responses(snapshot)
-    assert manager_words._coding_attested(table, kind, label, source.parent)
+    assert manager_words._coding_attested(
+        table, kind, label, source.parent, capture_reader=FILE_CAPTURE_READER
+    )
     entry = responses[0]
     if mismatch == "index-contract":
         entry = replace(entry, prompt_contract_version="rotation_claim_coding_v2")
@@ -512,7 +536,9 @@ def test_each_coding_attestation_condition_is_checked_independently(
     if mismatch not in ("empty-responses", "omitted-covered-response"):
         responses = (entry,)
     monkeypatch.setattr(manager_words, "read_captured_responses", lambda _: responses)
-    assert not manager_words._coding_attested(table, kind, label, source.parent)
+    assert not manager_words._coding_attested(
+        table, kind, label, source.parent, capture_reader=FILE_CAPTURE_READER
+    )
 
 
 @pytest.mark.parametrize("refused", [False, True])
@@ -543,7 +569,9 @@ def test_a_refused_club_response_keeps_the_other_clubs_attestation(tmp_path, ref
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["clubs_covered"] == (["Arsenal"] if refused else ["Arsenal", "Man Utd"])
     assert len(manifest["response_sha256s"]) == (1 if refused else 2)
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     saka = next(word for word in words.words if word.player_id == 900001)
     assert saka.scope_verified and saka.publication_verified and saka.role == "not_starting"
     assert words.exclusion().not_starting == (
@@ -584,7 +612,9 @@ def test_a_quote_cut_from_inside_a_sentence_carries_no_authority(tmp_path, body,
     assert not bool(observed.rotation_claim_scope_verified)
     assert observed.rotation_claim_fixture_scope == "upcoming_premier_league"
 
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
 
     assert word.words == quote and word.publication_verified
     assert not word.scope_verified and word.role is None
@@ -611,7 +641,9 @@ def test_a_table_written_before_the_parser_asked_for_a_sentence_is_refused_by_th
     row = read_rotation_evidence_artifact(table_path, manifest_path)
     assert bool(row.loc[row.rotation_claim_observed].iloc[0].rotation_claim_scope_verified)
 
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
 
     assert word.words == quote and word.publication_verified
     assert not word.scope_verified and word.role is None
@@ -632,7 +664,9 @@ def test_a_quote_that_is_a_whole_sentence_of_the_source_still_binds(tmp_path, bo
     row = read_rotation_evidence_artifact(table_path, manifest_path)
     assert bool(row.loc[row.rotation_claim_observed].iloc[0].rotation_claim_scope_verified)
 
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
 
     assert word.words == quote
     assert word.scope_verified and word.publication_verified
@@ -749,7 +783,9 @@ def test_reader_rechecks_metadata_bytes_even_after_table_digest_is_updated(tmp_p
             (frame.rotation_claim_observed, "rotation_claim_publication_source_sha256"), "f" * 64
         ),
     )
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert not word.publication_verified and word.role is None
 
 
@@ -763,13 +799,17 @@ def test_reader_rechecks_quoted_scope_even_when_table_claims_it_is_verified(tmp_
         frame.loc[frame.rotation_claim_observed, "rotation_claim_scope_verified"] = True
 
     _rewrite(table_path, manifest_path, change)
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert not word.scope_verified and word.role is None
 
 
 def test_incomplete_attestation_is_refused_and_legacy_direct_words_are_safe(tmp_path):
     table_path, manifest_path, source = _pair(tmp_path)
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     with pytest.raises(ManagerWordsError, match="resolved complete"):
         replace(word, source_sha256=None, span_start=None, span_end=None)
     legacy = replace(word, scope_verified=False, publication_verified=False)
@@ -787,7 +827,7 @@ def test_incomplete_attestation_is_refused_and_legacy_direct_words_are_safe(tmp_
 
 def test_reader_without_the_exact_decision_snapshot_withholds_target_attestation(tmp_path):
     table_path, manifest_path, source = _pair(tmp_path)
-    documents, kind, label = documents_from_source(source)
+    documents, kind, label = documents_from_source(source, capture_reader=FILE_CAPTURE_READER)
     news_only = tmp_path / "news-only"
     shutil.copytree(source, news_only / source.name)
     words = manager_words_from_artifact(
@@ -797,6 +837,7 @@ def test_reader_without_the_exact_decision_snapshot_withholds_target_attestation
         source_kind=kind,
         source_label=label,
         snapshot_root=news_only,
+        capture_reader=FILE_CAPTURE_READER,
     )
     (word,) = words.words
     assert word.publication_verified
@@ -805,9 +846,14 @@ def test_reader_without_the_exact_decision_snapshot_withholds_target_attestation
 
 def test_reader_without_bound_news_capture_withholds_both_attestations(tmp_path):
     table_path, manifest_path, source = _pair(tmp_path)
-    documents, kind, label = documents_from_source(source)
+    documents, kind, label = documents_from_source(source, capture_reader=FILE_CAPTURE_READER)
     words = manager_words_from_artifact(
-        table_path, manifest_path, documents=documents, source_kind=kind, source_label=label
+        table_path,
+        manifest_path,
+        documents=documents,
+        source_kind=kind,
+        source_label=label,
+        capture_reader=FILE_CAPTURE_READER,
     )
     (word,) = words.words
     assert not word.publication_verified
@@ -835,7 +881,9 @@ def test_wrong_player_predicate_stays_unapplied_even_after_forging_scope(tmp_pat
         frame.loc[frame.rotation_claim_observed, "rotation_claim_scope_verified"] = True
 
     _rewrite(table_path, manifest_path, change)
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.words == quote and word.publication_verified
     assert not word.scope_verified and word.role is None
 
@@ -849,7 +897,9 @@ def test_reader_binds_the_quote_to_the_actual_captured_player_id(tmp_path):
         frame.sort_values("player_id", inplace=True)
 
     _rewrite(table_path, manifest_path, change)
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.player_id == 900002 and word.words is not None and "Saka" in word.words
     assert not word.scope_verified and word.role is None
 
@@ -891,7 +941,9 @@ def test_unassigned_fixture_remains_part_of_next_match_attestation(
                 (frame.rotation_claim_observed, "rotation_claim_scope_verified"), True
             ),
         )
-    (word,) = load_manager_words(table_path, club_news_source=source).words
+    (word,) = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    ).words
     assert word.scope_verified is expected
     assert word.role == ("not_starting" if expected else None)
 
@@ -906,7 +958,9 @@ def test_unassigned_fixture_remains_part_of_next_match_attestation(
 )
 def test_verified_rotation_words_authorize_only_the_existing_captain_restriction(tmp_path, quote):
     table_path, _, source = _pair(tmp_path, quote=quote, disposition="stated_rotation_risk")
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert word.scope_verified and word.publication_verified and word.words == quote
     assert word.role == "not_captain"
@@ -938,7 +992,9 @@ def test_rotation_reader_rejects_wrong_predicate_even_after_forging_scope(tmp_pa
         frame.loc[frame.rotation_claim_observed, "rotation_claim_scope_verified"] = True
 
     _rewrite(table_path, manifest_path, change)
-    words = load_manager_words(table_path, club_news_source=source)
+    words = load_manager_words(
+        table_path, club_news_source=source, capture_reader=FILE_CAPTURE_READER
+    )
     (word,) = words.words
     assert word.words == quote and word.publication_verified
     assert not word.scope_verified and word.role is None
