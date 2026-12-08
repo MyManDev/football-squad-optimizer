@@ -753,7 +753,6 @@ def test_the_loader_refuses_the_locked_season_before_it_opens_a_file(
 def test_the_component_loader_refuses_the_locked_season_before_it_opens_a_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(crowd_gap, "read_phase_c_component_handoff", _never_touched)
     monkeypatch.setattr(crowd_gap, "build_walk_forward_folds", _never_touched)
 
     with pytest.raises(CrowdGapError, match="locked holdout"):
@@ -762,6 +761,7 @@ def test_the_component_loader_refuses_the_locked_season_before_it_opens_a_file(
             tmp_path / "roster.csv",
             tmp_path / "manifest.json",
             pd.DataFrame(),
+            read_handoff=_never_touched,
             seasons=(*DEVELOPMENT_SEASONS, "2025-26"),
         )
 

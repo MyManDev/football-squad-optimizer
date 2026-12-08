@@ -42,11 +42,11 @@ from squadopt.data.sources.vaastav import build_panel
 from squadopt.evaluation import (
     EvaluationValidationError,
     FrozenSquadDecision,
+    PhaseCComponentHandoff,
     RealizedSquadScore,
     build_constrained_ownership_template,
     complete_optimization_decision,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
     score_frozen_squad_decision,
 )
 from squadopt.evaluation.live_series import detectable_effect
@@ -298,19 +298,21 @@ def load_component_inputs(
     manifest_path: Path,
     panel: pd.DataFrame,
     *,
+    read_handoff: Callable[[Path, Path, Path], PhaseCComponentHandoff],
     seasons: Sequence[str] = DEVELOPMENT_SEASONS,
 ) -> ComponentInputs:
     """Compose the component base's per-fold projections as its evaluation record does.
 
-    The frozen v1 reader verifies the handoff's digests, schema and chronology and refuses
-    any trace of the locked season. The ridge control folds are built on the same panel and
+    ``read_handoff`` is the frozen v1 reader, which the caller supplies from the platform: it
+    verifies the handoff's digests, schema and chronology and refuses any trace of the
+    locked season. The ridge control folds are built on the same panel and
     supply the projection of the handoff's direct-control rows, and
     `prepare_phase_c_component_folds` composes one projection table per fold. Nothing is
     fitted or changed here.
     """
 
     development = require_development_seasons(seasons)
-    handoff = read_phase_c_component_handoff(table_path, roster_path, manifest_path)
+    handoff = read_handoff(table_path, roster_path, manifest_path)
     _require_only(handoff.rows, development, "The component handoff")
     controls = build_walk_forward_folds(
         panel,

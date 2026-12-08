@@ -122,6 +122,7 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     selection_optimism,
     summarize_estimand,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 DEFAULT_JSON_OUTPUT: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_gap_two_by_two.json"
 DEFAULT_BENCHMARK_RECORD: Final = REPOSITORY_ROOT / "docs" / "benchmark_v2.json"
@@ -262,6 +263,7 @@ def prepare(arguments: argparse.Namespace) -> Prepared:
         arguments.handoff_dir / HANDOFF_ROSTER,
         arguments.handoff_dir / HANDOFF_MANIFEST,
         inputs.panel,
+        read_handoff=read_phase_c_component_handoff,
         seasons=DEVELOPMENT_SEASONS,
     )
     handoff = handoff_identity(component, record_source)
