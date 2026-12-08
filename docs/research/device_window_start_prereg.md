@@ -1,0 +1,172 @@
+# Stage starts for the device window plans: declaration
+
+This declaration fixes a diagnostic reading of the plain three- and five-week device plan
+(most points, no chip, at most one transfer a week). It precedes every run it scores. It
+admits nothing: admission, the member page, `PUBLISH_DEVICE_HORIZON` and the 60-second
+phone line stay as they are.
+
+## Why, and the new lever
+
+`solveHorizon` makes four exact solves in turn: the primary (most points), then the
+captain, starter and squad rank sums, each with the earlier optima fixed as rows. The
+earlier readings (the GW12 device readings of #1528 and #1529 and the worker-profile runs
+of 7 December, after the service-side rows `member_window_proofs`,
+`incumbent_refinement_measurement` and `window_solver_highs_current` of the
+[measurements index](../measurements_index.md)) found every
+refused hard three- or five-week case refused in a tie-break stage after its primary was
+proved. The project rule is that device three- and five-week plans are not proposed again
+without a new lever.
+
+The new lever read here is **stage starts**: every horizon stage runs through HiGHS's
+persistent Model API with a complete feasible start. The primary starts from the hold plan
+(the held fifteen every week, no move, the best eleven and captain by the week's own
+coefficients, free transfers accruing). Each tie-break stage starts from the previous
+stage's proved solution, which satisfies every row of the next stage. Nothing else
+changes: the same LP text, the same exact options, the same rows and the same order of
+stages.
+
+The reading's main output is the stage split: where the time of a request goes, stage by
+stage, with and without the lever.
+
+## Population
+
+The GW12 replay of the published 674-player table (`fpl-live-20261127T103417Z-2907c387f11f`,
+table SHA-256 `cb9a1cd1…`, calendar SHA-256 `aa372eda…`), with the 2026-27 rule metadata of
+`fpl-live-20261030T070058Z-8b2a93c0babe` (bootstrap SHA-256 `804af140…`), exactly as
+`tests/unit/device_horizon_benchmark.py::live_problem` builds it. The members are the five
+structural shapes of `five_shape_members` (banks of 382, 196, 103, 6 and 0 tenths), chosen
+in #1528 before any solve. Pools are the safe reduction of #1529.
+
+Groups are (free transfers, weeks): (0, 3), (1, 3), (0, 5) and (1, 5). The hard cells are
+shapes 4 and 5 in each group (eight cells), named hard by the earlier readings. The control
+cells are shapes 1 to 3 in each group (twelve cells). Free-transfer counts 2 to 5 enter only
+step 0.
+
+## Arms
+
+- **A**: HiGHS's legacy one-shot `solve` for every call, as the product makes it: the LP text
+  into a fresh instance, the product's exact options (`mip_rel_gap` 0, `mip_abs_gap` 0,
+  `output_flag` false) and the remaining request time as `time_limit`.
+- **B0**: the persistent Model API of the same wasm. Each call creates a model, reads the same
+  LP text, sets the same options, runs and is disposed. No start.
+- **B**: B0 with a complete start for each of the four horizon stages, as above. Whether HiGHS
+  accepts each start is recorded.
+
+The publication lineup calls that follow the four stages run in the same arm without a
+start. Every arm adds one option, the declared `random_seed`. `output_flag` stays false in
+every timed run. B0 and B read HiGHS's node count, simplex iterations, dual bound, gap and
+run time after each call, and the time and objective of each improving solution through
+the improving-solution callback, which fires whatever the log switch says. A has no
+counters in timed runs; the instrument check of step 0 ties A's path to B0's.
+
+## Step 0, untimed
+
+Step 0 runs in Node on any CPUs, before the first timed run.
+
+1. **Device references.** Arm A, seed 0, a 900-second safety cap, log on, for every shape,
+   both windows and free transfers 0 to 5 (60 runs). A cell's reference is its four
+   integers (`objective_scaled` and the captain, starter and squad rank sums) and its plan,
+   when all four stages prove within the cap. The logs give each stage's nodes, simplex
+   iterations, root dual bound and first incumbent at seed 0.
+2. **Uniqueness.** For every free-transfer 0 and 1 reference: the model with the primary and
+   the three rank sums fixed at the reference's values, one cut excluding the reference's
+   squads, elevens, captains and moves in every week, and a zero objective, capped at 300
+   seconds. Infeasible is UNIQUE; a second plan that holds every row exactly and differs is
+   NOT_UNIQUE; anything else is UNKNOWN.
+3. **Free transfers 2 to 5.** With at least one free transfer and at most one move a week no
+   hit is possible, so free transfers 1 to 5 share their plans and their objective. Each
+   reference for 2 to 5 must equal the same shape and window's free-transfer-1 reference on
+   the four integers, and on the plan only where step 0.2 found UNIQUE. A reference not
+   proved within its cap is UNKNOWN and reported. A difference is a defect.
+4. **Instrument check.** On the ten three-week cells with free transfers 0 and 1, arm B0 at
+   seed 0 must report, stage by stage, the node count and simplex iterations that arm A's
+   log reports in step 0.1. Where they differ, B0's counters are not attributed to A and the
+   record says so.
+5. **Service references.** The unchanged service planner
+   (`tests/unit/device_horizon_reference.py::solve_reference`: native HiGHS primary, CP-SAT
+   tie-break, the application's budgets) for the five shapes, both windows and free
+   transfers 0 and 1, recording the primary status, whether the tie-break completed, move
+   uniqueness and the rank sums.
+
+## Timed runs
+
+The owner's PC runs every timed run, one at a time: Playwright's Chromium dedicated worker,
+unthrottled (own job at full rate), pinned to logical CPUs 0, 2, 6 and 10 (four physical
+cores of the highest efficiency class). Each run gets a new stage worker (a new HiGHS
+instance and heap), an unscored warm-up solve (the parity-24 fixture, free transfers 1,
+three weeks, arm A), a data-free kernel probe (300 million iterations after 50 million),
+and then the scored run. The cap is 300 seconds for the whole request, applied as the
+product applies its ceiling; the page stops a worker at 315 seconds and the outer watchdog
+at 330.
+
+The order is fixed and printed by `--plan order` of `tests/unit/device_horizon_stages.py`:
+three hard blocks, one per seed (0, 17, 29). In each block the groups run in the order
+above, shape 4 before shape 5, and the arms in the rotating order (A, B0, B), (B0, B, A),
+(B, A, B0), chosen by the cell's position in its block plus the block's number, so each
+hard cell meets each order once. A control block at seed 0 follows, its rotation
+continuing from the last hard cell. That is 72 hard and 36 control runs. No run is
+repeated or dropped; a run that does not report is a recorded failure. No other declared
+timing run overlaps these, and the system load is recorded after each run.
+
+The 7 December phone profile is not rerun. Times on a phone-class worker are never claimed
+from these runs; a projection, if made, uses only the 4.4 to 5.8 times relation already
+recorded and says so.
+
+## Recorded per run
+
+Each call's stage, status and seconds; for B0 and B the counters and improving solutions
+above; for B the start's objective and acceptance; the request total; the four integers
+and the plan; the probe; the stage at which a refused run stopped.
+
+## Identity
+
+A run is complete when all four stages prove optimal. Each complete run is compared:
+
+- with the device reference of its cell: all four integers equal;
+- with the service reference, where the service proved its primary and completed its
+  tie-break: `objective_scaled` and the three rank sums equal;
+- where the service proved its primary but its tie-break is only FEASIBLE:
+  `objective_scaled` equal and the device rank sums lexicographically no larger than the
+  service's;
+- in a cell with no proved device reference: every complete run in the cell, any arm or
+  seed, must agree on the four integers; a cell with one complete run is unreferenced and
+  makes no identity claim;
+- on the plan (squads, elevens, captains and moves in every week) only where step 0.2 found
+  UNIQUE.
+
+An identity failure is a defect of its arm, reported in full, and keeps that arm out of
+any later admission reading.
+
+## Decision rule
+
+Per group, on its six hard pairs (two shapes, three seeds). A request's total is its
+worker seconds over all calls. A refused or stopped run is censored at its total. For each
+pair, the ratio of two arms is an interval: both complete, the ratio itself; numerator
+complete and denominator censored, from 0 to numerator over the censored total; numerator
+censored and denominator complete, from the censored total over the denominator upward;
+both censored, unbounded.
+
+- **The lever (B over B0)** helps in a group when the median of the pairs' upper ends is at
+  most 0.80 and B proves at least as many of the six within the cap as B0. It hurts when the
+  median of the lower ends is at least 1.25 or B proves fewer. Otherwise no effect is shown.
+- **The instrument (B0 over A)** is neutral when the medians of the lower and upper ends lie
+  within 0.90 and 1.10 and the proofs are equal. Otherwise its effect is recorded, and the
+  lever is also read as B over A with the same rule.
+- Proofs within the cap per arm and group (out of six) are reported beside every verdict.
+- A run whose probe exceeds 1.15 times the session's median probe is flagged. The verdicts
+  are computed with and without flagged runs; where they differ, the group's verdict is not
+  determined.
+- The stage split (seconds per stage, per arm and group, with the stage each censored run
+  stopped in) is reported in full; it carries no verdict of its own.
+- Controls carry no verdict. A control cell where B takes more than 1.25 times A plus one
+  second is named.
+
+## What follows
+
+The verdicts and the stage split choose the next reading's single lever among: reduced-cost
+fixing that preserves optimality in the tie-break stages; one combined tie-break objective
+(lexicographic weights without the week constant) or HiGHS's own lexicographic objectives
+with zero tolerances, each proved to return the four-stage answer; or a swap-sequence
+search with its own proof of lexicographic identity. That reading gets its own
+declaration and a confirmation on GW13 and GW14 shapes with real sale prices that this
+reading did not use. Nothing here changes `admission.ts`, the member page or a flag.

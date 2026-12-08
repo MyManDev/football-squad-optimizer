@@ -69,8 +69,9 @@ def shape_of(member: dict[str, Any]) -> int:
 def timing_order() -> list[dict[str, Any]]:
     """The declared order: three hard blocks, one per seed, then the controls at seed 0."""
     runs: list[dict[str, Any]] = []
-    cell = 0
     for block, seed in enumerate(SEEDS):
+        # Each hard cell meets each arm order once across the three seeds.
+        cell = 0
         for free, window in GROUPS:
             for shape in HARD_SHAPES:
                 for arm in ARM_ORDERS[(cell + block) % 3]:
