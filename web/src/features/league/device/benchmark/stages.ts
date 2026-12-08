@@ -17,7 +17,7 @@
  */
 import type { Highs, OptionValue } from "highs";
 
-import { horizonProblem } from "../lp/horizon";
+import { horizonProblem, type HorizonBudget } from "../lp/horizon";
 import type { LpSolver, Solution } from "../lp/problem";
 import { withinCeiling } from "../solve/ceiling";
 import { inSolverOrder } from "../solve/week";
@@ -277,6 +277,8 @@ export interface StagesCommand {
   seed: number;
   cap_seconds: number;
   output_flag?: boolean;
+  /** The budget rows of the reading that declares them; absent is the plain model. */
+  budget?: HorizonBudget;
 }
 
 /**
@@ -284,7 +286,7 @@ export interface StagesCommand {
  * is built first and timed apart, then `horizonReply` runs inside the declared cap.
  */
 export function runStages(highs: Highs, sink: LogSink, command: Omit<StagesCommand, "kind">) {
-  const { request, arm, seed, cap_seconds, output_flag } = command;
+  const { request, arm, seed, cap_seconds, output_flag, budget = "plain" } = command;
   const started = performance.now();
   sink.calls.length = 0;
   let primaryStart: Map<string, number> | undefined;
@@ -294,12 +296,12 @@ export function runStages(highs: Highs, sink: LogSink, command: Omit<StagesComma
       document,
       request.entry,
       request.window,
-      horizonProblem(document, request.entry, request.window),
+      horizonProblem(document, request.entry, request.window, "reduced", budget),
     );
   }
   const startSeconds = (performance.now() - started) / 1000;
   const stages = stageSolver(highs, { arm, seed, primaryStart, outputFlag: output_flag, sink });
-  const reply = horizonReply(withinCeiling(stages.solver, cap_seconds), request);
+  const reply = horizonReply(withinCeiling(stages.solver, cap_seconds), request, budget);
   return {
     reply,
     tiers: reply.kind === "answer" ? horizonTiers(request, reply.answer) : null,

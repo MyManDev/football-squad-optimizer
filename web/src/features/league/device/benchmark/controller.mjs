@@ -11,7 +11,10 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const web = resolve(here, "../../../../..");
 const project = resolve(web, "..");
 const poolMode = process.argv.includes("--pool-mode=full") ? "full" : "reduced";
-const suffix = poolMode === "full" ? "-full" : "";
+// A reading that runs beside another one builds into its own directories.
+const buildName = process.argv.find((arg) => arg.startsWith("--build-name="))?.slice(13);
+if (buildName !== undefined && !/^[a-z0-9]+$/.test(buildName)) throw new Error("Bad build name");
+const suffix = (poolMode === "full" ? "-full" : "") + (buildName ? `-${buildName}` : "");
 const browserDist = resolve(project, `.codex-tmp/real-horizon${suffix}-browser`);
 const nodeDist = resolve(web, "node_modules/.cache/device-horizon");
 const nodeBundle = resolve(nodeDist, `real-horizon${suffix}-node.mjs`);

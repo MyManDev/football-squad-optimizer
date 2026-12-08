@@ -128,12 +128,17 @@ def sha256(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def build_arguments(build_name: str | None) -> list[str]:
+    """A reading that runs beside another builds the controller into its own directories."""
+    return [f"--build-name={build_name}"] if build_name else []
+
+
 class Controller:
     """One benchmark controller process, spoken to by JSON lines."""
 
-    def __init__(self, runtime: str) -> None:
+    def __init__(self, runtime: str, build_name: str | None = None) -> None:
         self.proc = subprocess.Popen(
-            ["node", str(CONTROLLER), runtime],
+            ["node", str(CONTROLLER), runtime, *build_arguments(build_name)],
             cwd=ROOT / "web",
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -175,9 +180,11 @@ class Controller:
 
 
 @contextmanager
-def pinned_browser(cpus: list[int], emit: Callable[[Any], None]) -> Iterator[Controller]:
+def pinned_browser(
+    cpus: list[int], emit: Callable[[Any], None], build_name: str | None = None
+) -> Iterator[Controller]:
     """The unthrottled dedicated-worker runtime inside an owned job on the declared CPUs."""
-    controller = Controller("browser")
+    controller = Controller("browser", build_name)
     job = None
     owned: list[psutil.Process] = []
     errors: list[str] = []
@@ -244,8 +251,8 @@ def pinned_browser(cpus: list[int], emit: Callable[[Any], None]) -> Iterator[Con
         )
 
 
-def started_node() -> Controller:
-    controller = Controller("node")
+def started_node(build_name: str | None = None) -> Controller:
+    controller = Controller("node", build_name)
     if controller.receive().get("event") != "boot":
         raise RuntimeError("Node controller did not boot")
     controller.send({"command": "go"})
@@ -254,13 +261,15 @@ def started_node() -> Controller:
     return controller
 
 
-def node_worker(tasks: list[dict[str, Any]], emit: Callable[[Any], None]) -> None:
+def node_worker(
+    tasks: list[dict[str, Any]], emit: Callable[[Any], None], build_name: str | None = None
+) -> None:
     """One untimed Node controller working through its share of step 0, in order.
 
     A solver abort leaves that wasm instance unusable, so the process is replaced and
     the task is tried once more; every attempt is recorded.
     """
-    controller = started_node()
+    controller = started_node(build_name)
     try:
         for task in tasks:
             for attempt in (0, 1):
@@ -273,7 +282,7 @@ def node_worker(tasks: list[dict[str, Any]], emit: Callable[[Any], None]) -> Non
                     break
                 if controller.finish():
                     emit({"event": "node_exit", "stderr": "".join(controller.stderr)[-3000:]})
-                controller = started_node()
+                controller = started_node(build_name)
     finally:
         if controller.finish():
             emit({"event": "node_exit", "stderr": "".join(controller.stderr)[-3000:]})
