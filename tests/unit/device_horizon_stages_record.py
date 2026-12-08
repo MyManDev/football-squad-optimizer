@@ -35,6 +35,25 @@ def manifest(path: Path) -> dict[str, Any]:
     return {"file": path.name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def committed_text(record: dict[str, Any]) -> str:
+    """The record as committed: compact, keys sorted, and a stage row without the counters
+    its arm does not record (A records none in timed runs), so the file stays small."""
+
+    def pruned(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: [{k: v for k, v in row.items() if v is not None} for row in item]
+                if key == "stages" and isinstance(item, list)
+                else pruned(item)
+                for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [pruned(item) for item in value]
+        return value
+
+    return json.dumps(pruned(record), separators=(",", ":"), allow_nan=False, sort_keys=True)
+
+
 def plan_of(weeks: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     keys = ("squad", "starting_xi", "transfers_in", "transfers_out")
     return [
@@ -647,7 +666,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "step0": step0,
         "timing": timing,
     }
-    text = json.dumps(record, indent=1, allow_nan=False, sort_keys=True)
+    text = committed_text(record)
     args.output.write_text(text + "\n", encoding="utf-8")
     print(f"{len(text)} bytes")
 

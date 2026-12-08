@@ -8,7 +8,6 @@ else and changes nothing.
 from __future__ import annotations
 
 import argparse
-import json
 import statistics
 from pathlib import Path
 from typing import Any
@@ -16,6 +15,7 @@ from typing import Any
 from tests.unit.device_horizon_stages_record import (
     PROBE_FLAG,
     STAGES,
+    committed_text,
     compare,
     four,
     lever_verdict,
@@ -344,7 +344,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "step0": step0,
         "timing": timing,
     }
-    text = json.dumps(record, indent=1, allow_nan=False, sort_keys=True)
+    text = committed_text(record)
     args.output.write_text(text + "\n", encoding="utf-8")
     print(f"{len(text)} bytes")
 

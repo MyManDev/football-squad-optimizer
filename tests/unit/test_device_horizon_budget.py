@@ -6,6 +6,7 @@ from collections import Counter
 
 from tests.unit.device_horizon_budget import cell_order, step0_tasks, timing_order
 from tests.unit.device_horizon_budget_record import verdict
+from tests.unit.device_horizon_stages_record import committed_text
 
 
 def test_every_cell_meets_both_arm_orders_and_every_seed() -> None:
@@ -61,3 +62,13 @@ def test_the_lever_helps_only_when_the_upper_ends_say_so() -> None:
         run(c, s, "T", 5.0, complete=(c, s) != ("c1", 0)) for c in index for s in (0, 17, 29)
     ]
     assert verdict(fewer, index, keys)["verdict"] == "hurts"
+
+
+def test_a_committed_record_leaves_out_counters_an_arm_does_not_record() -> None:
+    record = {
+        "runs": [{"stages": [{"stage": "primary", "nodes": None, "seconds": 1.5}], "four": None}]
+    }
+    assert (
+        committed_text(record)
+        == '{"runs":[{"four":null,"stages":[{"seconds":1.5,"stage":"primary"}]}]}'
+    )
