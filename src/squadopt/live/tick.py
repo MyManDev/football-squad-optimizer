@@ -22,6 +22,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final, Literal
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError, DataSourceError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -30,7 +31,6 @@ from squadopt.data.payloads.fpl_live import (
     next_open_deadline,
     scored_gameweeks,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 from squadopt.live.recommendation import SUPPORTED_TARGET_GAMEWEEK, infer_season
 

@@ -34,6 +34,7 @@ from squadopt.live import (
     calibration_markdown,
     measure_live_calibration,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.preflight import (
     compute_table_sha256,
     preflight_report_to_markdown,
@@ -153,6 +154,7 @@ def main() -> int:
             residual_history=residual_history,
             interval_lower_quantile=arguments.interval_lower_quantile,
             interval_upper_quantile=arguments.interval_upper_quantile,
+            capture_reader=FILE_CAPTURE_READER,
         )
     except DataError as error:
         print(f"Live calibration could not be measured:\n  {error}")

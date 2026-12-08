@@ -38,7 +38,10 @@ import squadopt.application.ports as ports_home
 import squadopt.platform.storage as storage_home
 from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.contracts.league_tree import LEGACY_TREE, PublishedLeague
+from squadopt.data.capture import CaptureReader
+from squadopt.data.snapshots import list_snapshot_ids, read_snapshot, write_snapshot
 from squadopt.platform.storage import league_documents as files
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
@@ -92,7 +95,22 @@ def _tree_lookup(root: Path) -> Arguments:
     return (root, 42), {}
 
 
-REGISTRY = tuple(
+def _read_capture(tmp_path: Path) -> Arguments:
+    metadata = write_snapshot(
+        tmp_path,
+        source="synthetic",
+        captured_at_utc="2026-09-01T12:00:00Z",
+        payloads={"example.json": b"{}"},
+    )
+    return (tmp_path, metadata.snapshot_id), {}
+
+
+def _list_captures(tmp_path: Path) -> Arguments:
+    _read_capture(tmp_path)
+    return (tmp_path,), {"source": "synthetic"}
+
+
+LEAGUE_CALLS = tuple(
     Registration(LeagueDocuments, files.LEAGUE_DOCUMENTS, method.__name__, method, sample)
     for method, sample in (
         (files.read_league_directory, _populated_directory),
@@ -101,6 +119,13 @@ REGISTRY = tuple(
         (files.device_plan_sha256, _plan),
         (files.find_league_tree, _tree_lookup),
     )
+)
+REGISTRY = (
+    *LEAGUE_CALLS,
+    Registration(CaptureReader, FILE_CAPTURE_READER, "read_snapshot", read_snapshot, _read_capture),
+    Registration(
+        CaptureReader, FILE_CAPTURE_READER, "list_snapshot_ids", list_snapshot_ids, _list_captures
+    ),
 )
 
 #: The shared durable-state primitives `platform.storage` holds beside the adapters (ADR 0011,

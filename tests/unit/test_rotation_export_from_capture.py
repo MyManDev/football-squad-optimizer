@@ -55,6 +55,7 @@ from squadopt.data.sources.club_news_coding import (
     coding_prompt_sha256,
 )
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SAMPLE = Path(__file__).resolve().parents[2] / "data" / "sample"
 FIXTURE = SAMPLE / "club_news_v1.fixture.json"
@@ -141,7 +142,7 @@ def _export(
         club_news_snapshot=news,
         table_name="table",
     )
-    export_rotation_evidence(request, repository_commit=COMMIT)
+    export_rotation_evidence(request, repository_commit=COMMIT, capture_reader=FILE_CAPTURE_READER)
     return pd.read_csv(tmp_path / output / "table.csv")
 
 
@@ -313,7 +314,7 @@ def test_the_manifest_lists_every_response_the_capture_held(tmp_path: Path) -> N
         table_name="table",
     )
 
-    export_rotation_evidence(request, repository_commit=COMMIT)
+    export_rotation_evidence(request, repository_commit=COMMIT, capture_reader=FILE_CAPTURE_READER)
 
     manifest = json.loads((tmp_path / "out" / "table.manifest.json").read_text(encoding="utf-8"))
     assert len(manifest["response_sha256s"]) == 2
@@ -393,7 +394,9 @@ def test_a_capture_with_no_response_is_refused(tmp_path: Path) -> None:
     )
 
     with pytest.raises(DataError, match="no model response"):
-        export_rotation_evidence(request, repository_commit=COMMIT)
+        export_rotation_evidence(
+            request, repository_commit=COMMIT, capture_reader=FILE_CAPTURE_READER
+        )
 
 
 def test_documents_fetched_after_the_decision_capture_refuse_the_week(tmp_path: Path) -> None:
@@ -690,6 +693,7 @@ def _summary(tmp_path: Path, coded: tuple[CodedClub, ...]) -> tuple[Any, pd.Data
             table_name="table",
         ),
         repository_commit=COMMIT,
+        capture_reader=FILE_CAPTURE_READER,
     )
     table = pd.read_csv(tmp_path / "out" / "table.csv").set_index("player_id")
     manifest = json.loads((tmp_path / "out" / "table.manifest.json").read_text(encoding="utf-8"))

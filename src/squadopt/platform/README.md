@@ -148,8 +148,8 @@ The file adapters behind the storage ports of ADR 0011 (decision 1), one module 
 each exports a stateless frozen slots dataclass singleton annotated with its port, calls the
 `data` functions unchanged or holds code moved verbatim, and is wired into the use cases by the
 composition roots (`weekly_operations.py`, `cli.py`, `publication_workers.py` and the scripts).
-`tests/architecture/test_storage_ports.py` checks each method of `FileLeagueDocuments` against
-the `LeagueDocuments` protocol. The subpackage also holds the shared
+`tests/architecture/test_storage_ports.py` checks each adapter against its port.
+The subpackage also holds the shared
 durable-state primitives every unit above it uses (ADR 0011, decision 3): the queue lock, the
 store probe, handoff retention and the backup command.
 
@@ -157,6 +157,7 @@ store probe, handoff retention and the backup command.
 | --- | --- |
 | `storage/__init__.py` | Names the adapter groups and their contracts. |
 | `storage/league_documents.py` | Reads the operator league list, published directory, device digest and legacy member identity. Writes the directory and supplies the `LEAGUE_DOCUMENTS` adapter to publication and settlement. |
+| `storage/capture_reader.py` | Filesystem adapter for the verified capture reader. |
 | `storage/_queue_lock.py` | Short metadata transactions under an OS lock that is released when its process dies; also used by `weekly_journal` and `benchmark_capture`. |
 | `storage/store_probe.py` | Proves that the shared store provides what the adapters rely on before the backend serves. |
 | `storage/projection_retention.py` | Retains a handoff's exact bytes by capture before the gameweek alias is published. |
