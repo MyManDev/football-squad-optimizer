@@ -1,8 +1,8 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-12-07T09:25:19Z",
+  "generated_at_utc": "2026-12-08T02:09:08Z",
   "payload": {
-    "captured_at_utc": "2026-12-07T09:15:56.826674Z",
+    "captured_at_utc": "2026-12-08T02:01:13.347131Z",
     "league_total_average_score": 167.0,
     "our_total_realized_net_score": 168.0,
     "ownership": {
@@ -13,19 +13,19 @@
         437730,
         503139
       ],
-      "effective_ownership": 333.1,
+      "effective_ownership": 332.7,
       "gameweek": 5,
       "least_owned_starter": 503139,
-      "mean_starter_ownership": 23.281818181818185,
+      "mean_starter_ownership": 23.245454545454546,
       "most_owned_starter": 223094,
       "ownership_percent": {
         "204936": 6.5,
         "216616": 2.5,
-        "219168": 29.1,
+        "219168": 29.0,
         "223094": 77.0,
         "226182": 11.8,
-        "244723": 3.5,
-        "244850": 43.7,
+        "244723": 3.4,
+        "244850": 43.4,
         "437730": 5.1,
         "446008": 13.3,
         "490145": 0.7,
@@ -235,14 +235,14 @@
     },
     "scored_gameweeks": 3,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
+    "source_snapshot_id": "fpl-live-20261208T020113Z-caf070c2c02b",
     "total_difference_to_average": 1.0,
     "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 23% ownership.",
     "verdict_code": "standing",
     "verdict_params": {
       "caveat": "noise",
       "difference": 1.0,
-      "mean_starter_ownership": 23.3,
+      "mean_starter_ownership": 23.2,
       "scored": 3
     },
     "weeks": [
@@ -390,12 +390,12 @@
         "our_realized_score": null
       },
       {
-        "average_entry_score": null,
+        "average_entry_score": 48.0,
         "deadline_utc": "2026-12-05T11:00:00Z",
         "difference_to_average": null,
-        "finished": false,
+        "finished": true,
         "gameweek": 14,
-        "highest_score": null,
+        "highest_score": 122.0,
         "our_projected_score": null,
         "our_realized_net_score": null,
         "our_realized_score": null

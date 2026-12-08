@@ -12,7 +12,11 @@ Then the content. Two things can be wrong there and only one of them used to fai
 the publication must be the one just deployed rather than the previous one, and it must be
 of the gameweek the release is for. The second is what ``--settled`` states. Without it the
 verifier printed the settled weeks and returned ALL GOOD whatever they were, so a release
-that published an unsettled week, or last week's, passed.
+that published an unsettled week, or last week's, passed. A week is over on the scoreboard
+once it says ``finished``: the game's event says so, or every match of the week is finished
+and the members' weeks are scored from their picks. ``data_checked`` is the game's own check,
+which follows the last match by many hours, so a morning run that starts once the matches
+are over publishes the week before that check.
 
 A request that gets no answer at all (a refused or reset connection, a DNS failure, a
 timeout) is a failed check with status 0, not a traceback. A content document is one counted
@@ -402,13 +406,15 @@ def main(
         path = f"/data/{tree}/scoreboard.json"
         weeks = _objects(_payload(_document(path), path), "gameweeks", path)
         failures += weeks is None
-        settled = [
-            week.get("gameweek")
-            for week in weeks or []
-            if week.get("finished") and week.get("data_checked")
-        ]
+        # `finished` is the scoreboard's word for over, as the gate's since #1567; the
+        # game's `data_checked` is printed, not required.
+        settled = [week.get("gameweek") for week in weeks or [] if week.get("finished")]
+        checked = [week.get("gameweek") for week in weeks or [] if week.get("data_checked")]
         settled_by_tree.append(settled)
-        print(f"  scoreboard gameweeks={None if weeks is None else len(weeks)} settled={settled}")
+        print(
+            f"  scoreboard gameweeks={None if weeks is None else len(weeks)}"
+            f" settled={settled} checked={checked}"
+        )
 
     # The season is the one the site index names as latest, so the status document is found
     # again when the season turns over instead of being read from last season's path.
