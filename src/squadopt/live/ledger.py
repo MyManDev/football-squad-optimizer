@@ -68,9 +68,9 @@ import pandas as pd
 
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import replace_retrying
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError, RenameRefusedError
-from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_event_outcomes, live_payload
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, live_event_outcomes, live_payload
 from squadopt.evaluation.models import EvaluationValidationError, ScoringBasis
 from squadopt.evaluation.scoring import complete_optimization_decision
 from squadopt.live.errors import LedgerError as LedgerError

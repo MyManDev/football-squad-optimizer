@@ -10,9 +10,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from squadopt.application.views import JsonValue, _View
+from squadopt.data.capture import CapturedSnapshot, payload_checksum
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, payload_checksum
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FIXTURES_PAYLOAD,
     FPL_LIVE_SOURCE,

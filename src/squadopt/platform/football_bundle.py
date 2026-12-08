@@ -34,6 +34,7 @@ from squadopt.live import infer_season, read_inputs, read_projection_handoff
 from squadopt.live.football_artifact import football_artifact_path, read_football_forecast
 from squadopt.platform.football_minute_basis import _basis_from_snapshot, football_components_path
 from squadopt.platform.official_injury_capture import REPORT_PAYLOAD, read_official_injury_capture
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.projection_retention import _safe
 from squadopt.platform.weekly_journal import WeeklyJournalError, fingerprint_paths
 
@@ -361,6 +362,7 @@ def _validate(
             files["rotation_table"],
             club_news_source=snapshot_root / news_capture_id,
             snapshot_root=snapshot_root,
+            capture_reader=FILE_CAPTURE_READER,
         )
         identities["news"] = _capture_record(news)
     official_report = None

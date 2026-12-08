@@ -37,6 +37,7 @@ from squadopt.live import (
 )
 from squadopt.planning.native_highs import native_window_executor
 from squadopt.platform.native_windows import execute_native_window
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 _WORKER_CONTEXT: dict[str, Any] = {}
 #: Whether this process's renders bind the native window executor. Kept apart from
@@ -90,6 +91,7 @@ def _worker_init(
                 Path(rotation_evidence),
                 club_news_source=Path(club_news_source),
                 snapshot_root=Path(snapshot_root),
+                capture_reader=FILE_CAPTURE_READER,
             )
             if rotation_evidence and club_news_source
             else None

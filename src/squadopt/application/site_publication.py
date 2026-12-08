@@ -6,9 +6,9 @@ from pathlib import Path
 
 from squadopt.application.season import TickRequest, plan_season_tick
 from squadopt.application.site import SiteBuildReport, build_site
+from squadopt.data.capture import CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE
 from squadopt.live import infer_season, load_ledger
 from squadopt.live.tick import HeldSnapshot, LedgerState, TickConfig, plan_tick
 
@@ -44,7 +44,9 @@ class SiteSeasonUnavailableError(DataError):
     """The read-only publication could not infer a season."""
 
 
-def publish_site(request: SitePublicationRequest) -> SitePublicationResult:
+def publish_site(
+    request: SitePublicationRequest, *, capture_reader: CaptureReader
+) -> SitePublicationResult:
     """Read a view of the scheduler and ledger, without executing a tick action."""
 
     now_utc = request.now_utc or datetime.now(UTC).replace(microsecond=0).isoformat().replace(
@@ -54,7 +56,7 @@ def publish_site(request: SitePublicationRequest) -> SitePublicationResult:
     season = request.season
     snapshot = None
     if request.snapshot_id is not None:
-        snapshot = read_snapshot(request.snapshot_root, request.snapshot_id)
+        snapshot = capture_reader.read_snapshot(request.snapshot_root, request.snapshot_id)
         if snapshot.metadata.source != FPL_LIVE_SOURCE:
             raise DataError(
                 f"Site capture {request.snapshot_id!r} is not an {FPL_LIVE_SOURCE} capture."
@@ -71,7 +73,7 @@ def publish_site(request: SitePublicationRequest) -> SitePublicationResult:
             config=TickConfig(),
         )
         if snapshot is None:
-            plan = plan_season_tick(tick)
+            plan = plan_season_tick(tick, capture_reader=capture_reader)
         else:
             pinned_season = season or infer_season(snapshot)
             entries = load_ledger(request.ledger_root, pinned_season)
@@ -94,9 +96,11 @@ def publish_site(request: SitePublicationRequest) -> SitePublicationResult:
     if season is None:
         raise SiteSeasonUnavailableError("Season could not be inferred; pass --season.")
     if request.include_league and snapshot is None:
-        identifiers = list_snapshot_ids(request.snapshot_root, source=FPL_LIVE_SOURCE)
+        identifiers = capture_reader.list_snapshot_ids(
+            request.snapshot_root, source=FPL_LIVE_SOURCE
+        )
         if identifiers:
-            snapshot = read_snapshot(request.snapshot_root, identifiers[-1])
+            snapshot = capture_reader.read_snapshot(request.snapshot_root, identifiers[-1])
     report = build_site(
         ledger_root=request.ledger_root,
         season=str(season),

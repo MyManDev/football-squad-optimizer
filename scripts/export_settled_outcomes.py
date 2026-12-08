@@ -72,6 +72,7 @@ from squadopt.features.settled_outcomes import (
     build_settled_outcomes,
     read_settled_outcomes_artifact,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _parse_arguments() -> argparse.Namespace:
@@ -96,7 +97,7 @@ def main() -> int:
         return 1
 
     try:
-        captures = _captures(arguments.snapshot_root)
+        captures = _captures(arguments.snapshot_root, capture_reader=FILE_CAPTURE_READER)
         pairs, skipped = pair_captures(captures)
     except (DataSourceError, SettledOutcomeExportError) as error:
         print(f"Refused: {error}")

@@ -41,11 +41,12 @@ import pandas as pd
 
 from squadopt.application.evidence_io import write_json, write_text
 from squadopt.data.atomic import REPLAY, write_bytes_once, write_document_once
+from squadopt.data.capture import CaptureReader
 from squadopt.data.checksums import compute_table_sha256
 from squadopt.data.errors import ConflictingBytesError
-from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
     availability_snapshot,
     gameweek_deadlines,
     live_event_outcomes,
@@ -88,18 +89,20 @@ class SettledOutcomesResult:
     skipped: tuple[str, ...]
 
 
-def export_settled_outcomes(request: SettledOutcomesRequest) -> SettledOutcomesResult:
+def export_settled_outcomes(
+    request: SettledOutcomesRequest, *, capture_reader: CaptureReader
+) -> SettledOutcomesResult:
     """Export only earlier finished/checked weeks visible by the selected decision capture."""
 
-    anchor = read_snapshot(request.snapshot_root, request.as_of_snapshot_id)
+    anchor = capture_reader.read_snapshot(request.snapshot_root, request.as_of_snapshot_id)
     if infer_season(anchor) != request.season:
         raise SettledOutcomeExportError("Selected capture is not from the requested season.")
     cutoff = as_instant(anchor.metadata.captured_at_utc)
     captures = tuple(
         capture
-        for capture in _captures(request.snapshot_root)
+        for capture in _captures(request.snapshot_root, capture_reader=capture_reader)
         if as_instant(capture.captured_at_utc) <= cutoff
-        and infer_season(read_snapshot(request.snapshot_root, capture.snapshot_id))
+        and infer_season(capture_reader.read_snapshot(request.snapshot_root, capture.snapshot_id))
         == request.season
     )
     available, skipped = pair_captures(captures)
@@ -182,12 +185,12 @@ class _Pair:
     pre_deadline: _Capture
 
 
-def _captures(snapshot_root: Path) -> tuple[_Capture, ...]:
+def _captures(snapshot_root: Path, *, capture_reader: CaptureReader) -> tuple[_Capture, ...]:
     """Every stored live capture that carries a bootstrap, oldest first."""
 
     captures: list[_Capture] = []
-    for identifier in list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE):
-        snapshot = read_snapshot(snapshot_root, identifier)
+    for identifier in capture_reader.list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE):
+        snapshot = capture_reader.read_snapshot(snapshot_root, identifier)
         if BOOTSTRAP_PAYLOAD not in snapshot.payloads:
             # What an interrupted capture leaves behind. One of those must not stop the rest.
             continue

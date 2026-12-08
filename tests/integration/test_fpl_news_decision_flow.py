@@ -46,6 +46,7 @@ from squadopt.platform.football_minute_basis import (
     football_components_path,
     load_football_minute_basis,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _official_world(tmp_path: Path, *, intervening_fixture=False):
@@ -298,7 +299,9 @@ def test_source_to_public_decision_preserves_official_facts_and_only_applies_bou
         tmp_path / "rotation",
         club_news_snapshot=news.snapshot_id,
     )
-    exported = export_rotation_evidence(request, repository_commit="0" * 40)
+    exported = export_rotation_evidence(
+        request, repository_commit="0" * 40, capture_reader=FILE_CAPTURE_READER
+    )
     table = read_rotation_evidence_artifact(exported["table_path"], exported["manifest_path"])
     assert CONTRACT_VERSION == "rotation_evidence_v4"
     observed = table.loc[table.rotation_claim_observed]
@@ -307,6 +310,7 @@ def test_source_to_public_decision_preserves_official_facts_and_only_applies_bou
         exported["table_path"],
         club_news_source=snapshots / news.snapshot_id,
         snapshot_root=snapshots,
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert words.source_check == SOURCE_CHECK_CITED_DOCUMENTS_HELD
     (word,) = words.words

@@ -75,11 +75,11 @@ from squadopt.contracts.league_tree import (
     write_league_directory,
 )
 from squadopt.data.atomic import replace_retrying
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
     EntryGameweekPoints,
     LeagueStanding,
     fpl_captured_league_standings,
@@ -179,7 +179,7 @@ class TrackedBaselines:
 def prepare_tracked_baselines(
     requests: Sequence[LeaguePublicationRequest],
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> TrackedBaselines:
     """Solve distinct entries before league rendering; page writers reuse these controls."""
     if not requests:
@@ -200,7 +200,7 @@ def prepare_tracked_baselines(
     ):
         raise DataError("Tracked baselines require one capture, projection and season.")
     prepared = [
-        prepare_league_publication(request, read_capture=read_capture) for request in requests
+        prepare_league_publication(request, capture_reader=capture_reader) for request in requests
     ]
     context = prepared[0]
     snapshot, inputs, season = context.snapshot, context.inputs, context.season
@@ -390,7 +390,9 @@ def published_standings(
     return scored, scores, places
 
 
-def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
+def resolve_live_snapshot_id(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> str:
     """The capture to read: the one named, or the most recent *live* one held.
 
     Only a live capture can serve the league tree; Top-100 and elite-picks captures share
@@ -399,10 +401,10 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """
 
     if requested:
-        if requested not in list_snapshot_ids(root):
+        if requested not in capture_reader.list_snapshot_ids(root):
             raise DataError(f"No snapshot {requested!r} under {root}.")
         return requested
-    live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+    live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
     if not live:
         raise DataError(f"No {FPL_LIVE_SOURCE}-* snapshots under {root}; capture one first.")
     return live[-1]
@@ -411,11 +413,11 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
 def prepare_league_publication(
     request: LeaguePublicationRequest,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> PreparedLeaguePublication:
     """Read and validate the capture/registry without solving or writing a publication."""
 
-    snapshot = (read_capture or read_snapshot)(request.snapshot_root, request.snapshot_id)
+    snapshot = capture_reader.read_snapshot(request.snapshot_root, request.snapshot_id)
     season = request.season or infer_season(snapshot)
     if request.training_seasons is not None:
         explicit_archive_seasons(request.training_seasons, current_season=season)
@@ -484,13 +486,13 @@ def publish_league(
     mapper: MemberMapper = map,
     on_prepared: Callable[[PreparedLeaguePublication], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
     baselines: TrackedBaselines | None = None,
+    capture_reader: CaptureReader,
 ) -> LeaguePublicationResult:
     """Publish the existing contracts; callbacks observe progress without owning the work."""
 
-    prepared = prepare_league_publication(request, read_capture=read_capture)
+    prepared = prepare_league_publication(request, capture_reader=capture_reader)
     if on_stage is not None:
         on_stage("prepared")
     if on_prepared is not None:
@@ -499,21 +501,20 @@ def publish_league(
         prepared,
         mapper=mapper,
         beside=beside,
-        read_capture=read_capture,
         on_stage=on_stage,
         baselines=baselines,
+        capture_reader=capture_reader,
     )
 
 
 def load_publication_manager_words(
     request: LeaguePublicationRequest,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> ManagerWords | None:
     """The manager's word for this publication, or ``None`` when it names no evidence.
 
-    ``read_capture`` is the publication's capture reader, so a weekly run's leagues read the
-    club-news and roster captures once between them rather than once per league.
+    A weekly run shares its capture reader across leagues for the club-news and roster reads.
     """
 
     if request.rotation_evidence is None and request.club_news_source is None:
@@ -527,7 +528,7 @@ def load_publication_manager_words(
         request.rotation_evidence,
         club_news_source=request.club_news_source,
         snapshot_root=request.snapshot_root,
-        read_capture=read_capture,
+        capture_reader=capture_reader,
     )
 
 
@@ -891,9 +892,9 @@ def publish_prepared_league(
     *,
     mapper: MemberMapper = map,
     beside: Sequence[PublishedLeague] = (),
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
     baselines: TrackedBaselines | None = None,
+    capture_reader: CaptureReader,
 ) -> LeaguePublicationResult:
     """Complete a prepared publication without rereading a possibly changing selector.
 
@@ -924,7 +925,7 @@ def publish_prepared_league(
     # or writes the league's path, so its histories carry over.
     legacy = settle_legacy_tree(site_data, (request.league_id,))
     out_dir = league_tree_dir(site_data, request.league_id)
-    manager_words = load_publication_manager_words(request, read_capture=read_capture)
+    manager_words = load_publication_manager_words(request, capture_reader=capture_reader)
     if manager_words is not None and (manager_words.season, manager_words.gameweek) != (
         season,
         int(inputs.deadline.gameweek),
@@ -1046,8 +1047,8 @@ def publish_prepared_league(
                 entry_ids=[entry.entry_id for entry in prepared.registrations],
                 out_dir=out_dir,
                 published=shown,
-                read_capture=read_capture,
                 baseline_record_root=request.baseline_record_root,
+                capture_reader=capture_reader,
             )
         )
     if request.record_root is not None and request.menu == "full":

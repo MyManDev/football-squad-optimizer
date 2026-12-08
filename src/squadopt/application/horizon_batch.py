@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
@@ -17,6 +18,7 @@ from squadopt.application.horizon_plans import (
     plan_horizon,
     write_horizon_plan,
 )
+from squadopt.data.capture import CaptureReader
 from squadopt.data.errors import DataError
 
 HORIZON_BATCH_CONTRACT_VERSION: Final = "live_transfer_horizon_batch_v2"
@@ -144,14 +146,16 @@ def _manifest(
 def plan_horizon_batch(
     request: HorizonBatchRequest,
     *,
-    planner: HorizonPlanner = plan_horizon,
+    planner: HorizonPlanner | None = None,
+    capture_reader: CaptureReader,
 ) -> HorizonBatchResult:
     """Run every requested horizon and join complete results in one manifest."""
 
+    solve = planner or partial(plan_horizon, capture_reader=capture_reader)
     plans: list[HorizonPlanResult] = []
     for horizon in request.horizons:
         plans.append(
-            planner(
+            solve(
                 HorizonPlanRequest(
                     snapshot_root=request.snapshot_root,
                     ledger_root=request.ledger_root,

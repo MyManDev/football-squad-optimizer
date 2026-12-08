@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -47,9 +47,9 @@ from squadopt.contracts.league_list import (
     LeagueListError,
     parse_legacy_record_league,
 )
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FPL_LIVE_SOURCE,
     EntryGameweekPoints,
@@ -1043,9 +1043,9 @@ def review_member_weeks(
     entry_ids: Sequence[int],
     selected_records: dict[tuple[int, int], dict[str, Any]] | None = None,
     published: PublishedCaptures | None = None,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     baseline_record_root: Path | None = None,
     other_league_weeks: set[tuple[int, int]] | None = None,
+    capture_reader: CaptureReader,
 ) -> dict[int, tuple[WeekReview, ...]]:
     """Review every recorded week of every member, newest gameweek first, from evidence only.
 
@@ -1065,8 +1065,8 @@ def review_member_weeks(
         raise SuggestionEvaluationError("The publication anchor belongs to another season.")
     cutoff = as_instant(as_of_snapshot.metadata.captured_at_utc)
     captures = []
-    for identifier in list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE):
-        captured = (read_capture or read_snapshot)(snapshot_root, identifier)
+    for identifier in capture_reader.list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE):
+        captured = capture_reader.read_snapshot(snapshot_root, identifier)
         if (
             as_instant(captured.metadata.captured_at_utc) <= cutoff
             and infer_season(captured) == season
@@ -1301,6 +1301,7 @@ def live_series_reading(
     league_id: int,
     entry_ids: Sequence[int],
     policy: DetectionPolicy = DEFAULT_DETECTION_POLICY,
+    capture_reader: CaptureReader,
 ) -> LiveSeriesReading:
     """Read how much the settled record can support, from the same reviews we publish.
 
@@ -1316,6 +1317,7 @@ def live_series_reading(
         season=season,
         league_id=league_id,
         entry_ids=entry_ids,
+        capture_reader=capture_reader,
     )
     return read_live_series(settled_member_week_comparisons(reviews, season=season), policy=policy)
 
@@ -1421,8 +1423,8 @@ def publish_suggestion_histories(
     out_dir: Path,
     published: PublishedCaptures,
     policy: DetectionPolicy = DEFAULT_DETECTION_POLICY,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     baseline_record_root: Path | None = None,
+    capture_reader: CaptureReader,
 ) -> tuple[Path, ...]:
     """Publish member-safe derived documents from existing verified, bounded captures.
 
@@ -1446,9 +1448,9 @@ def publish_suggestion_histories(
         entry_ids=entry_ids,
         selected_records=selected_records,
         published=published,
-        read_capture=read_capture,
         baseline_record_root=baseline_record_root,
         other_league_weeks=other_league_weeks,
+        capture_reader=capture_reader,
     )
     # Validate the whole replacement before writing the first member. An incomplete
     # record store must not turn a previously published week into a week that vanished.

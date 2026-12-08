@@ -39,13 +39,14 @@ from squadopt.application.projection_handoff import (
 from squadopt.application.projection_handoff import (
     build as _build_handoff,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.projection_retention import publish_retained_handoff
 
 
 def build(*args, **kwargs):
     """Retain capture-specific bytes on the historical script API as well."""
     kwargs.setdefault("writer", publish_retained_handoff)
-    return _build_handoff(*args, **kwargs)
+    return _build_handoff(*args, **kwargs, capture_reader=FILE_CAPTURE_READER)
 
 
 def main() -> int:

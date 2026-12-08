@@ -30,6 +30,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.cohorts import (
     MEMBERS_PER_PAGE,
     RankedCohort,
@@ -37,8 +38,7 @@ from squadopt.data.cohorts import (
     ranked_entries_from_pages,
 )
 from squadopt.data.errors import DataSourceError, InvalidValueError
-from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     entry_picks_payload,
     entry_squad_from_picks,

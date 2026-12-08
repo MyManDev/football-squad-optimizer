@@ -17,6 +17,7 @@ from squadopt.application import (
     plan_horizon_batch,
 )
 from squadopt.data.errors import DataError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _fingerprint(document: dict[str, object], field: str) -> str:
@@ -35,7 +36,8 @@ def _published_world(tmp_path: Path) -> tuple[dict[str, Any], Path]:
             archive_root=tmp_path / "archive",
             in_season_projection=world["handoff"],
             mode="replay",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     result = plan_horizon_batch(
         HorizonBatchRequest(
@@ -46,7 +48,8 @@ def _published_world(tmp_path: Path) -> tuple[dict[str, Any], Path]:
             in_season_projection=world["handoff"],
             horizons=(1, 3, 5),
             shadow_horizons=frozenset({3, 5}),
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     return world, result.manifest_path
 

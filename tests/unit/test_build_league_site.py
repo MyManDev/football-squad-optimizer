@@ -1,7 +1,7 @@
 """The league-site builder's two pure decisions: whose score, and from which week.
 
 Both are tested over hand-built payload bytes rather than a capture on disk, because
-``data/snapshots/`` is gitignored — a test that needed a real capture would pass on the
+``data/snapshots/`` is gitignored â€” a test that needed a real capture would pass on the
 machine that produced one and fail everywhere else.
 """
 
@@ -29,6 +29,7 @@ from squadopt.data.sources.fpl_live import (
     entry_history_payload,
     entry_picks_payload,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _history(rows: list[dict[str, Any]]) -> bytes:
@@ -315,9 +316,9 @@ def test_the_league_tree_is_built_from_the_latest_live_capture(tmp_path: Path) -
         payloads={"league-352490-standings-page-1.json": b"{}"},
     ).snapshot_id
 
-    assert resolve_live_snapshot_id(tmp_path, None) == live
+    assert resolve_live_snapshot_id(tmp_path, None, capture_reader=FILE_CAPTURE_READER) == live
     # Naming a capture is the operator's own choice and is checked against them all.
-    assert resolve_live_snapshot_id(tmp_path, cohort) == cohort
+    assert resolve_live_snapshot_id(tmp_path, cohort, capture_reader=FILE_CAPTURE_READER) == cohort
 
 
 def test_a_root_holding_no_live_capture_names_what_is_missing(tmp_path: Path) -> None:
@@ -329,7 +330,7 @@ def test_a_root_holding_no_live_capture_names_what_is_missing(tmp_path: Path) ->
     )
 
     with pytest.raises(DataError, match="No fpl-live"):
-        resolve_live_snapshot_id(tmp_path, None)
+        resolve_live_snapshot_id(tmp_path, None, capture_reader=FILE_CAPTURE_READER)
 
 
 def test_a_refused_advice_record_names_the_escape_a_deadline_needs(
@@ -339,7 +340,7 @@ def test_a_refused_advice_record_names_the_escape_a_deadline_needs(
 
     The published files are already on disk when this fires: only the record refused. An
     operator reading it minutes before a deadline must be told what to do next, or they
-    will improvise — and every improvisation here (deleting the record, pointing the build
+    will improvise â€” and every improvisation here (deleting the record, pointing the build
     somewhere else) destroys the evidence the record exists to be.
     """
 
@@ -348,8 +349,9 @@ def test_a_refused_advice_record_names_the_escape_a_deadline_needs(
     import scripts.build_league_site as build_league_site
 
     from squadopt.application.advice_record import AdviceRecordConflictError
+    from squadopt.data.capture import CaptureReader
 
-    def refuse(root: Path, requested: str | None) -> str:
+    def refuse(root: Path, requested: str | None, *, capture_reader: CaptureReader) -> str:
         raise AdviceRecordConflictError("advice/101/saf-puan/1.json: published_sha256 moved")
 
     monkeypatch.setattr(build_league_site, "resolve_live_snapshot_id", refuse)
@@ -416,8 +418,12 @@ def _by_hand_build(
         mapped.append(keywords)
         yield map
 
-    monkeypatch.setattr(build_league_site, "resolve_live_snapshot_id", lambda *_: "named-capture")
-    monkeypatch.setattr(build_league_site, "prepare_league_publication", lambda _: prepared)
+    monkeypatch.setattr(
+        build_league_site, "resolve_live_snapshot_id", lambda *_, capture_reader: "named-capture"
+    )
+    monkeypatch.setattr(
+        build_league_site, "prepare_league_publication", lambda _, *, capture_reader: prepared
+    )
     monkeypatch.setattr(build_league_site, "leagues_beside", lambda *_: ())
     monkeypatch.setattr(build_league_site, "league_mapper", mapper)
     monkeypatch.setattr(build_league_site, "publish_prepared_league", lambda *_, **__: built)

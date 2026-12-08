@@ -63,6 +63,7 @@ from squadopt.platform.club_news_fetch import (
     load_club_sources,
 )
 from squadopt.platform.club_news_model import AnthropicClubNewsProvider
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SAMPLE = Path(__file__).resolve().parents[2] / "data" / "sample"
 FIXTURE = SAMPLE / "club_news_v1.fixture.json"
@@ -291,7 +292,7 @@ def _export(root: Path, *, decision: str, news: str, output: Path) -> pd.DataFra
         club_news_snapshot=news,
         table_name="table",
     )
-    export_rotation_evidence(request, repository_commit=COMMIT)
+    export_rotation_evidence(request, repository_commit=COMMIT, capture_reader=FILE_CAPTURE_READER)
     return pd.read_csv(output / "table.csv")
 
 

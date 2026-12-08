@@ -24,6 +24,7 @@ from squadopt.live import InSeasonProjection, read_inputs, write_projection_hand
 from squadopt.live.football_artifact import forecast_digest
 from squadopt.platform import football_bundle as bundle
 from squadopt.platform.football_publication import publish_football_artifacts
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def dump(path, value):
@@ -396,6 +397,7 @@ def add_quiet_news(
             table_name=table_name,
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     case.update(news_capture_id=news.snapshot_id, rotation_table_path=outputs["table_path"])
     return outputs
@@ -437,6 +439,7 @@ def test_a_rotation_name_the_reader_refuses_is_refused_before_the_marker(case, t
             table_name="rotation-bundle",
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     case["rotation_table_path"] = accepted["table_path"]
     assert "rotation_table" in bundle.seal_football_bundle(**case).files

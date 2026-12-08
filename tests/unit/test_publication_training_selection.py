@@ -22,6 +22,7 @@ from squadopt.data.errors import DataSourceError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources import vaastav
 from squadopt.platform import publication_workers
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 ARCHIVES = ("2022-23", "2023-24", "2024-25")
 SELECTED = (*ARCHIVES, "2026-27")
@@ -75,6 +76,7 @@ def test_bad_selection_refuses_before_even_opening_the_capture(
             tmp_path / "handoffs",
             snapshot_id="not-present",
             training_seasons=selected,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -118,7 +120,7 @@ def test_parent_and_worker_only_open_selected_synthetic_archive_files(
 
         monkeypatch.setattr(league_publication, "build_league_views", stop)
         with pytest.raises(ReachedBoundary):
-            league_publication.publish_league(request)
+            league_publication.publish_league(request, capture_reader=FILE_CAPTURE_READER)
     assert opened == {
         f"{season}/{name}"
         for season in archives
@@ -253,10 +255,12 @@ def test_operator_cli_forwards_the_explicit_selection(
     if league:
         arguments.extend(("--league", "352490", "--snapshot-id", "named-capture"))
         monkeypatch.setattr(
-            build_league_site, "resolve_live_snapshot_id", lambda *_args: "named-capture"
+            build_league_site,
+            "resolve_live_snapshot_id",
+            lambda *_args, capture_reader: "named-capture",
         )
 
-        def prepared(request: Any) -> Any:
+        def prepared(request: Any, *, capture_reader: Any) -> Any:
             assert request.training_seasons == SELECTED
             raise ReachedBoundary
 

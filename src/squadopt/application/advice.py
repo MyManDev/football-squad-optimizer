@@ -64,8 +64,8 @@ from squadopt.application.top100_weight import (
     validate_top100_weight,
     weighted_projection,
 )
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError, DataSourceError
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.live import (
     Projection,
     RecommendationInputs,

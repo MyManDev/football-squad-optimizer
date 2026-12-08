@@ -22,9 +22,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final, Literal
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError, DataSourceError
-from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     GameweekDeadline,
     gameweek_deadlines,

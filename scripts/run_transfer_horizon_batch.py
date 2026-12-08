@@ -9,6 +9,7 @@ from scripts._experiment_cli import REPOSITORY_ROOT
 from squadopt.application import HorizonBatchRequest, plan_horizon_batch
 from squadopt.data.errors import DataError
 from squadopt.planning import TransferPlanningError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
 LEDGER_ROOT = REPOSITORY_ROOT / "data" / "ledger"
@@ -57,7 +58,8 @@ def main() -> int:
                 shadow_horizons=frozenset(horizon for horizon in horizons if horizon > 1),
                 deterministic_time_per_gameweek=arguments.deterministic_time_per_gameweek,
                 solver_wall_ceiling_seconds=arguments.solver_wall_ceiling_seconds,
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
     except (DataError, TransferPlanningError, OSError, TypeError, ValueError) as error:
         print(f"Could not build the transfer horizon batch:\n  {error}")

@@ -30,6 +30,7 @@ from squadopt.data.errors import DataSourceError
 from squadopt.data.snapshots import write_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.live import CONTROL_MODEL_NAME, handoff_path_for, read_projection_handoff
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.projection_retention import publish_retained_handoff
 from squadopt.prediction.component_dataset import (
     COMPONENT_HISTORY_WINDOW,
@@ -229,6 +230,7 @@ def _build(world: dict[str, Any], **kwargs: Any) -> tuple[Any, Path | None, dict
         world["handoff_root"],
         writer=publish_retained_handoff,
         **kwargs,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
 
@@ -849,7 +851,9 @@ def test_the_latest_capture_is_the_latest_live_one(world: dict[str, Any]) -> Non
         payloads={"league-352490-standings-page-1.json": b"{}"},
     )
 
-    assert producer._latest_snapshot_id(world["snapshot_root"]).startswith("fpl-live-")
+    assert producer._latest_snapshot_id(
+        world["snapshot_root"], capture_reader=FILE_CAPTURE_READER
+    ).startswith("fpl-live-")
 
 
 def test_an_older_capture_records_the_legacy_fallback_reason(world: dict[str, Any]) -> None:

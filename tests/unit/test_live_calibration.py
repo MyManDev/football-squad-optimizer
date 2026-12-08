@@ -28,6 +28,7 @@ from squadopt.live import (
     record_outcome,
 )
 from squadopt.live.ledger import extract_event_points
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SEASON = "2026-27"
 HISTORY_SEASON = "2025-26"
@@ -184,7 +185,10 @@ def test_the_live_series_is_computed_from_frozen_projections(
     recommendation: Recommendation = settled_world["recommendation"]
 
     result = measure_live_calibration(
-        settled_world["ledger_root"], SEASON, snapshot_root=settled_world["snapshot_root"]
+        settled_world["ledger_root"],
+        SEASON,
+        snapshot_root=settled_world["snapshot_root"],
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert result.settled_gameweeks == 1
@@ -220,12 +224,14 @@ def test_wide_intervals_cover_and_narrow_intervals_do_not(
         SEASON,
         snapshot_root=settled_world["snapshot_root"],
         residual_history=_residuals(spread=50.0),
+        capture_reader=FILE_CAPTURE_READER,
     )
     narrow = measure_live_calibration(
         settled_world["ledger_root"],
         SEASON,
         snapshot_root=settled_world["snapshot_root"],
         residual_history=_residuals(spread=0.001),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert wide.interval_live_coverage == pytest.approx(1.0)
@@ -239,7 +245,12 @@ def test_wide_intervals_cover_and_narrow_intervals_do_not(
 
 def test_no_settled_gameweek_means_no_report(tmp_path: Path) -> None:
     with pytest.raises(LiveCalibrationError, match="No settled gameweeks"):
-        measure_live_calibration(tmp_path / "ledger", SEASON, snapshot_root=tmp_path / "snapshots")
+        measure_live_calibration(
+            tmp_path / "ledger",
+            SEASON,
+            snapshot_root=tmp_path / "snapshots",
+            capture_reader=FILE_CAPTURE_READER,
+        )
 
 
 def test_a_missing_settle_capture_is_refused(settled_world: dict[str, Any]) -> None:
@@ -248,6 +259,7 @@ def test_a_missing_settle_capture_is_refused(settled_world: dict[str, Any]) -> N
             settled_world["ledger_root"],
             SEASON,
             snapshot_root=settled_world["snapshot_root"].parent / "elsewhere",
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -258,6 +270,7 @@ def test_a_malformed_residual_history_is_refused(settled_world: dict[str, Any]) 
             SEASON,
             snapshot_root=settled_world["snapshot_root"],
             residual_history=pd.DataFrame({"residual": [0.1, -0.1]}),
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -272,6 +285,7 @@ def test_the_markdown_states_contract_references_and_sample_caution(
         SEASON,
         snapshot_root=settled_world["snapshot_root"],
         residual_history=_residuals(spread=50.0),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     markdown = calibration_markdown(result)

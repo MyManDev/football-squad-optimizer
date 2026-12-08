@@ -14,6 +14,6 @@ The composition roots wire the singletons into the use cases:
 `squadopt.platform.publication_workers` and the scripts that call a changed use case. Under
 decision 3 this subpackage is the lowest of the seven platform deployment units, the shared
 durable-state primitives every other unit may import.
-`tests/architecture/test_storage_ports.py` holds each adapter to its port. It holds no adapter
-yet: each group lands in its own pull request.
+`tests/architecture/test_storage_ports.py` holds each adapter to its port.
+The capture reader is the first adapter.
 """

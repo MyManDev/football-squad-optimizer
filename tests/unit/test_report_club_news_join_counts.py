@@ -40,6 +40,7 @@ from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.features.rotation_evidence import build_rotation_evidence_table
 from squadopt.features.rotation_evidence_artifact import read_rotation_evidence_artifact
 from squadopt.platform.club_news_coverage import CodingStageReport, format_coding_stage
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 PROTOCOL = REPOSITORY / "docs" / "research" / "club_news_join_counts_gw8_prereg.md"
@@ -210,6 +211,7 @@ def _week(
             table_name=table_name,
         ),
         repository_commit=COMMIT,
+        capture_reader=FILE_CAPTURE_READER,
     )
     return root, news, Path(str(result["table_path"]))
 
@@ -1109,8 +1111,10 @@ def test_the_next_match_exclusion_asks_the_calendar_of_the_statements_own_club(
 
     root, news, table = _united_capture(tmp_path)
     published = read_rotation_evidence_artifact(table, table.with_suffix(".manifest.json"))
-    basis = _decision_fixture_basis(published, root)
-    words = load_manager_words(table, club_news_source=root / news, snapshot_root=root)
+    basis = _decision_fixture_basis(published, root, capture_reader=FILE_CAPTURE_READER)
+    words = load_manager_words(
+        table, club_news_source=root / news, snapshot_root=root, capture_reader=FILE_CAPTURE_READER
+    )
     assert basis is not None
     (word,) = words.words
     player_id = word.player_id if on_roster else max(basis[1]) + 1
@@ -1210,6 +1214,7 @@ def test_a_fixture_week_is_not_club_news(tmp_path: Path) -> None:
             table_name="fixture",
         ),
         repository_commit=COMMIT,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     with pytest.raises(report.JoinCountError, match="not from a club-news capture"):

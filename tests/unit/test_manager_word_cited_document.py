@@ -48,6 +48,7 @@ from squadopt.data.sources.club_news_coding import (
     coding_prompt_sha256,
 )
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 PUBLISHED = "2026-09-12T13:00:00Z"
 FETCHED = "2026-09-12T14:00:00Z"
@@ -146,9 +147,13 @@ def _read(tmp_path: Path, documents: tuple[RawDocument, ...]) -> ManagerWords:
             table_name="table",
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     return load_manager_words(
-        Path(str(result["table_path"])), club_news_source=root / news, snapshot_root=root
+        Path(str(result["table_path"])),
+        club_news_source=root / news,
+        snapshot_root=root,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
 

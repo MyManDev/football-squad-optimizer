@@ -20,14 +20,9 @@ from squadopt.application.commands import (
     decide,
     settle,
 )
+from squadopt.data.capture import CapturedSnapshot, CaptureReader, SnapshotMetadata
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import (
-    CapturedSnapshot,
-    SnapshotMetadata,
-    list_snapshot_ids,
-    read_snapshot,
-)
-from squadopt.data.sources import FPL_LIVE_SOURCE
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import LedgerError, infer_season, load_ledger
 from squadopt.live.tick import (
@@ -110,6 +105,8 @@ class TickResult:
 
 def _read_state(
     request: TickRequest,
+    *,
+    capture_reader: CaptureReader,
 ) -> tuple[list[HeldSnapshot], CapturedSnapshot | None, str | None, LedgerState]:
     # Four collectors share this root and an identifier begins with its source, so a
     # lexical listing orders by collector before capture time: a `fpl-top100` capture
@@ -122,11 +119,11 @@ def _read_state(
     # identifier for the decide and settle actions it emits, so an unfiltered listing
     # would aim those at a cohort capture and disagree with the ``latest`` whose calendar
     # they were planned from.
-    identifiers = list_snapshot_ids(request.snapshot_root, source=FPL_LIVE_SOURCE)
+    identifiers = capture_reader.list_snapshot_ids(request.snapshot_root, source=FPL_LIVE_SOURCE)
     held: list[HeldSnapshot] = []
     latest: CapturedSnapshot | None = None
     for identifier in identifiers:
-        snapshot = read_snapshot(request.snapshot_root, identifier)
+        snapshot = capture_reader.read_snapshot(request.snapshot_root, identifier)
         held.append(HeldSnapshot(identifier, snapshot.metadata.captured_at_utc))
         latest = snapshot
     season = request.season or (infer_season(latest) if latest is not None else None)
@@ -140,10 +137,10 @@ def _read_state(
     return held, latest, season, ledger
 
 
-def plan_season_tick(request: TickRequest) -> TickPlan:
+def plan_season_tick(request: TickRequest, *, capture_reader: CaptureReader) -> TickPlan:
     """Read current application state and return the pure live-domain plan."""
 
-    held, latest, season, ledger = _read_state(request)
+    held, latest, season, ledger = _read_state(request, capture_reader=capture_reader)
     return plan_tick(
         now_utc=request.now_utc,
         held=held,
@@ -162,6 +159,7 @@ def _execute_action(
     season: str | None,
     capture: CaptureOperation | None,
     panel_builder: PanelBuilder,
+    capture_reader: CaptureReader,
 ) -> TickValue:
     if action.kind == "capture":
         if capture is None:
@@ -185,6 +183,7 @@ def _execute_action(
                 mode="live",
             ),
             panel_builder=panel_builder,
+            capture_reader=capture_reader,
         )
     if action.kind == "settle":
         if action.gameweek is None:
@@ -198,7 +197,8 @@ def _execute_action(
                 ledger_root=request.ledger_root,
                 summary_root=request.summary_root,
                 summary_output=request.summary_output,
-            )
+            ),
+            capture_reader=capture_reader,
         )
     raise DataError(f"Tick action {action.kind!r} does not change application state.")
 
@@ -210,6 +210,7 @@ def run_season_tick(
     panel_builder: PanelBuilder = build_panel,
     dry_run: bool = False,
     observer: TickObserver | None = None,
+    capture_reader: CaptureReader,
 ) -> TickResult:
     """Execute everything due now, re-planning once after any capture.
 
@@ -218,7 +219,7 @@ def run_season_tick(
     can map the same failure to their own transport without changing command behavior.
     """
 
-    plan = plan_season_tick(request)
+    plan = plan_season_tick(request, capture_reader=capture_reader)
     plans = [plan]
     if observer is not None:
         observer.planned(plan, replanned=False)
@@ -237,6 +238,7 @@ def run_season_tick(
                 season=season,
                 capture=capture,
                 panel_builder=panel_builder,
+                capture_reader=capture_reader,
             )
         except Exception as error:
             if observer is not None:
@@ -250,7 +252,7 @@ def run_season_tick(
         for action in plan.actions:
             if action.kind == "capture":
                 perform(action, plan.season)
-        plan = plan_season_tick(request)
+        plan = plan_season_tick(request, capture_reader=capture_reader)
         plans.append(plan)
         if observer is not None:
             observer.planned(plan, replanned=True)

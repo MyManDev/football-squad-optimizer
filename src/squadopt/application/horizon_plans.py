@@ -20,9 +20,9 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE
 from squadopt.live import (
     CONTROL_MODEL_NAME,
     IN_SEASON_CONTROL_MODEL_VERSIONS,
@@ -117,7 +117,9 @@ class HorizonPlanResult:
         object.__setattr__(self, "document", MappingProxyType(dict(self.document)))
 
 
-def _resolve_snapshot(root: Path, requested: str | None) -> tuple[str, CapturedSnapshot]:
+def _resolve_snapshot(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> tuple[str, CapturedSnapshot]:
     """The capture a horizon plan projects from, named or chosen.
 
     Several collectors share this root and an identifier begins with its source, so a
@@ -128,7 +130,7 @@ def _resolve_snapshot(root: Path, requested: str | None) -> tuple[str, CapturedS
     """
 
     if requested is not None:
-        identifiers = list_snapshot_ids(root)
+        identifiers = capture_reader.list_snapshot_ids(root)
         if requested not in identifiers:
             raise DataError(
                 f"No snapshot {requested!r} under {root}. Held: "
@@ -136,11 +138,11 @@ def _resolve_snapshot(root: Path, requested: str | None) -> tuple[str, CapturedS
             )
         snapshot_id = requested
     else:
-        live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+        live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
         if not live:
             raise DataError(f"No {FPL_LIVE_SOURCE} snapshots under {root}.")
         snapshot_id = live[-1]
-    return snapshot_id, read_snapshot(root, snapshot_id)
+    return snapshot_id, capture_reader.read_snapshot(root, snapshot_id)
 
 
 def _player_rows(frame: pd.DataFrame) -> list[dict[str, object]]:
@@ -322,10 +324,14 @@ def _initial_state_fingerprint(held: HeldSquad) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def plan_horizon(request: HorizonPlanRequest) -> HorizonPlanResult:
+def plan_horizon(
+    request: HorizonPlanRequest, *, capture_reader: CaptureReader
+) -> HorizonPlanResult:
     """Plan, validate, and immutably record one deterministic transfer horizon."""
 
-    snapshot_id, snapshot = _resolve_snapshot(request.snapshot_root, request.snapshot_id)
+    snapshot_id, snapshot = _resolve_snapshot(
+        request.snapshot_root, request.snapshot_id, capture_reader=capture_reader
+    )
     season = request.season or infer_season(snapshot)
     handoff = read_projection_handoff(request.in_season_projection)
     if handoff.model_name != CONTROL_MODEL_NAME:

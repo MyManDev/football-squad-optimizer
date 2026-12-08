@@ -41,6 +41,7 @@ from squadopt.data.sources import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
 from squadopt.data.sources.fpl_live import live_event_outcomes, live_payload
 from squadopt.data.timestamps import as_instant
 from squadopt.live import infer_season
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 DEFAULT_JSON_OUTPUT = REPOSITORY_ROOT / "docs" / "live_price_honesty.json"
 DEFAULT_MARKDOWN_OUTPUT = REPOSITORY_ROOT / "docs" / "live_price_honesty.md"
@@ -86,6 +87,7 @@ def measure(data_root: Path, season: str, through_gameweek: int | None) -> dict[
         league_id=league_id,
         entry_ids=entries,
         selected_records=selected,
+        capture_reader=FILE_CAPTURE_READER,
     )
     by_identifier = {capture.metadata.snapshot_id: capture for capture in captures}
     outcomes: dict[tuple[str, int], pd.DataFrame] = {}

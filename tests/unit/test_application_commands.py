@@ -25,6 +25,7 @@ from squadopt.data.snapshots import write_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, live_payload
 from squadopt.live import LedgerError, load_ledger
 from squadopt.platform.cli import main as cli_main
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 @pytest.fixture(name="world")
@@ -80,7 +81,11 @@ def test_missing_capture_names_an_existing_season_command(
 ) -> None:
     request = replace(_decide_request(world), snapshot_root=tmp_path / "empty", snapshot_id=None)
     with pytest.raises(DataError) as error:
-        decide(request, panel_builder=lambda root: gameweek_world._panel())
+        decide(
+            request,
+            panel_builder=lambda root: gameweek_world._panel(),
+            capture_reader=FILE_CAPTURE_READER,
+        )
     assert "squadopt season tick --dry-run" in str(error.value)
     assert "'squadopt season tick'" in str(error.value)
     with pytest.raises(SystemExit) as help_exit:
@@ -90,7 +95,11 @@ def test_missing_capture_names_an_existing_season_command(
 
 
 def test_decide_returns_a_typed_result_and_every_published_output(world: dict[str, Any]) -> None:
-    result = decide(_decide_request(world), panel_builder=lambda root: gameweek_world._panel())
+    result = decide(
+        _decide_request(world),
+        panel_builder=lambda root: gameweek_world._panel(),
+        capture_reader=FILE_CAPTURE_READER,
+    )
 
     assert isinstance(result, DecideResult)
     assert (result.season, result.gameweek, result.snapshot_id) == (
@@ -111,7 +120,11 @@ def test_optional_shadow_cannot_change_or_block_the_verified_publication(
     world: dict[str, Any], failure: str
 ) -> None:
     request = _decide_request(world)
-    baseline = decide(request, panel_builder=lambda root: gameweek_world._panel())
+    baseline = decide(
+        request,
+        panel_builder=lambda root: gameweek_world._panel(),
+        capture_reader=FILE_CAPTURE_READER,
+    )
     calls = []
 
     def shadow(snapshot, projection):
@@ -129,6 +142,7 @@ def test_optional_shadow_cannot_change_or_block_the_verified_publication(
         replace(request, ledger_root=world["ledger_root"].parent / "shadow-ledger"),
         panel_builder=lambda root: gameweek_world._panel(),
         phase_e_shadow=shadow,
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert calls == [world["decide_id"]]
     for name in ("projections.csv", "report.txt"):
@@ -158,6 +172,7 @@ def test_verification_failure_is_typed_and_publishes_nothing(world: dict[str, An
             _decide_request(world),
             panel_builder=lambda root: gameweek_world._panel(),
             verifier=lambda recommendation, projection, held=None, **kw: ["synthetic refusal"],
+            capture_reader=FILE_CAPTURE_READER,
         )
 
     assert caught.value.failures == ("synthetic refusal",)
@@ -165,7 +180,11 @@ def test_verification_failure_is_typed_and_publishes_nothing(world: dict[str, An
 
 
 def test_settle_returns_the_outcome_and_regenerated_summary(world: dict[str, Any]) -> None:
-    decide(_decide_request(world), panel_builder=lambda root: gameweek_world._panel())
+    decide(
+        _decide_request(world),
+        panel_builder=lambda root: gameweek_world._panel(),
+        capture_reader=FILE_CAPTURE_READER,
+    )
 
     result = settle(
         SettleRequest(
@@ -175,7 +194,8 @@ def test_settle_returns_the_outcome_and_regenerated_summary(world: dict[str, Any
             summary_root=world["summary"].parent,
             gameweek=1,
             summary_output=world["summary"],
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert isinstance(result, SettleResult)
@@ -222,14 +242,19 @@ def _settle_week_one(world: dict[str, Any], snapshot_id: str | None) -> SettleRe
             summary_root=world["summary"].parent,
             gameweek=1,
             summary_output=world["summary"],
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
 
 def test_a_late_settle_records_the_week_it_names_not_the_captures_current_week(
     world: dict[str, Any],
 ) -> None:
-    decide(_decide_request(world), panel_builder=lambda root: gameweek_world._panel())
+    decide(
+        _decide_request(world),
+        panel_builder=lambda root: gameweek_world._panel(),
+        capture_reader=FILE_CAPTURE_READER,
+    )
     late_id = _capture_after_the_next_deadline(world, holds_week_one=True)
 
     # No capture named: the newest is picked, and it is already on GW2.
@@ -246,7 +271,11 @@ def test_a_late_settle_records_the_week_it_names_not_the_captures_current_week(
 def test_a_capture_without_the_named_weeks_live_document_records_nothing(
     world: dict[str, Any],
 ) -> None:
-    decide(_decide_request(world), panel_builder=lambda root: gameweek_world._panel())
+    decide(
+        _decide_request(world),
+        panel_builder=lambda root: gameweek_world._panel(),
+        capture_reader=FILE_CAPTURE_READER,
+    )
     late_id = _capture_after_the_next_deadline(world, holds_week_one=False)
 
     with pytest.raises(LedgerError, match=r"holds no event-gw01-live\.json") as refused:
@@ -268,6 +297,7 @@ def test_tick_dry_run_needs_no_network_capture(tmp_path: Path) -> None:
         ),
         panel_builder=lambda root: gameweek_world._panel(),
         dry_run=True,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert result.dry_run

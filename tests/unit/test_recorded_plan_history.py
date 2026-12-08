@@ -19,6 +19,7 @@ from squadopt.application.weekly_suggestion_eval import (
     week_document,
 )
 from squadopt.platform.history_documents import history_schema
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,7 +30,7 @@ def test_real_publication_carries_recorded_chip_moves_into_unsettled_history(
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
     with patch.object(review, "load_member_advice_record", wraps=load_member_advice_record) as read:
-        publish_league(request)
+        publish_league(request, capture_reader=FILE_CAPTURE_READER)
     member_reads = [call for call in read.call_args_list if call.args[3] == 101]
     assert len(member_reads) == 1
     history = json.loads(
@@ -169,6 +170,7 @@ def test_invalid_record_degrades_one_member_without_aborting_history_publication
         entry_ids=(101, 202),
         out_dir=tmp_path / "site",
         published={(101, 4): "capture-a", (202, 4): "capture-a"},
+        capture_reader=FILE_CAPTURE_READER,
     )
     histories = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     assert histories[0]["payload"]["weeks"][0]["status"] == "available"

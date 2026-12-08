@@ -13,13 +13,13 @@ import pandas as pd
 
 from squadopt.application.football_context import bind_football_context
 from squadopt.application.manager_words import ManagerWords
-from squadopt.data.snapshots import CapturedSnapshot
+from squadopt.data.capture import CapturedSnapshot
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.data.sources.football_history import (
     ARCHIVE_SEASONS,
     archive_history,
     captured_history,
 )
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.data.sources.fpl_set_pieces import TAKER_FIELDS, captured_taker_priorities
 from squadopt.features.football_flag_captures import captured_flag_outcome, captured_flag_weeks
 from squadopt.features.football_flag_inputs import TrainingWeek
