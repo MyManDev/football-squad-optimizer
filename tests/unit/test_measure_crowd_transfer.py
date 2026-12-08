@@ -186,3 +186,39 @@ def test_a_development_fold_row_follows_the_declared_columns() -> None:
     assert row["swap.ridge_control.same_week.crowd_eleven_planner_captain"] == crossed[2]
     assert row["proved_at.base"] == decisions.arms[study.BASE].solver_steps[-1][0]
     json.dumps(row)
+
+
+def test_the_development_mode_writes_its_record_and_report_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The development reading runs for hours and writes once at the end, so its whole path,
+    the record and the report included, is run here on twelve synthetic folds."""
+
+    weeks = []
+    for gameweek in range(1, 13):
+        week = _development_week(gameweek)
+        weeks.append(
+            dataclasses.replace(
+                week, key=f"2021-22-gw{gameweek:02d}", season="2021-22", gameweek=gameweek
+            )
+        )
+    development = study.DevelopmentWeeks(
+        weeks=tuple(weeks),
+        outcomes={week.key: _outcomes(week, week.gameweek) for week in weeks},
+        identity={"holding_change_correlation": {"2021-22": 0.93}},
+    )
+    monkeypatch.setattr(runner, "_development", lambda _: development)
+    monkeypatch.setattr(runner, "_git_revision", lambda: ("0" * 40, False))
+    json_output, markdown_output = tmp_path / "development.json", tmp_path / "development.md"
+    arguments = ["development", "--json-output", str(json_output)]
+    arguments += ["--markdown-output", str(markdown_output), "--workers", "1"]
+
+    assert runner.main(arguments) == 0
+
+    record = json.loads(json_output.read_text(encoding="utf-8"))
+    result = record["result"]
+    assert record["mode"] == "development"
+    assert len(result["folds"]["rows"]) == len(weeks)
+    assert result["reading"]["primary"]["summary"]["weeks"] == len(weeks) - 8
+    assert set(result["swap"]) == set(study.SWAP_PLANNERS)
+    assert markdown_output.read_text(encoding="utf-8").startswith("# Crowd transfer, development")
