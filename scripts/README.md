@@ -168,6 +168,7 @@ do not move.
 | `measure_advice_position_levels.py` | measurement runner | Writes `docs/research/advice_position_levels.md` and its paired decision record. | 2026-12-06 |
 | `measure_prospective_real_squad_price.py` | measurement runner | Qualifies the real-squad experiment on the old weeks and takes the one registered reading after GW24. | 2026-12-06 |
 | `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json` and `.md` compare the original component base with both repairs. Forward mode measures the as-served public record against official points under `docs/research/forecast_level_forward_prereg.md`. | 2026-12-06 |
+| `measure_crowd_transfer.py` | measurement runner | Asks whether the crowd's ownership and transfers, read before a deadline, add realized points to the exact planner under `docs/research/crowd_transfer_prereg.md`: an outcome-free dry run, the exploratory development reading and the one registered 2026-27 reading after GW38. | 2026-12-08 |
 | `measure_member_plan_determinism.py` | measurement runner | `docs/member_plan_determinism.json`, `docs/member_plan_determinism.md` | 2026-09-20 |
 | `measure_member_window_proofs.py` | measurement runner | `docs/member_window_proofs.json`, `docs/member_window_proofs.md` | 2026-09-19 |
 | `measure_mode_plan_selection.py` | measurement runner | `docs/mode_plan_selection.json` | 2026-09-19 |
