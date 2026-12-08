@@ -28,17 +28,22 @@ the `ui_view_v1`, `live_score_v1`, `fixtures_v1` and `forecast_record_v1` schema
 `src/squadopt/application/site.py` writes from those functions, and the settled publication
 checks a candidate against the copies the accepted site carries.
 
+Rival selections (`ortak-koru` and `fark-yarat`) are read-only history. The advice,
+stored request, job and weekly history schemas keep their original shapes so an earlier
+answer, request fingerprint, job or recorded plan can still be read. New GET and POST
+advice requests for either selection return HTTP 422 with `UNSUPPORTED_ADVICE_REQUEST`.
+
+The archived `llmopt_intent_v1.schema.json` describes replies accepted by the retired chat routes.
+
 ## Generated schemas
 
 | File | Written by | Read by | Test that holds the file to the code |
 | --- | --- | --- | --- |
-| `llmopt_intent_v1.schema.json` | `intent_reply_schema(with_plans=True)` in `src/squadopt/platform/llmopt_intent.py` | [Computed-plan conversation](llmopt_plans_v1.md); all provider adapters | `tests/unit/test_llmopt_plan_context.py`, `web/src/features/league/llmopt/planSchema.test.ts` |
 | `llmopt_plans_v1.schema.json` | `plan_conversation_schema()` in `src/squadopt/contracts/llmopt_plans.py` | [Computed-plan conversation](llmopt_plans_v1.md) | `tests/unit/test_llmopt_plan_context.py` |
 | `llmopt_device_v1.schema.json` | `device_extension_schema()` in `src/squadopt/contracts/llmopt_device.py` | [Private worker and device advice extensions](llmopt_device_v1.md) | `tests/unit/test_llmopt_device_contract.py` |
 | `llmopt_priority_program_v1.schema.json` | `priority_program_schema()` in `src/squadopt/contracts/priority_preferences.py` | [Priority program](llmopt_priority_program_v1.md), contained in one preference job | `tests/unit/test_priority_preferences.py`, `tests/unit/test_llmopt_preference_bundle.py` |
 | `llmopt_preference_bundle_v1.schema.json` | `preference_bundle_schema()` in `src/squadopt/contracts/preference_bundle.py` | [One preference execution](llmopt_preference_bundle_v1.md), immutable after main admission | `tests/unit/test_llmopt_preference_bundle.py` |
 | `llmopt_preference_result_v1.schema.json`, `llmopt_priority_result_v1.schema.json` | Result generators in `src/squadopt/contracts/preference_bundle.py` | Computed components, completed layers and signed total cost | `tests/unit/test_llmopt_preference_bundle.py`, `preferenceExecution.test.ts` |
-| `llmopt_intent_v1.schema.json` | `_RESULT_SCHEMA` in `src/squadopt/platform/llmopt_intent.py` | Typed interpretation, optional priority and total allowance | `tests/unit/test_llmopt_intent.py`, `prioritySchema.test.ts` |
 | `llmopt_run_v1.schema.json` | `run_reference_schema()` in `src/squadopt/contracts/llmopt_run.py` | Advice POST validation and durable admission; [lifecycle](llmopt_run_v1.md) | `tests/unit/test_llmopt_work_budget.py`, `tests/unit/test_api_advice_post.py` |
 | `llmopt_run_ledger_v2.schema.json` | `run_ledger_schema()` in `src/squadopt/contracts/llmopt_run.py` | Internal capture retirement, bounded cancellations and anonymous consumer ownership | `tests/unit/test_llmopt_run_retention.py`, `tests/unit/test_llmopt_legacy_join.py` |
 | `backend_jobs_v2.schema.json` | `backend_jobs_schema("backend_jobs_v2")` in `src/squadopt/platform/jobs_contract.py` | Run-owned jobs; V1 remains unchanged | `tests/unit/test_llmopt_work_budget.py`, `tests/unit/test_api_advice_post.py` |

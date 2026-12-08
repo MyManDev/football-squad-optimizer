@@ -7,11 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.fixtures.backend_app import app_for_capture
 from tests.unit import test_advice_worker as world
-from tests.unit.test_llmopt_intent import _request
-from tests.unit.test_llmopt_plan_context import request as catalog_request
 from tests.unit.test_llmopt_preference_bundle import _started
 
-from squadopt.api.app import create_app
 from squadopt.platform import advice_worker
 from squadopt.platform.backend_runtime import BackendConfig, BackendConfigError, build_backend
 
@@ -128,61 +125,6 @@ def test_rollback_reads_a_completed_bundle_without_admitting_a_changed_bundle(
     refused = off.post(route, json={**request, "preference_bundle": changed})
     assert refused.status_code == 409 and refused.json()["error"]["code"] == "LLMOPT_VNEXT_DISABLED"
     assert len(closed.queue.jobs()) == 2
-
-
-def test_closed_keyless_prompt_and_check_keep_the_original_workflow():
-    ordinary = _request()
-    priority = {
-        "status": "draft",
-        "draft": {
-            "hard": [],
-            "soft": [{"kind": "keep_player", "player_id": 1, "priority": 1}],
-            "max_total_cost_tenths": 5,
-        },
-    }
-    for enabled in (False, True):
-        with TestClient(create_app(llmopt_vnext=enabled)) as client:
-            base = client.post("/api/v1/llmopt/prompt", json=ordinary)
-            assert base.status_code == 200
-            assert ("max_total_cost_tenths" in base.text) is enabled
-            assert client.post("/api/v1/llmopt/prompt", json=catalog_request()).status_code == (
-                200 if enabled else 422
-            )
-            answer = client.post(
-                "/api/v1/llmopt/check", json={"request": ordinary, "reply": priority}
-            )
-            assert answer.status_code == (200 if enabled else 422), answer.text
-
-
-@pytest.mark.parametrize(
-    "master,three_week", [(False, False), (False, True), (True, False), (True, True)]
-)
-def test_window_permission_selects_the_original_prompt_and_checks_normalized_replies(
-    master, three_week
-):
-    client = TestClient(create_app(llmopt_vnext=master, llmopt_vnext_three_week=three_week))
-    off = TestClient(create_app())
-    prompt, check = "/api/v1/llmopt/prompt", "/api/v1/llmopt/check"
-    for window in (1, 3):
-        incoming = _request()
-        incoming["draft"]["window"] = window
-        call = client.post(prompt, json=incoming)
-        permission = master and (window == 1 or three_week)
-        assert call.status_code == 200
-        assert ("max_total_cost_tenths" in call.text) is permission
-        if not permission:
-            assert call.content == off.post(prompt, json=incoming).content
-    dated = {"kind": "keep_player", "player_id": 1, "week": 2, "priority": 1}
-    proposal = {
-        "status": "draft",
-        "draft": {"hard": [], "soft": [dated], "max_total_cost_tenths": 5},
-    }
-    answer = client.post(check, json={"request": _request(), "reply": proposal})
-    assert answer.status_code == (200 if master and three_week else 422), answer.text
-    catalog = catalog_request()
-    weeks = catalog["plan_context"]["plans"][0]["weeks"]
-    weeks.extend({**weeks[0], "week": week} for week in (2, 3))
-    assert client.post(prompt, json=catalog).status_code == (200 if master and three_week else 422)
 
 
 @pytest.mark.parametrize("all_off", [False, True], ids=["three_week_closed", "all_controls_closed"])
