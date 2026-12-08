@@ -76,6 +76,10 @@ PRIMARY_ARM: Final = COMPONENT
 SOLVER_LADDER: Final = (5.0, 20.0, 80.0, 320.0)
 LADDER_WALL_CAP_SECONDS: Final = 3_600.0
 FIRST_SOLVER_STEP: Final = "default_wall_clock"
+#: The first step's settings, `OptimizationConfig()`: the ten-second wall clock with no work
+#: limit that `benchmark_v2` ran under. They are named once, here, so the solve and the
+#: record's report of its limits read the same settings.
+FIRST_STEP_CONFIG: Final = OptimizationConfig()
 PROVED_STATUS: Final = "OPTIMAL"
 
 SYSTEM_ELEVEN_CROWD_ARMBAND: Final = "crowd_gap_system_eleven_crowd_armband_v1"
@@ -500,7 +504,7 @@ def solve_system_decision(
     """
 
     steps: list[tuple[str, str]] = []
-    configs: list[tuple[str, OptimizationConfig]] = [(FIRST_SOLVER_STEP, OptimizationConfig())]
+    configs: list[tuple[str, OptimizationConfig]] = [(FIRST_SOLVER_STEP, FIRST_STEP_CONFIG)]
     configs += [
         (
             f"deterministic_{limit:g}",
@@ -1099,6 +1103,7 @@ __all__ = [
     "ELEVEN_UNDER_SYSTEM_CAPTAIN",
     "ESTIMANDS",
     "FIRST_SOLVER_STEP",
+    "FIRST_STEP_CONFIG",
     "FORM_WINDOW_CONTROL",
     "HISTORY_SEASON",
     "INTERACTION",

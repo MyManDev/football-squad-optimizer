@@ -81,6 +81,7 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     ELEVEN,
     ESTIMANDS,
     FIRST_SOLVER_STEP,
+    FIRST_STEP_CONFIG,
     FORM_WINDOW_CONTROL,
     HISTORY_SEASON,
     INTERACTION,
@@ -121,7 +122,6 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     selection_optimism,
     summarize_estimand,
 )
-from squadopt.optimization import OptimizationConfig
 
 DEFAULT_JSON_OUTPUT: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_gap_two_by_two.json"
 DEFAULT_BENCHMARK_RECORD: Final = REPOSITORY_ROOT / "docs" / "benchmark_v2.json"
@@ -842,7 +842,7 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
         created_utc=stamp,
         history_seasons=[HISTORY_SEASON, *DEVELOPMENT_SEASONS],
     )
-    default = OptimizationConfig()
+    default = FIRST_STEP_CONFIG
     return {
         "contract_version": CONTRACT_VERSION,
         "protocol": PROTOCOL,
