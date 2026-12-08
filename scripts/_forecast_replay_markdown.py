@@ -8,6 +8,7 @@ the sentence with it.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,14 @@ def _oracles(record: Mapping[str, Any]) -> list[tuple[str, Any]]:
     return _ordered(record["oracles"], tuple(ORACLES))
 
 
+def _ratio(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.3f}"
+
+
+def _rule(columns: int) -> str:
+    return "|" + " --- |" * columns
+
+
 def _band_start(band: str) -> float:
     return float(band.rstrip("+").split("-")[0])
 
@@ -80,6 +89,9 @@ def markdown(record: Mapping[str, Any]) -> str:
     provenance = record["provenance"]
     prepared = provenance["preparing_commits"]
     candidates = [arm for arm, _ in _candidates(record) if arm != "pre_repair"]
+    seeds = [str(seed) for seed in record["solver_seeds"]]
+    seed = seeds[0]
+    by_seed = " | ".join(f"Seed {s}" for s in seeds)
     lines = [
         "# Forecast candidates on the settled league weeks",
         "",
@@ -109,15 +121,14 @@ def markdown(record: Mapping[str, Any]) -> str:
         "Mean gain per decision with the whole-gameweek 90% interval, by solver seed. "
         + _t_note(record),
         "",
-        "| Arm | Seed 0 | Seed 17 | Seed 29 | t interval, seed 0 | Changed squads | "
+        f"| Arm | {by_seed} | t interval, seed {seed} | Changed squads | "
         "Wins / ties / losses | Qualifies |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        _rule(len(seeds) + 5),
     ]
-    seed = str(record["solver_seeds"][0])
     for arm, entry in _candidates(record):
         cells = [
             f"{_signed(r['mean'])} {_interval(r['interval_90'])}"
-            for r in entry["transfers"]["by_seed"].values()
+            for r in (entry["transfers"]["by_seed"][s] for s in seeds)
         ]
         first = entry["transfers"]["by_seed"][seed]
         lines.append(
@@ -129,13 +140,13 @@ def markdown(record: Mapping[str, Any]) -> str:
         "",
         "## Candidates against the control, fixed fifteen",
         "",
-        "| Arm | Seed 0 | Seed 17 | Seed 29 | t interval, seed 0 | Changed decisions |",
-        "| --- | --- | --- | --- | --- | --- |",
+        f"| Arm | {by_seed} | t interval, seed {seed} | Changed decisions |",
+        _rule(len(seeds) + 3),
     ]
     for arm, entry in _candidates(record):
         cells = [
             f"{_signed(r['mean'])} {_interval(r['interval_90'])}"
-            for r in entry["fixed"]["by_seed"].values()
+            for r in (entry["fixed"]["by_seed"][s] for s in seeds)
         ]
         first = entry["fixed"]["by_seed"][seed]
         lines.append(
@@ -143,7 +154,7 @@ def markdown(record: Mapping[str, Any]) -> str:
         )
     lines += [
         "",
-        "## Room left by one kind of perfect information (seed 0)",
+        f"## Room left by one kind of perfect information (seed {seed})",
         "",
         "| Oracle | Transfers | t interval | Fixed fifteen | t interval |",
         "| --- | --- | --- | --- | --- |",
@@ -169,7 +180,7 @@ def markdown(record: Mapping[str, Any]) -> str:
         "`scripts/_advice_regret_development.py` hands `optimize_squad` the market columns "
         "with expected points as the only forecast.",
     ]
-    lines += _power(record) + _diagnosis(record["diagnosis"]) + _checks(record)
+    lines += _power(record) + _diagnosis(record["diagnosis"], seed) + _checks(record)
     lines += ["", "## Arms", "", f"- `control`: {record['control']['description']}"]
     for arm, entry in [*_candidates(record), *_oracles(record)]:
         lines.append(f"- `{arm}`: {entry['description']}")
@@ -226,7 +237,7 @@ def _verdict(record: Mapping[str, Any]) -> list[str]:
         )
     lines += [
         "",
-        "Ranked by the lower endpoint on the plan with transfers (seed 0): "
+        f"Ranked by the lower endpoint on the plan with transfers (seed {seed}): "
         + "; ".join(
             f"{arm} {_signed(r['mean'])} {_interval(r['interval_90'])}" for r, arm in ranked
         )
@@ -250,13 +261,15 @@ def _verdict(record: Mapping[str, Any]) -> list[str]:
 def _power(record: Mapping[str, Any]) -> list[str]:
     power = record["power"]
     members = f"{power['members_per_week']:g}"
+    seed = str(record["solver_seeds"][0])
     lines = [
         "",
         f"## What a {power['weeks']}-week prospective reading could detect",
         "",
         f"The smallest mean gain a one-sided z test would detect with {power['power']:.0%} "
         f"power over {power['weeks']} weeks of {members} members, taking each candidate's "
-        "spread of weekly mean differences here (seed 0) as known. That spread comes from "
+        f"spread of weekly mean differences here (seed {seed}) as known. That spread comes "
+        "from "
         f"{len(record['gameweeks'])} weeks and can fall below the floor that {members} "
         "independent member differences would leave: their standard deviation over the square "
         f"root of {members}. The conservative columns use a one-sided t test with "
@@ -266,7 +279,6 @@ def _power(record: Mapping[str, Any]) -> list[str]:
         "Conservative at 2.5% |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
-    seed = str(record["solver_seeds"][0])
     for arm, entry in _candidates(record):
         for kind in KINDS:
             r = entry[kind]["by_seed"][seed]
@@ -281,7 +293,7 @@ def _power(record: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
+def _diagnosis(diagnosis: Mapping[str, Any], seed: str) -> list[str]:
     lines = [
         "",
         "## Where the control forecast missed",
@@ -295,8 +307,8 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         a, b = entry["all_rows"], entry["forecast_at_least_2"]
         lines.append(
             f"| {position} | {a['player_weeks']} | {a['forecast']:.1f} | {a['realized']} | "
-            f"{a['realized_per_forecast']:.3f} | {b['player_weeks']} | "
-            f"{b['realized_per_forecast']:.3f} |"
+            f"{_ratio(a['realized_per_forecast'])} | {b['player_weeks']} | "
+            f"{_ratio(b['realized_per_forecast'])} |"
         )
     lines += [
         "",
@@ -308,7 +320,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
     ):
         lines.append(
             f"| {band} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
-            f"{entry['realized']} | {entry['realized_per_forecast']:.3f} |"
+            f"{entry['realized']} | {_ratio(entry['realized_per_forecast'])} |"
         )
     lines += [
         "",
@@ -319,10 +331,9 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for name, entry in _ordered(diagnosis["calibration_by_history"], HISTORY_CLASSES):
-        ratio = entry["realized_per_forecast"]
         lines.append(
             f"| {name} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
-            f"{entry['realized']} | {'n/a' if ratio is None else f'{ratio:.3f}'} | "
+            f"{entry['realized']} | {_ratio(entry['realized_per_forecast'])} | "
             f"{entry['hauls_of_10_or_more']} |"
         )
     rule = diagnosis["availability_rule"]
@@ -352,7 +363,7 @@ def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
             )
     lines += [
         "",
-        "Players the control's own plans with transfers chose, seed 0:",
+        f"Players the control's own plans with transfers chose, seed {seed}:",
         "",
         "| Role | Players | Mean forecast | Mean realized | Played |",
         "| --- | --- | --- | --- | --- |",
@@ -379,12 +390,23 @@ def _by_week(counts: Mapping[str, int]) -> str:
 
 
 def _within(value: float) -> str:
-    return "exactly" if value == 0.0 else f"to within {value:.1e}"
+    """No difference reads "exactly"; any other reads as a bound at two significant
+    figures, rounded up so that it never falls below the measured difference."""
+
+    if value == 0.0:
+        return "exactly"
+    exact = Decimal(value)
+    step = Decimal(1).scaleb(exact.adjusted() - 1)
+    bound = (exact / step).to_integral_value(rounding=ROUND_CEILING) * step
+    if bound < exact:
+        bound += step
+    return f"to within {bound:.1e}"
 
 
 def _checks(record: Mapping[str, Any]) -> list[str]:
     published = record["published_reproduction"]
     provenance = record["provenance"]
+    seeds = [str(seed) for seed in record["solver_seeds"]]
     invariance = [
         f"{arm} {kind} {entry[kind]['seed_invariance']['decisions_differing']}"
         for arm, entry in _candidates(record)
@@ -407,7 +429,7 @@ def _checks(record: Mapping[str, Any]) -> list[str]:
         f"of {limits['deterministic_time']:g} with a wall clock of "
         f"{limits['wall_clock_seconds']:g} seconds far above it, so a proved decision does not "
         "depend on the machine's speed.",
-        "- Member-weeks whose decision differs between the three seeds: "
+        f"- Member-weeks whose decision differs between seeds {_plain(seeds)}: "
         + ", ".join(invariance)
         + "; control "
         + ", ".join(

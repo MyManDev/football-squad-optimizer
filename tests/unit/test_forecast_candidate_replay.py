@@ -6,17 +6,19 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from scripts import _forecast_replay_provenance as provenance_helper
 from scripts._advice_regret import Plan
 from scripts._forecast_replay_arms import REPLAY_VERSION, compose, conditional_points
+from scripts._forecast_replay_checks import ESTIMATORS, input_digests, week_digests
 from scripts._forecast_replay_defcon import MINIMUM_PLAYERS, WEIGHT_BOUNDS, prior_weight
-from scripts._forecast_replay_markdown import markdown
+from scripts._forecast_replay_markdown import _within, markdown
 from scripts._forecast_replay_prepare import (
     CANDIDATES,
     ORACLES,
     POSITION_LEVEL_PRIOR_POINTS,
     _position_factors,
 )
-from scripts._forecast_replay_provenance import code_without_docstrings
+from scripts._forecast_replay_provenance import code_without_docstrings, work_provenance
 from scripts._forecast_replay_report import (
     PROSPECTIVE_WEEKS,
     Z_ONE_SIDED,
@@ -31,7 +33,7 @@ from scripts._forecast_replay_report import (
     t_quantile,
     write_record,
 )
-from scripts._forecast_replay_solve import SOLVER_SEEDS, _budgeted, scoring_week
+from scripts._forecast_replay_solve import KINDS, SOLVER_SEEDS, _budgeted, scoring_week
 from scripts._forecast_replay_weeks import REPLAY_WEEKS
 from scripts.measure_forecast_candidate_replay import tasks
 
@@ -44,6 +46,10 @@ from squadopt.live.recommendation import (
 from squadopt.prediction.component_dataset import FEATURE_CONTRACT_VERSION
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS, DefconRates
+
+RECORD = (
+    Path(__file__).resolve().parents[2] / "docs" / "research" / "forecast_candidate_replay.json"
+)
 
 
 def base(points=None, chances=None):
@@ -399,9 +405,8 @@ def test_a_docstring_change_keeps_the_code_and_a_statement_change_does_not():
 
 
 def test_the_committed_page_is_the_committed_record_rendered():
-    research = Path(__file__).resolve().parents[2] / "docs" / "research"
-    record = json.loads((research / "forecast_candidate_replay.json").read_text(encoding="utf-8"))
-    page = (research / "forecast_candidate_replay.md").read_text(encoding="utf-8")
+    record = json.loads(RECORD.read_text(encoding="utf-8"))
+    page = RECORD.with_suffix(".md").read_text(encoding="utf-8")
     assert markdown(record) == page
 
     def reversed_keys(value: Any) -> Any:
@@ -412,3 +417,75 @@ def test_the_committed_page_is_the_committed_record_rendered():
         return value
 
     assert markdown(reversed_keys(record)) == page
+
+
+def test_the_page_puts_each_seed_reading_under_its_own_seed():
+    record = json.loads(RECORD.read_text(encoding="utf-8"))
+    record["solver_seeds"] = [5, 17, 29]
+    for entry in record["candidates"].values():
+        for kind in KINDS:
+            readings = entry[kind]["by_seed"]
+            readings["5"] = readings.pop("0")
+            # Readings that differ by seed, held in text order: 17, 29, 5.
+            entry[kind]["by_seed"] = {
+                seed: {**readings[seed], "mean": int(seed) / 1000} for seed in sorted(readings)
+            }
+    lines = markdown(record).splitlines()
+    headers = [line for line in lines if line.startswith("| Arm | Seed")]
+    assert len(headers) == 2
+    for header in headers:
+        names = [cell.strip() for cell in header.strip("|").split("|")]
+        assert names[1:5] == ["Seed 5", "Seed 17", "Seed 29", "t interval, seed 5"]
+        start = lines.index(header) + 2
+        for row in lines[start : start + len(record["candidates"])]:
+            cells = [cell.strip() for cell in row.strip("|").split("|")]
+            for cell, seed in zip(cells[1:4], (5, 17, 29), strict=True):
+                assert cell.startswith(f"+{seed / 1000:.3f} ")
+
+
+def test_a_position_or_band_without_forecast_reads_n_a_on_the_page():
+    record = json.loads(RECORD.read_text(encoding="utf-8"))
+    diagnosis = record["diagnosis"]
+    for rows in diagnosis["calibration_by_position"]["GK"].values():
+        rows["realized_per_forecast"] = None
+    diagnosis["calibration_by_forecast_band"]["6+"]["realized_per_forecast"] = None
+    lines = markdown(record).splitlines()
+    goalkeepers = next(line for line in lines if line.startswith("| GK | "))
+    band = next(line for line in lines if line.startswith("| 6+ | "))
+    assert goalkeepers.count("| n/a |") == 2
+    assert band.endswith("| n/a |")
+
+
+def test_a_stated_bound_never_falls_below_the_measured_difference():
+    assert _within(0.0) == "exactly"
+    assert _within(2.4202861936828413e-14) == "to within 2.5e-14"
+    assert _within(1.3988810110276972e-14) == "to within 1.4e-14"
+    assert _within(9.96e-14) == "to within 1.0e-13"
+
+
+def test_a_prepare_stamp_counts_only_with_the_week_files_and_models_it_stamped(
+    tmp_path, monkeypatch
+):
+    for name in ("training.pkl", *(f"models-{estimator}.pkl" for estimator in ESTIMATORS)):
+        (tmp_path / name).write_bytes(name.encode())
+    for gameweek in REPLAY_WEEKS:
+        (tmp_path / f"week-{gameweek:02d}.pkl").write_bytes(bytes([gameweek]))
+    weeks, inputs = week_digests(tmp_path, REPLAY_WEEKS), input_digests(tmp_path)
+
+    def stamp(name, commit, **fields):
+        (tmp_path / name).write_text(json.dumps({"repository_commit": commit * 40, **fields}))
+
+    stamp("solved-at-a.json", "a")
+    stamp("checked-at-b.json", "b", week_files=weeks, inputs=inputs, weeks={})
+    stamp("prepared-at-c.json", "c", week_files=weeks, inputs=inputs)
+    monkeypatch.setattr(
+        provenance_helper, "table_code", lambda commit: {"compared_with": commit, "modules": {}}
+    )
+    assert work_provenance(tmp_path, {})[0]["preparing_commits"] == ["c" * 40]
+
+    # The models replaced after the stamped prepare and checked again: the stamp no longer
+    # names what the work directory holds, whatever its week files say.
+    (tmp_path / f"models-{ESTIMATORS[0]}.pkl").write_bytes(b"refitted")
+    stamp("checked-at-b.json", "b", week_files=weeks, inputs=input_digests(tmp_path), weeks={})
+    with pytest.raises(ValueError, match="No prepare stamp names the week files and models"):
+        work_provenance(tmp_path, {})

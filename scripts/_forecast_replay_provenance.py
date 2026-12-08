@@ -145,9 +145,13 @@ def work_provenance(
     if checked["week_files"] != digests or checked["inputs"] != inputs:
         raise ValueError("The check stamp was made on other week files or other models.")
     stamps = _stamps(work, "prepared-at-*.json")
-    prepared = sorted(s["repository_commit"] for s in stamps if s["week_files"] == digests)
+    prepared = sorted(
+        s["repository_commit"]
+        for s in stamps
+        if s["week_files"] == digests and s["inputs"] == inputs
+    )
     if stamps and not prepared:
-        raise ValueError("No prepare stamp names the week files in the work directory.")
+        raise ValueError("No prepare stamp names the week files and models in the work directory.")
     links = _result_links(work)
     stale = [key for key, digest in links.items() if digest not in (None, digests[str(key[0])])]
     if stale:
