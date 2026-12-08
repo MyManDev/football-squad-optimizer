@@ -222,3 +222,47 @@ def test_the_development_mode_writes_its_record_and_report_end_to_end(
     assert result["reading"]["primary"]["summary"]["weeks"] == len(weeks) - 8
     assert set(result["swap"]) == set(study.SWAP_PLANNERS)
     assert markdown_output.read_text(encoding="utf-8").startswith("# Crowd transfer, development")
+    assert runner.main(["verify", "--record", str(json_output)]) == 0
+
+    result["swap"][study.BASE]["lagged"]["eleven"]["mean"] += 0.01
+    result["selection_optimism"][study.CALIBRATED]["folds"] += 1
+    tampered = tmp_path / "tampered.json"
+    tampered.write_text(json.dumps(record), encoding="utf-8")
+    assert runner.main(["verify", "--record", str(tampered)]) == 1
+
+
+def test_the_verify_mode_recomputes_a_dry_run_summary_from_its_rows(tmp_path: Path) -> None:
+    rows = [
+        {
+            "week": f"2026-27-gw{gameweek:02d}",
+            "solver": {"base": {"steps": [], "proved": True}},
+            "changes": {
+                "crowd_calibrated_vs_calibrated": {
+                    "squad_players_changed": gameweek % 3,
+                    "starters_changed": gameweek % 2,
+                    "captain_changed": gameweek == 8,
+                }
+            },
+            "null_variance_primary": float(gameweek),
+        }
+        for gameweek in range(7, 15)
+    ]
+    planned = study.LAST_SCORED_GAMEWEEK - study.FIRST_SCORED_GAMEWEEK + 1
+    record = {
+        "mode": "dry-run",
+        "result": {"season": {"weeks": rows, "summary": runner.dry_run_summary(rows, planned)}},
+    }
+    path = tmp_path / "dry.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert runner.main(["verify", "--record", str(path)]) == 0
+
+    record["result"]["season"]["summary"]["weeks_with_a_changed_captain"] = 2
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert runner.main(["verify", "--record", str(path)]) == 1
+
+
+def test_the_verify_mode_needs_a_record_and_the_solving_modes_their_outputs() -> None:
+    with pytest.raises(SystemExit):
+        runner.main(["verify"])
+    with pytest.raises(SystemExit):
+        runner.main(["development", "--json-output", "out.json"])

@@ -12,6 +12,9 @@ The protocol is ``docs/research/crowd_transfer_prereg.md``. Three modes:
     The exploratory reading on the 147 development folds, with the two reference planners.
 ``prospective``
     The registered reading, once, after GW38 is settled and checked in the public record.
+``verify``
+    Recomputes every summary of a dry-run or development record from the rows it stores,
+    without a solve, and exits 1 if any stated value differs from its recomputation.
 
 A 2026-27 week is bound as the forecast-level study binds it: the decision capture the
 public forecast record names, the handoff issued for that capture whose forecast reproduces
@@ -917,6 +920,168 @@ def _development_markdown(result: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+# --- verification -------------------------------------------------------------------------------
+
+
+def _differences(stated: object, computed: object, path: str) -> list[str]:
+    """Every place where ``stated`` differs from ``computed``; keys only ``stated`` holds are
+    not compared."""
+
+    if isinstance(computed, Mapping):
+        if not isinstance(stated, Mapping):
+            return [f"{path}: stated {stated!r}, recomputed a mapping"]
+        found: list[str] = []
+        for key, value in computed.items():
+            if key not in stated:
+                found.append(f"{path}/{key}: missing from the record")
+            else:
+                found += _differences(stated[key], value, f"{path}/{key}")
+        return found
+    if isinstance(computed, list):
+        if not isinstance(stated, list) or len(stated) != len(computed):
+            return [f"{path}: stated {stated!r}, recomputed {computed!r}"]
+        found = []
+        for index, (left, right) in enumerate(zip(stated, computed, strict=True)):
+            found += _differences(left, right, f"{path}/{index}")
+        return found
+    numbers = (int, float)
+    if (
+        isinstance(stated, numbers)
+        and isinstance(computed, numbers)
+        and not isinstance(stated, bool)
+        and not isinstance(computed, bool)
+    ):
+        if math.isclose(float(stated), float(computed), rel_tol=0.0, abs_tol=1e-9):
+            return []
+    elif stated == computed:
+        return []
+    return [f"{path}: stated {stated!r}, recomputed {computed!r}"]
+
+
+def _fold_season(row: Mapping[str, Any]) -> str:
+    return str(row["week"]).rpartition("-gw")[0]
+
+
+def _row_contrast(
+    rows: Sequence[Mapping[str, Any]], first: str, second: str
+) -> list[tuple[str, float]]:
+    return [
+        (_fold_season(row), float(row[f"points.{first}"]) - float(row[f"points.{second}"]))
+        for row in rows
+    ]
+
+
+def verify_development(result: Mapping[str, Any]) -> dict[str, object]:
+    """The reading, the swap, the selection optimism and the solves' proof counts of a
+    development record, recomputed from its fold rows alone."""
+
+    columns = list(result["folds"]["columns"])
+    if columns != fold_columns():
+        raise CrowdTransferError("The record's fold columns are not this runner's.")
+    rows = [dict(zip(columns, row, strict=True)) for row in result["folds"]["rows"]]
+    scored = [row for row in rows if row[f"points.{CROWD_CALIBRATED}"] is not None]
+    proved = [
+        row
+        for row in scored
+        if all(row[f"proved_at.{name}"] != "unproved" for name in FORECAST_ARMS)
+    ]
+    first, second = PRIMARY_CONTRAST
+    every = _row_contrast(scored, first, second)
+    proved_values = _row_contrast(proved, first, second)
+    templates = dict(zip(SHARE_TIMINGS, (TEMPLATE, SAME_WEEK_TEMPLATE), strict=True))
+
+    def swap_values(planner: str, timing: str, part: str) -> list[tuple[str, float]]:
+        values = []
+        for row in rows:
+            cells = [
+                row[f"points.{planner}"],
+                *(row[f"swap.{planner}.{timing}.{cell}"] for cell in CROSSED),
+                row[f"points.{templates[timing]}"],
+            ]
+            values.append((_fold_season(row), swap_parts(cells)[part]))
+        return values
+
+    optimism: dict[str, object] = {}
+    for name in DECIDED:
+        kept = [row for row in rows if row[f"optimism.{name}.per_starter"] is not None]
+        optimism[name] = {
+            "folds": len(kept),
+            "per_starter": fmean(float(row[f"optimism.{name}.per_starter"]) for row in kept),
+            "captain": fmean(float(row[f"optimism.{name}.captain"]) for row in kept),
+        }
+    proofs = [
+        (str(row["week"]), name, row[f"proved_at.{name}"])
+        for row in rows
+        for name in DECIDED
+        if row[f"proved_at.{name}"] is not None
+    ]
+    rungs = Counter(rung for _, _, rung in proofs if rung != "unproved")
+    return {
+        "reading": {
+            "primary": {
+                "contrast": [first, second],
+                "summary": summarize_contrast(every),
+                "summary_proved_weeks": (
+                    summarize_contrast(proved_values) if len(proved_values) >= 2 else None
+                ),
+                "registered_reading": registered_reading(every, proved_values),
+                "delta_points": DELTA_POINTS,
+            },
+            "secondary": {
+                f"{left}_minus_{right}": summarize_contrast(_row_contrast(scored, left, right))
+                for left, right in SECONDARY_CONTRASTS
+            },
+        },
+        "selection_optimism": optimism,
+        "swap": {
+            planner: {
+                timing: {
+                    part: summarize_contrast(swap_values(planner, timing, part))
+                    for part in SWAP_PARTS
+                }
+                for timing in SHARE_TIMINGS
+            }
+            for planner in SWAP_PLANNERS
+        },
+        "solver": {
+            "solves": len(proofs),
+            "proved": sum(rungs.values()),
+            "proved_at_rung": dict(sorted(rungs.items())),
+            "unproved": [f"{week}:{name}" for week, name, rung in proofs if rung == "unproved"],
+        },
+    }
+
+
+def verify_dry_run(result: Mapping[str, Any]) -> dict[str, object]:
+    """Each population's summary of a dry-run record, recomputed from its week rows."""
+
+    planned = LAST_SCORED_GAMEWEEK - FIRST_SCORED_GAMEWEEK + 1
+    return {
+        population: {"summary": dry_run_summary(result[population]["weeks"], planned)}
+        for population in ("season", "development")
+        if population in result
+    }
+
+
+def verify(path: Path) -> int:
+    """Recompute a record's summaries from its rows and report every difference."""
+
+    record = json.loads(path.read_text(encoding="utf-8"))
+    builders = {"dry-run": verify_dry_run, "development": verify_development}
+    mode = record.get("mode")
+    if mode not in builders:
+        raise SystemExit(f"Only dry-run and development records are verified, not {mode!r}.")
+    recomputed = plain_json(builders[mode](record["result"]))
+    problems = _differences(record["result"], recomputed, "/result")
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"{path}: {len(problems)} stated values differ from their recomputation.")
+        return 1
+    print(f"{path}: every summary follows from the stored rows.")
+    return 0
+
+
 def _cell(value: object) -> str:
     if isinstance(value, float):
         return f"{value:.3f}"
@@ -925,15 +1090,22 @@ def _cell(value: object) -> str:
 
 def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=("dry-run", "development", "prospective"))
+    parser.add_argument("mode", choices=("dry-run", "development", "prospective", "verify"))
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--forecast-record", type=Path)
     parser.add_argument("--archive-root", type=Path)
     parser.add_argument("--handoff-dir", type=Path, default=DEFAULT_HANDOFF_DIR)
-    parser.add_argument("--json-output", type=Path, required=True)
-    parser.add_argument("--markdown-output", type=Path, required=True)
+    parser.add_argument("--json-output", type=Path)
+    parser.add_argument("--markdown-output", type=Path)
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--record", type=Path, help="the record the verify mode reads")
     arguments = parser.parse_args(argv)
+    if arguments.mode == "verify":
+        if arguments.record is None:
+            parser.error("the verify mode reads --record")
+        return arguments
+    if arguments.json_output is None or arguments.markdown_output is None:
+        parser.error("this mode writes --json-output and --markdown-output")
     if arguments.mode in ("dry-run", "prospective") and arguments.forecast_record is None:
         parser.error("this mode reads the public forecast record")
     if arguments.mode == "development" and arguments.archive_root is None:
@@ -985,6 +1157,8 @@ def _now() -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parse_arguments(argv)
+    if arguments.mode == "verify":
+        return verify(arguments.record)
     commit, dirty = _git_revision()
     if dirty:
         raise SystemExit("Commit the runner first: a record names a clean commit.")
