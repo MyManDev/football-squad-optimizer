@@ -5,7 +5,7 @@
 - **Decider:** the owner
 - **Related:** [ADR 0006](0006-backend-hosting.md), [ADR 0012](0012-fpl-forwarder.md),
   [ADR 0014](0014-usage-measurement.md), issue #1430 (limits and the privacy line),
-  `src/squadopt/platform/llmopt_intent.py`, `web/src/features/league/llmopt/`
+  squadopt.platform.llmopt_intent, `web/src/features/league/llmopt/`
 
 ## Context
 
