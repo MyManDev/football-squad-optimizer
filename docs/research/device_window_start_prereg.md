@@ -207,3 +207,44 @@ runs, one after another.
 - No timed run of this reading overlaps another, and none of this program's untimed work
   runs on the performance cores while a timed cell runs. Step 0 is untimed and may run in
   parallel before the timed runs start.
+
+## Amendment after an operator stop
+
+Added on 8 December 2026 after the timed runs were stopped, before any resumed run.
+
+From about 11:20Z another of the owner's sessions on this machine ran work on every core.
+Runs 43 and 44 saw 15 and 27 percent busy on the performance-core processors outside the
+timed set, so the cell of runs 42 to 44 is void. That session then moved its processes to
+the efficiency cores, but the kernel and malware-scanner time its file reads cause stayed on
+the performance cores, where no affinity mask reaches. From 11:28Z the cell of runs 45 to 47
+waited for a quiet check; the 22nd check passed at about 11:51Z, and the cell ran and is
+void (12.5 and 10.8 percent in its second and third runs). The next cell's first two checks
+read 18.7 and 13.6 percent, and the efficiency cores were expected to stay loaded for the
+rest of the afternoon by that session and by another program's runs.
+
+At about 12:01Z, at the coordinating session's suggestion, the operator stopped the
+reading: the driver, its controller and its browser were ended while the driver waited
+between two checks, so no run was in progress. A void cell has one repeat, and repeats run
+under the same load could have lost cells for good. The stop was decided on machine load
+alone; the operator had seen each run's outcome as it was logged, and no outcome entered
+the decision. Runs 0 to 41 are reported in cells that are not void, runs 42 to 47 in void
+cells, and runs 48 to 107 have not run.
+
+The reading resumes in a later sitting on a quiet machine, at a time the coordinating
+session chooses. The resumed sitting is the same reading:
+
+- It runs the declared order from the first cell not reported in full (runs 48 to 107),
+  then the void cells of both sittings, each once, in the declared order (`--resume-from`
+  with the stopped sitting's log). A cell that a sitting reported only in part runs again
+  in full, and the record keeps its latest full set.
+- Arms, seeds, cells, caps, processors, the warm-up, the probe, the load rule with its
+  10 percent threshold, the void rule, identity and the decision rule are unchanged. The
+  worker is built from the same sources, and the record states whether its files match
+  the stopped sitting's build.
+- Each sitting writes its own log; the record joins them and names each run's sitting. A
+  run's probe is flagged against the median probe of its own sitting.
+- If the load rule or another operator stop ends the resumed sitting too, it is recorded
+  the same way, and the reading continues only under a further amendment.
+
+The driver gained `--resume-from`, and the record builder takes one `--timing` log per
+sitting; neither change touches the timed path.
