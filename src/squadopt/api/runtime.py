@@ -10,7 +10,7 @@ It lives in ``squadopt.api`` rather than in the platform composition root becaus
 layer contract puts ``api`` *above* ``platform``: platform may not import the web
 framework's wiring, so whatever calls ``create_app`` belongs here. Everything below
 FastAPI — the store, the queue, the capture context — is built by
-``squadopt.platform.backend_runtime`` and handed over intact.
+``squadopt.platform.backend.read`` and handed over intact.
 
 Start the deployment's api with the factory:
 
@@ -35,7 +35,7 @@ from squadopt.platform.advice_observability import (
     AdviceMetrics,
     configure_advice_logging,
 )
-from squadopt.platform.backend_runtime import AdviceBackend, backend_from_environment
+from squadopt.platform.backend.read import ReadBackend, read_backend_from_environment
 from squadopt.platform.contributions import ContributionStore
 
 __all__ = ["app_for_backend", "build_app"]
@@ -93,7 +93,7 @@ def _forwarded_trust() -> dict[str, object]:
 
 
 def app_for_backend(
-    backend: AdviceBackend,
+    backend: ReadBackend,
     *,
     utc_now: Callable[[], datetime] | None = None,
 ) -> FastAPI:
@@ -131,5 +131,7 @@ def build_app() -> FastAPI:
     # every accepted request, every rejection reason — go nowhere.
     configure_advice_logging()
     AdviceLog("api").event("advice_forwarded_trust", **_forwarded_trust())
-    backend = backend_from_environment(metrics=AdviceMetrics(zero_counters=API_COUNTER_FAMILIES))
+    backend = read_backend_from_environment(
+        metrics=AdviceMetrics(zero_counters=API_COUNTER_FAMILIES)
+    )
     return app_for_backend(backend)

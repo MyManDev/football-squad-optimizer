@@ -27,6 +27,9 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.contracts.handoff_versions import (
+    COMPONENT_FEATURE_CONTRACT_VERSION,
+)
 from squadopt.data.schema import (
     AMBIGUOUS_TIMING_COLUMNS,
     DERIVED_OUTCOME_COLUMNS,
@@ -67,7 +70,6 @@ COMPONENT_DEVELOPMENT_SEASONS_V2: Final = (
 # ``FEATURE_GENERATION_CONTRACT_VERSION`` in ``prediction.factors``; this name is not a copy
 # of it. It identifies *this* feature set, which is the default windows plus the appearance
 # decomposition the component split needs, and it moves only when that set moves.
-FEATURE_CONTRACT_VERSION: Final = "phase_c_component_form_window_v1"
 
 # The appearance decomposition is the reason for a non-default config: `appearance_rate`
 # answers how often a player features and `minutes_per_appearance` how long when he does,
@@ -81,6 +83,7 @@ COMPONENT_FEATURE_CONFIG: Final = FeatureConfig(appearance_windows=(3, 5))
 # points windows stay (3, 5); no new source column and no ratio enters. A capture serving
 # this contract needs ten settled weeks of live history instead of five, because
 # ``COMPONENT_HISTORY_WINDOW`` is derived from the served configuration.
+FEATURE_CONTRACT_VERSION: Final = COMPONENT_FEATURE_CONTRACT_VERSION
 FEATURE_CONTRACT_VERSION_V2: Final = "phase_c_component_form_window_v2"
 COMPONENT_FEATURE_CONFIG_V2: Final = FeatureConfig(
     minutes_windows=(1, 3, 5, 10), points_windows=(3, 5), appearance_windows=(1, 3, 5, 10)
