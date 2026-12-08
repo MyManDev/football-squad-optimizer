@@ -272,8 +272,12 @@ def test_the_verify_mode_needs_a_record_and_the_solving_modes_their_outputs() ->
 #: first amendment lists it. Changing one of these files is a further amendment: list the
 #: change in the declaration first, then the new digest here.
 REGISTERED_CODE = {
-    "scripts/measure_crowd_transfer.py": "85208b9256ca8115e5955f8d8cfc70f132b1fcffddcb0e65d0b34d52fb163a75",
-    "src/squadopt/experiments/crowd_transfer.py": "84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd",
+    "scripts/measure_crowd_transfer.py": (
+        "85208b9256ca8115e5955f8d8cfc70f132b1fcffddcb0e65d0b34d52fb163a75"
+    ),
+    "src/squadopt/experiments/crowd_transfer.py": (
+        "84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd"
+    ),
     "constraints.txt": "dfc2963862d91cbc8eeb5bb0492d0022da997a26b994bb616eda34d3fbf79b87",
 }
 
