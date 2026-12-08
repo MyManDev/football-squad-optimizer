@@ -1,9 +1,6 @@
 # ADR 0017: LLMOPT with the member's own model key, which the site never receives
 
-- **Status:** accepted by the owner on 2026-11-17 ("herkes kendi api keyini girecek sonra
-  silinecek api keyleri": every member enters their own key, and keys are deleted afterwards).
-  Since 2026-12-04 the page no longer takes a member's key: the chat is gone and the member
-  chooses the plan's rules in the form.
+- **Status:** Superseded by the [retirement of the chat routes](https://github.com/MyManDev/football-squad-optimizer/pulls?q=is%3Apr+head%3Acodex%2Fretire-decision-chat-routes). Members choose plan rules in the form.
 - **Date:** 2026-11-17
 - **Decider:** the owner
 - **Related:** [ADR 0006](0006-backend-hosting.md), [ADR 0012](0012-fpl-forwarder.md),
