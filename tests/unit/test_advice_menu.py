@@ -1,10 +1,7 @@
-"""One entry point for the whole member menu: the batch's payloads, one address at a time.
+"""Validate the member advice menu and compare its pure-points answers with the batch.
 
-``advise_menu_entry`` decides nothing about advice. It validates a combination, computes
-what the chosen producer needs first, and calls the producer the batch calls. So the tests
-here are equalities: a plain request is ``advise_entry``'s payload, and every other address
-is the payload ``render_member`` produced for the same member from the same inputs.
-"""
+The service can reuse a stored prerequisite. The answer and the number of documents
+solved are checked with a warm cache and a cold one."""
 
 import json
 from dataclasses import replace
@@ -95,7 +92,7 @@ def test_the_old_selection_rules_are_untouched_when_the_new_arguments_are_left_a
         )
 
 
-def test_the_menu_offers_what_the_batch_publishes() -> None:
+def test_the_advice_service_validates_its_selection_capabilities() -> None:
     menu = menu_capabilities()
     assert set(menu) == set(advice_capabilities())
     assert PRODUCER_WEIGHTS is TOP100_WEIGHTS
@@ -205,9 +202,6 @@ def _rendered(world: dict[str, Any]) -> Any:
         season=SEASON,
         gameweek=2,
         league_id=LEAGUE,
-        rival_ids=(RIVAL,),
-        default_rival_id=RIVAL,
-        rival_strategies=("ortak-koru", "fark-yarat"),
         windows=(3,),
         top100_weights=(50,),
     )
@@ -228,22 +222,14 @@ def _rendered(world: dict[str, Any]) -> Any:
 def test_every_variant_address_is_the_batchs_payload(world: dict[str, Any]) -> None:
     rendered = _rendered(world)
     collaborators = _collaborators(world)
-    addresses = {(s, w, r, t) for s, w, r, t, _ in rendered.variant_payloads}
-    assert addresses == {
-        ("saf-puan", 3, None, 50),
-        *(
-            (strategy, window, RIVAL, weight)
-            for strategy in ("ortak-koru", "fark-yarat")
-            for window, weight in ((1, 50), (3, 0), (3, 50))
-        ),
-    }
-    for strategy, window, rival, weight, payload in rendered.variant_payloads:
+    assert [(window, weight) for window, weight, _ in rendered.variant_payloads] == [(3, 50)]
+    for window, weight, payload in rendered.variant_payloads:
         got = advise_menu_entry(
-            _request(strategy=strategy, window=window, rival_entry_id=rival, top100_weight=weight),
+            _request(window=window, top100_weight=weight),
             **collaborators,
             top100_counts=world["counts"],
         )
-        assert got == payload, (strategy, window, rival, weight)
+        assert got == payload
     for weight, word, payload in rendered.top100_payloads:
         assert not word
         got = advise_menu_entry(
@@ -254,22 +240,6 @@ def test_every_variant_address_is_the_batchs_payload(world: dict[str, Any]) -> N
         assert got == payload, weight
 
 
-def _stored(rendered: Any) -> dict[MenuRequest, str]:
-    """Every plain document the batch rendered, as a caller that keeps answers holds it."""
-
-    stored: dict[MenuRequest, str] = {
-        _request(window=window): json.dumps(payload) for window, payload in rendered.window_payloads
-    }
-    for strategy, rival, payload in rendered.rival_payloads:
-        stored[_request(strategy=strategy, rival_entry_id=rival)] = json.dumps(payload)
-    for strategy, window, rival, weight, payload in rendered.variant_payloads:
-        if weight == 0:
-            stored[_request(strategy=strategy, window=window, rival_entry_id=rival)] = json.dumps(
-                payload
-            )
-    return stored
-
-
 def test_a_prerequisite_read_back_from_stored_bytes_changes_nothing(
     world: dict[str, Any],
 ) -> None:
@@ -277,7 +247,9 @@ def test_a_prerequisite_read_back_from_stored_bytes_changes_nothing(
 
     rendered = _rendered(world)
     collaborators = _collaborators(world)
-    stored = _stored(rendered)
+    stored = {
+        _request(window=window): json.dumps(payload) for window, payload in rendered.window_payloads
+    }
     asked: list[MenuRequest] = []
 
     def lookup(address: MenuRequest) -> dict[str, Any] | None:
@@ -285,20 +257,15 @@ def test_a_prerequisite_read_back_from_stored_bytes_changes_nothing(
         held = stored.get(address)
         return None if held is None else json.loads(held)
 
-    for strategy, window, rival, weight, payload in rendered.variant_payloads:
+    for window, weight, payload in rendered.variant_payloads:
         got = advise_menu_entry(
-            _request(strategy=strategy, window=window, rival_entry_id=rival, top100_weight=weight),
+            _request(window=window, top100_weight=weight),
             **collaborators,
             top100_counts=world["counts"],
             prerequisite=lookup,
         )
-        assert got == payload, (strategy, window, rival, weight)
-    assert all(address.is_plain for address in asked)
-    # Each dependency was asked for: the window at 0, the strategy at 0, its window at 0.
-    assert {(a.strategy, a.window) for a in asked} == {
-        ("saf-puan", 3),
-        *((s, w) for s in ("ortak-koru", "fark-yarat") for w in (1, 3)),
-    }
+        assert got == payload
+    assert asked == [_request(window=3)]
 
 
 def test_the_word_and_the_pair_are_the_batchs_payloads(world: dict[str, Any]) -> None:
@@ -313,9 +280,6 @@ def test_the_word_and_the_pair_are_the_batchs_payloads(world: dict[str, Any]) ->
             season=SEASON,
             gameweek=2,
             league_id=LEAGUE,
-            rival_ids=(),
-            default_rival_id=None,
-            rival_strategies=(),
             top100_weights=(50,),
         ),
         provider=world["provider"],
@@ -461,16 +425,16 @@ def test_counting_changes_no_payload_and_real_solves_tell_what_was_counted(
 
     rendered = _rendered(world)
     collaborators = _collaborators(world)
-    stored = _stored(rendered)
+    stored = {
+        _request(window=window): json.dumps(payload) for window, payload in rendered.window_payloads
+    }
 
     def warm(address: MenuRequest) -> Any:
         held = stored.get(address)
         return None if held is None else json.loads(held)
 
-    for strategy, window, rival, weight, payload in rendered.variant_payloads:
-        request = _request(
-            strategy=strategy, window=window, rival_entry_id=rival, top100_weight=weight
-        )
+    for window, weight, payload in rendered.variant_payloads:
+        request = _request(window=window, top100_weight=weight)
         for lookup in (None, warm):
             told: list[MenuRequest] = []
             got = advise_menu_entry(
@@ -480,11 +444,11 @@ def test_counting_changes_no_payload_and_real_solves_tell_what_was_counted(
                 prerequisite=lookup,
                 on_document=told.append,
             )
-            assert got == payload, (strategy, window, rival, weight)
+            assert got == payload, request
             counted = documents_to_solve(
                 request, projection=world["projection"], prerequisite=lookup
             )
-            assert told == list(counted), (strategy, window, rival, weight, lookup)
+            assert told == list(counted), (request, lookup)
         # Held whole, only the asked document is left to solve.
         assert told == [request]
 

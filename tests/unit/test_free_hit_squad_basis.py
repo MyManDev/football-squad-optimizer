@@ -592,7 +592,8 @@ def test_a_refused_members_index_keeps_the_published_contract_and_the_sweep(
     assert [item["strategy"] for item in payload["unavailable"]] == payload["strategies"]
     assert all(item["rival_entry_id"] is None for item in payload["unavailable"])
     assert payload["windows"] == {strategy: [] for strategy in payload["strategies"]}
-    assert payload["rival_entry_ids"] == [101]
+    assert payload["default_rival_entry_id"] is None
+    assert payload["rival_entry_ids"] == []
     assert guards_module._sweep(out) == []
 
 

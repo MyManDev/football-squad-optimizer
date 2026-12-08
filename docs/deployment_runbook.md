@@ -199,9 +199,11 @@ stage requires the owner's approval for that run. After GW20 the weekly run move
 the owner's PC, tracked in #1010. This operator decision was recorded in #1005.
 
 **The Tuesday run may publish nothing, and that is a pass, not a failure.** A gameweek counts as
-settled only when the source says both `finished` and `data_checked`
-(`application/scoreboard.py`), so a Tuesday that arrives before the check publishes "not settled
-yet" rather than a wrong number. The settled publisher refuses an outcome capture in which the
+settled when the source says both `finished` and `data_checked`, or, since #1567, when every
+match of it is finished in the fixture list and the members' weeks are scored from their picks
+(`application/scoreboard.py`). The scoreboard then says `finished` while `data_checked` is
+still false, and `verify_live.py --settled` takes `finished`. A Tuesday that arrives before
+either publishes "not settled yet" rather than a wrong number. The settled publisher refuses an outcome capture in which the
 week is not both. Confirm the week is checked before taking that capture or settling from it:
 
 ```bash

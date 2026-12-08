@@ -5,11 +5,8 @@ import hashlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
-import numpy as np
-import pandas as pd
 import pytest
 import tests.unit.test_live_transfers as world_module
 
@@ -846,27 +843,6 @@ def test_a_member_whose_picks_fail_still_carries_the_score_the_league_published(
     assert row["gameweek_points"] == 41, "a failed squad must not blank a published score"
 
 
-class _WorldPaths:
-    """One-week fake scenario paths over the world's whole pool, for the mode selector."""
-
-    def __init__(
-        self, projection: Any, gameweek: int, *, scenarios: int = 64, seed: int = 3
-    ) -> None:
-        codes = [int(str(row["player_id"])) for _, row in projection.table.iterrows()]
-        generator = np.random.default_rng(seed)
-        self._frame = pd.DataFrame(
-            generator.uniform(0.0, 8.0, size=(scenarios, len(codes))), columns=codes
-        )
-        self.target = SimpleNamespace(gameweeks=(gameweek,), horizon=1, window_id=f"gw{gameweek}")
-        self.config = SimpleNamespace(scenario_count=scenarios)
-
-    def drop_player(self, code: int) -> None:
-        self._frame = self._frame.drop(columns=[code])
-
-    def week(self, gameweek: int) -> pd.DataFrame:
-        return self._frame
-
-
 def _two_member_standings() -> dict[int, Any]:
     from squadopt.application.league_views import MemberStanding
 
@@ -874,90 +850,6 @@ def _two_member_standings() -> dict[int, Any]:
         101: MemberStanding(entry_id=101, team_name="Ada FC", manager_name="Ada A", rank=1),
         202: MemberStanding(entry_id=202, team_name="Bora FC", manager_name="Bora B", rank=2),
     }
-
-
-def test_with_paths_every_mode_is_published_and_none_carries_a_probability(
-    world: dict[str, Any], tmp_path: Path
-) -> None:
-    """Four files per member, real league rivals, price tags only — no probability ships."""
-
-    import json
-
-    inputs, projection, rules = _world_context(world)
-    squad = _legal_squad(world)
-    other = list(squad)
-    other[10], other[11] = 1017, 1018
-    provider = _Provider(
-        {101: _member_picks(world, 101, squad), 202: _member_picks(world, 202, other)}
-    )
-    report = build_league_views(
-        provider,
-        (
-            EntryRegistration(101, "member-a", "2026-08-23T00:00:00Z"),
-            EntryRegistration(202, "member-b", "2026-08-23T00:00:00Z"),
-        ),
-        inputs,
-        projection,
-        rules,
-        league_id=352490,
-        league_name="Test League",
-        out_dir=tmp_path / "league",
-        standings=_two_member_standings(),
-        scored_gameweek=1,
-        mode_paths=_WorldPaths(projection, 2),  # type: ignore[arg-type]
-        rival_menu=False,
-    )
-    assert report.rendered_count == 2
-    published = sorted(
-        path.relative_to(tmp_path / "league").as_posix()
-        for path in (tmp_path / "league" / "advice").rglob("*.json")
-    )
-    modes = ("agresif", "asiri-agresif", "garantici", "saf-puan")
-    assert published == [f"advice/{entry}/{mode}/1.json" for entry in (101, 202) for mode in modes]
-    for entry_id, rival_name in ((101, "Bora FC"), (202, "Ada FC")):
-        for mode in modes:
-            raw = (tmp_path / "league" / "advice" / str(entry_id) / mode / "1.json").read_text(
-                encoding="utf-8"
-            )
-            assert "probability" not in raw.lower(), "no probability may ever be published"
-            payload = json.loads(raw)["payload"]
-            assert payload["mode"] == mode
-            assert payload["window"] == 1
-            if mode == "saf-puan":
-                assert payload["expected_points_cost"] == 0.0
-                assert payload["rival_label"] is None
-            else:
-                assert payload["expected_points_cost"] >= 0.0
-                assert payload["rival_label"] == rival_name
-
-
-def test_the_baseline_advice_is_byte_identical_with_and_without_paths(
-    world: dict[str, Any], tmp_path: Path
-) -> None:
-    """The saf-puan file is the deterministic planner's answer, never a scenario re-pick."""
-
-    import datetime
-
-    inputs, projection, rules = _world_context(world)
-    squad = _legal_squad(world)
-    when = datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC)
-    registrations = (EntryRegistration(101, "member-a", "2026-08-23T00:00:00Z"),)
-    for out_name, paths in (("plain", None), ("modes", _WorldPaths(projection, 2))):
-        build_league_views(
-            _Provider({101: _member_picks(world, 101, squad)}),
-            registrations,
-            inputs,
-            projection,
-            rules,
-            league_id=352490,
-            league_name="Test League",
-            out_dir=tmp_path / out_name,
-            now=when,
-            mode_paths=paths,  # type: ignore[arg-type]
-        )
-    first = (tmp_path / "plain" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
-    second = (tmp_path / "modes" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
-    assert first == second
 
 
 # A member whose plan is a *choice*, unlike the shared ``_legal_squad`` fifteen: club-legal
@@ -1216,7 +1108,7 @@ def test_a_window_the_calendar_cannot_reach_is_recorded_not_dropped(
     index = json.loads(
         (tmp_path / "windows" / "advice" / "101" / "index.json").read_text(encoding="utf-8")
     )["payload"]
-    assert index["windows"] == {"saf-puan": [1], "ortak-koru": [1], "fark-yarat": [1]}
+    assert index["windows"] == {"saf-puan": [1]}
     missing = [entry for entry in index["unavailable"] if entry.get("window") is not None]
     assert [(entry["strategy"], entry["rival_entry_id"], entry["window"]) for entry in missing] == [
         ("saf-puan", None, 3),
@@ -1230,84 +1122,7 @@ def test_a_window_the_calendar_cannot_reach_is_recorded_not_dropped(
     assert "absent from the captured season" in note
 
 
-def test_without_a_rival_only_the_baseline_is_published(
-    world: dict[str, Any], tmp_path: Path
-) -> None:
-    """A lone member has no league neighbour, so competitive modes are absent, not faked."""
-
-    inputs, projection, rules = _world_context(world)
-    squad = _legal_squad(world)
-    build_league_views(
-        _Provider({101: _member_picks(world, 101, squad)}),
-        (EntryRegistration(101, "member-a", "2026-08-23T00:00:00Z"),),
-        inputs,
-        projection,
-        rules,
-        league_id=352490,
-        league_name="Test League",
-        out_dir=tmp_path / "league",
-        mode_paths=_WorldPaths(projection, 2),  # type: ignore[arg-type]
-        rival_menu=False,
-    )
-    published = sorted(
-        path.relative_to(tmp_path / "league").as_posix()
-        for path in (tmp_path / "league" / "advice").rglob("*.json")
-    )
-    assert published == ["advice/101/saf-puan/1.json"]
-
-
-def test_a_member_whose_mode_scoring_fails_keeps_the_baseline(
-    world: dict[str, Any], tmp_path: Path
-) -> None:
-    """Paths missing a player the member holds break their modes, not their advice."""
-
-    inputs, projection, rules = _world_context(world)
-    squad = _legal_squad(world)
-    other = list(squad)
-    other[10], other[11] = 1017, 1018
-    paths = _WorldPaths(projection, 2)
-    paths.drop_player(squad[0])  # member 101's captain is not priced by the paths
-    report = build_league_views(
-        _Provider({101: _member_picks(world, 101, squad), 202: _member_picks(world, 202, other)}),
-        (
-            EntryRegistration(101, "member-a", "2026-08-23T00:00:00Z"),
-            EntryRegistration(202, "member-b", "2026-08-23T00:00:00Z"),
-        ),
-        inputs,
-        projection,
-        rules,
-        league_id=352490,
-        league_name="Test League",
-        out_dir=tmp_path / "league",
-        standings=_two_member_standings(),
-        scored_gameweek=1,
-        mode_paths=paths,  # type: ignore[arg-type]
-    )
-    assert report.rendered_count == 2
-    failed = next(member for member in report.members if member.entry_id == 101)
-    assert failed.rendered and "competitive modes unavailable" in failed.reason
-    assert (tmp_path / "league" / "advice" / "101" / "saf-puan" / "1.json").is_file()
-    assert not (tmp_path / "league" / "advice" / "101" / "garantici").exists()
-
-
-def test_paths_for_the_wrong_gameweek_are_refused(world: dict[str, Any], tmp_path: Path) -> None:
-    inputs, projection, rules = _world_context(world)
-    squad = _legal_squad(world)
-    with pytest.raises(ValueError, match="these views decide"):
-        build_league_views(
-            _Provider({101: _member_picks(world, 101, squad)}),
-            (EntryRegistration(101, "member-a", "2026-08-23T00:00:00Z"),),
-            inputs,
-            projection,
-            rules,
-            league_id=352490,
-            league_name="Test League",
-            out_dir=tmp_path / "league",
-            mode_paths=_WorldPaths(projection, 3),  # type: ignore[arg-type]
-        )
-
-
-# --- the rival menu --------------------------------------------------------------------
+# --- LIVE opponent and plain menu ------------------------------------------------------
 
 
 def _squad_b(world: dict[str, Any]) -> list[int]:
@@ -1379,94 +1194,46 @@ def _standings(*ranked: int) -> dict[int, MemberStanding]:
     }
 
 
-def test_the_rival_menu_is_published_per_strategy_and_rival(
-    world: dict[str, Any], tmp_path: Path
+@pytest.mark.parametrize("bench_captain", [False, True])
+def test_plain_menu_keeps_the_live_default_opponent(
+    world: dict[str, Any], tmp_path: Path, bench_captain: bool
 ) -> None:
-    """Every member gets every computable rival strategy against every other member,
-    the standings neighbour's copy at the plain path, and an index that says so."""
-
-    import datetime
-
-    from squadopt.application.league_views import computable_rival_strategies
-
     inputs, projection, rules = _world_context(world)
     provider, registrations = _three_member_league(world)
-    when = datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC)
-    report = build_league_views(
+    if bench_captain:
+        second = provider.picks(202, SEASON, 1)
+        provider = _Provider(
+            {
+                reg.entry_id: (
+                    dataclasses.replace(second, captain=second.squad[11])
+                    if reg.entry_id == 202
+                    else provider.picks(reg.entry_id, SEASON, 1)
+                )
+                for reg in registrations
+            }
+        )
+    build_league_views(
         provider,
         registrations,
         inputs,
         projection,
         rules,
         league_id=352490,
-        league_name="Test League",
-        out_dir=tmp_path / "menu",
-        standings=_standings(101, 202, 303),
-        now=when,
+        league_name="Test",
+        out_dir=tmp_path,
+        standings=_standings_with_totals({101: 400, 202: 100, 303: 90}),
+        scored_gameweek=1,
     )
-    strategies = computable_rival_strategies()
-    assert strategies == ("ortak-koru", "fark-yarat")
-    assert report.rendered_count == 3
-    files = set(report.files)
-    expected_defaults = {101: 202, 202: 101, 303: 202}  # leader defends; others chase
-    unavailable_seen: list[tuple[int, str, int]] = []
-    for entry_id in (101, 202, 303):
-        others = [other for other in (101, 202, 303) if other != entry_id]
-        assert f"advice/{entry_id}/saf-puan/1.json" in files
-        assert f"advice/{entry_id}/index.json" in files
-        index = json.loads(
-            (tmp_path / "menu" / "advice" / str(entry_id) / "index.json").read_text(
-                encoding="utf-8"
-            )
-        )["payload"]
-        assert index["strategies"] == ["saf-puan", *strategies]
-        assert index["rival_entry_ids"] == others
-        assert index["default_rival_entry_id"] == expected_defaults[entry_id]
-        assert index["window"] == 1
-        computed = {(c["strategy"], c["rival_entry_id"]) for c in index["computed"]}
-        unavailable = {(u["strategy"], u["rival_entry_id"]) for u in index["unavailable"]}
-        # Every (strategy, rival) pair is accounted for exactly once: a file, or a reason.
-        assert computed | unavailable == {(s, r) for s in strategies for r in others}
-        assert not (computed & unavailable)
-        for strategy, rival in computed:
-            assert f"advice/{entry_id}/{strategy}/1/vs-{rival}.json" in files
-        for entry in index["unavailable"]:
-            assert entry["reason"]
-            unavailable_seen.append((entry_id, entry["strategy"], entry["rival_entry_id"]))
-            assert (
-                f"advice/{entry_id}/{entry['strategy']}/1/vs-{entry['rival_entry_id']}.json"
-                not in files
-            )
-        default = expected_defaults[entry_id]
-        for strategy in strategies:
-            plain_path = tmp_path / "menu" / "advice" / str(entry_id) / strategy / "1.json"
-            chosen_path = (
-                tmp_path / "menu" / "advice" / str(entry_id) / strategy / "1" / f"vs-{default}.json"
-            )
-            if (strategy, default) in computed:
-                # The standings neighbour's copy at the plain path, byte for byte.
-                assert plain_path.read_bytes() == chosen_path.read_bytes()
-                payload = json.loads(chosen_path.read_bytes())["payload"]
-                assert payload["rival_entry_id"] == default
-                assert payload["mode"] == strategy
-                assert payload["control_solver_status"] in {"OPTIMAL", "FEASIBLE"}
-                assert isinstance(payload["captain"], dict)
-            else:
-                assert not plain_path.exists()
-    # Squad B cannot reach five shared players, but its grandfathered holding is a
-    # valid free plan at the nearest reachable overlap. That pair is published too.
-    assert unavailable_seen == []
-    held = json.loads(
-        (tmp_path / "menu" / "advice" / "202" / "fark-yarat" / "1" / "vs-101.json").read_bytes()
-    )["payload"]
-    assert held["moves"] == []
-    assert held["transfer_hit_points"] == 0
-    assert held["plan_kind"] == "within_free_transfers"
-    assert held["overlap_target"] == 5
-    assert held["overlap_applied"] == held["overlap_count"] == 6
-    held_players = [*held["starting_xi"], *held["bench"]]
-    assert {player["player_id"] for player in held_players} == set(_squad_b(world))
-    assert sum(player["team"] == "Club 1" for player in held_players) > 3
+    defaults = {101: 303 if bench_captain else 202, 202: 101, 303: 101 if bench_captain else 202}
+    for entry_id, opponent in defaults.items():
+        member = tmp_path / f"advice/{entry_id}"
+        index = json.loads((member / "index.json").read_bytes())["payload"]
+        assert index["strategies"] == ["saf-puan"]
+        assert index["default_rival_entry_id"] == opponent
+        assert index["rival_entry_ids"] == [opponent]
+        assert index["suggested_strategy"] is None
+        assert index["computed"] == []
+        assert {p.name for p in member.iterdir()} == {"saf-puan", "index.json"}
 
 
 def test_the_menu_does_not_move_the_baseline_bytes(world: dict[str, Any], tmp_path: Path) -> None:
@@ -1509,105 +1276,9 @@ def _standings_with_totals(totals: dict[int, int]) -> dict[int, MemberStanding]:
     }
 
 
-def test_the_index_carries_the_declared_rules_pick_with_the_inputs_it_read(
+def test_the_standings_gap_does_not_move_a_single_advice_file(
     world: dict[str, Any], tmp_path: Path
 ) -> None:
-    """The rule is a band on the gap, published with the gap and the weeks it read.
-
-    Three members, three bands: the leader is far enough clear to be told to mirror, the
-    chaser far enough behind to be told to differentiate, and the member level with their
-    neighbour is left on pure points. Nothing is asserted about the rule being right —
-    only that the index states which rule ran, on which two numbers.
-    """
-
-    import datetime
-
-    from squadopt.application.strategies.rule import STRATEGY_RULE_ID, suggest_strategy
-
-    inputs, projection, rules = _world_context(world)
-    provider, registrations = _three_member_league(world)
-    when = datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC)
-    build_league_views(
-        provider,
-        registrations,
-        inputs,
-        projection,
-        rules,
-        league_id=352490,
-        league_name="Test League",
-        out_dir=tmp_path / "rule",
-        standings=_standings_with_totals({101: 400, 202: 100, 303: 90}),
-        scored_gameweek=1,
-        now=when,
-    )
-    expected_rivals = {101: 202, 202: 101, 303: 202}
-    expected_slugs = {101: "ortak-koru", 202: "fark-yarat", 303: "saf-puan"}
-    totals = {101: 400, 202: 100, 303: 90}
-    for entry_id, rival_id in expected_rivals.items():
-        index = json.loads(
-            (tmp_path / "rule" / "advice" / str(entry_id) / "index.json").read_text(
-                encoding="utf-8"
-            )
-        )["payload"]
-        suggested = index["suggested_strategy"]
-        assert (
-            suggested
-            == suggest_strategy(
-                rival_entry_id=rival_id,
-                points_ahead_of_rival=totals[entry_id] - totals[rival_id],
-                gameweek=2,
-                scored_gameweek=1,
-            ).to_dict()
-        )
-        assert suggested["strategy"] == expected_slugs[entry_id]
-        assert suggested["rule_id"] == STRATEGY_RULE_ID
-        assert suggested["strategy"] in index["strategies"]
-        # The two inputs a reader needs to re-apply the rule, and the edge they met.
-        assert suggested["points_ahead_of_rival"] == totals[entry_id] - totals[rival_id]
-        assert suggested["gameweeks_remaining"] == 37
-        assert suggested["band_edge_points"] > 0
-
-
-def test_the_rules_pick_is_absent_when_the_totals_are_not_proven(
-    world: dict[str, Any], tmp_path: Path
-) -> None:
-    """No standings totals, no gap, no suggestion — an absent field, never a guessed one."""
-
-    import datetime
-
-    inputs, projection, rules = _world_context(world)
-    provider, registrations = _three_member_league(world)
-    when = datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC)
-    build_league_views(
-        provider,
-        registrations,
-        inputs,
-        projection,
-        rules,
-        league_id=352490,
-        league_name="Test League",
-        out_dir=tmp_path / "silent",
-        standings=_standings(101, 202, 303),
-        now=when,
-    )
-    for entry_id in (101, 202, 303):
-        index = json.loads(
-            (tmp_path / "silent" / "advice" / str(entry_id) / "index.json").read_text(
-                encoding="utf-8"
-            )
-        )["payload"]
-        assert index["suggested_strategy"] is None
-
-
-def test_the_rules_pick_does_not_move_a_single_advice_file(
-    world: dict[str, Any], tmp_path: Path
-) -> None:
-    """The rule points at one of the member's files; it never enters one.
-
-    Every advice document is still computed from that member's own squad, so the whole
-    advice tree is byte-identical whether or not the standings prove a gap to read.
-    """
-
     import datetime
 
     inputs, projection, rules = _world_context(world)
@@ -1647,11 +1318,10 @@ def test_the_rules_pick_does_not_move_a_single_advice_file(
         ).read_bytes()
 
 
-def test_a_rival_that_cannot_be_priced_is_recorded_not_fatal(
+def test_another_members_unprojected_players_do_not_affect_the_member(
     world: dict[str, Any], tmp_path: Path
 ) -> None:
-    """A rival whose players the projection lacks is unavailable with its reason; the
-    member's baseline and the rest of the menu render, and the batch does not sink."""
+    """A neighbour's missing prices only affect that neighbour's own plan."""
 
     import dataclasses
     import datetime
@@ -1683,12 +1353,8 @@ def test_a_rival_that_cannot_be_priced_is_recorded_not_fatal(
         (tmp_path / "gap" / "advice" / "101" / "index.json").read_text(encoding="utf-8")
     )["payload"]
     assert index["computed"] == []
-    assert len(index["unavailable"]) == 4
-    # The index is a public file: it says the pair was not solved, with one stable code.
-    # Which players the projection lacks is the operator's to read, on the member's note.
-    assert {entry["reason"] for entry in index["unavailable"]} == {"not_solved_for_member"}
-    assert "missing" in by_id[101].reason and "vs 202 not solved" in by_id[101].reason
-    assert {entry["rival_entry_id"] for entry in index["unavailable"]} == {202, 303}
+    assert index["unavailable"] == []
+    assert index["default_rival_entry_id"] == 202
     assert not (tmp_path / "gap" / "advice" / "101" / "fark-yarat").exists()
 
 
@@ -1705,14 +1371,11 @@ BASELINE_ERRORS = {
 }
 
 
-@pytest.mark.parametrize("stage", ["window", "rival", *BASELINE_ERRORS])
+@pytest.mark.parametrize("stage", ["window", *BASELINE_ERRORS])
 def test_one_members_solver_error_stays_that_members(
     world: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
 ) -> None:
-    """The first member's solve raises (a window the wall clock cut short, a rival pair,
-    the baseline itself): that member records it where the module records every other
-    failure, and the second member still gets every document. A refused member's public
-    index never carries the solver's or the planner's words."""
+    """A failed solve is isolated to one member and leaves diagnostics in the receipt."""
 
     import datetime
 
@@ -1741,15 +1404,6 @@ def test_one_members_solver_error_stays_that_members(
             return real_window(picks, *args, window=window, **kwargs)
 
         monkeypatch.setattr(advice_module, "build_window_payload", window)
-    elif stage == "rival":
-        real_advise = league_views_module.advise_entry
-
-        def advise(request: Any, **kwargs: Any) -> Any:
-            if request.rival_entry_id is not None:
-                cut(request.entry_id, f"{request.strategy} pair")
-            return real_advise(request, **kwargs)
-
-        monkeypatch.setattr(league_views_module, "advise_entry", advise)
     else:
         real_control = league_views_module.solve_member_control
         kind, detail = BASELINE_ERRORS[stage]
@@ -1813,34 +1467,19 @@ def test_one_members_solver_error_stays_that_members(
             assert "CP-SAT" not in raw_index and "verification" not in raw_index
         return
     assert by_id[101].rendered and "advice/101/saf-puan/1.json" in files
-    if stage == "window":
-        assert f"saf-puan 3 weeks not solved: The 3-week window for entry 101 {CLOCK_CUT}" in (
-            by_id[101].reason
-        )
-        assert index["windows"]["saf-puan"] == [1]
-        stated = [
-            (row["strategy"], row["rival_entry_id"], row["window"], row["reason"])
-            for row in index["unavailable"]
-            if "window" in row
-        ]
-        assert stated == [
-            ("saf-puan", None, 3, "not_solved_for_member"),
-            ("saf-puan", None, 5, "not_solved_for_member"),
-        ]
-    else:
-        assert f"ortak-koru vs 202 not solved: The ortak-koru pair for entry 101 {CLOCK_CUT}" in (
-            by_id[101].reason
-        )
-        assert index["computed"] == []
-        pairs = [
-            (row["strategy"], row["rival_entry_id"], row["reason"])
-            for row in index["unavailable"]
-            if "window" not in row
-        ]
-        assert pairs == [
-            ("ortak-koru", 202, "not_solved_for_member"),
-            ("fark-yarat", 202, "not_solved_for_member"),
-        ]
+    assert f"saf-puan 3 weeks not solved: The 3-week window for entry 101 {CLOCK_CUT}" in (
+        by_id[101].reason
+    )
+    assert index["windows"]["saf-puan"] == [1]
+    stated = [
+        (row["strategy"], row["rival_entry_id"], row["window"], row["reason"])
+        for row in index["unavailable"]
+        if "window" in row
+    ]
+    assert stated == [
+        ("saf-puan", None, 3, "not_solved_for_member"),
+        ("saf-puan", None, 5, "not_solved_for_member"),
+    ]
 
 
 def test_the_mapper_is_only_a_scheduler(world: dict[str, Any], tmp_path: Path) -> None:
@@ -1883,23 +1522,6 @@ def test_the_mapper_is_only_a_scheduler(world: dict[str, Any], tmp_path: Path) -
         assert (tmp_path / "serial" / relative).read_bytes() == (
             tmp_path / "pool" / relative
         ).read_bytes()
-
-
-def test_an_unknown_rival_strategy_is_refused(world: dict[str, Any], tmp_path: Path) -> None:
-    inputs, projection, rules = _world_context(world)
-    provider, registrations = _three_member_league(world)
-    with pytest.raises(ValueError, match="not computable"):
-        build_league_views(
-            provider,
-            registrations,
-            inputs,
-            projection,
-            rules,
-            league_id=352490,
-            league_name="Test League",
-            out_dir=tmp_path / "bad",
-            rival_strategies=("kaptan-ayris",),
-        )
 
 
 # --- a publish is this week's whole picture, not an overlay on last week's --------------

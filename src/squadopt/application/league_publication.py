@@ -29,7 +29,11 @@ from squadopt.application.advice_record import (
 )
 from squadopt.application.capture_entries import CapturePicksProvider, early_member_weeks
 from squadopt.application.chip_forecast_publication import forecast_source
-from squadopt.application.device_plan import device_plan_capture_table
+from squadopt.application.device_plan import (
+    PUBLISH_DEVICE_HORIZON,
+    device_plan_capture_table,
+    device_plan_horizon,
+)
 from squadopt.application.entries import EntryError, EntryRegistration, EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
 from squadopt.application.league_views import (
@@ -39,7 +43,6 @@ from squadopt.application.league_views import (
     build_league_views,
 )
 from squadopt.application.manager_words import ManagerWords, load_manager_words
-from squadopt.application.mode_selection import build_mode_paths
 from squadopt.application.player_figures import player_figures
 from squadopt.application.player_names import game_names, with_game_short_names
 from squadopt.application.publication_history import explicit_archive_seasons
@@ -90,7 +93,6 @@ from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import (
     Projection,
     RecommendationInputs,
-    load_residual_history,
     project,
     read_inputs,
     read_projection_handoff,
@@ -110,7 +112,6 @@ class LeaguePublicationRequest:
     season: str | None = None
     gameweek: int | None = None
     handoff_path: Path | None = None
-    mode_residuals: Path | None = None
     record_root: Path | None = None
     rival_menu: bool = True
     now: datetime | None = None
@@ -150,13 +151,6 @@ class PreparedLeaguePublication:
     scored_members: int
     #: The league's own name from the capture's standings; ``None`` when it states none.
     league_name: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ModePathsSummary:
-    scenario_count: int
-    gameweek: int
-    source_id: str
 
 
 #: What one tracked entry's baseline may fail with and still stay that entry's: the member
@@ -489,7 +483,6 @@ def publish_league(
     *,
     mapper: MemberMapper = map,
     on_prepared: Callable[[PreparedLeaguePublication], None] | None = None,
-    on_mode_paths: Callable[[ModePathsSummary], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
@@ -505,7 +498,6 @@ def publish_league(
     return publish_prepared_league(
         prepared,
         mapper=mapper,
-        on_mode_paths=on_mode_paths,
         beside=beside,
         read_capture=read_capture,
         on_stage=on_stage,
@@ -898,7 +890,6 @@ def publish_prepared_league(
     prepared: PreparedLeaguePublication,
     *,
     mapper: MemberMapper = map,
-    on_mode_paths: Callable[[ModePathsSummary], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
@@ -928,23 +919,6 @@ def publish_prepared_league(
     projection = project(inputs, panel, in_season=in_season)
     if on_stage is not None:
         on_stage("projection")
-    mode_paths = None
-    if request.mode_residuals and request.menu == "full":
-        history = load_residual_history(request.mode_residuals)
-        mode_paths = build_mode_paths(
-            projection,
-            history,
-            season=season,
-            gameweek=int(inputs.deadline.gameweek),
-        )
-        if on_mode_paths is not None:
-            on_mode_paths(
-                ModePathsSummary(
-                    mode_paths.config.scenario_count,
-                    int(inputs.deadline.gameweek),
-                    history.source_id,
-                )
-            )
     site_data = request.out_dir / "data"
     # A tree from before the directory is this league's: adopted before anything reads
     # or writes the league's path, so its histories carry over.
@@ -966,6 +940,16 @@ def publish_prepared_league(
     # which keeps its own copy for pages from before the per-capture table.
     # Every page names a player as the game does, and the device table beside them too.
     short_names = game_names(snapshot.payloads[BOOTSTRAP_PAYLOAD], inputs.players)
+    device_horizon_builder = member_horizon_builder(
+        snapshot, season=season, panel=panel, in_season=in_season
+    )
+    device_horizon = (
+        device_plan_horizon(
+            inputs, projection, read_season_rules(snapshot, season=season), device_horizon_builder
+        )
+        if PUBLISH_DEVICE_HORIZON
+        else None
+    )
     table_payload = with_game_short_names(
         device_plan_capture_table(
             inputs,
@@ -973,6 +957,7 @@ def publish_prepared_league(
             read_season_rules(snapshot, season=season),
             bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
             top100=top100_counts,
+            horizon=device_horizon,
         ),
         short_names,
     )
@@ -997,15 +982,9 @@ def publish_prepared_league(
         out_dir=out_dir,
         standings=prepared.standings,
         scored_gameweek=prepared.scored_gameweek,
-        mode_paths=mode_paths,
         rival_menu=request.rival_menu,
         mapper=mapper,
-        horizon_builder=member_horizon_builder(
-            snapshot,
-            season=season,
-            panel=panel,
-            in_season=in_season,
-        ),
+        horizon_builder=device_horizon_builder,
         advice_record_root=request.record_root if request.menu == "full" else None,
         now=request.now,
         manager_words=manager_words,
@@ -1015,6 +994,7 @@ def publish_prepared_league(
         controls=baselines.controls if baselines is not None else None,
         device_only=request.menu == "device",
         short_names=short_names,
+        device_horizon=device_horizon,
     )
     if on_stage is not None:
         on_stage("members")

@@ -48,7 +48,6 @@ from squadopt.application.advice_record import AdviceRecordConflictError
 from squadopt.application.capture_entries import CapturePicksProvider as CapturePicksProvider
 from squadopt.application.league_publication import (
     LeaguePublicationRequest,
-    ModePathsSummary,
     PreparedLeaguePublication,
     leagues_beside,
     prepare_league_publication,
@@ -103,13 +102,6 @@ def _capture_note(prepared: PreparedLeaguePublication) -> None:
         f"capture {prepared.request.snapshot_id}: {len(prepared.registrations)} registered, "
         f"{len(prepared.standings)} in the standings, targeting {prepared.season} "
         f"gameweek {prepared.inputs.deadline.gameweek}; {scored_note}"
-    )
-
-
-def _mode_note(summary: ModePathsSummary) -> None:
-    print(
-        f"mode paths: {summary.scenario_count} scenarios for gameweek "
-        f"{summary.gameweek} from {summary.source_id}"
     )
 
 
@@ -180,9 +172,7 @@ def main() -> int:
     parser.add_argument(
         "--mode-residuals",
         type=Path,
-        help="residual export (csv/parquet beside its manifest) to build one-week scenario "
-        "paths from; turns on the competitive play modes. When given, a history that "
-        "cannot honestly support paths fails the run rather than silently downgrading.",
+        help=argparse.SUPPRESS,  # Compatibility with older publication commands.
     )
     parser.add_argument(
         "--workers",
@@ -194,8 +184,7 @@ def main() -> int:
     parser.add_argument(
         "--no-rival-menu",
         action="store_true",
-        help="write the saf-puan baseline only; skip the rival strategies against every "
-        "other member",
+        help="omit the full index and chip menu for baseline-only publication",
     )
     parser.add_argument(
         "--advice-record-root",
@@ -282,7 +271,6 @@ def main() -> int:
             league_id=arguments.league,
             season=arguments.season,
             handoff_path=arguments.in_season_projection,
-            mode_residuals=arguments.mode_residuals,
             record_root=Path(arguments.advice_record_root) if recorded else None,
             history_record_root=Path(arguments.advice_record_root),
             baseline_record_root=baseline_root,
@@ -321,9 +309,7 @@ def main() -> int:
             arguments.workers,
             native_windows=not arguments.cp_sat_windows,
         ) as mapper:
-            result = publish_prepared_league(
-                prepared, mapper=mapper, on_mode_paths=_mode_note, beside=beside
-            )
+            result = publish_prepared_league(prepared, mapper=mapper, beside=beside)
         report = result.report
         out_dir = league_tree_dir(request.out_dir / "data", request.league_id)
         print(f"Rendered {report.rendered_count} of {len(report.members)} members into {out_dir}")

@@ -1,13 +1,17 @@
 /**
  * Niş: who builds the most different squad, as each member's count of niche picks, and the
  * niche picks themselves as shirt cards with their owners' names. A niche pick is a player
- * `NICHE_TEAMS` teams or fewer hold.
+ * two in fifteen of the league's teams or fewer hold. A league of more than twenty teams
+ * draws the first of the ranking with the viewer's own row, and the picks with the most
+ * season points.
  */
 
 import { useLanguage } from "../../../i18n/context";
 import type { ClubCodes } from "../../../lib/clubs";
 import { XRAY_COPY } from "./xrayCopy";
 import {
+  listedNiche,
+  listedRanking,
   nicheRanking,
   nicheRows,
   type OwnershipRow,
@@ -36,30 +40,35 @@ export function NicheTab({
   const { language, messages } = useLanguage();
   const copy = XRAY_COPY[language];
   const unknown = messages.leagueMembers.unknownMember;
-  const picks = nicheRows(rows);
-  const ranking = nicheRanking(members, squads, rows);
+  const picks = listedNiche(nicheRows(rows, total), total);
+  const everyone = nicheRanking(members, squads, rows);
+  const ranking = listedRanking(everyone, viewer, total);
   return (
     <section className={styles.tab} aria-label={copy.niche} data-zone="xray-niche">
       <div className={styles.block}>
         <h2 className={styles.heading}>{copy.nicheRanking}</h2>
         <ol className={styles.ranking}>
-          {ranking.map(({ member, count }) => (
-            <li
-              key={member.entryId}
-              className={styles.rank}
-              aria-current={member.entryId === viewer ? "true" : undefined}
-            >
-              <span className={styles.rankMember}>
-                <span className={styles.memberName}>
-                  {member.managerName ?? member.teamName ?? unknown}
+          {ranking.map((rank) => {
+            const { member, count } = rank;
+            return (
+              <li
+                key={member.entryId}
+                value={everyone.indexOf(rank) + 1}
+                className={styles.rank}
+                aria-current={member.entryId === viewer ? "true" : undefined}
+              >
+                <span className={styles.rankMember}>
+                  <span className={styles.memberName}>
+                    {member.managerName ?? member.teamName ?? unknown}
+                  </span>
+                  {member.managerName !== null && member.teamName !== null ? (
+                    <span className={styles.memberTeam}>{member.teamName}</span>
+                  ) : null}
                 </span>
-                {member.managerName !== null && member.teamName !== null ? (
-                  <span className={styles.memberTeam}>{member.teamName}</span>
-                ) : null}
-              </span>
-              <span className={`${styles.rankCount} num`}>{copy.nicheCount(count)}</span>
-            </li>
-          ))}
+                <span className={`${styles.rankCount} num`}>{copy.nicheCount(count)}</span>
+              </li>
+            );
+          })}
         </ol>
       </div>
       {picks.length > 0 ? (

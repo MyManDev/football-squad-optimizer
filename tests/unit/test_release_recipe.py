@@ -177,8 +177,11 @@ def _live(
     next_gameweek: int,
     generated: str = "2026-09-18T18:00:00Z",
     season: str = "2026-27",
+    checked: int | None = None,
 ) -> Callable[[str], tuple[int, bytes]]:
     """A live site that has settled ``settled`` and says so in all three documents.
+
+    The game has checked the weeks up to ``checked``, by default every settled week.
 
     The site is one from before the league directory: it answers 404 for the directory and
     publishes the legacy tree alone.
@@ -193,7 +196,11 @@ def _live(
             return 200, _index(season)
         if path == "/data/league/scoreboard.json":
             weeks = [
-                {"gameweek": week, "finished": True, "data_checked": True}
+                {
+                    "gameweek": week,
+                    "finished": True,
+                    "data_checked": week <= (settled if checked is None else checked),
+                }
                 for week in range(1, settled + 1)
             ]
             return 200, json.dumps({"payload": {"gameweeks": weeks}}).encode()
@@ -738,6 +745,24 @@ def test_a_week_that_did_not_settle_fails_instead_of_being_printed(
     assert "BAD scoreboard settles gameweek 5" in output
     assert "BAD members.json scored_gameweek is 5" in output
     assert "BAD status moved past gameweek 5" in output
+
+
+def test_a_week_over_before_the_games_check_is_settled(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Gameweek 14 of 2026-27: every match finished, the members scored, the check not in.
+
+    The morning run starts then (#1567), and its release refused itself at the live check on
+    7 December although the site it published was the one it meant to.
+    """
+
+    monkeypatch.setattr(
+        verify_live, "fetch", _live(settled=5, scored=5, next_gameweek=6, checked=4)
+    )
+    assert verify_live.main("2026-09-18T18:00:00Z", 5) == 0
+    output = capsys.readouterr().out
+    assert "settled=[1, 2, 3, 4, 5] checked=[1, 2, 3, 4]" in output
+    assert "ok  scoreboard settles gameweek 5" in output
 
 
 def test_each_of_the_three_settled_claims_fails_on_its_own(
