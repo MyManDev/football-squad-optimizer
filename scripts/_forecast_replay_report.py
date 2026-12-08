@@ -687,6 +687,17 @@ def _checks(record: Mapping[str, Any]) -> list[str]:
         f"- The bare base decided by today's planner gave the published points in "
         f"{published['equal_points']} of {published['compared']} member-weeks; the rest were "
         "published under earlier planning rules.",
+        *(
+            [
+                f"- An earlier, independent solve run at "
+                f"`{', '.join(c[:12] for c in record['rerun_check']['earlier_commits'])}` wrote "
+                f"{record['rerun_check']['tasks_compared']} of these tasks; "
+                f"{len(record['rerun_check']['tasks_differing'])} differ in any decision, "
+                "point or proof status."
+            ]
+            if "rerun_check" in record
+            else []
+        ),
         "- GW4 states record neither purchase prices nor a squad selling value; every arm "
         "plans them at the capture's prices, as that week's advice did.",
         "- GW4 and GW5 bases were written before handoffs carried chances; the chances were "
@@ -695,7 +706,34 @@ def _checks(record: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def report(work: Path, json_output: Path, markdown_output: Path) -> None:
+def rerun_check(results: Results, earlier: Path) -> dict[str, Any]:
+    """Compare every task an earlier, independent solve run also wrote, decision by decision."""
+
+    commits = sorted(
+        json.loads(path.read_bytes())["repository_commit"]
+        for path in earlier.glob("solved-at-*.json")
+    )
+    compared = 0
+    differing = []
+    keys = ("points", "hit", "xi", "bench", "captain", "vice", "bought", "sold", "proved")
+    for path in sorted((earlier / "results").glob("*.json")):
+        document = json.loads(path.read_bytes())
+        key = (document["gameweek"], document["arm"], document["seed"], document["kind"])
+        if key not in results:
+            continue
+        compared += 1
+        then = {int(row["member"]): [row[k] for k in keys] for row in document["rows"]}
+        now = {member: [row[k] for k in keys] for member, row in results[key].items()}
+        if then != now:
+            differing.append(list(key))
+    return {"earlier_commits": commits, "tasks_compared": compared, "tasks_differing": differing}
+
+
+def report(
+    work: Path, json_output: Path, markdown_output: Path, earlier: Path | None = None
+) -> None:
     record = build(work)
+    if earlier is not None:
+        record["rerun_check"] = rerun_check(load(work)[1], earlier)
     write_json(json_output, record)
     write_text(markdown_output, markdown(record))

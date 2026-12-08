@@ -179,6 +179,11 @@ def main() -> None:
     third.add_argument("--work", type=Path, required=True)
     third.add_argument("--json-output", type=Path, required=True)
     third.add_argument("--markdown-output", type=Path, required=True)
+    third.add_argument(
+        "--earlier-run",
+        type=Path,
+        help="a work directory of an earlier solve run whose tasks are compared one by one",
+    )
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.data, args.tree, args.archive, args.work, REPLAY_WEEKS)
@@ -187,7 +192,7 @@ def main() -> None:
     else:
         from scripts._forecast_replay_report import report
 
-        report(args.work, args.json_output, args.markdown_output)
+        report(args.work, args.json_output, args.markdown_output, args.earlier_run)
     print(json.dumps({"command": args.command}))
 
 
