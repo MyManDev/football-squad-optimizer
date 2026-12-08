@@ -7,8 +7,8 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
-from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.contracts.league_list import LeagueListError, parse_league_list_text
 from squadopt.contracts.league_tree import (
     LEAGUE_DIRECTORY_FILE,
@@ -19,6 +19,9 @@ from squadopt.contracts.league_tree import (
     parse_league_directory,
     parse_legacy_tree_league_id,
 )
+
+if TYPE_CHECKING:
+    from squadopt.application.ports.league_documents import LeagueDocuments
 
 
 def read_league_list(path: Path) -> tuple[int, ...]:
