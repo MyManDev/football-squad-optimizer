@@ -31,6 +31,7 @@ from squadopt.live.recommendation import (
     write_projection_handoff,
 )
 from squadopt.live.tick import handoff_path_for
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 from squadopt.prediction.component_dataset import FEATURE_CONTRACT_VERSION
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 
@@ -143,7 +144,9 @@ def write_record(
         "generated_at_utc": generated_at,
         "provenance": {"projection_handoff_fingerprint": fingerprint},
     }
-    return record_member_advice(tmp_path / "records", record)
+    return record_member_advice(
+        tmp_path / "records", record, document_writer=LEAGUE_DOCUMENT_WRITER
+    )
 
 
 def check(

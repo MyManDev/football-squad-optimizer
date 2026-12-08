@@ -38,6 +38,7 @@ from jsonschema.exceptions import best_match
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import check_tree_identity, record_tree_identity
 from squadopt.application.league_views import MemberStanding, _rank_movement
+from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
 from squadopt.application.scoreboard import scoreboard_payload
 from squadopt.application.site import build_site
 from squadopt.application.weekly_suggestion_eval import (
@@ -586,7 +587,10 @@ def _check_candidate(
 
 
 def publish_settled(
-    request: SettledPublicationRequest, *, league_tree_check: LeagueTreeCheck | None = None
+    request: SettledPublicationRequest,
+    *,
+    document_writer: LeagueDocumentWriter,
+    league_tree_check: LeagueTreeCheck | None = None,
 ) -> SettledPublicationResult:
     """Build a complete scratch candidate, or expose no candidate at all on refusal.
 
@@ -681,6 +685,7 @@ def publish_settled(
             record_tree_identity(
                 candidate / _tree_name(request),
                 source_snapshot_id=prior_identity["source_snapshot_id"],
+                document_writer=document_writer,
             )
         proposed = _files(candidate)
         changed = tuple(

@@ -36,6 +36,7 @@ from squadopt.live.transfers import member_planning_policy, member_window_policy
 from squadopt.optimization import OptimizationConfig, SolverStatus
 from squadopt.optimization.coefficients import objective_coefficients
 from squadopt.planning import optimizer as server_model
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 FIXTURE = Path(__file__).resolve().parents[2] / "web/src/fixtures/device-plan/horizons.json"
 SEASON = "2026-27"
@@ -384,6 +385,7 @@ def test_horizon_inputs_change_only_the_device_document_in_the_built_tree(tmp_pa
             now=datetime(2026, 9, 2, 10, tzinfo=UTC),
             device_only=True,
             device_horizon=horizon,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     before = tmp_path / "before" / "league"
     after = tmp_path / "after" / "league"

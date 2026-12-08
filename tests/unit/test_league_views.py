@@ -17,6 +17,7 @@ from squadopt.application.manager_words import ManagerWord, ManagerWords
 from squadopt.data.snapshots import read_snapshot
 from squadopt.live import read_inputs, read_season_rules
 from squadopt.live.recommendation import project, read_projection_handoff
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SEASON = world_module.SEASON
 
@@ -98,6 +99,7 @@ def test_the_builder_renders_members_and_advice_and_survives_one_failure(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 1
     failed = [m for m in report.members if not m.rendered]
@@ -145,6 +147,7 @@ def test_a_members_advice_is_invariant_to_every_other_members_state(
         league_name="L",
         out_dir=tmp_path / "one",
         now=when,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     build_league_views(
         crowded,
@@ -159,6 +162,7 @@ def test_a_members_advice_is_invariant_to_every_other_members_state(
         league_name="L",
         out_dir=tmp_path / "two",
         now=when,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     first = (tmp_path / "one" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
     second = (tmp_path / "two" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
@@ -207,6 +211,7 @@ def test_an_unproven_plan_is_published_with_its_status_not_discarded(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "unproven",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
     assert [member.rendered for member in report.members] == [True]
@@ -231,6 +236,7 @@ def test_a_proven_plan_publishes_its_proof(world: dict[str, Any], tmp_path: Path
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "proven",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     raw = (tmp_path / "proven" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
     payload = json.loads(raw)["payload"]
@@ -274,6 +280,7 @@ def test_the_members_page_carries_the_league_standing_and_its_order(
         league_name="Test League",
         out_dir=tmp_path / "league",
         standings=standings,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 2
     rows = json.loads((tmp_path / "league" / "members.json").read_text(encoding="utf-8"))[
@@ -310,6 +317,7 @@ def test_member_movement_is_published_without_inventing_a_previous_rank(
         league_name="Test League",
         out_dir=tmp_path / "league",
         standings={101: MemberStanding(101, "Ada FC", "Ada", 3, last_rank=previous)},
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     row = json.loads((tmp_path / "league/members.json").read_text(encoding="utf-8"))["payload"][
         "members"
@@ -352,6 +360,7 @@ def test_without_standings_the_page_still_renders_from_the_registry(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 1
     row = json.loads((tmp_path / "league" / "members.json").read_text(encoding="utf-8"))["payload"][
@@ -379,6 +388,7 @@ def test_the_entry_page_gets_the_members_own_squad_not_our_advice(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     payload = json.loads(
         (tmp_path / "league" / "entries" / "101.json").read_text(encoding="utf-8")
@@ -443,6 +453,7 @@ def test_a_member_with_rebuilt_purchase_prices_has_a_complete_entry_page(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     payload = json.loads(
         (tmp_path / "league" / "entries" / "101.json").read_text(encoding="utf-8")
@@ -479,6 +490,7 @@ def test_the_entry_page_states_which_squad_it_shows_after_a_free_hit(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     payload = json.loads(
         (tmp_path / "league" / "entries" / "101.json").read_text(encoding="utf-8")
@@ -568,6 +580,7 @@ def test_the_held_vice_captain_reaches_the_entry_page(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     payload = json.loads(
         (tmp_path / "league" / "entries" / "101.json").read_text(encoding="utf-8")
@@ -662,6 +675,7 @@ def test_only_the_computed_mode_and_window_are_published(
         league_name="Test League",
         out_dir=tmp_path / "league",
         rival_menu=False,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     published = sorted(
         path.relative_to(tmp_path / "league").as_posix()
@@ -705,6 +719,7 @@ def test_member_points_travel_with_the_week_they_were_scored_in(
             )
         },
         scored_gameweek=1,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 1
     members = json.loads((tmp_path / "league" / "members.json").read_text(encoding="utf-8"))
@@ -764,6 +779,7 @@ def test_the_week_s_transfer_cost_travels_beside_the_week_s_score(
             ),
         },
         scored_gameweek=3,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     rows = {
         int(row["entry_id"]): row
@@ -801,6 +817,7 @@ def test_points_without_their_gameweek_are_refused(world: dict[str, Any], tmp_pa
                     total_points=73,
                 )
             },
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
 
 
@@ -834,6 +851,7 @@ def test_a_member_whose_picks_fail_still_carries_the_score_the_league_published(
             )
         },
         scored_gameweek=1,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 0
     row = json.loads((tmp_path / "league" / "members.json").read_text(encoding="utf-8"))["payload"][
@@ -903,6 +921,7 @@ def _publish_member_advice(
         league_name="Test League",
         out_dir=tmp_path / name,
         now=datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     return (tmp_path / name / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
 
@@ -1034,6 +1053,7 @@ def test_the_recorded_in_season_member_plan_holds(world: dict[str, Any], tmp_pat
         league_name="Test League",
         out_dir=tmp_path / "pin",
         now=when,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     raw = (tmp_path / "pin" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
     payload = json.loads(raw)["payload"]
@@ -1099,6 +1119,7 @@ def test_a_window_the_calendar_cannot_reach_is_recorded_not_dropped(
             out_dir=tmp_path / name,
             now=when,
             horizon_builder=horizon_builder,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     baseline = Path("advice") / "101" / "saf-puan" / "1.json"
     assert (tmp_path / "plain" / baseline).read_bytes() == (
@@ -1223,6 +1244,7 @@ def test_plain_menu_keeps_the_live_default_opponent(
         out_dir=tmp_path,
         standings=_standings_with_totals({101: 400, 202: 100, 303: 90}),
         scored_gameweek=1,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     defaults = {101: 303 if bench_captain else 202, 202: 101, 303: 101 if bench_captain else 202}
     for entry_id, opponent in defaults.items():
@@ -1255,6 +1277,7 @@ def test_the_menu_does_not_move_the_baseline_bytes(world: dict[str, Any], tmp_pa
             standings=_standings(101, 202, 303),
             now=when,
             rival_menu=menu,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     for entry_id in (101, 202, 303):
         first = (tmp_path / "plain" / "advice" / str(entry_id) / "saf-puan" / "1.json").read_bytes()
@@ -1304,6 +1327,7 @@ def test_the_standings_gap_does_not_move_a_single_advice_file(
             league_name="Test League",
             out_dir=tmp_path / name,
             now=when,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
             **kwargs,  # type: ignore[arg-type]
         )
     advice_files = sorted(
@@ -1345,6 +1369,7 @@ def test_another_members_unprojected_players_do_not_affect_the_member(
         out_dir=tmp_path / "gap",
         standings=_standings(101, 202, 303),
         now=when,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     by_id = {member.entry_id: member for member in report.members}
     assert by_id[101].rendered
@@ -1438,6 +1463,7 @@ def test_one_members_solver_error_stays_that_members(
         standings=_standings(101, 202),
         now=datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC),
         horizon_builder=member_horizon_builder(snapshot, season=SEASON, in_season=handoff),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     by_id = {member.entry_id: member for member in report.members}
     files = set(report.files)
@@ -1514,6 +1540,7 @@ def test_the_mapper_is_only_a_scheduler(world: dict[str, Any], tmp_path: Path) -
                 standings=_standings(101, 202, 303),
                 now=when,
                 mapper=mapper,
+                document_writer=LEAGUE_DOCUMENT_WRITER,
             )
         )
     assert seen == [101, 202, 303]
@@ -1558,6 +1585,7 @@ def test_a_member_who_fails_to_render_does_not_keep_last_weeks_documents(
         league_id=352490,
         league_name="Test League",
         out_dir=out,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert (out / "entries" / "101.json").is_file()
     assert (out / "advice" / "101" / "saf-puan" / "1.json").is_file()
@@ -1573,6 +1601,7 @@ def test_a_member_who_fails_to_render_does_not_keep_last_weeks_documents(
         league_id=352490,
         league_name="Test League",
         out_dir=out,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
     assert report.rendered_count == 0
@@ -1607,6 +1636,7 @@ def test_a_rendered_member_keeps_every_document_the_run_wrote(
             league_id=352490,
             league_name="Test League",
             out_dir=out,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
 
     assert report.removed == ()
@@ -1636,6 +1666,7 @@ def test_files_the_rule_does_not_understand_are_left_alone(
         league_id=352490,
         league_name="Test League",
         out_dir=out,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
     assert (out / "scoreboard.json").is_file()
@@ -1706,6 +1737,7 @@ def test_the_managers_word_is_published_beside_the_baseline_or_named_absent(
         league_name="Test League",
         out_dir=tmp_path / "with",
         manager_words=words,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     index = json.loads(
         (tmp_path / "with" / "advice" / "101" / "index.json").read_text(encoding="utf-8")
@@ -1732,6 +1764,7 @@ def test_the_managers_word_is_published_beside_the_baseline_or_named_absent(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "without",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     index = json.loads(
         (tmp_path / "without" / "advice" / "101" / "index.json").read_text(encoding="utf-8")
@@ -1753,6 +1786,7 @@ def test_the_managers_word_is_published_beside_the_baseline_or_named_absent(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "with",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert not (tmp_path / "with" / "advice" / "101" / "saf-puan" / "1" / "hoca-sozu.json").exists()
     assert "advice/101/saf-puan/1/hoca-sozu.json" in report.removed
@@ -1796,5 +1830,6 @@ def test_a_programming_error_in_one_members_solve_still_stops_the_run(
             league_id=352490,
             league_name="Test League",
             out_dir=tmp_path / "league",
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     assert not (tmp_path / "league" / "members.json").exists()

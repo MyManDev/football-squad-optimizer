@@ -51,7 +51,6 @@ SOURCE_REVISION = (
 STORAGE_PORT_EDGES: tuple[str, ...] = (
     "squadopt.application.advice -> squadopt.data.snapshots",
     "squadopt.application.advice_record -> squadopt.data._long_paths",
-    "squadopt.application.advice_record -> squadopt.data.atomic",
     "squadopt.application.capture_entries -> squadopt.data.sources.fpl_live",
     "squadopt.application.chip_forecast_publication -> squadopt.data.snapshots",
     "squadopt.application.chip_forecast_publication -> squadopt.data.sources.fpl_live",
@@ -73,13 +72,11 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
     "squadopt.application.horizon_plans -> squadopt.data.sources",
     "squadopt.application.league -> squadopt.data.snapshots",
     "squadopt.application.league -> squadopt.data.sources.fpl_live",
-    "squadopt.application.league_publication -> squadopt.data.atomic",
     "squadopt.application.league_publication -> squadopt.data.snapshots",
     "squadopt.application.league_publication -> squadopt.data.sources",
     "squadopt.application.league_publication -> squadopt.data.sources.fpl_live",
     "squadopt.application.league_publication -> squadopt.data.sources.vaastav",
     "squadopt.application.league_tree_identity -> squadopt.data._long_paths",
-    "squadopt.application.league_tree_identity -> squadopt.data.atomic",
     "squadopt.application.live_score -> squadopt.data.snapshots",
     "squadopt.application.live_score -> squadopt.data.sources.fpl_live",
     "squadopt.application.manager_words -> squadopt.data._long_paths",
@@ -173,7 +170,7 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
 )
 
 #: Every direct import from a source to a storage or source module of `data` on 2026-10-13,
-#: with its remedy and phase: 122 edges from 43 modules (`application` 89 from 30, `live` 17
+#: with its remedy and phase: 119 edges from 43 modules (`application` 86 from 30, `live` 17
 #: from 9, `features` 16 from 4). **It may only shrink.** If this test fails because an import
 #: is new, remove the import; do not add it here.
 BASELINE: dict[str, str] = {
@@ -183,7 +180,7 @@ BASELINE: dict[str, str] = {
 
 #: The size of `BASELINE` by source package. Lower a count when an entry leaves; raising one
 #: is the growth the ratchet refuses, so it cannot happen by adding an entry to both lists.
-BASELINE_SIZE = {"application": 89, "live": 17, "features": 16}
+BASELINE_SIZE = {"application": 86, "live": 17, "features": 16}
 
 
 def _contract(name: str) -> dict[str, Any]:

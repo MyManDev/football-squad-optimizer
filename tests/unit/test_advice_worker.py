@@ -29,7 +29,6 @@ from tests.unit.test_projection_horizon_builder import _calendar
 import squadopt.application.top100_weight as switches_module_top100
 import squadopt.platform.advice_switches as switches_module
 import squadopt.platform.advice_worker as worker_module
-from squadopt.api.runtime import app_for_backend
 from squadopt.application.advice import (
     COMPUTED_MODE,
     COMPUTED_WINDOW,
@@ -64,7 +63,6 @@ from squadopt.platform.advice_read import AdviceRequestContext, advice_context_i
 from squadopt.platform.advice_worker import build_advice_compute, run_advice_worker
 from squadopt.platform.backend_runtime import BackendConfig, build_backend
 from squadopt.platform.jobs_contract import AdviceJob
-from squadopt.platform.llmopt_intent import IntentRequest, parse_intent_request
 from squadopt.platform.queue_contracts import AdviceLeaseLostError, QueueLockTimeout
 
 SEASON = deployment_module.SEASON
@@ -1482,6 +1480,26 @@ def test_an_unreadable_spec_is_a_request_unreadable_refusal(running: dict[str, A
         assert refusal.value.code == "REQUEST_UNREADABLE", stored
 
 
+@pytest.mark.parametrize("strategy", ["ortak-koru", "fark-yarat"])
+def test_an_old_rival_job_is_readable_but_refused_before_loading_inputs(running, strategy):
+    backend = running["backend"]
+    key = "a" * 64
+    spec = _spec(context=backend.contexts.current(), strategy=strategy, rival_entry_id=RIVAL_ID)
+    backend.job_specs.put(key, spec)
+    assert backend.job_specs.get(key) == spec
+
+    def unexpected_capture(_context):
+        pytest.fail("A retired job must not load planning inputs.")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(backend.contexts, "capture", unexpected_capture)
+        compute = build_advice_compute(backend.contexts, backend.job_specs, cache=backend.cache)
+        with pytest.raises(AdviceComputeRefused) as refusal:
+            compute(_job(key))
+    assert refusal.value.code == "REQUEST_UNREADABLE"
+    assert backend.cache.get(key) is None
+
+
 def test_a_member_the_capture_does_not_hold_is_named_not_a_generic_failure(
     running: dict[str, Any],
 ) -> None:
@@ -1490,17 +1508,16 @@ def test_a_member_the_capture_does_not_hold_is_named_not_a_generic_failure(
     backend = running["backend"]
     client = TestClient(app_for_capture(backend, world_module.GW2_CAPTURED_AT))
     compute = build_advice_compute(backend.contexts, backend.job_specs, runs=backend.runs)
-    for entry, body in (
-        (RIVAL_ID, {"strategy": COMPUTED_MODE, "window": 1}),
-        (ENTRY_ID, {"strategy": "ortak-koru", "window": 1, "rival_entry_id": RIVAL_ID}),
-    ):
-        accepted = client.post(f"/api/v1/leagues/{LEAGUE_ID}/entries/{entry}/advice", json=body)
-        assert accepted.status_code == 202, accepted.text
-        job = run_advice_worker_once(backend.queue, backend.cache, compute, at_utc=_now_stamp())
-        assert job is not None and job.status == "failed"
-        assert job.error is not None and job.error.code == "ENTRY_NOT_IN_CAPTURE"
-        view = client.get(f"/api/v1/advice-jobs/{job.job_id}").json()
-        assert view["error_code"] == "ENTRY_NOT_IN_CAPTURE"
+    accepted = client.post(
+        f"/api/v1/leagues/{LEAGUE_ID}/entries/{RIVAL_ID}/advice",
+        json={"strategy": COMPUTED_MODE, "window": 1},
+    )
+    assert accepted.status_code == 202, accepted.text
+    job = run_advice_worker_once(backend.queue, backend.cache, compute, at_utc=_now_stamp())
+    assert job is not None and job.status == "failed"
+    assert job.error is not None and job.error.code == "ENTRY_NOT_IN_CAPTURE"
+    view = client.get(f"/api/v1/advice-jobs/{job.job_id}").json()
+    assert view["error_code"] == "ENTRY_NOT_IN_CAPTURE"
 
 
 def test_a_word_not_solved_for_one_member_is_named_not_a_generic_failure(
@@ -2248,55 +2265,11 @@ def test_llmopt_constraints_round_trip_through_the_advice_worker(
         assert payload["free_transfers_after"] == 2
 
 
-def test_llmopt_weekly_chat_reaches_the_solver_and_cached_three_week_plan(tmp_path, monkeypatch):
+def test_weekly_rules_reach_the_solver_and_cached_three_week_plan(tmp_path, monkeypatch):
     backend = _deployment(
         tmp_path, monkeypatch, llmopt_vnext=True, llmopt_vnext_three_week=True, last_gameweek=4
     )["backend"]
-    message = (
-        "Bu hafta transferi sakla, haftaya Player 1002'yi al. Üç haftada en fazla 4 puan ceza öde."
-    )
-
-    def interpret(request: IntentRequest) -> dict[str, Any]:
-        assert request.message == message
-        assert request.locale == "tr"
-        assert any(player["id"] == 1002 for player in request.players)
-        return {
-            "status": "draft",
-            "message": None,
-            "draft": {
-                "window": 3,
-                "hard": [
-                    {"kind": "hold_transfers", "player_id": None, "week": 1},
-                    {"kind": "buy_player", "player_id": 1002, "week": 2},
-                    {"kind": "hit_budget", "player_id": None, "points": 4},
-                ],
-                "soft": [],
-                "comparison": None,
-            },
-        }
-
-    captured = datetime.fromisoformat(world_module.GW2_CAPTURED_AT)
-    client = TestClient(app_for_backend(backend, utc_now=lambda: captured))
-    asked = {
-        "message": message,
-        "locale": "tr",
-        "draft": {"hard": [], "soft": []},
-        "players": [{"id": 1002, "name": "Player 1002", "team": "Club 2"}],
-    }
-    # The member's own model answers the prompt; the backend only checks the reply.
-    drafted = client.post(
-        "/api/v1/llmopt/check",
-        json={"request": asked, "reply": interpret(parse_intent_request(asked))},
-    )
-    assert drafted.status_code == 200, drafted.text
-    draft = drafted.json()["draft"]
-    assert draft["hard"] == [
-        {"kind": "hold_transfers", "week": 1},
-        {"kind": "buy_player", "player_id": 1002, "week": 2},
-        {"kind": "hit_budget", "points": 4},
-    ]
-    assert not backend.queue.jobs()
-
+    client = TestClient(app_for_capture(backend, world_module.GW2_CAPTURED_AT))
     route = f"/api/v1/leagues/{LEAGUE_ID}/entries/{ENTRY_ID}/advice"
     preferences = {
         "week_rules": [
@@ -2312,7 +2285,7 @@ def test_llmopt_weekly_chat_reaches_the_solver_and_cached_three_week_plan(tmp_pa
     assert too_short.status_code == 422
     assert not backend.queue.jobs()
 
-    selection = {"strategy": "saf-puan", "window": draft["window"]}
+    selection = {"strategy": "saf-puan", "window": 3}
     submitted = client.post(
         route, json=confirmed_request({**selection, "preferences": preferences})
     )
@@ -2633,7 +2606,7 @@ def _menu_address(**fields: Any) -> MenuRequest:
 def test_the_count_starts_at_zero_and_counts_each_document_once() -> None:
     """Only the documents it was started with, each once; a lost write never stops the job."""
 
-    plain = _menu_address(strategy="ortak-koru", rival_entry_id=RIVAL_ID)
+    plain = _menu_address(window=3)
     asked = replace(plain, top100_weight=20)
     written: list[tuple[int, int]] = []
     refusals: dict[int, Exception] = {
@@ -2659,18 +2632,17 @@ def test_the_count_starts_at_zero_and_counts_each_document_once() -> None:
 def test_a_job_counts_the_documents_it_solves_and_the_view_serves_the_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A rival week under a setting is priced against the rival week at 0: two documents,
-    or one once the plain rival week is in the cache."""
+    """A weighted window first needs its setting-zero plan, unless it is cached."""
 
     artifact_root = tmp_path / "artifacts"
-    running = _deployment(
-        tmp_path, monkeypatch, entries=(ENTRY_ID, RIVAL_ID), artifact_root=artifact_root
-    )
+    running = _deployment(tmp_path, monkeypatch, last_gameweek=4, artifact_root=artifact_root)
     _export_top100(running, artifact_root, monkeypatch)
     backend = running["backend"]
+    # Each assertion reads the current queue, including after the last job completed.
+    monkeypatch.setattr(backend.liveness, "_recheck", 0.0)
     client = TestClient(app_for_capture(backend, world_module.GW2_CAPTURED_AT))
     route = f"/api/v1/leagues/{LEAGUE_ID}/entries/{ENTRY_ID}/advice"
-    plain = {"strategy": "ortak-koru", "window": COMPUTED_WINDOW, "rival_entry_id": RIVAL_ID}
+    plain = {"strategy": COMPUTED_MODE, "window": 3}
 
     def ask_and_work(body: dict[str, Any]) -> list[tuple[str, object, object]]:
         accepted = client.post(route, json=body)
@@ -2707,13 +2679,13 @@ def test_a_job_counts_the_documents_it_solves_and_the_view_serves_the_count(
         assert not (backend.config.queue_root / f"{done.job_id}.progress").exists()
         return seen
 
-    # Nothing held: the rival week at 0 first, then the asked one.
+    # Nothing held: the plain window first, then the asked one.
     assert ask_and_work({**plain, "top100_weight": 20}) == [
         ("running", {"done": 0, "total": 2}, None),
         ("running", {"done": 1, "total": 2}, None),
         ("running", {"done": 2, "total": 2}, None),
     ]
-    # The plain rival week is asked for and cached; a second setting now has one to solve.
+    # The plain window is asked for and cached; a second setting now has one to solve.
     assert ask_and_work(plain) == [
         ("running", {"done": 0, "total": 1}, None),
         ("running", {"done": 1, "total": 1}, None),

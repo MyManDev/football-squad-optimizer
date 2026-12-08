@@ -40,6 +40,7 @@ from squadopt.application.league_views import build_league_views
 from squadopt.data.sources.fpl_live import entry_active_chip, fpl_entry_picks
 from squadopt.live import LedgerEntry, LedgerError, ledger
 from squadopt.platform import fpl_capture
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 ENTRY = 11
 SNAPSHOT = "fpl-live-20260910T190430Z-369360398135"
@@ -513,6 +514,7 @@ def test_a_members_free_hit_refusal_renders_as_unavailable_with_its_reason(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 1
     by_entry = {member.entry_id: member for member in report.members}
@@ -574,6 +576,7 @@ def _build_with_refusal(world: dict[str, Any], out: Path, *members: int) -> Any:
         league_name="Test League",
         out_dir=out,
         now=datetime(2026, 8, 23, 12, tzinfo=UTC),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
 
@@ -658,6 +661,7 @@ def test_the_squad_basis_travels_to_the_published_advice_document(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     raw = (tmp_path / "league" / "advice" / "101" / "saf-puan" / "1.json").read_bytes()
     validate_advice_document(raw)

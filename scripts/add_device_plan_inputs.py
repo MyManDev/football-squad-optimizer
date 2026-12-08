@@ -66,6 +66,7 @@ from squadopt.planning import (
     TransferPlanningConfig,
     optimize_transfer_plan,
 )
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 
 class DevicePlanInputsError(Exception):
@@ -223,7 +224,12 @@ def add_device_plan_inputs(
     )
     table = device_plan_path(snapshot_id)
     write_device_plan_table(
-        site_data_root, snapshot_id, table_document, generated_at_utc=stamp, remedy=remedy
+        site_data_root,
+        snapshot_id,
+        table_document,
+        generated_at_utc=stamp,
+        remedy=remedy,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     written.append(table.as_posix())
     lines = read_league_directory(site_data_root)

@@ -45,6 +45,7 @@ from squadopt.planning import (
     optimize_transfer_plan,
 )
 from squadopt.planning.pricing import sell_price_tenths
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 
 @pytest.fixture(name="world")
@@ -97,6 +98,7 @@ def _build(
         league_id=352490,
         league_name="Test League",
         out_dir=out,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     shared = json.loads((out / DEVICE_PLAN_DOCUMENT).read_text(encoding="utf-8"))
     entry = json.loads((out / "entries" / "101.json").read_text(encoding="utf-8"))
@@ -290,6 +292,7 @@ def test_the_published_caution_margin_is_the_one_that_decides_the_plan(
         league_id=352490,
         league_name="Test League",
         out_dir=out,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     shared = json.loads((out / DEVICE_PLAN_DOCUMENT).read_text(encoding="utf-8"))["payload"]
     block = json.loads((out / "entries" / "101.json").read_text(encoding="utf-8"))["payload"][

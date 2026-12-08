@@ -21,6 +21,7 @@ from squadopt.contracts.league_tree import (
     write_league_directory,
 )
 from squadopt.data.errors import DataError
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 
 @pytest.fixture(name="world")
@@ -42,6 +43,7 @@ def _build(world: dict[str, Any], out: Path) -> None:
         league_id=352490,
         league_name="Test League",
         out_dir=out / "league",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
 
@@ -147,6 +149,7 @@ def test_on_a_directory_site_the_league_s_line_names_the_table_and_the_stamp_is_
         league_id=352490,
         league_name="Test League",
         out_dir=site / "leagues" / "352490",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     (site / "leagues" / "352490" / DEVICE_PLAN_DOCUMENT).unlink()
     for path in (site / "leagues" / "352490" / "entries").glob("*.json"):

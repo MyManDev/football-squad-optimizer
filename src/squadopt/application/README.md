@@ -149,10 +149,11 @@ no barrel, so the pull requests that land different groups never edit the same f
 package is a source of the contract "The decision core imports no storage or source module",
 so it imports nothing from the storage half of `data`; its file adapters are the singletons of
 `squadopt.platform.storage`, and `tests/architecture/test_storage_ports.py` holds each adapter
-to its port. It holds no port yet: each group lands in its own pull request.
+to its port.
 
 | Module | What it does |
 | --- | --- |
+| `ports/league_document_writer.py` | The publication writer protocol for rendered text, tree renames, identity files and immutable advice records. |
 | `ports/__init__.py` | The package file, a docstring that names the port groups: `archive`, `publication`, `artifacts`, `club_news`, `rotation_evidence`, `advice_records` and `revision`. |
 
 ## Package surface
@@ -168,8 +169,8 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
 - **Storage imports.** Modules here import the storage half of `squadopt.data` (captures,
   atomic writes, loaders) directly. The remedy is storage ports declared in `ports/`, with
   file adapters in `squadopt.platform.storage` (ADR 0011, decision 1; both homes exist, and `storage` holds the shared durable-state
-  modules but no adapter yet). Until then the contract "Use cases, domain records and features
-  import no storage or source module" holds them to today's imports: 89 edges from 30 modules,
+  modules and the league document writer). Until then the contract "Use cases, domain records and features
+  import no storage or source module" holds them to today's imports: 86 edges from 30 modules,
   each an `ignore_imports` entry that may only go.
 - **File access.** 24 modules here read or write files themselves, among them
   `league_publication.py`, `league_views.py` and `site.py` (the published trees),

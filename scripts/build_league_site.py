@@ -79,6 +79,7 @@ from squadopt.platform.publication_workers import (
 from squadopt.platform.publication_workers import (
     pool_mapper as pool_mapper,
 )
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
@@ -309,7 +310,9 @@ def main() -> int:
             arguments.workers,
             native_windows=not arguments.cp_sat_windows,
         ) as mapper:
-            result = publish_prepared_league(prepared, mapper=mapper, beside=beside)
+            result = publish_prepared_league(
+                prepared, mapper=mapper, beside=beside, document_writer=LEAGUE_DOCUMENT_WRITER
+            )
         report = result.report
         out_dir = league_tree_dir(request.out_dir / "data", request.league_id)
         print(f"Rendered {report.rendered_count} of {len(report.members)} members into {out_dir}")

@@ -97,6 +97,7 @@ import pandas as pd
 from squadopt.application.capture_entries import early_member_weeks
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
+from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
 from squadopt.application.scoreboard_baselines import human_baseline_rows
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE
@@ -1323,6 +1324,7 @@ def _read_once(
 def publish_scoreboard(
     request: ScoreboardPublicationRequest,
     *,
+    document_writer: LeagueDocumentWriter,
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
 ) -> ScoreboardPublicationResult:
     """Write the existing scoreboard from explicitly named captured inputs."""
@@ -1474,7 +1476,9 @@ def publish_scoreboard(
         newline="\n",
     )
     if prior_capture is not None:
-        record_tree_identity(tree, source_snapshot_id=prior_capture)
+        record_tree_identity(
+            tree, source_snapshot_id=prior_capture, document_writer=document_writer
+        )
     return ScoreboardPublicationResult(
         snapshot_id,
         season,

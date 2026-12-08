@@ -15,11 +15,7 @@ the annotation; this file holds what mypy does not see. Each registered adapter
   drift apart in a parameter's name, kind, default or annotation;
 - answers a sample call with what the wrapped `data` function answers for the same arguments.
 
-The registry is empty: ADR 0011 created the two homes before the first group lands, and the
-pull request that lands a group registers its adapters here, one entry per wrapped function,
-and deletes the one test that states the homes are empty. Both homes are docstrings only, with
-no barrel, and a port or adapter module that arrives without a registration fails the coverage
-test. While the registry is empty the per-adapter tests report an empty parameter set.
+Each port group registers a sample for every operation when it lands.
 """
 
 from __future__ import annotations
@@ -39,6 +35,11 @@ import pytest
 
 import squadopt.application.ports as ports_home
 import squadopt.platform.storage as storage_home
+from squadopt.application.advice_record import RECORD_FILE
+from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.data.atomic import document_bytes, replace_retrying
+from squadopt.live.ledger import verify_manifest
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
@@ -64,7 +65,69 @@ class Registration(NamedTuple):
 
 #: Every adapter of `squadopt.platform.storage`, one entry per wrapped `data` function,
 #: registered by the pull request that lands it.
-REGISTRY: tuple[Registration, ...] = ()
+def _text(path: Path, text: str) -> None:
+    assert path.read_bytes() == text.encode("utf-8")
+
+
+def _tree(tmp_path: Path) -> Arguments:
+    source = tmp_path / "old"
+    source.mkdir()
+    (source / "document").write_bytes(b"complete")
+    return ((source, tmp_path / "new"), {})
+
+
+def _moved_tree(source: Path, destination: Path) -> None:
+    assert not source.exists()
+    assert (destination / "document").read_bytes() == b"complete"
+    replace_retrying(destination, source)
+
+
+def _identity(target: Path, record: Mapping[str, object]) -> None:
+    assert target.read_bytes() == document_bytes(record)
+    assert list(target.parent.iterdir()) == [target]
+
+
+def _advice(tmp_path: Path) -> Arguments:
+    path = tmp_path / "2099-00/gw01/entry-7/capture"
+    record = {"season": "2099-00", "gameweek": 1, "entry_id": 7}
+
+    def check_existing(existing: bytes) -> None:
+        assert existing == b"frozen"
+
+    return ((path, record, b"frozen", check_existing), {})
+
+
+def _record(
+    directory: Path,
+    record: Mapping[str, object],
+    payload: bytes,
+    check_existing: Callable[[bytes], None],
+) -> None:
+    verify_manifest(directory)
+    assert (directory / RECORD_FILE).read_bytes() == payload
+    LEAGUE_DOCUMENT_WRITER.write_advice_record(directory, record, payload, check_existing)
+
+
+REGISTRY: tuple[Registration, ...] = (
+    Registration(
+        LeagueDocumentWriter,
+        LEAGUE_DOCUMENT_WRITER,
+        "write_text",
+        _text,
+        lambda root: ((root / "text", "bir\niki"), {}),
+    ),
+    Registration(LeagueDocumentWriter, LEAGUE_DOCUMENT_WRITER, "replace_tree", _moved_tree, _tree),
+    Registration(
+        LeagueDocumentWriter,
+        LEAGUE_DOCUMENT_WRITER,
+        "write_identity",
+        _identity,
+        lambda root: ((root / "identity", {"b": 2, "a": 1}), {}),
+    ),
+    Registration(
+        LeagueDocumentWriter, LEAGUE_DOCUMENT_WRITER, "write_advice_record", _record, _advice
+    ),
+)
 
 #: The shared durable-state primitives `platform.storage` holds beside the adapters (ADR 0011,
 #: decision 3; moved there by the first unit pull request): the queue lock, the store probe,
@@ -154,20 +217,6 @@ def test_the_registry_covers_every_module_of_both_homes() -> None:
         for module in sorted(registered_ports)
         if module not in PORT_HOMES and module.rpartition(".")[0] not in PORT_HOMES
     ] == []
-
-
-def test_the_homes_hold_no_module_until_the_first_group_lands() -> None:
-    """The one test the first group's pull request deletes: both homes hold no adapter today.
-
-    It states the empty registry as a fact of this tree, rather than leaving it to a
-    parametrize that matched nothing; the coverage test above keeps the registry and the homes
-    in step once it goes. The storage home already holds the shared primitives, which are not
-    adapters.
-    """
-
-    assert _modules(PORTS) == set()
-    assert _modules(STORAGE) == SHARED_PRIMITIVES
-    assert REGISTRY == ()
 
 
 @each_adapter
