@@ -43,15 +43,16 @@ from squadopt.application.evidence_io import write_json, write_text
 from squadopt.data.atomic import REPLAY, write_bytes_once, write_document_once
 from squadopt.data.checksums import compute_table_sha256
 from squadopt.data.errors import ConflictingBytesError
-from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
     availability_snapshot,
     gameweek_deadlines,
     live_event_outcomes,
     live_payload,
     scored_gameweeks,
 )
+from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
 from squadopt.data.tables import write_export_table
 from squadopt.data.timestamps import as_instant
 from squadopt.features.settled_outcomes import (

@@ -13,6 +13,7 @@ from typing import Literal, TypedDict, cast
 import pandas as pd
 
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
 from squadopt.data.snapshots import (
     SNAPSHOT_SCHEMA_VERSION,
     CapturedSnapshot,
@@ -21,7 +22,6 @@ from squadopt.data.snapshots import (
     payload_checksum,
     snapshot_fingerprint,
 )
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
 from squadopt.data.sources.fpl_set_pieces import TAKER_FIELDS as TAKER_FIELDS
 from squadopt.data.sources.fpl_set_pieces import captured_taker_priorities
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp

@@ -108,20 +108,12 @@ from squadopt.contracts.league_tree import (
 )
 from squadopt.data._long_paths import addressable
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import (
-    CapturedSnapshot,
-    list_snapshot_ids,
-    read_snapshot,
-    snapshot_id_second,
-)
-from squadopt.data.sources import (
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
     FPL_ELITE_PICKS_SOURCE,
     FPL_LIVE_SOURCE,
     FPL_TOP100_SOURCE,
     FPL_TOP200_SOURCE,
-)
-from squadopt.data.sources.fpl_live import (
-    BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
     captured_completed_gameweeks,
     fpl_entry_history_points,
@@ -130,6 +122,12 @@ from squadopt.data.sources.fpl_live import (
     live_event_outcomes,
     live_payload,
     scored_gameweeks,
+)
+from squadopt.data.snapshots import (
+    CapturedSnapshot,
+    list_snapshot_ids,
+    read_snapshot,
+    snapshot_id_second,
 )
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 from squadopt.evaluation.models import ScoringBasis

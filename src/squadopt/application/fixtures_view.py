@@ -20,13 +20,13 @@ from dataclasses import dataclass
 
 from squadopt.application.views import JsonValue, _View
 from squadopt.data.errors import DataSourceError, InvalidValueError
-from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FIXTURES_PAYLOAD,
     gameweek_deadlines,
     next_open_deadline,
 )
+from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.timestamps import normalize_utc_timestamp
 from squadopt.live import season_from_bootstrap
 

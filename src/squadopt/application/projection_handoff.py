@@ -46,11 +46,10 @@ from squadopt.application.defcon_component import served_handoff
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.contracts import OPTIONAL_COLUMNS
 from squadopt.data.errors import DataSourceError
-from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FIXTURES_PAYLOAD,
+    FPL_LIVE_SOURCE,
     IncompleteLiveHistoryError,
     build_live_player_history,
     completed_gameweeks,
@@ -65,6 +64,7 @@ from squadopt.data.sources.fpl_live import (
     team_codes,
     team_names,
 )
+from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
 from squadopt.data.sources.vaastav import build_fixture_panel, build_panel, load_team_codes
 from squadopt.features.cross_season import carry_over_as_of
 from squadopt.features.evidence_artifact import read_player_evidence_artifact

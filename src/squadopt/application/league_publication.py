@@ -76,10 +76,9 @@ from squadopt.contracts.league_tree import (
 )
 from squadopt.data.atomic import replace_retrying
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
     EntryGameweekPoints,
     LeagueStanding,
     fpl_captured_league_standings,
@@ -89,6 +88,7 @@ from squadopt.data.sources.fpl_live import (
     gameweek_matches_are_over,
     scored_gameweeks,
 )
+from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import (
     Projection,

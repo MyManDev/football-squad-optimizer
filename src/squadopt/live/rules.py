@@ -21,8 +21,8 @@ from types import MappingProxyType
 from typing import Final
 
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD
 from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD
 from squadopt.planning import CHIP_NAMES as PLANNER_CHIP_NAMES
 from squadopt.planning import ChipAvailability
 
