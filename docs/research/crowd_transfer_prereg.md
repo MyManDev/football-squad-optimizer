@@ -350,3 +350,14 @@ the ladder, the interval or the rule:
   reader, the frozen handoff gives the same rows, roster, digests and versions.
 - This amendment: the failures in the table above void their week instead of stopping the
   run, and tests pin the reading's settings, the registered version and these digests.
+
+### Receipt of Amendment 1
+
+GitHub recorded the push that carried this amendment at **2026-12-08 15:27:26 UTC** as
+repository activity `53731548148`, a push of branch `paper/crowd-transfer-prereg` from
+`3340c72ad` to `f010366a1` on #1650, with the amendment in commit
+`7f2cd84dfb323768fd7595402543f350605a2c44`. This precedes the GW15 deadline of
+**2026-12-12 13:30:00 UTC** by 3 days, 22 hours, 2 minutes and 34 seconds. The SHA-256 of the
+declaration in that commit, with LF line endings, is
+`eca0f86835f51bf58d234369aea0da3a1bd280c2c508c5428c3143dffb799c5c`.
+[Amended declaration and pinned code](https://github.com/MyManDev/football-squad-optimizer/commit/7f2cd84dfb323768fd7595402543f350605a2c44).
