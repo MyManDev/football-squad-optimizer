@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from tests.unit.device_horizon_stages import resumed_cells, timing_order
-from tests.unit.device_horizon_stages_record import latest_complete, probe_medians
+from tests.unit.device_horizon_stages_record import latest_complete, probe_medians, worker_files
 
 
 def sample(run: int, repeat: bool = False) -> dict[str, Any]:
@@ -51,3 +52,18 @@ def test_a_record_keeps_a_rerun_cells_latest_sitting_and_flags_probes_per_sittin
         0: 310.0,
         1: 400.0,
     }
+
+
+def test_the_record_says_whether_each_sittings_worker_files_match(tmp_path: Path) -> None:
+    morning = tmp_path / "morning.sha256"
+    morning.write_text("aa *./assets/stages.worker-X.js\nbb *./index.html\n", encoding="utf-8")
+    evening = tmp_path / "evening.sha256"
+    evening.write_text("bb  index.html\naa  assets/stages.worker-X.js\n", encoding="utf-8")
+    other = tmp_path / "other.sha256"
+    other.write_text("cc *./assets/stages.worker-Y.js\nbb *./index.html\n", encoding="utf-8")
+    assert worker_files([]) is None
+    same = worker_files([morning, evening])
+    assert same is not None and same["match"]
+    assert same["by_sitting"][0] == {"assets/stages.worker-X.js": "aa", "index.html": "bb"}
+    changed = worker_files([morning, other])
+    assert changed is not None and not changed["match"]
