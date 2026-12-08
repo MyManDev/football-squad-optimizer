@@ -49,6 +49,7 @@ from squadopt.application.defcon_component import served_handoff
 from squadopt.application.forecast_record import FORECAST_POINTS_SCALE
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import write_bytes_once, write_document_once
+from squadopt.data.errors import DataSourceError, SnapshotIntegrityError
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD
 from squadopt.data.timestamps import as_instant
@@ -123,8 +124,9 @@ COMPONENT_FILES = (
 
 
 class VoidWeek(Exception):
-    """A week the registered version cannot be bound to: its deciding run served another
-    model and stored neither the registered version nor its base for the same capture."""
+    """A week the registered reading cannot use. It neither trains nor scores, and the
+    record lists it with the reason; the declaration's first amendment lists every failure
+    that voids a week and the few that stop the reading instead."""
 
 
 # --- binding a 2026-27 week -------------------------------------------------------------------
@@ -168,7 +170,7 @@ def _issued(
     matches: dict[str, InSeasonProjection] = {}
     for path in candidates:
         if path.parent == archive and hashlib.sha256(path.read_bytes()).hexdigest() != path.stem:
-            raise SystemExit(f"GW{gameweek}: an archived handoff fails its content address.")
+            raise VoidWeek("an archived handoff fails its content address")
         handoff = read_projection_handoff(path)
         if (handoff.source_snapshot_id, handoff.season, handoff.gameweek) != (
             inputs.snapshot_id,
@@ -184,7 +186,7 @@ def _issued(
         if replayed == published:
             matches[handoff.fingerprint] = handoff
     if len(matches) != 1:
-        raise SystemExit(f"GW{gameweek}: expected one issued handoff matching every forecast.")
+        raise VoidWeek(f"{len(matches)} issued handoffs reproduce every published value, not one")
     return next(iter(matches.values()))
 
 
@@ -202,7 +204,7 @@ def _companion(handoff_root: Path, inputs: RecommendationInputs) -> InSeasonProj
     found: dict[str, dict[str, InSeasonProjection]] = {}
     for path in sorted(archive.glob("*.json")):
         if hashlib.sha256(path.read_bytes()).hexdigest() != path.stem:
-            raise SystemExit(f"GW{gameweek}: an archived handoff fails its content address.")
+            raise VoidWeek("an archived handoff fails its content address")
         handoff = read_projection_handoff(path)
         if (handoff.source_snapshot_id, handoff.season, handoff.gameweek) != (
             inputs.snapshot_id,
@@ -215,7 +217,7 @@ def _companion(handoff_root: Path, inputs: RecommendationInputs) -> InSeasonProj
     for model in (REGISTERED_VERSION, COMPONENT_MODEL_VERSION):
         stored = found.get(model, {})
         if len(stored) > 1:
-            raise SystemExit(f"GW{gameweek}: the capture stores more than one {model} handoff.")
+            raise VoidWeek(f"the capture stores more than one {model} handoff")
         if stored:
             return next(iter(stored.values()))
     return None
@@ -242,7 +244,7 @@ def crowd_fields(snapshot: CapturedSnapshot) -> pd.DataFrame:
     bootstrap = json.loads(snapshot.payloads[BOOTSTRAP_PAYLOAD])
     managers = int(bootstrap["total_players"])
     if managers <= 0:
-        raise SystemExit("The capture states no managers.")
+        raise VoidWeek("the capture states no managers")
     rows = [
         {
             "player_id": int(element["code"]),
@@ -257,22 +259,36 @@ def crowd_fields(snapshot: CapturedSnapshot) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _capture(snapshot_root: Path, snapshot_id: object, role: str) -> CapturedSnapshot:
+    """The capture the public record names for one role of a week, or a void week when the
+    record names none or the capture is missing or fails its checksums."""
+
+    if not isinstance(snapshot_id, str) or not snapshot_id:
+        raise VoidWeek(f"the public record names no {role} capture")
+    try:
+        return read_snapshot(snapshot_root, snapshot_id)
+    except (DataSourceError, SnapshotIntegrityError) as error:
+        raise VoidWeek(f"the {role} capture is missing or fails its checksums") from error
+
+
 def bind_week(
     record: PublicRecord, gameweek: int, snapshot_root: Path, handoff_root: Path
 ) -> DecisionWeek:
     """One 2026-27 decision week from the capture and handoff the public record names."""
 
     week = record.weeks[gameweek]
-    snapshot = read_snapshot(snapshot_root, week["forecast_snapshot_id"])
+    snapshot = _capture(snapshot_root, week.get("forecast_snapshot_id"), "decision")
     inputs = read_inputs(snapshot, season=PROSPECTIVE_SEASON, gameweek=gameweek)
     deadline = as_instant(inputs.deadline.deadline_utc)
     captured = as_instant(snapshot.metadata.captured_at_utc)
-    if deadline != as_instant(week["deadline_utc"]) or not (
-        captured <= as_instant(week["forecast_generated_at_utc"]) < deadline
+    published_at = week.get("forecast_generated_at_utc")
+    stated_deadline = week.get("deadline_utc")
+    if not isinstance(published_at, str) or not isinstance(stated_deadline, str):
+        raise VoidWeek("the public record names no publication time or deadline")
+    if deadline != as_instant(stated_deadline) or not (
+        captured <= as_instant(published_at) < deadline
     ):
-        raise SystemExit(
-            f"GW{gameweek}: the capture and the publication are not before the deadline."
-        )
+        raise VoidWeek("the capture or the publication is not before the deadline")
     issued = _issued(handoff_root, inputs, _published(record, gameweek, "expected_scaled"))
     source = issued
     if issued.model_version not in (REGISTERED_VERSION, COMPONENT_MODEL_VERSION):
@@ -286,7 +302,7 @@ def bind_week(
     pool["base_points"] = table["expected_points"].astype("float64").clip(lower=0.0)
     pool = pool.merge(crowd_fields(snapshot), on="player_id", how="left", validate="one_to_one")
     if bool(pool[["ownership_share", "net_transfer_share"]].isna().any().any()):
-        raise SystemExit(f"GW{gameweek}: a projected player is missing from the capture.")
+        raise VoidWeek("a projected player is missing from the capture")
     return DecisionWeek(
         key=f"{PROSPECTIVE_SEASON}-gw{gameweek:02d}",
         season=PROSPECTIVE_SEASON,
@@ -312,15 +328,15 @@ def week_realized(
     """Checked official points and minutes of one settled week, by player code."""
 
     week = record.weeks[gameweek]
-    if not week["actual_checked"]:
-        raise SystemExit(f"GW{gameweek}: the public outcome is not checked.")
-    capture = str(week["actual_snapshot_id"])
-    if capture not in cache:
-        cache[capture] = read_snapshot(snapshot_root, capture)
-    outcomes = week_outcomes(cache[capture], gameweek)
+    if not week.get("actual_checked"):
+        raise VoidWeek("the public outcome is not checked")
+    identifier = week.get("actual_snapshot_id")
+    if str(identifier) not in cache:
+        cache[str(identifier)] = _capture(snapshot_root, identifier, "outcome")
+    outcomes = week_outcomes(cache[str(identifier)], gameweek)
     published = _published(record, gameweek, "actual")
     if any(outcomes.get(code, {}).get("points") != points for code, points in published.items()):
-        raise SystemExit(f"GW{gameweek}: the captured points differ from the public record.")
+        raise VoidWeek("the captured points differ from the public record")
     return pd.DataFrame(
         [
             {"player_id": code, "total_points": value["points"], "minutes": value["minutes"]}
@@ -339,12 +355,33 @@ def bind_season(
     void: list[dict[str, object]] = []
     for gameweek in gameweeks:
         if gameweek not in record.weeks:
-            raise SystemExit(f"GW{gameweek} is not in the public forecast record.")
+            void.append({"gameweek": gameweek, "reason": "not in the public forecast record"})
+            continue
         try:
             weeks.append(bind_week(record, gameweek, snapshot_root, handoff_root))
         except VoidWeek as error:
             void.append({"gameweek": gameweek, "reason": str(error)})
     return weeks, void
+
+
+def settled_weeks(
+    record: PublicRecord, weeks: Sequence[DecisionWeek], snapshot_root: Path
+) -> tuple[list[DecisionWeek], dict[str, pd.DataFrame], list[dict[str, object]]]:
+    """The bound weeks whose outcome passes its checks with their outcomes, and the rest as
+    void weeks: a week whose outcome fails neither trains nor scores."""
+
+    cache: dict[str, CapturedSnapshot] = {}
+    kept: list[DecisionWeek] = []
+    outcomes: dict[str, pd.DataFrame] = {}
+    void: list[dict[str, object]] = []
+    for week in weeks:
+        try:
+            outcomes[week.key] = week_realized(record, week.gameweek, snapshot_root, cache)
+        except VoidWeek as error:
+            void.append({"gameweek": week.gameweek, "reason": str(error)})
+            continue
+        kept.append(week)
+    return kept, outcomes, void
 
 
 # --- decisions in parallel ----------------------------------------------------------------------
@@ -488,9 +525,13 @@ def run_dry(arguments: argparse.Namespace) -> dict[str, object]:
     if void:
         raise SystemExit(f"A dry-run week is void: {void!r}.")
     cache: dict[str, CapturedSnapshot] = {}
-    outcomes = {
-        week.key: week_realized(record, week.gameweek, snapshot_root, cache) for week in weeks[:-1]
-    }
+    try:
+        outcomes = {
+            week.key: week_realized(record, week.gameweek, snapshot_root, cache)
+            for week in weeks[:-1]
+        }
+    except VoidWeek as error:
+        raise SystemExit(f"A dry-run week's outcome is void: {error}.") from error
     planned = LAST_SCORED_GAMEWEEK - FIRST_SCORED_GAMEWEEK + 1
     season_rows = dry_run_rows(weeks, outcomes, first_target=1, workers=arguments.workers)
     result: dict[str, object] = {
@@ -786,20 +827,26 @@ def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
     snapshot_root = Path(addressable(arguments.data / "snapshots"))
     handoff_root = Path(addressable(arguments.data / "handoffs"))
     gameweeks = range(FIRST_TRAINING_GAMEWEEK, LAST_SCORED_GAMEWEEK + 1)
-    weeks, void = bind_season(record, gameweeks, snapshot_root, handoff_root)
-    cache: dict[str, CapturedSnapshot] = {}
-    outcomes = {
-        week.key: week_realized(record, week.gameweek, snapshot_root, cache) for week in weeks
-    }
+    bound, void_bindings = bind_season(record, gameweeks, snapshot_root, handoff_root)
+    weeks, outcomes, void_outcomes = settled_weeks(record, bound, snapshot_root)
+    void = sorted([*void_bindings, *void_outcomes], key=lambda entry: int(str(entry["gameweek"])))
     first = next(
         (index for index, week in enumerate(weeks) if week.gameweek >= FIRST_SCORED_GAMEWEEK),
-        None,
+        len(weeks),
     )
-    if first is None or first < 1:
-        raise SystemExit("No scored week has an earlier settled week to calibrate on.")
-    scored, rows = scored_rows(weeks, outcomes, first_target=first, workers=arguments.workers)
+    unscored: list[dict[str, object]] = []
+    if first == 0 and weeks:
+        # No earlier week to refit on: the week trains the later ones and is not scored.
+        unscored.append({"gameweek": weeks[0].gameweek, "reason": "no earlier week to refit on"})
+        first = 1
+    scored, rows = (
+        scored_rows(weeks, outcomes, first_target=first, workers=arguments.workers)
+        if first < len(weeks)
+        else ([], [])
+    )
     result: dict[str, object] = {
         "void_weeks": void,
+        "unscored_weeks": unscored,
         "scored_weeks": len(scored),
         "minimum_scored_weeks": MIN_SCORED_WEEKS,
         "public_record_sha256": record.sha256,
