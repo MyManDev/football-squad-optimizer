@@ -14,6 +14,7 @@ from squadopt.application.league_tree_identity import check_tree_identity, recor
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE
 from squadopt.data.errors import DataError
 from squadopt.platform import football_bundle as bundle
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 
 def release_tree(root: Path, capture: str, older: str) -> Path:
@@ -35,7 +36,7 @@ def release_tree(root: Path, capture: str, older: str) -> Path:
     _write(root, "series-horizon.json", {"as_of_snapshot_id": older, "keys": ["1:5"]})
     _write(root, "scoreboard.json", {"source_snapshot_id": older, "points": [10]})
     tree = root / "league"
-    record_tree_identity(tree)
+    record_tree_identity(tree, document_writer=LEAGUE_DOCUMENT_WRITER)
     return tree
 
 
@@ -85,7 +86,7 @@ def test_record_refuses_two_human_captures_before_writing_identity(tmp_path):
         {**members, "entry": members["members"][1], "source_snapshot_id": "other-decision"},
     )
     with pytest.raises(ValueError, match="different human entry captures"):
-        record_tree_identity(tree)
+        record_tree_identity(tree, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert (tree / IDENTITY_FILE).read_bytes() == old
 
 
@@ -98,7 +99,7 @@ def add_history(case):
         "series-horizon.json",
     ):
         dump(tree / name, {"payload": {"as_of_snapshot_id": "previous", "weeks": [5]}})
-    record_tree_identity(tree)
+    record_tree_identity(tree, document_writer=LEAGUE_DOCUMENT_WRITER)
     return tree
 
 
@@ -244,7 +245,7 @@ def test_league_writer_resumes_after_files_were_written(tmp_path, monkeypatch):
     from squadopt.application import league_publication as writer
 
     request = replace(publication_world(tmp_path), record_root=None)
-    writer.publish_league(request)
+    writer.publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     tree = request.out_dir / "data/leagues/352490"
     assert check_tree_identity(tree) is not None
     original = writer.write_league_directory
@@ -255,11 +256,11 @@ def test_league_writer_resumes_after_files_were_written(tmp_path, monkeypatch):
     monkeypatch.setattr(writer, "write_league_directory", interrupt)
     changed = replace(request, now=NOW + timedelta(hours=1))
     with pytest.raises(OSError, match="after league build"):
-        writer.publish_league(changed)
+        writer.publish_league(changed, document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(ValueError, match=r"file (changed|inventory changed)"):
         check_tree_identity(tree)
     monkeypatch.setattr(writer, "write_league_directory", original)
-    writer.publish_league(changed)
+    writer.publish_league(changed, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert check_tree_identity(tree)["source_snapshot_id"] == request.snapshot_id
 
 
@@ -272,7 +273,7 @@ def test_scoreboard_writer_resumes_and_records_completed_scoreboard(tmp_path, mo
     from squadopt.application.league_publication import publish_league
 
     request = replace(publication_world(tmp_path), record_root=None)
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     tree = request.out_dir / "data/leagues/352490"
     board = writer.ScoreboardPublicationRequest(
         snapshot_root=request.snapshot_root,
@@ -291,11 +292,11 @@ def test_scoreboard_writer_resumes_and_records_completed_scoreboard(tmp_path, mo
 
     monkeypatch.setattr(writer, "record_tree_identity", interrupt)
     with pytest.raises(OSError, match="after scoreboard write"):
-        writer.publish_scoreboard(board)
+        writer.publish_scoreboard(board, document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(ValueError, match=r"file (changed|inventory changed)"):
         check_tree_identity(tree)
     monkeypatch.setattr(writer, "record_tree_identity", original)
-    result = writer.publish_scoreboard(board)
+    result = writer.publish_scoreboard(board, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert result.target.is_file()
     assert tree / IDENTITY_FILE in result.output_paths
     assert "scoreboard.json" in check_tree_identity(tree)["files"]
@@ -324,7 +325,7 @@ def test_scoreboard_refuses_malformed_retained_identity_before_writing(tmp_path,
     from squadopt.application.league_publication import publish_league
 
     request = replace(publication_world(tmp_path), record_root=None)
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     tree = request.out_dir / "data/leagues/352490"
     identity_path = tree / IDENTITY_FILE
     dump(identity_path, record)
@@ -340,7 +341,7 @@ def test_scoreboard_refuses_malformed_retained_identity_before_writing(tmp_path,
         now_utc="2026-08-27T11:00:00Z",
     )
     with pytest.raises(DataError, match=r"publication-identity\.json") as refused:
-        writer.publish_scoreboard(board)
+        writer.publish_scoreboard(board, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert type(refused.value) is DataError
     assert str(identity_path) in str(refused.value)
     assert before == {path.name: path.read_bytes() for path in tree.iterdir() if path.is_file()}
@@ -424,7 +425,7 @@ def test_league_with_every_member_refused_still_records_writer_capture(tmp_path)
         record_root=None,
         handoff_path=_handoff(tmp_path / "new-handoff", capture.snapshot_id),
     )
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     tree = request.out_dir / "data/leagues/352490"
     identity = check_tree_identity(tree)
     assert identity["source_snapshot_id"] == request.snapshot_id
@@ -444,7 +445,7 @@ def test_same_weekly_run_resumes_interrupted_writers_and_completes(tmp_path, mon
     from squadopt.platform.weekly_operations import WeeklyOperations
 
     prior = replace(publication_world(tmp_path / "previous"), record_root=None)
-    league_publication.publish_league(prior)
+    league_publication.publish_league(prior, document_writer=LEAGUE_DOCUMENT_WRITER)
     operation = world(tmp_path / "next")
     source = operation._published_tree()
     source.parent.mkdir(parents=True)

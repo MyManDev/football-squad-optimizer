@@ -21,6 +21,7 @@ from squadopt.application.advice_record import (
 from squadopt.application.entries import EntryError
 from squadopt.data.errors import DataError, DataSourceError
 from squadopt.platform import publication_workers, weekly_operations
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 
 @pytest.mark.parametrize("device", [False, True])
@@ -229,7 +230,9 @@ def test_a_batch_the_publication_cannot_bind_is_refused_before_any_solve(
 
     monkeypatch.setattr(league_publication, "build_panel", unexpected)
     with pytest.raises(DataError, match="matching baseline batch and record root"):
-        league_publication.publish_league(request, baselines=batch)
+        league_publication.publish_league(
+            request, baselines=batch, document_writer=LEAGUE_DOCUMENT_WRITER
+        )
     assert not list(operation.paths.out.rglob("members.json"))
     assert not operation.paths.baselines.exists()
 

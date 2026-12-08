@@ -6,6 +6,7 @@ import jsonschema
 from squadopt.application.league_publication import write_player_figures
 from squadopt.application.player_figures import player_figures
 from squadopt.contracts.league_tree import device_plan_path, player_figures_path
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SCHEMA = json.loads(
     (Path(__file__).parents[2] / "docs/contracts/player_figures_v1.schema.json").read_text("utf-8")
@@ -83,7 +84,13 @@ def test_the_file_is_written_once_and_replaced_only_when_the_payload_differs(
 ) -> None:
     payload = player_figures(bootstrap([element(1)]), season="2026-27", snapshot_id="cap")
     assert payload is not None
-    first = write_player_figures(tmp_path, "cap", payload, generated_at_utc="2026-08-27T10:00:00Z")
+    first = write_player_figures(
+        tmp_path,
+        "cap",
+        payload,
+        generated_at_utc="2026-08-27T10:00:00Z",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
     assert first == tmp_path / "device" / "cap" / "player-figures.json"
     written = json.loads(first.read_text(encoding="utf-8"))
     assert written == {
@@ -93,13 +100,31 @@ def test_the_file_is_written_once_and_replaced_only_when_the_payload_differs(
         "payload": payload,
     }
     # A second league of the run finds the same payload and leaves the first stamp.
-    write_player_figures(tmp_path, "cap", payload, generated_at_utc="2026-08-27T11:00:00Z")
+    write_player_figures(
+        tmp_path,
+        "cap",
+        payload,
+        generated_at_utc="2026-08-27T11:00:00Z",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
     assert json.loads(first.read_text(encoding="utf-8")) == written
     # A file from another build of the capture is replaced.
     other = {**payload, "players": [{**payload["players"][0], "total_points": 11}]}
-    write_player_figures(tmp_path, "cap", other, generated_at_utc="2026-08-27T12:00:00Z")
+    write_player_figures(
+        tmp_path,
+        "cap",
+        other,
+        generated_at_utc="2026-08-27T12:00:00Z",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
     replaced = json.loads(first.read_text(encoding="utf-8"))
     assert replaced["payload"] == other and replaced["generated_at_utc"] == "2026-08-27T12:00:00Z"
     first.write_text("not json", encoding="utf-8")
-    write_player_figures(tmp_path, "cap", payload, generated_at_utc="2026-08-27T13:00:00Z")
+    write_player_figures(
+        tmp_path,
+        "cap",
+        payload,
+        generated_at_utc="2026-08-27T13:00:00Z",
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
     assert json.loads(first.read_text(encoding="utf-8"))["payload"] == payload

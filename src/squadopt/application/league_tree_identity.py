@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
+from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
 from squadopt.contracts.league_publication_identity import (
     IDENTITY_FILE,
     publication_identity,
@@ -12,7 +12,6 @@ from squadopt.contracts.league_publication_identity import (
     verify_publication_identity,
 )
 from squadopt.data._long_paths import addressable
-from squadopt.data.atomic import document_bytes, replace_retrying
 
 
 def protected_files(tree: Path) -> dict[str, Path]:
@@ -32,18 +31,15 @@ def check_tree_identity(tree: Path) -> dict[str, Any] | None:
     return verify_publication_identity(read, names=protected_files(tree))
 
 
-def record_tree_identity(tree: Path, *, source_snapshot_id: str | None = None) -> Path:
+def record_tree_identity(
+    tree: Path, *, document_writer: LeagueDocumentWriter, source_snapshot_id: str | None = None
+) -> Path:
     documents = {
         name: json.loads(Path(addressable(path)).read_bytes())
         for name, path in protected_files(tree).items()
     }
     record = publication_identity(documents, source_snapshot_id=source_snapshot_id)
     target = tree / IDENTITY_FILE
-    temporary = tree / (IDENTITY_FILE + ".tmp-" + uuid4().hex)
-    try:
-        Path(addressable(temporary)).write_bytes(document_bytes(record))
-        replace_retrying(temporary, target)
-    finally:
-        Path(addressable(temporary)).unlink(missing_ok=True)
+    document_writer.write_identity(target, record)
     check_tree_identity(tree)
     return target

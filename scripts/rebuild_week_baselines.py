@@ -36,6 +36,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+
 
 def _solve(arguments: argparse.Namespace) -> int:
     # Only names the solving commit already has: this step runs that commit's code.
@@ -97,7 +99,7 @@ def _record(arguments: argparse.Namespace) -> int:
         )
     # Every record is checked before the first one is written.
     for record in marked:
-        print(record_member_advice(arguments.root, record))
+        print(record_member_advice(arguments.root, record, document_writer=LEAGUE_DOCUMENT_WRITER))
     print(f"recorded {len(marked)} rebuilt baselines")
     return 0
 

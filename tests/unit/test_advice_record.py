@@ -46,6 +46,7 @@ from squadopt.data import atomic
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.live import read_inputs, read_season_rules
 from squadopt.live.recommendation import project, read_projection_handoff
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SEASON = world_module.SEASON
 WHEN = datetime.datetime(2026, 8, 23, 12, 0, tzinfo=datetime.UTC)
@@ -176,6 +177,7 @@ def _build(
         scored_gameweek=1,
         now=now,
         advice_record_root=record_root,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
 
@@ -222,7 +224,9 @@ def test_server_baseline_has_one_league_independent_scoring_record(
         ]
         assert record["advice"][0]["captain"] == payload["captain"]["player_id"]
         assert record["advice"][0]["transfer_hit_points"] == payload["transfer_hit_points"]
-        advice_records.record_member_advice(tmp_path, record)
+        advice_records.record_member_advice(
+            tmp_path, record, document_writer=LEAGUE_DOCUMENT_WRITER
+        )
     assert advice_records.encode_record(records[0]) == advice_records.encode_record(records[1])
     loaded = advice_records.load_member_advice_record(tmp_path, SEASON, 2, 101, inputs.snapshot_id)
     assert loaded == records[0]
@@ -261,7 +265,7 @@ def test_every_baseline_refusal_fires_on_its_own_fault(world: dict[str, Any]) ->
     unweighted = "must be the unweighted one-week server answer"
     faults: dict[str, tuple[dict[str, object], str]] = {
         "entry": ({"entry_id": 102}, identity),
-        "season": ({"season": "2025-26"}, identity),
+        "season": ({"season": "2023-24"}, identity),
         "gameweek": ({"gameweek": 3}, identity),
         "mode": ({"mode": "yakala"}, one_week),
         "window": ({"window": 3}, one_week),
@@ -492,6 +496,7 @@ def test_the_record_carries_rebuilt_purchase_prices_and_the_rules_selling_value(
         out_dir=tmp_path / "site",
         now=WHEN,
         advice_record_root=records,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     state = load_member_advice_record(records, SEASON, 2, 101, world["gw2_id"])["state"]
     assert isinstance(state, dict)
@@ -551,6 +556,7 @@ def test_a_record_with_no_rule_pick_says_so_rather_than_leaving_the_key_out(
         out_dir=tmp_path / "site",
         now=WHEN,
         advice_record_root=records,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     record: dict[str, Any] = load_member_advice_record(records, SEASON, 2, 101, world["gw2_id"])
     assert "suggested_strategy" in record and record["suggested_strategy"] is None
@@ -573,7 +579,7 @@ def test_an_older_told_block_is_refused_rather_than_rewritten_into_the_new_one(
     del older["suggested_strategy"]
     older["told"]["source"] = "baseline"
     records = tmp_path / "records"
-    record_member_advice(records, older)
+    record_member_advice(records, older, document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(AdviceRecordConflictError) as refusal:
         _build(world, tmp_path / "second", record_root=records)
     assert "told.source: recorded 'baseline', now 'page_default'" in str(refusal.value)
@@ -698,6 +704,7 @@ def test_the_stamp_is_taken_when_the_files_are_written_not_when_the_build_starts
         out_dir=out,
         mapper=solve_every_member_then_mark,
         advice_record_root=records,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert solved == [True]
     record = load_member_advice_record(records, SEASON, 2, 101, world["gw2_id"])
@@ -732,30 +739,30 @@ def test_a_replay_forgives_the_publication_clock_and_nothing_else(
         return replay
 
     # On its own that is a replay: accepted, and the record it kept is the first one.
-    assert record_member_advice(records, _replayed()) == record_directory(
-        records, SEASON, 2, 101, world["gw2_id"]
-    )
+    assert record_member_advice(
+        records, _replayed(), document_writer=LEAGUE_DOCUMENT_WRITER
+    ) == record_directory(records, SEASON, 2, 101, world["gw2_id"])
 
     # What the member was told, named field by field, still refuses to be rewritten.
     said_otherwise = _replayed()
     said_otherwise["advice"][0]["advice_sha256"] = "1" * 64
     with pytest.raises(AdviceRecordConflictError, match="advice_sha256"):
-        record_member_advice(records, said_otherwise)
+        record_member_advice(records, said_otherwise, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     pointed_elsewhere = _replayed()
     pointed_elsewhere["told"] = {"published_path": "advice/101/saf-puan/5.json"}
     with pytest.raises(AdviceRecordConflictError, match="told"):
-        record_member_advice(records, pointed_elsewhere)
+        record_member_advice(records, pointed_elsewhere, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     from_elsewhere = _replayed()
     from_elsewhere["provenance"]["repository_commit"] = "0123456789abcdef"
     with pytest.raises(AdviceRecordConflictError, match="repository_commit"):
-        record_member_advice(records, from_elsewhere)
+        record_member_advice(records, from_elsewhere, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     dropped_a_document = _replayed()
     dropped_a_document["advice"] = dropped_a_document["advice"][:1]
     with pytest.raises(AdviceRecordConflictError, match="entries"):
-        record_member_advice(records, dropped_a_document)
+        record_member_advice(records, dropped_a_document, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     # Through all of that, the record on disk is still the one the first publish wrote.
     assert load_member_advice_record(records, SEASON, 2, 101, world["gw2_id"]) == recorded
@@ -799,28 +806,42 @@ def test_one_publish_not_knowing_its_revision_is_not_two_publishes_disagreeing(
         ]
 
     unknown_first = tmp_path / "unknown-first"
-    directory = record_member_advice(unknown_first, _stamped(None))
-    assert record_member_advice(unknown_first, _stamped("a" * 40)) == directory
+    directory = record_member_advice(
+        unknown_first, _stamped(None), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
+    assert (
+        record_member_advice(
+            unknown_first, _stamped("a" * 40), document_writer=LEAGUE_DOCUMENT_WRITER
+        )
+        == directory
+    )
     assert _landed(unknown_first) is None
 
     known_first = tmp_path / "known-first"
-    directory = record_member_advice(known_first, _stamped("a" * 40))
-    assert record_member_advice(known_first, _stamped(None)) == directory
+    directory = record_member_advice(
+        known_first, _stamped("a" * 40), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
+    assert (
+        record_member_advice(known_first, _stamped(None), document_writer=LEAGUE_DOCUMENT_WRITER)
+        == directory
+    )
     assert _landed(known_first) == "a" * 40
 
     # Two builds that each named a commit, and named different ones, is the disagreement the
     # field is carried for. Still refused, and still named in the refusal.
     disagreed = tmp_path / "disagreed"
-    record_member_advice(disagreed, _stamped("a" * 40))
+    record_member_advice(disagreed, _stamped("a" * 40), document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(AdviceRecordConflictError, match="repository_commit"):
-        record_member_advice(disagreed, _stamped("b" * 40))
+        record_member_advice(disagreed, _stamped("b" * 40), document_writer=LEAGUE_DOCUMENT_WRITER)
 
     # And the allowance is for a build that did not know its revision, not for anything at
     # all appearing opposite a null. An abbreviation is not a revision this system resolved.
     abbreviated = tmp_path / "abbreviated"
-    record_member_advice(abbreviated, _stamped(None))
+    record_member_advice(abbreviated, _stamped(None), document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(AdviceRecordConflictError, match="repository_commit"):
-        record_member_advice(abbreviated, _stamped("0123456789abcdef"))
+        record_member_advice(
+            abbreviated, _stamped("0123456789abcdef"), document_writer=LEAGUE_DOCUMENT_WRITER
+        )
 
 
 def test_a_revision_missing_from_a_record_is_still_a_difference(
@@ -843,12 +864,12 @@ def test_a_revision_missing_from_a_record_is_still_a_difference(
     del provenance["repository_commit"]
 
     records = tmp_path / "records"
-    record_member_advice(records, absent)
+    record_member_advice(records, absent, document_writer=LEAGUE_DOCUMENT_WRITER)
     named = copy.deepcopy(recorded)
     assert isinstance(named["provenance"], dict)
     named["provenance"]["repository_commit"] = "a" * 40
     with pytest.raises(AdviceRecordConflictError, match="repository_commit"):
-        record_member_advice(records, named)
+        record_member_advice(records, named, document_writer=LEAGUE_DOCUMENT_WRITER)
 
 
 def test_two_publishes_of_one_week_from_two_captures_each_keep_their_record(
@@ -994,7 +1015,7 @@ def test_two_records_sharing_a_capture_instant_are_refused_rather_than_guessed(
         "snapshot_id": f"fpl-live-20260827T090000Z-{'0' * 12}",
         "captured_at_utc": capture["captured_at_utc"],
     }
-    record_member_advice(records, twin)
+    record_member_advice(records, twin, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     with pytest.raises(AdviceRecordError) as tie:
         load_member_advice_record_for_deadline(records, SEASON, 2, 101, deadline_utc=GW2_DEADLINE)
@@ -1241,11 +1262,14 @@ def test_forecast_clock_replay_never_rewrites_original_bytes(tmp_path: Path) -> 
         "published_index_path": "advice/101/index.json",
         "published_index_sha256": "first",
     }
-    directory = record_member_advice(tmp_path, record)
+    directory = record_member_advice(tmp_path, record, document_writer=LEAGUE_DOCUMENT_WRITER)
     before = (directory / RECORD_FILE).read_bytes()
     incoming = copy.deepcopy(record)
     incoming["chip_forecast"]["published_index_sha256"] = "later-clock"
-    assert record_member_advice(tmp_path, incoming) == directory
+    assert (
+        record_member_advice(tmp_path, incoming, document_writer=LEAGUE_DOCUMENT_WRITER)
+        == directory
+    )
     assert (directory / RECORD_FILE).read_bytes() == before
     for key, value in [
         ("document_json", '{"gain": 5}'),
@@ -1255,15 +1279,15 @@ def test_forecast_clock_replay_never_rewrites_original_bytes(tmp_path: Path) -> 
         changed = copy.deepcopy(incoming)
         changed["chip_forecast"][key] = value
         with pytest.raises(AdviceRecordConflictError, match=key):
-            record_member_advice(tmp_path, changed)
+            record_member_advice(tmp_path, changed, document_writer=LEAGUE_DOCUMENT_WRITER)
     missing = copy.deepcopy(record)
     del missing["chip_forecast"]
     with pytest.raises(AdviceRecordConflictError, match="chip_forecast"):
-        record_member_advice(tmp_path, missing)
+        record_member_advice(tmp_path, missing, document_writer=LEAGUE_DOCUMENT_WRITER)
     old_root = tmp_path / "old"
-    record_member_advice(old_root, missing)
+    record_member_advice(old_root, missing, document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(AdviceRecordConflictError, match="chip_forecast"):
-        record_member_advice(old_root, record)
+        record_member_advice(old_root, record, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert (directory / RECORD_FILE).read_bytes() == before
 
 
@@ -1280,7 +1304,9 @@ def test_a_landing_rename_refused_for_a_moment_does_not_destroy_the_record(
 
     pauses = _refuse_landing(monkeypatch, times=atomic.RENAME_RETRY_ATTEMPTS - 1)
 
-    directory = record_member_advice(tmp_path, _bare_record())
+    directory = record_member_advice(
+        tmp_path, _bare_record(), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
 
     assert len(pauses) == atomic.RENAME_RETRY_ATTEMPTS - 1
     assert directory == record_directory(tmp_path, SEASON, 2, 101, CAPTURE)
@@ -1305,7 +1331,7 @@ def test_a_landing_rename_refused_past_the_budget_records_nothing_and_says_which
     pauses = _refuse_landing(monkeypatch, times=attempts)
 
     with pytest.raises(AdviceRecordNotLandedError) as refusal:
-        record_member_advice(tmp_path, _bare_record())
+        record_member_advice(tmp_path, _bare_record(), document_writer=LEAGUE_DOCUMENT_WRITER)
 
     message = str(refusal.value)
     assert f"entry 101 in {SEASON} gameweek 2" in message
@@ -1326,12 +1352,16 @@ def test_a_record_another_writer_landed_first_is_a_conflict_and_not_a_held_handl
     one confusion the two errors being the same error on Windows invites.
     """
 
-    winner = record_member_advice(tmp_path / "winner", _bare_record(advice="one"))
+    winner = record_member_advice(
+        tmp_path / "winner", _bare_record(advice="one"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     records = tmp_path / "records"
     pauses = _rival_lands_first(monkeypatch, winner)
 
     with pytest.raises(AdviceRecordConflictError) as refusal:
-        record_member_advice(records, _bare_record(advice="two"))
+        record_member_advice(
+            records, _bare_record(advice="two"), document_writer=LEAGUE_DOCUMENT_WRITER
+        )
 
     assert pauses == []
     assert "advises something different" in str(refusal.value)
@@ -1347,11 +1377,15 @@ def test_the_same_record_another_writer_landed_first_is_the_record(
 ) -> None:
     """The loser of that race reports what create-once has always reported: a replay."""
 
-    winner = record_member_advice(tmp_path / "winner", _bare_record())
+    winner = record_member_advice(
+        tmp_path / "winner", _bare_record(), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     records = tmp_path / "records"
     _rival_lands_first(monkeypatch, winner)
 
-    directory = record_member_advice(records, _bare_record())
+    directory = record_member_advice(
+        records, _bare_record(), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
 
     assert directory == record_directory(records, SEASON, 2, 101, CAPTURE)
     assert load_member_advice_record(records, SEASON, 2, 101, CAPTURE) == _bare_record()
@@ -1449,7 +1483,7 @@ def test_missing_planning_evidence_is_unknown_and_old_records_remain_readable(tm
     assert plain.get("planning_evidence") is None
     assert "planning_evidence" not in plain
     legacy = _bare_record()
-    record_member_advice(tmp_path, legacy)
+    record_member_advice(tmp_path, legacy, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert load_member_advice_record(tmp_path, SEASON, 2, 101, CAPTURE) == legacy
 
 
@@ -1460,9 +1494,9 @@ def test_changed_planning_evidence_is_not_silently_overwritten(tmp_path):
         "scope": "published_payload_only",
         "fields": {"selection_top100_weight": 20},
     }
-    record_member_advice(tmp_path, original)
+    record_member_advice(tmp_path, original, document_writer=LEAGUE_DOCUMENT_WRITER)
     changed = json.loads(json.dumps(original))
     changed["advice"][0]["planning_evidence"]["fields"]["selection_top100_weight"] = 50
     with pytest.raises(AdviceRecordError, match="planning_evidence"):
-        record_member_advice(tmp_path, changed)
+        record_member_advice(tmp_path, changed, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert load_member_advice_record(tmp_path, SEASON, 2, 101, CAPTURE) == original

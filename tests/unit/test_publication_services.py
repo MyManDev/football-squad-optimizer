@@ -30,6 +30,7 @@ from squadopt.application.league_publication import (
     settle_legacy_tree,
     write_device_plan_table,
 )
+from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
 from squadopt.application.site_publication import SitePublicationRequest, publish_site
 from squadopt.application.top100_weight import Top100Counts
 from squadopt.contracts.league_tree import (
@@ -42,6 +43,7 @@ from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.vaastav import SUPPORTED_SEASONS
 from squadopt.live.recommendation import Projection
 from squadopt.platform.publication_workers import league_mapper
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 NOW = datetime(2026, 8, 27, 10, tzinfo=UTC)
 
@@ -229,14 +231,16 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     record_member_advice = league_views.record_member_advice
 
-    def record_with_forecast(root: Path, record: Mapping[str, object]) -> Path:
+    def record_with_forecast(
+        root: Path, record: Mapping[str, object], *, document_writer: LeagueDocumentWriter
+    ) -> Path:
         # Name a missing field before the immutable-record guard refuses a replay.
         assert "chip_forecast" in record, "Serial and pool publications must record chip_forecast"
-        return record_member_advice(root, record)
+        return record_member_advice(root, record, document_writer=document_writer)
 
     monkeypatch.setattr(league_views, "record_member_advice", record_with_forecast)
     request = publication_world(tmp_path, complete_chip_calendar=True)
-    first = publish_league(request)
+    first = publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert first.report.rendered_count == 1
     assert first.gameweek == 2 and first.snapshot_id == request.snapshot_id
     assert all(path.is_file() for path in first.output_paths)
@@ -295,7 +299,9 @@ def test_installed_member_publication_and_pool_write_the_same_contracts(
     )
     baselines = prepare_tracked_baselines([parallel])
     with league_mapper(parallel, workers=2) as mapper:
-        second = publish_league(parallel, mapper=mapper, baselines=baselines)
+        second = publish_league(
+            parallel, mapper=mapper, baselines=baselines, document_writer=LEAGUE_DOCUMENT_WRITER
+        )
     assert first.report.files == second.report.files
     for output in (request.out_dir, parallel.out_dir):
         index = output / "data/leagues/352490/advice" / str(member_fixture.ENTRY_ID) / "index.json"
@@ -336,7 +342,7 @@ def test_with_top100_counts_the_capture_table_is_the_tree_copy_plus_its_own_fiel
 
     monkeypatch.setattr(league_publication, "load_publication_top100", counts)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     data = request.out_dir / "data"
     table = data / "device" / request.snapshot_id / "device-plan.json"
     shared = json.loads(table.read_text(encoding="utf-8"))["payload"]
@@ -381,6 +387,7 @@ def test_the_history_counts_only_the_captures_the_published_trees_carried(
                 published=before(hours - 1),
                 name=name,
             ),
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     unproven = review.select_record(
         request.record_root,
@@ -395,7 +402,7 @@ def test_the_history_counts_only_the_captures_the_published_trees_carried(
     (league / "entries").mkdir(parents=True)
     (league / "entries" / f"{entry_id}.json").write_text(json.dumps(page), encoding="utf-8")
 
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     history = json.loads((league / "history" / f"{entry_id}.json").read_text(encoding="utf-8"))
     weeks = {row["gameweek"]: row for row in history["payload"]["weeks"]}
@@ -445,7 +452,8 @@ def test_second_league_publishes_empty_histories_without_inventing_records(tmp_p
             record_root=None,
             history_record_root=tmp_path / "empty-records",
             rival_menu=False,
-        )
+        ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     history = request.out_dir / "data/leagues/755941/history" / f"{member_fixture.ENTRY_ID}.json"
     assert history in result.output_paths
@@ -479,7 +487,7 @@ def test_a_second_league_shows_no_week_only_the_recording_league_recorded(
         snapshot_id=identifier,
         handoff_path=handoff_fixture._handoff(tmp_path / "shared-handoff", identifier),
     )
-    publish_league(first)
+    publish_league(first, document_writer=LEAGUE_DOCUMENT_WRITER)
     records = world.record_root
     assert (records / "2026-27" / "gw02" / f"entry-{entry_id}" / identifier).is_dir()
     leagues = first.out_dir / "data" / "leagues"
@@ -489,7 +497,7 @@ def test_a_second_league_shows_no_week_only_the_recording_league_recorded(
     # The weekly run's request for a league that records nothing: the shared root to read.
     second = replace(first, league_id=755941, record_root=None, history_record_root=records)
     for _ in range(2):  # A rerender reads its own history back and finds nothing dropped.
-        publish_league(second)
+        publish_league(second, document_writer=LEAGUE_DOCUMENT_WRITER)
         history = leagues / "755941" / "history" / f"{entry_id}.json"
         payload = json.loads(history.read_text(encoding="utf-8"))["payload"]
         assert payload["league_id"] == 755941 and payload["weeks"] == []
@@ -527,7 +535,8 @@ def test_a_league_renders_the_members_its_standings_page_names(tmp_path: Path) -
             league_id=9,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert board.target == request.out_dir / "data/leagues/9/scoreboard.json"
 
@@ -561,7 +570,8 @@ def test_a_league_renders_only_the_registered_entries_its_page_names(tmp_path: P
             league_id=9,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert board.document["payload"]["registered_members"] == 1
 
@@ -622,11 +632,23 @@ def test_the_capture_s_device_plan_table_is_written_once_and_never_replaced(
     stamp = "2026-10-11T10:00:00Z"
     # Each caller names its own way out; the refusal ends with it.
     remedy = "Do what this caller says."
-    first = write_device_plan_table(tmp_path, "cap", payload, generated_at_utc=stamp, remedy=remedy)
+    first = write_device_plan_table(
+        tmp_path,
+        "cap",
+        payload,
+        generated_at_utc=stamp,
+        remedy=remedy,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
     assert first == tmp_path / "device" / "cap" / "device-plan.json"
     # The second league of the run finds the table and keeps the first stamp.
     again = write_device_plan_table(
-        tmp_path, "cap", dict(payload), generated_at_utc="later", remedy=remedy
+        tmp_path,
+        "cap",
+        dict(payload),
+        generated_at_utc="later",
+        remedy=remedy,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert again == first
     envelope = json.loads(first.read_text(encoding="utf-8"))
@@ -635,7 +657,12 @@ def test_the_capture_s_device_plan_table_is_written_once_and_never_replaced(
     assert envelope["payload"] == payload
     with pytest.raises(DataError, match=r"written once per capture\. Do what this caller says\.$"):
         write_device_plan_table(
-            tmp_path, "cap", {**payload, "players": []}, generated_at_utc="later", remedy=remedy
+            tmp_path,
+            "cap",
+            {**payload, "players": []},
+            generated_at_utc="later",
+            remedy=remedy,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     assert json.loads(first.read_text(encoding="utf-8")) == envelope
     # The check alone names the path and refuses the same way, before anything is written.
@@ -669,7 +696,7 @@ def test_a_table_of_another_payload_refuses_the_publication_before_any_member_is
     monkeypatch.setattr(league_views, "build_league_views", no_solve)
     monkeypatch.setattr("squadopt.application.league_publication.build_league_views", no_solve)
     with pytest.raises(DataError, match="already holds another device-plan table") as refused:
-        publish_league(request)
+        publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     # The builder names the weekly run's league list. Removing the table by hand is no way
     # out for it on a site with two or more leagues: a build of one league then refuses
     # every other line whose table is gone.
@@ -699,20 +726,26 @@ def _published_line(league_id: int) -> PublishedLeague:
 
 
 def test_the_legacy_tree_is_settled_before_any_league_renders(tmp_path: Path) -> None:
-    assert settle_legacy_tree(tmp_path, (1,)) is None
+    assert settle_legacy_tree(tmp_path, (1,), document_writer=LEAGUE_DOCUMENT_WRITER) is None
     legacy = tmp_path / "league"
     legacy.mkdir()
     (legacy / "members.json").write_text("{", encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match=r"no readable members.json"):
-        settle_legacy_tree(tmp_path, (1,))
+        settle_legacy_tree(tmp_path, (1,), document_writer=LEAGUE_DOCUMENT_WRITER)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(5)), encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match="names league 5"):
-        settle_legacy_tree(tmp_path, (1, 2))
-    assert settle_legacy_tree(tmp_path, (1, 5)) == ("adopted", 5)
+        settle_legacy_tree(tmp_path, (1, 2), document_writer=LEAGUE_DOCUMENT_WRITER)
+    assert settle_legacy_tree(tmp_path, (1, 5), document_writer=LEAGUE_DOCUMENT_WRITER) == (
+        "adopted",
+        5,
+    )
     assert (tmp_path / "leagues" / "5" / "members.json").is_file()
     write_league_directory(tmp_path, [_published_line(5)], generated_at_utc="x")
     legacy.mkdir()
-    assert settle_legacy_tree(tmp_path, (1,)) == ("removed", None)
+    assert settle_legacy_tree(tmp_path, (1,), document_writer=LEAGUE_DOCUMENT_WRITER) == (
+        "removed",
+        None,
+    )
     assert not legacy.exists()
 
 
@@ -736,6 +769,7 @@ def test_a_tree_from_before_the_directory_is_adopted_with_its_histories(
     record_member_advice(
         request.record_root,
         recorded(gameweek=1, entry_id=entry_id, captured=captured, published=published, name="gw1"),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     legacy = request.out_dir / "data" / "league"
     (legacy / "entries").mkdir(parents=True)
@@ -743,7 +777,7 @@ def test_a_tree_from_before_the_directory_is_adopted_with_its_histories(
     page = {"payload": {"gameweek": 1, "source_snapshot_id": "gw1"}}
     (legacy / "entries" / f"{entry_id}.json").write_text(json.dumps(page), encoding="utf-8")
 
-    result = publish_league(request)
+    result = publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
 
     assert result.legacy_tree == "adopted"
     assert not legacy.exists()
@@ -765,7 +799,7 @@ def test_a_tree_from_before_the_directory_naming_another_league_is_refused(
     legacy.mkdir(parents=True)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(7)), encoding="utf-8")
     with pytest.raises(LeagueDirectoryError, match="names league 7"):
-        publish_league(request)
+        publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert legacy.is_dir()
 
 
@@ -774,11 +808,13 @@ def test_a_legacy_tree_beside_a_directory_is_a_leftover_and_is_removed(
 ) -> None:
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     legacy = request.out_dir / "data" / "league"
     legacy.mkdir(parents=True)
     (legacy / "members.json").write_text(json.dumps(_legacy_members(352490)), encoding="utf-8")
-    result = publish_league(replace(request, out_dir=request.out_dir))
+    result = publish_league(
+        replace(request, out_dir=request.out_dir), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     assert result.legacy_tree == "removed"
     assert not legacy.exists()
 
@@ -804,7 +840,8 @@ def test_scoreboard_service_uses_the_named_capture_and_returns_the_written_path(
             league_id=request.league_id,
             season=request.season,
             now_utc="2026-08-27T10:00:00Z",
-        )
+        ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert result.output_paths == (request.out_dir / "data/leagues/352490/scoreboard.json",)
     assert result.snapshot_id == request.snapshot_id

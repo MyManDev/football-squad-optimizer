@@ -19,6 +19,7 @@ from squadopt.application.weekly_suggestion_eval import (
     week_document,
 )
 from squadopt.platform.history_documents import history_schema
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,7 +30,7 @@ def test_real_publication_carries_recorded_chip_moves_into_unsettled_history(
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
     with patch.object(review, "load_member_advice_record", wraps=load_member_advice_record) as read:
-        publish_league(request)
+        publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     member_reads = [call for call in read.call_args_list if call.args[3] == 101]
     assert len(member_reads) == 1
     history = json.loads(
@@ -69,7 +70,7 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
     baseline = record["advice"][0]
     baseline.update(published_path="advice/101/saf-puan/1.json", moves=[])
     week = WeekReview(4, "unsettled", "not_settled", advice_snapshot_id="capture-a")
-    record_member_advice(tmp_path / "old", record)
+    record_member_advice(tmp_path / "old", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     expected_week = {
         **week_document(week),
         "recorded_lineup": {
@@ -103,7 +104,7 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
         {**baseline, "published_path": "advice/101/saf-puan/1/chip-bboost.json", "chip": "bboost"},
     ]
     before = copy.deepcopy(record)
-    record_member_advice(tmp_path / "new", record)
+    record_member_advice(tmp_path / "new", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     result = _history_week(
         week, load_member_advice_record(tmp_path / "new", SEASON, 4, 101, "capture-a")
     )
@@ -158,7 +159,7 @@ def test_invalid_record_degrades_one_member_without_aborting_history_publication
     else:
         bad["advice"][0]["expected_own_points"] = "invalid"
     for record in (recorded(), bad):
-        record_member_advice(tmp_path / "records", record)
+        record_member_advice(tmp_path / "records", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     anchor = snapshot(tmp_path / "snapshots")
     paths = review.publish_suggestion_histories(
         record_root=tmp_path / "records",

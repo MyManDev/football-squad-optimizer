@@ -40,6 +40,7 @@ from squadopt.data.sources import (
     FPL_TOP100_SOURCE,
     FPL_TOP200_SOURCE,
 )
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SEASON = "2026-27"
 DEADLINES = {
@@ -248,8 +249,8 @@ def test_another_seasons_captures_are_never_opened(tmp_path: Path) -> None:
     """A gameweek number repeats every season: last season's GW3 pair must not fill this
     season's GW3. Taken before this season's first deadline, it is never opened."""
 
-    cohort(tmp_path, "2025-09-10T10:00:00Z", finished_through=3, year=2025)
-    picks(tmp_path, "2025-09-10T10:00:20Z", gameweek=3)
+    cohort(tmp_path, "2023-09-10T10:00:00Z", finished_through=3, year=2023)
+    picks(tmp_path, "2023-09-10T10:00:20Z", gameweek=3)
     spy = Spy()
 
     assert history(tmp_path, read=spy) == {}
@@ -259,12 +260,12 @@ def test_another_seasons_captures_are_never_opened(tmp_path: Path) -> None:
 def test_a_standings_capture_of_another_season_is_left_out_with_a_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    stray = cohort(tmp_path, "2026-09-10T10:00:00Z", finished_through=3, year=2025)
+    stray = cohort(tmp_path, "2026-09-10T10:00:00Z", finished_through=3, year=2023)
     picks(tmp_path, "2026-09-10T10:00:20Z", gameweek=3)
 
     assert history(tmp_path) == {}
     assert (
-        f"Top-100 history leaves out {stray}: it describes season 2025-26, not 2026-27."
+        f"Top-100 history leaves out {stray}: it describes season 2023-24, not 2026-27."
         in capsys.readouterr().out
     )
 
@@ -563,6 +564,7 @@ def test_the_publication_keeps_the_named_week_and_fills_the_others(tmp_path: Pat
     result = publish_scoreboard(
         _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks),
         read_capture=spy,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
     payload = result.document["payload"]
@@ -589,7 +591,9 @@ def test_without_named_captures_the_store_fills_every_week_it_covers(tmp_path: P
     cohort(root, "2026-09-13T10:00:00Z", finished_through=3)
     latest = picks(root, "2026-09-13T10:00:20Z", gameweek=4)
 
-    payload = publish_scoreboard(_request(root, tmp_path)).document["payload"]
+    payload = publish_scoreboard(
+        _request(root, tmp_path), document_writer=LEAGUE_DOCUMENT_WRITER
+    ).document["payload"]
 
     assert payload["gameweeks"][3]["top100"]["picks_snapshot_id"] == latest
     assert (payload["cohort_snapshot_id"], payload["cohort_picks_snapshot_id"]) == (None, None)
@@ -608,7 +612,8 @@ def test_a_broken_store_never_stops_the_publication(
     named_picks = picks(root, "2026-09-13T10:00:20Z", gameweek=4)
 
     result = publish_scoreboard(
-        _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks)
+        _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
     rows = {row["gameweek"]: row["top100"] for row in result.document["payload"]["gameweeks"]}

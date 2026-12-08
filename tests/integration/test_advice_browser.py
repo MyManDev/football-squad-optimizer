@@ -28,6 +28,7 @@ from squadopt.application.league_views import MemberStanding, build_league_views
 from squadopt.application.player_evidence import write_evidence_artifact
 from squadopt.application.weekly_plan import evidence_artifact
 from squadopt.platform.backend_runtime import BackendConfig, build_backend
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -297,6 +298,7 @@ def test_browser_computes_a_member_plan_and_reuses_its_cached_answer(
             )
             for rank, entry in enumerate(entries, 1)
         },
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert report.rendered_count == 3
     # The member page reads the published calendar and withholds Compute once the advised

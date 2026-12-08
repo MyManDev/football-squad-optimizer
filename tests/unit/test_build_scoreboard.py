@@ -42,6 +42,7 @@ from squadopt.data.snapshots import CapturedSnapshot, SnapshotMetadata, write_sn
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_payload
 from squadopt.live import LedgerEntry
 from squadopt.live.ledger import LedgerError, write_manifest
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SEASON = "2026-27"
 
@@ -475,12 +476,12 @@ def test_a_cohort_from_another_season_is_refused_not_matched_on_a_week_number() 
     """
 
     last_season = [
-        {**event, "deadline_time": event["deadline_time"].replace("2026-", "2025-")}
+        {**event, "deadline_time": event["deadline_time"].replace("2026-", "2023-")}
         for event in THREE_WEEKS
     ]
-    cohort = _cohort(last_season, captured="2025-09-07T13:11:12Z")
+    cohort = _cohort(last_season, captured="2023-09-07T13:11:12Z")
 
-    with pytest.raises(DataError, match="describes season 2025-26, not 2026-27"):
+    with pytest.raises(DataError, match="describes season 2023-24, not 2026-27"):
         _payload(cohort=cohort)
 
 
@@ -891,7 +892,7 @@ def test_publication_reads_official_persisted_outcome_without_writing_the_ledger
 ) -> None:
     request, ledger = _settlement_world(tmp_path)
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
-    result = publish_scoreboard(request)
+    result = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     week = result.document["payload"]["gameweeks"][0]
     assert week["ours"]["net"] == 96
     assert week["ours"]["outcome_snapshot_id"] == request.snapshot_id
@@ -899,20 +900,22 @@ def test_publication_reads_official_persisted_outcome_without_writing_the_ledger
     _comparison_validator().validate(week)
     assert {p.name: p.read_bytes() for p in ledger.iterdir()} == before
     # The retained publication survives loss of the local ledger without a reconstruction.
-    retained = publish_scoreboard(replace(request, ledger_root=tmp_path / "missing"))
+    retained = publish_scoreboard(
+        replace(request, ledger_root=tmp_path / "missing"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     assert retained.ours_kept_from_published == (1,)
     assert retained.document["payload"]["gameweeks"][0]["comparisons"][0] == week["comparisons"][0]
 
 
 def test_invalid_settlement_preserves_the_last_publication(tmp_path: Path) -> None:
     request, ledger = _settlement_world(tmp_path)
-    target = publish_scoreboard(request).target
+    target = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).target
     before = target.read_bytes()
     path = ledger / "projections.csv"
     projections = path.read_text(encoding="utf-8").replace("GK", "INVALID")
     path.write_text(projections, encoding="utf-8")
     with pytest.raises((DataError, LedgerError)):
-        publish_scoreboard(request)
+        publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert target.read_bytes() == before
 
 
@@ -992,7 +995,7 @@ def test_human_comparisons_keep_provenance_and_wait_for_checked_results(settled:
 
 def test_publication_does_not_settle_an_unrecorded_outcome(tmp_path: Path) -> None:
     request, ledger = _settlement_world(tmp_path, settled=False)
-    result = publish_scoreboard(request)
+    result = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert result.document["payload"]["gameweeks"][0]["ours"]["net"] is None
     assert not (ledger / "outcome.json").exists()
 
@@ -1000,7 +1003,9 @@ def test_publication_does_not_settle_an_unrecorded_outcome(tmp_path: Path) -> No
 def test_later_capture_cannot_change_recorded_score_or_basis(tmp_path: Path) -> None:
     request, ledger = _settlement_world(tmp_path)
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
-    original = publish_scoreboard(request).document["payload"]
+    original = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).document[
+        "payload"
+    ]
     source = capture("later", "2026-08-25T12:00:00Z", bonus=10)
     later = write_snapshot(
         request.snapshot_root,
@@ -1008,9 +1013,9 @@ def test_later_capture_cannot_change_recorded_score_or_basis(tmp_path: Path) -> 
         captured_at_utc=source.metadata.captured_at_utc,
         payloads=source.payloads,
     )
-    updated = publish_scoreboard(replace(request, snapshot_id=later.snapshot_id)).document[
-        "payload"
-    ]
+    updated = publish_scoreboard(
+        replace(request, snapshot_id=later.snapshot_id), document_writer=LEAGUE_DOCUMENT_WRITER
+    ).document["payload"]
     assert updated["gameweeks"][0]["ours"] == original["gameweeks"][0]["ours"]
     assert {p.name: p.read_bytes() for p in ledger.iterdir()} == before
 
@@ -1023,7 +1028,9 @@ def test_both_publishers_render_the_same_persisted_score(tmp_path: Path) -> None
     from squadopt.data.snapshots import read_snapshot
 
     request, ledger = _settlement_world(tmp_path)
-    ordinary = publish_scoreboard(request).document["payload"]["gameweeks"][0]
+    ordinary = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).document[
+        "payload"
+    ]["gameweeks"][0]
     candidate = tmp_path / "settled-site"
     (candidate / "data/league").mkdir(parents=True)
     settled_request = SettledPublicationRequest(
@@ -1216,7 +1223,9 @@ def test_our_row_is_scored_before_the_check_and_the_ledger_is_not_written(
     request, ledger, _ = _early_world(tmp_path)
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
 
-    week = publish_scoreboard(request).document["payload"]["gameweeks"][0]
+    week = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).document["payload"][
+        "gameweeks"
+    ][0]
 
     assert week["finished"] is True and week["data_checked"] is False
     assert week["ours"]["net"] == 96 and week["ours"]["xi"] == 100
@@ -1239,7 +1248,9 @@ def test_the_early_row_is_the_outcome_settlement_records_after_the_check(
     from squadopt.application import SettleRequest, settle
 
     request, ledger, source = _early_world(tmp_path)
-    early = publish_scoreboard(request).document["payload"]["gameweeks"][0]["ours"]
+    early = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).document["payload"][
+        "gameweeks"
+    ][0]["ours"]
     bootstrap = json.loads(source.payloads[BOOTSTRAP_PAYLOAD])
     bootstrap["events"][0].update(finished=True, data_checked=True)
     checked = write_snapshot(
@@ -1259,9 +1270,9 @@ def test_the_early_row_is_the_outcome_settlement_records_after_the_check(
         )
     )
 
-    week = publish_scoreboard(replace(request, snapshot_id=checked.snapshot_id)).document[
-        "payload"
-    ]["gameweeks"][0]
+    week = publish_scoreboard(
+        replace(request, snapshot_id=checked.snapshot_id), document_writer=LEAGUE_DOCUMENT_WRITER
+    ).document["payload"]["gameweeks"][0]
 
     assert week["finished"] is True and week["data_checked"] is True
     assert week["ours"] == {**early, "outcome_snapshot_id": checked.snapshot_id}
@@ -1274,10 +1285,14 @@ def test_an_early_score_is_not_carried_when_the_ledger_is_lost(tmp_path: Path) -
     the row is kept as the unsettled decision it was."""
 
     request, _, _ = _early_world(tmp_path)
-    published = publish_scoreboard(request).document["payload"]["gameweeks"][0]["ours"]
+    published = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).document[
+        "payload"
+    ]["gameweeks"][0]["ours"]
     assert published["net"] == 96
 
-    retained = publish_scoreboard(replace(request, ledger_root=tmp_path / "missing"))
+    retained = publish_scoreboard(
+        replace(request, ledger_root=tmp_path / "missing"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
 
     ours = retained.document["payload"]["gameweeks"][0]["ours"]
     assert ours["net"] is None and ours["scoring_basis"] is None

@@ -82,6 +82,7 @@ from squadopt.application.entries import (
 from squadopt.application.manager_words import MANAGERS_WORD_FILE, ManagerWords
 from squadopt.application.mode_selection import standings_neighbour
 from squadopt.application.player_names import GameName, with_game_short_names
+from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
 from squadopt.application.top100_weight import (
     NO_TOP100_THIS_RUN,
     TOP100_WEIGHTS,
@@ -987,6 +988,7 @@ def build_league_views(
     projection: Projection,
     rules: SeasonRules,
     *,
+    document_writer: LeagueDocumentWriter,
     league_id: int,
     league_name: str,
     out_dir: Path,
@@ -1202,7 +1204,7 @@ def build_league_views(
         path = out / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(_envelope(_labelled(payload), generated_at_utc=generated), indent=2)
-        path.write_text(text, encoding="utf-8", newline="\n")
+        document_writer.write_text(path, text)
         written.append(relative)
         # ``newline="\n"`` writes the text untranslated, so these are the file's bytes.
         return text.encode("utf-8")
@@ -1340,10 +1342,9 @@ def build_league_views(
         squad_payload["device_plan"] = _device_plan_block(
             picks, inputs, projection, rules, prices, top100_counts
         )
-        squad_path.write_text(
+        document_writer.write_text(
+            squad_path,
             json.dumps(_envelope(_labelled(squad_payload), generated_at_utc=generated), indent=2),
-            encoding="utf-8",
-            newline="\n",
         )
         written.append(f"entries/{entry_id}.json")
 
@@ -1680,10 +1681,9 @@ def build_league_views(
         "members": member_rows,
     }
     members_path = out / "members.json"
-    members_path.write_text(
+    document_writer.write_text(
+        members_path,
         json.dumps(_envelope(_labelled(members_payload), generated_at_utc=generated), indent=2),
-        encoding="utf-8",
-        newline="\n",
     )
     written.append(members_path.name)
     # The shared side of every member's one-week problem: the capture's table in solver
@@ -1739,7 +1739,9 @@ def build_league_views(
                 published_index=published_indexes.get(picks.entry_id),
             )
             try:
-                record_member_advice(Path(advice_record_root), record)
+                record_member_advice(
+                    Path(advice_record_root), record, document_writer=document_writer
+                )
             except AdviceRecordConflictError as error:
                 conflicts.append(str(error))
             except AdviceRecordNotLandedError as error:

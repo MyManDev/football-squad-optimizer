@@ -22,6 +22,7 @@ from squadopt.data.errors import DataSourceError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources import vaastav
 from squadopt.platform import publication_workers
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 ARCHIVES = ("2022-23", "2023-24", "2024-25")
 SELECTED = (*ARCHIVES, "2026-27")
@@ -118,7 +119,7 @@ def test_parent_and_worker_only_open_selected_synthetic_archive_files(
 
         monkeypatch.setattr(league_publication, "build_league_views", stop)
         with pytest.raises(ReachedBoundary):
-            league_publication.publish_league(request)
+            league_publication.publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert opened == {
         f"{season}/{name}"
         for season in archives

@@ -44,6 +44,7 @@ from squadopt.application.strategies.catalog import (
 )
 from squadopt.application.top100_weight import Top100Counts, base_points
 from squadopt.platform.advice_documents import validate_advice_document
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 window_world = _base_world  # re-register the fixture in this module
 
@@ -335,6 +336,7 @@ def _publish(world: dict[str, Any], out: Path, *, counts: Top100Counts | None) -
         },
         horizon_builder=world["builder"],
         top100_counts=counts,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
 

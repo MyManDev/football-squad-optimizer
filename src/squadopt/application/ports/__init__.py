@@ -17,6 +17,5 @@ default value, not an import inside a function, not a registry. The file adapter
 singletons of `squadopt.platform.storage`, wired at the composition roots, and
 `tests/architecture/test_storage_ports.py` holds each adapter to its port. This package is a
 source of the contract "The decision core imports no storage or source module", so nothing
-here imports the storage half of `data`. It holds no port yet: each group lands in its own
-pull request.
+here imports the storage half of `data`.
 """

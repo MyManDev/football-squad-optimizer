@@ -99,6 +99,7 @@ from squadopt.application.scoreboard import (
 )
 from squadopt.data.errors import DataError
 from squadopt.live import LedgerError
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
@@ -150,7 +151,8 @@ def main() -> int:
                 elite_snapshot_id=arguments.elite_snapshot,
                 baseline_ledger_root=arguments.baseline_ledger_root,
                 evidence_root=arguments.evidence_root,
-            )
+            ),
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     except (DataError, LedgerError, OSError, ValueError, KeyError) as error:
         print(f"build_scoreboard failed:\n  {error}", file=sys.stderr)

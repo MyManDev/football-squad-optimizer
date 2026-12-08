@@ -49,6 +49,7 @@ from squadopt.application.strategies.catalog import (
 )
 from squadopt.live.rules import ChipWindow
 from squadopt.platform.advice_documents import validate_advice_document
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 world = world_module._world  # re-register the fixture in this module
 
@@ -412,6 +413,7 @@ def _publish(
         league_name="Test League",
         out_dir=out,
         **options,
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
 

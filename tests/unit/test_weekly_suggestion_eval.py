@@ -38,6 +38,7 @@ from squadopt.evaluation.live_series import (
     read_live_series,
 )
 from squadopt.evaluation.models import EvaluationValidationError
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SEASON = "2026-27"
 DEADLINE = "2026-09-12T10:00:00Z"
@@ -124,7 +125,7 @@ def test_one_baseline_is_read_by_both_leagues(tmp_path: Path) -> None:
     del record["league_id"]
     record["contract_version"] = MEMBER_BASELINE_RECORD_CONTRACT_VERSION
     record["source"] = "server_one_week_baseline"
-    record_member_advice(tmp_path, record)
+    record_member_advice(tmp_path, record, document_writer=LEAGUE_DOCUMENT_WRITER)
     for league in (352490, 755941):
         selected = review.select_record(
             tmp_path,
@@ -156,7 +157,7 @@ def _baseline(**kwargs: Any) -> dict[str, Any]:
     "fault",
     [
         pytest.param({"league_id": 352490}, id="league"),
-        pytest.param({"season": "2025-26"}, id="season"),
+        pytest.param({"season": "2023-24"}, id="season"),
         pytest.param({"gameweek": 5}, id="gameweek"),
         pytest.param({"entry_id": 102}, id="entry"),
         pytest.param({"player_id_space": "fpl_element_id"}, id="player-id-space"),
@@ -169,7 +170,7 @@ def test_a_baseline_wrong_in_one_identity_is_refused(tmp_path: Path, fault: dict
     record = {**_baseline(), **fault}
     # Filed by its own fields, then moved to the requested member-week: the reader, not the
     # path, has to see the fault.
-    record_member_advice(tmp_path / "filed", record)
+    record_member_advice(tmp_path / "filed", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     filed = next((tmp_path / "filed").glob("*/gw*/entry-*/capture-a"))
     requested = tmp_path / "records" / SEASON / "gw04" / "entry-101" / "capture-a"
     requested.parent.mkdir(parents=True)
@@ -181,8 +182,8 @@ def test_a_baseline_wrong_in_one_identity_is_refused(tmp_path: Path, fault: dict
 def test_dual_stores_keep_the_original_digest_and_serve_the_second_league(tmp_path):
     legacy = recorded()
     baseline = _baseline(digest="b" * 64)
-    record_member_advice(tmp_path / "records", legacy)
-    record_member_advice(tmp_path / "baselines", baseline)
+    record_member_advice(tmp_path / "records", legacy, document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(tmp_path / "baselines", baseline, document_writer=LEAGUE_DOCUMENT_WRITER)
     for league, expected in [(352490, legacy), (755941, baseline)]:
         assert (
             review.select_record(
@@ -203,7 +204,7 @@ def test_the_original_league_reads_the_baseline_of_a_week_it_published_as_a_devi
     # Published as a device menu, the original league writes no legacy record for the week;
     # the one plain control the run recorded for the member is what its history reads.
     baseline = _baseline()
-    record_member_advice(tmp_path / "baselines", baseline)
+    record_member_advice(tmp_path / "baselines", baseline, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert (
         review.select_record(
             tmp_path / "records",
@@ -223,8 +224,8 @@ def test_the_original_league_reads_the_baseline_of_a_week_it_published_as_a_devi
 def test_legacy_record_cannot_hide_a_broken_baseline(tmp_path, fault):
     baseline = _baseline()
     baseline[fault] = "wrong" if fault == "source" else "2026-09-01T00:00:00Z"
-    record_member_advice(tmp_path / "records", recorded())
-    record_member_advice(tmp_path / "baselines", baseline)
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(tmp_path / "baselines", baseline, document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(review.SuggestionEvaluationError):
         review.select_record(
             tmp_path / "records",
@@ -237,8 +238,14 @@ def test_legacy_record_cannot_hide_a_broken_baseline(tmp_path, fault):
 
 
 def test_late_legacy_publication_cannot_borrow_the_baseline_clock(tmp_path):
-    record_member_advice(tmp_path / "records", recorded(published="2026-09-13T12:00:00Z"))
-    record_member_advice(tmp_path / "baselines", _baseline())
+    record_member_advice(
+        tmp_path / "records",
+        recorded(published="2026-09-13T12:00:00Z"),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
+    record_member_advice(
+        tmp_path / "baselines", _baseline(), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     assert (
         review.select_record(
             tmp_path / "records",
@@ -269,6 +276,7 @@ def test_a_second_league_walk_keeps_the_weeks_the_baseline_store_holds(tmp_path:
             name="capture-b",
             digest="b" * 64,
         ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     (baselines / SEASON / "gw03" / "entry-101").mkdir(parents=True)
     anchor = capture_with(
@@ -313,6 +321,7 @@ def test_a_baseline_directory_keeps_its_week_beside_another_leagues_record(
             name="capture-b",
             digest="b" * 64,
         ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     (baselines / SEASON / "gw03" / "entry-101").mkdir(parents=True)
     anchor = capture_with(
@@ -430,8 +439,8 @@ def test_selection_orders_publications_not_captures(tmp_path: Path) -> None:
     newer_capture = recorded(
         captured="2026-09-10T09:00:00Z", published="2026-09-10T10:00:00Z", name="capture-b"
     )
-    record_member_advice(tmp_path, later_publication)
-    record_member_advice(tmp_path, newer_capture)
+    record_member_advice(tmp_path, later_publication, document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(tmp_path, newer_capture, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert choose(tmp_path) == later_publication
 
 
@@ -441,8 +450,12 @@ def test_post_deadline_publication_is_excluded_even_from_earlier_capture(
     published: str,
 ) -> None:
     early = recorded()
-    record_member_advice(tmp_path, early)
-    record_member_advice(tmp_path, recorded(name="capture-b", published=published))
+    record_member_advice(tmp_path, early, document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(
+        tmp_path,
+        recorded(name="capture-b", published=published),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
+    )
     assert choose(tmp_path) == early
 
 
@@ -460,7 +473,7 @@ def test_post_deadline_publication_is_excluded_even_from_earlier_capture(
 def test_invalid_record_cannot_produce_a_score(tmp_path: Path, changes: dict[str, Any]) -> None:
     value = recorded()
     # Persist in the requested member's directory, then re-manifest the synthetic record.
-    directory = record_member_advice(tmp_path, value)
+    directory = record_member_advice(tmp_path, value, document_writer=LEAGUE_DOCUMENT_WRITER)
     value.update(changes)
     from squadopt.live.ledger import write_manifest
 
@@ -470,21 +483,27 @@ def test_invalid_record_cannot_produce_a_score(tmp_path: Path, changes: dict[str
 
 
 def test_ambiguous_publication_refuses_to_pick_a_winner(tmp_path: Path) -> None:
-    record_member_advice(tmp_path, recorded())
-    record_member_advice(tmp_path, recorded(name="capture-b"))
+    record_member_advice(tmp_path, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(
+        tmp_path, recorded(name="capture-b"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     assert evaluate(tmp_path, []).reason == "ambiguous_record"
 
 
 def test_corrupt_newer_record_does_not_fall_back_to_old_advice(tmp_path: Path) -> None:
-    record_member_advice(tmp_path, recorded())
-    newer = record_member_advice(tmp_path, recorded(name="capture-b"))
+    record_member_advice(tmp_path, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
+    newer = record_member_advice(
+        tmp_path, recorded(name="capture-b"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     (newer / RECORD_FILE).write_bytes(b"{}")
     assert evaluate(tmp_path, []).reason == "invalid_record"
 
 
 def test_no_records_and_only_late_record_are_honest(tmp_path: Path) -> None:
     assert choose(tmp_path) is None
-    record_member_advice(tmp_path, recorded(published=DEADLINE))
+    record_member_advice(
+        tmp_path, recorded(published=DEADLINE), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     result = evaluate(tmp_path, [])
     assert result.reason == "no_pre_deadline_record" and result.suggested is None
 
@@ -509,8 +528,8 @@ def test_a_record_from_a_run_that_never_published_is_not_what_the_member_was_tol
         name="capture-b",
         digest="b" * 64,
     )
-    record_member_advice(records, shown)
-    record_member_advice(records, unpublished)
+    record_member_advice(records, shown, document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(records, unpublished, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert choose(records) == unpublished
     tree = {(101, 4): "capture-a"}
     assert shown_by_tree(records, tree) == shown
@@ -536,7 +555,7 @@ def test_a_record_from_a_run_that_never_published_is_not_what_the_member_was_tol
 def test_a_week_whose_records_the_published_tree_does_not_name_is_refused_not_scored(
     tmp_path: Path, tree: dict[tuple[int, int], str]
 ) -> None:
-    record_member_advice(tmp_path, recorded())
+    record_member_advice(tmp_path, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(review.SuggestionEvaluationError, match="not_published"):
         shown_by_tree(tmp_path, tree)
     result = review.evaluate_week(
@@ -555,14 +574,18 @@ def test_a_week_whose_records_the_published_tree_does_not_name_is_refused_not_sc
 def test_a_published_capture_whose_record_came_too_late_does_not_promote_another(
     tmp_path: Path,
 ) -> None:
-    record_member_advice(tmp_path, recorded())
+    record_member_advice(tmp_path, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     record_member_advice(
-        tmp_path, recorded(captured="2026-09-10T09:00:00Z", published=DEADLINE, name="capture-b")
+        tmp_path,
+        recorded(captured="2026-09-10T09:00:00Z", published=DEADLINE, name="capture-b"),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     with pytest.raises(review.SuggestionEvaluationError, match="not_published"):
         shown_by_tree(tmp_path, {(101, 4): "capture-b"})
     late_only = tmp_path / "late-only"
-    record_member_advice(late_only, recorded(published=DEADLINE))
+    record_member_advice(
+        late_only, recorded(published=DEADLINE), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     assert shown_by_tree(late_only, {(101, 4): "capture-a"}) is None
 
 
@@ -607,7 +630,7 @@ def test_the_history_shows_the_published_record_and_no_record_the_site_never_car
     tmp_path: Path,
 ) -> None:
     records, league = tmp_path / "records", tmp_path / "out"
-    record_member_advice(records, recorded())
+    record_member_advice(records, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     record_member_advice(
         records,
         recorded(
@@ -616,8 +639,11 @@ def test_the_history_shows_the_published_record_and_no_record_the_site_never_car
             name="capture-b",
             digest="b" * 64,
         ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
-    record_member_advice(records, recorded(entry_id=202, name="capture-c"))
+    record_member_advice(
+        records, recorded(entry_id=202, name="capture-c"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     # The site carried capture-a for 101, and for 202 a capture this archive holds no record of.
     for entry_id, capture in ((101, "capture-a"), (202, "capture-d")):
         page = {"payload": {"gameweek": 4, "source_snapshot_id": capture}}
@@ -728,14 +754,14 @@ def test_unsettled_results_never_show_a_comparison(
     finished: bool,
     checked: bool,
 ) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     capture = snapshot(tmp_path / "snapshots", finished=finished, checked=checked)
     result = evaluate(tmp_path / "records", [capture])
     assert result.status == "unsettled" and result.net_difference is None
 
 
 def test_settled_score_uses_stable_codes_and_actual_gross_minus_hits(tmp_path: Path) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     capture = snapshot(tmp_path / "snapshots")
     result = evaluate(tmp_path / "records", [capture])
     assert result.status == "available" and result.reason is None
@@ -749,7 +775,7 @@ def test_settled_score_uses_stable_codes_and_actual_gross_minus_hits(tmp_path: P
 
 @pytest.mark.parametrize("gross", [24, 30])
 def test_optional_actual_details_follow_the_settled_total(tmp_path: Path, gross: int) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     capture = snapshot(tmp_path / "snapshots", details=True, gross=gross)
     result = evaluate(tmp_path / "records", [capture])
     assert result.actual is not None and result.actual.net_points == gross - 8
@@ -800,7 +826,7 @@ def test_a_week_is_reviewed_once_its_matches_are_over_before_the_games_check(
     named, 85; the review scores their picks as the game will, 100 less the 4-point cost.
     The advised bench had a midfielder first, so the advice scores 106 less its 4."""
 
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     capture = early_snapshot(tmp_path / "snapshots")
 
     result = evaluate(tmp_path / "records", [capture])
@@ -819,7 +845,7 @@ def test_a_week_is_reviewed_once_its_matches_are_over_before_the_games_check(
 
 
 def test_the_checked_capture_replaces_the_early_review(tmp_path: Path) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     early = early_snapshot(tmp_path / "snapshots")
     checked = early_snapshot(
         tmp_path / "snapshots",
@@ -841,7 +867,7 @@ def test_the_checked_capture_replaces_the_early_review(tmp_path: Path) -> None:
 
 
 def test_an_early_week_waits_when_the_members_picks_are_not_held(tmp_path: Path) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     capture = early_snapshot(tmp_path / "snapshots", without_picks=(101,))
 
     result = evaluate(tmp_path / "records", [capture])
@@ -854,7 +880,7 @@ def test_an_early_week_waits_when_the_members_picks_are_not_held(tmp_path: Path)
 def test_an_early_week_takes_the_picks_from_an_older_capture_that_holds_them(
     tmp_path: Path,
 ) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     held = early_snapshot(tmp_path / "snapshots")
     newest = early_snapshot(
         tmp_path / "snapshots", captured="2026-09-15T15:00:00Z", without_picks=(101,)
@@ -868,7 +894,7 @@ def test_an_early_week_takes_the_picks_from_an_older_capture_that_holds_them(
 
 
 def test_a_finalised_unchecked_week_reads_the_members_own_row(tmp_path: Path) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     capture = early_snapshot(tmp_path / "snapshots", event_finished=True)
 
     result = evaluate(tmp_path / "records", [capture])
@@ -901,7 +927,7 @@ def test_missing_actual_or_unknown_hit_does_not_become_zero(
     tmp_path: Path,
     options: dict[str, Any],
 ) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     result = evaluate(tmp_path / "records", [snapshot(tmp_path / "snapshots", **options)])
     assert result.status == "available" and result.suggested is not None
     assert result.actual is None and result.net_difference is None
@@ -909,14 +935,14 @@ def test_missing_actual_or_unknown_hit_does_not_become_zero(
 
 
 def test_missing_live_payload_is_not_an_unsettled_week(tmp_path: Path) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     result = evaluate(tmp_path / "records", [snapshot(tmp_path / "snapshots", outcomes=False)])
     assert result.status == "unavailable" and result.reason == "missing_outcomes"
 
 
 def test_publication_is_bounded_by_capture_and_never_mutates_inputs(tmp_path: Path) -> None:
     records, snapshots = tmp_path / "records", tmp_path / "snapshots"
-    record_member_advice(records, recorded())
+    record_member_advice(records, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     anchor = snapshot(snapshots, captured="2026-09-13T09:00:00Z", finished=False, checked=False)
     snapshot(snapshots)  # Future settled data must not enter this publication.
 
@@ -975,7 +1001,7 @@ def test_second_league_history_uses_its_own_record_identity(tmp_path: Path) -> N
     capture = snapshot(tmp_path / "snapshots")
     record = recorded()
     record["league_id"] = 755941
-    record_member_advice(tmp_path / "records", record)
+    record_member_advice(tmp_path / "records", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     written = review.publish_suggestion_histories(
         record_root=tmp_path / "records",
         snapshot_root=tmp_path / "snapshots",
@@ -1083,6 +1109,7 @@ def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_eit
         record_member_advice(
             baselines,
             _baseline(entry_id=entry, digest="b" * 64),
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     arguments = dict(
         record_root=tmp_path / "records",
@@ -1106,6 +1133,7 @@ def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_eit
                 captured="2026-09-16T06:00:00Z",
                 published="2026-09-16T07:00:00Z",
             ),
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     arguments["as_of_snapshot"] = capture_with(
         tmp_path / "snapshots", events={3: True, 4: True, 5: False}
@@ -1205,7 +1233,9 @@ def test_a_record_unsound_beyond_its_league_keeps_its_week(
     """Only a record sound for the member-week in every other identity is another league's.
     One that cannot be read, names no league or is wrong elsewhere keeps its week as before."""
     value = recorded()
-    directory = record_member_advice(tmp_path / "records", value)
+    directory = record_member_advice(
+        tmp_path / "records", value, document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     if changes is None:
         (directory / RECORD_FILE).write_bytes(b"{}")
     else:
@@ -1399,10 +1429,10 @@ def test_a_rerender_withdraws_rows_shown_for_another_leagues_records(
 
 def test_later_other_strategy_does_not_displace_the_pure_points_record(tmp_path: Path) -> None:
     early = recorded()
-    record_member_advice(tmp_path, early)
+    record_member_advice(tmp_path, early, document_writer=LEAGUE_DOCUMENT_WRITER)
     other = recorded(name="capture-b", published="2026-09-10T10:00:00Z")
     other["advice"][0]["strategy"] = "risk"
-    record_member_advice(tmp_path, other)
+    record_member_advice(tmp_path, other, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert choose(tmp_path) == early
 
 
@@ -1471,7 +1501,7 @@ def test_old_and_new_told_blocks_are_read_as_the_same_pure_points_advice(
         )
         record.update(blocks)
         root = tmp_path / shape
-        record_member_advice(root, record)
+        record_member_advice(root, record, document_writer=LEAGUE_DOCUMENT_WRITER)
         chosen = choose(root)
         assert chosen == record  # read back as written: an older told is never rewritten
         assert review._advice(chosen) == baseline
@@ -1506,6 +1536,7 @@ def publish_for(
             digest=digest,
             league_id=league_id,
         ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
 
 
@@ -1690,7 +1721,7 @@ def test_the_published_document_is_the_reviews_it_serializes(tmp_path: Path) -> 
 
 
 def test_python_result_matches_the_browser_contract_fixture(tmp_path: Path) -> None:
-    record_member_advice(tmp_path / "records", recorded())
+    record_member_advice(tmp_path / "records", recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
     result = evaluate(tmp_path / "records", [snapshot(tmp_path / "snapshots")])
     fixture = Path(__file__).parents[2] / "web/src/fixtures/weeklySuggestionHistory.json"
     document = json.loads(fixture.read_text(encoding="utf-8"))
@@ -2015,19 +2046,19 @@ def test_a_baseline_rebuilt_after_the_deadline_stands_for_an_unrecorded_week(tmp
     """The week's page was never recorded, so the tree names no capture for it; the rebuilt
     baseline names the published capture and its solving commit, and is read."""
     record = _rebuilt()
-    record_member_advice(tmp_path / "baselines", record)
+    record_member_advice(tmp_path / "baselines", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert _read_rebuilt(tmp_path, {}) == record
 
 
 def test_a_late_baseline_without_the_rebuild_block_is_not_read(tmp_path):
     record = _baseline(published=LATE)
     record["provenance"] = {"repository_commit": SOLVER}
-    record_member_advice(tmp_path / "baselines", record)
+    record_member_advice(tmp_path / "baselines", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert _read_rebuilt(tmp_path, {}) is None
 
 
 def test_a_rebuilt_baseline_of_another_capture_than_the_published_one_is_refused(tmp_path):
-    record_member_advice(tmp_path / "baselines", _rebuilt())
+    record_member_advice(tmp_path / "baselines", _rebuilt(), document_writer=LEAGUE_DOCUMENT_WRITER)
     with pytest.raises(review.SuggestionEvaluationError, match="not_published"):
         _read_rebuilt(tmp_path, {(101, 4): "capture-b"})
 
@@ -2035,14 +2066,14 @@ def test_a_rebuilt_baseline_of_another_capture_than_the_published_one_is_refused
 def test_a_rebuild_block_that_disagrees_with_its_record_is_not_read(tmp_path):
     record = _rebuilt()
     record["provenance"] = {"repository_commit": "3" * 40}
-    record_member_advice(tmp_path / "baselines", record)
+    record_member_advice(tmp_path / "baselines", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert _read_rebuilt(tmp_path, {}) is None
 
 
 def test_a_rebuilt_legacy_record_is_never_read_after_the_deadline(tmp_path):
     """Only the baseline store can hold a rebuild; a late legacy record stays refused."""
     record = _rebuilt()
-    record_member_advice(tmp_path / "records", record)
+    record_member_advice(tmp_path / "records", record, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert _read_rebuilt(tmp_path, {}) is None
 
 

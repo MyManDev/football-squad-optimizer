@@ -26,6 +26,7 @@ from squadopt.contracts.league_tree import PublishedLeague, write_league_directo
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import write_snapshot
 from squadopt.live.ledger import write_manifest
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 SEASON = "2026-27"
 STAMP = "2026-09-22T09:00:00Z"
@@ -213,6 +214,7 @@ def world(
                     ).encode()
                 ).hexdigest(),
             ),
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     metadata = write_snapshot(
         tmp_path / "snapshots", source="fpl-live", captured_at_utc=STAMP, payloads=payloads
@@ -356,12 +358,14 @@ def test_historical_cells_keep_provenance_without_entering_new_week_or_totals(
 ) -> None:
     request = world(tmp_path)
     # Reference totals are rendered without the independent historical evidence.
-    publication.publish_settled(replace(request, out_dir=tmp_path / "reference"))
+    publication.publish_settled(
+        replace(request, out_dir=tmp_path / "reference"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     reference = json.loads((tmp_path / "reference/data/league/scoreboard.json").read_bytes())
     old = historical_scoreboard()
     write(request.accepted_dir / "data/league/scoreboard.json", old)
     accepted_bytes = inventory(request.accepted_dir)
-    publication.publish_settled(request)
+    publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     result = json.loads((request.out_dir / "data/league/scoreboard.json").read_bytes())["payload"]
     four = next(row for row in result["gameweeks"] if row["gameweek"] == 4)
     five = next(row for row in result["gameweeks"] if row["gameweek"] == 5)
@@ -406,7 +410,7 @@ def test_historical_evidence_that_cannot_be_carried_refuses(tmp_path: Path, defe
         row["comparisons"][0]["kind"] = "unapproved-comparison"
     write(request.accepted_dir / "data/league/scoreboard.json", old)
     with pytest.raises(DataError, match="Cannot carry"):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert not request.out_dir.exists()
 
 
@@ -419,7 +423,7 @@ def test_real_publish_retains_every_protected_byte(tmp_path: Path) -> None:
     path.write_text(json.dumps(document, indent=4))
     before = inventory(request.accepted_dir)
     inputs = {name: inventory(tmp_path / name) for name in ("snapshots", "records", "ledger")}
-    result = publication.publish_settled(request)
+    result = publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     after = inventory(request.out_dir)
     assert inventory(request.accepted_dir) == before
     assert inputs == {name: inventory(tmp_path / name) for name in inputs}
@@ -473,7 +477,7 @@ def assert_early_refusal(
     builder = Mock(side_effect=AssertionError("Refusal must precede generation"))
     monkeypatch.setattr(publication, "build_site", builder)
     with pytest.raises(DataError, match=match):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     builder.assert_not_called()
     assert not request.out_dir.exists()
     assert not list(request.out_dir.parent.glob("settled-*"))
@@ -481,7 +485,7 @@ def assert_early_refusal(
 
 @pytest.mark.parametrize(
     "change",
-    [{"season": "2025-26"}, {"gameweek": 6}, {"league_id": 7}],
+    [{"season": "2023-24"}, {"gameweek": 6}, {"league_id": 7}],
     ids=["season", "gameweek", "league"],
 )
 def test_only_the_approved_week_of_the_legacy_league_is_published(
@@ -577,8 +581,9 @@ def test_a_later_record_from_a_run_that_never_published_does_not_displace_the_ac
             name="unpublished-run",
             digest="b" * 64,
         ),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
-    publication.publish_settled(request)
+    publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     history = json.loads(
         (request.out_dir / "data/league/history/101.json").read_text(encoding="utf-8")
     )
@@ -595,7 +600,7 @@ def test_failure_after_generation_does_not_expose_half_candidate(
         publication, "_publish_scoreboard", Mock(side_effect=DataError("broken score"))
     )
     with pytest.raises(DataError, match="broken score"):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert not request.out_dir.exists() and inventory(request.accepted_dir) == before
     assert not list(request.out_dir.parent.glob("settled-*"))
 
@@ -630,7 +635,7 @@ def test_new_output_outside_boundary_refuses_and_names_it(
 
     monkeypatch.setattr(publication, "_publish_scoreboard", unexpected)
     with pytest.raises(DataError, match=path):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert not request.out_dir.exists()
     assert not list(request.out_dir.parent.glob("settled-*"))
 
@@ -640,7 +645,9 @@ def test_existing_output_is_never_overwritten(
 ) -> None:
     request = world(tmp_path)
     with pytest.raises(DataError, match="new scratch"):
-        publication.publish_settled(replace(request, out_dir=request.accepted_dir))
+        publication.publish_settled(
+            replace(request, out_dir=request.accepted_dir), document_writer=LEAGUE_DOCUMENT_WRITER
+        )
 
 
 def test_cli_requires_explicit_inputs() -> None:
@@ -699,7 +706,7 @@ def test_season_builder_cannot_smuggle_a_new_root_file(
 
     monkeypatch.setattr(publication, "build_site", extra)
     with pytest.raises(DataError, match=r"data/new-needed-file\.json"):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert not request.out_dir.exists()
 
 
@@ -827,7 +834,7 @@ def test_missing_past_week_with_only_ordinary_cells_refuses(tmp_path: Path) -> N
     )
     write(request.accepted_dir / "data/league/scoreboard.json", old)
     with pytest.raises(DataError, match="GW3 is absent from capture"):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert not request.out_dir.exists()
     assert not list(request.out_dir.parent.glob("settled-*"))
 
@@ -889,7 +896,7 @@ def test_accepted_tree_change_during_generation_refuses(
 
     monkeypatch.setattr(publication, "_publish_scoreboard", changed_input)
     with pytest.raises(DataError, match="accepted tree changed during generation"):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert not request.out_dir.exists()
     assert not list(request.out_dir.parent.glob("settled-*"))
 
@@ -901,7 +908,7 @@ def assert_refused_before_writing(request: publication.SettledPublicationRequest
 
 def test_every_rebuilt_document_is_checked_against_the_frozen_schemas(tmp_path: Path) -> None:
     request = world(tmp_path)
-    result = publication.publish_settled(request)
+    result = publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     season_documents = list((request.out_dir / "data" / SEASON).rglob("*.json"))
     # Three week views, the ledger, the league comparison and the status; the fixture
     # list makes seven.
@@ -933,7 +940,7 @@ def test_a_rebuilt_view_whose_shape_moved_since_the_accepted_publish_refuses(
         match=rf"data/{SEASON}/gw05/recommendation\.json does not match the frozen "
         r"data/schema/ui_view_v1\.schema\.json",
     ):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert_refused_before_writing(request)
 
 
@@ -945,7 +952,7 @@ def test_a_rebuilt_document_with_no_frozen_schema_refuses(tmp_path: Path) -> Non
         match=r"live_score_v1, and the accepted tree froze no "
         r"data/schema/live_score_v1\.schema\.json",
     ):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert_refused_before_writing(request)
 
 
@@ -955,7 +962,9 @@ def test_a_fixture_list_the_outcome_capture_did_not_refresh_refuses(
     request = world(tmp_path)
     # The accepted tree serves the decision capture's fixture list, and this capture's
     # list cannot be read: the season builder prints a line and writes none.
-    publication.publish_settled(replace(request, out_dir=tmp_path / "reference"))
+    publication.publish_settled(
+        replace(request, out_dir=tmp_path / "reference"), document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     fixtures = json.loads((tmp_path / "reference/data/fixtures.json").read_bytes())
     fixtures["payload"]["source_snapshot_id"] = "fpl-live-20260918T120000Z-decision"
     write(request.accepted_dir / "data/fixtures.json", fixtures)
@@ -965,7 +974,7 @@ def test_a_fixture_list_the_outcome_capture_did_not_refresh_refuses(
         match=r"data/fixtures\.json comes from 'fpl-live-20260918T120000Z-decision', not the "
         r"outcome capture",
     ):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert_refused_before_writing(request)
 
 
@@ -997,7 +1006,7 @@ def test_a_frozen_root_index_that_disagrees_with_the_candidate_refuses(
     request = world(tmp_path)
     write(request.accepted_dir / "data/index.json", index)
     with pytest.raises(DataError, match=match):
-        publication.publish_settled(request)
+        publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     assert_refused_before_writing(request)
 
 
@@ -1012,7 +1021,9 @@ def test_the_league_tree_check_reads_the_accepted_tree_and_then_the_settled_cand
         seen.append((data.is_relative_to(request.accepted_dir), payload["scored_gameweek"]))
         return []
 
-    result = publication.publish_settled(request, league_tree_check=check)
+    result = publication.publish_settled(
+        request, league_tree_check=check, document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     assert seen == [(True, 4), (False, 5)]
     assert result.checks[-1] == "the league tree check found nothing"
 
@@ -1042,6 +1053,7 @@ def test_a_league_tree_finding_this_publish_introduced_refuses_and_writes_nothin
             league_tree_check=accepted_or_candidate(
                 request, [already], ["102: members.json", already, already]
             ),
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
     assert_refused_before_writing(request)
     assert inventory(request.accepted_dir) == before
@@ -1058,7 +1070,9 @@ def test_league_tree_findings_the_accepted_tree_already_had_are_counted_not_refu
         "102: advice/102/saf-puan/3.json ceiling 2.5 over an unproven control",
     ]
     result = publication.publish_settled(
-        request, league_tree_check=accepted_or_candidate(request, findings, findings)
+        request,
+        league_tree_check=accepted_or_candidate(request, findings, findings),
+        document_writer=LEAGUE_DOCUMENT_WRITER,
     )
     assert result.checks[-1] == (
         "the league tree check found nothing new (2 finding(s) the accepted tree already had)"
@@ -1088,7 +1102,7 @@ def test_a_settled_view_on_a_directory_site_stamps_the_directory_too(tmp_path: P
         ],
         generated_at_utc="2026-09-18T12:00:00Z",
     )
-    result = publication.publish_settled(request)
+    result = publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     out = request.out_dir / "data"
     directory = json.loads((out / "leagues.json").read_bytes())
     settled = json.loads((out / "leagues" / str(request.league_id) / "members.json").read_bytes())
@@ -1110,7 +1124,9 @@ def test_settled_writer_refreshes_inherited_publication_identity(tmp_path, tampe
         entry["payload"].update(season=SEASON, league_id=request.league_id, entry=member.copy())
         write(path, entry)
     write(tree / "members.json", members)
-    record_tree_identity(tree, source_snapshot_id="capture-a")
+    record_tree_identity(
+        tree, source_snapshot_id="capture-a", document_writer=LEAGUE_DOCUMENT_WRITER
+    )
     if tamper:
         write(
             tree / "history/9999.json",
@@ -1124,7 +1140,7 @@ def test_settled_writer_refreshes_inherited_publication_identity(tmp_path, tampe
         with pytest.raises(
             DataError, match=r"publication-identity\.json.*inventory changed"
         ) as refused:
-            publication.publish_settled(request)
+            publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
         assert type(refused.value) is DataError
         assert isinstance(refused.value.__cause__, ValueError)
         assert before == {
@@ -1134,7 +1150,7 @@ def test_settled_writer_refreshes_inherited_publication_identity(tmp_path, tampe
         }
         assert not (request.out_dir / "data/league/scoreboard.json").exists()
         return
-    result = publication.publish_settled(request)
+    result = publication.publish_settled(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     identity = check_tree_identity(request.out_dir / "data/league")
     assert identity is not None
     assert identity["source_snapshot_id"] == "capture-a"

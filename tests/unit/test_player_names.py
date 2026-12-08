@@ -21,6 +21,7 @@ from squadopt.application.player_names import (
     with_full_name_accents,
     with_game_short_names,
 )
+from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
 world = world_module._world  # re-register the fixture in this module
 
@@ -175,6 +176,7 @@ def test_the_short_names_move_every_label_in_the_tree_and_nothing_else(
             out_dir=out,
             now=datetime(2026, 8, 23, 9, tzinfo=UTC),
             **extra,
+            document_writer=LEAGUE_DOCUMENT_WRITER,
         )
         return _tree(out)
 
@@ -208,7 +210,7 @@ def test_the_publication_names_the_tree_and_the_capture_table_from_the_bootstrap
 
     monkeypatch.setattr(league_publication, "game_names", with_web_names)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
     data = request.out_dir / "data"
 
     shared = json.loads(
