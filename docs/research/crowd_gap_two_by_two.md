@@ -7,6 +7,7 @@ Reading on the component arm under lagged ownership: **c_no_crowd_edge_line_clos
 - Identity precondition against `docs/benchmark_v2.json`: passed, maximum absolute difference 0 in the form-window arm's uncrossed cell and in the crowd's own cell over 147 folds.
 - Component handoff: table `b05f10c3fd3a`, digests equal to the component record's: {'manifest_sha256': True, 'roster_sha256': True, 'table_sha256': True}.
 - Commit `3a69e8298df0c72b84f99ab5ca6f5b2c67a86ffa`; working tree dirty: False.
+- Solver: the first step for both arms and the ownership template was `default_wall_clock`, 10 s of wall clock and no work limit; a component solve not proved there climbed the deterministic limits 5, 20, 80, 320 under a 3600 s wall cap. The folds were built in 12 worker processes.
 - Differences are crowd minus system, points a gameweek. Intervals are the 90% season-aware moving-block bootstrap at base seeds 0, 1, 2.
 
 ## Component system (primary)

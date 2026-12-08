@@ -22,16 +22,19 @@ depend on how many workers ran.
 sizes, solver statuses by step and how many pool players have no lagged ownership value. It
 never calls the scorer, so it cannot print a point, and it writes nothing.
 
-    python -m scripts.measure_crowd_gap_two_by_two --slim-from <full record> \
-        --json-output docs/research/crowd_gap_two_by_two.json
+    python -m scripts.measure_crowd_gap_two_by_two --slim-from <full record>
     python -m scripts.measure_crowd_gap_two_by_two --verify docs/research/crowd_gap_two_by_two.json
 
-A full record carries every fold's estimands, decision counts, cell diagnostics and solver
-steps, more than a committed record should hold. `--slim-from` keeps the summaries and a fold
+A run writes the full record, with its Markdown beside it, under
+`artifacts/crowd_gap_two_by_two/` unless `--json-output` names another path. A full record
+carries every fold's estimands, decision counts, cell diagnostics and solver steps, more than
+a committed record should hold. `--slim-from` writes the committed record, by default
+`docs/research/crowd_gap_two_by_two.json` and its Markdown: it keeps the summaries and a fold
 table of the cell scores and selection optimism, from which every summary but the
-descriptive counts is recomputed; it refuses a full record whose own rows do not reproduce
-every summary, the descriptive counts included. `--verify` recomputes a record's summaries
-from its rows or its fold table and names each one that differs. Neither reads the archive.
+descriptive counts is recomputed, and it refuses a full record whose own rows do not
+reproduce every summary, the descriptive counts included. `--verify` recomputes a record's
+summaries from its rows or its fold table and names each one that differs. Neither reads the
+archive.
 
 Measurement only. Nothing is promoted and the locked 2025-26 season is never read.
 """
@@ -53,6 +56,7 @@ from statistics import fmean
 from typing import Final
 
 import pandas as pd
+from ortools.sat.python import cp_model
 from scripts._experiment_cli import (
     REPOSITORY_ROOT,
     _git_revision,
@@ -92,6 +96,8 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     PROTOCOL,
     SOLVER_LADDER,
     SYSTEM_SYSTEM,
+    TEMPLATE_CONFIG,
+    TEMPLATE_SOLVER_STEP,
     TIMINGS,
     TOTAL,
     CellScores,
@@ -122,9 +128,16 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     selection_optimism,
     summarize_estimand,
 )
+from squadopt.optimization import OptimizationConfig
+from squadopt.optimization.cpsat import configure_solver
 from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
-DEFAULT_JSON_OUTPUT: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_gap_two_by_two.json"
+#: A run writes the full record, 1.33 MB on the development folds, under `artifacts/`; only
+#: `--slim-from` writes into `docs/research/`, the committed record a full one reduces to.
+DEFAULT_JSON_OUTPUT: Final = (
+    REPOSITORY_ROOT / "artifacts" / "crowd_gap_two_by_two" / "crowd_gap_two_by_two.json"
+)
+COMMITTED_JSON_OUTPUT: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_gap_two_by_two.json"
 DEFAULT_BENCHMARK_RECORD: Final = REPOSITORY_ROOT / "docs" / "benchmark_v2.json"
 DEFAULT_COMPONENT_RECORD: Final = REPOSITORY_ROOT / "docs" / "phase_c_component_evaluation.json"
 HANDOFF_TABLE: Final = "phase_c_component_oof_v1.csv"
@@ -167,7 +180,16 @@ def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--handoff-dir", type=Path, default=None)
     parser.add_argument("--benchmark-record", type=Path, default=DEFAULT_BENCHMARK_RECORD)
     parser.add_argument("--component-record", type=Path, default=DEFAULT_COMPONENT_RECORD)
-    parser.add_argument("--json-output", type=Path, default=DEFAULT_JSON_OUTPUT)
+    parser.add_argument(
+        "--json-output",
+        type=Path,
+        default=None,
+        help=(
+            "Where the record goes: by default "
+            f"{DEFAULT_JSON_OUTPUT.relative_to(REPOSITORY_ROOT).as_posix()} for a run and "
+            f"{COMMITTED_JSON_OUTPUT.relative_to(REPOSITORY_ROOT).as_posix()} for --slim-from."
+        ),
+    )
     parser.add_argument("--markdown-output", type=Path, default=None)
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     parser.add_argument(
@@ -700,6 +722,22 @@ def slim_record(document: Mapping[str, object], *, source_sha256: str) -> dict[s
     return slim
 
 
+def search_settings(config: OptimizationConfig) -> dict[str, int]:
+    """The search workers and the seed of a solve under ``config``, read back from a solver
+    that the decision core's one settings function configured rather than written beside it,
+    as that function asks of a record. Every step of both arms and the template's step use
+    the default seed, so the first step's settings stand for all of them."""
+
+    solver = cp_model.CpSolver()
+    configure_solver(
+        solver, config, config.solver_time_limit_seconds, config.solver_deterministic_time_limit
+    )
+    return {
+        "search_workers": int(solver.parameters.num_search_workers),
+        "solver_seed": int(solver.parameters.random_seed),
+    }
+
+
 def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
     """Run the protocol. Returns None when the identity precondition stops the run."""
 
@@ -867,11 +905,18 @@ def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
                 "label": FIRST_SOLVER_STEP,
                 "solver_time_limit_seconds": default.solver_time_limit_seconds,
                 "solver_deterministic_time_limit": default.solver_deterministic_time_limit,
-                "applies_to": "both arms and the ownership template",
+                "applies_to": "both arms",
+            },
+            "template_step": {
+                "label": TEMPLATE_SOLVER_STEP,
+                "solver_time_limit_seconds": TEMPLATE_CONFIG.solver_time_limit_seconds,
+                "solver_deterministic_time_limit": TEMPLATE_CONFIG.solver_deterministic_time_limit,
+                "applies_to": "the ownership template",
             },
             "component_ladder_deterministic_limits": list(SOLVER_LADDER),
             "ladder_wall_cap_seconds": LADDER_WALL_CAP_SECONDS,
-            "workers": arguments.workers,
+            "process_workers": arguments.workers,
+            **search_settings(default),
         },
         "preconditions": {
             "benchmark_v2_identity": {
@@ -1024,6 +1069,45 @@ def _arm_section(arm: str, block: Mapping[str, object]) -> list[str]:
     return lines
 
 
+def _step_budget(step: Mapping[str, object]) -> str:
+    seconds = _number(step["solver_time_limit_seconds"])
+    limit = step["solver_deterministic_time_limit"]
+    if limit is None:
+        return f"`{step['label']}`, {seconds:g} s of wall clock and no work limit"
+    return (
+        f"`{step['label']}`, {_number(limit):g} units of deterministic time under a "
+        f"{seconds:g} s wall cap"
+    )
+
+
+def _solver_line(solver: Mapping[str, object]) -> str:
+    """The record's solver settings in one line. A record from before 2026-12-08 has no
+    template step, because its template was built under the first step, and names its
+    process pool `workers`."""
+
+    first = _mapping(solver["first_step"])
+    ladder = ", ".join(
+        f"{_number(limit):g}"
+        for limit in _sequence(solver["component_ladder_deterministic_limits"])
+    )
+    line = (
+        f"- Solver: the first step for {first['applies_to']} was {_step_budget(first)}; a "
+        f"component solve not proved there climbed the deterministic limits {ladder} under a "
+        f"{_number(solver['ladder_wall_cap_seconds']):g} s wall cap."
+    )
+    template = solver.get("template_step")
+    if isinstance(template, Mapping):
+        line += f" The step for {template['applies_to']} was {_step_budget(template)}."
+    workers = solver["process_workers"] if "process_workers" in solver else solver["workers"]
+    line += f" The folds were built in {_integer(workers)} worker processes"
+    if "search_workers" in solver:
+        line += (
+            f", every solve on {_integer(solver['search_workers'])} search worker at seed "
+            f"{_integer(solver['solver_seed'])}"
+        )
+    return line + "."
+
+
 def to_markdown(document: Mapping[str, object]) -> str:
     """Render the record from the in-memory document, in the protocol's own order."""
 
@@ -1057,6 +1141,7 @@ def to_markdown(document: Mapping[str, object]) -> str:
         f"the component record's: {handoff['matches_record']}.",
         f"- Commit `{document['repository_commit']}`; working tree dirty: "
         f"{document['working_tree_dirty']}.",
+        _solver_line(_mapping(document["solver"])),
         "- Differences are crowd minus system, points a gameweek. Intervals are the 90% "
         "season-aware moving-block bootstrap at base seeds "
         f"{', '.join(str(seed) for seed in BOOTSTRAP_SEEDS)}.",
@@ -1135,7 +1220,13 @@ def slim(source: Path, json_output: Path, markdown_output: Path) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parse_arguments(argv)
-    json_output: Path = arguments.json_output
+    json_output: Path = (
+        arguments.json_output
+        if arguments.json_output is not None
+        else COMMITTED_JSON_OUTPUT
+        if arguments.slim_from is not None
+        else DEFAULT_JSON_OUTPUT
+    )
     markdown_output: Path = (
         arguments.markdown_output
         if arguments.markdown_output is not None

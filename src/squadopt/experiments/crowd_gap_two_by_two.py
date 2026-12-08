@@ -80,6 +80,13 @@ FIRST_SOLVER_STEP: Final = "default_wall_clock"
 #: limit that `benchmark_v2` ran under. They are named once, here, so the solve and the
 #: record's report of its limits read the same settings.
 FIRST_STEP_CONFIG: Final = OptimizationConfig()
+#: The ownership template's one step: the ladder's top work limit under its wall cap, named
+#: here for the same reason as the first step's.
+TEMPLATE_SOLVER_STEP: Final = f"deterministic_{SOLVER_LADDER[-1]:g}"
+TEMPLATE_CONFIG: Final = OptimizationConfig(
+    solver_time_limit_seconds=LADDER_WALL_CAP_SECONDS,
+    solver_deterministic_time_limit=SOLVER_LADDER[-1],
+)
 PROVED_STATUS: Final = "OPTIMAL"
 
 SYSTEM_ELEVEN_CROWD_ARMBAND: Final = "crowd_gap_system_eleven_crowd_armband_v1"
@@ -548,16 +555,14 @@ def build_crowd_decision(pool: pd.DataFrame) -> FrozenSquadDecision:
 
     The builder accepts only a proved optimum, and its solves run on one search worker at
     seed 0, so a budget decides whether a template proves, not which template it is. The
-    budget is the ladder's top work limit rather than `OptimizationConfig()`'s ten seconds
-    of wall clock, which a loaded machine can run out of before the tie-break proves.
+    budget, `TEMPLATE_CONFIG`, is the ladder's top work limit rather than
+    `OptimizationConfig()`'s ten seconds of wall clock, which a loaded machine can run out of
+    before the tie-break proves. The run recorded on 2026-11-21 predates this budget and built
+    the template under the first step's ten seconds.
     """
 
-    config = OptimizationConfig(
-        solver_time_limit_seconds=LADDER_WALL_CAP_SECONDS,
-        solver_deterministic_time_limit=SOLVER_LADDER[-1],
-    )
     return build_constrained_ownership_template(
-        pool.loc[:, list(_TEMPLATE_COLUMNS)], config
+        pool.loc[:, list(_TEMPLATE_COLUMNS)], TEMPLATE_CONFIG
     ).decision
 
 
@@ -1126,6 +1131,8 @@ __all__ = [
     "SYSTEM_CROWD",
     "SYSTEM_ELEVEN_CROWD_ARMBAND",
     "SYSTEM_SYSTEM",
+    "TEMPLATE_CONFIG",
+    "TEMPLATE_SOLVER_STEP",
     "TIMINGS",
     "TOTAL",
     "CellScores",

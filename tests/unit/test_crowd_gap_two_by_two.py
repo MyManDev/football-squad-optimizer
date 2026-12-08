@@ -1144,11 +1144,33 @@ def test_a_run_writes_a_document_whose_split_adds_up_in_both_arms(
     readings = document["readings"]
     assert isinstance(readings, dict)
     assert readings["arm"] == COMPONENT
+    solver = document["solver"]
+    assert isinstance(solver, dict)
+    assert solver["first_step"]["applies_to"] == "both arms"
+    assert solver["template_step"]["label"] == "deterministic_320"
+    assert solver["template_step"]["solver_deterministic_time_limit"] == 320.0
+    assert (solver["process_workers"], solver["search_workers"], solver["solver_seed"]) == (1, 1, 0)
     json.dumps(document)
     markdown = runner.to_markdown(document)
     assert "Reading on the component arm under lagged ownership" in markdown
     assert markdown.index("Component system (primary)") < markdown.index("Form-window control")
+    assert "The step for the ownership template was `deterministic_320`" in markdown
+    assert "every solve on 1 search worker at seed 0" in markdown
     assert chr(0x2014) not in markdown
+
+
+def test_the_committed_readout_renders_the_committed_record() -> None:
+    research = Path(__file__).resolve().parents[2] / "docs" / "research"
+    record = json.loads((research / "crowd_gap_two_by_two.json").read_text(encoding="utf-8"))
+    readout = (research / "crowd_gap_two_by_two.md").read_text(encoding="utf-8")
+
+    assert readout == runner.to_markdown(record)
+    # The recorded run predates the template's own budget: its template took the first step's
+    # ten seconds of wall clock, as its readout says.
+    assert (
+        "the first step for both arms and the ownership template was `default_wall_clock`, "
+        "10 s of wall clock and no work limit" in readout
+    )
 
 
 def test_a_failed_identity_precondition_stops_the_run_before_any_crossed_cell(
