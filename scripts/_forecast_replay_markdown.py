@@ -511,17 +511,19 @@ def _refit_lines(record: Mapping[str, Any]) -> list[str]:
     zero = sum(entry["zero_chance_players"] for entry in checks.values())
     lines = []
     if restored:
+        modelled = sum(checks[week]["modelled_players"] for week in restored)
         lines.append(
             f"- The retained handoffs of {_plain([f'GW{week}' for week in restored])} state no "
             "chances, so the chances were restored from the linear refit; composed, the refit "
-            "gives back every served number of those weeks "
+            f"gives back every served number of the {modelled:,} player-weeks it models there "
             f"{_within(_largest(record, 'largest_refit_points_difference', True))}."
         )
     if stated:
+        modelled = sum(checks[week]["modelled_players"] for week in stated)
         lines.append(
             "- On the weeks whose handoff states its chances, the linear refit gives them back "
             f"{_within(_largest(record, 'largest_refit_chance_difference', False))} and every "
-            "served number "
+            f"served number of the {modelled:,} player-weeks it models "
             f"{_within(_largest(record, 'largest_refit_points_difference', False))}."
         )
     lines += [

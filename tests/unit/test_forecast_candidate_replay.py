@@ -428,9 +428,15 @@ def test_the_page_puts_each_seed_reading_under_its_own_seed():
             readings["5"] = readings.pop("0")
             # Readings that differ by seed, held in text order: 17, 29, 5.
             entry[kind]["by_seed"] = {
-                seed: {**readings[seed], "mean": int(seed) / 1000} for seed in sorted(readings)
+                seed: {
+                    **readings[seed],
+                    "mean": int(seed) / 1000,
+                    "t_interval_90": [int(seed) / 1000 - 1, int(seed) / 1000 + 1],
+                }
+                for seed in sorted(readings)
             }
-    lines = markdown(record).splitlines()
+    page = markdown(record)
+    lines = page.splitlines()
     headers = [line for line in lines if line.startswith("| Arm | Seed")]
     assert len(headers) == 2
     for header in headers:
@@ -441,6 +447,13 @@ def test_the_page_puts_each_seed_reading_under_its_own_seed():
             cells = [cell.strip() for cell in row.strip("|").split("|")]
             for cell, seed in zip(cells[1:4], (5, 17, 29), strict=True):
                 assert cell.startswith(f"+{seed / 1000:.3f} ")
+            assert cells[4] == "[\u22120.995, +1.005]"
+    assert "## Room left by one kind of perfect information (seed 5)" in lines
+    assert "- Member-weeks whose decision differs between seeds 5, 17 and 29: " in page
+    assert "Ranked by the lower endpoint on the plan with transfers (seed 5): " in page
+    assert "spread of weekly mean differences here (seed 5) as known" in page
+    assert "Players the control's own plans with transfers chose, seed 5:" in lines
+    assert "seed 0" not in page.lower() and "seeds 0" not in page.lower()
 
 
 def test_a_position_or_band_without_forecast_reads_n_a_on_the_page():
@@ -485,7 +498,18 @@ def test_a_prepare_stamp_counts_only_with_the_week_files_and_models_it_stamped(
 
     # The models replaced after the stamped prepare and checked again: the stamp no longer
     # names what the work directory holds, whatever its week files say.
-    (tmp_path / f"models-{ESTIMATORS[0]}.pkl").write_bytes(b"refitted")
+    model = tmp_path / f"models-{ESTIMATORS[0]}.pkl"
+    stamped_model = model.read_bytes()
+    model.write_bytes(b"refitted")
     stamp("checked-at-b.json", "b", week_files=weeks, inputs=input_digests(tmp_path), weeks={})
+    with pytest.raises(ValueError, match="No prepare stamp names the week files and models"):
+        work_provenance(tmp_path, {})
+
+    # The models back as stamped and one week file replaced, checked again: the same.
+    model.write_bytes(stamped_model)
+    (tmp_path / f"week-{REPLAY_WEEKS[0]:02d}.pkl").write_bytes(b"rebuilt")
+    rebuilt = week_digests(tmp_path, REPLAY_WEEKS)
+    assert input_digests(tmp_path) == inputs and rebuilt != weeks
+    stamp("checked-at-b.json", "b", week_files=rebuilt, inputs=inputs, weeks={})
     with pytest.raises(ValueError, match="No prepare stamp names the week files and models"):
         work_provenance(tmp_path, {})
