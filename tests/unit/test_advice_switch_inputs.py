@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -22,6 +23,7 @@ from squadopt.application.top100_weight import (
     Top100InputsRefused,
 )
 from squadopt.application.weekly_plan import evidence_artifact, rotation_artifact
+from squadopt.data.capture import CaptureReader
 from squadopt.data.snapshots import write_snapshot
 from squadopt.data.sources.club_news import CLUB_NEWS_SOURCE
 from squadopt.platform.advice_switches import (
@@ -165,6 +167,8 @@ def test_the_word_is_the_rotation_table_named_after_this_capture(
 ) -> None:
     source = tmp_path / "club_news_v1.fixture.json"
     source.write_text("{}", encoding="utf-8")
+    reader = Mock(spec_set=CaptureReader)
+    monkeypatch.setattr(module, "FILE_CAPTURE_READER", reader)
     seen: dict[str, Any] = {}
 
     def loader(table: Path, **kwargs: Any) -> ManagerWords:
@@ -180,6 +184,7 @@ def test_the_word_is_the_rotation_table_named_after_this_capture(
     found = _load(tmp_path, club_news_source=source)
     assert found.manager_words == _words()
     assert found.rotation_table_sha256 == "7" * 64
+    assert seen.pop("capture_reader") is reader
     assert seen == {
         "table": table,
         "club_news_source": source,
@@ -295,7 +300,7 @@ def test_real_news_uses_verified_news_capture_name_and_exact_source_binding(tmp_
     "changes",
     [
         {"roster_snapshot_id": "another-decision"},
-        {"season": "2025-26"},
+        {"season": "2024-25"},
         {"target_gameweek": 2},
         {"source_snapshot_ids": [CAPTURE, "another-news-capture"]},
         {"source_snapshot_ids": [CAPTURE]},
