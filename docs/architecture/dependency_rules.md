@@ -170,9 +170,10 @@ place. If a symbol is not vocabulary that at least two layers need, it does not 
 1. **The baseline may only shrink.** A PR that adds a violating import is rejected, not
    baselined. If the import is genuinely necessary, the order is wrong and this document
    changes first, in its own PR, with both owners agreeing.
-2. **Re-exports live exactly one release.** When a symbol moves, the old location keeps
-   re-exporting it so no import breaks in the same PR that moves it. The re-export is removed
-   in a later, separate PR. This is what makes each migration step reviewable in isolation.
+2. **Re-exports follow the dependency order.** When the old location can import the new
+   one within the layer rules, keep the re-export for one release. When a symbol moves
+   outward, migrate its callers in the same PR. This applies to runtime lookups as well
+   as ordinary imports. League and Phase C document readers are examples of outward moves.
    ADR 0011 (decision 8) writes two exceptions here: an operator entry point keeps a permanent
    alias at its old path (`squadopt.platform.backup_recovery` since the first unit pull
    request), and the names frozen until the planner chain's final reading after GW38 stay as
@@ -259,7 +260,9 @@ entries, and they may only shrink (rule 1 above):
 7. `The decision core imports no storage or source module`: the same five packages,
    `prediction` (with its zone owner's agreement, #1081) and `application.ports`, the home ADR
    0011 gives the use-case storage ports, import none of the storage and source modules of
-   `data`.
+   `data`. The core file-access scan also requires zero direct file operations in the six
+   core packages. League document files and Phase C handoff files are read in `platform.storage`
+   and `platform.runs` respectively.
 8. `The CP-SAT solver stays in the decision core`: only `optimization`, `planning`,
    `scenarios`, `evaluation` and `backtest` may import `ortools`. The same boundary holds
    `highspy`; `planning/native_highs.py` is its only importer, checked by the native-window

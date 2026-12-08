@@ -13,6 +13,7 @@ from squadopt.application.scoreboard_baselines import baseline_score, human_base
 from squadopt.data.snapshots import read_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, live_payload
 from squadopt.live import LedgerEntry
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 world = _world
 
@@ -308,7 +309,7 @@ def test_publication_reads_verified_baselines_without_mutating_sources(publicati
 
     request, ledger = publication_world
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
-    result = publish_scoreboard(request)
+    result = publish_scoreboard(request, league_documents=LEAGUE_DOCUMENTS)
     week = result.document["payload"]["gameweeks"][1]
     row = week["comparisons"][3]
     assert row["net"] == 24
@@ -326,7 +327,7 @@ def test_corrupt_evidence_keeps_last_publication(publication_world, tmp_path, mo
     from squadopt.features.evidence_artifact import read_player_evidence_artifact
 
     request, _ = publication_world
-    target = publish_scoreboard(request).target
+    target = publish_scoreboard(request, league_documents=LEAGUE_DOCUMENTS).target
     before = target.read_bytes()
     evidence_root = tmp_path / "evidence"
     evidence_root.mkdir()
@@ -339,5 +340,7 @@ def test_corrupt_evidence_keeps_last_publication(publication_world, tmp_path, mo
         read_player_evidence_artifact,
     )
     with pytest.raises(DataError, match="checksum"):
-        publish_scoreboard(replace(request, evidence_root=evidence_root))
+        publish_scoreboard(
+            replace(request, evidence_root=evidence_root), league_documents=LEAGUE_DOCUMENTS
+        )
     assert target.read_bytes() == before

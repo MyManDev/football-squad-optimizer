@@ -6,8 +6,7 @@ from the FPL forwarder (``PublicEntryInputs``), and the menu it is offered is th
 plan at every window the deployment computes, with every switch the capture has the input
 for: the Top 100 setting, the manager's word, the football model, a held chip and the
 member's preferences. The chip a public team holds and the squad its preferences are checked
-against are read from its pinned inputs, never from the capture. A rival strategy pins the
-rival's inputs beside the member's, and the answer is filed under both pins.
+against are read from its pinned inputs, never from the capture.
 """
 
 from __future__ import annotations
@@ -253,24 +252,11 @@ class PublicEntryAdviceReader(AdviceReadStore):
                 model=model,
                 preferences=NO_PREFERENCES,
             )
-        # The member's pin, and the rival's where the strategy names one. Whichever is missing
-        # is named, so the submitter fetches exactly those before asking again.
-        teams = (entry_id,) if rival_entry_id is None else (entry_id, rival_entry_id)
-        pins: dict[int, str] = {}
-        missing: list[int] = []
-        for team in teams:
-            pinned = self._public_inputs.fingerprint(context, team)
-            if pinned is None:
-                missing.append(team)
-            else:
-                pins[team] = pinned
-        if missing:
-            raise AdviceInputsNotPreparedError(context, tuple(missing))
-        public: dict[str, str | int | bool | None] = {"fingerprint": pins[entry_id]}
-        if rival_entry_id is not None:
-            public["rival_fingerprint"] = pins[rival_entry_id]
+        fingerprint = self._public_inputs.fingerprint(context, entry_id)
+        if fingerprint is None:
+            raise AdviceInputsNotPreparedError(context)
         switches: SwitchIdentity = {
-            PUBLIC_ENTRY_SWITCH: public,
+            PUBLIC_ENTRY_SWITCH: {"fingerprint": fingerprint},
             **self._switches_for(
                 context,
                 league_id,

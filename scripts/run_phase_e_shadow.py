@@ -26,7 +26,7 @@ from scripts._phase_e_inputs import (
 )
 
 from squadopt.data import DataError
-from squadopt.evaluation import EvaluationError, read_phase_c_component_handoff
+from squadopt.evaluation import EvaluationError
 from squadopt.experiments.phase_e_shadow import (
     PHASE_E_SHADOW_CONTRACT,
     PHASE_E_SHADOW_DEVELOPMENT_CONTRACT,
@@ -34,6 +34,7 @@ from squadopt.experiments.phase_e_shadow import (
     PhaseEShadowError,
 )
 from squadopt.experiments.shadow_report import _internal_destination, write_document_once
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.scenarios import ScenarioError
 from squadopt.scenarios.components import ConditionalResidualConfig
 from squadopt.scenarios.selection import PHASE_E_CANDIDATE_COUNTS

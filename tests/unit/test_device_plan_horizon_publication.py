@@ -11,6 +11,7 @@ from squadopt.application import league_publication
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.fpl_live import FIXTURES_PAYLOAD
 from squadopt.live import read_projection_handoff, write_projection_handoff
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 
 @pytest.mark.parametrize("enabled", [False, True], ids=["default", "enabled"])
@@ -51,17 +52,18 @@ def test_device_horizon_is_opt_in_at_publication(
             lambda *args: pytest.fail("Disabled device horizons must not be built."),
         )
 
-    league_publication.publish_league(request)
+    league_publication.publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     data = request.out_dir / "data"
     tree = data / "leagues" / str(request.league_id)
     shared = json.loads((data / "device" / request.snapshot_id / "device-plan.json").read_bytes())
     per_league = json.loads((tree / "device-plan.json").read_bytes())
     (entry_path,) = (tree / "entries").glob("*.json")
     entry = json.loads(entry_path.read_bytes())["payload"]["device_plan"]
-    assert "horizon" not in entry
     if enabled:
+        assert entry["horizon"] == {"windows": [3, 5]}
         assert shared["payload"]["horizon"]["windows"] == [3, 5]
         assert shared["payload"]["horizon"] == per_league["payload"]["horizon"]
     else:
+        assert "horizon" not in entry
         assert "horizon" not in shared["payload"]
         assert "horizon" not in per_league["payload"]

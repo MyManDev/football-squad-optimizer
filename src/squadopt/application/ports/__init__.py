@@ -1,8 +1,9 @@
 """The storage ports of the use cases: what a use case asks of durable state, as Protocols.
 
 ADR 0011 (decision 1) declares each storage port in the innermost ring that consumes it. The
-ports only the use cases consume belong here, one module per port group and no barrel, so the
-pull requests that land different groups never edit the same file: `archive`
+ports only the use cases consume belong here, one module per port group. `LeagueDocuments`
+in `league_documents` supplies publication and settlement with access to the league tree,
+directory and device table digest. The remaining planned groups are `archive`
 (`ArchiveReader`), `publication` (`PublicationFiles` and `PublicationIdentity`), `artifacts`
 (`ArtifactFiles`), `club_news` (`ClubNewsFixture`, `ClubNewsFixtureOpener` and
 `ClubNewsSources`), `rotation_evidence` (`RotationEvidenceReader`), `advice_records`
@@ -17,6 +18,5 @@ default value, not an import inside a function, not a registry. The file adapter
 singletons of `squadopt.platform.storage`, wired at the composition roots, and
 `tests/architecture/test_storage_ports.py` holds each adapter to its port. This package is a
 source of the contract "The decision core imports no storage or source module", so nothing
-here imports the storage half of `data`. It holds no port yet: each group lands in its own
-pull request.
+here imports the storage half of `data`.
 """
