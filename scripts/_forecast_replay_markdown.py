@@ -490,8 +490,8 @@ def _provenance_lines(provenance: Mapping[str, Any]) -> list[str]:
         for path, entry in code["modules"].items()
     }
     groups = {
-        "byte for byte": [name for name, e in modules.items() if e["bytes_identical"]],
-        "apart from docstrings": [
+        "byte-identical": [name for name, e in modules.items() if e["bytes_identical"]],
+        "identical apart from docstrings": [
             name
             for name, e in modules.items()
             if not e["bytes_identical"] and e["code_identical_without_docstrings"]
@@ -507,10 +507,10 @@ def _provenance_lines(provenance: Mapping[str, Any]) -> list[str]:
     baseline = "preparing" if prepared else "solving"
     linked = provenance["result_files_naming_their_week_file"]
     return [
-        f"- The week files came from {source}. Against the {baseline} commit "
-        f"`{code['compared_with'][:12]}`, the {_plain(list(modules))} modules that build the "
-        "arm tables stand at this record's commit as follows: "
-        + "; ".join(f"{_plain(names)} {how}" for how, names in groups.items() if names)
+        f"- The week files came from {source}. Set against the {baseline} commit "
+        f"`{code['compared_with'][:12]}`, the modules that build the arm tables are, at this "
+        "record's commit: "
+        + ", ".join(f"{_plain(names)} {how}" for how, names in groups.items() if names)
         + ".",
         "- The JSON holds a digest of every week file, of the training frame and the three "
         "fitted models, and of every arm table of every week.",
