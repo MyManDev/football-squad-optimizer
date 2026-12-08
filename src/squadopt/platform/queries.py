@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol, TypeAlias
 
+from squadopt.contracts.ui_view import ui_view_schema as ui_view_schema
+
 JsonDocument: TypeAlias = dict[str, object]
 
 

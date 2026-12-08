@@ -71,6 +71,46 @@ def _deployed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]
     return {"config": config, "snapshot_id": snapshot_id}
 
 
+def test_read_process_handles_a_capture_without_loading_worker_modules(
+    deployed: dict[str, Any],
+) -> None:
+    """A fresh production factory serves a real fixture's ready state, chips and cache."""
+    program = """
+import sys
+from fastapi.testclient import TestClient
+from squadopt.api.runtime import build_app
+from squadopt.platform.backend.config import BackendConfig
+from squadopt.platform.worker_heartbeat import WorkerHeartbeat
+
+league, entry = sys.argv[1:]
+client = TestClient(build_app())
+WorkerHeartbeat(BackendConfig.from_environment().worker_root).beat()
+assert client.get("/health").status_code == 200
+assert client.get("/ready").json()["ready"] is True
+assert client.get(f"/api/v1/leagues/{league}").json()["connected"] is True
+menu = client.get(f"/api/v1/leagues/{league}/capabilities")
+assert menu.status_code == 200, menu.text
+assert entry in menu.json()["chips"]["held_by_entry"], menu.text
+path = f"/api/v1/leagues/{league}/entries/{entry}/advice"
+assert client.get(path, params={"strategy": "saf-puan", "window": 1}).status_code == 204
+public = client.get(f"/api/v1/public/leagues/0/entries/{entry}/capabilities")
+assert public.status_code == 200, public.text
+for name in ("squadopt.optimization.optimizer", "squadopt.planning.optimizer",
+             "ortools.sat.python.cp_model", "squadopt.prediction.component_models"):
+    assert name not in sys.modules, name
+"""
+    env = _environment(deployed["config"])
+    env.update(SQUADOPT_BACKEND_PUBLIC_ENTRIES="1", SQUADOPT_BACKEND_ARTIFACT_ROOT="")
+    completed = subprocess.run(
+        [sys.executable, "-c", program, str(LEAGUE_ID), str(ENTRY_ID)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
 def test_the_store_passes_the_primitives_the_adapters_were_built_on(tmp_path: Path) -> None:
     """ADR 0006's probe, on a real path. A failure here would keep a service unready."""
 

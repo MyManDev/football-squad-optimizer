@@ -137,7 +137,6 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
     "squadopt.application.weekly_plan -> squadopt.data.sources.fpl_live",
     "squadopt.application.weekly_suggestion_eval -> squadopt.data.snapshots",
     "squadopt.application.weekly_suggestion_eval -> squadopt.data.sources.fpl_live",
-    "squadopt.live.banking -> squadopt.data.sources.fpl_live",
     "squadopt.live.calibration -> squadopt.data.snapshots",
     "squadopt.live.free_hit -> squadopt.data.sources.fpl_live",
     "squadopt.live.horizon -> squadopt.data.snapshots",
@@ -146,12 +145,6 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
     "squadopt.live.ledger -> squadopt.data.atomic",
     "squadopt.live.ledger -> squadopt.data.snapshots",
     "squadopt.live.ledger -> squadopt.data.sources.fpl_live",
-    "squadopt.live.purchase_prices -> squadopt.data.sources.fpl_live",
-    "squadopt.live.recommendation -> squadopt.data.snapshots",
-    "squadopt.live.recommendation -> squadopt.data.sources.fpl_information",
-    "squadopt.live.recommendation -> squadopt.data.sources.fpl_live",
-    "squadopt.live.rules -> squadopt.data.snapshots",
-    "squadopt.live.rules -> squadopt.data.sources.fpl_live",
     "squadopt.live.tick -> squadopt.data.snapshots",
     "squadopt.live.tick -> squadopt.data.sources.fpl_live",
     "squadopt.features.evidence -> squadopt.data.snapshots",
@@ -173,8 +166,8 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
 )
 
 #: Every direct import from a source to a storage or source module of `data` on 2026-10-13,
-#: with its remedy and phase: 122 edges from 43 modules (`application` 89 from 30, `live` 17
-#: from 9, `features` 16 from 4). **It may only shrink.** If this test fails because an import
+#: with its remedy and phase: 115 edges from 39 modules (`application` 89 from 30, `live` 10
+#: from 5, `features` 16 from 4). **It may only shrink.** If this test fails because an import
 #: is new, remove the import; do not add it here.
 BASELINE: dict[str, str] = {
     **dict.fromkeys(STORAGE_PORT_EDGES, STORAGE_PORTS),
@@ -183,7 +176,7 @@ BASELINE: dict[str, str] = {
 
 #: The size of `BASELINE` by source package. Lower a count when an entry leaves; raising one
 #: is the growth the ratchet refuses, so it cannot happen by adding an entry to both lists.
-BASELINE_SIZE = {"application": 89, "live": 17, "features": 16}
+BASELINE_SIZE = {"application": 89, "live": 10, "features": 16}
 
 
 def _contract(name: str) -> dict[str, Any]:

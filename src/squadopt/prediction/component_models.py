@@ -57,6 +57,7 @@ from sklearn.linear_model import LogisticRegression, Ridge  # type: ignore[impor
 from sklearn.pipeline import Pipeline, make_pipeline  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 
+from squadopt.contracts.handoff_versions import COMPONENT_MODEL_VERSION as COMPONENT_MODEL_VERSION
 from squadopt.prediction.component_dataset import FIXTURE_COUNT_COLUMN
 from squadopt.prediction.components import (
     COMPONENT_MODEL_ROUTE,
@@ -64,8 +65,6 @@ from squadopt.prediction.components import (
     EVIDENCE_NOT_REQUESTED,
 )
 from squadopt.prediction.config import PredictionConfigurationError
-
-COMPONENT_MODEL_VERSION: Final = "phase_c_control_components_v1"
 
 # The single declared season-age weighting candidate. Same features, targets and
 # hyperparameters as the control; only the training rows are weighted by

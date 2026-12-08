@@ -24,7 +24,8 @@ from typing import Any, Final
 
 import jsonschema
 
-from squadopt.application.advice_capabilities import MEMBER_WINDOWS, PREDICTION_MODELS
+from squadopt.contracts.advice_options import MEMBER_WINDOWS, PREDICTION_MODELS
+from squadopt.contracts.advice_versions import CHIP_STRATEGY_VERSION
 from squadopt.contracts.football_explanations import policy_comparison_schema, role_forecast_schema
 from squadopt.contracts.information import decision_information_schema, official_information_schema
 from squadopt.contracts.injuries import official_injuries_schema
@@ -32,7 +33,6 @@ from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.preference_bundle import preference_result_schema, priority_result_schema
 from squadopt.contracts.preferences import preferences_schema
 from squadopt.contracts.schema_paths import contract_schema_path
-from squadopt.planning.chip_strategy import CHIP_STRATEGY_VERSION
 
 LEAGUE_STATE_CONTRACT_VERSION: Final = "league_state_v1"
 LEAGUE_CAPABILITIES_CONTRACT_VERSION: Final = "league_capabilities_v1"

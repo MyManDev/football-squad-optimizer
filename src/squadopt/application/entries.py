@@ -18,133 +18,22 @@ Nothing here touches the network or the live path.
 """
 
 import json
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
 
+from squadopt.contracts.advice_selection import EntryError as EntryError
+from squadopt.data.member_picks import CAPTURED_SQUAD_BASIS as CAPTURED_SQUAD_BASIS
+from squadopt.data.member_picks import EntryPicks as EntryPicks
+from squadopt.data.member_picks import EntryPicksProvider as EntryPicksProvider
+from squadopt.data.member_picks import pre_free_hit_basis as pre_free_hit_basis
+from squadopt.data.member_rules import CHIP_HALF_LABELS as CHIP_HALF_LABELS
+from squadopt.data.member_rules import ChipWindowState as ChipWindowState
+from squadopt.data.member_rules import chip_states as chip_states
 from squadopt.data.sources.fpl_live import fpl_captured_league_standings
-from squadopt.live.free_hit import FREE_HIT_CHIP, played_free_hit_last_week
-from squadopt.live.rules import CHIP_NAMES, SeasonRules
 from squadopt.live.transfers import HeldSquad
 
 ENTRY_REGISTRY_CONTRACT_VERSION = "entry_registry_v1"
-CAPTURED_SQUAD_BASIS = "captured"
-"""``EntryPicks.squad_basis`` when the squad is the captured week's own; the data twin
-declares the same literal, and the twin test keeps the two field lists identical."""
-
-
-class EntryError(ValueError):
-    """An entry record could not be used."""
-
-
-@dataclass(frozen=True, slots=True)
-class EntryPicks:
-    """A manager's team as the public FPL entry endpoints report it, at one gameweek.
-
-    ``element`` ids are FPL element ids (the same ids the capture's bootstrap uses);
-    ``purchase_prices`` may be empty when they could not be rebuilt from the transfers
-    list, in which case the held squad prices each player at his current price and
-    ``squad_sell_value_tenths`` caps what the fifteen together may raise.
-    """
-
-    entry_id: int
-    season: str
-    gameweek: int
-    """The last gameweek whose picks are known (the squad held going into the next)."""
-    squad: tuple[int, ...]
-    """The fifteen picks in the platform's order; ``squad[11:]`` is the bench in the
-    substitution order the platform walks when a starter plays no minutes (#262)."""
-    starting_xi: tuple[int, ...]
-    captain: int
-    """The captured captain flag; after autosubs this player can be on the bench.
-
-    Such an observed lineup can supply the held squad for a future decision, but is
-    not itself a frozen pre-match decision suitable for replay scoring.
-    """
-    vice_captain: int
-    """Who inherits the multiplier when the captain plays no minutes. Required rather than
-    defaulted: a guessed vice hands the armband to the wrong player in exactly the weeks the
-    captain blanked. Held in the squad, not necessarily in the starting eleven."""
-    bank_tenths: int
-    free_transfers: int
-    free_transfers_known: bool = True
-    """False when ``free_transfers`` is the rule-implied floor of one rather than the
-    banked count. The public endpoints never state the count; a capture-built picks
-    object derives it from the member's history (``live.banking.banked_free_transfers``)
-    and raises this flag only when every week was present and the recorded hits agreed
-    with the banking model. With the flag down, anything that
-    plans transfers on it must surface that a banked second transfer is invisible."""
-    chips_used: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
-    """Chip name -> the gameweeks it was played (what the planner's windows need)."""
-    purchase_prices: Mapping[int, int] = field(default_factory=dict)
-    purchase_prices_known: bool = False
-    """True when ``purchase_prices`` holds what was paid for each of the fifteen. The picks
-    document publishes no purchase price; a capture-built picks object rebuilds them from
-    the member's transfers list and opening picks (``live.purchase_prices``) and raises
-    this flag only when every check of that rebuild held. With the flag down nothing says
-    what any one of the fifteen would raise on his own, and a consumer that needs the
-    split, to price one named sale, has to say it does not have it."""
-    squad_sell_value_tenths: int | None = None
-    """What the fifteen are worth to sell, in tenths, as far as the source shows it, or
-    None when it shows nothing.
-
-    With the purchase prices known it is exact: the game's selling rule applied to each
-    player at the capture's prices, the budget the planner holds a plan to. Without them
-    it is the picks document's worth less its bank, which is the fifteen at the deadline's
-    *market* prices: an upper bound, too high by about half of every rise since a player
-    was bought, and so still the budget's cap rather than the budget. A held squad built
-    without it, and without purchase prices, has no honest budget at all."""
-    source_snapshot_id: str | None = None
-    active_chip: str | None = None
-    """The chip active in ``gameweek`` as the capture reported it, or None."""
-    squad_basis: str = CAPTURED_SQUAD_BASIS
-    """Which squad ``squad`` and ``bank_tenths`` describe. ``"captured"`` is the
-    picks document of ``gameweek`` itself. After a Free Hit that squad is void at the
-    next deadline, so the provider substitutes the squad held before the chip and says
-    so here (``pre_free_hit_gw02`` for a Free Hit played in gameweek 3, see
-    ``pre_free_hit_basis``), so the advice can state which squad it stands on."""
-
-    def __post_init__(self) -> None:
-        if (
-            isinstance(self.entry_id, bool)
-            or not isinstance(self.entry_id, int)
-            or self.entry_id < 1
-        ):
-            raise EntryError("entry_id must be a positive integer.")
-        if len(self.squad) != 15 or len(set(self.squad)) != 15:
-            raise EntryError("An entry's squad has fifteen distinct players.")
-        if len(self.starting_xi) != 11 or not set(self.starting_xi) <= set(self.squad):
-            raise EntryError("The starting eleven must be eleven of the squad's players.")
-        if self.captain not in self.squad:
-            raise EntryError("The captain must be in the captured squad.")
-        if self.bank_tenths < 0 or self.free_transfers < 0:
-            raise EntryError("bank_tenths and free_transfers cannot be negative.")
-        if self.purchase_prices and not self.purchase_prices_known:
-            raise EntryError(
-                "purchase_prices are present but flagged unknown; a consumer could not "
-                "tell whether to trust them."
-            )
-        if self.squad_sell_value_tenths is not None and self.squad_sell_value_tenths < 0:
-            raise EntryError("squad_sell_value_tenths must be None or a count of tenths.")
-        if not isinstance(self.squad_basis, str) or not self.squad_basis.strip():
-            raise EntryError("squad_basis must be non-empty text.")
-        if self.active_chip is not None and (
-            not isinstance(self.active_chip, str) or not self.active_chip.strip()
-        ):
-            raise EntryError("active_chip must be None or a chip name.")
-
-
-def pre_free_hit_basis(gameweek: int) -> str:
-    """The ``squad_basis`` for a squad taken from ``gameweek``'s picks before a Free Hit."""
-
-    return f"pre_free_hit_gw{gameweek:02d}"
-
-
-class EntryPicksProvider(Protocol):
-    """What the data side supplies: an entry's picks for a season and gameweek."""
-
-    def picks(self, entry_id: int, season: str, gameweek: int) -> EntryPicks: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,90 +176,3 @@ def held_squad_from_picks(picks: EntryPicks, *, current_prices: Mapping[int, int
         },
         squad_sell_value_tenths=stated_sell_value,
     )
-
-
-CHIP_HALF_LABELS: Final = ("first_half", "second_half")
-"""The halves a chip's windows belong to, in the order the source publishes them: the
-2026-27 bootstrap lists each of the four chips twice, once ending at gameweek 19 and
-once starting at 20 (``live/rules.py`` reads them; nothing here fixes the boundary)."""
-
-
-@dataclass(frozen=True, slots=True)
-class ChipWindowState:
-    """One published window of one chip, as the member stands before ``gameweek``.
-
-    ``state`` is ``used`` (with ``gameweek`` the week it was played), ``expired`` (the
-    window closed unplayed), ``not_yet`` (it cannot be played this week but can later:
-    the window has not opened, or a Free Hit played last week bars this week's),
-    ``available``, or ``unknown`` when the member's chip history was not captured at
-    all: no history is not the same thing as no chips played.
-    """
-
-    state: str
-    start_event: int
-    stop_event: int
-    gameweek: int | None = None
-
-    def to_dict(self) -> dict[str, object]:
-        return {
-            "state": self.state,
-            "gameweek": self.gameweek,
-            "start_event": self.start_event,
-            "stop_event": self.stop_event,
-        }
-
-
-def chip_states(
-    rules: SeasonRules,
-    gameweek: int,
-    chips_used: Mapping[str, Sequence[int]] | None,
-) -> dict[str, dict[str, ChipWindowState | None]]:
-    """Each chip's windows by half, read before ``gameweek``'s deadline.
-
-    A window counts as spent once ``number`` plays fall inside it (``chip_availability_for``
-    applies the same reading to the planner's horizon); a play outside every window is a
-    history the rules cannot place and is refused. A chip the season lists once carries
-    ``None`` for its second half; more windows than halves is a rule set this shape
-    cannot state.
-
-    One rule the published windows do not state is applied on top of them: "The Free Hit
-    chip cannot be played in consecutive Gameweeks." A member who played the first half's
-    Free Hit in gameweek 19 cannot play the second half's in gameweek 20, so that window
-    reads ``not_yet`` in gameweek 20 and ``available`` from gameweek 21. Calling it
-    available would be advice the game refuses.
-    """
-
-    played = (
-        None
-        if chips_used is None
-        else {name: sorted(int(week) for week in weeks) for name, weeks in chips_used.items()}
-    )
-    states: dict[str, dict[str, ChipWindowState | None]] = {}
-    for name in CHIP_NAMES:
-        windows = sorted((w for w in rules.chips if w.name == name), key=lambda w: w.start_event)
-        if len(windows) > len(CHIP_HALF_LABELS):
-            raise EntryError(f"Chip {name!r} has {len(windows)} windows; halves cannot name them.")
-        weeks = None if played is None else played.get(name, [])
-        if weeks and not all(any(w.covers(week) for w in windows) for week in weeks):
-            raise EntryError(f"Chip {name!r} was played in {weeks!r}, outside every window.")
-        by_half: dict[str, ChipWindowState | None] = dict.fromkeys(CHIP_HALF_LABELS)
-        for half, window in zip(CHIP_HALF_LABELS, windows, strict=False):
-            inside = None if weeks is None else [week for week in weeks if window.covers(week)]
-            if inside is None:
-                state, when = "unknown", None
-            elif len(inside) >= window.number:
-                state, when = "used", inside[0]
-            elif gameweek > window.stop_event:
-                state, when = "expired", None
-            elif gameweek < window.start_event:
-                state, when = "not_yet", None
-            elif name == FREE_HIT_CHIP and played_free_hit_last_week(gameweek, weeks or ()):
-                # Open, unspent, and still not playable this week: the chip cannot be
-                # played in consecutive gameweeks. ``weeks`` is the whole season's plays
-                # because the forbidden pair (19 and 20) straddles the two windows.
-                state, when = "not_yet", None
-            else:
-                state, when = "available", None
-            by_half[half] = ChipWindowState(state, window.start_event, window.stop_event, when)
-        states[name] = by_half
-    return states

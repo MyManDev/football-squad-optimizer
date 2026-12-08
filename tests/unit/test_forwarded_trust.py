@@ -99,7 +99,7 @@ def test_factory_refuses_wildcard_environment_before_constructing_backend(
     monkeypatch.setattr(runtime, "configure_advice_logging", lambda: None)
     monkeypatch.setattr(
         runtime,
-        "backend_from_environment",
+        "read_backend_from_environment",
         lambda **kwargs: pytest.fail("backend must not be constructed"),
     )
     with pytest.raises(ValueError, match="wildcard trust is refused") as error:
@@ -159,7 +159,7 @@ def test_factory_emits_one_structured_configuration_event(
     observe(monkeypatch, "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1")
     monkeypatch.setattr(runtime, "configure_advice_logging", lambda: None)
     backend = SimpleNamespace(config=SimpleNamespace(store_root=Path("unused-store")))
-    monkeypatch.setattr(runtime, "backend_from_environment", lambda **kwargs: backend)
+    monkeypatch.setattr(runtime, "read_backend_from_environment", lambda **kwargs: backend)
     app = FastAPI()
     monkeypatch.setattr(runtime, "app_for_backend", lambda backend, **kwargs: app)
     caplog.set_level("INFO", logger="advice.api")

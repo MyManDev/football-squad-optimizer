@@ -14,7 +14,6 @@ from typing import Final, NoReturn, TypeAlias, cast
 
 from jsonschema import Draft202012Validator, ValidationError
 
-from squadopt.application.contract import ui_view_schema
 from squadopt.platform import (
     JsonDocument,
     PublishedViewError,
@@ -22,6 +21,7 @@ from squadopt.platform import (
     PublishedViewNotFoundError,
     PublishedViewStore,
 )
+from squadopt.platform.queries import ui_view_schema
 
 PayloadDefinition: TypeAlias = str
 

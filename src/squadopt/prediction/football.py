@@ -22,22 +22,26 @@ from sklearn.linear_model import (  # type: ignore[import-untyped]
 from sklearn.pipeline import make_pipeline  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 
+from squadopt.contracts.football_capabilities import (
+    JOINT_ROLE_COMPONENT_MODEL_VERSIONS as JOINT_ROLE_COMPONENT_MODEL_VERSIONS,
+)
+from squadopt.contracts.football_capabilities import (
+    JOINT_ROLE_FLAG_MODEL_VERSION as JOINT_ROLE_FLAG_MODEL_VERSION,
+)
+from squadopt.contracts.football_capabilities import (
+    JOINT_ROLE_MODEL_VERSION as JOINT_ROLE_MODEL_VERSION,
+)
+from squadopt.contracts.football_capabilities import (
+    JOINT_ROLE_MODEL_VERSIONS as JOINT_ROLE_MODEL_VERSIONS,
+)
+from squadopt.contracts.football_capabilities import (
+    JOINT_ROLE_RETAINED_HISTORY_MODEL_VERSION as JOINT_ROLE_RETAINED_HISTORY_MODEL_VERSION,
+)
 from squadopt.prediction.football_features import FEATURES, TEAM_FEATURES
 from squadopt.prediction.football_minutes_role import JointRoleMinutes, RetainedHistoryRoleMinutes
 
 FOOTBALL_MODEL_VERSION = "football_team_share_v1"
 ROLE_MODEL_VERSION = "football_team_share_role_transition_v2"
-JOINT_ROLE_MODEL_VERSION = "football_joint_role_minutes_v1"
-JOINT_ROLE_RETAINED_HISTORY_MODEL_VERSION = "football_joint_role_retained_history_v1"
-JOINT_ROLE_FLAG_MODEL_VERSION = "football_joint_role_retained_flags_v2"
-JOINT_ROLE_MODEL_VERSIONS = (
-    JOINT_ROLE_MODEL_VERSION,
-    JOINT_ROLE_RETAINED_HISTORY_MODEL_VERSION,
-)
-JOINT_ROLE_COMPONENT_MODEL_VERSIONS = (
-    *JOINT_ROLE_MODEL_VERSIONS,
-    JOINT_ROLE_FLAG_MODEL_VERSION,
-)
 Array = npt.NDArray[np.float64]
 
 

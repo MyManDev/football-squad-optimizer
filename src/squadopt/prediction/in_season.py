@@ -53,6 +53,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.contracts.handoff_versions import IN_SEASON_MODEL_VERSION as IN_SEASON_MODEL_VERSION
 from squadopt.data.errors import format_examples
 from squadopt.features import PRIOR_MINUTES_COLUMN, PRIOR_RATE_COLUMN
 from squadopt.features.config import MINUTES_PER_FULL_MATCH
@@ -63,7 +64,6 @@ from squadopt.prediction.config import PredictionConfigurationError
 # in the application layer, so only the version distinguishes this path from the opening
 # one. The version is a sibling of ``opening-carry-over-v1`` because that is what it is --
 # the same control, told about the season so far.
-IN_SEASON_MODEL_VERSION: Final = "in-season-carry-over-v1"
 IN_SEASON_FEATURE_CONTRACT_VERSION: Final = "in-season-carry-over-features-v1"
 
 # A local contract identity, deliberately. Measuring this path must not move a constant

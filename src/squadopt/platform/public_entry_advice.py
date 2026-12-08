@@ -15,14 +15,18 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Protocol
 
-from squadopt.application.advice import AdviseEntryRequest
-from squadopt.application.advice_capabilities import menu_capabilities
-from squadopt.application.advice_menu import held_member_chips, held_member_squad
-from squadopt.application.capture_entries import CapturePicksProvider
+from squadopt.contracts.advice_selection import menu_capabilities
 from squadopt.contracts.preference_bundle import PreferenceBundle
 from squadopt.contracts.preferences import NO_PREFERENCES, DecisionPreferences
+from squadopt.data.capture_inputs import RecommendationInputs
+from squadopt.data.member_inputs import (
+    AdviseEntryRequest,
+    CapturePicksProvider,
+    held_member_chips,
+    held_member_squad,
+    read_season_rules,
+)
 from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.live import RecommendationInputs, read_season_rules
 from squadopt.platform.advice_cache import AdviceCacheRepository, advice_cache_key
 from squadopt.platform.advice_read import (
     AdviceBackendNotReadyError,
@@ -35,8 +39,8 @@ from squadopt.platform.advice_read import (
     SwitchInputsProvider,
     UnsupportedAdviceRequestError,
 )
-from squadopt.platform.advice_switches import SwitchIdentity
-from squadopt.platform.capture_context import CaptureIdentity
+from squadopt.platform.backend.capture_identity import CaptureIdentity
+from squadopt.platform.backend.switch_identity import SwitchIdentity
 from squadopt.platform.public_entry_inputs import PUBLIC_ENTRY_SWITCH, PublicEntryInputs
 
 MAX_ID = 9_007_199_254_740_991
