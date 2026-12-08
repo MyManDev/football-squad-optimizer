@@ -1,12 +1,15 @@
 import json
 import math
 import pickle
+from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
 from scripts._advice_regret import Plan
 from scripts._forecast_replay_arms import REPLAY_VERSION, compose, conditional_points
 from scripts._forecast_replay_defcon import MINIMUM_PLAYERS, WEIGHT_BOUNDS, prior_weight
+from scripts._forecast_replay_markdown import markdown
 from scripts._forecast_replay_prepare import (
     CANDIDATES,
     ORACLES,
@@ -393,3 +396,19 @@ def test_a_docstring_change_keeps_the_code_and_a_statement_change_does_not():
     changed = b'"""Module."""\n\nWEIGHT = 21\n\ndef f(x):\n    return x\n'
     assert code_without_docstrings(before) == code_without_docstrings(reworded)
     assert code_without_docstrings(before) != code_without_docstrings(changed)
+
+
+def test_the_committed_page_is_the_committed_record_rendered():
+    research = Path(__file__).resolve().parents[2] / "docs" / "research"
+    record = json.loads((research / "forecast_candidate_replay.json").read_text(encoding="utf-8"))
+    page = (research / "forecast_candidate_replay.md").read_text(encoding="utf-8")
+    assert markdown(record) == page
+
+    def reversed_keys(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: reversed_keys(value[key]) for key in reversed(list(value))}
+        if isinstance(value, list):
+            return [reversed_keys(item) for item in value]
+        return value
+
+    assert markdown(reversed_keys(record)) == page
