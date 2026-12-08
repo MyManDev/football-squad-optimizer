@@ -83,6 +83,21 @@ def probe_medians(samples: list[dict[str, Any]]) -> dict[int, float]:
     return {sitting: statistics.median(values) for sitting, values in by.items()}
 
 
+def worker_files(paths: list[Path]) -> dict[str, Any] | None:
+    """Each sitting's worker files from a sha256sum listing, and whether all sittings match."""
+    if not paths:
+        return None
+    listings = []
+    for path in paths:
+        files = {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                digest, name = line.split(maxsplit=1)
+                files[name.lstrip("*").removeprefix("./")] = digest
+        listings.append(files)
+    return {"by_sitting": listings, "match": all(files == listings[0] for files in listings)}
+
+
 def plan_of(weeks: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     keys = ("squad", "starting_xi", "transfers_in", "transfers_out")
     return [
@@ -660,6 +675,13 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "--timing", type=Path, action="append", default=[], help="each sitting's log, in order"
     )
     parser.add_argument("--extra-log", type=Path, action="append", default=[])
+    parser.add_argument(
+        "--worker-files",
+        type=Path,
+        action="append",
+        default=[],
+        help="each sitting's sha256sum listing of the browser worker's files, in order",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     step0_log = rows(args.step0)
@@ -686,6 +708,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "timing_sittings": [
             {"head": p["head"], "resumed_from": p.get("resumed_from", [])} for p in timing_protocols
         ],
+        "worker_files": worker_files(args.worker_files),
         "population": protocol["population"],
         "environment": {
             key: (timing_protocol or protocol).get(key)
