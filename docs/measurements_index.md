@@ -10,9 +10,9 @@
   after the diagnosis and the defensive contribution oracle were seen), gained +0.152
   [−0.067, +0.352] per decision with transfers; the walk-forward position level +0.188
   [−0.261, +0.636]; boosted conditional points +0.242 [−2.000, +2.558]; boosted appearance
-  +0.030 [−0.339, +0.382]. Seeds 0, 17 and 29 gave identical decisions and all 8,580 solves
-  proved. Hindsight on defensive contribution was worth +4.133 [+2.673, +5.564] per
-  decision. Descriptive only.
+  +0.030 [−0.339, +0.382]. Seeds 0, 17 and 29 gave identical decisions for these seven arms,
+  and all 8,580 solves proved. Hindsight on defensive contribution, solved at seed 0, was
+  worth +4.133 [+2.673, +5.564] per decision. Descriptive only.
 
 - 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
   ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
