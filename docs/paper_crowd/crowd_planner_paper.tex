@@ -15,6 +15,7 @@
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
 \pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
 \pgfplotsset{
   discard if not/.style 2 args={
     x filter/.append code={
@@ -30,6 +31,9 @@
 \captionsetup{font={small,stretch=1.0},labelfont=bf}
 \emergencystretch=2em
 \newcommand{\pending}[1]{\textcolor{gray}{[#1]}}
+% The 2026--27 reading as the abstract and the conclusion name it: pending until the one
+% reading after gameweek 38, then that reading's words.
+\newcommand{\seasonReading}{pending}
 \newcommand{\datadir}{../../artifacts/paper_crowd}
 % A table body is read with the primitive input, which a tabular accepts before a rule.
 \makeatletter\newcommand{\tablebody}[1]{\@@input \datadir/#1 }\makeatother
@@ -52,7 +56,7 @@
 \input{results}
 
 \section*{Data Availability Statement}
-The development data are a public archive of Fantasy Premier League player statistics. The 2026--27 data are captures of the game's public player lists taken before each deadline; the game's terms permit private use only, so the captures cannot be shared. The supplementary package contains the per-gameweek values behind every table and figure, the code that computes them from those values, the formulation of the planner, the full protocol of the season test and checksums of every input.
+The development data are a public archive of Fantasy Premier League player statistics \citep{anand2022}, read at a fixed revision. The 2026--27 data are captures of the game's public player lists taken before each deadline; the game's terms permit private use only, so the captures cannot be shared. The component forecasts the season test uses are published before each deadline in a public record whose location is withheld for review. The supplementary package contains the per-gameweek values behind every table and figure, the code that computes them from those values, the formulation of the planner, the full protocol of the season test and checksums of every input.
 
 \singlespacing
 \input{references}

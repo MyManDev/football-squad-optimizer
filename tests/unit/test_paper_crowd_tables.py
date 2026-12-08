@@ -1,9 +1,9 @@
 """The crowd manuscript's numbers are recomputed from its records before any is written.
 
 The tables runner is standard library only, so its bootstrap must reproduce the repository's
-interval draw for draw. These tests state a small development record's summaries with the
-repository's own interval and require every recomputation to agree, and an edited record to
-be refused.
+interval draw for draw. These tests build a small development record the way the study's own
+code would, with the repository's swap split and contrast summary, require every
+recomputation of the runner to agree with it, and require an edited record to be refused.
 """
 
 from __future__ import annotations
@@ -11,15 +11,17 @@ from __future__ import annotations
 import json
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from statistics import NormalDist, fmean, median, stdev
+from statistics import NormalDist, fmean
 from typing import Any
 
+import pytest
 from scripts import paper_crowd_tables as tables
 
 from squadopt.evaluation.promotion import PromotionPolicy
 from squadopt.evaluation.statistics import season_aware_moving_block_interval
+from squadopt.experiments import crowd_transfer
 
 SEASONS = ("2021-22", "2022-23", "2023-24", "2024-25")
 BURN_IN = 2
@@ -41,6 +43,16 @@ COLUMNS = [
     *(f"refit.crowd_calibrated.{term}" for term in ("slope", "ownership_logit", "transfer_flow")),
     *(f"proved_at.{name}" for name in tables.FORECAST_ARMS),
 ]
+#: Each planner's selection optimism per starter and for the captain, drawn uniformly from
+#: these ranges: the component's centred on zero, the ridge's a little above it and the form
+#: window's far above it, as the manuscript's directional sentences require of a record.
+OPTIMISM_RANGES = {
+    "base": ((-0.3, 0.3), (-1.0, 1.0)),
+    "ridge_control": ((0.2, 0.4), (-1.0, 1.0)),
+    "form_window_control": ((3.0, 3.5), (4.0, 5.0)),
+    "calibrated": ((-2.0, 4.0), (-2.0, 4.0)),
+    "crowd_calibrated": ((-2.0, 4.0), (-2.0, 4.0)),
+}
 
 
 def _interval(values: Sequence[tuple[str, float]], seed: int, candidate: str) -> list[float]:
@@ -56,47 +68,40 @@ def _interval(values: Sequence[tuple[str, float]], seed: int, candidate: str) ->
     return [lower, upper]
 
 
-def _summary(values: Sequence[tuple[str, float]]) -> dict[str, Any]:
-    numbers = [value for _, value in values]
-    seasons: dict[str, list[float]] = {}
-    for season, value in values:
-        seasons.setdefault(season, []).append(value)
-    return {
-        "weeks": len(numbers),
-        "mean": fmean(numbers),
-        "median": median(numbers),
-        "standard_deviation": stdev(numbers),
-        "positive_weeks": sum(1 for value in numbers if value > 0.0),
-        "negative_weeks": sum(1 for value in numbers if value < 0.0),
-        "per_season": {
-            season: {"weeks": len(items), "mean": fmean(items)}
-            for season, items in sorted(seasons.items())
-        },
-        "interval_90_by_seed": {
-            seed: _interval(values, int(seed), tables.TRANSFER_CANDIDATE) for seed in tables.SEEDS
-        },
-        "detectable_effect_at_rule_level": 2.5,
-    }
-
-
 #: Each squad's points sit at a fixed offset from the base planner's, a point of noise apart,
-#: so every interval of the tables lies clearly on one side of zero at every seed and the
-#: derived gains are positive, as the manuscript's directional sentences require of a record.
+#: so every contrast between two planners or two forecasts lies clearly on one side of zero at
+#: every seed and the derived gains are positive, as the manuscript's directional sentences
+#: require of a record.
 OFFSETS = {
     "base": 0.0,
     "calibrated": 2.0,
     "crowd_calibrated": 5.0,
-    "ridge_control": -9.0,
-    "form_window_control": -16.0,
-    "template": -5.0,
-    "template_same_week": -2.0,
+    "ridge_control": -7.5,
+    "form_window_control": -11.5,
+    "template": -9.0,
+    "template_same_week": -5.0,
 }
+#: A swing the two crowd squads share in each season's six gameweeks. It adds up to zero over
+#: a season, and also under the moving-block bootstrap's weights on a season's gameweeks, so it
+#: moves no mean and cancels from the timing gain, but it widens each interval of the crowd's
+#: squad minus a planner's evenly on both sides: the gaps the manuscript calls level then cover
+#: zero at every seed, while the crowd's squad stays clearly behind the component planner and,
+#: with the same round's holdings, clearly ahead of the form-window planner.
+TEMPLATE_SWING = tuple(25.0 * step for step in (1, 0, -1, 1, 0, -1))
 
 
 def _value(column: str, generator: random.Random) -> object:
+    if column.startswith("optimism."):
+        _, name, kind = column.split(".")
+        low, high = OPTIMISM_RANGES[name][0 if kind == "per_starter" else 1]
+        return round(generator.uniform(low, high), 6)
     if column == "refit.crowd_calibrated.ownership_logit":
         return round(generator.uniform(0.1, 4.0), 6)
-    if column.startswith(("optimism.", "refit.")):
+    if column == "refit.calibrated.slope":
+        return round(generator.uniform(0.9, 1.1), 6)
+    if column == "refit.crowd_calibrated.slope":
+        return round(generator.uniform(0.7, 0.85), 6)
+    if column.startswith("refit."):
         return round(generator.uniform(-2.0, 4.0), 6)
     if column == "crowd_terms_changed.captain":
         return generator.random() < 0.3
@@ -111,10 +116,14 @@ def _rows(generator: random.Random) -> list[list[object]]:
         for gameweek in range(1, 7):
             burn_in = len(rows) < BURN_IN
             base = float(generator.randint(40, 60))
+            swing = TEMPLATE_SWING[gameweek - 1]
             points = {
                 name: None
                 if name in REFIT_ARMS and burn_in
-                else base + offset + generator.randint(-1, 1)
+                else base
+                + offset
+                + generator.randint(-1, 1)
+                + (swing if name in tables.TEMPLATES.values() else 0.0)
                 for name, offset in OFFSETS.items()
             }
             values: dict[str, object] = {"week": f"{season}-gw{gameweek:02d}"}
@@ -139,31 +148,83 @@ def _rows(generator: random.Random) -> list[list[object]]:
     return rows
 
 
-def _development(rows: list[list[object]]) -> dict[str, Any]:
-    folds = [
-        tables.Fold(
-            week=str(row[0]), season=str(row[0])[:7], values=dict(zip(COLUMNS, row, strict=True))
-        )
+def _row_values(rows: Sequence[Sequence[object]]) -> list[dict[str, Any]]:
+    return [dict(zip(COLUMNS, row, strict=True)) for row in rows]
+
+
+def _difference(
+    rows: Sequence[Mapping[str, Any]], first: str, second: str
+) -> list[tuple[str, float]]:
+    """A transfer-test contrast by hand: the gameweeks after the burn-in, first minus second."""
+
+    return [
+        (str(row["week"])[:7], float(row[f"points.{first}"]) - float(row[f"points.{second}"]))
         for row in rows
+        if row["points.calibrated"] is not None
     ]
+
+
+def _swap(
+    rows: Sequence[Mapping[str, Any]], planner: str, timing: str
+) -> dict[str, list[tuple[str, float]]]:
+    """The swap's parts gameweek by gameweek, split by the study's own function."""
+
+    parts: dict[str, list[tuple[str, float]]] = {part: [] for part in tables.PARTS}
+    stem = f"swap.{planner}.{timing}"
+    for row in rows:
+        split = crowd_transfer.swap_parts(
+            [
+                row[f"points.{planner}"],
+                row[f"{stem}.planner_eleven_crowd_captain"],
+                row[f"{stem}.crowd_eleven_planner_captain"],
+                row[f"points.{tables.TEMPLATES[timing]}"],
+            ]
+        )
+        for part in tables.PARTS:
+            parts[part].append((str(row["week"])[:7], split[part]))
+    return parts
+
+
+def _optimism(rows: Sequence[Mapping[str, Any]], name: str) -> dict[str, Any]:
+    starters = [
+        float(row[f"optimism.{name}.per_starter"])
+        for row in rows
+        if row[f"optimism.{name}.per_starter"] is not None
+    ]
+    captains = [
+        float(row[f"optimism.{name}.captain"])
+        for row in rows
+        if row[f"optimism.{name}.captain"] is not None
+    ]
+    return {"folds": len(starters), "per_starter": fmean(starters), "captain": fmean(captains)}
+
+
+def _development(rows: list[list[object]]) -> dict[str, Any]:
+    values = _row_values(rows)
     summaries = {
-        (first, second): _summary(tables.contrast_values(folds, first, second))
+        (first, second): crowd_transfer.summarize_contrast(_difference(values, first, second))
         for first, second, _, _ in tables.CONTRASTS
     }
+    proved = [
+        row
+        for row in values
+        if all(row[f"proved_at.{name}"] != "unproved" for name in tables.FORECAST_ARMS)
+    ]
     primary = ("crowd_calibrated", "calibrated")
     return {
         "result": {
             "identity": {
                 "holding_change_correlation": dict(
                     zip(SEASONS, (0.91, 0.95, 0.93, 0.94), strict=True)
-                )
+                ),
+                **COMPONENT_IDENTITY,
             },
             "solver": {"solves": 120, "proved": 119, "longest_solve_seconds": 12.25},
             "reading": {
                 "primary": {
                     "summary": summaries[primary],
-                    "summary_proved_weeks": _summary(
-                        tables.contrast_values(tables.proved_folds(folds), *primary)
+                    "summary_proved_weeks": crowd_transfer.summarize_contrast(
+                        _difference(proved, *primary)
                     ),
                     "registered_reading": {"reading": "crowd_adds_at_least_delta", "reason": None},
                 },
@@ -173,19 +234,12 @@ def _development(rows: list[list[object]]) -> dict[str, Any]:
                     if (first, second) != primary
                 },
             },
-            "selection_optimism": {
-                name: {
-                    "folds": len(tables.optimism_values(folds, name, "per_starter")),
-                    "per_starter": fmean(tables.optimism_values(folds, name, "per_starter")),
-                    "captain": fmean(tables.optimism_values(folds, name, "captain")),
-                }
-                for name in tables.COLUMNS
-            },
+            "selection_optimism": {name: _optimism(values, name) for name in tables.COLUMNS},
             "swap": {
                 planner: {
                     timing: {
-                        part: _summary(tables.swap_values(folds, planner, timing, part))
-                        for part in tables.PARTS
+                        part: crowd_transfer.summarize_contrast(series)
+                        for part, series in _swap(values, planner, timing).items()
                     }
                     for timing in tables.TIMINGS
                 }
@@ -244,10 +298,9 @@ def _dry_run() -> dict[str, Any]:
 
 
 def _two_by_two(development: dict[str, Any]) -> dict[str, Any]:
-    """The earlier run's summaries, and a fold table whose squads score what the development
+    """The earlier run's solver facts, and a fold table whose squads score what the development
     record's do in every gameweek but the first, where the component planner's differs."""
 
-    estimand = {"mean": -1.0, "interval_90_by_seed": {"0": [-2.0, 0.5]}}
     table = development["result"]["folds"]
     columns = [
         "fold_id",
@@ -258,22 +311,31 @@ def _two_by_two(development: dict[str, Any]) -> dict[str, Any]:
         values = dict(zip(table["columns"], row, strict=True))
         rows.append([values["week"], *(values[f"points.{name}"] for name, *_ in tables.CROSS_RUN)])
     rows[0][1] += 2.0
+    clock = "default_wall_clock"
     return {
-        "arms": {
-            arm: {
-                "estimands": {
-                    timing: dict.fromkeys(tables.PARTS, estimand) for timing in tables.TIMINGS
-                },
-                "solver": {
-                    "first_step": "default_wall_clock",
-                    "first_step_status_counts": {"OPTIMAL": 20, "FEASIBLE": 4},
-                    "proved_at_step_counts": {"default_wall_clock": 20, "deterministic_5": 4},
-                    "proved_folds": 24,
-                    "final_status_counts": {"OPTIMAL": 24},
-                    "unproved_folds": [],
-                },
+        "solver": {
+            "first_step": {
+                "applies_to": "both arms and the ownership template",
+                "label": clock,
+                "solver_deterministic_time_limit": None,
+                "solver_time_limit_seconds": 10.0,
             }
-            for arm in ("component", "form_window_control")
+        },
+        "arms": {
+            "component": {
+                "solver": {
+                    "first_step": clock,
+                    "proved_at_step_counts": {clock: 20, "deterministic_5": 4},
+                    "unproved_folds": [],
+                }
+            },
+            "form_window_control": {
+                "solver": {
+                    "first_step": clock,
+                    "proved_at_step_counts": {clock: 24},
+                    "unproved_folds": [],
+                }
+            },
         },
         "fold_table": {"columns": columns, "rows": rows},
     }
@@ -286,8 +348,39 @@ def _write(path: Path, document: object) -> str:
 
 PROTOCOL = (
     "# A protocol\n\n## Publication receipt\n\nFirst push at **2026-12-08 12:30:00 UTC**; the "
-    "declaration's SHA-256 is\n`" + "ab" * 32 + "`.\n"
+    "declaration's SHA-256 is\n`" + "ab" * 32 + "`.\n\n## Amendment 1, 8 December 2026\n\n"
+    "A table of void weeks, with `" + "cd" * 32 + "` for the runner.\n\n"
+    "### Receipt of Amendment 1\n\nPushed at **2026-12-08 15:30:00 UTC**; the amended "
+    "declaration's SHA-256 is\n`" + "ef" * 32 + "`.\n"
 )
+
+
+#: The frozen component forecast's identity, as the development record and its own evaluation
+#: record both state it.
+COMPONENT_IDENTITY = {
+    "component_table_sha256": "1" * 64,
+    "component_roster_sha256": "2" * 64,
+    "component_manifest_sha256": "3" * 64,
+    "component_model_version": "a_component_model_v1",
+}
+COMPONENT_EVALUATION = {
+    "generated_at_utc": "2026-09-04T05:36:44+00:00",
+    "source": {
+        "table_sha256": "1" * 64,
+        "roster_sha256": "2" * 64,
+        "manifest_sha256": "3" * 64,
+        "model_version": "a_component_model_v1",
+    },
+    "player_metrics": {
+        "overall": {
+            "population_rows": 1000,
+            "missing_appearance_prediction_rows": 13,
+            "missing_minutes_prediction_rows": 13,
+            "missing_points_prediction_rows": 13,
+            "points": {"observations": 987},
+        }
+    },
+}
 
 
 def _write_text(path: Path, text: str) -> str:
@@ -295,7 +388,11 @@ def _write_text(path: Path, text: str) -> str:
     return str(path)
 
 
-def _arguments(tmp_path: Path, development: dict[str, Any]) -> list[str]:
+def _arguments(
+    tmp_path: Path,
+    development: dict[str, Any],
+    evaluation: Mapping[str, Any] = COMPONENT_EVALUATION,
+) -> list[str]:
     return [
         "--development",
         _write(tmp_path / "development.json", development),
@@ -305,6 +402,8 @@ def _arguments(tmp_path: Path, development: dict[str, Any]) -> list[str]:
         _write(tmp_path / "two_by_two.json", _two_by_two(development)),
         "--protocol",
         _write_text(tmp_path / "protocol.md", PROTOCOL),
+        "--component-evaluation",
+        _write(tmp_path / "component_evaluation.json", evaluation),
         "--output-dir",
         str(tmp_path / "out"),
     ]
@@ -318,6 +417,20 @@ def test_the_standard_library_interval_is_the_repository_interval() -> None:
             assert tables.block_interval(values, seed=seed, candidate=candidate) == _interval(
                 values, seed, candidate
             )
+
+
+def test_circular_blocks_weigh_every_gameweek_alike() -> None:
+    weights = tables.moving_block_weights(24)
+    assert weights[0] == weights[-1] == pytest.approx(6 / 21)
+    assert weights[12] == pytest.approx(24 / 21)
+    assert sum(weights) == pytest.approx(24.0)
+    # All of a season's points in its first gameweek: a mean of one a gameweek. Moving blocks
+    # rarely draw that gameweek twice, circular blocks often do.
+    values = [("2026-27", 24.0 if week == 0 else 0.0) for week in range(24)]
+    candidate = tables.TRANSFER_CANDIDATE
+    moving = tables.block_interval(values, seed=0, candidate=candidate)
+    circular = tables.circular_block_interval(values, seed=0, candidate=candidate)
+    assert moving[1] <= 1.0 < circular[1]
 
 
 def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
@@ -342,19 +455,98 @@ def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
     assert "\\newcommand{\\devSeedShift}" in macros
     assert "\\newcommand{\\pubTime}{8 December 2026 at 12:30 UTC}" in macros
     assert "\\newcommand{\\pubLeadHours}{97}" in macros
+    assert "\\newcommand{\\pubSha}{" + "ab" * 32 + "}" in macros
+    assert "\\newcommand{\\amendTime}{8 December 2026 at 15:30 UTC}" in macros
+    assert "\\newcommand{\\amendSha}{" + "ef" * 32 + "}" in macros
     assert "\\newcommand{\\drySAtLeastAbove}" in macros
-    assert "\\newcommand{\\tbtLadderProved}{4}" in macros
+    assert "\\newcommand{\\tbtClockSeconds}{10}" in macros
     assert "\\newcommand{\\devPrimaryReading}{" in macros
-    for name in ("devCaptainMaxAbs", "devCaptainBound", "devCompOverRidge", "devTimingGain"):
+    for name in (
+        "devCaptainMaxAbs",
+        "devCaptainBound",
+        "devCompOverRidge",
+        "devCompOverRidgeLow",
+        "devTimingGain",
+        "devTimingGainHigh",
+        "optBaseSquad",
+        "optRidgeOverBaseSquadLow",
+        "devPrimaryBlockSe",
+        "devPrimaryAtLeastNeeds",
+        "gammaOwnLast",
+        "slopeCrowdCalLast",
+        "circularSentence",
+        "figOneXmax",
+        "drySSeasonsForPower",
+    ):
         assert f"\\newcommand{{\\{name}}}{{" in macros
+    assert "\\newcommand{\\compRows}{1,000}" in macros
+    assert "\\newcommand{\\compFallbackRows}{13}" in macros
+    assert "\\newcommand{\\compFallbackPercent}{1.3}" in macros
+    assert "\\newcommand{\\compEvaluatedOn}{4 September 2026}" in macros
+    assert "\\newcommand{\\blockEdgeWeight}{0.29}" in macros
+    assert "\\newcommand{\\blockMiddleWeight}{1.14}" in macros
     assert "crowd\\_adds" not in macros
     assert "\\newcommand{\\devPrimaryReading}{at least the margin}" in macros
     assert f"\\newcommand{{\\crossAgreeText}}{{{folds - 1} or more of the {folds}}}" in macros
     provenance = (output / "provenance.csv").read_text(encoding="utf-8").splitlines()
     assert provenance[0] == "output,record,record_sha256_lf,pointer"
     assert all(len(line.split(",")[2]) == 64 for line in provenance[1:])
-    for name in ("table1.tex", "table2.tex", "table3.tex", "figure1.csv", "figure2.csv"):
+    written = sorted(path.name for path in output.iterdir())
+    assert written == sorted(
+        [
+            "checks.txt",
+            "figure1.csv",
+            "numbers.tex",
+            "provenance.csv",
+            *(f"table{index}.tex" for index in ("1", "2", "3", "S1", "S2", "S3", "S4")),
+        ]
+    )
+    for name in written:
         assert (output / name).stat().st_size > 0
+    optimism = (output / "table2.tex").read_text(encoding="utf-8").splitlines()
+    assert [line.split(" & ")[0] for line in optimism] == [
+        "Component",
+        "Ridge",
+        "Form window",
+        r"\addlinespace",
+        "Ridge $-$ component",
+    ]
+
+
+def test_the_squad_scale_counts_the_captain_twice(tmp_path: Path) -> None:
+    development = _development(_rows(random.Random(5)))
+    assert tables.main(_arguments(tmp_path, development)) == 0
+    values = _row_values(development["result"]["folds"]["rows"])
+    squad = fmean(
+        11 * float(row["optimism.form_window_control.per_starter"])
+        + float(row["optimism.form_window_control.captain"])
+        for row in values
+    )
+    macros = (tmp_path / "out" / "numbers.tex").read_text(encoding="utf-8")
+    assert f"\\newcommand{{\\optFormSquad}}{{{tables.signed(squad)}}}" in macros
+
+
+def test_an_evaluation_of_another_component_table_is_refused(tmp_path: Path) -> None:
+    other = json.loads(json.dumps(COMPONENT_EVALUATION))
+    other["source"]["table_sha256"] = "9" * 64
+
+    development = _development(_rows(random.Random(5)))
+    assert tables.main(_arguments(tmp_path, development, other)) == 1
+    checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
+    assert "FAIL  the component evaluation read the development record's table_sha256" in checks
+
+
+def test_a_gap_on_another_side_than_the_text_states_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The form-window planner five points lower: the crowd's squad then leads it with the
+    # previous round's holdings too, where the manuscript calls the two level.
+    monkeypatch.setitem(OFFSETS, "form_window_control", OFFSETS["form_window_control"] - 5.0)
+    development = _development(_rows(random.Random(5)))
+
+    assert tables.main(_arguments(tmp_path, development)) == 1
+    checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
+    assert "FAIL  with the previous round's holdings the crowd's squad is level" in checks
 
 
 def test_a_record_that_does_not_reproduce_its_summary_is_refused(tmp_path: Path) -> None:

@@ -7,9 +7,10 @@ and writes what the manuscript inputs:
 ``numbers.tex``
     One macro per number the text quotes.
 ``table1.tex`` to ``table3.tex``, ``tableS1.tex`` to ``tableS4.tex``
-    The bodies of the tables.
-``figure1.csv``, ``figure2.csv``
-    The data the two figures plot.
+    The bodies of the tables, each numbered as the manuscript prints it: Table 1 the swap,
+    Table 2 selection optimism, Table 3 the transfer test.
+``figure1.csv``
+    The data the figure plots.
 ``provenance.csv``
     Each output, the record it came from, that record's SHA-256 with line endings as LF and
     the place in the record.
@@ -17,10 +18,13 @@ and writes what the manuscript inputs:
     Every recomputation against the value the record states; the run fails if one differs.
 
 The protocol's publication time and the checksum of its declaration are read from the
-declaration's own publication receipt.
+declaration's own publication receipt, and those of its first amendment from that
+amendment's receipt.
 
 Standard library only. The interval is the repository's season-aware moving-block
-bootstrap, which draws from ``random.Random``, so it is reproduced here draw for draw.
+bootstrap, which draws from ``random.Random``, so it is reproduced here draw for draw. A
+circular-block version of the same bootstrap, which the supplement reports beside Table 1
+as a sensitivity check, is computed here and nowhere else.
 """
 
 from __future__ import annotations
@@ -47,9 +51,11 @@ DEFAULT_DEVELOPMENT = RESEARCH / "crowd_transfer_development.json"
 DEFAULT_DRY_RUN = RESEARCH / "crowd_transfer_dry_run.json"
 DEFAULT_TWO_BY_TWO = RESEARCH / "crowd_gap_two_by_two.json"
 DEFAULT_PROTOCOL = RESEARCH / "crowd_transfer_prereg.md"
+DEFAULT_COMPONENT_EVALUATION = REPOSITORY_ROOT / "docs" / "phase_c_component_evaluation.json"
 #: The deadline of the first gameweek the protocol scores.
 FIRST_SCORED_DEADLINE = datetime(2026, 12, 12, 13, 30, tzinfo=UTC)
 RECEIPT_HEADING = "## Publication receipt"
+AMENDMENT_RECEIPT_HEADING = "### Receipt of Amendment 1"
 DEFAULT_OUTPUT = REPOSITORY_ROOT / "artifacts" / "paper_crowd"
 
 SEEDS = ("0", "1", "2")
@@ -62,6 +68,10 @@ TWO_BY_TWO_CANDIDATE = "crowd_gap_two_by_two_v1"
 DELTA_POINTS = 1.5
 MIN_SCORED_WEEKS = 16
 RULE_POWER = 0.80
+SCORED_WEEKS_PLANNED = 24
+#: Selection optimism is read on the scale of the gaps: eleven starters, the captain twice.
+STARTERS = 11
+NUMBER_WORDS = {0: "none", 1: "one", 2: "two", 3: "three"}
 
 PLANNERS = ("base", "ridge_control", "form_window_control")
 PLANNER_LABELS = {
@@ -128,16 +138,26 @@ def _percentile(values: Sequence[float], probability: float) -> float:
     return ordered[lower] + (position - lower) * (ordered[upper] - ordered[lower])
 
 
-def block_interval(
-    values: Sequence[tuple[str, float]], *, seed: int, candidate: str
-) -> list[float]:
-    """The season-aware moving-block bootstrap interval, draw for draw as the repository's."""
+def _generator(seed: int, candidate: str) -> random.Random:
+    """The resampling stream, keyed by the study's label as well as the seed."""
 
+    digest = hashlib.sha256(candidate.encode("utf-8")).hexdigest()
+    return random.Random(seed + int(digest[:8], 16))
+
+
+def _seasons(values: Sequence[tuple[str, float]]) -> dict[str, list[int]]:
     grouped: dict[str, list[int]] = defaultdict(list)
     for index, (season, _) in enumerate(values):
         grouped[season].append(index)
-    digest = hashlib.sha256(candidate.encode("utf-8")).hexdigest()
-    generator = random.Random(seed + int(digest[:8], 16))
+    return grouped
+
+
+def block_means(values: Sequence[tuple[str, float]], *, seed: int, candidate: str) -> list[float]:
+    """The resampled means of the season-aware moving-block bootstrap, draw for draw as the
+    repository's: blocks of consecutive gameweeks that never cross a season's end."""
+
+    grouped = _seasons(values)
+    generator = _generator(seed, candidate)
     means: list[float] = []
     for _ in range(RESAMPLES):
         sample: list[int] = []
@@ -151,8 +171,61 @@ def block_interval(
                 drawn.extend(indices[start : start + length])
             sample.extend(drawn[: len(indices)])
         means.append(fmean(values[index][1] for index in sample))
+    return means
+
+
+def _central(means: Sequence[float]) -> list[float]:
     alpha = (1.0 - CONFIDENCE) / 2.0
     return [_percentile(means, alpha), _percentile(means, 1.0 - alpha)]
+
+
+def block_interval(
+    values: Sequence[tuple[str, float]], *, seed: int, candidate: str
+) -> list[float]:
+    """The season-aware moving-block bootstrap interval, draw for draw as the repository's."""
+
+    return _central(block_means(values, seed=seed, candidate=candidate))
+
+
+def circular_block_interval(
+    values: Sequence[tuple[str, float]], *, seed: int, candidate: str
+) -> list[float]:
+    """The same bootstrap with blocks that may wrap from a season's last gameweek to its
+    first, so that every gameweek of a season enters a resample with the same expected
+    weight. A sensitivity check beside the registered interval, which it does not replace."""
+
+    grouped = _seasons(values)
+    generator = _generator(seed, candidate)
+    means: list[float] = []
+    for _ in range(RESAMPLES):
+        sample: list[int] = []
+        for season in sorted(grouped):
+            indices = grouped[season]
+            count = len(indices)
+            length = min(BLOCK_LENGTH, count)
+            drawn: list[int] = []
+            while len(drawn) < count:
+                start = generator.randrange(count)
+                drawn.extend(indices[(start + step) % count] for step in range(length))
+            sample.extend(drawn[:count])
+        means.append(fmean(values[index][1] for index in sample))
+    return _central(means)
+
+
+def moving_block_weights(weeks: int, length: int = BLOCK_LENGTH) -> list[float]:
+    """How many times each gameweek of a season of ``weeks`` enters one moving-block
+    resample, in expectation: the first and last gameweeks can start or end only one block."""
+
+    length = min(length, weeks)
+    starts = weeks - length + 1
+    weights = [0.0] * weeks
+    position = 0
+    while position < weeks:
+        for offset in range(min(length, weeks - position)):
+            for start in range(starts):
+                weights[start + offset] += 1.0 / starts
+        position += length
+    return weights
 
 
 # --- reading records and keeping the ledger ---------------------------------------------------
@@ -281,6 +354,16 @@ def _points(fold: Fold, name: str) -> float | None:
     return None if value is None else float(value)
 
 
+def mean_points(folds: Sequence[Fold], name: str) -> float:
+    """A squad's realized points a gameweek over every development gameweek."""
+
+    points = [_points(fold, name) for fold in folds]
+    values = [value for value in points if value is not None]
+    if len(values) != len(points):
+        raise PaperNumbersError(f"A development gameweek has no points for {name}.")
+    return fmean(values)
+
+
 def contrast_values(folds: Sequence[Fold], first: str, second: str) -> list[tuple[str, float]]:
     """A transfer-test contrast over the scored gameweeks, those after the burn-in, as the
     record's reading takes it; a burn-in gameweek has no refit and so no calibrated points."""
@@ -336,6 +419,77 @@ def optimism_values(folds: Sequence[Fold], name: str, kind: str) -> list[float]:
         for fold in folds
         if fold.values[f"optimism.{name}.{kind}"] is not None
     ]
+
+
+def _optimism(fold: Fold, name: str, kind: str) -> float | None:
+    """One gameweek's selection optimism of one forecast: per starter, for the captain, or on
+    the squad scale of the gaps, the eleven starters with the captain counted twice."""
+
+    starter = fold.values[f"optimism.{name}.per_starter"]
+    captain = fold.values[f"optimism.{name}.captain"]
+    if starter is None or captain is None:
+        return None
+    if kind == "per_starter":
+        return float(starter)
+    if kind == "captain":
+        return float(captain)
+    return STARTERS * float(starter) + float(captain)
+
+
+def optimism_series(
+    folds: Sequence[Fold], name: str, kind: str, minus: str | None = None
+) -> list[tuple[str, float]]:
+    """A forecast's selection optimism gameweek by gameweek, or its paired difference from
+    another forecast's on the gameweeks both decided."""
+
+    values: list[tuple[str, float]] = []
+    for fold in folds:
+        own = _optimism(fold, name, kind)
+        other = 0.0 if minus is None else _optimism(fold, minus, kind)
+        if own is None or other is None:
+            continue
+        values.append((fold.season, own - other))
+    return values
+
+
+def points_difference(folds: Sequence[Fold], first: str, second: str) -> list[tuple[str, float]]:
+    """One squad's realized points minus another's, over every development gameweek."""
+
+    values: list[tuple[str, float]] = []
+    for fold in folds:
+        left, right = _points(fold, first), _points(fold, second)
+        if left is None or right is None:
+            raise PaperNumbersError(f"{fold.week}: {first} or {second} has no points.")
+        values.append((fold.season, left - right))
+    return values
+
+
+@dataclass(frozen=True)
+class Estimate:
+    """A mean the records do not state, with its intervals at the declared seeds."""
+
+    weeks: int
+    mean: float
+    by_seed: Mapping[str, list[float]]
+
+    @classmethod
+    def of(cls, values: Sequence[tuple[str, float]]) -> Estimate:
+        if len(values) < 2:
+            raise PaperNumbersError("An estimate needs at least two gameweeks.")
+        return cls(
+            weeks=len(values),
+            mean=fmean(value for _, value in values),
+            by_seed={
+                seed: block_interval(values, seed=int(seed), candidate=TRANSFER_CANDIDATE)
+                for seed in SEEDS
+            },
+        )
+
+    def above_zero(self) -> bool:
+        return all(interval[0] > 0.0 for interval in self.by_seed.values())
+
+    def seeds_covering_zero(self) -> int:
+        return sum(1 for low, high in self.by_seed.values() if low <= 0.0 <= high)
 
 
 @dataclass
@@ -433,8 +587,8 @@ def table_one(ledger: Ledger, development: Development) -> str:
     return "\n".join(lines) + "\n"
 
 
-def table_two(ledger: Ledger, development: Development) -> str:
-    """The transfer test on the development folds, the season column left pending."""
+def table_transfer(ledger: Ledger, development: Development) -> str:
+    """Table 3, the transfer test on the development folds, the season column left pending."""
 
     reading = development.result["reading"]
     lines: list[str] = []
@@ -449,7 +603,7 @@ def table_two(ledger: Ledger, development: Development) -> str:
             if name == "Primary"
             else f"/result/reading/secondary/{first}_minus_{second}"
         )
-        ledger.note("table2.tex", "development", pointer)
+        ledger.note("table3.tex", "development", pointer)
         lines.append(
             f"{label} & {summary['weeks']} & {_interval_cell(summary)} & "
             f"{summary['positive_weeks']}/{summary['negative_weeks']} & "
@@ -458,18 +612,71 @@ def table_two(ledger: Ledger, development: Development) -> str:
     return "\n".join(lines) + "\n"
 
 
-def table_optimism(ledger: Ledger, development: Development) -> str:
-    """Each forecast's selection optimism, over its starters and over its captains."""
+@dataclass(frozen=True)
+class Derived:
+    """The development estimates the records do not state, computed once from the fold table:
+    each planner's selection optimism per starter and on the squad scale, the paired
+    ridge-minus-component optimism, the component-minus-ridge points and the timing gain."""
+
+    starter: Mapping[str, Estimate]
+    squad: Mapping[str, Estimate]
+    ridge_minus_base_starter: Estimate
+    ridge_minus_base_squad: Estimate
+    component_over_ridge: Estimate
+    timing_gain: Estimate
+
+
+def derive(development: Development) -> Derived:
+    folds = development.folds
+    return Derived(
+        starter={
+            name: Estimate.of(optimism_series(folds, name, "per_starter")) for name in PLANNERS
+        },
+        squad={name: Estimate.of(optimism_series(folds, name, "squad")) for name in PLANNERS},
+        ridge_minus_base_starter=Estimate.of(
+            optimism_series(folds, "ridge_control", "per_starter", minus="base")
+        ),
+        ridge_minus_base_squad=Estimate.of(
+            optimism_series(folds, "ridge_control", "squad", minus="base")
+        ),
+        component_over_ridge=Estimate.of(points_difference(folds, "base", "ridge_control")),
+        timing_gain=Estimate.of(
+            points_difference(folds, TEMPLATES["same_week"], TEMPLATES["lagged"])
+        ),
+    )
+
+
+def _estimate_cell(estimate: Estimate, seed: str = "0") -> str:
+    return f"{signed(estimate.mean)} {bracket(estimate.by_seed[seed])}"
+
+
+def table_optimism(ledger: Ledger, development: Development, derived: Derived) -> str:
+    """Table 2, each planner's selection optimism per starter, per captain and on the squad
+    scale with its interval, and the ridge's paired difference from the component's."""
 
     result = development.result
     lines: list[str] = []
-    for name in COLUMNS:
-        values = result["selection_optimism"][name]
+    for name in PLANNERS:
+        stated = result["selection_optimism"][name]
+        squad = derived.squad[name]
+        ledger.check(f"table 2: {name} gameweeks", stated["folds"], squad.weeks)
         lines.append(
-            f"{COLUMN_LABELS[name]} & {values['folds']} & {signed(values['per_starter'])} & "
-            f"{signed(values['captain'])} \\\\"
+            f"{PLANNER_LABELS[name]} & {stated['folds']} & {signed(stated['per_starter'])} & "
+            f"{signed(stated['captain'])} & {_estimate_cell(squad)} \\\\"
         )
-        ledger.note("table3.tex", "development", f"/result/selection_optimism/{name}")
+        ledger.note("table2.tex", "development", f"/result/selection_optimism/{name}")
+        ledger.note("table2.tex", "development", f"/result/folds optimism.{name}")
+    difference = derived.ridge_minus_base_squad
+    captain = fmean(
+        value for _, value in optimism_series(development.folds, "ridge_control", "captain", "base")
+    )
+    lines.append(r"\addlinespace")
+    lines.append(
+        f"Ridge $-$ component & {difference.weeks} & "
+        f"{signed(derived.ridge_minus_base_starter.mean)} & {signed(captain)} & "
+        f"{_estimate_cell(difference)} \\\\"
+    )
+    ledger.note("table2.tex", "development", "/result/folds optimism.ridge_control and .base")
     return "\n".join(lines) + "\n"
 
 
@@ -501,8 +708,8 @@ def table_seasons(ledger: Ledger, development: Development) -> str:
     return "\n".join(lines) + "\n"
 
 
-def table_seeds(ledger: Ledger, development: Development) -> str:
-    """Every interval of Tables 1 and 2 at the three seeds."""
+def table_seeds(ledger: Ledger, development: Development, derived: Derived) -> str:
+    """Every interval of Tables 1 to 3, and of the two derived gaps, at the three seeds."""
 
     result = development.result
     reading = result["reading"]
@@ -518,6 +725,18 @@ def table_seeds(ledger: Ledger, development: Development) -> str:
                     + r" \\"
                 )
     lines.append(r"\addlinespace")
+    estimates = [
+        *(
+            (f"Squad optimism, {PLANNER_LABELS[name].lower()}", derived.squad[name])
+            for name in PLANNERS
+        ),
+        ("Squad optimism, ridge $-$ component", derived.ridge_minus_base_squad),
+    ]
+    for label, estimate in estimates:
+        lines.append(
+            f"{label} & " + " & ".join(bracket(estimate.by_seed[seed]) for seed in SEEDS) + r" \\"
+        )
+    lines.append(r"\addlinespace")
     for first, second, label, name in CONTRASTS:
         summary = (
             reading["primary"]["summary"]
@@ -529,43 +748,131 @@ def table_seeds(ledger: Ledger, development: Development) -> str:
             + " & ".join(bracket(summary["interval_90_by_seed"][seed]) for seed in SEEDS)
             + r" \\"
         )
-    ledger.note("tableS2.tex", "development", "/result/swap and /result/reading")
+    lines.append(r"\addlinespace")
+    for label, estimate in (
+        ("Component planner $-$ ridge planner", derived.component_over_ridge),
+        ("Same round's crowd squad $-$ previous round's", derived.timing_gain),
+    ):
+        lines.append(
+            f"{label} & " + " & ".join(bracket(estimate.by_seed[seed]) for seed in SEEDS) + r" \\"
+        )
+    ledger.note("tableS2.tex", "development", "/result/swap, /result/reading and /result/folds")
     return "\n".join(lines) + "\n"
 
 
-def figure_one(ledger: Ledger, development: Development) -> str:
-    """Crowd minus planner against the planner's selection optimism per starter."""
+def _side(interval: Sequence[float]) -> str:
+    low, high = float(interval[0]), float(interval[1])
+    return "above" if low > 0.0 else "below" if high < 0.0 else "across"
+
+
+PART_WORDS = {"total": "total", "eleven": "eleven part", "captain": "captain part"}
+TIMING_WORDS = {"lagged": "previous round's", "same_week": "same round's"}
+
+
+def table_circular(ledger: Ledger, development: Development) -> str:
+    """Table 1 again, each interval drawn with blocks that wrap around a season's end, and
+    which of its intervals, if any, then fall on another side of zero than in Table 1."""
 
     result = development.result
-    rows = ["planner,label,optimism_per_starter,optimism_captain,timing,mean,lower,upper"]
+    lines: list[str] = []
+    moved: list[str] = []
     for planner in PLANNERS:
-        optimism = result["selection_optimism"][planner]
+        for timing in TIMINGS:
+            cells = [PLANNER_LABELS[planner] if timing == "lagged" else "", TIMING_LABELS[timing]]
+            for part in PARTS:
+                values = swap_values(development.folds, planner, timing, part)
+                interval = circular_block_interval(values, seed=0, candidate=TRANSFER_CANDIDATE)
+                summary = result["swap"][planner][timing][part]
+                cells.append(f"{signed(float(summary['mean']))} {bracket(interval)}")
+                registered = summary["interval_90_by_seed"]["0"]
+                if _side(interval) != _side(registered):
+                    moved.append(
+                        f"the {PART_WORDS[part]} against the {PLANNER_LABELS[planner].lower()} "
+                        f"planner with the {TIMING_WORDS[timing]} holdings, "
+                        f"{bracket(registered)} with moving blocks and {bracket(interval)} with "
+                        "circular ones"
+                    )
+            lines.append(" & ".join(cells) + r" \\")
+            ledger.note("tableS3.tex", "development", f"/result/folds swap.{planner}.{timing}")
+        if planner != PLANNERS[-1]:
+            lines.append(r"\addlinespace")
+    every = len(PLANNERS) * len(TIMINGS) * len(PARTS)
+    if not moved:
+        sentence = (
+            f"With circular blocks every one of the {every} intervals keeps its side of zero."
+        )
+    elif len(moved) == 1:
+        sentence = (
+            f"With circular blocks one of the {every} intervals changes its side of zero: "
+            f"{moved[0]}."
+        )
+    else:
+        sentence = (
+            f"With circular blocks {len(moved)} of the {every} intervals change their side of "
+            f"zero: {'; '.join(moved)}."
+        )
+    ledger.macro(
+        "circularSentence",
+        sentence,
+        record="development",
+        pointer="/result/folds swap and /result/swap/*/*/*/interval_90_by_seed/0",
+    )
+    return "\n".join(lines) + "\n"
+
+
+#: How each planner's label sits against its point in the figure.
+FIGURE_ANCHORS = {
+    "base": "north west",
+    "ridge_control": "south west",
+    "form_window_control": "south east",
+}
+
+
+def _axis_limits(low: float, high: float, step: float) -> tuple[int, int]:
+    """An axis range on multiples of ``step`` that holds every point and bar with room."""
+
+    return (
+        int(math.floor((low - step / 2.0) / step) * step),
+        int(math.ceil((high + step / 2.0) / step) * step),
+    )
+
+
+def figure_one(ledger: Ledger, development: Development, derived: Derived) -> str:
+    """Crowd minus planner against the planner's selection optimism on the squad scale, one
+    panel per share timing, with both quantities' 90% intervals at seed 0."""
+
+    result = development.result
+    rows = ["planner,label,anchor,timing,optimism,optimism_minus,optimism_plus,mean,minus,plus"]
+    xs: list[float] = []
+    ys: list[float] = []
+    for planner in PLANNERS:
+        optimism = derived.squad[planner]
+        x_low, x_high = optimism.by_seed["0"]
         for timing in TIMINGS:
             total = result["swap"][planner][timing]["total"]
             lower, upper = total["interval_90_by_seed"]["0"]
+            mean = float(total["mean"])
             rows.append(
-                f"{planner},{PLANNER_LABELS[planner]},{optimism['per_starter']:.4f},"
-                f"{optimism['captain']:.4f},{timing},{total['mean']:.4f},{lower:.4f},{upper:.4f}"
+                f"{planner},{PLANNER_LABELS[planner]},{FIGURE_ANCHORS[planner]},{timing},"
+                f"{optimism.mean:.4f},{optimism.mean - x_low:.4f},{x_high - optimism.mean:.4f},"
+                f"{mean:.4f},{mean - lower:.4f},{upper - mean:.4f}"
             )
-    ledger.note("figure1.csv", "development", "/result/swap/*/*/total and selection_optimism")
+            xs.extend((x_low, x_high))
+            ys.extend((lower, upper))
+    ledger.note("figure1.csv", "development", "/result/swap/*/*/total and /result/folds optimism")
+    x_min, x_max = _axis_limits(min(xs), max(xs), 5.0)
+    y_min, y_max = _axis_limits(min(ys), max(ys), 2.0)
+    for name, value in (
+        ("figOneXmin", x_min),
+        ("figOneXmax", x_max),
+        ("figOneYmin", y_min),
+        ("figOneYmax", y_max),
+    ):
+        ledger.macro(name, str(value), record="development", pointer="figure1.csv")
     return "\n".join(rows) + "\n"
 
 
-def figure_two(ledger: Ledger, development: Development) -> str:
-    """The primary contrast fold by fold, in decision order."""
-
-    rows = ["index,week,season,difference"]
-    values = contrast_values(development.folds, "crowd_calibrated", "calibrated")
-    weeks = [
-        fold.week for fold in development.folds if _points(fold, "crowd_calibrated") is not None
-    ]
-    for index, ((season, value), week) in enumerate(zip(values, weeks, strict=True), start=1):
-        rows.append(f"{index},{week},{season},{value:.1f}")
-    ledger.note("figure2.csv", "development", "/result/folds")
-    return "\n".join(rows) + "\n"
-
-
-def development_macros(ledger: Ledger, development: Development) -> None:
+def development_macros(ledger: Ledger, development: Development, derived: Derived) -> None:
     result = development.result
     reading = result["reading"]
     for first, second, _, name in CONTRASTS:
@@ -683,8 +990,8 @@ def development_macros(ledger: Ledger, development: Development) -> None:
                 ledger.macro(
                     f"{stem}Abs", plain(abs(summary["mean"])), record="development", pointer=pointer
                 )
-    derived_macros(ledger, development)
-    for name in COLUMNS:
+    derived_macros(ledger, development, derived)
+    for name in PLANNERS:
         values = result["selection_optimism"][name]
         pointer = f"/result/selection_optimism/{name}"
         ledger.macro(
@@ -706,6 +1013,21 @@ def development_macros(ledger: Ledger, development: Development) -> None:
                 record="development",
                 pointer=pointer,
             )
+    for name in PLANNERS:
+        ledger.macro(
+            f"devMeanPoints{COLUMN_MACROS[name]}",
+            plain(mean_points(development.folds, name)),
+            record="development",
+            pointer=f"/result/folds points.{name}",
+        )
+    for timing in TIMINGS:
+        name = TEMPLATES[timing]
+        ledger.macro(
+            f"devMeanPointsTemplate{TIMING_MACROS[timing]}",
+            plain(mean_points(development.folds, name)),
+            record="development",
+            pointer=f"/result/folds points.{name}",
+        )
     correlation = result["identity"]["holding_change_correlation"]
     ledger.macro(
         "corrMin",
@@ -741,13 +1063,23 @@ def development_macros(ledger: Ledger, development: Development) -> None:
     )
     ledger.macro("devCaptainsChanged", str(captains), record="development", pointer="/result/folds")
     ledger.macro("devFolds", str(len(folds)), record="development", pointer="/result/folds")
-    refits = [fold for fold in folds if fold.values["refit.crowd_calibrated.slope"] is not None]
+    # The refits are cumulative: each adds one gameweek to the rows of the one before, so the
+    # text reports the last refit's coefficients and how far the first one lay from them.
+    refits = sorted(
+        (fold for fold in folds if fold.values["refit.crowd_calibrated.slope"] is not None),
+        key=lambda fold: fold.week,
+    )
+    if len(refits) < 2:
+        raise PaperNumbersError("The development record has fewer than two refits.")
     ledger.macro("devRefits", str(len(refits)), record="development", pointer="/result/folds")
     for term, stem in (("ownership_logit", "Own"), ("transfer_flow", "Flow")):
         values = [float(fold.values[f"refit.crowd_calibrated.{term}"]) for fold in refits]
         pointer = f"/result/folds refit.crowd_calibrated.{term}"
         ledger.macro(
-            f"gamma{stem}Mean", signed(fmean(values), 3), record="development", pointer=pointer
+            f"gamma{stem}First", signed(values[0], 3), record="development", pointer=pointer
+        )
+        ledger.macro(
+            f"gamma{stem}Last", signed(values[-1], 3), record="development", pointer=pointer
         )
         ledger.macro(
             f"gamma{stem}Positive",
@@ -755,6 +1087,12 @@ def development_macros(ledger: Ledger, development: Development) -> None:
             record="development",
             pointer=pointer,
         )
+    ledger.macro(
+        "devFirstRefitWeek",
+        _week_words(refits[0].week),
+        record="development",
+        pointer="/result/folds",
+    )
     ledger.check(
         "the holding term is positive in every refit",
         len(refits),
@@ -766,12 +1104,84 @@ def development_macros(ledger: Ledger, development: Development) -> None:
     )
     for arm, stem in (("calibrated", "Cal"), ("crowd_calibrated", "CrowdCal")):
         values = [float(fold.values[f"refit.{arm}.slope"]) for fold in refits]
+        pointer = f"/result/folds refit.{arm}.slope"
         ledger.macro(
-            f"slope{stem}Mean",
-            plain(fmean(values), 3),
-            record="development",
-            pointer=f"/result/folds refit.{arm}.slope",
+            f"slope{stem}First", plain(values[0], 3), record="development", pointer=pointer
         )
+        ledger.macro(
+            f"slope{stem}Last", plain(values[-1], 3), record="development", pointer=pointer
+        )
+    ledger.check(
+        "every refit's slope on the forecast is lower with the crowd's terms than without",
+        len(refits),
+        sum(
+            1
+            for fold in refits
+            if float(fold.values["refit.crowd_calibrated.slope"])
+            < float(fold.values["refit.calibrated.slope"])
+        ),
+    )
+    inference_macros(ledger, development)
+
+
+def _week_words(week: str) -> str:
+    """A fold id as the prose names it: ``2021-22-gw10`` is gameweek 10 of 2021--22."""
+
+    season, _, gameweek = week.rpartition("-gw")
+    return f"gameweek {int(gameweek)} of {season.replace('-', '--')}"
+
+
+def inference_macros(ledger: Ledger, development: Development) -> None:
+    """What the primary contrast's detectable effect assumes and what the reading needs: the
+    record's effect treats gameweeks as independent and tests against zero; the bootstrap's
+    own spread of the mean gives a second figure; the rule's first reading needs a true gain
+    above the margin by the power quantile; and the dry run's null spread stands beside the
+    spread the contrast showed. Also how unevenly a moving block weighs a season's gameweeks."""
+
+    summary = development.result["reading"]["primary"]["summary"]
+    pointer = "/result/reading/primary/summary"
+    values = contrast_values(development.folds, "crowd_calibrated", "calibrated")
+    normal = NormalDist()
+    critical = normal.inv_cdf(1.0 - (1.0 - CONFIDENCE) / 2.0)
+    power = normal.inv_cdf(RULE_POWER)
+    deviation = float(summary["standard_deviation"])
+    error = deviation / math.sqrt(len(values))
+    ledger.check(
+        "the detectable effect is the independent-gameweek one, against zero",
+        summary["detectable_effect_at_rule_level"],
+        (critical + power) * (deviation / math.sqrt(len(values))),
+    )
+    spread = stdev(block_means(values, seed=0, candidate=TRANSFER_CANDIDATE))
+    for name, value in (
+        ("devPrimarySd", deviation),
+        ("devPrimaryBlockSe", spread),
+        ("devPrimaryMdeBlock", (critical + power) * spread),
+        ("devPrimaryAtLeastNeeds", DELTA_POINTS + power * error),
+    ):
+        ledger.macro(name, plain(value), record="development", pointer=pointer)
+    weights = moving_block_weights(SCORED_WEEKS_PLANNED)
+    ledger.check(
+        "a season's moving-block weights add up to its gameweeks",
+        float(SCORED_WEEKS_PLANNED),
+        round(sum(weights), 9),
+    )
+    for name, value in (
+        ("blockEdgeWeight", weights[0]),
+        ("blockMiddleWeight", weights[SCORED_WEEKS_PLANNED // 2]),
+    ):
+        ledger.macro(name, plain(value), record="development", pointer="the bootstrap's design")
+    ledger.check(
+        "the first and last gameweeks weigh the same, and less than a middle one",
+        True,
+        weights[0] == weights[-1] < weights[SCORED_WEEKS_PLANNED // 2],
+    )
+    lagged = swap_values(development.folds, "ridge_control", "lagged", "total")
+    ledger.macro(
+        "devRidgeLagTotalResampleMean",
+        signed(fmean(block_means(lagged, seed=0, candidate=TRANSFER_CANDIDATE))),
+        record="development",
+        pointer="/result/folds swap.ridge_control.lagged",
+    )
 
 
 def classify(summary: Mapping[str, Any]) -> str:
@@ -802,42 +1212,50 @@ def registered_reading(summary: Mapping[str, Any], proved: Mapping[str, Any]) ->
     return reading
 
 
-def _paired_mean(folds: Sequence[Fold], first: str, second: str) -> float:
-    """The mean over every development gameweek of one squad's points minus another's."""
+def _ceiling(value: float, digits: int = 2) -> float:
+    """The smallest number with ``digits`` decimals above ``value``, for bounds the prose states
+    as "did not reach": rounding to nearest could state a bound the value exceeds."""
 
-    values = []
-    for fold in folds:
-        left, right = _points(fold, first), _points(fold, second)
-        if left is None or right is None:
-            raise PaperNumbersError(f"{fold.week}: {first} or {second} has no points.")
-        values.append(left - right)
-    return fmean(values)
+    scale = 10.0**digits
+    bound = math.ceil(value * scale) / scale
+    return bound if bound > value else bound + 1.0 / scale
 
 
-def derived_macros(ledger: Ledger, development: Development) -> None:
+def _estimate_macros(
+    ledger: Ledger, stem: str, estimate: Estimate, *, pointer: str, digits: int = 2
+) -> None:
+    low, high = estimate.by_seed["0"]
+    ledger.macro(stem, signed(estimate.mean, digits), record="development", pointer=pointer)
+    ledger.macro(f"{stem}Low", signed(low, digits), record="development", pointer=pointer)
+    ledger.macro(f"{stem}High", signed(high, digits), record="development", pointer=pointer)
+    ledger.macro(
+        f"{stem}Abs", plain(abs(estimate.mean), digits), record="development", pointer=pointer
+    )
+
+
+def derived_macros(ledger: Ledger, development: Development, derived: Derived) -> None:
     """Numbers the prose quotes that no single summary states, each checked against the
-    summaries it can be read from."""
+    summaries it can be read from, with the directions the prose gives them."""
 
     result = development.result
-    folds = development.folds
     captains = [
         result["swap"][planner][timing]["captain"] for planner in PLANNERS for timing in TIMINGS
     ]
+    largest = max(abs(float(item["mean"])) for item in captains)
     ledger.macro(
         "devCaptainMaxAbs",
-        plain(max(abs(float(item["mean"])) for item in captains)),
+        plain(_ceiling(largest)),
         record="development",
         pointer="/result/swap/*/*/captain/mean",
     )
+    reach = max(abs(float(end)) for item in captains for end in item["interval_90_by_seed"]["0"])
     ledger.macro(
         "devCaptainBound",
-        plain(
-            max(abs(float(end)) for item in captains for end in item["interval_90_by_seed"]["0"])
-        ),
+        plain(_ceiling(reach)),
         record="development",
         pointer="/result/swap/*/*/captain/interval_90_by_seed/0",
     )
-    lead = _paired_mean(folds, "base", "ridge_control")
+    lead = derived.component_over_ridge
     for timing in TIMINGS:
         totals = result["swap"]
         ledger.check(
@@ -847,11 +1265,15 @@ def derived_macros(ledger: Ledger, development: Development) -> None:
                 - float(totals["base"][timing]["total"]["mean"]),
                 9,
             ),
-            round(lead, 9),
+            round(lead.mean, 9),
         )
-    ledger.check("the component planner's squads outscore the ridge planner's", True, lead > 0.0)
-    ledger.macro("devCompOverRidge", plain(lead), record="development", pointer="/result/folds")
-    gain = _paired_mean(folds, TEMPLATES["same_week"], TEMPLATES["lagged"])
+    ledger.check(
+        "the component planner's squads outscore the ridge planner's at every seed",
+        True,
+        lead.above_zero(),
+    )
+    _estimate_macros(ledger, "devCompOverRidge", lead, pointer="/result/folds points")
+    gain = derived.timing_gain
     for planner in PLANNERS:
         totals = result["swap"][planner]
         ledger.check(
@@ -861,10 +1283,133 @@ def derived_macros(ledger: Ledger, development: Development) -> None:
                 - float(totals["lagged"]["total"]["mean"]),
                 9,
             ),
-            round(gain, 9),
+            round(gain.mean, 9),
         )
-    ledger.check("the same round's holdings raise the crowd's squad", True, gain > 0.0)
-    ledger.macro("devTimingGain", plain(gain), record="development", pointer="/result/folds")
+    ledger.check(
+        "the same round's holdings raise the crowd's squad at every seed", True, gain.above_zero()
+    )
+    _estimate_macros(ledger, "devTimingGain", gain, pointer="/result/folds points.template*")
+    for name in PLANNERS:
+        stated = result["selection_optimism"][name]
+        pointer = f"/result/folds optimism.{name}"
+        ledger.check(
+            f"{name} per-starter optimism, from its gameweeks",
+            round(float(stated["per_starter"]), 9),
+            round(derived.starter[name].mean, 9),
+        )
+        ledger.check(
+            f"{name} squad optimism, from the stated means",
+            round(STARTERS * float(stated["per_starter"]) + float(stated["captain"]), 9),
+            round(derived.squad[name].mean, 9),
+        )
+        _estimate_macros(
+            ledger, f"opt{COLUMN_MACROS[name]}Squad", derived.squad[name], pointer=pointer
+        )
+        _estimate_macros(
+            ledger, f"opt{COLUMN_MACROS[name]}StarterCi", derived.starter[name], pointer=pointer
+        )
+    _estimate_macros(
+        ledger,
+        "optRidgeOverBaseSquad",
+        derived.ridge_minus_base_squad,
+        pointer="/result/folds optimism.ridge_control minus optimism.base",
+    )
+    _estimate_macros(
+        ledger,
+        "optRidgeOverBaseStarter",
+        derived.ridge_minus_base_starter,
+        pointer="/result/folds optimism.ridge_control minus optimism.base",
+    )
+    ledger.macro(
+        "optRidgeSquadSeedsCoverZero",
+        NUMBER_WORDS[derived.squad["ridge_control"].seeds_covering_zero()],
+        record="development",
+        pointer="/result/folds optimism.ridge_control",
+    )
+    by_optimism = sorted(PLANNERS, key=lambda name: derived.squad[name].mean)
+    checks = [
+        (
+            "the form window's squad optimism is above zero at every seed",
+            derived.squad["form_window_control"].above_zero(),
+        ),
+        (
+            "the ridge's per-starter optimism is above zero at every seed",
+            derived.starter["ridge_control"].above_zero(),
+        ),
+        (
+            "the ridge's squad optimism exceeds the component's at every seed",
+            derived.ridge_minus_base_squad.above_zero(),
+        ),
+        (
+            "the component's squad optimism interval covers zero at every seed",
+            derived.squad["base"].seeds_covering_zero() == len(SEEDS),
+        ),
+    ]
+    by_points = sorted(PLANNERS, key=lambda name: -mean_points(development.folds, name))
+    for timing in TIMINGS:
+        by_gap = sorted(
+            PLANNERS, key=lambda name: float(result["swap"][name][timing]["total"]["mean"])
+        )
+        checks.append(
+            (
+                f"the planners ordered by optimism are ordered by the {timing} gap",
+                by_gap == by_optimism,
+            )
+        )
+        checks.append(
+            (
+                f"the {timing} gaps are ordered as the planners' own points, in reverse",
+                by_gap == by_points,
+            )
+        )
+    # The prose's words for each gap: ahead when its interval is above zero, behind when it is
+    # below, level when it covers zero. The sides hold at every seed by the seed check above.
+    sides = {
+        (planner, timing): _side(
+            result["swap"][planner][timing]["total"]["interval_90_by_seed"]["0"]
+        )
+        for planner in PLANNERS
+        for timing in TIMINGS
+    }
+    checks.extend(
+        [
+            (
+                "with the previous round's holdings the crowd's squad is level with the "
+                "form-window and ridge planners and behind the component planner",
+                (
+                    sides[("form_window_control", "lagged")],
+                    sides[("ridge_control", "lagged")],
+                    sides[("base", "lagged")],
+                )
+                == ("across", "across", "below"),
+            ),
+            (
+                "with the same round's holdings the crowd's squad leads the form-window planner, "
+                "is level with the ridge planner and is behind the component planner",
+                (
+                    sides[("form_window_control", "same_week")],
+                    sides[("ridge_control", "same_week")],
+                    sides[("base", "same_week")],
+                )
+                == ("above", "across", "below"),
+            ),
+            (
+                "the form window's squad optimism exceeds the crowd's lead over it at both timings",
+                derived.squad["form_window_control"].mean
+                > max(
+                    float(result["swap"]["form_window_control"][timing]["total"]["mean"])
+                    for timing in TIMINGS
+                ),
+            ),
+            (
+                "the component planner's lead over the ridge planner exceeds the ridge's extra "
+                "squad optimism",
+                derived.component_over_ridge.mean > derived.ridge_minus_base_squad.mean,
+            ),
+        ]
+    )
+    for label, holds in checks:
+        ledger.check(label, True, holds)
 
 
 def check_dry_run(ledger: Ledger, dry: Mapping[str, Any]) -> None:
@@ -975,6 +1520,12 @@ def dry_run_macros(ledger: Ledger, dry: Mapping[str, Any]) -> str:
             record="dry_run",
             pointer=pointer,
         )
+        ledger.macro(
+            f"{stem}SeasonsForPower",
+            str(round(int(summary["weeks_for_80_percent_power"]) / SCORED_WEEKS_PLANNED)),
+            record="dry_run",
+            pointer=f"{pointer}/weeks_for_80_percent_power over {SCORED_WEEKS_PLANNED} a season",
+        )
         lines.append(
             f"{label} & {summary['target_weeks']} & {summary['weeks_with_a_changed_starter']} & "
             f"{summary['weeks_with_a_changed_captain']} & "
@@ -996,42 +1547,93 @@ def dry_run_macros(ledger: Ledger, dry: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def two_by_two_table(ledger: Ledger, two_by_two: Mapping[str, Any]) -> str:
-    """The earlier, clock-bounded run of the swap for the two planners it measured."""
+def earlier_run_macros(ledger: Ledger, two_by_two: Mapping[str, Any]) -> None:
+    """What the one sentence on the earlier run says of its solves: every first solve, of both
+    planners and of the crowd's squads, had the same wall clock, and only the component
+    planner's unproved solves climbed the deterministic ladder."""
 
-    lines: list[str] = []
-    for arm, label in (("component", "Component"), ("form_window_control", "Form window")):
-        for timing in TIMINGS:
-            cells = [label if timing == "lagged" else "", TIMING_LABELS[timing]]
-            for part in PARTS:
-                summary = two_by_two["arms"][arm]["estimands"][timing][part]
-                cells.append(_interval_cell(summary))
-            lines.append(" & ".join(cells) + r" \\")
-            ledger.note("tableS3.tex", "two_by_two", f"/arms/{arm}/estimands/{timing}")
-    solver = two_by_two["arms"]["component"]["solver"]
-    pointer = "/arms/component/solver"
-    steps = solver["proved_at_step_counts"]
-    first = int(steps.get(solver["first_step"], 0))
-    ladder = sum(int(count) for step, count in steps.items() if step != solver["first_step"])
-    unproved = len(solver["unproved_folds"])
-    folds = int(solver["proved_folds"]) + unproved
+    solver = two_by_two["solver"]
+    first = solver["first_step"]
+    pointer = "/solver/first_step"
     ledger.check(
-        "earlier run: proved folds are the sum of the steps", solver["proved_folds"], first + ladder
+        "earlier run: the first step bounds both planners and the crowd's squads",
+        "both arms and the ownership template",
+        first["applies_to"],
     )
     ledger.check(
-        "earlier run: first-step proofs",
-        solver["first_step_status_counts"].get("OPTIMAL", 0),
-        first,
+        "earlier run: the first step has no work limit",
+        None,
+        first["solver_deterministic_time_limit"],
     )
-    ledger.check("earlier run: folds", sum(solver["final_status_counts"].values()), folds)
-    for name, value in (
-        ("tbtFolds", folds),
-        ("tbtFirstProved", first),
-        ("tbtLadderProved", ladder),
-        ("tbtUnproved", unproved),
+    for arm in ("component", "form_window_control"):
+        ledger.check(
+            f"earlier run: the {arm} arm's first step is the clock",
+            first["label"],
+            two_by_two["arms"][arm]["solver"]["first_step"],
+        )
+    ladder = [
+        step
+        for step in two_by_two["arms"]["form_window_control"]["solver"]["proved_at_step_counts"]
+        if step != first["label"]
+    ]
+    ledger.check("earlier run: the form-window planner never climbed the ladder", [], ladder)
+    ledger.macro(
+        "tbtClockSeconds",
+        f"{float(first['solver_time_limit_seconds']):.0f}",
+        record="two_by_two",
+        pointer=pointer,
+    )
+
+
+def component_macros(
+    ledger: Ledger, development: Development, evaluation: Mapping[str, Any]
+) -> None:
+    """What the manuscript says of the component forecast from its own evaluation record: that
+    record read the same frozen table, roster and manifest as the development record, and it
+    counts the player-gameweeks the component model covers and those left to the ridge."""
+
+    identity = development.result["identity"]
+    source = evaluation["source"]
+    for key, stated in (
+        ("table_sha256", "component_table_sha256"),
+        ("roster_sha256", "component_roster_sha256"),
+        ("manifest_sha256", "component_manifest_sha256"),
+        ("model_version", "component_model_version"),
     ):
-        ledger.macro(name, str(value), record="two_by_two", pointer=pointer)
-    return "\n".join(lines) + "\n"
+        ledger.check(
+            f"the component evaluation read the development record's {key}",
+            identity[stated],
+            source[key],
+        )
+    overall = evaluation["player_metrics"]["overall"]
+    rows = int(overall["population_rows"])
+    fallback = int(overall["missing_points_prediction_rows"])
+    covered = int(overall["points"]["observations"])
+    ledger.check("component rows: covered plus fallback", rows, covered + fallback)
+    for kind in ("appearance", "minutes"):
+        ledger.check(
+            f"a row without a component points forecast also lacks its {kind} forecast",
+            fallback,
+            overall[f"missing_{kind}_prediction_rows"],
+        )
+    pointer = "/player_metrics/overall"
+    ledger.macro("compRows", f"{rows:,}", record="component_evaluation", pointer=pointer)
+    ledger.macro(
+        "compFallbackRows", f"{fallback:,}", record="component_evaluation", pointer=pointer
+    )
+    ledger.macro(
+        "compFallbackPercent",
+        f"{100.0 * fallback / rows:.1f}",
+        record="component_evaluation",
+        pointer=pointer,
+    )
+    evaluated = datetime.fromisoformat(str(evaluation["generated_at_utc"]))
+    ledger.macro(
+        "compEvaluatedOn",
+        f"{evaluated.day} {evaluated:%B %Y}",
+        record="component_evaluation",
+        pointer="/generated_at_utc",
+    )
 
 
 #: A development column and the earlier run's fold-table column that score the same squad:
@@ -1103,28 +1705,51 @@ def cross_run_macros(
     )
 
 
-def receipt_macros(ledger: Ledger, protocol: str) -> None:
-    """When the protocol was made public, how long before the first scored deadline, and the
-    checksum of its declaration, from the declaration's publication receipt."""
+def _receipt(protocol: str, heading: str, following: str | None) -> tuple[datetime, str]:
+    """The push time and the declaration's checksum from one receipt section: the first bold
+    UTC time and the first 64-digit checksum after ``heading`` and before ``following``."""
 
-    _, _, receipt = protocol.partition(RECEIPT_HEADING)
+    _, found, receipt = protocol.partition(heading)
+    if not found:
+        raise PaperNumbersError(f"The protocol has no section {heading!r} yet.")
+    if following is not None:
+        receipt = receipt.partition(following)[0]
     stamp = re.search(r"\*\*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC\*\*", receipt)
     digest = re.search(r"`([0-9a-f]{64})`", receipt)
     if stamp is None or digest is None:
-        raise PaperNumbersError("The protocol has no publication receipt yet.")
+        raise PaperNumbersError(f"The section {heading!r} states no push time or checksum.")
     published = datetime.strptime(stamp.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
     if published >= FIRST_SCORED_DEADLINE:
-        raise PaperNumbersError("The receipt is not before the first scored deadline.")
-    hours = (FIRST_SCORED_DEADLINE - published).total_seconds() / 3600.0
-    pointer = RECEIPT_HEADING.lstrip("# ")
-    ledger.macro(
-        "pubTime",
-        f"{published.day} {published:%B %Y} at {published:%H:%M} UTC",
-        record="protocol",
-        pointer=pointer,
+        raise PaperNumbersError(f"The section {heading!r} is not before the first scored deadline.")
+    return published, digest.group(1)
+
+
+def receipt_macros(ledger: Ledger, protocol: str) -> None:
+    """When the protocol and its first amendment were made public, how long before the first
+    scored deadline, and the checksum of the declaration each time, from the two receipts."""
+
+    first_amendment = "## Amendment 1"
+    for stem, heading, following in (
+        ("pub", RECEIPT_HEADING, first_amendment),
+        ("amend", AMENDMENT_RECEIPT_HEADING, None),
+    ):
+        published, digest = _receipt(protocol, heading, following)
+        hours = (FIRST_SCORED_DEADLINE - published).total_seconds() / 3600.0
+        pointer = heading.lstrip("# ")
+        ledger.macro(
+            f"{stem}Time",
+            f"{published.day} {published:%B %Y} at {published:%H:%M} UTC",
+            record="protocol",
+            pointer=pointer,
+        )
+        ledger.macro(f"{stem}LeadHours", f"{hours:.0f}", record="protocol", pointer=pointer)
+        ledger.macro(f"{stem}Sha", digest, record="protocol", pointer=pointer)
+    first = protocol.index(RECEIPT_HEADING)
+    ledger.check(
+        "the amendment and its receipt follow the first publication receipt",
+        True,
+        first < protocol.index(first_amendment) < protocol.index(AMENDMENT_RECEIPT_HEADING),
     )
-    ledger.macro("pubLeadHours", f"{hours:.0f}", record="protocol", pointer=pointer)
-    ledger.macro("pubSha", digest.group(1), record="protocol", pointer=pointer)
 
 
 def write_outputs(ledger: Ledger, output: Path, files: Mapping[str, str]) -> None:
@@ -1157,6 +1782,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dry-run", type=Path, default=DEFAULT_DRY_RUN)
     parser.add_argument("--two-by-two", type=Path, default=DEFAULT_TWO_BY_TWO)
     parser.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL)
+    parser.add_argument("--component-evaluation", type=Path, default=DEFAULT_COMPONENT_EVALUATION)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     arguments = parser.parse_args(argv)
     try:
@@ -1169,27 +1795,30 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def build(arguments: argparse.Namespace) -> tuple[int, int]:
-    """Read the three records, check them and write the outputs; return the check counts."""
+    """Read the four records, check them and write the outputs; return the check counts."""
     ledger = Ledger()
     document = ledger.load("development", arguments.development)
     development = Development(document=document, folds=development_folds(document))
     dry = ledger.load("dry_run", arguments.dry_run)
     two_by_two = ledger.load("two_by_two", arguments.two_by_two)
+    evaluation = ledger.load("component_evaluation", arguments.component_evaluation)
     receipt_macros(ledger, ledger.load_text("protocol", arguments.protocol))
     check_development(ledger, development)
     check_dry_run(ledger, dry)
-    development_macros(ledger, development)
+    derived = derive(development)
+    development_macros(ledger, development, derived)
     cross_run_macros(ledger, development, two_by_two)
+    earlier_run_macros(ledger, two_by_two)
+    component_macros(ledger, development, evaluation)
     files = {
         "table1.tex": table_one(ledger, development),
-        "table2.tex": table_two(ledger, development),
-        "table3.tex": table_optimism(ledger, development),
+        "table2.tex": table_optimism(ledger, development, derived),
+        "table3.tex": table_transfer(ledger, development),
         "tableS1.tex": dry_run_macros(ledger, dry),
-        "tableS2.tex": table_seeds(ledger, development),
-        "tableS3.tex": two_by_two_table(ledger, two_by_two),
+        "tableS2.tex": table_seeds(ledger, development, derived),
+        "tableS3.tex": table_circular(ledger, development),
         "tableS4.tex": table_seasons(ledger, development),
-        "figure1.csv": figure_one(ledger, development),
-        "figure2.csv": figure_two(ledger, development),
+        "figure1.csv": figure_one(ledger, development, derived),
     }
     write_outputs(ledger, arguments.output_dir, files)
     return len(ledger.checks), len(ledger.checks)
