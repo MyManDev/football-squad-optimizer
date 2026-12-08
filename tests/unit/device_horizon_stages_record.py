@@ -35,6 +35,54 @@ def manifest(path: Path) -> dict[str, Any]:
     return {"file": path.name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
+def committed_text(record: dict[str, Any]) -> str:
+    """The record as committed: compact, keys sorted, and a stage row without the counters
+    its arm does not record (A records none in timed runs), so the file stays small."""
+
+    def pruned(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: [{k: v for k, v in row.items() if v is not None} for row in item]
+                if key == "stages" and isinstance(item, list)
+                else pruned(item)
+                for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [pruned(item) for item in value]
+        return value
+
+    return json.dumps(pruned(record), separators=(",", ":"), allow_nan=False, sort_keys=True)
+
+
+def sittings(paths: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The timed logs joined in order, each row tagged with its sitting, and their protocols."""
+    joined: list[dict[str, Any]] = []
+    protocols = []
+    for index, path in enumerate(paths):
+        log = rows(path)
+        protocols.append(next(row for row in log if row["event"] == "protocol"))
+        joined += [row | {"sitting": index} for row in log]
+    return joined, protocols
+
+
+def latest_complete(found: list[dict[str, Any]], size: int) -> list[dict[str, Any]]:
+    """A cell's rows for one attempt; a cell that ran again in full after a partial sitting
+    keeps only its latest sitting's rows."""
+    if len(found) <= size:
+        return found
+    last = max(row.get("sitting", 0) for row in found)
+    return [row for row in found if row.get("sitting", 0) == last]
+
+
+def probe_medians(samples: list[dict[str, Any]]) -> dict[int, float]:
+    """The median probe of each sitting; a run is flagged against its own sitting's."""
+    by: dict[int, list[float]] = {}
+    for row in samples:
+        if row.get("probe"):
+            by.setdefault(row.get("sitting", 0), []).append(row["probe"]["milliseconds"])
+    return {sitting: statistics.median(values) for sitting, values in by.items()}
+
+
 def plan_of(weeks: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     keys = ("squad", "starting_xi", "transfers_in", "transfers_out")
     return [
@@ -387,7 +435,7 @@ def kept_samples(log: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[
     for key, by_repeat in attempts.items():
         chosen = None
         for repeat in (False, True):
-            rows = by_repeat.get(repeat)
+            rows = latest_complete(by_repeat.get(repeat) or [], 3)
             if not rows:
                 continue
             if any(r.get("load", {}).get("p_other_busy_pct", 0) > QUIET_PCORE_PCT for r in rows):
@@ -407,8 +455,7 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
         for row in log
         if row["event"] == "load_check"
     ]
-    probes = [row["probe"]["milliseconds"] for row in samples if row.get("probe")]
-    probe_median = statistics.median(probes) if probes else None
+    medians = probe_medians(samples)
     references = step0["_references"]
     services = step0["_services"]
     runs = []
@@ -436,9 +483,11 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
                 "service": service_identity(mine, plan, service, unique) if service else None,
             }
         probe = sample.get("probe", {}).get("milliseconds")
+        median = medians.get(sample.get("sitting", 0))
         runs.append(
             {
                 "run": label["run"],
+                "sitting": sample.get("sitting", 0),
                 "kind": label["kind"],
                 "seed": label["seed"],
                 "free_transfers": label["free_transfers"],
@@ -458,7 +507,7 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
                 "plan_sha256": plan,
                 "identity": identity,
                 "probe_milliseconds": probe,
-                "probe_flagged": bool(probe and probe_median and probe > PROBE_FLAG * probe_median),
+                "probe_flagged": bool(probe and median and probe > PROBE_FLAG * median),
                 "load": sample.get("load"),
                 "load_before": (sample.get("load_before") or {}).get("line"),
                 "repeat": bool(sample.get("repeat")),
@@ -581,7 +630,7 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
                 }
             )
     return {
-        "probe_median_milliseconds": probe_median,
+        "probe_median_milliseconds_by_sitting": {str(k): v for k, v in medians.items()},
         "void_cells": void_cells,
         "load_checks": load_checks,
         "runs": runs,
@@ -607,7 +656,9 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
 def main() -> None:  # pragma: no cover - opt-in record builder
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--step0", type=Path, required=True)
-    parser.add_argument("--timing", type=Path)
+    parser.add_argument(
+        "--timing", type=Path, action="append", default=[], help="each sitting's log, in order"
+    )
     parser.add_argument("--extra-log", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -615,11 +666,11 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     protocol = next(row for row in step0_log if row["event"] == "protocol")
     step0 = step0_summary(step0_log)
     timing = None
-    timing_protocol = None
+    timing_protocols: list[dict[str, Any]] = []
     if args.timing:
-        timing_log = rows(args.timing)
-        timing_protocol = next(row for row in timing_log if row["event"] == "protocol")
+        timing_log, timing_protocols = sittings(args.timing)
         timing = timing_summary(timing_log, step0)
+    timing_protocol = timing_protocols[0] if timing_protocols else None
     for key in ("_references", "_services"):
         step0.pop(key)
     record = {
@@ -630,8 +681,11 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "step0_repository_commit": protocol["head"],
         "declaration_sha256_at_runs": {
             "step0": protocol["declaration_sha256"],
-            "timing": (timing_protocol or {}).get("declaration_sha256"),
+            "timing": [p["declaration_sha256"] for p in timing_protocols],
         },
+        "timing_sittings": [
+            {"head": p["head"], "resumed_from": p.get("resumed_from", [])} for p in timing_protocols
+        ],
         "population": protocol["population"],
         "environment": {
             key: (timing_protocol or protocol).get(key)
@@ -643,11 +697,11 @@ def main() -> None:  # pragma: no cover - opt-in record builder
                 "physical_cpus",
             )
         },
-        "raw_logs": [manifest(path) for path in (args.step0, args.timing, *args.extra_log) if path],
+        "raw_logs": [manifest(path) for path in (args.step0, *args.timing, *args.extra_log)],
         "step0": step0,
         "timing": timing,
     }
-    text = json.dumps(record, indent=1, allow_nan=False, sort_keys=True)
+    text = committed_text(record)
     args.output.write_text(text + "\n", encoding="utf-8")
     print(f"{len(text)} bytes")
 

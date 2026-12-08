@@ -98,6 +98,49 @@ def timing_order() -> list[dict[str, Any]]:
     return runs
 
 
+def resumed_cells(
+    cells: list[list[dict[str, Any]]], earlier: list[dict[str, Any]]
+) -> tuple[list[list[dict[str, Any]]], list[list[dict[str, Any]]]]:
+    """The cells earlier sittings left to run, and their void cells still owed one repeat.
+
+    A cell counts as run when an earlier sitting reported every one of its runs; a cell with
+    fewer rows runs again in full. Both lists keep the declared order.
+    """
+    reported = {
+        row["label"]["run"]
+        for row in earlier
+        if row["event"] == "stage_sample" and not row.get("repeat")
+    }
+    repeated = {
+        row["label"]["run"]
+        for row in earlier
+        if row["event"] == "stage_sample" and row.get("repeat")
+    }
+    void = {
+        tuple(row["runs"]) for row in earlier if row["event"] == "cell_void" and not row["repeat"]
+    }
+    left = [cell for cell in cells if not all(run["run"] in reported for run in cell)]
+    owed = [
+        cell
+        for cell in cells
+        if tuple(run["run"] for run in cell) in void
+        and not all(run["run"] in repeated for run in cell)
+    ]
+    return left, owed
+
+
+def earlier_rows(paths: list[Path]) -> list[dict[str, Any]]:
+    """Every complete row of earlier sittings' logs."""
+    out = []
+    for path in paths:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
 def step0_tasks() -> list[dict[str, Any]]:
     """References for every shape, window and free-transfer count; checks where declared."""
     tasks: list[dict[str, Any]] = []
@@ -354,6 +397,13 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     parser.add_argument("--service-processes", type=int, default=2)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--load-script", type=Path, help="pcore-load.ps1; required for timing")
+    parser.add_argument(
+        "--resume-from",
+        type=Path,
+        action="append",
+        default=[],
+        help="an earlier sitting's timing log; its reported cells are not run again",
+    )
     args = parser.parse_args()
     if args.plan == "order":
         for run in timing_order():
@@ -438,6 +488,11 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 "physical_cpus": psutil.cpu_count(logical=False),
                 "solver_threading": wasm_contract(),
                 "population": provenance,
+                "resumed_from": [
+                    {"file": path.name, "bytes": len(raw), "sha256": sha256(raw)}
+                    for path in args.resume_from
+                    for raw in [path.read_bytes()]
+                ],
             }
         )
         build = subprocess.run(
@@ -559,8 +614,9 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 return void
 
             triples = [runs[index : index + 3] for index in range(0, len(runs), 3)]
-            void_cells = [triple for triple in triples if run_cell(triple, repeat=False)]
-            for triple in void_cells:
+            left, owed = resumed_cells(triples, earlier_rows(args.resume_from))
+            void_cells = [triple for triple in left if run_cell(triple, repeat=False)]
+            for triple in sorted(owed + void_cells, key=lambda cell: cell[0]["run"]):
                 run_cell(triple, repeat=True)
             emit({"event": f"{args.plan}_finished"})
 
