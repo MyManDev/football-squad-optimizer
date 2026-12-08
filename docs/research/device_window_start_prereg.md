@@ -180,3 +180,30 @@ same references run alone did not abort. Step 0 now runs five Node processes, an
 reference that ends in an abort is run once more in a new process. Every attempt is
 recorded. The aborted launch's log is kept beside the others. Timed runs are unchanged: a
 timed run that aborts is a recorded failure and is not repeated.
+
+## Machine load rule
+
+Added on 8 December 2026 at the coordinating session's rule, before any timed run. The
+machine's logical processors 0 to 15 are its eight performance cores, two threads each,
+and 16 to 31 its efficiency cores; other programs' work runs on 16 to 31 from today. The
+timed runs use logical processors 0, 2, 6 and 10, one thread on each of four performance
+cores, so their sibling threads stay idle. The unit of timing is a cell: its three arm
+runs, one after another.
+
+- Right before each cell, with the timed runtime idle, the coordinator's load script
+  (`pcore-load.ps1`, five one-second samples) runs and its line is stored with the cell's
+  rows. The cell starts only when `pcore_busy_pct` is at most 10; otherwise the driver
+  waits a minute and measures again, for at most an hour, and stops the reading if the
+  cores stay busy.
+- During each run the driver records the mean busy percent of the performance-core
+  logical processors outside the timed set (other processes' load), of the timed set, and
+  of the efficiency cores.
+- A cell in which any run saw more than 10 percent mean busy on the performance-core
+  logical processors outside the timed set is void. Its rows are kept and marked, and the
+  cell runs once more after the last cell. If the repeat is void too, the cell leaves the
+  verdicts and the record says so.
+- Efficiency-core load has no void rule. It is recorded beside every run, because the chip
+  shares one power budget and that load can lower the performance cores' clocks.
+- No timed run of this reading overlaps another, and none of this program's untimed work
+  runs on the performance cores while a timed cell runs. Step 0 is untimed and may run in
+  parallel before the timed runs start.

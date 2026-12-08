@@ -21,6 +21,7 @@ import hashlib
 import json
 import subprocess
 import threading
+import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import contextmanager
@@ -49,6 +50,10 @@ REFERENCE_CAP_SECONDS = 900
 UNIQUENESS_CAP_SECONDS = 300
 PROBE = {"count": 300_000_000, "warmup": 50_000_000}
 FIXTURE = ROOT / "web/src/fixtures/device-plan/horizons.json"
+# The machine's performance cores are logical processors 0 to 15, its efficiency cores 16 to 31.
+P_CORES = tuple(range(16))
+E_CORES = tuple(range(16, 32))
+QUIET_PCORE_PCT = 10.0
 
 
 def members_by_free_transfers(problem: dict[str, Any], free: int) -> list[dict[str, Any]]:
@@ -305,6 +310,41 @@ def service_reference(
     }
 
 
+def load_line(script: Path) -> dict[str, Any]:
+    """The coordinator's P-core and E-core busy reading, five one-second samples."""
+    out = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    ).stdout.strip()
+    line = out.splitlines()[-1]
+    values = dict(part.split("=", 1) for part in line.split(" ", 2))
+    return {
+        "line": line,
+        "pcore_busy_pct": float(values["pcore_busy_pct"].replace(",", ".")),
+        "ecore_busy_pct": float(values["ecore_busy_pct"].replace(",", ".")),
+    }
+
+
+def quiet_start(script: Path, emit: Callable[[Any], None], cell: list[int]) -> dict[str, Any]:
+    """Wait, a minute at a time for at most an hour, until the P-cores are quiet."""
+    for attempt in range(60):
+        load = load_line(script)
+        emit({"event": "load_check", "cell_runs": cell, "attempt": attempt} | load)
+        if load["pcore_busy_pct"] <= QUIET_PCORE_PCT:
+            return load
+        time.sleep(60)
+    raise RuntimeError("The performance cores did not become quiet within an hour")
+
+
+def busy(per_cpu: list[float], cpus: Iterator[int] | tuple[int, ...] | list[int]) -> float:
+    values = [per_cpu[i] for i in cpus]
+    return round(sum(values) / len(values), 2)
+
+
 def main() -> None:  # pragma: no cover - opt-in Windows reading
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", choices=["smoke", "step0", "timing", "order"], required=True)
@@ -313,6 +353,7 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     parser.add_argument("--processes", type=int, default=5)
     parser.add_argument("--service-processes", type=int, default=2)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--load-script", type=Path, help="pcore-load.ps1; required for timing")
     args = parser.parse_args()
     if args.plan == "order":
         for run in timing_order():
@@ -383,6 +424,14 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 "reference_cap_seconds": REFERENCE_CAP_SECONDS,
                 "uniqueness_cap_seconds": UNIQUENESS_CAP_SECONDS,
                 "probe": PROBE,
+                "load_rule": {
+                    "script": str(args.load_script) if args.load_script else None,
+                    "script_sha256": sha256(args.load_script.read_bytes())
+                    if args.load_script
+                    else None,
+                    "quiet_pcore_pct": QUIET_PCORE_PCT,
+                    "unit": "cell (three arm runs in a row)",
+                },
                 "logical_cpu_affinity": cpus if args.plan != "step0" else None,
                 "selected_cpu_topology": topology if args.plan != "step0" else None,
                 "logical_cpus": psutil.cpu_count(),
@@ -457,34 +506,62 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
             if args.plan == "smoke"
             else timing_order()
         )
+        if args.plan == "timing" and args.load_script is None:
+            raise ValueError("Timed runs need the P-core load script")
+        others = [cpu for cpu in P_CORES if cpu not in cpus]
         with pinned_browser(cpus, emit) as controller:
-            psutil.cpu_percent(None)
-            for run in runs:
-                member = cells[run["free_transfers"], run["window"], run["shape"]]
-                controller.send(
-                    {
-                        "command": "stage-run",
-                        "label": run | {"member": member["member"]},
-                        "warmup": warmup,
-                        "probe": PROBE,
-                        "run": {
-                            "request": {
-                                "id": run["run"] + 1,
-                                "document": document,
-                                "entry": member["entry"],
-                                "window": run["window"],
-                            },
-                            "arm": run["arm"],
-                            "seed": run["seed"],
-                            "cap_seconds": TIMING_CAP_SECONDS,
-                        },
-                    }
+
+            def run_cell(triple: list[dict[str, Any]], repeat: bool) -> bool:
+                """One cell's three arms in a row; True when the cell is void."""
+                before = (
+                    quiet_start(args.load_script, emit, [run["run"] for run in triple])
+                    if args.plan == "timing"
+                    else None
                 )
-                result = controller.receive()
-                if result.get("event") != "stage_sample":
-                    raise RuntimeError(f"Unexpected stage reply: {result.get('event')}")
-                result["system_cpu_percent"] = psutil.cpu_percent(None)
-                emit(result)
+                void = False
+                for run in triple:
+                    member = cells[run["free_transfers"], run["window"], run["shape"]]
+                    psutil.cpu_percent(None, percpu=True)
+                    controller.send(
+                        {
+                            "command": "stage-run",
+                            "label": run | {"member": member["member"]},
+                            "warmup": warmup,
+                            "probe": PROBE,
+                            "run": {
+                                "request": {
+                                    "id": run["run"] + 1,
+                                    "document": document,
+                                    "entry": member["entry"],
+                                    "window": run["window"],
+                                },
+                                "arm": run["arm"],
+                                "seed": run["seed"],
+                                "cap_seconds": TIMING_CAP_SECONDS,
+                            },
+                        }
+                    )
+                    result = controller.receive()
+                    per_cpu = psutil.cpu_percent(None, percpu=True)
+                    if result.get("event") != "stage_sample":
+                        raise RuntimeError(f"Unexpected stage reply: {result.get('event')}")
+                    load = {
+                        "p_other_busy_pct": busy(per_cpu, others),
+                        "p_timed_busy_pct": busy(per_cpu, cpus),
+                        "e_busy_pct": busy(per_cpu, E_CORES),
+                    }
+                    void = void or load["p_other_busy_pct"] > QUIET_PCORE_PCT
+                    emit(result | {"load": load, "load_before": before, "repeat": repeat})
+                if void:
+                    emit(
+                        {"event": "cell_void", "runs": [r["run"] for r in triple], "repeat": repeat}
+                    )
+                return void
+
+            triples = [runs[index : index + 3] for index in range(0, len(runs), 3)]
+            void_cells = [triple for triple in triples if run_cell(triple, repeat=False)]
+            for triple in void_cells:
+                run_cell(triple, repeat=True)
             emit({"event": f"{args.plan}_finished"})
 
 
