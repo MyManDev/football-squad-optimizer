@@ -310,3 +310,134 @@ def test_archive_shares_use_the_running_manager_count(tmp_path: Path) -> None:
 def test_the_locked_season_is_refused_before_any_file_is_read(tmp_path: Path) -> None:
     with pytest.raises(study.CrowdTransferError, match="locked"):
         study.archive_crowd_rows(tmp_path, ["2025-26"])
+
+
+def test_a_rung_that_reaches_the_wall_guard_is_not_proved() -> None:
+    projection = study.arm_projection(_pool(5), _pool(5)["base_points"])
+
+    def optimal_at_the_guard(frame: pd.DataFrame, config: OptimizationConfig) -> OptimizationResult:
+        result = optimize_squad(frame, config)
+        slow = {**result.diagnostics, "solve_time_seconds": study.LADDER_WALL_CAP_SECONDS}
+        return OptimizationResult(
+            solver_status=SolverStatus.OPTIMAL,
+            selected_squad=result.selected_squad,
+            starting_xi=result.starting_xi,
+            bench=result.bench,
+            captain=result.captain,
+            total_cost_tenths=result.total_cost_tenths,
+            projected_score=result.projected_score,
+            objective_value=result.objective_value,
+            diagnostics=slow,
+        )
+
+    arm = study.solve_arm(projection, solve=optimal_at_the_guard)
+    assert arm.solver_steps == (("deterministic_5", "OPTIMAL"),)
+    assert arm.longest_solve_seconds == study.LADDER_WALL_CAP_SECONDS
+    assert not arm.proved
+
+
+def test_a_same_week_share_adds_a_second_template_that_is_scored() -> None:
+    week = _week(6, 6)
+    reversed_share = week.pool["ownership_share"].to_numpy()[::-1].copy()
+    pool = week.pool.assign(**{study.SAME_WEEK_SHARE: reversed_share})
+    same = study.DecisionWeek(key=week.key, season=week.season, gameweek=6, pool=pool)
+    decisions = study.decide_week(same, None)
+    assert set(decisions.other_templates) == {study.SAME_WEEK_TEMPLATE}
+    assert study.decide_week(week, None).other_templates == {}
+    points = study.score_week(decisions, _outcomes(same, 6))
+    assert set(points) == {study.BASE, study.TEMPLATE, study.SAME_WEEK_TEMPLATE}
+    # The arms read the lagged share only: the same-week column changes no forecast.
+    assert study.crowd_terms(same.pool).equals(study.crowd_terms(week.pool))
+
+
+def test_the_holding_change_correlation_reads_consecutive_rounds_only() -> None:
+    crowd = pd.DataFrame(
+        {
+            "season": "2021-22",
+            "gameweek": [1, 2, 3, 1, 2, 3, 1, 2, 4],
+            "player_id": [1, 1, 1, 2, 2, 2, 3, 3, 3],
+            "selected": [10, 15, 12, 20, 18, 25, 5, 9, 30],
+            "transfers_balance": [0, 5, -3, 0, -2, 7, 0, 4, 100],
+        }
+    )
+    # Every change between consecutive rounds equals the later round's net transfers; the
+    # jump from round two to four is not consecutive and is left out.
+    assert study.holding_change_correlation(crowd) == pytest.approx({"2021-22": 1.0})
+
+
+def test_the_swap_parts_add_up_to_the_gap() -> None:
+    # Cells in order: planner eleven and armband, planner eleven with the crowd's armband,
+    # crowd eleven with the planner's armband, crowd eleven and armband.
+    parts = study.swap_parts([10.0, 13.0, 7.0, 12.0])
+    assert parts == pytest.approx({"total": 2.0, "eleven": -2.0, "captain": 4.0})
+    assert parts["eleven"] + parts["captain"] == pytest.approx(parts["total"])
+
+
+def test_the_armband_order_breaks_ties_by_player_id_and_refuses_a_missing_value() -> None:
+    assert study.armband_order([3, 1, 2], {1: 5.0, 2: 5.0, 3: 5.0}) == [1, 2, 3]
+    assert study.armband_order([3, 1, 2], {1: 1.0, 2: 5.0, 3: 2.0}) == [2, 3, 1]
+    with pytest.raises(study.CrowdTransferError, match="no armband value"):
+        study.armband_order([1, 2], {1: 1.0})
+
+
+def test_the_crossed_cells_keep_each_eleven_and_swap_only_the_armband() -> None:
+    planner = _decision(list(range(1, 12)), captain=11)
+    crowd = _decision(list(range(6, 17)), captain=6)
+    arm = study.ArmDecision(
+        decision=planner,
+        forecast={player: float(player) for player in range(1, 20)},
+        solver_steps=(("deterministic_5", "OPTIMAL"),),
+        proved=True,
+    )
+    shares = {player: 1.0 / player for player in range(1, 20)}
+    cells = study.swap_cells(arm, crowd, shares)
+    assert cells[0] is planner
+    assert cells[3] is crowd
+    assert [cell.starting_xi for cell in cells] == [
+        planner.starting_xi,
+        planner.starting_xi,
+        crowd.starting_xi,
+        crowd.starting_xi,
+    ]
+    assert [cell.bench for cell in cells[1:3]] == [planner.bench, crowd.bench]
+    # The planner's eleven under the crowd's rule takes its two most-held starters ...
+    assert (cells[1].captain_id, cells[1].vice_captain_id) == (1, 2)
+    # ... and the crowd's eleven under the planner's rule the two it rates highest.
+    assert (cells[2].captain_id, cells[2].vice_captain_id) == (16, 15)
+
+
+def _development_week(seed: int) -> study.DecisionWeek:
+    week = _week(6, seed)
+    base = week.pool["base_points"].to_numpy()
+    pool = week.pool.assign(
+        **{
+            study.SAME_WEEK_SHARE: week.pool["ownership_share"].to_numpy()[::-1].copy(),
+            f"{study.RIDGE_CONTROL}_points": base[::-1].copy(),
+            f"{study.FORM_WINDOW_CONTROL}_points": 0.5 * base + 1.0,
+        }
+    )
+    return study.DecisionWeek(
+        key=week.key,
+        season=week.season,
+        gameweek=week.gameweek,
+        pool=pool,
+        provenance={"players_without_earlier_round": 0},
+    )
+
+
+def test_the_swap_is_scored_for_every_planner_and_both_share_timings() -> None:
+    week = _development_week(6)
+    decisions = study.decide_week(week, None, reference_planners=study.REFERENCE_PLANNERS)
+    realized = _outcomes(week, 6)
+    points = study.score_week(decisions, realized)
+    swap = study.score_swap(decisions, week.pool, realized)
+    assert set(swap) == set(study.SWAP_PLANNERS)
+    templates = {"lagged": study.TEMPLATE, "same_week": study.SAME_WEEK_TEMPLATE}
+    for planner, timings in swap.items():
+        assert set(timings) == set(study.SHARE_TIMINGS)
+        for timing, cells in timings.items():
+            assert len(cells) == len(study.SWAP_CELLS)
+            # The uncrossed cells are the planner's own squad and the template itself.
+            assert (cells[0], cells[3]) == (points[planner], points[templates[timing]])
+            parts = study.swap_parts(cells)
+            assert parts["eleven"] + parts["captain"] == pytest.approx(parts["total"])

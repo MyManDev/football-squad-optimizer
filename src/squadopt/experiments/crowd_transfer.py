@@ -37,6 +37,7 @@ import numpy as np
 import pandas as pd
 
 from squadopt.backtest import build_walk_forward_folds, make_ridge_projection_builder
+from squadopt.contracts import identifier_sort_key
 from squadopt.data.sources.vaastav import (
     GAMEWEEK_FILE,
     ROSTER_FILE,
@@ -97,6 +98,25 @@ POSITIONS: Final = ("GK", "DEF", "MID", "FWD")
 OWNERSHIP_FLOOR: Final = 0.0005
 SQUAD_SIZE: Final = 15
 CROWD_TERMS: Final = ("ownership_logit", "transfer_flow")
+#: A development pool may carry the archive's same-round share beside the lagged one; the
+#: template is then built on it as well, as the ceiling of what the share's timing is worth.
+SAME_WEEK_SHARE: Final = "same_week_ownership_share"
+SAME_WEEK_TEMPLATE: Final = "template_same_week"
+
+#: The swap's four squads for one planner and one share timing, in this order: the
+#: planner's eleven or the crowd's, each under the planner's armband rule or the crowd's.
+SWAP_CELLS: Final = (
+    "planner_eleven_planner_captain",
+    "planner_eleven_crowd_captain",
+    "crowd_eleven_planner_captain",
+    "crowd_eleven_crowd_captain",
+)
+SWAP_PARTS: Final = ("total", "eleven", "captain")
+#: The planners the swap is read for, and the two share timings of a development fold.
+SWAP_PLANNERS: Final = (BASE, *REFERENCE_PLANNERS)
+SHARE_TIMINGS: Final = ("lagged", "same_week")
+PLANNER_ELEVEN_CROWD_ARMBAND: Final = "crowd_transfer_planner_eleven_crowd_armband_v1"
+CROWD_ELEVEN_PLANNER_ARMBAND: Final = "crowd_transfer_crowd_eleven_planner_armband_v1"
 
 SOLVER_LADDER: Final = (5.0, 20.0, 80.0, 320.0)
 LADDER_WALL_CAP_SECONDS: Final = 3_600.0
@@ -193,6 +213,7 @@ class ArmDecision:
     forecast: Mapping[object, float]
     solver_steps: tuple[tuple[str, str], ...]
     proved: bool
+    longest_solve_seconds: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -205,6 +226,7 @@ class WeekDecisions:
     arms: Mapping[str, ArmDecision]
     template: FrozenSquadDecision
     calibrations: Mapping[str, Calibration]
+    other_templates: Mapping[str, FrozenSquadDecision] = field(default_factory=dict)
 
     @property
     def proved(self) -> bool:
@@ -359,15 +381,19 @@ def solve_arm(
     """Solve one column's squad, climbing the ladder until the solve is proved.
 
     The decision kept is the last one solved: the proved one where a rung proves it, the top
-    rung's incumbent where none does. The column and the steps travel with it.
+    rung's incumbent where none does. The column and the steps travel with it. The budget is
+    the work limit; the wall-clock cap is a guard, and a column any of whose rungs reached it
+    counts as unproved, so no decision that counts as proved depends on the machine's speed.
     """
 
     steps: list[tuple[str, str]] = []
     kept: OptimizationResult | None = None
+    longest = 0.0
     for label, config in ladder_configs(ladder):
         result = solve(projection, config)
         status = result.solver_status.value
         steps.append((label, status))
+        longest = max(longest, float(str(result.diagnostics.get("solve_time_seconds", 0.0))))
         if result.has_solution and result.captain is not None:
             kept = result
         if status == PROVED_STATUS:
@@ -385,7 +411,8 @@ def solve_arm(
         decision=complete_optimization_decision(kept),
         forecast=forecast,
         solver_steps=tuple(steps),
-        proved=steps[-1][1] == PROVED_STATUS,
+        proved=steps[-1][1] == PROVED_STATUS and longest < LADDER_WALL_CAP_SECONDS,
+        longest_solve_seconds=longest,
     )
 
 
@@ -436,6 +463,10 @@ def decide_week(
         name: solve_arm(arm_projection(week.pool, values), ladder=ladder, solve=solve)
         for name, values in columns.items()
     }
+    other_templates: dict[str, FrozenSquadDecision] = {}
+    if SAME_WEEK_SHARE in week.pool.columns:
+        same_week = week.pool.assign(ownership_share=week.pool[SAME_WEEK_SHARE])
+        other_templates[SAME_WEEK_TEMPLATE] = template_decision(same_week, build=build)
     return WeekDecisions(
         key=week.key,
         season=week.season,
@@ -443,6 +474,7 @@ def decide_week(
         arms=arms,
         template=template_decision(week.pool, build=build),
         calibrations=calibrations,
+        other_templates=other_templates,
     )
 
 
@@ -490,7 +522,103 @@ def decision_change(first: FrozenSquadDecision, second: FrozenSquadDecision) -> 
             set(first.squad["player_id"].tolist()) - set(second.squad["player_id"].tolist())
         ),
         "starters_changed": len(set(first.starting_xi) - set(second.starting_xi)),
-        "captain_changed": first.captain_id != second.captain_id,
+        "captain_changed": bool(first.captain_id != second.captain_id),
+    }
+
+
+def armband_order(starters: Sequence[object], values: Mapping[object, float]) -> list[object]:
+    """Starters by value, highest first, ties by player id ascending."""
+
+    ranked: list[tuple[float, tuple[int, str], object]] = []
+    for player in starters:
+        if player not in values:
+            raise CrowdTransferError(f"Starter {player!r} has no armband value.")
+        value = float(values[player])
+        if not math.isfinite(value):
+            raise CrowdTransferError(f"Starter {player!r} has a non-finite armband value.")
+        ranked.append((-value, identifier_sort_key(player), player))
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    return [player for _, _, player in ranked]
+
+
+def with_armband(
+    decision: FrozenSquadDecision, values: Mapping[object, float], *, policy: str
+) -> FrozenSquadDecision:
+    """The same squad, eleven and bench with the armband pair re-chosen by ``values``."""
+
+    order = armband_order(decision.starting_xi, values)
+    return FrozenSquadDecision(
+        squad=decision.squad,
+        starting_xi=decision.starting_xi,
+        bench=decision.bench,
+        captain_id=order[0],
+        vice_captain_id=order[1],
+        completion_policy=policy,
+    )
+
+
+def swap_cells(
+    planner: ArmDecision, template: FrozenSquadDecision, shares: Mapping[object, float]
+) -> tuple[FrozenSquadDecision, ...]:
+    """The swap's four squads in `SWAP_CELLS` order.
+
+    The crossed two keep a squad, eleven and bench and re-choose only the armband pair: the
+    planner's eleven takes its two most-held starters, the crowd's eleven the two the
+    planner's column rates highest. The template's own pair is its two most-held starters,
+    so each armband rule is the same rule on both elevens.
+    """
+
+    return (
+        planner.decision,
+        with_armband(planner.decision, shares, policy=PLANNER_ELEVEN_CROWD_ARMBAND),
+        with_armband(template, planner.forecast, policy=CROWD_ELEVEN_PLANNER_ARMBAND),
+        template,
+    )
+
+
+def swap_parts(points: Sequence[float]) -> dict[str, float]:
+    """Crowd minus planner, and its eleven and captain parts, from the four squads' points.
+
+    Each part averages its effect over the two orders in which the swap can be walked, so
+    the two parts add up to the total in every week.
+    """
+
+    planner_planner, planner_crowd, crowd_planner, crowd_crowd = (float(value) for value in points)
+    return {
+        "total": crowd_crowd - planner_planner,
+        "eleven": ((crowd_planner - planner_planner) + (crowd_crowd - planner_crowd)) / 2.0,
+        "captain": ((planner_crowd - planner_planner) + (crowd_crowd - crowd_planner)) / 2.0,
+    }
+
+
+def score_swap(
+    decisions: WeekDecisions, pool: pd.DataFrame, realized: pd.DataFrame
+) -> dict[str, dict[str, list[float]]]:
+    """The official points of every planner's four swap squads under both share timings.
+
+    Needs a development pool, which carries the same round's share beside the lagged one,
+    and the week's same-round template.
+    """
+
+    _require_outcomes(realized, label=decisions.key)
+    players = pool["player_id"].tolist()
+    shares = {
+        "lagged": dict(zip(players, pool["ownership_share"].tolist(), strict=True)),
+        "same_week": dict(zip(players, pool[SAME_WEEK_SHARE].tolist(), strict=True)),
+    }
+    templates = {
+        "lagged": decisions.template,
+        "same_week": decisions.other_templates[SAME_WEEK_TEMPLATE],
+    }
+    return {
+        planner: {
+            timing: [
+                float(score_frozen_squad_decision(cell, realized).total_points)
+                for cell in swap_cells(decisions.arms[planner], templates[timing], shares[timing])
+            ]
+            for timing in SHARE_TIMINGS
+        }
+        for planner in SWAP_PLANNERS
     }
 
 
@@ -571,6 +699,8 @@ def score_week(decisions: WeekDecisions, realized: pd.DataFrame) -> dict[str, fl
         for name, arm in decisions.arms.items()
     }
     scored[TEMPLATE] = float(score_frozen_squad_decision(decisions.template, realized).total_points)
+    for name, template in decisions.other_templates.items():
+        scored[name] = float(score_frozen_squad_decision(template, realized).total_points)
     return scored
 
 
@@ -775,10 +905,37 @@ def archive_crowd_rows(archive_root: Path, seasons: Sequence[str]) -> pd.DataFra
         rounds["season"] = season
         pieces.append(
             rounds.loc[
-                :, ["season", "gameweek", "player_id", "ownership_share", "net_transfer_share"]
+                :,
+                [
+                    "season",
+                    "gameweek",
+                    "player_id",
+                    "ownership_share",
+                    "net_transfer_share",
+                    "selected",
+                    "transfers_balance",
+                ],
             ]
         )
     return pd.concat(pieces, ignore_index=True)
+
+
+def holding_change_correlation(crowd: pd.DataFrame) -> dict[str, float]:
+    """Per season, the correlation of a player's change in holdings between consecutive
+    rounds with the later round's net transfers.
+
+    A value near one says a round's recorded holdings already include that round's
+    transfers, so they were recorded after its deadline and only the lagged round is
+    available before it.
+    """
+
+    result: dict[str, float] = {}
+    for season, rows in crowd.sort_values(["season", "player_id", "gameweek"]).groupby("season"):
+        previous = rows.groupby("player_id")["selected"].shift(1)
+        consecutive = rows["gameweek"] - rows.groupby("player_id")["gameweek"].shift(1) == 1
+        change = (rows["selected"] - previous)[consecutive]
+        result[str(season)] = float(change.corr(rows.loc[consecutive, "transfers_balance"]))
+    return result
 
 
 def lagged_crowd(crowd: pd.DataFrame, *, season: str, gameweek: int) -> pd.DataFrame:
@@ -859,10 +1016,15 @@ def load_development_weeks(
             ["player_id", "predicted_points"],
         ].rename(columns={"predicted_points": f"{FORM_WINDOW_CONTROL}_points"})
         lagged = lagged_crowd(crowd, season=season, gameweek=gameweek)
+        same = crowd.loc[
+            (crowd["season"] == season) & (crowd["gameweek"] == gameweek),
+            ["player_id", "ownership_share"],
+        ].rename(columns={"ownership_share": SAME_WEEK_SHARE})
         pool = (
             base.merge(ridge_points, on="player_id", how="left", validate="one_to_one")
             .merge(block, on="player_id", how="left", validate="one_to_one")
             .merge(lagged, on="player_id", how="left", validate="one_to_one")
+            .merge(same, on="player_id", how="left", validate="one_to_one")
         )
         planners = [f"{name}_points" for name in REFERENCE_PLANNERS]
         if bool(pool[planners].isna().any().any()):
@@ -870,6 +1032,7 @@ def load_development_weeks(
         missing = int(pool["ownership_share"].isna().sum())
         pool["ownership_share"] = pool["ownership_share"].fillna(0.0)
         pool["net_transfer_share"] = pool["net_transfer_share"].fillna(0.0)
+        pool[SAME_WEEK_SHARE] = pool[SAME_WEEK_SHARE].fillna(0.0)
         weeks.append(
             DecisionWeek(
                 key=fold.fold_id,
@@ -890,6 +1053,7 @@ def load_development_weeks(
             "component_model_version": handoff.model_version,
             "seasons": list(development),
             "folds": len(weeks),
+            "holding_change_correlation": holding_change_correlation(crowd),
         },
     )
 

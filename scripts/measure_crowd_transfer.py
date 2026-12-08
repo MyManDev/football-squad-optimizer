@@ -25,13 +25,19 @@ import argparse
 import hashlib
 import json
 import math
+import os
+import platform
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from statistics import fmean
-from typing import Any
+from typing import Any, Final
 
+import numpy as np
 import pandas as pd
 from scripts._forecast_level_forward_inputs import week_outcomes
 from scripts._provenance import DEFAULT_ARCHIVE_ROOT, REPOSITORY_ROOT, _git_revision, write_json
@@ -48,19 +54,27 @@ from squadopt.experiments.crowd_transfer import (
     CALIBRATED,
     CONTRACT_VERSION,
     CROWD_CALIBRATED,
+    CROWD_TERMS,
     DELTA_POINTS,
     DEVELOPMENT_BURN_IN_FOLDS,
     FIRST_SCORED_GAMEWEEK,
     FIRST_TRAINING_GAMEWEEK,
     FORECAST_ARMS,
+    LADDER_WALL_CAP_SECONDS,
     LAST_SCORED_GAMEWEEK,
     MIN_SCORED_WEEKS,
+    POSITIONS,
     PRIMARY_CONTRAST,
     PROSPECTIVE_SEASON,
     PROTOCOL,
     REFERENCE_PLANNERS,
+    SAME_WEEK_TEMPLATE,
     SECONDARY_CONTRASTS,
+    SHARE_TIMINGS,
     SOLVER_LADDER,
+    SWAP_CELLS,
+    SWAP_PARTS,
+    SWAP_PLANNERS,
     TEMPLATE,
     CrowdTransferError,
     DecisionWeek,
@@ -73,9 +87,11 @@ from squadopt.experiments.crowd_transfer import (
     player_variance,
     power_against_delta,
     registered_reading,
+    score_swap,
     score_week,
     selection_optimism,
     summarize_contrast,
+    swap_parts,
     variance_table,
     walk_forward,
     weeks_for_power,
@@ -103,7 +119,8 @@ COMPONENT_FILES = (
 
 
 class VoidWeek(Exception):
-    """A week whose issued model is neither the registered version nor its base."""
+    """A week the registered version cannot be bound to: its deciding run served another
+    model and stored neither the registered version nor its base for the same capture."""
 
 
 # --- binding a 2026-27 week -------------------------------------------------------------------
@@ -167,6 +184,39 @@ def _issued(
     return next(iter(matches.values()))
 
 
+def _companion(handoff_root: Path, inputs: RecommendationInputs) -> InSeasonProjection | None:
+    """The registered version, or else its base, stored for the same capture beside a handoff
+    of another model; None when the run stored neither.
+
+    Each is a function of the capture and the frozen training seasons alone, so a companion
+    carries no information the deciding run did not have. More than one of a version is
+    refused rather than chosen between.
+    """
+
+    gameweek = inputs.deadline.gameweek
+    archive = handoff_root / "by-capture" / inputs.snapshot_id
+    found: dict[str, dict[str, InSeasonProjection]] = {}
+    for path in sorted(archive.glob("*.json")):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != path.stem:
+            raise SystemExit(f"GW{gameweek}: an archived handoff fails its content address.")
+        handoff = read_projection_handoff(path)
+        if (handoff.source_snapshot_id, handoff.season, handoff.gameweek) != (
+            inputs.snapshot_id,
+            PROSPECTIVE_SEASON,
+            gameweek,
+        ):
+            continue
+        if handoff.model_version in (REGISTERED_VERSION, COMPONENT_MODEL_VERSION):
+            found.setdefault(handoff.model_version, {})[handoff.fingerprint] = handoff
+    for model in (REGISTERED_VERSION, COMPONENT_MODEL_VERSION):
+        stored = found.get(model, {})
+        if len(stored) > 1:
+            raise SystemExit(f"GW{gameweek}: the capture stores more than one {model} handoff.")
+        if stored:
+            return next(iter(stored.values()))
+    return None
+
+
 def _registered(snapshot: CapturedSnapshot, issued: InSeasonProjection) -> InSeasonProjection:
     """The registered version: the issued handoff itself, or the repair added to its base."""
 
@@ -220,7 +270,13 @@ def bind_week(
             f"GW{gameweek}: the capture and the publication are not before the deadline."
         )
     issued = _issued(handoff_root, inputs, _published(record, gameweek, "expected_scaled"))
-    registered = _registered(snapshot, issued)
+    source = issued
+    if issued.model_version not in (REGISTERED_VERSION, COMPONENT_MODEL_VERSION):
+        companion = _companion(handoff_root, inputs)
+        if companion is None:
+            raise VoidWeek(f"issued {issued.model_version}, no registered or base handoff stored")
+        source = companion
+    registered = _registered(snapshot, source)
     table = project(inputs, in_season=registered).table
     pool = table.loc[:, ["player_id", "name", "team_id", "position", "price_tenths"]].copy()
     pool["base_points"] = table["expected_points"].astype("float64").clip(lower=0.0)
@@ -239,8 +295,9 @@ def bind_week(
             "hours_before_deadline": round((deadline - captured).total_seconds() / 3600.0, 2),
             "issued_model_version": issued.model_version,
             "issued_fingerprint": issued.fingerprint,
+            "companion_fingerprint": None if source is issued else source.fingerprint,
             "registered_fingerprint": registered.fingerprint,
-            "rebuilt_from_base": issued.model_version != REGISTERED_VERSION,
+            "rebuilt_from_base": source.model_version != REGISTERED_VERSION,
         },
     )
 
@@ -307,6 +364,41 @@ def _steps(decisions: WeekDecisions) -> dict[str, object]:
     return {
         name: {"steps": [list(step) for step in arm.solver_steps], "proved": arm.proved}
         for name, arm in decisions.arms.items()
+    }
+
+
+def _proof(decisions: WeekDecisions) -> dict[str, str | None]:
+    """The rung that proved each column of a week, or None where none did."""
+
+    return {
+        name: arm.solver_steps[-1][0] if arm.proved else None
+        for name, arm in decisions.arms.items()
+    }
+
+
+def solver_block(decided: Sequence[WeekDecisions]) -> dict[str, object]:
+    """The run's solves: how many proved, at which rung, which did not, and the guard.
+
+    The budget is the ladder's work limits. The longest wall time is reported so a reader
+    can see the wall-clock guard never came near binding; it is a fact about the machine and
+    decides nothing.
+    """
+
+    solves = [
+        (decisions.key, name, arm) for decisions in decided for name, arm in decisions.arms.items()
+    ]
+    proved_at = Counter(arm.solver_steps[-1][0] for _, _, arm in solves if arm.proved)
+    return {
+        "ladder_work_limits": list(SOLVER_LADDER),
+        "wall_clock_guard_seconds": LADDER_WALL_CAP_SECONDS,
+        "solves": len(solves),
+        "proved": sum(1 for _, _, arm in solves if arm.proved),
+        "proved_at_rung": dict(sorted(proved_at.items())),
+        "unproved": [f"{key}:{name}" for key, name, arm in solves if not arm.proved],
+        "longest_solve_seconds": max(
+            (arm.longest_solve_seconds for _, _, arm in solves), default=0.0
+        ),
+        "templates": "every template is a proved optimum; the builder refuses any other",
     }
 
 
@@ -454,7 +546,7 @@ def scored_rows(
                 "week": week.key,
                 "provenance": dict(week.provenance),
                 "points": points,
-                "solver": _steps(decisions),
+                "proved_at": _proof(decisions),
                 "calibrations": {
                     name: fit.as_record() for name, fit in decisions.calibrations.items()
                 },
@@ -504,51 +596,179 @@ def _development(arguments: argparse.Namespace) -> DevelopmentWeeks:
     )
 
 
+#: The development record's per-fold columns, in order. Points and the crossed swap squads
+#: are official points; a column a burn-in fold has no decision for is null there.
+DECIDED: Final = (*FORECAST_ARMS, *REFERENCE_PLANNERS)
+POINT_COLUMNS: Final = (*DECIDED, TEMPLATE, SAME_WEEK_TEMPLATE)
+CROSSED: Final = SWAP_CELLS[1:3]
+
+
+def fold_columns() -> list[str]:
+    return [
+        "week",
+        "players_without_earlier_round",
+        *(f"points.{name}" for name in POINT_COLUMNS),
+        *(
+            f"swap.{planner}.{timing}.{cell}"
+            for planner in SWAP_PLANNERS
+            for timing in SHARE_TIMINGS
+            for cell in CROSSED
+        ),
+        *(f"optimism.{name}.{kind}" for name in DECIDED for kind in ("per_starter", "captain")),
+        *(f"proved_at.{name}" for name in DECIDED),
+        "crowd_terms_changed.squad_players",
+        "crowd_terms_changed.starters",
+        "crowd_terms_changed.captain",
+        *(f"refit.{CALIBRATED}.{term}" for term in (*POSITIONS, "slope")),
+        *(f"refit.{CROWD_CALIBRATED}.{term}" for term in (*POSITIONS, "slope", *CROWD_TERMS)),
+    ]
+
+
+def _refit(decisions: WeekDecisions, name: str, terms: Sequence[str]) -> list[float | None]:
+    fit = decisions.calibrations.get(name)
+    if fit is None:
+        return [None] * len(terms)
+    values = {**fit.intercepts, "slope": fit.slope, **fit.crowd}
+    return [round(float(values[term]), 6) for term in terms]
+
+
+def fold_row(
+    week: DecisionWeek,
+    decisions: WeekDecisions,
+    points: Mapping[str, float],
+    swap: Mapping[str, Mapping[str, Sequence[float]]],
+    realized: pd.DataFrame,
+) -> list[object]:
+    """One fold of the development record, in `fold_columns` order."""
+
+    arms = decisions.arms
+    optimism: list[float | None] = []
+    for name in DECIDED:
+        if name in arms:
+            values = selection_optimism(arms[name], realized)
+            optimism += [values["per_starter"], values["captain"]]
+        else:
+            optimism += [None, None]
+    if CROWD_CALIBRATED in arms:
+        change = decision_change(arms[CROWD_CALIBRATED].decision, arms[CALIBRATED].decision)
+        changed: list[object] = [
+            change["squad_players_changed"],
+            change["starters_changed"],
+            change["captain_changed"],
+        ]
+    else:
+        changed = [None, None, None]
+    return [
+        week.key,
+        week.provenance["players_without_earlier_round"],
+        *(points.get(name) for name in POINT_COLUMNS),
+        *(
+            swap[planner][timing][index]
+            for planner in SWAP_PLANNERS
+            for timing in SHARE_TIMINGS
+            for index in (1, 2)
+        ),
+        *optimism,
+        *(
+            (arms[name].solver_steps[-1][0] if arms[name].proved else "unproved")
+            if name in arms
+            else None
+            for name in DECIDED
+        ),
+        *changed,
+        *_refit(decisions, CALIBRATED, (*POSITIONS, "slope")),
+        *_refit(decisions, CROWD_CALIBRATED, (*POSITIONS, "slope", *CROWD_TERMS)),
+    ]
+
+
+def _swap_values(
+    every_fold: Sequence[tuple[WeekDecisions, Mapping[str, float]]],
+    swaps: Mapping[str, Mapping[str, Mapping[str, Sequence[float]]]],
+    planner: str,
+    timing: str,
+    part: str,
+) -> list[tuple[str, float]]:
+    return [
+        (decisions.season, swap_parts(swaps[decisions.key][planner][timing])[part])
+        for decisions, _ in every_fold
+    ]
+
+
 def run_development(arguments: argparse.Namespace) -> dict[str, object]:
-    """The exploratory reading: the arms from fold nine on, the planners on every fold."""
+    """The exploratory reading: the arms from fold nine on, the planners and the swap on
+    every fold, all under the one ladder."""
 
     development = _development(arguments)
+    weeks = {week.key: week for week in development.weeks}
+    outcomes = development.outcomes
     burn_in = development.weeks[:DEVELOPMENT_BURN_IN_FOLDS]
     planners_only = _decide_all(
         [(week, None, REFERENCE_PLANNERS) for week in burn_in], arguments.workers
     )
-    scored, rows = scored_rows(
+    scored, _ = scored_rows(
         development.weeks,
-        development.outcomes,
+        outcomes,
         first_target=DEVELOPMENT_BURN_IN_FOLDS,
         workers=arguments.workers,
         reference_planners=REFERENCE_PLANNERS,
     )
     every_fold = [
-        (decisions, score_week(decisions, development.outcomes[decisions.key]))
-        for decisions in planners_only
+        (decisions, score_week(decisions, outcomes[decisions.key])) for decisions in planners_only
     ] + list(scored)
-    planners = (BASE, *REFERENCE_PLANNERS)
+    swaps = {
+        decisions.key: score_swap(decisions, weeks[decisions.key].pool, outcomes[decisions.key])
+        for decisions, _ in every_fold
+    }
+    for decisions, points in every_fold:
+        for planner in SWAP_PLANNERS:
+            for timing, template in zip(SHARE_TIMINGS, (TEMPLATE, SAME_WEEK_TEMPLATE), strict=True):
+                cells = swaps[decisions.key][planner][timing]
+                if (cells[0], cells[3]) != (points[planner], points[template]):
+                    raise CrowdTransferError(f"{decisions.key}: a swap squad is not its source.")
     optimism = {
-        planner: [
-            selection_optimism(decisions.arms[planner], development.outcomes[decisions.key])
+        name: [
+            selection_optimism(decisions.arms[name], outcomes[decisions.key])
             for decisions, _ in every_fold
+            if name in decisions.arms
         ]
-        for planner in planners
+        for name in DECIDED
     }
     return {
         "identity": dict(development.identity),
         "burn_in_folds": DEVELOPMENT_BURN_IN_FOLDS,
+        "solver": solver_block([decisions for decisions, _ in every_fold]),
         "reading": reading(scored),
-        "planners": {
-            planner: {
-                "folds": len(every_fold),
-                "crowd_gap": summarize_contrast(_contrast_values(every_fold, TEMPLATE, planner)),
-                "selection_optimism_per_starter": fmean(row["per_starter"] for row in values),
-                "selection_optimism_captain": fmean(row["captain"] for row in values),
-                "solves_proved": sum(1 for d, _ in every_fold if d.arms[planner].proved),
+        "selection_optimism": {
+            name: {
+                "folds": len(values),
+                "per_starter": fmean(row["per_starter"] for row in values),
+                "captain": fmean(row["captain"] for row in values),
             }
-            for planner, values in optimism.items()
+            for name, values in optimism.items()
         },
-        "weeks": rows,
-        "planner_points_by_fold": [
-            {"week": decisions.key, "points": points} for decisions, points in every_fold
-        ],
+        "swap": {
+            planner: {
+                timing: {
+                    part: summarize_contrast(_swap_values(every_fold, swaps, planner, timing, part))
+                    for part in SWAP_PARTS
+                }
+                for timing in SHARE_TIMINGS
+            }
+            for planner in SWAP_PLANNERS
+        },
+        "folds": {
+            "columns": fold_columns(),
+            "rows": [
+                fold_row(
+                    weeks[decisions.key],
+                    decisions,
+                    points,
+                    swaps[decisions.key],
+                    outcomes[decisions.key],
+                )
+                for decisions, points in every_fold
+            ],
+        },
     }
 
 
@@ -577,6 +797,7 @@ def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
         "scored_weeks": len(scored),
         "minimum_scored_weeks": MIN_SCORED_WEEKS,
         "public_record_sha256": record.sha256,
+        "solver": solver_block([decisions for decisions, _ in scored]),
         "weeks": rows,
     }
     if len(scored) >= 2:
@@ -605,6 +826,8 @@ def _markdown(mode: str, result: Mapping[str, Any]) -> str:
             lines += [f"| {key} | {_cell(value)} |" for key, value in sorted(summary.items())]
             lines.append("")
         return "\n".join(lines)
+    if mode == "development":
+        return "\n".join(lines + _development_markdown(result)) + "\n"
     primary = result["reading"]["primary"]
     lines += [
         f"Registered reading: **{primary['registered_reading']['reading']}**"
@@ -621,6 +844,74 @@ def _markdown(mode: str, result: Mapping[str, Any]) -> str:
                 f"| 90% interval, seed {seed} | {interval[0]:+.3f} to {interval[1]:+.3f} |"
             )
     return "\n".join(lines) + "\n"
+
+
+def _interval_text(summary: Mapping[str, Any], seed: str = "0") -> str:
+    low, high = summary["interval_90_by_seed"][seed]
+    return f"{summary['mean']:+.2f} [{low:+.2f}, {high:+.2f}]"
+
+
+def _development_markdown(result: Mapping[str, Any]) -> list[str]:
+    primary = result["reading"]["primary"]
+    contrasts = {"crowd_calibrated_minus_calibrated": primary["summary"]}
+    contrasts.update(result["reading"]["secondary"])
+    lines = [
+        "Exploratory. The development folds' crowd fields carry no timestamp, so this reading "
+        "decides nothing; the shares are the latest earlier round's.",
+        "",
+        "## Transfer test, folds 9 to 147",
+        "",
+        "| Contrast | Folds | Mean [90% interval], seed 0 | Seed 1 | Seed 2 |",
+        "| --- | ---: | --- | --- | --- |",
+    ]
+    for name, summary in contrasts.items():
+        seeds = [summary["interval_90_by_seed"][seed] for seed in ("1", "2")]
+        lines.append(
+            f"| {name} | {summary['weeks']} | {_interval_text(summary)} | "
+            + " | ".join(f"[{low:+.2f}, {high:+.2f}]" for low, high in seeds)
+            + " |"
+        )
+    lines += [
+        "",
+        "The season reading's rule applied to these folds: "
+        f"`{primary['registered_reading']['reading']}`.",
+        "",
+        "## Swap, all 147 folds",
+        "",
+        "| Planner | Shares | Crowd minus planner | Eleven | Captain |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for planner, timings in result["swap"].items():
+        for timing, parts in timings.items():
+            cells = " | ".join(_interval_text(parts[part]) for part in SWAP_PARTS)
+            lines.append(f"| {planner} | {timing} | {cells} |")
+    lines += [
+        "",
+        "## Selection optimism, forecast minus realized",
+        "",
+        "| Column | Folds | Per starter | Captain |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for name, values in result["selection_optimism"].items():
+        lines.append(
+            f"| {name} | {values['folds']} | {values['per_starter']:+.3f} | "
+            f"{values['captain']:+.3f} |"
+        )
+    solver = result["solver"]
+    unproved = ", ".join(solver["unproved"]) or "none"
+    correlation = result["identity"]["holding_change_correlation"]
+    lines += [
+        "",
+        f"Solves: {solver['proved']} of {solver['solves']} proved, unproved: {unproved}; "
+        f"longest single solve {solver['longest_solve_seconds']:.1f} s against a guard of "
+        f"{solver['wall_clock_guard_seconds']:.0f} s.",
+        "",
+        "Change in holdings between consecutive rounds against the later round's net "
+        "transfers, correlation by season: "
+        + ", ".join(f"{season} {value:.3f}" for season, value in correlation.items())
+        + ".",
+    ]
+    return lines
 
 
 def _cell(value: object) -> str:
@@ -647,25 +938,74 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     return arguments
 
 
+def plain_json(value: object) -> object:
+    """The value with every numpy scalar replaced by the Python value it holds.
+
+    A record is written once, after every week is decided; a numpy scalar left in it would
+    stop the write and lose the run. Mappings become dicts and tuples lists, as JSON writes
+    them anyway.
+    """
+
+    if isinstance(value, Mapping):
+        return {key: plain_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [plain_json(item) for item in value]
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def plain_record(record: Mapping[str, object]) -> dict[str, object]:
+    """`plain_json` of a record, which stays a mapping."""
+
+    return {key: plain_json(value) for key, value in record.items()}
+
+
+def environment() -> dict[str, object]:
+    """The software and machine a record was made on. The solver's work limits do not depend
+    on the machine; its version does matter, so it is named."""
+
+    return {
+        "platform": platform.platform(),
+        "processor": platform.processor() or "unknown",
+        "logical_cpu_count": os.cpu_count(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "ortools": version("ortools"),
+    }
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parse_arguments(argv)
     commit, dirty = _git_revision()
     if dirty:
         raise SystemExit("Commit the runner first: a record names a clean commit.")
+    started = _now()
     runners = {"dry-run": run_dry, "development": run_development, "prospective": run_prospective}
     try:
         result = runners[arguments.mode](arguments)
     except CrowdTransferError as error:
         raise SystemExit(str(error)) from error
-    record = {
-        "contract_version": CONTRACT_VERSION,
-        "protocol": PROTOCOL,
-        "mode": arguments.mode,
-        "repository_commit": commit,
-        "solver_ladder": list(SOLVER_LADDER),
-        "forecast_arms": list(FORECAST_ARMS),
-        "result": result,
-    }
+    record = plain_record(
+        {
+            "contract_version": CONTRACT_VERSION,
+            "protocol": PROTOCOL,
+            "mode": arguments.mode,
+            "repository_commit": commit,
+            "started_at_utc": started,
+            "finished_at_utc": _now(),
+            "environment": environment(),
+            "workers": arguments.workers,
+            "solver_ladder": list(SOLVER_LADDER),
+            "forecast_arms": list(FORECAST_ARMS),
+            "result": result,
+        }
+    )
     markdown = _markdown(arguments.mode, result).encode("utf-8")
     if arguments.mode == "prospective":
         if write_document_once(record, arguments.json_output) != "written":
