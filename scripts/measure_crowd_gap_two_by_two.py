@@ -1098,8 +1098,12 @@ def _solver_line(solver: Mapping[str, object]) -> str:
     template = solver.get("template_step")
     if isinstance(template, Mapping):
         line += f" The step for {template['applies_to']} was {_step_budget(template)}."
-    workers = solver["process_workers"] if "process_workers" in solver else solver["workers"]
-    line += f" The folds were built in {_integer(workers)} worker processes"
+    workers = _integer(
+        solver["process_workers"] if "process_workers" in solver else solver["workers"]
+    )
+    # One worker or none builds every fold in the main process, as build_all does.
+    built = "in the main process" if workers <= 1 else f"in {workers} worker processes"
+    line += f" The folds were built {built}"
     if "search_workers" in solver:
         line += (
             f", every solve on {_integer(solver['search_workers'])} search worker at seed "

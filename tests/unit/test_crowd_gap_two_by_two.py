@@ -1156,6 +1156,9 @@ def test_a_run_writes_a_document_whose_split_adds_up_in_both_arms(
     assert markdown.index("Component system (primary)") < markdown.index("Form-window control")
     assert "The step for the ownership template was `deterministic_320`" in markdown
     assert "every solve on 1 search worker at seed 0" in markdown
+    # One worker builds the folds in the main process, as build_all does, not in a pool.
+    assert "The folds were built in the main process, every solve" in markdown
+    assert "worker processes" not in markdown
     assert chr(0x2014) not in markdown
 
 
