@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import { type PlanDraft } from "./intent";
-import { referenceCaptains, summarizeRevision } from "./planRevision";
+import { summarizeRevision } from "./planRevision";
 import { frozenForDraft, matchingScenarioReference, prepareOriginalScenario } from "./planScenario";
 
 const ENTRY = 35249001;
@@ -23,7 +23,7 @@ function referencePlan() {
   return { reference: summarizeRevision(plan)!, captain };
 }
 
-it("keeps the unaffected frozen lineup and exposes reference captains to chat", () => {
+it("keeps the unaffected frozen lineup", () => {
   const { reference, captain } = referencePlan();
   const draft: PlanDraft = {
     hard: [],
@@ -31,9 +31,6 @@ it("keeps the unaffected frozen lineup and exposes reference captains to chat", 
     keep_weeks: [1, 2],
     scenario: { kind: "unavailable", player_id: captain.player_id, week: 2 },
   };
-  expect(referenceCaptains(reference)).toEqual(
-    [1, 2, 3].map((week) => ({ week, player_id: captain.player_id })),
-  );
   const [first, second] = frozenForDraft(draft, reference);
   expect(first).toMatchObject({ week: 1, captain: captain.player_id });
   expect(second?.week).toBe(2);

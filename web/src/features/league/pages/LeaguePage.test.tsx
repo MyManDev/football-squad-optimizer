@@ -68,7 +68,10 @@ describe.each(["tr", "en"] as const)("the league page in %s", (language) => {
   it("draws one table, under the scoreboard's own season, and no link leaves it", async () => {
     const { container } = renderLeague(language, published());
     expect(await screen.findAllByRole("table")).toHaveLength(1);
-    expect(screen.getByRole("table", { name: copy.leagueScoreboard.caption })).toBeInTheDocument();
+    // The scoreboard has no figure yet, so the table lists its weeks under a name without one.
+    expect(
+      screen.getByRole("table", { name: copy.leagueScoreboard.caption([]) }),
+    ).toBeInTheDocument();
     expect(container).toHaveTextContent(`${copy.league.season} ${season}`);
     expect(container.querySelector("a")).toBeNull();
   });
@@ -85,7 +88,7 @@ describe.each(["tr", "en"] as const)("the league page in %s", (language) => {
     vi.stubGlobal("fetch", asked);
     renderLeague(language, published());
     expect(
-      await screen.findByRole("table", { name: copy.leagueScoreboard.caption }),
+      await screen.findByRole("table", { name: copy.leagueScoreboard.caption([]) }),
     ).toBeInTheDocument();
     expect(asked).not.toHaveBeenCalled();
   });

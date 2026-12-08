@@ -44,7 +44,9 @@ function cost(chip: DeviceChip | null): number {
   return calls();
 }
 
-describe("the chip gains request", () => {
+// Every test here runs several full HiGHS plans (the first runs eleven), which outlast
+// the default five seconds on a loaded runner, as the other solver suites already allow.
+describe("the chip gains request", { timeout: 60_000 }, () => {
   it("solves the plain plan once and each held chip once: 1 + n plans, not 2n", () => {
     const { solver, calls } = counting();
     const answer = solveRequest(solver, { document, entry, chipGains: CHIPS }, clock);
@@ -122,15 +124,6 @@ describe("the chip gains request", () => {
   it.each([
     ["a chip", { chip: "bboost" as const }],
     ["a weight", { top100Weight: 10 }],
-    [
-      "a rival strategy",
-      {
-        strategy: {
-          name: "ortak-koru" as const,
-          rival: { entry_id: 1, starting_xi: [], captain: 0 },
-        },
-      },
-    ],
   ])("combines with nothing: not with %s", (_, extra) => {
     expect(() =>
       solveRequest(highs, { document, entry, chipGains: CHIPS, ...extra }, clock),

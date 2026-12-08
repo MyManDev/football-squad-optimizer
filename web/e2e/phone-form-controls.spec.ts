@@ -31,12 +31,12 @@ async function settled(page: Page) {
   await expect(page.locator("main")).not.toContainText(/Yükleniyor|Loading/);
 }
 
-test("the member picker's team number field is at least 16px on a phone", async ({ page }) => {
+test("the member picker's search field is at least 16px on a phone", async ({ page }) => {
   await page.goto("/league/352490/members");
-  await expect(page.getByLabel("Takım ID")).toBeVisible();
+  await expect(page.getByLabel("Takım adı, menajer adı ya da ID")).toBeVisible();
   await settled(page);
   const controls = await controlSizes(page);
-  expect(controls.map((c) => c.name)).toContain("Takım ID");
+  expect(controls.map((c) => c.name)).toContain("Takım adı, menajer adı ya da ID");
   for (const control of controls)
     expect(control, control.name ?? "").toHaveProperty("size", expect.any(Number));
   expect(controls.every((c) => c.size >= 16)).toBe(true);

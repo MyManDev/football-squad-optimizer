@@ -8,7 +8,9 @@ import {
   DEVICE_SOLVE_CEILING_SECONDS,
 } from "../src/features/league/device/solve/ceiling";
 import { PUBLIC_ROOT, shippedTrees } from "../src/testSupport/shippedTrees";
+import { dismissOpening } from "./dismissOpening";
 import { claimMember, shippedClaim } from "./identity";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * The decision's captain line on a phone, over the published tree rather than the example
@@ -113,7 +115,10 @@ for (const language of ["tr", "en"] as const) {
         await page.setViewportSize({ width: WIDTHS[0], height: 800 });
         await page.goto(`/league/${LEAGUE_ID}/members/${entry}?mode=${strategy}&window=${window}`);
         if (device) {
-          await page.locator("[data-device-compute]").click();
+          const compute = page.locator("[data-device-compute]");
+          await expect(compute).toBeVisible();
+          await dismissOpening(page);
+          await compute.click();
           await expect(page.locator('[data-device-state="done"]')).toBeVisible({ timeout: 60_000 });
           await expect(page.locator("[data-device-progress]")).toHaveCount(0, {
             timeout: COVER_GONE_MS,
@@ -145,14 +150,13 @@ for (const language of ["tr", "en"] as const) {
                   parseFloat(getComputedStyle(node).fontSize),
                 ),
               ),
-              sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
             };
           });
           const where = `${entry} ${strategy} ${window} at ${width} px`;
           expect(reading.oneLine, `${where}: the armbands share one line`).toBe(true);
           expect(reading.spill, `${where}: nothing spills past the line`).toBeLessThanOrEqual(0.5);
           expect(reading.smallest, `${where}: no type under 12 px`).toBeGreaterThanOrEqual(12);
-          expect(reading.sideways, `${where}: no sideways scroll`).toBe(false);
+          await expectNoSidewaysOverflow(page, `${where}: nothing crosses the screen's edge`);
         }
       }
     });

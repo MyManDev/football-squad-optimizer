@@ -2,8 +2,8 @@
  * Direction D's squad section and fixture rail on the member page: the plan's eleven after
  * its transfers on a marked pitch (the Pitch contract: one list, one item per line in the
  * order GK, DEF, MID, FWD, the full name as each plate's title), the bench in the order
- * published, the same week as a list one toggle away, the held squad in a closed section,
- * and the fixtures of the transfers and the eleven read from the published calendar.
+ * published, the same week as a list one toggle away, and the fixtures of the transfers and
+ * the eleven read from the published calendar.
  */
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -286,8 +286,8 @@ describe("the squad after the transfers, on the pitch", () => {
     const items = within(bench).getAllByRole("listitem");
     expect(items.map((item) => item.firstElementChild!.textContent)).toEqual(["1", "2", "3", "4"]);
     items.forEach((item, index) => expect(item).toHaveTextContent(BENCH[index]!.name));
-    // Club code and position word, never a first name alone.
-    expect(items[0]).toHaveTextContent("IPS · goalkeeper");
+    // Club code and position code, never a first name alone.
+    expect(items[0]).toHaveTextContent("IPS · GK");
   });
 
   it("switches between the pitch and the week's list", () => {
@@ -308,18 +308,6 @@ describe("the squad after the transfers, on the pitch", () => {
     fireEvent.click(onPitch!);
     expect(pitch()).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: copy.lineupTitle })).toBeNull();
-  });
-
-  it("keeps the squad held before the transfers on a page of its own", () => {
-    show("tr");
-    const copy = MESSAGES.tr.leagueMembers;
-    expect(screen.queryByRole("region", { name: copy.memberSquad })).toBeNull();
-    cleanup();
-    show("tr", { tool: "current-squad" });
-    const held = screen.getByRole("region", { name: copy.memberSquad });
-    expect(within(held).getAllByRole("listitem")).toHaveLength(
-      SQUAD.payload.starting_xi.length + SQUAD.payload.bench.length,
-    );
   });
 
   it("draws a partial squad as far as it goes, with no formation made up", () => {
@@ -565,6 +553,11 @@ describe("the reading order around the squad", () => {
     const { decision, toggle, history } = parts();
     expect(before(decision, toggle)).toBe(true);
     expect(before(toggle, history)).toBe(true);
+  });
+
+  it("makes the way to the history a link with the shared tap target", () => {
+    show("tr");
+    expect(parts().history).toHaveClass("tap-target");
   });
 });
 

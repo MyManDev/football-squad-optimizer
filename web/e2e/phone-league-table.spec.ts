@@ -2,7 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
+import { atRest } from "./atRest";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const copy = MESSAGES.tr.leagueMembers;
 const humans = mockLeagueMembersEnvelope.payload.members.filter(
@@ -35,9 +37,7 @@ for (const width of [390, 414]) {
         column: element.parentElement!.clientWidth,
       }));
       expect(fit.table).toBeLessThanOrEqual(fit.column);
-      expect(
-        await page.locator("main").evaluate((main) => main.scrollWidth <= main.clientWidth),
-      ).toBe(true);
+      await expectNoSidewaysOverflow(page);
 
       for (const name of [copy.rank, copy.team, copy.total]) {
         await expect(table.getByRole("columnheader", { name, exact: true })).toBeInViewport();
@@ -51,6 +51,8 @@ for (const width of [390, 414]) {
 
     test("every row is a thumb's height and opens the member's page", async ({ page }) => {
       const rows = page.locator("#league-member-list tbody tr");
+      // Read the tap targets after the staggered row translations finish.
+      await atRest(page);
       for (const row of await rows.all()) {
         const box = (await row.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);

@@ -97,11 +97,13 @@ export function LiveHeader({
   gameweek,
   entryId,
   light,
+  weekHeading,
 }: {
   team: string;
   gameweek: number | null;
   entryId: number;
   light: LiveLight;
+  weekHeading?: ReactNode;
 }) {
   const { messages } = useLanguage();
   const copy = messages.live;
@@ -109,7 +111,7 @@ export function LiveHeader({
   const playing = lit !== null && lit.entryId === entryId && lit.playing;
   const breath = playing ? lit.breath : null;
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-zone="live-header">
       <h1 className={styles.title}>
         {copy.title}
         {playing ? (
@@ -122,6 +124,7 @@ export function LiveHeader({
           />
         ) : null}
       </h1>
+      {weekHeading}
       {team === "" ? null : (
         <p className={styles.subtitle}>
           {gameweek === null ? team : `${team} · ${messages.suggestionHistory.gameweek(gameweek)}`}
@@ -283,10 +286,15 @@ function ScoreCardPart({
       ? { from: plan.netFrom, key: `${plan.token}:total`, ready: gate === "open" }
       : null;
   return (
-    <section className={styles.score} aria-label={copy.livePoints} data-live-head>
+    <section
+      className={styles.score}
+      aria-label={board.pointsFinal ? copy.weekPoints : copy.livePoints}
+      data-live-head
+      data-zone="live-score"
+    >
       <dl className={styles.scoreGrid}>
         <div className={styles.total}>
-          <dt>{copy.livePoints}</dt>
+          <dt>{board.pointsFinal ? copy.weekPoints : copy.livePoints}</dt>
           <dd>
             <span className={styles.totalFigure} data-live-total>
               <LiveNumber
@@ -346,8 +354,7 @@ function FreshnessPart({
   const { locale, messages } = useLanguage();
   const copy = messages.live;
   return (
-    <div className={styles.fresh}>
-      <p className={styles.bonus}>{board.final ? copy.bonusAdded : copy.bonusPending}</p>
+    <div className={styles.fresh} data-zone="live-refresh">
       <div className={styles.freshEnd}>
         <p className={styles.updated}>
           {copy.updated}{" "}
@@ -408,8 +415,11 @@ function Refresh({
   );
 }
 
+/** An assist's mark: the red square with a white A. */
+const ASSIST_MARK = "🅰️";
+
 /**
- * A ball per goal, an A per assist and a card: three drawn, then the count. A row's glyphs
+ * A ball per goal, a red A per assist and a card: three drawn, then the count. A row's glyphs
  * (`marked`) carry what its motion finds them by.
  */
 function Glyphs({
@@ -443,7 +453,7 @@ function Glyphs({
       ))}
       {repeat(assists, "assist", (index) => (
         <span key={`a${index}`} className={styles.assist} data-live-glyph={mark("assist")}>
-          A
+          {ASSIST_MARK}
         </span>
       ))}
       {card ? <span className={styles.card} data-live-glyph={mark("card")} /> : null}
@@ -543,7 +553,7 @@ function GroupsPart({ board, ref }: { board: LiveBoard; ref?: Ref<HTMLDivElement
   const copy = messages.live;
   const id = useId();
   return (
-    <div ref={ref} className={styles.groups}>
+    <div ref={ref} className={styles.groups} data-zone="live-players">
       {LIVE_GROUPS.map((group: LiveGroup) => {
         const rows = board.groups[group];
         if (rows.length === 0) return null;
@@ -574,7 +584,7 @@ function RecapPart({ items, ref }: { items: readonly RecapItem[]; ref?: Ref<HTML
   const copy = messages.live;
   const id = useId();
   return (
-    <section ref={ref} className={styles.recap} aria-labelledby={id}>
+    <section ref={ref} className={styles.recap} aria-labelledby={id} data-zone="live-recap">
       <h2 className={styles.sectionTitle} id={id}>
         {copy.sinceLastLook}
       </h2>
@@ -1197,7 +1207,12 @@ function RivalBlockPart({
     [],
   );
   return (
-    <section className={styles.rival} aria-labelledby={`${id}-label`} data-live-rival>
+    <section
+      className={styles.rival}
+      aria-labelledby={`${id}-label`}
+      data-live-rival
+      data-zone="live-rival"
+    >
       <div className={styles.rivalHead}>
         <label className={styles.rivalLabel} id={`${id}-label`} htmlFor={`${id}-select`}>
           {label}
@@ -1349,6 +1364,7 @@ function DifferentialsPart({
         if (event.currentTarget.open !== open) onToggle(event.currentTarget.open);
       }}
       data-live-differentials
+      data-zone="live-differentials"
     >
       <summary className={styles.summary}>
         <DisclosureIcon className={styles.disclosure} />

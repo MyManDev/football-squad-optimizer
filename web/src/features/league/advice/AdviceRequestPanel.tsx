@@ -17,12 +17,12 @@
  *
  * A build with no compute service renders exactly what it always has. With one, the page
  * passes `service`: what may be computed is then the capabilities' word (`computable`), a
- * selection nobody published offers the computation with about how long it takes, and a
- * service that is down is mentioned only where the member's device can compute instead.
+ * selection nobody published offers the computation, and a service that is down is
+ * mentioned only where the member's device can compute instead.
  *
  * It is drawn compact: the button first, then the state of the request, then the notes
- * that say how to reach the button or how long it takes. The button and the state are one
- * block (`data-compute-dock`), the notes a second one after it.
+ * that say how to reach the button. The button and the state are one block
+ * (`data-compute-dock`), the notes a second one after it.
  */
 
 import { useId, useRef } from "react";
@@ -30,7 +30,6 @@ import { useId, useRef } from "react";
 import { Badge } from "../../../design/components/Badge";
 import { useLanguage } from "../../../i18n/context";
 import type { AdviceRequest } from "./adviceClient";
-import { canComputeAdvice } from "./adviceSelection";
 import { COMPUTE_COPY, failureSentence, jobStanding, jobWorkersLine } from "./computeCopy";
 import { DeviceProgressPanel } from "../device/DeviceProgressPanel";
 import { deviceEndedWithoutPlan, type DevicePlan } from "../device/useDevicePlan";
@@ -162,12 +161,12 @@ export function AdviceRequestPanel({
   computable?: boolean;
   /** Whether a readable published plan answers this selection; undefined is unconfirmed. */
   published?: boolean;
-  /** A chip computation has no measured duration to display. */
+  /** A chip is chosen: the note that sends the member to change the selection stays quiet. */
   chipChosen?: boolean;
   /**
    * The page has not learned yet what can be computed here: a configured service has not
-   * said what it computes, or the rivals' documents the device needs are still being read.
-   * A sentence about what Compute can do would be wrong a moment later, so it waits.
+   * said what it computes. A sentence about what Compute can do would be wrong a moment
+   * later, so it waits.
    */
   pending?: boolean;
   /** The page's class for the button's block. */
@@ -180,9 +179,7 @@ export function AdviceRequestPanel({
   const deviceButton = useRef<HTMLButtonElement>(null);
   const deviceStateId = useId();
   const supported =
-    service === "ready"
-      ? computable
-      : service !== "other-capture" && selectionAvailable && canComputeAdvice(request);
+    service === "ready" ? computable : service !== "other-capture" && selectionAvailable;
   // The member's device solves this selection: until it has run the notes offer it, and no
   // note sends the member to change the selection. Once it has answered there is nothing to
   // add, and a run that ended without a plan is no longer an offer.
@@ -193,15 +190,10 @@ export function AdviceRequestPanel({
   const note =
     service === "ready"
       ? supported
-        ? [
-            // An invitation to press: nothing while a press is being answered or has been.
-            published === false && (state.phase === "idle" || state.phase === "failed")
-              ? computeCopy.notPrecomputed
-              : null,
-            chipChosen ? null : computeCopy.duration[request.window],
-          ]
-            .filter(Boolean)
-            .join(" ") || null
+        ? // An invitation to press: nothing while a press is being answered or has been.
+          published === false && (state.phase === "idle" || state.phase === "failed")
+          ? computeCopy.notPrecomputed
+          : null
         : !pending && !deviceOffered && !chipChosen
           ? computeCopy.notComputable
           : null

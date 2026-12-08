@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 
 const LEAGUE_NAME = mockLeagueMembersEnvelope.payload.league_name;
@@ -48,22 +49,22 @@ test.describe("a visitor who has said who they are", () => {
   test("a member page's sidebar opens the league part for the claimed member", async ({ page }) => {
     await page.goto("/league/352490/members/35249001");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("North Stand Notes");
-    // The identity block carries Değiştir, a button above the member's navigation links.
+    // The identity block carries Değiştir, a button above the member's navigation links. LIVE
+    // is listed only while the calendar's live week is played, so the list is read without it.
     expect(
       await page
         .locator("#sidebar nav a")
-        .evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+        .evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href")).filter((href) => !href?.endsWith("/live")),
+        ),
     ).toEqual([
-      "/league/352490/members/35249001/live",
-      "/league/352490/members/35249001/llmopt",
+      "/league/352490/members/35249001/decisionopt",
       "/league/352490/members/35249001/vs",
       "/league/352490/members/35249001",
       "/league/352490/members",
-      "/league/352490/members/35249001/current-squad",
-      "/league/352490/members/35249001/what-if",
+      "/league/352490/xray",
       "/league/352490/members/35249001/duel",
       "/league/352490/members/35249001/chips",
-      "/league/352490/members/35249001/card",
       "/league/352490/members/35249001/history",
       "/fixtures",
       ...CONTRIBUTE,
@@ -158,20 +159,10 @@ test.describe("a visitor who has said who they are", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
 
-    // The shell clips what overflows it, so the main column is read as well as the document.
     for (const destination of PAGES) {
       await page.goto(destination.path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(destination.heading);
-      const dimensions = await page.evaluate(() => ({
-        clientWidth: document.documentElement.clientWidth,
-        scrollWidth: Math.max(
-          document.documentElement.scrollWidth,
-          document.querySelector("main")!.scrollWidth,
-        ),
-      }));
-      expect(dimensions.scrollWidth, `${destination.path} overflows at 390px`).toBeLessThanOrEqual(
-        dimensions.clientWidth,
-      );
+      await expectNoSidewaysOverflow(page, `${destination.path} overflows at 390px`);
     }
 
     for (const destination of [
@@ -183,16 +174,7 @@ test.describe("a visitor who has said who they are", () => {
     ]) {
       await page.goto(destination.path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(destination.heading);
-      const dimensions = await page.evaluate(() => ({
-        clientWidth: document.documentElement.clientWidth,
-        scrollWidth: Math.max(
-          document.documentElement.scrollWidth,
-          document.querySelector("main")!.scrollWidth,
-        ),
-      }));
-      expect(dimensions.scrollWidth, `${destination.path} overflows at 390px`).toBeLessThanOrEqual(
-        dimensions.clientWidth,
-      );
+      await expectNoSidewaysOverflow(page, `${destination.path} overflows at 390px`);
     }
   });
 });
@@ -264,10 +246,6 @@ test.describe("a visitor who has not said who they are", () => {
     await page.goto("/league/352490/members");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sen kimsin?");
     await expect(page.getByRole("group", { name: "Adını seç" })).toBeVisible();
-    const dimensions = await page.evaluate(() => ({
-      clientWidth: document.documentElement.clientWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-    }));
-    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+    await expectNoSidewaysOverflow(page);
   });
 });

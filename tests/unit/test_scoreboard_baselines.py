@@ -11,7 +11,7 @@ from tests.unit.test_scoreboard_diagnostics import decision_inputs
 
 from squadopt.application.scoreboard_baselines import baseline_score, human_baseline_rows
 from squadopt.data.snapshots import read_snapshot
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_payload
+from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, live_payload
 from squadopt.live import LedgerEntry
 
 world = _world
@@ -175,6 +175,37 @@ def test_unusable_captures_do_not_supply_human_rows(baseline_world, tmp_path, in
     else:
         entry = replace(entry, season="2025-26")
     assert rows_for((entry, (pre, settled), evidence), evidence_root=tmp_path) == {}
+
+
+@pytest.mark.parametrize("matches_over", [True, False])
+def test_a_week_whose_matches_are_over_supplies_human_rows_before_the_check(
+    baseline_world, tmp_path, matches_over: bool
+) -> None:
+    """The scoreboard publishes a week once its matches are over. The capture it scores
+    our decision from is then unchecked, and the human rows are replayed against it."""
+
+    entry, (pre, settled), evidence = baseline_world
+    bootstrap = json.loads(settled.payloads[BOOTSTRAP_PAYLOAD])
+    for event in bootstrap["events"]:
+        if event["id"] == 2:
+            event.update(finished=False, data_checked=False)
+    fixtures = [{"event": 2, "finished": True}, {"event": 2, "finished": matches_over}]
+    settled = replace(
+        settled,
+        payloads={
+            **settled.payloads,
+            BOOTSTRAP_PAYLOAD: json.dumps(bootstrap).encode(),
+            FIXTURES_PAYLOAD: json.dumps(fixtures).encode(),
+        },
+    )
+
+    rows = rows_for((entry, (pre, settled), evidence), evidence_root=tmp_path)
+
+    if matches_over:
+        assert rows["ownership_template"]["net"] == 24
+        assert rows["ownership_template"]["outcome_snapshot_id"] == "settled"
+    else:
+        assert rows == {}
 
 
 def test_evidence_for_another_decision_refuses_publication(baseline_world, tmp_path) -> None:

@@ -14,9 +14,10 @@
  * computes this and hands the shell the address: the shell itself reads no league data.
  */
 
-import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useSyncExternalStore } from "react";
 
+import type { WeekEvent } from "../../../lib/weekState";
 import { FIXTURES_QUERY } from "../../fixtures/data";
 import type { FixturesPayload } from "../../fixtures/types";
 import type { DevicePlanDocument } from "../device/types";
@@ -28,7 +29,9 @@ import {
   entryBundleQuery,
   newestDeviceTable,
 } from "../forwarded/reads";
-import { HELD_READ } from "../queries";
+import { HELD_READ, leagueKeys } from "../queries";
+import type { LeagueViewEnvelope, Scoreboard } from "../types";
+import { useLivePhase } from "./useLivePhase";
 import { useLiveWindow } from "./useLiveWindow";
 import { useReadAgain } from "./useReadAgain";
 
@@ -65,12 +68,59 @@ export function memberClubs(
   return clubs;
 }
 
+/** The league in a LIVE address, or 0 for a team's own page. */
+const leagueOf = (target: LivePillTarget | null): number =>
+  Number(target?.to.match(/^\/league\/([1-9]\d*)\//)?.[1] ?? 0);
+
+/**
+ * The site's calendar and the week flags a page already holds for the league, the two things
+ * that say where the live week stands. The calendar joins what the app holds (`HELD_READ`);
+ * the flags come from the cache alone, with no read of their own. Nothing is read while
+ * `active` is false.
+ */
+function useHeldCalendar(
+  active: boolean,
+  leagueId: number,
+): { calendar: FixturesPayload | null; events: readonly WeekEvent[] } {
+  const fixtures = useQuery({ ...FIXTURES_QUERY, ...HELD_READ, enabled: active });
+  const calendar = active ? (fixtures.data ?? null) : null;
+  const client = useQueryClient();
+  // A cache subscription joins flags a page already holds, with no additional read.
+  const held = useSyncExternalStore(
+    (notify) => client.getQueryCache().subscribe(() => notify()),
+    () =>
+      client.getQueryData<LeagueViewEnvelope<Scoreboard>>(leagueKeys.scoreboard(leagueId)) ?? null,
+  );
+  const events =
+    held !== null &&
+    calendar !== null &&
+    held.payload.league_id === leagueId &&
+    held.payload.season === calendar.season
+      ? held.payload.gameweeks
+      : NO_EVENTS;
+  return { calendar, events };
+}
+
+const NO_EVENTS: readonly WeekEvent[] = [];
+
+/**
+ * Whether the sidebar shows its LIVE link (the owner's request of 2026-12-04): only while the
+ * live week is being played, from its first kickoff until its last match's window ends, the
+ * same span the LIVE page follows (`livePhase`). Between weeks the link stays away. With no
+ * target there is no link to decide on, and nothing is read.
+ */
+export function useLiveWeekOn(target: LivePillTarget | null): boolean {
+  const active = target !== null;
+  const { calendar, events } = useHeldCalendar(active, leagueOf(target));
+  const phase = useLivePhase(calendar, events);
+  return active && phase.on;
+}
+
 /** `enabled` is false where the pill cannot be drawn (no phone bar): nothing is read then. */
 export function useLivePill(target: LivePillTarget | null, enabled: boolean): string | null {
   const active = enabled && target !== null;
-  const fixtures = useQuery({ ...FIXTURES_QUERY, ...HELD_READ, enabled: active });
-  const calendar = active ? (fixtures.data ?? null) : null;
-  const any = useLiveWindow(calendar);
+  const { calendar, events } = useHeldCalendar(active, leagueOf(target));
+  const any = useLiveWindow(calendar, {}, events);
   const open = active && any.open;
   const directory = useQuery({ ...directoryQuery(), ...HELD_READ, enabled: open });
   const tableRef = open && directory.data ? newestDeviceTable(directory.data) : null;
@@ -98,7 +148,7 @@ export function useLivePill(target: LivePillTarget | null, enabled: boolean): st
     () => (open ? memberClubs(bundle.data, table.data?.payload, calendar) : null),
     [open, bundle.data, table.data, calendar],
   );
-  const mine = useLiveWindow(calendar, { clubs });
+  const mine = useLiveWindow(calendar, { clubs }, events);
   if (!open || target === null) return null;
   if (clubs !== null) return mine.open ? target.to : null;
   // While the member's clubs are being read the pill waits; where they cannot be read, every

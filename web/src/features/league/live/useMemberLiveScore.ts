@@ -16,23 +16,27 @@
  * reads within half an interval of the last read.
  */
 
-import { QueryClientContext } from "@tanstack/react-query";
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { availableWeek, weekState } from "../../../lib/weekState";
 
 import type { FixturesPayload } from "../../fixtures/types";
 import { advanceLiveMarks, type LiveMarks } from "../../liveScore/liveEvents";
 import { liveMoments, type LiveMoment } from "../../liveScore/liveMoments";
 import { FOLLOW_INTERVAL_MS, type LiveWindowFilter } from "../../liveScore/liveWindow";
-import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import type { DevicePlanDocument } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
-import { sharedTable } from "./liveSources";
+import { liveWeekQuery } from "../forwarded/reads";
+import { LEAGUE_READ } from "../queries";
+import { sharedTable, type LiveReading, type LiveRecord } from "./liveSources";
 import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
 
 export interface MemberLiveDependencies {
+  /** Keeps the gameweek documents used by the LIVE page and its rival comparison. */
+  record?: LiveRecord;
   /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
   forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity">;
   /** Reads the capture's table; the tree's own read unless a test injects one. */
@@ -48,6 +52,11 @@ export interface LiveMomentBatch {
 export interface MemberLive {
   /** The week to show, or null while it is read and whenever there is none. */
   shown: MemberLiveScore | null;
+  /**
+   * Whether the first read is on its way and has not yet answered, shown or not: the page
+   * keeps the card's place while it is, so the card does not push the page down on arrival.
+   */
+  firstReading: boolean;
   /** Whether a refresh is being read; the shown week stays until it answers. */
   refreshing: boolean;
   /** Whether any read is on its way: a refresh, or a followed read (a tick's, a return's). */
@@ -72,25 +81,51 @@ interface Held {
   table: DevicePlanDocument;
 }
 
-/** The week to show from one live document, or null where it cannot be scored. */
-interface LiveReading {
-  week: WeekLive;
-  activity: LiveActivity | null;
-}
-
+/** The activity view includes the plain points. Keep those available to the other league pages. */
 async function readLive(
   forwarder: NonNullable<MemberLiveDependencies["forwarder"]>,
+  client: QueryClient | undefined,
+  season: string,
   gameweek: number,
   signal: AbortSignal,
+  refresh: boolean,
+  record?: LiveRecord,
 ): Promise<LiveReading | null> {
+  const query = liveWeekQuery(season, gameweek, forwarder.liveWeek.bind(forwarder));
   if (forwarder.liveActivity) {
     const result = await forwarder.liveActivity(gameweek, { signal });
-    if (result.ok) return { week: result.document.week, activity: result.document.activity };
-    if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
     if (signal.aborted) return null;
+    if (result.ok) {
+      const { week, activity } = result.document;
+      if (week.gameweek !== gameweek || week.season !== season) return null;
+      client?.setQueryData<WeekLive>(query.queryKey, (held) =>
+        held && Date.parse(held.source_time) > Date.parse(week.source_time) ? undefined : week,
+      );
+      return { week, activity };
+    }
+    if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
   }
-  const result = await forwarder.liveWeek(gameweek, { signal });
-  return result.ok ? { week: result.document, activity: null } : null;
+  let week: WeekLive | null;
+  if (client) {
+    // A match tick or the refresh button asks now, even if another page just read the week.
+    if (refresh)
+      await client.invalidateQueries({
+        queryKey: query.queryKey,
+        exact: true,
+        refetchType: "none",
+      });
+    await client.prefetchQuery({ ...query, ...LEAGUE_READ });
+    const state = client.getQueryState<WeekLive>(query.queryKey);
+    week = state?.status === "success" ? (state.data ?? null) : null;
+  } else {
+    week = await query.queryFn({ signal }).catch(() => null);
+  }
+  const reading = week ? { week, activity: null } : null;
+  if (!signal.aborted && record) {
+    if (reading) record.record(reading);
+    record.settle(gameweek);
+  }
+  return reading;
 }
 
 function scored(
@@ -203,6 +238,8 @@ function picksOf(shown: MemberLiveScore, member: MemberWeek) {
 interface State {
   identity: string;
   shown: MemberLiveScore | null;
+  /** The page's first read has answered, with a week or without one. */
+  answered: boolean;
   refreshing: boolean;
   /** A followed read is on its way: a tick's, or the one made on coming back to the page. */
   following: boolean;
@@ -243,6 +280,16 @@ export function useMemberLiveScore(
   // The reads and the calendar as this render has them, for reads that start later.
   const latest = {
     forwarder: dependencies.forwarder ?? siteForwarder,
+    readLive: (gameweek: number, signal: AbortSignal, refresh = false) =>
+      readLive(
+        dependencies.forwarder ?? siteForwarder,
+        client,
+        squad.season,
+        gameweek,
+        signal,
+        refresh,
+        dependencies.record,
+      ),
     loadTable:
       dependencies.loadTable ??
       (client === undefined
@@ -259,6 +306,7 @@ export function useMemberLiveScore(
   const [state, setState] = useState<State>({
     identity,
     shown: null,
+    answered: false,
     refreshing: false,
     following: false,
     moments: null,
@@ -269,6 +317,7 @@ export function useMemberLiveScore(
     setState({
       identity,
       shown: null,
+      answered: false,
       refreshing: false,
       following: false,
       moments: null,
@@ -350,8 +399,19 @@ export function useMemberLiveScore(
       const bundle = await forwarder.entryBundle(entryId, gameweek, { signal: read.signal });
       if (read.signal.aborted || !bundle.ok || bundle.document.current_week === null) return false;
       const member = bundle.document.current_week;
+      const policy = weekState({
+        treeGameweek: gameweek,
+        events: [],
+        fixtures: sources.current.fixtures,
+        now: Date.now(),
+      });
+      const target = policy.weeks.memberScore ?? member.gameweek;
+      const selected = availableWeek(target, held.current?.member.gameweek ?? member.gameweek, [
+        member.gameweek,
+      ]);
+      if (selected !== member.gameweek) return false;
       const [live, table] = await Promise.all([
-        readLive(forwarder, member.gameweek, read.signal),
+        sources.current.readLive(member.gameweek, read.signal),
         loadTable(read.signal).then(
           (envelope) => envelope.payload,
           () => null,
@@ -374,6 +434,7 @@ export function useMemberLiveScore(
         return {
           identity,
           shown,
+          answered: true,
           refreshing: kept && current.refreshing,
           following: kept && current.following,
           moments: moments ?? (kept ? current.moments : null),
@@ -393,7 +454,13 @@ export function useMemberLiveScore(
       first(read)
         .catch(() => false)
         .then((shown) => {
-          if (!read.signal.aborted) firstFailures.current = shown ? 0 : firstFailures.current + 1;
+          if (read.signal.aborted) return;
+          firstFailures.current = shown ? 0 : firstFailures.current + 1;
+          setState((current) =>
+            current.identity !== identity || current.answered
+              ? current
+              : { ...current, answered: true },
+          );
         })
         .finally(() => {
           if (firstReading.current === read) {
@@ -431,6 +498,7 @@ export function useMemberLiveScore(
         return {
           identity,
           shown,
+          answered: true,
           refreshing,
           following: current.identity === identity && current.following,
           moments: moments ?? (current.identity === identity ? current.moments : null),
@@ -450,7 +518,8 @@ export function useMemberLiveScore(
     reading.current = read;
     lastRead.current = Date.now();
     setState((current) => ({ ...current, refreshing: true }));
-    void readLive(sources.current.forwarder, inputs.member.gameweek, read.signal)
+    void sources.current
+      .readLive(inputs.member.gameweek, read.signal, true)
       .catch(() => null)
       .then((live) => {
         if (read.signal.aborted) return;
@@ -489,7 +558,8 @@ export function useMemberLiveScore(
         ? { ...current, following: true }
         : current,
     );
-    void readLive(sources.current.forwarder, inputs.member.gameweek, read.signal)
+    void sources.current
+      .readLive(inputs.member.gameweek, read.signal, true)
       .catch(() => null)
       .then((live) => {
         if (following.current === read) following.current = null;
@@ -546,6 +616,7 @@ export function useMemberLiveScore(
   const current = ready && state.identity === identity;
   return {
     shown: current ? state.shown : null,
+    firstReading: current && !state.answered,
     refreshing: state.identity === identity && state.refreshing,
     reading: state.identity === identity && (state.refreshing || state.following),
     refresh,

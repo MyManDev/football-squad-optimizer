@@ -10,13 +10,14 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
+import { chooseRules, restoreSession, type ChosenDraft } from "./llmoptRules";
+import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-scenario-job";
 const CORS = {
   "access-control-allow-origin": "*",
@@ -30,12 +31,17 @@ function answer(route: Route, json: unknown, status = 200) {
     : route.fulfill({ json, status, headers: CORS });
 }
 
-for (const kind of ["price_increase", "unavailable"] as const) {
+for (const [kind, vNext] of [
+  ["price_increase", false],
+  ["price_increase", true],
+  ["unavailable", false],
+  ["unavailable", true],
+] as const) {
   const isPrice = kind === "price_increase";
   test(
     isPrice
-      ? "a £0.1m price increase makes the original move infeasible and shows a viable reoptimization"
-      : "an unavailable captain is replaced in both scenario plans and a reload resumes the comparison",
+      ? `a £0.1m price increase makes the original move infeasible and shows a viable reoptimization (release control ${vNext})`
+      : `an unavailable captain is replaced in both scenario plans and a reload resumes the comparison (release control ${vNext})`,
     async ({ page }) => {
       test.skip(!API, "API build required");
       await installLeagueMocks(page);
@@ -84,17 +90,12 @@ for (const kind of ["price_increase", "unavailable"] as const) {
             player.position !== "GK",
         )!,
       };
-      const initialMessage = "Üç haftalık plan yap. İlk hafta transferi sakla ve kalecimi tut.";
-      const scenarioMessage = isPrice
-        ? "Saka ikinci hafta 0,1 milyon pahalanırsa önceki transferleri ve yeni planı karşılaştır."
-        : `${opening.captain.name} bu hafta oynayamazsa önceki transferleri ve yeni planı karşılaştır.`;
-      const initialDraft = {
+      const initialDraft: ChosenDraft = {
         window: 3,
         hard: [
           { kind: "hold_transfers", week: 1 },
           { kind: "keep_player", player_id: keeper.player_id },
         ],
-        soft: [],
       };
       const scenario = isPrice
         ? { kind, player_id: signing.player_id, tenths: 1, week: 2 }
@@ -118,6 +119,7 @@ for (const kind of ["price_increase", "unavailable"] as const) {
       await page.route(`${API}/api/v1/leagues/${LEAGUE}/capabilities`, (route) =>
         answer(route, {
           contract_version: "league_capabilities_v1",
+          ...(vNext ? { llmopt_vnext: true, llmopt_vnext_three_week: true } : {}),
           league_id: LEAGUE,
           capture_snapshot_id: squad.source_snapshot_id,
           season: squad.season,
@@ -128,18 +130,6 @@ for (const kind of ["price_increase", "unavailable"] as const) {
           top100: { available: false, weights: [] },
         }),
       );
-      await routeChat(page, API, (route) => {
-        if (route.request().method() === "OPTIONS") return answer(route, null);
-        const body = route.request().postDataJSON();
-        if (body.message === initialMessage)
-          return answer(route, { status: "draft", draft: initialDraft });
-        expect(body).toMatchObject({
-          message: scenarioMessage,
-          draft: initialDraft,
-          reference_weeks: [1, 2, 3],
-        });
-        return answer(route, { status: "draft", draft: { ...initialDraft, scenario } });
-      });
       await page.route(`${API}/api/v1/advice-jobs/${JOB}`, (route) => {
         if (route.request().method() === "OPTIONS") return answer(route, null);
         polls += 1;
@@ -166,6 +156,11 @@ for (const kind of ["price_increase", "unavailable"] as const) {
             ? "original"
             : "reoptimized";
         if (request.method() === "POST") {
+          const run = request.postDataJSON().run;
+          if (vNext) {
+            expect(run?.run_id).toMatch(/^[a-f0-9]{32}$/);
+            expect(run.stage).toBe(branch === "original" ? "followup" : "base");
+          } else expect(run).toBeUndefined();
           posts.push({ branch, window, preferences });
           if (
             (isPrice && branch === "original") ||
@@ -178,7 +173,7 @@ for (const kind of ["price_increase", "unavailable"] as const) {
             (isPrice && branch === "original") ||
             (!isPrice && branch === "reoptimized" && !completed)
           )
-            return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+            return adviceNotStored(route, CORS);
         }
         const changed = branch !== "baseline";
         const arrival = isPrice && changed ? budgetSigning : signing;
@@ -222,31 +217,53 @@ for (const kind of ["price_increase", "unavailable"] as const) {
         });
       });
 
+      await page.clock.install();
       await page.goto(PAGE);
 
-      await holdModel(page);
-      const input = page.getByRole("textbox", { name: "Plan instructions" });
-      const send = page.getByRole("button", { name: "Send", exact: true });
       const compute = page.getByRole("button", { name: "Compute plans" });
-      await input.fill(initialMessage);
-      await send.click();
-      await expect(page.getByText("Instructions updated.", { exact: true })).toHaveCount(1);
+      await chooseRules(page, initialDraft);
       await compute.click();
       const baseline = page.locator("article[data-plan-ready]");
       await expect(baseline.getByText(signing.name, { exact: true })).toBeVisible();
       expect(posts.map(({ branch }) => branch)).toEqual(["baseline"]);
 
-      await input.fill(scenarioMessage);
-      await send.click();
-      await expect(page.getByText("Instructions updated.", { exact: true })).toHaveCount(2);
+      // Revise keeps the computed plan to compare against. The form has no scenario, so the
+      // assumption comes from the tab's saved session.
+      await baseline.first().getByRole("button", { name: "Revise this plan" }).click();
+      await restoreSession(page, (saved) => ({
+        ...saved,
+        draft: { ...(saved.draft as object), scenario },
+      }));
       const assumption = isPrice
         ? `${signing.name} costs £0.1m more from GW ${squad.gameweek + 1} onward`
         : `${opening.captain.name} is unavailable in GW ${squad.gameweek}`;
       await expect(page.getByRole("listitem").filter({ hasText: assumption })).toBeVisible();
       await expect(compute).toBeEnabled();
       expect(posts).toHaveLength(1);
-      await compute.click();
+      await startQueuedJob(page, JOB, compute, "en", isPrice ? "failed" : "queued");
       await expect.poll(() => polls).toBeGreaterThan(0);
+
+      if (!isPrice) {
+        if (vNext) {
+          expect(posts.map(({ branch }) => branch)).toEqual(["baseline", "reoptimized"]);
+        } else {
+          await expect
+            .poll(() =>
+              posts
+                .slice(1)
+                .map(({ branch }) => branch)
+                .sort(),
+            )
+            .toEqual(["original", "reoptimized"]);
+        }
+        const beforeReload = polls;
+        await reloadQueuedJob(page, JOB);
+        await expect.poll(() => polls).toBeGreaterThan(beforeReload);
+        expect(posts).toHaveLength(vNext ? 2 : 3);
+        completed = true;
+        await observeCompletedJob(page, JOB);
+        await expect.poll(() => posts.length).toBe(3);
+      }
 
       const scenarioPosts = posts.slice(1);
       expect(scenarioPosts.map(({ branch }) => branch).sort()).toEqual(["original", "reoptimized"]);
@@ -281,6 +298,18 @@ for (const kind of ["price_increase", "unavailable"] as const) {
       ).toBeUndefined();
 
       const comparison = page.getByRole("region", { name: "Scenario comparison" });
+      const rows = comparison.getByRole("table");
+      await expect(
+        rows.getByRole("rowheader", { name: "Total transfer penalty", exact: true }),
+      ).toHaveCount(vNext ? 1 : 0);
+      for (const name of [
+        "Expected net points",
+        "Transfer penalty",
+        "Remaining budget",
+        "Free transfers next week",
+      ]) {
+        await expect(rows.getByRole("rowheader", { name, exact: true })).toHaveCount(vNext ? 3 : 0);
+      }
       await expect(
         comparison.getByRole("columnheader", { name: "Original transfers" }),
       ).toBeVisible();
@@ -315,11 +344,6 @@ for (const kind of ["price_increase", "unavailable"] as const) {
         return;
       }
 
-      const beforeReload = polls;
-      await page.reload();
-      await expect.poll(() => polls).toBeGreaterThan(beforeReload);
-      expect(posts).toHaveLength(3);
-      completed = true;
       await expect(comparison).toContainText(
         "The original transfers are feasible in this scenario.",
       );

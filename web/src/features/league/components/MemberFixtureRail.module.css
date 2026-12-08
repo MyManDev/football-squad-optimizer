@@ -111,7 +111,7 @@
 }
 
 .grid .weekNumber {
-  width: 50px;
+  width: 58px;
   color: var(--color-text-faint);
   font-family: var(--font-mono);
   font-weight: 500;
@@ -154,9 +154,9 @@
   height: 20px;
   border: 1px solid currentColor;
   border-radius: var(--radius-s);
-  font-family: var(--font-display);
+  font-family: var(--font-poster);
   font-size: var(--step--2);
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
@@ -197,8 +197,8 @@
   line-height: 16px;
 }
 
-/* The opponent's two colours, its code and the venue letter. The 2 px gaps keep all three
-   inside a 50 px week column (44 px inside the cell's padding and border). */
+/* The opponent's two colours, its code and the venue mark. The 2 px gaps keep all three
+   inside a 58 px week column (52 px inside the cell's padding and border). */
 .fixture {
   display: flex;
   align-items: center;
@@ -235,8 +235,11 @@
   font-weight: 600;
 }
 
+/* The mark is a picture, wider than a letter: a size under the code's keeps it in the cell. */
 .venue {
   color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1;
 }
 
 /* ---- Who meets whom ---- */
@@ -345,6 +348,20 @@
   padding: var(--space-4) var(--space-4) calc(36px + env(safe-area-inset-bottom));
 }
 
+/* The sheet is narrower and its names need their room, so its week columns stay at 52 px:
+   the cell gives the venue mark its place from its own padding and gaps. */
 .rail[data-placement="sheet"] .grid .weekNumber {
   width: 52px;
+}
+
+.rail[data-placement="sheet"] .grid td:has(> .fixture) {
+  padding-left: 2px;
+}
+
+.rail[data-placement="sheet"] .fixture {
+  gap: 1px;
+}
+
+.rail[data-placement="sheet"] .venue {
+  font-size: 10px;
 }

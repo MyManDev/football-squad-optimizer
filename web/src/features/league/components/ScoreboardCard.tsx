@@ -1,9 +1,14 @@
 import { Card } from "../../../design/components/Card";
 import { useLanguage } from "../../../i18n/context";
+import type { Messages } from "../../../i18n/messages";
 import { points } from "../../../lib/format";
+import { useMinuteClock } from "../../../lib/useMinuteClock";
+import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import { LeagueDataMissing } from "../data";
 import { useLeagueScoreboard } from "../queries";
-import type { LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";
+import type { BoardFigures, PlayedBoard } from "../pages/playedBoard";
+import type { LeagueViewEnvelope, Scoreboard } from "../types";
+import { PlayedWeekMark } from "./PlayedWeekMark";
 import styles from "./ScoreboardCard.module.css";
 
 /**
@@ -11,7 +16,7 @@ import styles from "./ScoreboardCard.module.css";
  * the normal state before the first weekly run that writes it, so it reads as "not
  * published yet" rather than as an error; anything else is an error.
  */
-export function ScoreboardSection() {
+export function ScoreboardSection({ played = null }: { played?: PlayedBoard | null }) {
   const { messages } = useLanguage();
   const copy = messages.leagueScoreboard;
   const query = useLeagueScoreboard();
@@ -31,61 +36,97 @@ export function ScoreboardSection() {
       </Card>
     );
   }
-  return <ScoreboardCard envelope={query.data} />;
+  return <ScoreboardCard envelope={query.data} played={played} />;
 }
 
-export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scoreboard> }) {
+export function ScoreboardCard({
+  envelope,
+  played = null,
+}: {
+  envelope: LeagueViewEnvelope<Scoreboard>;
+  played?: PlayedBoard | null;
+}) {
   const { locale, messages } = useLanguage();
   const copy = messages.leagueScoreboard;
   const view = envelope.payload;
-  const finished = view.gameweeks.filter((week) => week.finished);
-  const total = view.cumulative;
+  const now = useMinuteClock();
+  const state = weekState({
+    treeGameweek: null,
+    events: view.gameweeks,
+    fixtures: null,
+    now: calendarClock(view, now),
+  });
+  const finished = view.gameweeks.filter(
+    (week) =>
+      state.finishedWeeks.includes(week.gameweek) &&
+      state.weeks.scoreboard !== null &&
+      week.gameweek <= state.weeks.scoreboard,
+  );
+  const weeks = played
+    ? [...finished.filter((week) => week.gameweek !== played.week.gameweek), played.week]
+    : finished;
+  const total = played?.total ?? view.cumulative;
+  const through =
+    played?.week.gameweek ??
+    availableWeek(
+      state.weeks.leagueTotal ?? total.through_gameweek,
+      total.through_gameweek,
+      total.through_gameweek === null ? [] : [total.through_gameweek],
+    );
+  const columns = scoreboardColumns(copy, locale, through === null ? null : total).filter(
+    (column) => column.total !== null || weeks.some((week) => column.cell(week) !== null),
+  );
+  // The table is named by the columns it shows, never by one it left out.
+  const caption = played ? copy.title : copy.caption(columns.map((column) => column.figure));
+  // A cell without a figure is empty on screen; a screen reader says so in a word.
+  const noFigure = <span className="visually-hidden">{copy.noFigure}</span>;
   return (
     <Card title={copy.title}>
-      {finished.length === 0 ? (
+      {weeks.length === 0 ? (
         <p className={styles.notice}>{copy.noGameweek}</p>
       ) : (
-        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.caption}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={caption}>
           <table className={styles.table}>
-            <caption className="visually-hidden">{copy.caption}</caption>
+            <caption className="visually-hidden">{caption}</caption>
             <thead>
               <tr>
                 <th scope="col">{copy.gameweek}</th>
-                <th scope="col" className={styles.right}>
-                  {copy.members}
-                </th>
-                <th scope="col" className={styles.right}>
-                  {copy.top100}
-                </th>
-                <th scope="col" className={styles.right}>
-                  {copy.average}
-                </th>
-                <th scope="col" className={styles.right}>
-                  {copy.highest}
-                </th>
+                {columns.map((column) => (
+                  <th key={column.key} scope="col" className={styles.right}>
+                    {column.heading}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {finished.map((week) => (
-                <WeekRow key={week.gameweek} week={week} locale={locale} />
+              {weeks.map((week) => (
+                <tr key={week.gameweek}>
+                  <th scope="row" className="num">
+                    {week.gameweek}
+                    {week.gameweek === played?.week.gameweek ? (
+                      <>
+                        {" "}
+                        <PlayedWeekMark />
+                      </>
+                    ) : null}
+                  </th>
+                  {columns.map((column) => (
+                    <td key={column.key} className={`${styles.right} num`}>
+                      {column.cell(week) ?? noFigure}
+                    </td>
+                  ))}
+                </tr>
               ))}
             </tbody>
-            {total.through_gameweek !== null && (
+            {through !== null && (
               <tfoot>
                 <tr className={styles.total}>
-                  <th scope="row">{copy.cumulative(total.through_gameweek)}</th>
-                  <td className={`${styles.right} num`}>
-                    {total.members_mean_total_points === null
-                      ? "—"
-                      : points(total.members_mean_total_points, 1, locale)}
-                  </td>
-                  <td className={`${styles.right} num`}>—</td>
-                  <td className={`${styles.right} num`}>
-                    {total.average_entry_score === null
-                      ? "—"
-                      : points(total.average_entry_score, 0, locale)}
-                  </td>
-                  <td className={`${styles.right} num`}>—</td>
+                  <th scope="row">{copy.cumulative(through)}</th>
+                  {columns.map((column) => (
+                    <td key={column.key} className={`${styles.right} num`}>
+                      {column.total ?? noFigure}
+                    </td>
+                  ))}
                 </tr>
               </tfoot>
             )}
@@ -96,24 +137,63 @@ export function ScoreboardCard({ envelope }: { envelope: LeagueViewEnvelope<Scor
   );
 }
 
-function WeekRow({ week, locale }: { week: ScoreboardGameweek; locale: string }) {
-  return (
-    <tr>
-      <th scope="row" className="num">
-        {week.gameweek}
-      </th>
-      <td className={`${styles.right} num`}>
-        {week.members_mean_net === null ? "—" : points(week.members_mean_net, 1, locale)}
-      </td>
-      <td className={`${styles.right} num`}>
-        {week.top100 === null ? "—" : points(week.top100.mean_score, 1, locale)}
-      </td>
-      <td className={`${styles.right} num`}>
-        {week.average_entry_score === null ? "—" : points(week.average_entry_score, 0, locale)}
-      </td>
-      <td className={`${styles.right} num`}>
-        {week.highest_score === null ? "—" : points(week.highest_score, 0, locale)}
-      </td>
-    </tr>
-  );
+type ScoreboardCopy = Messages["leagueScoreboard"];
+
+/**
+ * One figure column of the table: its heading, the words the table's name gives it, its
+ * text for a week and its cumulative text.
+ */
+interface ScoreboardColumn {
+  key: string;
+  heading: string;
+  figure: string;
+  cell: (week: BoardFigures) => string | null;
+  total: string | null;
+}
+
+/**
+ * The table's figure columns, in order; `total` is the cumulative row's figure when the table
+ * draws that row. The caller leaves out a column with no figure in any week shown and no
+ * total: a forwarded league's table has no Top-100 column, as no Top-100 capture is taken
+ * for it. A column with a figure in some of the weeks stays, its other cells empty: the listed
+ * league's Top-100 column carries the mean of each week its stored Top-100 captures cover and
+ * is empty for the rest.
+ */
+function scoreboardColumns(
+  copy: ScoreboardCopy,
+  locale: string,
+  total: Scoreboard["cumulative"] | null,
+): ScoreboardColumn[] {
+  const shown = (value: number | null, digits: number) =>
+    value === null ? null : points(value, digits, locale);
+  return [
+    {
+      key: "members",
+      heading: copy.members,
+      figure: copy.figures.members,
+      cell: (week) => shown(week.members_mean_net, 1),
+      total: total === null ? null : shown(total.members_mean_total_points, 1),
+    },
+    {
+      key: "top100",
+      heading: copy.top100,
+      figure: copy.figures.top100,
+      cell: (week) => shown(week.top100?.mean_score ?? null, 1),
+      total: null,
+    },
+    {
+      key: "average",
+      heading: copy.average,
+      figure: copy.figures.average,
+      cell: (week) => shown(week.average_entry_score, 0),
+      total: total === null ? null : shown(total.average_entry_score, 0),
+    },
+    {
+      key: "highest",
+      heading: copy.highest,
+      figure: copy.figures.highest,
+      cell: (week) => shown(week.highest_score, 0),
+      total: null,
+    },
+  ];
 }

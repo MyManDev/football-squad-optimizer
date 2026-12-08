@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { SuggestionHistory, WeekReview } from "../history/historyData";
 import { LeagueMemberVsView } from "./LeagueMemberVsPage";
@@ -115,13 +115,88 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
   const copy = MESSAGES[language].vsSquadopt;
   const weekWord = MESSAGES[language].suggestionHistory.gameweek;
 
+  it("opens on the latest settled week and says when no advice was given for it", async () => {
+    const document = history();
+    const latest = Math.max(...document.payload.weeks.map((week) => week.gameweek));
+    const scored = document.payload.weeks.find((week) => week.gameweek === latest)!;
+    document.payload.weeks.unshift({
+      ...structuredClone(scored),
+      gameweek: latest + 1,
+      status: "unavailable",
+      reason: "no_record",
+      advice_snapshot_id: null,
+      advice_captured_at_utc: null,
+      advice_generated_at_utc: null,
+      advice_sha256: null,
+      expected_own_points: null,
+      suggested: null,
+      actual: { gross_points: 61, transfer_hit_points: 4, net_points: 57 },
+      actual_reason: null,
+      net_difference: null,
+      players: [],
+      recorded_plans: [],
+    });
+    open(language, document);
+    const noAdvice = MESSAGES[language].suggestionHistory.noAdvice;
+    const week = screen.getByTestId("vs-week");
+    expect(within(week).getByText(weekWord(latest + 1))).toBeInTheDocument();
+    expect(within(week).getByText(noAdvice)).toBeInTheDocument();
+    const strip = screen.getByTestId("vs-week-strip");
+    expect(
+      within(strip).getByRole("button", { name: `${weekWord(latest + 1)}, ${noAdvice}` }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const other = within(strip)
+      .getAllByRole("button")
+      .find((button) => button.getAttribute("aria-pressed") === "false")!;
+    await userEvent.click(other);
+    expect(within(screen.getByTestId("vs-week")).queryByText(noAdvice)).not.toBeInTheDocument();
+  });
+
+  it("keeps C until its new comparison row arrives and preserves an explicit older week", async () => {
+    const document = history();
+    const old = document.payload.weeks.find((week) => week.gameweek === 5)!;
+    const next = { ...structuredClone(old), gameweek: 6 };
+    const tree = (value: SuggestionHistory) => (
+      <LanguageProvider initialLanguage={language}>
+        <MemoryRouter initialEntries={["/league/352490/members/101/vs"]}>
+          {withLeague(<LeagueMemberVsView history={value} />)}
+        </MemoryRouter>
+      </LanguageProvider>
+    );
+    const shown = render(tree(document));
+    expect(screen.getByRole("heading", { level: 2, name: weekWord(5) })).toBeVisible();
+    const update = (six: WeekReview, later: WeekReview[] = []) =>
+      shown.rerender(
+        tree({
+          ...document,
+          payload: { ...document.payload, weeks: [document.payload.weeks[0]!, old, six, ...later] },
+        }),
+      );
+    update({ ...next, actual: null, actual_reason: "not_available", net_difference: null });
+    expect(screen.getByRole("heading", { level: 2, name: weekWord(5) })).toBeVisible();
+    expect(screen.getByTestId("vs-net-bars")).toHaveAccessibleName(
+      `${copy.squadopt} 40, ${copy.you} 35`,
+    );
+    update(next);
+    expect(screen.getByRole("heading", { level: 2, name: weekWord(6) })).toBeVisible();
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
+    expect(screen.getByRole("heading", { level: 2, name: weekWord(4) })).toBeVisible();
+    update(next, [{ ...structuredClone(next), gameweek: 7 }]);
+    expect(screen.getByRole("heading", { level: 2, name: weekWord(4) })).toBeVisible();
+    expect(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")).toHaveLength(4);
+  });
+
   it("opens on the latest settled week, says what the plan would have scored, and offers the other weeks", async () => {
     open(language, history());
     expect(screen.getByRole("heading", { level: 1, name: copy.title })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: weekWord(5) })).toBeInTheDocument();
     // Week 5: the plan 40, the member 35, in SquadOpt's favour.
-    expect(screen.getByTestId("vs-headline")).toHaveTextContent(copy.wouldHave("40", "35"));
-    expect(screen.getByText(copy.favoursSquadopt)).toBeInTheDocument();
+    expect(screen.getByTestId("vs-net-bars")).toHaveAccessibleName(
+      `${copy.squadopt} 40, ${copy.you} 35`,
+    );
+    // The bars say it; no sentence repeats the two scores under them.
+    expect(screen.queryByTestId("vs-headline")).toBeNull();
+    expect(screen.getByTestId("vs-week").querySelector("figcaption")).toBeNull();
     expect(screen.getByText(copy.noDetails)).toBeInTheDocument();
     expect(screen.queryByTestId("vs-breakdown")).toBeNull();
     expect(screen.getByTestId("vs-net-bars")).toBeInTheDocument();
@@ -139,8 +214,9 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     open(language, history());
     await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
     // Week 4: the plan 20, the member 22, in the member's favour.
-    expect(screen.getByTestId("vs-headline")).toHaveTextContent(copy.youBeat("22", "20"));
-    expect(screen.getByText(copy.favoursYou)).toBeInTheDocument();
+    expect(screen.getByTestId("vs-net-bars")).toHaveAccessibleName(
+      `${copy.squadopt} 20, ${copy.you} 22`,
+    );
     const said = within(screen.getByRole("heading", { name: copy.said }).closest("section")!);
     expect(said.getAllByText(/Player 20 →/).length).toBeGreaterThan(0);
     expect(said.getAllByText("Player 8").length).toBeGreaterThan(0);
@@ -159,13 +235,57 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     expect(screen.getByTestId("vs-difference-bars")).toBeInTheDocument();
     const squad = screen.getByRole("region", { name: copy.squad });
     expect(within(squad).getAllByRole("row").length).toBeGreaterThan(11);
-    // The points headings and their figures share the right-aligned column class.
-    const [, points, counted] = within(squad).getAllByRole("columnheader");
+    // One points column: its heading and its figures share the right-aligned column class.
+    const headings = within(squad).getAllByRole("columnheader");
+    expect(headings).toHaveLength(2);
     const firstRow = within(squad).getAllByRole("row")[1]!;
-    const [realized, countedCell] = within(firstRow).getAllByRole("cell");
-    for (const cell of [points, counted, realized, countedCell]) {
-      expect(cell!.className).toMatch(/number/);
+    for (const cell of [headings[1]!, within(firstRow).getByRole("cell")]) {
+      expect(cell.className).toMatch(/number/);
     }
+    // The eleven first, then the bench, then the total the plan's points add up to.
+    const rows = within(squad).getAllByRole("row").slice(1);
+    expect(rows.slice(0, 11).every((row) => row.dataset.role === "starter")).toBe(true);
+    expect(rows.slice(11, 15).every((row) => row.dataset.role === "bench")).toBe(true);
+    const total = rows.at(-1)!;
+    expect(total).toHaveTextContent(MESSAGES[language].suggestionHistory.total);
+    const week = history().payload.weeks[0]!;
+    expect(within(total).getByRole("cell")).toHaveTextContent(String(week.suggested!.gross_points));
+    // The captain's points stand as they counted.
+    const captain = week.players.find((player) => player.captain)!;
+    const captainRow = rows.find((row) => row.textContent!.includes(`${captain.name} C`))!;
+    expect(within(captainRow).getByRole("cell")).toHaveTextContent(String(captain.counted_points));
+  });
+
+  it("names a chip or a transfer penalty only on the side that had one", async () => {
+    open(language, history());
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
+    // Week 4: both sides paid a penalty and nobody played a chip.
+    const side = (title: string) =>
+      within(screen.getByRole("heading", { name: title }).closest("section")!);
+    expect(side(copy.said).getByText(copy.hits)).toBeInTheDocument();
+    expect(side(copy.did).getByText(copy.hits)).toBeInTheDocument();
+    expect(screen.queryByText(copy.chip)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/sayıldı|counted/);
+    // Week 5: nobody paid one, so neither card nor the difference names it.
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[1]!);
+    expect(screen.queryByText(copy.hits)).toBeNull();
+  });
+
+  it("names the chip on each side that played one", () => {
+    const document = structuredClone(history());
+    const week = document.payload.weeks[0]!;
+    week.suggested!.chip = "bboost";
+    week.actual!.details!.captain = {
+      ...week.actual!.details!.captain,
+      multiplier: 3,
+      counted_points: 18,
+    };
+    open(language, { ...document, payload: { ...document.payload, weeks: [week] } });
+    const words = MESSAGES[language].suggestionHistory;
+    const side = (title: string) =>
+      within(screen.getByRole("heading", { name: title }).closest("section")!);
+    expect(side(copy.said).getByText(words.bboost)).toBeInTheDocument();
+    expect(side(copy.did).getByText(words.triple)).toBeInTheDocument();
   });
 
   it("says there is no record where no week has both sides", () => {

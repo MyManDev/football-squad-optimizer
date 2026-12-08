@@ -205,6 +205,9 @@
               "advice_source": {
                 "const": "requested_server"
               },
+              "data_checked": {
+                "const": false
+              },
               "deadline_utc": {
                 "pattern": "Z$",
                 "type": [
@@ -325,6 +328,89 @@
                   "string",
                   "null"
                 ]
+              },
+              "recorded_lineup": {
+                "additionalProperties": false,
+                "properties": {
+                  "bench": {
+                    "items": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "maxItems": 4,
+                    "minItems": 4,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "captain": {
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "chip": {
+                    "enum": [
+                      null,
+                      "wildcard",
+                      "freehit",
+                      "bboost",
+                      "3xc"
+                    ]
+                  },
+                  "moves": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "player_in": {
+                          "minimum": 1,
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "player_out": {
+                          "minimum": 1,
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "player_out",
+                        "player_in"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "starting_xi": {
+                    "items": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "maxItems": 11,
+                    "minItems": 11,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "transfer_hit_points": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "vice_captain": {
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "starting_xi",
+                  "bench",
+                  "captain",
+                  "vice_captain",
+                  "chip",
+                  "transfer_hit_points",
+                  "moves"
+                ],
+                "type": "object"
               },
               "recorded_plans": {
                 "items": {

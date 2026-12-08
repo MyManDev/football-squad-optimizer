@@ -257,6 +257,38 @@ describe("the picker in front of LIVE", () => {
   });
 });
 
+describe("the picker in front of Lig Röntgeni", () => {
+  it("starts none of a member's reads for the name a finger lands on", async () => {
+    const made = client();
+    render(
+      <QueryClientProvider client={made}>
+        <LanguageProvider initialLanguage="tr">
+          <MemoryRouter initialEntries={[`/league/${LEAGUE}/xray`]}>
+            <Routes>
+              <Route
+                path="/league/:leagueId/xray"
+                element={withLeague(
+                  <MemberGate>
+                    <h1>Lig Röntgeni</h1>
+                  </MemberGate>,
+                )}
+              />
+            </Routes>
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    const group = await picker("tr");
+    const name = new RegExp(humans[0]!.manager_name!);
+    fireEvent.pointerDown(within(group).getByRole("button", { name }));
+    const cache = made.getQueryCache();
+    expect(cache.findAll({ queryKey: [leagueKeys.entrySquad(LEAGUE, null)[0], LEAGUE] })).toEqual(
+      [],
+    );
+    expect(cache.find({ queryKey: leagueKeys.scoreboard(LEAGUE) })).toBeUndefined();
+  });
+});
+
 describe("what the picker shows of a member", () => {
   it("shows the names and nothing else: no rank, points, value or number", async () => {
     const template = humans[0]!;
@@ -333,6 +365,33 @@ describe("finding yourself by the team number", () => {
     ).toEqual(["Ali Can, Second Ali"]);
     await user.click(within(group).getByRole("button", { name: /,/ }));
     expect(readMemberClaim()?.entryId).toBe(41003);
+  });
+
+  it("leaves the rows carrying a team or manager name, typed without its accents", async () => {
+    const fourth: EntryView = {
+      ...humans[0]!,
+      entry_id: 41004,
+      manager_name: "Işık Özgür",
+      team_name: "Çaykur FC",
+    };
+    members.mockResolvedValue(envelopeWith([...rows(), fourth]));
+    const user = userEvent.setup();
+    open();
+    const group = await picker("tr");
+    const shown = () =>
+      within(group)
+        .getAllByRole("button", { name: /,/ })
+        .map((b) => b.textContent);
+    await user.type(within(group).getByRole("textbox"), "isik ozgur{Enter}");
+    expect(shown()).toEqual(["Işık Özgür, Çaykur FC"]);
+    await user.clear(within(group).getByRole("textbox"));
+    await user.type(within(group).getByRole("textbox"), "CAYKUR{Enter}");
+    expect(shown()).toEqual(["Işık Özgür, Çaykur FC"]);
+    // A shared name leaves every row carrying it, and the visitor picks among them.
+    await user.clear(within(group).getByRole("textbox"));
+    await user.type(within(group).getByRole("textbox"), "ali{Enter}");
+    expect(shown().length).toBeGreaterThan(1);
+    expect(shown()).toContain("Ali Can, Second Ali");
   });
 
   it("says when no member has the number, and lists everyone again once it is cleared", async () => {

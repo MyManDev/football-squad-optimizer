@@ -1,5 +1,4 @@
 import { discardBody, withRequestDeadline } from "../../../data/request";
-import type { Language } from "../../../i18n/messages";
 import {
   checkedBankFloor,
   checkedPreferences,
@@ -27,8 +26,6 @@ export const CONSTRAINT_KINDS = [
   "hit_budget",
 ] as const;
 export const MAX_CONSTRAINTS = 16;
-export const MAX_MESSAGE_LENGTH = 800;
-export const MAX_QUESTION_LENGTH = 300;
 
 type PlayerKind = (typeof playerKinds)[number] | "buy_player";
 type PlanWindow = 1 | 3;
@@ -40,12 +37,13 @@ export type Constraint = (
     ))
   | { kind: "buy_player"; player_id: number; week: PlanWeekNumber }
   | { kind: "hit_budget"; points: number; week?: never }
-) & { max_cost_tenths?: number };
+) & { max_cost_tenths?: number; priority?: 1 | 2 | 3 };
 type Comparison = Constraint & { both?: boolean };
 
 export interface PlanDraft {
   hard: Constraint[];
   soft: Constraint[];
+  max_total_cost_tenths?: number;
   comparison?: Comparison;
   window?: PlanWindow;
   keep_weeks?: PlanWeekNumber[];
@@ -64,11 +62,6 @@ export interface CatalogPlayer {
   short_name?: string;
   team: string;
   held?: boolean;
-}
-
-export interface Clarification {
-  message: string;
-  question: string;
 }
 
 export const EMPTY_DRAFT: PlanDraft = { hard: [], soft: [] };
@@ -113,7 +106,7 @@ function parseConstraint(
       (key) =>
         !["kind", "player_id", "club", "count", "scope", "week", "points"].includes(key) &&
         !(strength === "comparison" && key === "both") &&
-        !(strength === "soft" && key === "max_cost_tenths"),
+        !(strength === "soft" && (key === "max_cost_tenths" || key === "priority")),
     )
   )
     throw new Error("Invalid constraint");
@@ -122,7 +115,13 @@ function parseConstraint(
   const { club, count, scope, week, points, max_cost_tenths: maxCost } = value;
   if (maxCost !== undefined && !isPreferenceCost(maxCost))
     throw new Error("Invalid preference cost limit");
-  const price = maxCost === undefined ? {} : { max_cost_tenths: maxCost };
+  const priority = value.priority;
+  if (priority !== undefined && priority !== 1 && priority !== 2 && priority !== 3)
+    throw new Error("Invalid priority");
+  const price: Pick<Constraint, "max_cost_tenths" | "priority"> = {
+    ...(maxCost === undefined ? {} : { max_cost_tenths: maxCost }),
+    ...(priority === undefined ? {} : { priority }),
+  };
   if (week !== undefined && !isPlanWeek(week)) throw new Error("Invalid rule week");
   const timing = week === undefined ? {} : { week };
   if (kind === "hit_budget") {
@@ -186,6 +185,10 @@ export function checkedDraft(value: unknown, players: readonly CatalogPlayer[]):
     soft: value.soft.map((item) => parseConstraint(item, playerIds, clubs, "soft")),
     ...(value.window !== undefined ? { window: value.window } : {}),
   };
+  if (value.max_total_cost_tenths !== undefined) {
+    if (!isPreferenceCost(value.max_total_cost_tenths)) throw new Error("Invalid total concession");
+    draft.max_total_cost_tenths = value.max_total_cost_tenths;
+  }
   if (value.keep_weeks !== undefined) {
     if (
       !Array.isArray(value.keep_weeks) ||
@@ -227,7 +230,7 @@ function playerIds(rules: readonly Constraint[], kind: PlayerKind) {
   return [...new Set(rules.flatMap((rule) => (rule.kind === kind ? [rule.player_id] : [])))];
 }
 
-function ruleFields(rules: readonly Constraint[]) {
+export function ruleFields(rules: readonly Constraint[]) {
   const buy = playerIds(rules, "buy_player");
   return {
     keep_players: playerIds(rules, "keep_player"),
@@ -415,134 +418,4 @@ export async function readIntentCatalog(origin: string, season: string, signal: 
     },
     { signal },
   );
-}
-
-export class IntentError extends Error {
-  readonly status: number;
-  /** The service's stable refusal code, when the body carried one. */
-  readonly code: string | null;
-  /** `Retry-After` in whole seconds, when the refusal carried one. */
-  readonly retryAfterSeconds: number | null;
-
-  constructor(status: number, code: string | null = null, retryAfterSeconds: number | null = null) {
-    super("The intent service refused the request.");
-    this.status = status;
-    this.code = code;
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
-const SERVICE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
-/** The longest wait the page honours; a longer header is read as this. */
-const MAX_RETRY_AFTER_SECONDS = 86_400;
-
-/** The refusal a failed response of the site's LLMOPT routes carries. */
-export async function intentError(response: Response): Promise<IntentError> {
-  let code: string | null = null;
-  try {
-    const body = (await response.json()) as { error?: { code?: unknown } };
-    const stated = body?.error?.code;
-    if (typeof stated === "string" && SERVICE_CODE.test(stated)) code = stated;
-  } catch {
-    code = null;
-  }
-  const header = response.headers.get("Retry-After")?.trim() ?? "";
-  const seconds = /^\d{1,10}$/.test(header) ? Number(header) : 0;
-  return new IntentError(
-    response.status,
-    code,
-    seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER_SECONDS) : null,
-  );
-}
-
-export type IntentRefusal =
-  | "busy"
-  | "limited"
-  | "tooLarge"
-  | "invalid"
-  | "unsupported"
-  | "unavailable"
-  | "keyRefused"
-  | "modelRefused"
-  | "providerLimited"
-  | "providerUnreachable"
-  | "accountRefused"
-  | "replyInvalid"
-  | "replyCut";
-
-const REFUSAL_BY_CODE: Record<string, IntentRefusal> = {
-  RATE_LIMITED: "limited",
-  PAYLOAD_TOO_LARGE: "tooLarge",
-  VALIDATION_FAILED: "invalid",
-  UNSUPPORTED_MEDIA_TYPE: "unsupported",
-  REPLY_REFUSED: "replyInvalid",
-  PROVIDER_KEY_REFUSED: "keyRefused",
-  PROVIDER_MODEL_REFUSED: "modelRefused",
-  PROVIDER_RATE_LIMITED: "providerLimited",
-  PROVIDER_UNREACHABLE: "providerUnreachable",
-  PROVIDER_REFUSED: "unsupported",
-  PROVIDER_UNAVAILABLE: "busy",
-  PROVIDER_REPLY_INVALID: "replyInvalid",
-  PROVIDER_REPLY_CUT: "replyCut",
-  PROVIDER_ACCOUNT_REFUSED: "accountRefused",
-};
-
-const REFUSAL_BY_STATUS: Record<number, IntentRefusal> = {
-  413: "tooLarge",
-  415: "unsupported",
-  422: "invalid",
-  429: "limited",
-};
-
-/** Which refusal a failed chat request was; anything unnamed reads as unavailable. */
-export function intentRefusal(error: unknown): IntentRefusal {
-  if (!(error instanceof IntentError)) return "unavailable";
-  return (
-    (error.code === null ? undefined : REFUSAL_BY_CODE[error.code]) ??
-    REFUSAL_BY_STATUS[error.status] ??
-    "unavailable"
-  );
-}
-
-/** The body of an intent request, as `/prompt` and `/check` both read it. */
-export function intentBody(
-  message: string,
-  locale: Language,
-  draft: PlanDraft,
-  players: readonly CatalogPlayer[],
-  clarification?: Clarification,
-  referenceWeeks?: readonly PlanWeekNumber[],
-  referenceCaptains?: readonly { week: PlanWeekNumber; player_id: number }[],
-) {
-  return {
-    message,
-    locale,
-    draft,
-    players: players.map(({ team, ...player }) => ({
-      ...player,
-      ...(team.trim() ? { team } : {}),
-    })),
-    ...(clarification ? { clarification } : {}),
-    ...(referenceWeeks?.length ? { reference_weeks: referenceWeeks } : {}),
-    ...(referenceCaptains?.length ? { reference_captains: referenceCaptains } : {}),
-  };
-}
-
-/** A checked answer from the site's intent routes: a draft, or one question back. */
-export function intentAnswer(value: unknown, players: readonly CatalogPlayer[]) {
-  if (!record(value)) throw new Error("Invalid response");
-  // The question is saved with the session and sent back on the next message, so it must
-  // fit the limit both the restore check and the service hold it to.
-  if (
-    value.status === "clarification" &&
-    typeof value.message === "string" &&
-    value.message.trim() &&
-    value.message.trim().length <= MAX_QUESTION_LENGTH
-  )
-    return { status: "clarification" as const, message: value.message.trim() };
-  if (value.status !== "draft") throw new Error("Invalid response");
-  return {
-    status: "draft" as const,
-    draft: checkedDraft(value.draft, players),
-  };
 }

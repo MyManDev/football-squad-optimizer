@@ -1,6 +1,6 @@
 /*
  * The squad section: the heading row with the Saha | Liste toggle, the pitch and its
- * bench, or the list; and the held squad as a compact list for its closed section.
+ * bench, or the list.
  */
 
 .squad {
@@ -111,94 +111,4 @@
 .pitchView[hidden],
 .listView[hidden] {
   display: none;
-}
-
-/* ---- The held squad, in its closed section ---- */
-
-.held {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-width: 640px;
-}
-
-.heldTitle {
-  margin: var(--space-2) 0 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.heldList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.heldRow {
-  display: grid;
-  grid-template-columns: 72px auto auto minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0 var(--space-2);
-  padding: 6px 0;
-  border-top: 1px solid var(--color-line);
-  font-size: var(--step--2);
-  line-height: 16px;
-}
-
-.heldRow:first-child {
-  border-top: 0;
-}
-
-.heldLead {
-  grid-column: 1;
-  overflow: hidden;
-  color: var(--color-text-faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.heldName {
-  grid-column: 2;
-  font-size: var(--step--1);
-  white-space: nowrap;
-}
-
-.heldMark {
-  grid-column: 3;
-  display: inline-grid;
-  place-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-s);
-  background: var(--color-mark);
-  color: var(--color-mark-text);
-  font-family: var(--font-display);
-  font-weight: 800;
-  line-height: 16px;
-}
-
-.heldMeta {
-  grid-column: 4;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.heldXp {
-  grid-column: 5;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* A phone keeps one line per player, as a desktop does; the club is what gives way. */
-@media (max-width: 599.98px) {
-  .heldRow {
-    gap: 0 6px;
-  }
 }

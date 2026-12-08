@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 
@@ -168,9 +169,7 @@ for (const width of [390, 820, 1179]) {
     );
     // No sideways scroll, in the page or in the table: on a phone the gap to the leader
     // gives way instead.
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    await expectNoSidewaysOverflow(page);
     const fit = await page.locator("#league-member-list").evaluate((table) => ({
       table: table.scrollWidth,
       column: table.parentElement!.clientWidth,

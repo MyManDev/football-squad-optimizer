@@ -8,12 +8,13 @@ import {
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { chooseRules } from "./llmoptRules";
+import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-test-job";
 const HEADERS = {
   "access-control-allow-origin": "*",
@@ -26,56 +27,6 @@ function answer(route: Route, json: unknown, status = 200) {
     ? route.fulfill({ status: 204, headers: HEADERS })
     : route.fulfill({ json, status, headers: HEADERS });
 }
-
-test("a chat rate limit preserves Turkish instructions and keeps manual rules editable", async ({
-  page,
-}) => {
-  test.skip(!API, "API build required");
-  await installLeagueMocks(page);
-  await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
-  const squad = mockEntrySquadEnvelopes[ENTRY]!.payload;
-  const player = squad.starting_xi[0]!;
-  const message = "Wildcard kullan ama tüm chipleri de kesinlikle sakla.";
-  let intentPosts = 0;
-  let advicePosts = 0;
-  await page.route(`${API}/api/v1/contributions/players`, (route) =>
-    answer(route, {
-      season: squad.season,
-      players: [{ id: player.player_id, name: player.name, team: player.team }],
-    }),
-  );
-  await routeChat(page, API, (route) => {
-    if (route.request().method() === "POST") intentPosts += 1;
-    return answer(route, { error: { code: "RATE_LIMITED" } }, 429);
-  });
-  await page.route(`${API}/api/v1/leagues/${LEAGUE}/entries/${ENTRY}/advice**`, (route) => {
-    if (route.request().method() === "POST") advicePosts += 1;
-    return route.abort();
-  });
-
-  await page.goto(PAGE);
-
-  await holdModel(page);
-  const instructions = page.getByRole("textbox", { name: "Plan talimatların" });
-  const rules = page.getByRole("main").getByRole("listitem");
-  const add = page.getByRole("button", { name: "Kural ekle" });
-  await add.click();
-  await expect(rules.filter({ hasText: "Transferi sakla" })).toBeVisible();
-  await instructions.fill(message);
-  await page.getByRole("button", { name: "Gönder", exact: true }).click();
-  await expect(
-    page.getByText("Sohbet istek sınırına ulaştı. Biraz bekleyip tekrar dene.", { exact: true }),
-  ).toBeVisible();
-  await expect(instructions).toHaveValue(message);
-  await expect(rules.filter({ hasText: "Transferi sakla" })).toBeVisible();
-
-  await page.getByRole("combobox", { name: "Kural", exact: true }).selectOption("no_hits");
-  await add.click();
-  await expect(rules.filter({ hasText: "Puan cezası alma" })).toBeVisible();
-  await expect(instructions).toHaveValue(message);
-  expect(intentPosts).toBe(1);
-  expect(advicePosts).toBe(0);
-});
 
 for (const reloadAt of ["base", "preferred"] as const) {
   test(`reloading restores the ${reloadAt} job and keeps POSTs tied to confirmation`, async ({
@@ -98,12 +49,6 @@ for (const reloadAt of ["base", "preferred"] as const) {
         players: [{ id: captain.player_id, name: captain.name, team: captain.team }],
       }),
     );
-    await routeChat(page, API, (route) =>
-      answer(route, {
-        status: "draft",
-        draft: { hard: [{ kind: "no_hits" }], soft: [{ kind: "hold_transfers" }] },
-      }),
-    );
     await page.route(`${API}/api/v1/leagues/${LEAGUE}/capabilities`, (route) =>
       answer(route, {
         contract_version: "league_capabilities_v1",
@@ -118,6 +63,7 @@ for (const reloadAt of ["base", "preferred"] as const) {
       }),
     );
     await page.route(`${API}/api/v1/advice-jobs/${JOB}`, (route) => {
+      if (route.request().method() === "OPTIONS") return answer(route, null);
       polls += 1;
       return answer(route, { job_id: JOB, status: completed ? "completed" : "queued" });
     });
@@ -147,11 +93,10 @@ for (const reloadAt of ["base", "preferred"] as const) {
       });
     });
 
+    await page.clock.install();
     await page.goto(PAGE);
 
-    await holdModel(page);
-    await page.getByRole("textbox", { name: "Plan instructions" }).fill("No hits. Prefer to roll.");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await chooseRules(page, { hard: [{ kind: "no_hits" }], soft: [{ kind: "hold_transfers" }] });
     const rule = page.getByRole("listitem").filter({ hasText: "No transfer hits" });
     const compute = page.getByRole("button", { name: "Compute plans" });
     await expect(rule).toBeVisible();
@@ -160,14 +105,15 @@ for (const reloadAt of ["base", "preferred"] as const) {
     expect(posts).toHaveLength(0);
     expect(reads).toHaveLength(0);
 
-    await compute.click();
+    await startQueuedJob(page, JOB, compute, "en");
     await expect.poll(() => polls).toBeGreaterThan(0);
     const beforeReload = polls;
-    await page.reload();
+    await reloadQueuedJob(page, JOB);
     await expect(rule).toBeVisible();
     await expect.poll(() => polls).toBeGreaterThan(beforeReload);
     expect(posts).toHaveLength(reloadAt === "base" ? 1 : 2);
     completed = true;
+    await observeCompletedJob(page, JOB);
     await expect.poll(() => posts.length).toBe(2);
     await expect(compute).toBeEnabled();
     const base = page.getByRole("article").filter({ hasText: "Base plan" });

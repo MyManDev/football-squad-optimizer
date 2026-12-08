@@ -8,22 +8,25 @@
 
 .enter {
   margin-block: var(--space-3) var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  transform-origin: 50% 0;
   animation: last-week-in var(--motion-data) var(--motion-ease);
 }
 
+/* The board turns down into place from its top edge, as a broadcast graphic does. */
 @keyframes last-week-in {
   from {
     opacity: 0;
-    transform: translateY(var(--space-2));
+    transform: perspective(900px) rotateX(-75deg);
   }
 }
 
 /* The gameweek in broadcast capitals, as the top bar writes the advised one. */
 .week {
   color: var(--color-text);
-  font-family: var(--font-display);
+  font-family: var(--font-poster);
   font-size: var(--step-0);
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -93,6 +96,23 @@
   font-size: var(--step-1);
   font-weight: 700;
   line-height: 24px;
+}
+
+/* The rank's movement: the arrow and the places take the direction's colour; a level line
+   stays in the muted ink. */
+.move {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.move[data-movement="up"] {
+  color: var(--color-good);
+}
+
+.move[data-movement="down"] {
+  color: var(--color-bad);
 }
 
 /* The link's text is small and its target is not: 44 px for a thumb, with the negative

@@ -4,9 +4,8 @@ import type { ComputeService } from "../advice/AdviceRequestPanel";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { PublishedAdviceStatus } from "../advice/adviceSelection";
-import type { DeviceRivalReads } from "../device/computable";
 import type { DevicePlanDependencies } from "../device/useDevicePlan";
-import type { WhatIfDependencies } from "../device/useWhatIf";
+import type { FplSeasonWeek } from "../forwarder/documents";
 import type { SuggestionHistory } from "../history/historyData";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
 import type {
@@ -17,6 +16,7 @@ import type {
   LeagueViewEnvelope,
   Scoreboard,
 } from "../types";
+import type { TableNow } from "./tableNow";
 
 /** Why no published advice is on hand for the selection: never published, or not loadable. */
 export type AdviceIssue =
@@ -35,6 +35,7 @@ export interface ShownAdvice {
 export interface LeagueMemberViewProps {
   squad: LeagueViewEnvelope<EntrySquad>;
   advice: LeagueViewEnvelope<EntryAdvice> | null;
+  weekPlan?: EntryAdvice | null;
   /** Published coach statements, independent of the selected plan or its news switch. */
   coachNews?: LeagueViewEnvelope<EntryAdvice> | null;
   adviceIssue?: AdviceIssue;
@@ -52,15 +53,8 @@ export interface LeagueMemberViewProps {
   computePending?: boolean;
   /** The device solve's document loader and worker; the page's own unless a test injects them. */
   deviceDependencies?: DevicePlanDependencies;
-  /** The what-if mode's table loader and worker; the page's own unless a test injects them. */
-  whatIfDependencies?: WhatIfDependencies;
   /** The live week's forwarder reads and table loader; the page's own unless a test injects them. */
   liveDependencies?: MemberLiveDependencies;
-  /**
-   * What the page has read of the other members' entry documents. The device offers a
-   * rival strategy only against a rival among them it can use; none given, it offers no rival.
-   */
-  deviceRivals?: DeviceRivalReads;
   windowControl?: LeagueViewEnvelope<EntryAdvice> | null;
   /**
    * The advised gameweek's deadline once it has passed, from the published fixture
@@ -72,7 +66,6 @@ export interface LeagueMemberViewProps {
    * counts down to an open deadline from it. Absent, the bar states the deadline alone.
    */
   now?: number;
-  rivalSquad?: LeagueViewEnvelope<EntrySquad> | null;
   /** The entry document of the rival `?duel=` names (#1133); null while none is named or read. */
   duelSquad?: LeagueViewEnvelope<EntrySquad> | null;
   /** Why a named duel rival has no document yet: still being read, or a read that failed. */
@@ -90,6 +83,9 @@ export interface LeagueMemberViewProps {
    * Absent, unread or unreadable, the page shows no such card.
    */
   scoreboard?: Scoreboard | null;
+  /** The game's table laid over the published rows, while the week is being played. */
+  tableNow?: TableNow | null;
+  playedFunds?: Pick<FplSeasonWeek, "bank" | "value">;
   /** The member's suggestion history, read once the scoreboard has a week for the card. */
   history?: SuggestionHistory | null;
   /** The one tool the address names, drawn as its own page in place of the decision. */

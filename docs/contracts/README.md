@@ -24,7 +24,7 @@ with, the run records of the installed CLI, and the notes that define a contract
 
 No module of the package reads a schema from this folder when it runs. The validators the API
 runs are built from the same Python functions. The published site carries its own copies of
-the `ui_view_v1`, `live_score_v1` and `fixtures_v1` schemas under `data/schema/`, which
+the `ui_view_v1`, `live_score_v1`, `fixtures_v1` and `forecast_record_v1` schemas under `data/schema/`, which
 `src/squadopt/application/site.py` writes from those functions, and the settled publication
 checks a candidate against the copies the accepted site carries.
 
@@ -32,12 +32,23 @@ checks a candidate against the copies the accepted site carries.
 
 | File | Written by | Read by | Test that holds the file to the code |
 | --- | --- | --- | --- |
+| `llmopt_intent_v1.schema.json` | `intent_reply_schema(with_plans=True)` in `src/squadopt/platform/llmopt_intent.py` | [Computed-plan conversation](llmopt_plans_v1.md); all provider adapters | `tests/unit/test_llmopt_plan_context.py`, `web/src/features/league/llmopt/planSchema.test.ts` |
+| `llmopt_plans_v1.schema.json` | `plan_conversation_schema()` in `src/squadopt/contracts/llmopt_plans.py` | [Computed-plan conversation](llmopt_plans_v1.md) | `tests/unit/test_llmopt_plan_context.py` |
+| `llmopt_device_v1.schema.json` | `device_extension_schema()` in `src/squadopt/contracts/llmopt_device.py` | [Private worker and device advice extensions](llmopt_device_v1.md) | `tests/unit/test_llmopt_device_contract.py` |
+| `llmopt_priority_program_v1.schema.json` | `priority_program_schema()` in `src/squadopt/contracts/priority_preferences.py` | [Priority program](llmopt_priority_program_v1.md), contained in one preference job | `tests/unit/test_priority_preferences.py`, `tests/unit/test_llmopt_preference_bundle.py` |
+| `llmopt_preference_bundle_v1.schema.json` | `preference_bundle_schema()` in `src/squadopt/contracts/preference_bundle.py` | [One preference execution](llmopt_preference_bundle_v1.md), immutable after main admission | `tests/unit/test_llmopt_preference_bundle.py` |
+| `llmopt_preference_result_v1.schema.json`, `llmopt_priority_result_v1.schema.json` | Result generators in `src/squadopt/contracts/preference_bundle.py` | Computed components, completed layers and signed total cost | `tests/unit/test_llmopt_preference_bundle.py`, `preferenceExecution.test.ts` |
+| `llmopt_intent_v1.schema.json` | `_RESULT_SCHEMA` in `src/squadopt/platform/llmopt_intent.py` | Typed interpretation, optional priority and total allowance | `tests/unit/test_llmopt_intent.py`, `prioritySchema.test.ts` |
+| `llmopt_run_v1.schema.json` | `run_reference_schema()` in `src/squadopt/contracts/llmopt_run.py` | Advice POST validation and durable admission; [lifecycle](llmopt_run_v1.md) | `tests/unit/test_llmopt_work_budget.py`, `tests/unit/test_api_advice_post.py` |
+| `llmopt_run_ledger_v2.schema.json` | `run_ledger_schema()` in `src/squadopt/contracts/llmopt_run.py` | Internal capture retirement, bounded cancellations and anonymous consumer ownership | `tests/unit/test_llmopt_run_retention.py`, `tests/unit/test_llmopt_legacy_join.py` |
+| `backend_jobs_v2.schema.json` | `backend_jobs_schema("backend_jobs_v2")` in `src/squadopt/platform/jobs_contract.py` | Run-owned jobs; V1 remains unchanged | `tests/unit/test_llmopt_work_budget.py`, `tests/unit/test_api_advice_post.py` |
 | `advice_read_v1.schema.json` | `advice_read_schema()` in `src/squadopt/platform/advice_documents.py` | The advice validator in the same module; the website's runtime counterpart, `web/src/features/league/advice/adviceShape.ts` | `tests/unit/test_api_advice_routes.py` |
 | `artifact_record_v1.schema.json` | `artifact_record_schema()` in `src/squadopt/platform/artifacts.py` | The artifact registry of the installed CLI | `tests/unit/test_platform_artifact_registry.py` |
 | `backend_api_v1.schema.json` | `backend_api_schema()` in `src/squadopt/platform/api_contract.py` | The HTTP API's request and response documents | `tests/unit/test_backend_api_contract.py` |
 | `backend_jobs_v1.schema.json` | `backend_jobs_schema()` in `src/squadopt/platform/jobs_contract.py` | The advice queue's job records | `tests/unit/test_jobs_contract.py` |
 | `chip_forecast_v1.schema.json` | `chip_forecast_schema()` in `src/squadopt/application/chip_forecast.py` | A member's chip forecast in the league views; the browser's restatement of the rule, `web/src/features/league/device/chipForecast/rule.ts`, tested against `web/src/fixtures/chip-forecast/cases.json`, which `scripts/export_chip_forecast_fixture.py` generates | `tests/unit/test_chip_forecast.py` |
 | `fixtures_v1.schema.json` | `fixtures_schema()` in `src/squadopt/application/fixtures_view.py` | The fixture list page, `web/src/features/fixtures/types.ts` | `tests/unit/test_application_fixtures_view.py` |
+| `forecast_record_v1.schema.json` | `forecast_record_schema()` in `src/squadopt/application/forecast_record.py` | [Forecast record](forecast_record_v1.md): the season's published forecasts beside what the players scored. Read by the forecast tab of Lig Röntgeni, `web/src/features/league/xray/forecastRecord.ts` | `tests/unit/test_application_forecast_record.py`, `tests/unit/test_backfill_forecast_record.py` |
 | `league_capabilities_v1.schema.json` | `league_capabilities_schema()` in `src/squadopt/platform/advice_documents.py` | The capabilities validator in the same module; `web/src/features/league/advice/adviceCapabilities.test.ts` | `tests/unit/test_api_advice_switches.py` |
 | `league_state_v1.schema.json` | `league_state_schema()` in `src/squadopt/platform/advice_documents.py` | The league state validator in the same module | `tests/unit/test_api_advice_routes.py` |
 | `live_score_v1.schema.json` | `live_score_schema()` in `src/squadopt/application/live_score.py` | Published; no page reads it | `tests/unit/test_application_live_score.py` |
@@ -52,6 +63,7 @@ it.
 
 | File | Contract | Producer or subject | Tests |
 | --- | --- | --- | --- |
+| `advice_job_view_v2.schema.json`, [run lifecycle](llmopt_run_v1.md) | Run-owned public job views, including terminal cancellation | `AdviceSubmitService.public_job_view` | `tests/unit/test_api_advice_post.py::test_run_owned_public_job_views_conform_in_every_lifecycle_state` |
 | [member_baseline_record_v1.md](member_baseline_record_v1.md) | One independent server baseline per entry and capture, shared by tracked leagues | `src/squadopt/application/advice_record.py`, `src/squadopt/application/league_publication.py` | `tests/unit/test_tracked_baselines.py`, `tests/unit/test_advice_record.py` |
 | `league_member_movement_v1.schema.json` | A member's captured rank movement in the league views | `src/squadopt/application/league_views.py` | `tests/unit/test_league_views.py` |
 | `member_week_horizon_v1.md`, `member_week_horizon_v1.schema.json` | The optional `series-horizon.json` beside a league's scoreboard; published, no page reads it | `src/squadopt/application/weekly_suggestion_eval.py` | `tests/unit/test_member_week_horizon_contract.py`, `tests/unit/test_weekly_suggestion_eval.py` |
@@ -66,6 +78,7 @@ it.
 | [`fpl_h2h_standings_v1.md`](fpl_h2h_standings_v1.md), `fpl_h2h_standings_v1.schema.json`, `fpl_h2h_standings_v1.examples.json` | One page of a head-to-head league's table (record, head-to-head points, points for) as the forwarder serves it | `workers/fpl-proxy/src/proxy.js` (`h2hStandingsDocument`), which its node tests hold to the example | `workers/fpl-proxy/test/worker.test.mjs`, `tests/unit/test_fpl_forwarder_contracts.py` |
 | [`fpl_h2h_matches_v1.md`](fpl_h2h_matches_v1.md), `fpl_h2h_matches_v1.schema.json`, `fpl_h2h_matches_v1.examples.json` | One gameweek's pairings of a head-to-head league, both sides' points and the winner, as the forwarder serves them | `workers/fpl-proxy/src/proxy.js` (`h2hMatchesDocument`), which its node tests hold to the example | `workers/fpl-proxy/test/worker.test.mjs`, `tests/unit/test_fpl_forwarder_contracts.py` |
 | `league_device_plan_v1.md` | What a member's own browser needs to solve the one-week plan | `src/squadopt/application/device_plan.py`; solved by `web/src/features/league/device/`; `scripts/add_device_plan_inputs.py` and `scripts/export_device_plan_fixture.py` | `tests/unit/test_device_plan.py`, `tests/unit/test_device_plan_fixture.py`, `tests/unit/test_add_device_plan_inputs.py` |
+| [`player_figures_v1.md`](player_figures_v1.md), `player_figures_v1.schema.json` | The game's own season points and ownership share for each player of a capture, beside its device-plan table | `src/squadopt/application/player_figures.py`; read by `web/src/features/league/xray/playerFigures.ts` | `tests/unit/test_player_figures.py`, `web/src/features/league/xray/playerFigures.test.ts` |
 | `league_publication_identity_v1.md` | The record that binds a league's members and retained history as one publication | `src/squadopt/contracts/league_publication_identity.py` | `tests/unit/test_league_publication_identity.py` |
 | [`requested_advice_export_v1.md`](requested_advice_export_v1.md) | Completed pre-deadline server answers and their separate weekly product history | `scripts/export_requested_history.py`, `scripts/build_requested_history.py`; `src/squadopt/platform/requested_suggestion_history.py` | `tests/unit/test_requested_history_export.py`, `tests/unit/test_requested_suggestion_history.py` |
 | `football_point_accounting_v1.md` | Raw football point accounting for explicitly supplied moments (#1070) | `src/squadopt/contracts/football_point_accounting.py` | `tests/unit/test_football_point_accounting.py`, `tests/unit/test_football_point_accounting_native.py` |

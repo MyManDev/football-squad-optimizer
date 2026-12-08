@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 for (const language of ["tr", "en"] as const) {
   test(`an origin-less build hides Contribute (${language})`, async ({ page }) => {
@@ -78,9 +79,7 @@ for (const language of ["tr", "en"] as const) {
       tr ? "yönetici onayı bekliyor" : "awaits moderation",
     );
     expect(posts).toBe(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
-      false,
-    );
+    await expectNoSidewaysOverflow(page);
     await atRest(page);
     const audit = await new AxeBuilder({ page }).analyze();
     expect(

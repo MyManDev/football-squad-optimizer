@@ -5,7 +5,7 @@
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   mockEntryAdviceEnvelope,
@@ -16,17 +16,30 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
-import { COMPUTE_COPY } from "../advice/computeCopy";
+import type { EntryAdviceIndex } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
 import { withLeague } from "../../../testSupport/league";
+import { testWeek } from "../../../testSupport/liveWeek";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const ENTRY = 35249001;
 const DEADLINE = "2026-09-18T17:30:00Z";
 const INDEX = mockEntryAdviceIndex(ENTRY).payload;
+/** The same publish with pure points solved for one week only: three weeks is unpublished. */
+const ONE_WEEK_INDEX: EntryAdviceIndex = {
+  ...INDEX,
+  windows: { ...INDEX.windows, "saf-puan": [1] },
+};
 const SQUAD = mockEntrySquadEnvelopes[ENTRY]!;
+
+/** What a closed week's heading reads while none of its matches is played. */
+const CLOSED_NAME = (language: "tr" | "en") =>
+  MESSAGES[language].leagueMembers.weekLabel(SQUAD.payload.gameweek);
 
 /** A service that computes both models, so the comparison is offered while the week is open. */
 const CAPABILITIES: AdviceCapabilities = {
@@ -77,22 +90,17 @@ function renderView(
 }
 
 describe("a member page whose gameweek has closed", () => {
-  it("says the deadline passed and names the gameweek", () => {
+  it("is marked as the closed week's page, with no sentence about the deadline", () => {
+    const gameweek = SQUAD.payload.gameweek;
     for (const language of ["tr", "en"] as const) {
-      const copy = COMPUTE_COPY[language];
       renderView(DEADLINE, language);
-      expect(screen.getByText(copy.deadlinePassedTitle)).toBeInTheDocument();
-      expect(screen.getByTestId("deadline-passed")).toHaveTextContent(copy.deadlinePassedTitle);
+      expect(document.querySelector("[data-closed-week]")).toHaveAttribute(
+        "data-closed-week",
+        String(gameweek),
+      );
+      expect(document.body.textContent).not.toMatch(/son kararı geçti|deadline has passed/i);
       cleanup();
     }
-  });
-
-  it("says it as one statement, not as a region and a heading with nothing under them", () => {
-    const copy = COMPUTE_COPY.tr;
-    renderView(DEADLINE, "tr");
-    expect(screen.getByTestId("deadline-passed")).toHaveAttribute("role", "status");
-    expect(screen.queryByRole("region", { name: copy.deadlinePassedTitle })).toBeNull();
-    expect(screen.queryByRole("heading", { name: copy.deadlinePassedTitle })).toBeNull();
   });
 
   it.each(["tr", "en"] as const)(
@@ -117,15 +125,17 @@ describe("a member page whose gameweek has closed", () => {
 
   it("draws no card beside a selection the service would compute, open or under LIVE WEEK", () => {
     const copy = MESSAGES.tr.leagueMembers;
-    // A rival strategy over three weeks: the publish solved one week, the service three.
-    const search = "?mode=ortak-koru&window=3";
+    // Pure points over three weeks: the publish solved one week, the service three.
+    const search = "?window=3";
     const props: Partial<LeagueMemberViewProps> = {
       advice: null,
       adviceIssue: "not-listed",
       computeService: "ready",
+      index: ONE_WEEK_INDEX,
     };
     renderView(null, "tr", search, props);
     // While the week is open the panel offers the computation and no card stands beside it.
+    expect(screen.getByRole("button", { name: copy.computeButton })).toBeEnabled();
     expect(screen.queryByText(copy.publicationStates["not-listed"].title)).toBeNull();
     cleanup();
 
@@ -158,11 +168,13 @@ describe("a member page whose gameweek has closed", () => {
     (language) => {
       const copy = MESSAGES[language].leagueMembers;
       const notListed = copy.publicationStates["not-listed"];
-      const search = "?mode=ortak-koru&window=3";
+      // Pure points over three weeks, which the publish did not solve, on a build with no service.
+      const search = "?window=3";
       const props: Partial<LeagueMemberViewProps> = {
         advice: null,
         adviceIssue: "not-listed",
         capabilities: null,
+        index: ONE_WEEK_INDEX,
       };
       renderView(null, language, search, props);
       // While the week is open the settings under the decision are where to choose.
@@ -179,7 +191,7 @@ describe("a member page whose gameweek has closed", () => {
 
   it("says nothing while the deadline is open or unknown", () => {
     renderView(null, "en");
-    expect(screen.queryByTestId("deadline-passed")).toBeNull();
+    expect(document.querySelector("[data-closed-week]")).toBeNull();
   });
 
   it("sends the member to Hesapla for newer information only while the page has it", async () => {
@@ -248,7 +260,7 @@ describe("the plan under LIVE WEEK", () => {
       cleanup();
 
       renderView(DEADLINE, language);
-      await screen.findByRole("heading", { name: copy.liveWeek });
+      await screen.findByRole("heading", { name: CLOSED_NAME(language) });
       expect(screen.getByRole("heading", { name: copy.memberSquad })).toBeInTheDocument();
       expect(screen.queryByText(copy.squadAfterTitle)).toBeNull();
       expect(details()).toEqual([]);
@@ -261,7 +273,7 @@ describe("the plan under LIVE WEEK", () => {
     (language) => {
       const copy = MESSAGES[language].leagueMembers;
       renderView(DEADLINE, language, "", { adviceLoading: true });
-      expect(screen.getByRole("heading", { name: copy.liveWeek })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: CLOSED_NAME(language) })).toBeInTheDocument();
       expect(screen.queryByText(copy.loadingAdvice)).toBeNull();
       cleanup();
       // The open week says so while its plan is read.
@@ -289,21 +301,50 @@ describe("a closed week on a device menu", () => {
         },
       };
       renderView(DEADLINE, language, "", props);
-      expect(screen.getByTestId("deadline-passed")).toBeInTheDocument();
+      expect(document.querySelector("[data-closed-week]")).not.toBeNull();
       expect(screen.queryByText(copy.publicationStates["not-listed"].title)).toBeNull();
     },
   );
 });
 
 describe("the closed week's heading", () => {
-  it.each(["tr", "en"] as const)("is LIVE WEEK, with no plan summary under it (%s)", (language) => {
-    const copy = MESSAGES[language].leagueMembers;
-    renderView(DEADLINE, language, "", { advice: null, adviceIssue: "not-listed" });
-    const heading = screen.getByRole("heading", { name: copy.liveWeek });
-    expect(heading).toHaveAttribute("data-live");
-    expect(screen.queryByRole("heading", { name: copy.decisionTitle })).toBeNull();
-    expect(screen.queryByTestId("member-selection-summary")).toBeNull();
-  });
+  it.each(["tr", "en"] as const)(
+    "names the week, with no live mark and no plan summary, while no match is played (%s)",
+    (language) => {
+      const copy = MESSAGES[language].leagueMembers;
+      renderView(DEADLINE, language, "", { advice: null, adviceIssue: "not-listed" });
+      const heading = screen.getByRole("heading", { name: CLOSED_NAME(language) });
+      expect(heading).not.toHaveAttribute("data-live");
+      expect(screen.queryByRole("heading", { name: copy.liveWeek })).toBeNull();
+      expect(screen.queryByRole("heading", { name: copy.decisionTitle })).toBeNull();
+      expect(screen.queryByTestId("member-selection-summary")).toBeNull();
+    },
+  );
+
+  it.each(["tr", "en"] as const)(
+    "is LIVE WEEK with its light while one of the week's matches is played (%s)",
+    (language) => {
+      const copy = MESSAGES[language].leagueMembers;
+      // Half an hour into the calendar's first match of the day.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-21T13:00:00Z"));
+      renderView("2026-11-21T11:00:00Z", language, "", {
+        advice: null,
+        adviceIssue: "not-listed",
+        fixtures: testWeek().fixtures,
+        liveDependencies: {
+          forwarder: {
+            entryBundle: async () => ({ ok: false, reason: "not_found" }),
+            liveWeek: async () => ({ ok: false, reason: "not_found" }),
+            liveActivity: async () => ({ ok: false, reason: "not_found" }),
+          },
+        },
+      });
+      const heading = screen.getByRole("heading", { name: copy.liveWeek });
+      expect(heading).toHaveAttribute("data-live");
+      expect(screen.queryByRole("heading", { name: CLOSED_NAME(language) })).toBeNull();
+    },
+  );
 
   it.each(["tr", "en"] as const)("carries no live mark while the week is open (%s)", (language) => {
     const copy = MESSAGES[language].leagueMembers;

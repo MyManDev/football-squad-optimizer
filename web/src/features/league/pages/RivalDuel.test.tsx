@@ -84,7 +84,7 @@ describe("the duel of two elevens", () => {
       );
   });
 
-  it("shows each eleven's total, the difference, its two parts and the captains", () => {
+  it("shows each eleven's total and the difference, and nothing else between the sides", () => {
     const copy = MESSAGES.tr.leagueMembers;
     const { container } = show();
     expect(within(side("North Stand Notes")).getByRole("heading").textContent).toContain("65,9");
@@ -93,21 +93,17 @@ describe("the duel of two elevens", () => {
     const value = (term: string) =>
       within(strip).getByText(term).closest("div")!.querySelector("dd")!.textContent;
     expect(value(copy.duelDifference)).toContain("+4,8");
-    expect(value(copy.duelFromPlayers)).toBe("+4,8");
-    expect(value(copy.duelFromCaptains)).toBe("Lane · Lane 0,0");
-    expect(within(strip).getByText(copy.duelShared(6))).toBeInTheDocument();
+    expect(strip.querySelectorAll("dt")).toHaveLength(1);
   });
 
-  it("gives the armband's share its own line when the captains differ", () => {
+  it("takes the armband's share into the difference when the captains differ", () => {
     const copy = MESSAGES.en.leagueMembers;
     const { container } = show({ selected: 35249003, rival: FOURTH }, "en");
     const strip = container.querySelector("dl")!;
     const value = (term: string) =>
       within(strip).getByText(term).closest("div")!.querySelector("dd")!.textContent;
     expect(value(copy.duelDifference)).toContain("+6.6");
-    expect(value(copy.duelFromPlayers)).toBe("+6.1");
-    expect(value(copy.duelFromCaptains)).toBe("Lane · Cole +0.5");
-    expect(within(strip).getByText(copy.duelShared(4))).toBeInTheDocument();
+    expect(strip.querySelectorAll("dt")).toHaveLength(1);
   });
 
   it("changes the rival with one tap on a button that says which one is shown", () => {

@@ -1,12 +1,13 @@
 /**
  * The device's answer as the advice document the page already reads: the same fields
- * the published one-week pure-points plan carries, with a chip played or a rival
- * strategy's account where one was asked for, built from the published inputs and what
+ * the published one-week pure-points plan carries, with a chip played or a Top 100
+ * weight's account where one was asked for, built from the published inputs and what
  * the solve proved. Nothing is stated that the solve did not prove or the documents do
  * not say.
  */
 
 import type { AdvicePlayer, EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
+import { preferenceScope } from "../advice/decisionPreferences";
 import type { DevicePlanAnswer, DevicePlanDocument, DevicePlanPlayer } from "./types";
 
 /** The server's name for how a chip's gain is measured: this gameweek's expected points. */
@@ -18,7 +19,7 @@ function position(value: string): AdvicePlayer["position"] {
   return value === "GK" || value === "DEF" || value === "MID" || value === "FWD" ? value : "UNK";
 }
 
-function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
+export function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
   return {
     player_id: player.id,
     name: player.name,
@@ -26,6 +27,7 @@ function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
     position: position(player.position),
     team: player.team,
     expected_points: player.expected_points,
+    price_tenths: player.buy_tenths,
   };
 }
 
@@ -45,7 +47,17 @@ export function deviceAdviceEnvelope(
   const missing: string[] = [];
   if (!squad.free_transfers_known) missing.push("free_transfers");
   if (!squad.purchase_prices_known) missing.push("purchase_prices");
-  const byId = new Map(document.players.map((player) => [player.id, player]));
+  const byId = new Map(
+    document.players.map((player) => [
+      player.id,
+      answer.preferences?.net_points_priority
+        ? {
+            ...player,
+            expected_points: player.coefficients[2] / document.rules.expected_points_scale,
+          }
+        : player,
+    ]),
+  );
   const player = (id: number | null): AdvicePlayer | null => {
     const row = id === null ? undefined : byId.get(id);
     return row === undefined ? null : advicePlayer(row);
@@ -56,7 +68,7 @@ export function deviceAdviceEnvelope(
     season: document.season,
     gameweek,
     entry_id: squad.entry.entry_id,
-    mode: answer.rival?.mode ?? "saf-puan",
+    mode: "saf-puan",
     window: 1,
     source_snapshot_id: document.source_snapshot_id,
     moves: answer.moves.map((move, index) => ({
@@ -64,9 +76,8 @@ export function deviceAdviceEnvelope(
       player_out: player(move.out),
       player_in: player(move.in),
       expected_points_delta: move.gain,
-      // As the server labels a one-week plan's moves: the pure-points plan's are a points
-      // gain, a rival strategy's are its trade-off (build_advice_payload's default by mode).
-      reason_code: answer.rival === undefined ? "points_gain" : "mode_tradeoff",
+      // As the server labels a one-week pure-points plan's moves: a points gain.
+      reason_code: "points_gain",
     })),
     transfer_hit_points: answer.transfer_hit_points,
     expected_gain_vs_hold: answer.expected_gain_vs_hold,
@@ -78,12 +89,78 @@ export function deviceAdviceEnvelope(
       .filter((p): p is AdvicePlayer => p !== null),
     bench: answer.bench.map((id) => player(id)).filter((p): p is AdvicePlayer => p !== null),
     chip: answer.chip,
-    solver_status: "OPTIMAL",
-    optimality_gap: 0,
+    solver_status: answer.restricted ? "FEASIBLE" : "OPTIMAL",
+    optimality_gap: answer.restricted ? null : 0,
     data_quality: missing.length ? "partial" : "complete",
     missing_fields: missing,
   };
+  if (answer.preferences) {
+    Object.assign(payload, {
+      preferences: answer.preferences,
+      preferences_scope: preferenceScope(answer.preferences),
+    });
+    payload.bank_after_tenths = answer.bank_after_tenths;
+    payload.free_transfers_after = answer.free_transfers_after;
+    const incoming = new Set(answer.transfers_in),
+      outgoing = new Set(answer.transfers_out);
+    payload.plan_weeks = [
+      {
+        gameweek,
+        chip: answer.chip,
+        transfers_in: document.players
+          .filter((p) => incoming.has(p.id))
+          .map((p) => advicePlayer(byId.get(p.id)!)),
+        transfers_out: document.players
+          .filter((p) => outgoing.has(p.id))
+          .map((p) => advicePlayer(byId.get(p.id)!)),
+        transfer_hit_points: answer.transfer_hit_points,
+        free_transfers_before: answer.free_transfers_before ?? 0,
+        free_transfers_after: answer.free_transfers_after ?? 0,
+        expected_points: answer.expected_own_points,
+        bank_after_tenths: answer.bank_after_tenths,
+        lineup: {
+          starting_xi: payload.starting_xi!,
+          captain: payload.captain!,
+          vice_captain: payload.vice_captain!,
+          bench: payload.bench!,
+        },
+      },
+    ];
+  }
+  if (answer.alternatives)
+    payload.device_alternatives = answer.alternatives.map(
+      (alternative) =>
+        deviceAdviceEnvelope(document, squad, alternative, generatedAt, leagueId).payload,
+    );
+  if (answer.expected_points_cost !== undefined)
+    payload.expected_points_cost = answer.expected_points_cost;
+  if (answer.priority_preferences) payload.priority_preferences = answer.priority_preferences;
+  if (answer.preference_bundle) {
+    const result = answer.preference_bundle;
+    const component = (value: typeof result.selected) => {
+      if (value === null) return null;
+      if (value.answer?.preference_bundle || value.answer?.alternatives)
+        throw new Error("Nested device preference executions are not accepted.");
+      return {
+        status: value.status,
+        error_code: value.error_code,
+        payload: value.answer
+          ? deviceAdviceEnvelope(document, squad, value.answer, generatedAt, leagueId).payload
+          : null,
+      };
+    };
+    payload.preference_bundle_result = {
+      contract_version: "llmopt_preference_result_v1",
+      request: result.request,
+      components: result.components.map((value) => component(value)!),
+      selected: component(result.selected),
+      accepted: result.accepted,
+      applied: result.applied,
+      budget_exhausted: result.budget_exhausted,
+    };
+  }
   if (answer.top100 !== undefined) {
+    // These strategy-specific prices remain separate from a preference execution.
     // The weight's account: the price on base points against the member's own plan, the
     // rows' reasons, and the counts' source as the document states it.
     const top100 = answer.top100;
@@ -109,24 +186,6 @@ export function deviceAdviceEnvelope(
           }
         : {}),
     };
-  }
-  if (answer.rival !== undefined) {
-    // The band's account, as the server publishes it: every solve here was proved, so
-    // the price carries its ceiling and the control its proof.
-    const rival = answer.rival;
-    payload.rival_entry_id = rival.rival_entry_id;
-    payload.expected_points_cost = rival.expected_points_cost;
-    payload.expected_points_cost_ceiling = rival.expected_points_cost_ceiling;
-    payload.overlap_count = rival.overlap_count;
-    payload.expected_gap_vs_rival = rival.expected_gap_vs_rival;
-    payload.captain_agreement = rival.captain_agreement;
-    payload.transfer_cap = rival.transfer_cap;
-    payload.overlap_target = rival.overlap_target;
-    payload.overlap_applied = rival.overlap_applied;
-    payload.plan_kind = rival.plan_kind;
-    payload.alternative_plan = rival.alternative_plan;
-    payload.control_solver_status = "OPTIMAL";
-    payload.control_optimality_gap = 0;
   }
   if (answer.chip !== null && answer.gain_vs_no_chip !== undefined) {
     // The chip is measured against the member's own no-chip plan, which the device

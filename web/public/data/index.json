@@ -1,8 +1,9 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-11-21T03:07:06Z",
+  "generated_at_utc": "2026-12-08T02:09:08Z",
   "payload": {
     "files": [
+      "2026-27/forecast-record.json",
       "2026-27/gw01/live.json",
       "2026-27/gw01/pool.json",
       "2026-27/gw01/recommendation.json",
@@ -17,6 +18,7 @@
       "2026-27/status.json",
       "fixtures.json",
       "schema/fixtures_v1.schema.json",
+      "schema/forecast_record_v1.schema.json",
       "schema/live_score_v1.schema.json",
       "schema/ui_view_v1.schema.json"
     ],
@@ -27,7 +29,7 @@
         5
       ]
     },
-    "generated_at_utc": "2026-11-21T03:07:06Z",
+    "generated_at_utc": "2026-12-08T02:09:08Z",
     "latest": {
       "gameweek": 5,
       "path": "2026-27/gw05/recommendation.json",

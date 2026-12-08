@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
+import { axeViolations } from "./axeViolations";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 import { shippedClaim } from "./identity";
@@ -49,8 +50,7 @@ async function waitForPage(page: import("@playwright/test").Page) {
 /** The ids of axe's critical and serious findings on the page as it stands. */
 async function blockingViolations(page: import("@playwright/test").Page) {
   await atRest(page);
-  const results = await new AxeBuilder({ page }).analyze();
-  return results.violations
+  return (await axeViolations(page))
     .filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
     .map((violation) => violation.id);
 }
@@ -58,8 +58,7 @@ async function blockingViolations(page: import("@playwright/test").Page) {
 /** axe's critical and serious findings with the first nodes of each, so a failure says where. */
 async function blockingSummary(page: import("@playwright/test").Page) {
   await atRest(page);
-  const results = await new AxeBuilder({ page }).analyze();
-  return results.violations
+  return (await axeViolations(page))
     .filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
     .map((violation) => ({
       id: violation.id,
@@ -306,35 +305,6 @@ for (const width of [320, 1280]) {
   });
 }
 
-test("axe has no critical or serious violations on a changed row of the what-if squad", async ({
-  page,
-}) => {
-  await installLeagueMocks(page);
-  await serveDeviceInputs(page);
-  await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
-  await page.getByRole("button", { name: COPY.deviceButton }).click();
-  await expect(page.locator("[data-device-state='done']")).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("[data-device-progress]")).toHaveCount(0, { timeout: 30_000 });
-
-  // The what-if is a page of its own; the sidebar's link keeps the plan the device solved.
-  await page
-    .locator("#sidebar nav")
-    .getByRole("link", { name: MESSAGES.tr.shell.whatIf, exact: true })
-    .click();
-  const tool = page.getByRole("region", { name: COPY.whatIfTitle });
-  await tool.getByRole("button", { name: COPY.whatIfStart }).click();
-  const points = tool.locator("dt", { hasText: COPY.whatIfPoints }).locator("xpath=../dd");
-  await expect(points).not.toHaveText(/^-/, { timeout: 30_000 });
-  // One out and another in: the newcomer's row carries the mark.
-  await tool.getByRole("button", { name: COPY.whatIfRemove }).first().click();
-  await tool.getByLabel(COPY.whatIfAdd).selectOption({ index: 1 });
-  await tool.getByRole("button", { name: COPY.whatIfAddButton, exact: true }).click();
-  const row = tool.locator("li[data-changed]");
-  await expect(row).toHaveCount(1);
-  expect(await blockingSummary(page)).toEqual([]);
-  await expectRingInItsInk(row.getByRole("button"));
-});
-
 for (const width of [390, 1440]) {
   test(`the device solve's cover keeps focus and gives it back at ${width} px`, async ({
     page,
@@ -404,10 +374,31 @@ for (const { path, unpublished } of STATE_PAGES) {
     await page.goto(path);
     const state = page.getByRole("main").getByRole("status");
     await expect(state.getByRole("heading", { level: 1 })).toBeVisible();
-    const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
-    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    const violations = await axeViolations(page, ["page-has-heading-one"]);
+    expect(violations.map((violation) => violation.id)).toEqual([]);
   });
 }
+
+base("reports every unnamed button on the page and in a child frame", async ({ page }) => {
+  const rules = ["button-name"];
+  const markup = '<main><button id="first"></button><button id="second"></button></main>';
+  await page.setContent(markup);
+  async function check(nodeCount: number) {
+    const expected = (await new AxeBuilder({ page }).withRules(rules).analyze()).violations;
+    const found = await axeViolations(page, rules);
+    expect(found).toEqual(expected);
+    expect(found.map((violation) => violation.id)).toEqual(rules);
+    expect(found[0]!.nodes).toHaveLength(nodeCount);
+  }
+  await check(2);
+
+  await page.route("http://frame.test/issue", (route) =>
+    route.fulfill({ contentType: "text/html", body: '<button id="framed"></button>' }),
+  );
+  await page.setContent(markup + '<iframe title="Example" src="http://frame.test/issue"></iframe>');
+  await expect(page.frameLocator("iframe").locator("#framed")).toBeVisible();
+  await check(3);
+});
 
 base("language controls satisfy label-in-name and remain keyboard operable", async ({ page }) => {
   await page.goto("/");
@@ -491,24 +482,22 @@ base(
     await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();
     const sidebar = page.locator("#sidebar");
     const navigation = page.getByRole("navigation");
+    // LIVE is listed only while the calendar's live week is played, which the clock decides.
+    const live = navigation.getByRole("link", { name: "LIVE", exact: true });
     const order = [
       sidebar.getByRole("link", { name: "SquadOpt ana sayfa" }),
       sidebar.getByRole("button", { name: "Kenar çubuğunu kapat" }),
       sidebar.getByRole("button", { name: "Değiştir" }),
       sidebar.getByRole("switch", { name: "Hatırlatma" }),
-      navigation.getByRole("link", { name: "LIVE", exact: true }),
-      navigation.getByRole("link", { name: "LLMOPT", exact: true }),
+      ...((await live.count()) > 0 ? [live] : []),
+      navigation.getByRole("link", { name: "DecisionOPT", exact: true }),
       navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
       navigation.getByRole("link", { name: "Lig", exact: true }),
-      ...[
-        "Şu anki kadron",
-        "Kadroyu kendin dene",
-        "Rakiple yan yana",
-        "Çipler ve transferler",
-        "Kadro kartı",
-        "Haftalık geçmiş",
-      ].map((name) => navigation.getByRole("link", { name, exact: true })),
+      navigation.getByRole("link", { name: "Lig Röntgeni", exact: true }),
+      ...["Rakiple yan yana", "Çipler ve transferler", "Haftalık geçmiş"].map((name) =>
+        navigation.getByRole("link", { name, exact: true }),
+      ),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),
       ...(process.env.VITE_ADVICE_API_ORIGIN
         ? [navigation.getByRole("link", { name: "Katkıda bulun", exact: true })]

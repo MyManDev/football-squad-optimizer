@@ -93,18 +93,24 @@ class FakeClient implements AdviceClient {
   }
 }
 
-function SwitchMode() {
+/** The example publish with pure points solved for one week only: a longer window is unlisted. */
+function oneWeekIndex(): EntryAdviceIndex {
+  const index = mockEntryAdviceIndex(ENTRY).payload;
+  return { ...index, windows: { ...index.windows, "saf-puan": [1] } };
+}
+
+function SwitchWindow() {
   const [params, setParams] = useSearchParams();
   return (
     <button
       type="button"
       onClick={() => {
         const next = new URLSearchParams(params);
-        next.set("mode", "garantici");
+        next.set("window", "3");
         setParams(next);
       }}
     >
-      switch-mode
+      switch-window
     </button>
   );
 }
@@ -129,7 +135,7 @@ function renderView({
   const content = (squad: LeagueViewEnvelope<EntrySquad>) => (
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <SwitchMode />
+        <SwitchWindow />
         {withLeague(
           <LeagueMemberView
             squad={squad}
@@ -254,6 +260,9 @@ describe("league member advice flow", () => {
   it("does not carry a computed answer over to a changed selection", async () => {
     renderView({
       advice: mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1),
+      // The three weeks the switch moves to were not published, and this build computes
+      // only what was.
+      index: oneWeekIndex(),
       client: new FakeClient(async () => ({
         kind: "advice",
         envelope: computedEnvelope(),
@@ -264,7 +273,7 @@ describe("league member advice flow", () => {
     expect(await screen.findByText("Computed Striker")).toBeInTheDocument();
 
     await act(async () => {
-      screen.getByRole("button", { name: "switch-mode" }).click();
+      screen.getByRole("button", { name: "switch-window" }).click();
       await Promise.resolve();
     });
 
@@ -273,16 +282,14 @@ describe("league member advice flow", () => {
     expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
   });
 
-  it.each([
-    ["ortak-koru", 3],
-    ["fark-yarat", 5],
-  ] as const)(
-    "does not read or compute an unlisted %s/%i restored selection",
-    async (mode, window) => {
+  it.each([3, 5] as const)(
+    "does not read or compute an unlisted %i-week restored selection",
+    async (window) => {
       const requests: AdviceRequest[] = [];
       renderView({
-        advice: mockEntryAdviceEnvelope(ENTRY, mode, 1),
-        initialEntry: `/league/352490/members/${ENTRY}?mode=${mode}&window=${window}`,
+        advice: mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1),
+        index: oneWeekIndex(),
+        initialEntry: `/league/352490/members/${ENTRY}?window=${window}`,
         client: new FakeClient(async (request) => {
           requests.push(request);
           return { kind: "unavailable" };
@@ -292,6 +299,37 @@ describe("league member advice flow", () => {
       expect(screen.getByText("Bu seçim için plan yok.")).toBeInTheDocument();
       await compute();
       expect(requests).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["ortak-koru", 3],
+    ["fark-yarat", 5],
+  ] as const)(
+    "reads an old %s link as the most-points plan over its %i weeks",
+    async (mode, window) => {
+      const requests: AdviceRequest[] = [];
+      const rival = mockEntryAdviceIndex(ENTRY).payload.default_rival_entry_id;
+      renderView({
+        advice: mockEntryAdviceEnvelope(ENTRY, "saf-puan", window),
+        initialEntry: `/league/352490/members/${ENTRY}?mode=${mode}&window=${window}&rival=${rival}`,
+        client: new FakeClient(async (request) => {
+          requests.push(request);
+          return { kind: "unavailable" };
+        }),
+      });
+      // The link's strategy and rival are not read: the page names and draws the published
+      // most-points plan for the weeks it asks.
+      expect(screen.getByTestId("member-selection-summary").textContent).toBe(
+        `En çok puan · ${window} hafta`,
+      );
+      expect(screen.getByRole("radio", { name: new RegExp(`${window} hafta`) })).toBeChecked();
+      expect(screen.getByText("Kadro, transferlerden sonra")).toBeInTheDocument();
+      expect(screen.queryByText("Bu seçim için plan yok.")).toBeNull();
+      expect(screen.queryByText("Dönen öneri bu görünümle eşleşmiyor.")).toBeNull();
+      await compute();
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({ strategy: "saf-puan", window, rivalEntryId: null });
     },
   );
 
@@ -352,57 +390,17 @@ describe("league member advice flow", () => {
     expect(bodies).toEqual([{ strategy: "saf-puan", window: 3, rival_entry_id: null }]);
   });
 
-  it("does not submit a rival strategy when no rival can be named", async () => {
-    const requests: AdviceRequest[] = [];
-    renderView({
-      advice: null,
-      initialEntry: `/league/352490/members/${ENTRY}?mode=ortak-koru`,
-      index: null,
-      client: new FakeClient(async (request) => {
-        requests.push(request);
-        return { kind: "unavailable" };
-      }),
-    });
-    expect(screen.queryByDisplayValue("ortak-koru")).toBeNull();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
-    await compute();
-    expect(requests).toEqual([]);
-  });
-
-  it("submits a rival strategy with the producer's default rival", async () => {
-    const requests: AdviceRequest[] = [];
-    const rival = mockEntryAdviceIndex(ENTRY).payload.default_rival_entry_id;
-    renderView({
-      advice: null,
-      initialEntry: `/league/352490/members/${ENTRY}?mode=ortak-koru`,
-      client: new FakeClient(async (request) => {
-        requests.push(request);
-        return { kind: "unavailable" };
-      }),
-    });
-    expect(screen.getByRole("combobox", { name: "Karşısında oynadığın üye" })).toHaveValue(
-      String(rival),
-    );
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    await compute();
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({ strategy: "ortak-koru", window: 1, rivalEntryId: rival });
-  });
-
   it("turns Compute off for an unsupported selection in English, promising no calculation", () => {
-    // A rival strategy with nobody to play it against: the publish named no standings
-    // neighbour, so the control offers no rival as chosen and the button is off.
-    const base = mockEntryAdviceIndex(ENTRY).payload;
+    // Five weeks of pure points, which this publish did not solve: a build with no service
+    // computes a published plan only, so the button is off.
     renderView({
       advice: null,
-      index: { ...base, default_rival_entry_id: null },
-      initialEntry: `/league/352490/members/${ENTRY}?mode=ortak-koru`,
+      index: oneWeekIndex(),
+      initialEntry: `/league/352490/members/${ENTRY}?window=5`,
       language: "en",
       client: new FakeClient(async () => ({ kind: "unavailable" })),
     });
-    expect(
-      screen.getByRole("combobox", { name: "The member you are playing against" }),
-    ).toHaveValue("");
+    expect(screen.getByText("There is no plan for this selection.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Compute" })).toBeDisabled();
     expect(screen.queryByText(/not computed over a longer window/)).toBeNull();
     expect(screen.queryByText("You can ask for it with Compute above.")).toBeNull();

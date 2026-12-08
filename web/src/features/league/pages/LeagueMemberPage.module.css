@@ -90,10 +90,11 @@
 .teamName {
   min-width: 0;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 28px;
+  font-family: var(--font-poster);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 34px;
+  letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
 
@@ -106,9 +107,9 @@
 
 .weekLabel {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-poster);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 400;
   line-height: 26px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -507,17 +508,6 @@
   margin-top: var(--space-2);
 }
 
-/* ---- The notice that changes how the page reads: the week's deadline has passed ---- */
-
-.deadlineNotice {
-  margin: 0;
-  max-width: var(--measure);
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
 /* ---- The decision ---- */
 
 .adviceSection {
@@ -750,6 +740,30 @@
 .applyLink:hover {
   background: var(--color-board);
   color: var(--color-board-text);
+}
+
+/* The decision's own Compute, where nothing published answers the selection yet: it takes
+   the apply button's look, under the decision's heading. */
+.decisionCompute {
+  display: flex;
+  align-items: center;
+}
+
+.decisionComputeButton {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.decisionComputeButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.decisionComputeButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 /* With a pointer beside the sidebar the button needs no thumb's height, and the heading row

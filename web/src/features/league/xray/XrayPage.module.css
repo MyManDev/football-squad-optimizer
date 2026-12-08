@@ -1,0 +1,542 @@
+/*
+ * Lig Röntgeni: the page's name and its week stepper, the tabs, then the tab's own part. The
+ * ownership list is a table on a desktop and cards on a phone or a tablet;
+ * the favourites and the niche picks are shirt cards in a grid that fills its row. Nothing
+ * scrolls sideways at 320 px. Every colour is a token: the bars are the chart's two series,
+ * the viewer's own players in the viewer's colour and everyone else's in the rivals'.
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* ---- The page's name and the week ---- */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-poster);
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 40px;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.weeks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.step:disabled {
+  color: var(--color-line);
+  cursor: default;
+}
+
+.back {
+  transform: rotate(180deg);
+}
+
+.week {
+  min-width: 5ch;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* ---- A tab ---- */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* ---- The position filter and the search ---- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.controls > fieldset {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 26rem;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+}
+
+/* Under 16px, iPhone Safari zooms the page in when this control takes focus (tokens.css). */
+@media (max-width: 599.98px) {
+  .search {
+    font-size: max(16px, 1em);
+  }
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+  line-height: 20px;
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--color-chart-you);
+}
+
+/* ---- A player, the bar of teams and the change ---- */
+
+.player {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.playerName {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.club {
+  flex: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  line-height: 16px;
+}
+
+.teams {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A thin bar with a rounded data-end, as the site's other charts draw theirs. */
+.track {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.bar {
+  display: block;
+  width: calc(var(--filled, 0) * 100%);
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--color-chart-rival);
+}
+
+.teams[data-mine] .bar {
+  background: var(--color-chart-you);
+}
+
+.count {
+  flex: none;
+  min-width: 5ch;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  text-align: right;
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.change[data-direction="up"] {
+  color: var(--color-good);
+}
+
+.change[data-direction="down"] {
+  color: var(--color-bad);
+}
+
+/* ---- The control that opens a player's holders ---- */
+
+.opener {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-muted);
+  transition: transform var(--motion-ui) var(--motion-ease);
+}
+
+.opener[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.holders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+.memberGroup {
+  min-width: 0;
+}
+
+.memberTitle {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.memberList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memberList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.memberName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.memberTeam {
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The table ---- */
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0 var(--space-2);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  height: 32px;
+  border-bottom: 1px solid var(--color-text-muted);
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.table tbody td {
+  height: 40px;
+  padding-block: 2px;
+}
+
+.table .teamsColumn {
+  width: 30%;
+}
+
+.table .changeColumn {
+  width: 88px;
+}
+
+.table .figureColumn {
+  width: 80px;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.table .shareColumn {
+  width: 104px;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+.table thead .figureColumn,
+.table thead .shareColumn {
+  font-family: inherit;
+}
+
+.table .detailRow td {
+  height: auto;
+  padding-block: var(--space-3);
+  background: var(--color-surface);
+}
+
+/* ---- A phone's cards, side by side where a tablet has room for them ---- */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+
+.card .opener {
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.cardCount {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cardCount .teams {
+  flex: 1 1 auto;
+}
+
+.cardFigures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.cardFigures dt {
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  line-height: 16px;
+}
+
+.cardFigures dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+/* ---- Shirt cards ---- */
+
+.figure {
+  max-width: 16rem;
+}
+
+.shirts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shirtCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+/* The viewer's own player: the edge in the viewer's colour, two pixels of it. */
+.shirtCard[data-mine] {
+  border-color: var(--color-chart-you);
+  box-shadow: inset 0 0 0 1px var(--color-chart-you);
+}
+
+.shirtCard .player {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.shirtCard .playerName {
+  max-width: 100%;
+}
+
+.shirtCard .count {
+  min-width: 0;
+}
+
+.cardFigure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.cardFigureLabel {
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  line-height: 16px;
+}
+
+.owners {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Who holds the most niche picks ---- */
+
+.ranking {
+  max-width: 36rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.rankMember {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.rankCount {
+  flex: none;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The viewer's own row wears the mark, as it does in the league table. */
+.rank[aria-current="true"] {
+  border-radius: var(--radius-s);
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+}
+
+.rank[aria-current="true"] .memberTeam {
+  color: var(--color-mark-text);
+}

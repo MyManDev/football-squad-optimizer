@@ -27,9 +27,13 @@ from squadopt.application.advice_record import (
     record_member_advice,
     repository_commit,
 )
-from squadopt.application.capture_entries import CapturePicksProvider
+from squadopt.application.capture_entries import CapturePicksProvider, early_member_weeks
 from squadopt.application.chip_forecast_publication import forecast_source
-from squadopt.application.device_plan import device_plan_capture_table
+from squadopt.application.device_plan import (
+    PUBLISH_DEVICE_HORIZON,
+    device_plan_capture_table,
+    device_plan_horizon,
+)
 from squadopt.application.entries import EntryError, EntryRegistration, EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
 from squadopt.application.league_views import (
@@ -39,7 +43,7 @@ from squadopt.application.league_views import (
     build_league_views,
 )
 from squadopt.application.manager_words import ManagerWords, load_manager_words
-from squadopt.application.mode_selection import build_mode_paths
+from squadopt.application.player_figures import player_figures
 from squadopt.application.player_names import game_names, with_game_short_names
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.application.top100_weight import (
@@ -66,6 +70,7 @@ from squadopt.contracts.league_tree import (
     league_tree,
     league_tree_dir,
     legacy_tree_league_id,
+    player_figures_path,
     read_league_directory,
     write_league_directory,
 )
@@ -76,16 +81,18 @@ from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.data.sources.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
+    LeagueStanding,
     fpl_captured_league_standings,
     fpl_entry_history_points,
     fpl_league_name,
+    gameweek_is_finalised,
+    gameweek_matches_are_over,
     scored_gameweeks,
 )
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import (
     Projection,
     RecommendationInputs,
-    load_residual_history,
     project,
     read_inputs,
     read_projection_handoff,
@@ -105,7 +112,6 @@ class LeaguePublicationRequest:
     season: str | None = None
     gameweek: int | None = None
     handoff_path: Path | None = None
-    mode_residuals: Path | None = None
     record_root: Path | None = None
     rival_menu: bool = True
     now: datetime | None = None
@@ -145,13 +151,6 @@ class PreparedLeaguePublication:
     scored_members: int
     #: The league's own name from the capture's standings; ``None`` when it states none.
     league_name: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ModePathsSummary:
-    scenario_count: int
-    gameweek: int
-    source_id: str
 
 
 #: What one tracked entry's baseline may fail with and still stay that entry's: the member
@@ -317,6 +316,80 @@ def last_scored_gameweek(bootstrap: bytes, *, before: int) -> int | None:
     return max(scored) if scored else None
 
 
+def published_member_points(
+    payloads: Mapping[str, bytes], entry_ids: Sequence[int], *, before: int
+) -> tuple[int | None, dict[int, EntryGameweekPoints]]:
+    """The week the league table's points belong to, and each member's score in it.
+
+    The table moves to the week before the one being built as soon as every match of it
+    is finished in the capture's fixture list, and does not wait for the game's check. A
+    figure published in between can change by a few points when the check lands.
+
+    Until the game finalises that week it has applied no automatic substitution, so a
+    history row is short for a member whose starter did not play. Each member's week is
+    then scored from the picks they named (``capture_entries.early_member_weeks``), all
+    of them or none: when one cannot be scored, the table stays on the last checked
+    week, as it did before. Once the event says finished, the histories are read as they
+    are.
+    """
+
+    checked = last_scored_gameweek(payloads[BOOTSTRAP_PAYLOAD], before=before)
+    latest = before - 1
+    if latest >= 1 and latest != checked and gameweek_matches_are_over(payloads, latest):
+        from_history = member_points(payloads, entry_ids, gameweek=latest)
+        if gameweek_is_finalised(payloads, latest):
+            return latest, from_history
+        from_picks = early_member_weeks(payloads, sorted(from_history), gameweek=latest)
+        if from_picks is not None:
+            return latest, from_picks
+    if checked is None:
+        return None, {}
+    return checked, member_points(payloads, entry_ids, gameweek=checked)
+
+
+def published_standings(
+    payloads: Mapping[str, bytes],
+    entry_ids: Sequence[int],
+    rows: Sequence[LeagueStanding],
+    *,
+    before: int,
+) -> tuple[int | None, dict[int, EntryGameweekPoints], dict[int, tuple[int, int | None]]]:
+    """The table's week, each member's score in it, and each row's place and last place.
+
+    The standings page moves only when the game checks a week. While the table's points
+    belong to the last checked week, each row keeps the page's own ``rank`` and
+    ``last_rank``.
+
+    When the points belong to a later week whose matches are over, the page's places are
+    one week behind them. The page's ``rank`` is then the place before this week, so it
+    is published as ``last_rank``, and ``rank`` is the place by the week's running
+    totals, highest first, a tie keeping the page's order. The movement the table shows
+    is read from that pair and so belongs to the same week as the points.
+
+    A table cannot be ordered around a row without a total. When one row of the page has
+    no score for the later week, nothing moves: the week, the scores and the places are
+    all those of the last checked week.
+    """
+
+    scored, scores = published_member_points(payloads, entry_ids, before=before)
+    places: dict[int, tuple[int, int | None]] = {
+        row.entry_id: (row.rank, row.last_rank) for row in rows
+    }
+    checked = last_scored_gameweek(payloads[BOOTSTRAP_PAYLOAD], before=before)
+    if scored == checked or not rows:
+        return scored, scores, places
+    if any(row.entry_id not in scores for row in rows):
+        if checked is None:
+            return None, {}, places
+        return checked, member_points(payloads, entry_ids, gameweek=checked), places
+    order = sorted(
+        range(len(rows)), key=lambda index: (-scores[rows[index].entry_id].total_points, index)
+    )
+    for place, index in enumerate(order, start=1):
+        places[rows[index].entry_id] = (place, rows[index].rank)
+    return scored, scores, places
+
+
 def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """The capture to read: the one named, or the most recent *live* one held.
 
@@ -367,20 +440,21 @@ def prepare_league_publication(
     standings: dict[int, MemberStanding] = {}
     league_name: str | None = None
     registered = [int(entry.entry_id) for entry in registry.entries]
-    scored = last_scored_gameweek(
-        payloads["bootstrap-static.json"], before=int(inputs.deadline.gameweek)
-    )
-    scores = member_points(payloads, registered, gameweek=scored) if scored is not None else {}
+    rows: tuple[LeagueStanding, ...] = ()
     if standings_name in payloads:
         rows = fpl_captured_league_standings(payloads, league_id=request.league_id)
+    scored, scores, places = published_standings(
+        payloads, registered, rows, before=int(inputs.deadline.gameweek)
+    )
+    if standings_name in payloads:
         league_name = fpl_league_name(payloads[standings_name], league_id=request.league_id)
         standings = {
             row.entry_id: MemberStanding(
                 entry_id=row.entry_id,
                 team_name=row.entry_name,
                 manager_name=row.player_name,
-                rank=row.rank,
-                last_rank=row.last_rank,
+                rank=places[row.entry_id][0],
+                last_rank=places[row.entry_id][1],
                 gameweek_points=(scores[row.entry_id].points if row.entry_id in scores else None),
                 total_points=(
                     scores[row.entry_id].total_points if row.entry_id in scores else None
@@ -409,7 +483,6 @@ def publish_league(
     *,
     mapper: MemberMapper = map,
     on_prepared: Callable[[PreparedLeaguePublication], None] | None = None,
-    on_mode_paths: Callable[[ModePathsSummary], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
@@ -425,7 +498,6 @@ def publish_league(
     return publish_prepared_league(
         prepared,
         mapper=mapper,
-        on_mode_paths=on_mode_paths,
         beside=beside,
         read_capture=read_capture,
         on_stage=on_stage,
@@ -706,6 +778,41 @@ def write_device_plan_table(
     return target
 
 
+def write_player_figures(
+    site_data_root: Path,
+    snapshot_id: str,
+    document: Mapping[str, object],
+    *,
+    generated_at_utc: str,
+) -> Path:
+    """Write the capture's player figures beside its table, under ``data/device/<capture>/``.
+
+    The figures are the capture's bootstrap and nothing else, so every league of a run
+    writes the same payload. One already on disk with that payload is left as it is, so
+    the publication stamp stays the first league's; one with another payload, from a build
+    by older code, is replaced. No directory line names the file, so replacing it moves no
+    digest.
+    """
+
+    target = Path(site_data_root) / Path(*player_figures_path(snapshot_id).parts)
+    if target.is_file():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except ValueError:
+            existing = None
+        if isinstance(existing, dict) and existing.get("payload") == dict(document):
+            return target
+    envelope = {
+        "contract_version": LEAGUE_VIEW_CONTRACT_VERSION,
+        "generated_at_utc": generated_at_utc,
+        "source_kind": "live",
+        "payload": dict(document),
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(envelope, indent=2), encoding="utf-8", newline="\n")
+    return target
+
+
 def league_tree_capture(tree: Path) -> str | None:
     """The capture a published tree was rendered from: its first human entry's
     ``source_snapshot_id``; None when the tree names no member or cannot be read."""
@@ -783,7 +890,6 @@ def publish_prepared_league(
     prepared: PreparedLeaguePublication,
     *,
     mapper: MemberMapper = map,
-    on_mode_paths: Callable[[ModePathsSummary], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
@@ -813,23 +919,6 @@ def publish_prepared_league(
     projection = project(inputs, panel, in_season=in_season)
     if on_stage is not None:
         on_stage("projection")
-    mode_paths = None
-    if request.mode_residuals and request.menu == "full":
-        history = load_residual_history(request.mode_residuals)
-        mode_paths = build_mode_paths(
-            projection,
-            history,
-            season=season,
-            gameweek=int(inputs.deadline.gameweek),
-        )
-        if on_mode_paths is not None:
-            on_mode_paths(
-                ModePathsSummary(
-                    mode_paths.config.scenario_count,
-                    int(inputs.deadline.gameweek),
-                    history.source_id,
-                )
-            )
     site_data = request.out_dir / "data"
     # A tree from before the directory is this league's: adopted before anything reads
     # or writes the league's path, so its histories carry over.
@@ -851,6 +940,16 @@ def publish_prepared_league(
     # which keeps its own copy for pages from before the per-capture table.
     # Every page names a player as the game does, and the device table beside them too.
     short_names = game_names(snapshot.payloads[BOOTSTRAP_PAYLOAD], inputs.players)
+    device_horizon_builder = member_horizon_builder(
+        snapshot, season=season, panel=panel, in_season=in_season
+    )
+    device_horizon = (
+        device_plan_horizon(
+            inputs, projection, read_season_rules(snapshot, season=season), device_horizon_builder
+        )
+        if PUBLISH_DEVICE_HORIZON
+        else None
+    )
     table_payload = with_game_short_names(
         device_plan_capture_table(
             inputs,
@@ -858,6 +957,7 @@ def publish_prepared_league(
             read_season_rules(snapshot, season=season),
             bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
             top100=top100_counts,
+            horizon=device_horizon,
         ),
         short_names,
     )
@@ -882,15 +982,9 @@ def publish_prepared_league(
         out_dir=out_dir,
         standings=prepared.standings,
         scored_gameweek=prepared.scored_gameweek,
-        mode_paths=mode_paths,
         rival_menu=request.rival_menu,
         mapper=mapper,
-        horizon_builder=member_horizon_builder(
-            snapshot,
-            season=season,
-            panel=panel,
-            in_season=in_season,
-        ),
+        horizon_builder=device_horizon_builder,
         advice_record_root=request.record_root if request.menu == "full" else None,
         now=request.now,
         manager_words=manager_words,
@@ -900,6 +994,7 @@ def publish_prepared_league(
         controls=baselines.controls if baselines is not None else None,
         device_only=request.menu == "device",
         short_names=short_names,
+        device_horizon=device_horizon,
     )
     if on_stage is not None:
         on_stage("members")
@@ -924,6 +1019,20 @@ def publish_prepared_league(
         remedy=BUILDER_TABLE_REMEDY,
     )
     outputs.append(table_file)
+    # The game's own figures for the capture's players (season points, ownership share),
+    # beside the table. Optional: a bootstrap that yields none publishes without them.
+    figures = player_figures(
+        snapshot.payloads[BOOTSTRAP_PAYLOAD], season=season, snapshot_id=request.snapshot_id
+    )
+    if figures is not None:
+        outputs.append(
+            write_player_figures(
+                site_data,
+                request.snapshot_id,
+                figures,
+                generated_at_utc=report.generated_at_utc,
+            )
+        )
     if history_root is not None:
         # This publication's own member pages name this week's capture.
         shown.update(published_page_captures(out_dir))

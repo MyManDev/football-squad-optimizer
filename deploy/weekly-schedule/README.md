@@ -105,12 +105,29 @@ deadlines from the public bootstrap and starts at most one weekly run
   model call (D3), and no manager's word: it passes no `--rotation`, so its index says
   `no_evidence_this_run` and its pages offer no word. It is skipped when the final run would
   start before it could finish, and late after 7 h (`--run-hours 7`): the run itself, then,
-  from GW11, its release and the backend's move in the same tick.
+  from GW11, its release and the backend's move in the same tick. It also waits until the
+  gameweek before is over: a deadline inside the window can come while the previous gameweek
+  is still being played (GW12 closed six days after GW11), and a capture then is
+  mid-gameweek, which the handoff refuses.
 - **The final run** once a gameweek, with club news, which its manager's word reads
   (`--rotation --rotation-capture <its capture>`). It starts 8 h before the deadline on this
-  host (`--final-lead-hours 8`). D2 chose 4 h, but the first run here, on 2026-11-04, took
-  4 h 29 min and its release 1 h 40 min; with the backend's move after it, 4 h does not reach
-  the deadline (#1243, 2026-11-04).
+  host (`--final-lead-hours 8`), once the gameweek before is over; until then it waits tick
+  by tick while a run still fits before the deadline (`--run-hours`), and a week that ends
+  too late for that is reported as a missed final run. D2 chose 4 h, but the first run here,
+  on 2026-11-04, took 4 h 29 min and its release 1 h 40 min; with the backend's move after
+  it, 4 h does not reach the deadline (#1243, 2026-11-04). A final run that club news refuses
+  starts once more at the first tick 20 min later, while a run still fits; its alarm says
+  so. On 2026-12-01 the model answered none of three clubs (a 503 and two timeouts), and
+  gameweek 13 kept its morning view.
+- **A gameweek is over** once every match of it is finished in the game's fixture list
+  (`fixtures/?event=<week>`, read on a tick whose answer turns on it), or once the bootstrap
+  calls its event finished and checked. The check follows the last match by many hours: GW11
+  took 21 h, and GW13 was unchecked 13 h after its last kickoff with every fixture finished
+  and its bonus in. A run started in between reads the week's points as the game shows them
+  after the last match. What reads a final score (the scoreboard's nets, the league table's
+  week, the advice history, the settled outcomes) still waits for the check and takes it from
+  the first run after it. A fixtures read that fails leaves the week as not over for that
+  tick and raises no alarm.
 - **A fixture gap** (D4): while the next deadline is more than 9 days away at the morning time
   (`LEAD_WINDOW_DAYS`, `--lead-window-days`), one morning run starts, the first once the
   gameweek before is finished and checked, and publishes its settled view; the other mornings
@@ -264,6 +281,30 @@ line on #1093. Stop the timer first: the gate does not yet wait for a release st
 and a run started under one would find `develop` moved and refuse to publish. A tick missed
 while the timer is stopped runs once when it starts again (`Persistent=true`).
 
+The HTTP/content checks always gate a release. The browser smoke and tour are optional on
+this host: if Node, the locked web dependencies or Chromium is unavailable, the release logs
+one browser-skip line after HTTP verification and continues to the backend move. Backend
+reads, including an old endpoint or a transient 503, do not gate the site while the backend
+still serves the previous tag.
+
+Browser provisioning is **off by default** (`SQUADOPT_LIVE_BROWSER=0`). The owner can opt in
+while no weekly tick is running, using the existing provisioning script as root:
+
+```sh
+SQUADOPT_LIVE_BROWSER=1 SQUADOPT_REF=develop bash /srv/squadopt/weekly/deploy/weekly-schedule/provision.sh
+```
+
+This installs Node 22 from its signed apt repository, runs `npm ci` in the checkout's `web/`
+as `squadopt`, and runs `npx --no-install playwright install --with-deps chromium` as root.
+Chromium goes in `/srv/squadopt/.cache/ms-playwright`, the service user's default Linux
+browser cache, and provisioning checks that `squadopt` can launch it. Run the opt-in again
+after a lockfile update to install its matching browser. This changes the host and is the
+owner's decision; it does not deploy the site or move the backend.
+
+If the site deployed but its browser check failed, rerun only the read-only checks in the
+[deployment recovery instructions](../../docs/deployment_runbook.md), then let the owner move
+the backend. Do not rerun `ship.sh` or `deploy.sh`, and do not re-dispatch a successful site.
+
 ```sh
 systemctl is-active weekly-schedule.service   # "inactive": no tick is running
 sudo systemctl stop weekly-schedule.timer
@@ -315,7 +356,8 @@ Public teams can use the existing API/worker queue with
 to both API and worker before enabling the flag; rollback disables the flag or restores
 the previous release.
 
-`GET /api/v1/public/leagues/{league}/entries/{entry}/advice` only reads an existing result.
+`GET /api/v1/public/leagues/{league}/entries/{entry}/advice` only reads an existing result,
+and answers `204` with no body when there is none, for a team no `POST` has pinned yet too.
 `POST` fetches and pins that one team's FPL bundle, then joins or creates a durable job.
 League 0 denotes a standalone `/entry/{entry}` page; regular league endpoints still require
 a positive league id. Only the plain one-week plan is accepted. Country leagues are never

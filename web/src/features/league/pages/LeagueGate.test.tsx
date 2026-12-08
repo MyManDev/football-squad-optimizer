@@ -214,7 +214,7 @@ describe.each(["tr", "en"] as const)("league gate in %s", (language) => {
       expect.anything(),
       expect.anything(),
       ENTRY,
-      [null, null],
+      [null],
       "live",
     );
     const started = prefetches.mock.calls.length;

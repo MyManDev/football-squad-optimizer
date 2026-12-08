@@ -32,6 +32,44 @@ describe("recorded weekly history", () => {
     expect(result.payload.weeks[0].net_difference).toBe(-2);
     expect(result.payload.weeks[0].players).toHaveLength(15);
   });
+  it("accepts the server's baseline solved after the deadline from the capture taken before it", () => {
+    const value = document();
+    // The rebuilt weeks carry the stamp as Python writes it, with an explicit UTC offset.
+    const solved = "2026-09-14T16:27:58.812684+00:00";
+    Object.assign(value.payload.weeks[0], { advice_generated_at_utc: solved });
+    expect(checkedHistory(value, 101).payload.weeks[0].advice_generated_at_utc).toBe(solved);
+  });
+  it("still requires a requested plan to be generated before the deadline", () => {
+    const value = document();
+    Object.assign(value.payload.weeks[0], {
+      advice_source: "requested_server",
+      request_cache_key: "a".repeat(64),
+    });
+    expect(() => checkedHistory(structuredClone(value), 101)).not.toThrow();
+    Object.assign(value.payload.weeks[0], { advice_generated_at_utc: "2026-09-13T10:00:00Z" });
+    expect(() => checkedHistory(value, 101)).toThrow(LeagueDataError);
+  });
+  it.each([
+    [
+      "advice built from a capture taken after the deadline",
+      {
+        advice_captured_at_utc: "2026-09-12T11:00:00Z",
+        advice_generated_at_utc: "2026-09-12T12:00:00Z",
+      },
+    ],
+    [
+      "advice generated before its own capture",
+      { advice_generated_at_utc: "2026-09-09T08:00:00Z" },
+    ],
+    [
+      "a stamp in another offset than UTC",
+      { advice_generated_at_utc: "2026-09-09T13:00:00+03:00" },
+    ],
+  ])("refuses %s", (_, change) => {
+    const value = document();
+    Object.assign(value.payload.weeks[0], change);
+    expect(() => checkedHistory(value, 101)).toThrow(LeagueDataError);
+  });
   it.each([{ top100_weight: 7 }, { strategy: "future-strategy" }])(
     "drops only an unsupported plan %j",
     (change) => {
@@ -81,6 +119,8 @@ describe("recorded weekly history", () => {
       value.payload.weeks.push(value.payload.weeks[0]);
     },
     (value) => {
+      // Advice from a capture taken at the deadline, however it was generated.
+      value.payload.weeks[0].advice_captured_at_utc = value.payload.weeks[0].deadline_utc;
       value.payload.weeks[0].advice_generated_at_utc = value.payload.weeks[0].deadline_utc;
     },
     (value) => {

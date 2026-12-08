@@ -1,3 +1,4 @@
+import type { DecisionPreferences } from "../advice/decisionPreferences";
 import type { DecisionInformation, OfficialInformation } from "../advice/informationFacts";
 import type { OfficialInjuryFacts } from "../advice/officialInjuryFacts";
 import type { PlayerView } from "../../../data/schema";
@@ -185,6 +186,8 @@ export interface AdvicePlayer {
   team: string;
   /** Present on lineup players: the projection's expected points for the gameweek. */
   expected_points?: number;
+  /** The player's buying price in tenths, where the plan's inputs state it. */
+  price_tenths?: number;
 }
 
 /** The chips the producer's planner models; the payload names the one it plays, if any. */
@@ -443,6 +446,13 @@ export interface AdviceRolePointComponents {
 }
 
 export interface EntryAdvice {
+  preferences?: DecisionPreferences;
+  plan_data_id?: string;
+  device_input_fingerprint?: string;
+  /** At most two further proved device choices, without nested menus. */
+  device_alternatives?: EntryAdvice[];
+  preference_bundle_result?: import("../advice/preferenceBundle").PreferenceBundleResult;
+  priority_preferences?: import("../advice/preferenceBundle").PriorityResult;
   bank_after_tenths?: number;
   free_transfers_after?: number;
   role_forecast?: {

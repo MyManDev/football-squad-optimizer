@@ -7,6 +7,7 @@ import { atRest } from "./atRest";
 import type { EntryAdvice, LeagueViewEnvelope } from "../src/features/league/types";
 import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { MESSAGES } from "../src/i18n/messages";
+import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import { pickMember, publishedMember } from "./identity";
 
 const context = JSON.parse(process.env.SQUADOPT_BROWSER_CONTEXT ?? "null");
@@ -50,10 +51,7 @@ function windowsApiPids(apiPid: number, fixturePid: number, port: number): numbe
   return selected.reverse().map((row) => row.ProcessId);
 }
 
-test("member selections compute, reload uses cache, and a stopped backend leaves the published plan", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
+async function publishedFixture() {
   // These are the Python fixture's captured squad and member documents. No route,
   // including the API, is intercepted; Chromium enforces the cross-origin request.
   const built = `node_modules/.cache/${context.buildName}/data`;
@@ -63,6 +61,71 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   // to another league's tree, so the page is left with the fixture's alone.
   await rm(`${built}/leagues.json`, { force: true });
   await rm(`${built}/leagues`, { recursive: true, force: true });
+  return built;
+}
+
+test("LLMOPT confirms, polls and displays a three-week worker plan across reload", async ({
+  page,
+}) => {
+  test.skip(context.workflow === "member");
+  test.setTimeout(120_000);
+  const built = await publishedFixture();
+  const enabled = context.workflow === "vnext-on";
+  const league = `${context.apiOrigin}/api/v1/leagues/${context.leagueId}`;
+  const route = `${league}/entries/${context.entryId}/advice`;
+  await page.goto(`/league/${context.leagueId}/members`);
+  await pickMember(page, publishedMember(`${built}/league/members.json`, context.entryId));
+  // The picker records the member inside the view transition before navigation.
+  await expect(page.locator("[data-member-picker]")).toHaveCount(0);
+  const capabilities = page.waitForResponse(
+    (response) => response.url() === `${league}/capabilities`,
+  );
+  await page.goto(`/league/${context.leagueId}/members/${context.entryId}/decisionopt`);
+  const grant = (await (await capabilities).json()) as Record<string, unknown>;
+  expect(grant.llmopt_vnext === true).toBe(enabled);
+  const words = LLMOPT_COPY.tr;
+  await page.getByRole("combobox", { name: words.window, exact: true }).selectOption("3");
+  const accepted = page.waitForResponse(
+    (r) => r.url().startsWith(route) && r.request().method() === "POST",
+    { timeout: 15_000 },
+  );
+  const completed = page.waitForResponse(
+    (r) => r.url().startsWith(route) && r.request().method() === "GET" && r.status() === 200,
+  );
+  await page.getByRole("button", { name: words.compute, exact: true }).click();
+  const post = await accepted;
+  expect(post.status()).toBe(202);
+  const body = post.request().postDataJSON();
+  expect(body.window).toBe(3);
+  if (enabled) expect(body.run).toMatchObject({ contract_version: "llmopt_run_v1", stage: "base" });
+  else expect(body.run).toBeUndefined();
+  const { job_id } = await post.json();
+  const { payload: answer } = (await (await completed).json()) as LeagueViewEnvelope<EntryAdvice>;
+  expect(answer.source_snapshot_id).toBe(context.snapshotId);
+  expect(answer.plan_weeks).toHaveLength(3);
+  if (enabled) {
+    expect(grant.plan_data_id).toMatch(/^[0-9a-f]{64}$/);
+    expect(answer.plan_data_id).toBe(grant.plan_data_id);
+  } else {
+    expect(grant).not.toHaveProperty("plan_data_id");
+    expect(answer).not.toHaveProperty("plan_data_id");
+  }
+  const job = await page.request.get(`${context.apiOrigin}/api/v1/advice-jobs/${job_id}`);
+  expect(await job.json()).toMatchObject({ job_id, status: "completed" });
+  const card = page.locator("article[data-plan-ready]").first();
+  await expect(card).toBeVisible();
+  await expect(card).toContainText(answer.captain!.short_name);
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(card).toContainText(answer.captain!.short_name);
+});
+
+test("member selections compute, reload uses cache, and a stopped backend leaves the published plan", async ({
+  page,
+}) => {
+  test.skip(context.workflow !== "member");
+  test.setTimeout(120_000);
+  const built = await publishedFixture();
   const route =
     `${context.apiOrigin}/api/v1/leagues/${context.leagueId}` +
     `/entries/${context.entryId}/advice`;
@@ -107,7 +170,7 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   await findLeague.click();
   await expect(page).toHaveURL("/league/352490/members");
   // After the number, "Sen kimsin?"; the member page then asks the service what it
-  // computes, once, and says about how long.
+  // computes, once, and offers what it computes.
   await expect(page.getByRole("heading", { level: 1, name: "Sen kimsin?" })).toBeVisible();
   const capabilities = page.waitForResponse(
     (response) =>
@@ -133,9 +196,9 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
     expect(refused.status()).toBe(422);
     expect((await refused.json()).error.code).toBe("UNSUPPORTED_ADVICE_REQUEST");
   }
-  await expect(
-    page.getByText("Bir haftalık planın hesabı birkaç saniye ile yarım dakika arasında sürer"),
-  ).toBeVisible();
+  // This publish solved no Top 100 setting: the page offers one once the service has said it
+  // computes them.
+  await expect(page.locator('input[name="top100"][value="20"]')).toBeEnabled();
   await expect(page).toHaveURL(`/league/352490/members/${context.entryId}`);
   await expect(page.locator("#sidebar").getByRole("button", { name: "Değiştir" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Browser smoke team");
@@ -216,7 +279,8 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   expect(postedAnswer.status()).toBe(200);
   expect(await postedAnswer.json()).toEqual(answer);
 
-  expect(context.rivalId).not.toBe(context.defaultRivalId);
+  // Each setting the publish did not solve is computed as a job of its own: with the plain
+  // plan above, the four jobs the fixture's worker runs and counts.
   const jobs = new Set([jobId]);
   for (const selection of [
     {
@@ -225,9 +289,9 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
       payload: { mode: "saf-puan", top100: { weight: 20 } },
     },
     {
-      query: `mode=ortak-koru&rival=${context.rivalId}`,
-      body: { strategy: "ortak-koru", window: 1, rival_entry_id: context.rivalId },
-      payload: { mode: "ortak-koru", rival_entry_id: context.rivalId },
+      query: "top100=40",
+      body: { strategy: "saf-puan", window: 1, rival_entry_id: null, top100_weight: 40 },
+      payload: { mode: "saf-puan", top100: { weight: 40 } },
     },
     {
       query: "chip=bboost",

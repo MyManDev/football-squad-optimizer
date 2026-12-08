@@ -1,61 +1,36 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-11-21T03:04:55Z",
+  "generated_at_utc": "2026-12-08T02:04:51Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
     "season": "2026-27",
-    "gameweek": 11,
+    "gameweek": 15,
     "entry_id": 7252721,
     "window": 1,
     "windows": {
-      "saf-puan": [],
-      "ortak-koru": [],
-      "fark-yarat": []
+      "saf-puan": []
     },
     "strategies": [
-      "saf-puan",
-      "ortak-koru",
-      "fark-yarat"
+      "saf-puan"
     ],
     "rival_entry_ids": [
-      313686,
-      2199732,
-      2281624,
-      3832237,
-      5081114,
-      5349883,
-      5662073,
-      6654210,
-      6879786,
-      6880255,
-      7018833,
-      8548384,
-      8883467
+      6654210
     ],
-    "default_rival_entry_id": 8883467,
-    "suggested_strategy": {
-      "strategy": "saf-puan",
-      "rule_id": "gap_and_weeks_strategy_rule_v1",
-      "band": "level",
-      "rival_entry_id": 8883467,
-      "points_ahead_of_rival": -16,
-      "scored_gameweek": 10,
-      "gameweeks_remaining": 28,
-      "band_edge_points": 112.2
-    },
+    "default_rival_entry_id": 6654210,
+    "suggested_strategy": null,
     "computed": [],
     "unavailable": [],
     "menu": "device",
-    "source_snapshot_id": "fpl-live-20261121T030214Z-3d3cac1a09b8",
+    "source_snapshot_id": "fpl-live-20261208T020113Z-caf070c2c02b",
     "chip_states": {
       "known": true,
-      "gameweek": 11,
+      "gameweek": 15,
       "states": {
         "wildcard": {
           "first_half": {
-            "state": "available",
-            "gameweek": null,
+            "state": "used",
+            "gameweek": 14,
             "start_event": 2,
             "stop_event": 19
           },

@@ -39,7 +39,7 @@ import { COMPUTE_COPY } from "../advice/computeCopy";
 import { TOP100_WEIGHTS } from "../advice/top100";
 import type * as data from "../data";
 import type { RequestOptions } from "../../../data/request";
-import type { EntryAdvice, LeagueViewEnvelope } from "../types";
+import type { EntryAdvice, EntryAdviceIndex, LeagueViewEnvelope } from "../types";
 import { LeagueMemberPage, LeagueMemberView } from "./LeagueMemberPage";
 import { exampleTree, stubTree, withLeague } from "../../../testSupport/league";
 
@@ -50,14 +50,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The example publish with pure points solved for one week only: a longer window is unpublished. */
+function oneWeekIndex(entryId: number): LeagueViewEnvelope<EntryAdviceIndex> {
+  const index = mockEntryAdviceIndex(entryId);
+  index.payload.windows = { ...index.payload.windows, "saf-puan": [1] };
+  return index;
+}
+
 const ENTRY = 35249001;
 const MEMBERS = mockLeagueMembersEnvelope.payload.members;
-const INDEX = mockEntryAdviceIndex(ENTRY).payload;
+const INDEX = oneWeekIndex(ENTRY).payload;
 const SQUAD = mockEntrySquadEnvelopes[ENTRY]!;
-const DEFAULT_RIVAL = INDEX.default_rival_entry_id!;
-const OTHER_RIVAL = INDEX.rival_entry_ids.find(
-  (id) => id !== DEFAULT_RIVAL && !INDEX.unavailable.some((row) => row.rival_entry_id === id),
-)!;
 const copy = MESSAGES.tr.leagueMembers;
 // A heading only a shown plan carries: its eleven drawn after the transfers.
 const PLAN_SHOWN = copy.squadAfterTitle;
@@ -111,20 +114,16 @@ function computed(
   request: AdviceRequest,
   overrides: Partial<EntryAdvice> = {},
 ): LeagueViewEnvelope<EntryAdvice> {
+  // A weighted plan is solved over the weeks asked for, as the plain one is.
   const base =
     (request.top100Weight ?? 0) !== 0
-      ? mockEntryAdviceTop100Envelope(ENTRY, request.top100Weight!, false)
+      ? mockEntryAdviceTop100Envelope(ENTRY, request.top100Weight!, false, {
+          strategy: request.strategy,
+          window: request.window,
+          rivalEntryId: request.rivalEntryId ?? null,
+        })
       : mockEntryAdviceEnvelope(ENTRY, request.strategy, request.window, request.rivalEntryId);
-  return {
-    ...base,
-    payload: {
-      ...base.payload,
-      mode: request.strategy,
-      window: request.window,
-      rival_entry_id: request.rivalEntryId ?? null,
-      ...overrides,
-    } as EntryAdvice,
-  };
+  return { ...base, payload: { ...base.payload, ...overrides } as EntryAdvice };
 }
 
 function renderView(
@@ -166,7 +165,8 @@ async function pressCompute(): Promise<void> {
 }
 
 describe("a selection nobody published, with the service answering", () => {
-  const link = `mode=ortak-koru&window=3&rival=${OTHER_RIVAL}&top100=20`;
+  // Three weeks, which this publish did not solve, with the Top 100 influence switched on.
+  const link = "window=3&top100=20";
 
   it.each(["hit", "miss", "failure"])("reads the cache on open: %s", async (outcome) => {
     const client = new RecordingClient((request) => ({
@@ -264,7 +264,8 @@ describe("a selection nobody published, with the service answering", () => {
     });
     expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
     expect(container).toHaveTextContent(computeCopy.notPrecomputed);
-    expect(container).toHaveTextContent(computeCopy.duration[3]);
+    // The invitation is all the note says: nothing about how long a computation takes.
+    expect(screen.getByRole("note").textContent).toBe(computeCopy.notPrecomputed);
     expect(container).not.toHaveTextContent(copy.publicationStates["not-listed"].title);
     expect(container).not.toHaveTextContent(computeCopy.notComputable);
   });
@@ -279,6 +280,39 @@ describe("a selection nobody published, with the service answering", () => {
     expect(container).not.toHaveTextContent(computeCopy.notPrecomputed);
   });
 
+  it.each(["missing", "other-season"] as const)(
+    "keeps compute-start available with a %s calendar",
+    async (kind) => {
+      const client = new RecordingClient((request) => ({
+        kind: "advice",
+        envelope: computed(request),
+        source: "api-cache",
+      }));
+      renderView(link, client, {
+        adviceIssue: "not-listed",
+        fixtures:
+          kind === "missing"
+            ? null
+            : {
+                season: "2024-25",
+                source_snapshot_id: "synthetic-other-season",
+                captured_at_utc: "2024-08-01T00:00:00Z",
+                current_gameweek: SQUAD.payload.gameweek,
+                unscheduled_count: 0,
+                gameweeks: [
+                  {
+                    gameweek: SQUAD.payload.gameweek,
+                    deadline_utc: "2024-08-15T17:30:00Z",
+                    fixtures: [],
+                  },
+                ],
+              },
+      });
+      await pressCompute();
+      expect(client.requests).toHaveLength(1);
+    },
+  );
+
   it("sends the member's switches and shows the computed plan as computed", async () => {
     const client = new RecordingClient((request) => ({
       kind: "advice",
@@ -290,9 +324,9 @@ describe("a selection nobody published, with the service answering", () => {
     expect(client.requests).toHaveLength(1);
     expect(client.requests[0]).toMatchObject({
       entryId: ENTRY,
-      strategy: "ortak-koru",
+      strategy: "saf-puan",
       window: 3,
-      rivalEntryId: OTHER_RIVAL,
+      rivalEntryId: null,
       top100Weight: 20,
       managersWord: false,
     });
@@ -415,9 +449,9 @@ describe("a selection nobody published, with the service answering", () => {
       const request: AdviceRequest = {
         leagueId: INDEX.league_id,
         entryId: ENTRY,
-        strategy: "ortak-koru",
+        strategy: "saf-puan",
         window: 3,
-        rivalEntryId: OTHER_RIVAL,
+        rivalEntryId: null,
         top100Weight: 20,
         managersWord: false,
         season: INDEX.season,
@@ -461,9 +495,10 @@ describe("a published selection, with the service answering", () => {
       capabilities: { ...CAPABILITIES, chipsByEntry: { [ENTRY]: ["bboost"] } },
     });
     expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    // Neither a measured duration nor a sentence saying none was measured.
+    // Neither a measured duration nor a sentence saying none was measured: the note only
+    // invites the press.
     expect(container).not.toHaveTextContent("hesaplama süresi ölçülmedi");
-    expect(container).not.toHaveTextContent(computeCopy.duration[1]);
+    expect(screen.getByRole("note").textContent).toBe(computeCopy.notPrecomputed);
     await pressCompute();
     expect(client.requests[0]).toMatchObject({ chip: "bboost" });
     await waitFor(() =>
@@ -487,7 +522,8 @@ describe("a published selection, with the service answering", () => {
     expect(read).not.toHaveBeenCalled();
     expect(client.requests).toEqual([]);
     expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    expect(container).toHaveTextContent(computeCopy.duration[1]);
+    // A published plan needs no note beside the button.
+    expect(screen.queryByRole("note")).toBeNull();
     expect(container).not.toHaveTextContent(computeCopy.notPrecomputed);
   });
 
@@ -534,7 +570,7 @@ describe("a bundle built with an origin whose service is down", () => {
         .mockImplementation(async (id) => mockEntrySquadEnvelopes[id]!),
       entryAdviceIndex: vi
         .fn<data.LeagueTree["entryAdviceIndex"]>()
-        .mockImplementation(async (id) => mockEntryAdviceIndex(id)),
+        .mockImplementation(async (id) => oneWeekIndex(id)),
       entryAdvice: vi
         .fn<data.LeagueTree["entryAdvice"]>()
         .mockImplementation(async (id, mode, window, rival) =>
@@ -628,10 +664,10 @@ describe("a bundle built with an origin whose service is down", () => {
         ),
     );
     stubStaticTree();
-    const { container } = open(`mode=ortak-koru&window=5&rival=${OTHER_RIVAL}`);
-    expect(await screen.findByText(new RegExp(computeCopy.notPrecomputed))).toBeInTheDocument();
+    open("window=5");
+    // The note invites the press and says nothing more.
+    expect(await screen.findByText(computeCopy.notPrecomputed)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    expect(container).toHaveTextContent(computeCopy.duration[5]);
   });
 
   it("computes nothing, and keeps the published plan, when the service works from another capture", async () => {

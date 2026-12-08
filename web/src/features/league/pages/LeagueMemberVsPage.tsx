@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
 
 import { recordUsage } from "../../../data/usage";
 import { Card } from "../../../design/components/Card";
@@ -8,18 +9,23 @@ import { useLanguage } from "../../../i18n/context";
 import { points, signedPoints } from "../../../lib/format";
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { LeagueDataMissing } from "../dataErrors";
-import type { SuggestionHistory, WeekReview } from "../history/historyData";
+import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
+import { summarizeHistory } from "../history/historySummary";
+import { usePlayedReview } from "../history/usePlayedReview";
 import { useSuggestionHistory } from "../queries";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
+import memberStyles from "./LeagueMemberPage.module.css";
 import { breakdown, movesOf, plainPlan } from "./vsBreakdown";
 import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
 
 /**
  * VS SQUADOPT: one gameweek at a time, in detail. What the member would have scored with
- * SquadOpt's plan against what they scored; what the plan said (moves, captain, chip) beside
- * what the member did; where the difference came from (captain, transfers, hits, the rest of the squad); and SquadOpt's squad with every
- * player's points. The latest settled week opens first; a selector moves between weeks. The
+ * SquadOpt's plan against what they scored; SquadOpt's choice (moves, captain) beside the
+ * member's, with a chip or a transfer penalty named only where there was one; where the
+ * difference came from; and SquadOpt's squad, the eleven's points as they counted, the bench
+ * under a dashed line, and the total. The latest settled week opens first; a selector moves between weeks. The
  * owner asked for this page to analyse, so it is the one page that says things in sentences.
  */
 export function LeagueMemberVsPage() {
@@ -50,25 +56,34 @@ export function LeagueMemberVsPage() {
       </EmptyState>
     );
   }
-  return <LeagueMemberVsView key={entryId} history={query.data} />;
+  return <PlayedMemberVs key={entryId} history={query.data} />;
 }
 
-/** A week both sides scored: the only kind the comparison can draw. */
-function comparable(week: WeekReview): boolean {
-  return (
-    week.status === "available" &&
-    week.suggested !== null &&
-    week.actual !== null &&
-    week.net_difference !== null
-  );
+function PlayedMemberVs({ history }: { history: SuggestionHistory }) {
+  const played = usePlayedReview(history);
+  return <LeagueMemberVsView history={history} played={played} />;
 }
 
-export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) {
+export function LeagueMemberVsView({
+  history,
+  played = null,
+}: {
+  history: SuggestionHistory;
+  played?: WeekReview | null;
+}) {
   const { messages, locale } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.vsSquadopt;
   const { entry_id: entryId, weeks } = history.payload;
-  const compared = weeks.filter(comparable).sort((a, b) => b.gameweek - a.gameweek);
+  const summary = summarizeHistory(
+    played ? [...weeks.filter((row) => row.gameweek !== played.gameweek), played] : weeks,
+  );
+  // Every settled week the member can look at: the compared ones, and the ones the system
+  // gave no advice for, which say so. The latest of them opens first.
+  const compared = summary.rows
+    .filter((row) => row.comparable || (row.scored && isNoAdvice(row.week)))
+    .map(({ week }) => week)
+    .reverse();
   const [chosen, setChosen] = useState<number | null>(null);
   const week = compared.find((item) => item.gameweek === chosen) ?? compared[0] ?? null;
   const fmt = (value: number | null | undefined) =>
@@ -76,12 +91,13 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
   const signed = (value: number | null) =>
     value === null ? "—" : signedPoints(value, Number.isInteger(value) ? 0 : 1, locale);
   return (
-    <div className={styles.page} data-zone="vs">
-      <header>
+    <div className={styles.page}>
+      <header data-zone="vs-header">
         <Link to={memberAddress(leagueId, entryId)} className={styles.back}>
           {messages.suggestionHistory.back}
         </Link>
         <h1>{copy.title}</h1>
+        <PublicationWeekHeading history={history} />
       </header>
       {week === null ? (
         <EmptyState title={messages.suggestionHistory.empty} />
@@ -90,27 +106,59 @@ export function LeagueMemberVsView({ history }: { history: SuggestionHistory }) 
           <WeekStrip
             weeks={compared.map((item) => ({
               gameweek: item.gameweek,
-              difference: item.net_difference!,
+              difference: isNoAdvice(item) ? null : item.net_difference!,
+              live: item === played ? messages.leagueMembers.liveWeek : undefined,
             }))}
             chosen={week.gameweek}
             onSelect={setChosen}
             label={messages.suggestionHistory.week}
             weekName={messages.suggestionHistory.gameweek}
             format={(value) => signed(value)}
+            noAdvice={messages.suggestionHistory.noAdvice}
           />
-          <WeekAnalysis week={week} fmt={fmt} signed={signed} />
+          {isNoAdvice(week) ? (
+            <NoAdviceWeek week={week} fmt={fmt} />
+          ) : (
+            <WeekAnalysis week={week} live={week === played} fmt={fmt} signed={signed} />
+          )}
         </>
       )}
     </div>
   );
 }
 
+function NoAdviceWeek({
+  week,
+  fmt,
+}: {
+  week: WeekReview;
+  fmt: (value: number | null | undefined) => string;
+}) {
+  const { messages } = useLanguage();
+  const history = messages.suggestionHistory;
+  return (
+    <section
+      className={styles.week}
+      aria-labelledby={`vs-week-${week.gameweek}`}
+      data-testid="vs-week"
+    >
+      <h2 id={`vs-week-${week.gameweek}`}>{history.gameweek(week.gameweek)}</h2>
+      <p>{history.noAdvice}</p>
+      <p>
+        {history.memberNet}: {fmt(week.actual?.net_points)}
+      </p>
+    </section>
+  );
+}
+
 function WeekAnalysis({
   week,
+  live,
   fmt,
   signed,
 }: {
   week: WeekReview;
+  live: boolean;
   fmt: (value: number | null | undefined) => string;
   signed: (value: number | null) => string;
 }) {
@@ -125,13 +173,14 @@ function WeekAnalysis({
   const byName = new Map(week.players.map((player) => [player.name, player]));
   const captain = week.players.find((player) => player.captain) ?? null;
   const parts = breakdown(week);
-  const favoursSystem = week.net_difference! >= 0;
-  const chipWord =
-    suggested.chip === "3xc"
-      ? history.triple
-      : suggested.chip
-        ? history[suggested.chip]
-        : history.noChip;
+  const suggestedChip =
+    suggested.chip === null
+      ? null
+      : suggested.chip === "3xc"
+        ? history.triple
+        : history[suggested.chip];
+  // The record names the member's chip only through the captain: a tripled captain is one.
+  const actualChip = detail?.captain.multiplier === 3 ? history.triple : null;
   const starters = week.players.filter((player) => player.role === "starter");
   const bench = week.players.filter((player) => player.role === "bench");
   return (
@@ -140,30 +189,25 @@ function WeekAnalysis({
       aria-labelledby={`vs-week-${week.gameweek}`}
       data-testid="vs-week"
     >
-      <h2 id={`vs-week-${week.gameweek}`}>{history.gameweek(week.gameweek)}</h2>
-      <figure className={styles.figure}>
+      <h2 id={`vs-week-${week.gameweek}`} className={memberStyles.decisionTitle}>
+        {history.gameweek(week.gameweek)}
+        {live && (
+          <>
+            {" · "}
+            <PlayedWeekMark />
+          </>
+        )}
+      </h2>
+      <figure className={styles.figure} data-zone="vs-score">
         <NetBars
           suggested={suggested.net_points}
           actual={actual.net_points}
           labels={{ squadopt: copy.squadopt, you: copy.you }}
           format={(value) => fmt(value)}
         />
-        <figcaption>
-          <p className={styles.headline} data-testid="vs-headline">
-            {favoursSystem
-              ? copy.wouldHave(fmt(suggested.net_points), fmt(actual.net_points))
-              : copy.youBeat(fmt(actual.net_points), fmt(suggested.net_points))}
-          </p>
-          <p className={styles.difference}>
-            {copy.difference}: <strong>{signed(week.net_difference)}</strong>{" "}
-            <span className={styles.favour}>
-              {favoursSystem ? copy.favoursSquadopt : copy.favoursYou}
-            </span>
-          </p>
-        </figcaption>
       </figure>
 
-      <div className={styles.sides}>
+      <div className={styles.sides} data-zone="vs-sides">
         <Card title={copy.said}>
           <dl className={styles.facts}>
             <dt>{copy.transfers}</dt>
@@ -184,22 +228,19 @@ function WeekAnalysis({
               )}
             </dd>
             <dt>{copy.captain}</dt>
-            <dd>
-              {captain === null ? (
-                "—"
-              ) : (
-                <>
-                  <strong>{captain.name}</strong>
-                  <span className={styles.movePoints}>
-                    {copy.countedOf(fmt(captain.realized_points), fmt(captain.counted_points))}
-                  </span>
-                </>
-              )}
-            </dd>
-            <dt>{copy.chip}</dt>
-            <dd>{chipWord}</dd>
-            <dt>{copy.hits}</dt>
-            <dd>{fmt(suggested.transfer_hit_points)}</dd>
+            <dd>{captain === null ? "—" : <strong>{captain.name}</strong>}</dd>
+            {suggestedChip !== null ? (
+              <>
+                <dt>{copy.chip}</dt>
+                <dd>{suggestedChip}</dd>
+              </>
+            ) : null}
+            {suggested.transfer_hit_points !== 0 ? (
+              <>
+                <dt>{copy.hits}</dt>
+                <dd>{fmt(suggested.transfer_hit_points)}</dd>
+              </>
+            ) : null}
             <dt>{copy.net}</dt>
             <dd className={styles.net}>{fmt(suggested.net_points)}</dd>
           </dl>
@@ -230,14 +271,21 @@ function WeekAnalysis({
                 <dt>{copy.captain}</dt>
                 <dd>
                   <strong>{detail.captain.name}</strong>
-                  <span className={styles.movePoints}>
-                    {copy.countedOf(fmt(detail.captain.points), fmt(detail.captain.counted_points))}
-                  </span>
                 </dd>
               </>
             ) : null}
-            <dt>{copy.hits}</dt>
-            <dd>{fmt(actual.transfer_hit_points)}</dd>
+            {actualChip !== null ? (
+              <>
+                <dt>{copy.chip}</dt>
+                <dd>{actualChip}</dd>
+              </>
+            ) : null}
+            {actual.transfer_hit_points !== 0 ? (
+              <>
+                <dt>{copy.hits}</dt>
+                <dd>{fmt(actual.transfer_hit_points)}</dd>
+              </>
+            ) : null}
             <dt>{copy.net}</dt>
             <dd className={styles.net}>{fmt(actual.net_points)}</dd>
           </dl>
@@ -245,7 +293,7 @@ function WeekAnalysis({
       </div>
 
       {parts !== null ? (
-        <Card title={copy.why}>
+        <Card title={copy.why} zone="vs-why">
           <DifferenceBars
             parts={parts}
             labels={{
@@ -265,7 +313,7 @@ function WeekAnalysis({
                   [
                     [copy.captain, parts.captain],
                     [copy.transfers, parts.transfers],
-                    [copy.hits, parts.hits],
+                    ...(parts.hits !== 0 ? ([[copy.hits, parts.hits]] as const) : []),
                     [copy.lineup, parts.lineup],
                   ] as const
                 ).map(([label, value]) => (
@@ -287,7 +335,7 @@ function WeekAnalysis({
       ) : null}
 
       {week.players.length > 0 ? (
-        <Card title={copy.squad}>
+        <Card title={copy.squad} zone="vs-squad">
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.squad}>
             <table className={styles.squad}>
               <thead>
@@ -295,9 +343,6 @@ function WeekAnalysis({
                   <th scope="col">{copy.player}</th>
                   <th scope="col" className={styles.number}>
                     {copy.points}
-                  </th>
-                  <th scope="col" className={styles.number}>
-                    {copy.counted}
                   </th>
                 </tr>
               </thead>
@@ -308,14 +353,27 @@ function WeekAnalysis({
                       {player.name}
                       {player.captain ? <span className={styles.badge}> C</span> : null}
                       {player.role === "bench" ? (
-                        <span className={styles.benchWord}> {copy.bench}</span>
+                        <span className="visually-hidden"> {copy.bench}</span>
                       ) : null}
                     </th>
-                    <td className={styles.number}>{fmt(player.realized_points)}</td>
-                    <td className={styles.number}>{fmt(player.counted_points)}</td>
+                    {/* The eleven's points as they counted, the captain's doubled; a benched
+                        player's own points, which the total leaves out unless they counted. */}
+                    <td className={styles.number}>
+                      {fmt(
+                        player.role === "bench" && player.counted_points === 0
+                          ? player.realized_points
+                          : player.counted_points,
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">{history.total}</th>
+                  <td className={styles.number}>{fmt(suggested.gross_points)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </Card>

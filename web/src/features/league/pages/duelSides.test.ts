@@ -36,20 +36,15 @@ describe("the duel of two elevens from one capture", () => {
     expect(duel.rival.total).toBeCloseTo(61.1, 9);
     // 27.0 from 101, 102, 105, 106, 109 against 22.2 from 116, 118, 119, 122, 123.
     expect(duel.difference).toBeCloseTo(4.8, 9);
-    expect(duel.fromPlayers).toBeCloseTo(4.8, 9);
-    expect(duel.fromCaptains).toBe(0);
   });
 
-  it("puts a different armband's share in its own part, and the parts add up", () => {
+  it("takes a different armband's share into the difference", () => {
     const duel = duelOf(MEMBER, FOURTH)!;
     expect(sorted(duel.shared)).toEqual([104, 105, 106, 111]);
     expect(duel.rival.captain.player_id).toBe(106);
     expect(duel.member.total).toBeCloseTo(65.9, 9);
     expect(duel.rival.total).toBeCloseTo(59.3, 9);
-    expect(duel.fromPlayers).toBeCloseTo(6.1, 9);
-    expect(duel.fromCaptains).toBeCloseTo(0.5, 9);
     expect(duel.difference).toBeCloseTo(6.6, 9);
-    expect(duel.fromPlayers + duel.fromCaptains).toBeCloseTo(duel.difference, 9);
   });
 
   it("reads from the rival's side as the same duel with the sign turned", () => {

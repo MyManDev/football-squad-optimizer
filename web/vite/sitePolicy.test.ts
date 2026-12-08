@@ -56,7 +56,7 @@ describe("the compute service's origin in the policy", () => {
   it("is dropped with its space when the build names none", () => {
     const connect = directive(policyOf(resolveSiteHeaders(SHIPPED, "")), "connect-src");
     expect(connect[0]).toBe("'self'");
-    expect(connect[1]).toBe("https://api.openai.com");
+    expect(connect[1]).toBe("https://cloudflareinsights.com");
     expect(connect).not.toContain("");
   });
 
@@ -84,19 +84,10 @@ describe("the shipped policy", () => {
     expect(directive(policy, "default-src")).toEqual(["'self'"]);
   });
 
-  it("sends only to the site, the compute service, the model providers, loopback and the beacon's host", () => {
+  it("sends only to the site, the compute service and the beacon's host", () => {
     expect(directive(policy, "connect-src")).toEqual([
       "'self'",
       "https://squadopt-api.mymandev.com",
-      "https://api.openai.com",
-      "https://api.anthropic.com",
-      "https://generativelanguage.googleapis.com",
-      "https://openrouter.ai",
-      "https://api.mistral.ai",
-      "https://api.groq.com",
-      "https://api.deepseek.com",
-      "http://localhost:*",
-      "http://127.0.0.1:*",
       "https://cloudflareinsights.com",
     ]);
   });

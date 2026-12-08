@@ -16,13 +16,11 @@ import { clubCodesFromFixtures } from "../../../lib/clubs";
 import { AdviceRequestPanel } from "../advice/AdviceRequestPanel";
 import { ChipTimingCard } from "../advice/ChipTimingCard";
 import { COMPUTE_COPY, jobStanding, type ComputeCopy } from "../advice/computeCopy";
-import { gameweekDeadline, passedDeadline } from "../advice/deadline";
+import { gameweekDeadline } from "../advice/deadline";
 import { MemberDecisionControls } from "../advice/MemberDecisionControls";
 import { deviceEndedWithoutPlan } from "../device/useDevicePlan";
-import { isDevicePlanEntry } from "../device/types";
-import { advisedFifteen } from "../device/whatIf";
-import { WhatIfPanel } from "../device/WhatIfPanel";
 import { MemberLiveWeekView } from "../live/MemberLiveWeek";
+import { useLiveCardPlace } from "../live/liveCardPlace";
 import { cachedBundle } from "../live/liveSources";
 import { useMemberLiveScore, type MemberLiveDependencies } from "../live/useMemberLiveScore";
 import { forwarder as siteForwarder } from "../forwarder/client";
@@ -35,20 +33,18 @@ import {
   type LiveWindowFilter,
 } from "../../liveScore/liveWindow";
 import { GoalMomentLayer } from "../../liveScore/GoalMoment";
-import { squadWithPlayedWeek } from "../live/memberLineup";
-import { whatIfBasis } from "../device/whatIfDraft";
+import { chipsWithPlayedWeek, squadWithPlayedWeek } from "../live/memberLineup";
+import { usePlayedLineup } from "../live/usePlayedLineup";
 import { DecisionPreferencesPanel } from "../advice/DecisionPreferencesPanel";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { coachAbsences } from "../advice/coachAbsences";
 import type { AdviceJob } from "../advice/useAdviceJob";
-import { TemplatePicker } from "../templates/TemplatePicker";
 import { MemberResourceCards } from "../components/MemberResourceCards";
 import { MemberFixtureRail, type RailPlacement } from "../components/MemberFixtureRail";
 import { DisclosureIcon } from "../components/memberIcons";
-import { isMemberStrategy } from "../types";
 import { AdviceDecision, AdviceDetails, MissingAdviceCard, PlanLineup } from "./MemberAdviceCard";
 import { ApplyOnFpl } from "./ApplyOnFpl";
-import { HeldSquad, MemberSquad } from "./MemberSquad";
+import { MemberSquad } from "./MemberSquad";
 import { hasLineup, squadOnPitch } from "./squadOnPitch";
 import { MemberTopBar } from "./MemberTopBar";
 import { MemberSections } from "./MemberSections";
@@ -57,9 +53,10 @@ import { useMemberAdviceView } from "./useMemberAdviceView";
 import { rivalCandidates } from "../advice/adviceSelection";
 import { canDuel, duelRivalId } from "./duelSides";
 import { RivalDuel } from "./RivalDuel";
-import { SquadCard } from "../card/SquadCard";
 import { LastWeekCard } from "./LastWeekCard";
-import { lastWeekResult } from "./lastWeekResult";
+import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
+import { betweenDeadlines } from "./betweenDeadlines";
+import { memberTopBar, memberWeekPolicy } from "./memberWeekPolicy";
 import { useWeekArrival } from "./weekArrival";
 import styles from "./LeagueMemberPage.module.css";
 
@@ -75,6 +72,30 @@ export function LeagueMemberView(props: LeagueMemberViewProps) {
   ].join(":");
   // A new published squad invalidates both an old result and its in-flight request.
   return <LeagueMemberContent key={contextKey} {...props} />;
+}
+
+/** The decision's own Compute, where nothing published answers the selection yet. */
+function DecisionCompute({
+  label,
+  busy,
+  onPress,
+}: {
+  label: string;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <div className={styles.decisionCompute} data-decision-compute>
+      <button
+        type="button"
+        className={`${styles.applyLink} ${styles.decisionComputeButton}`}
+        disabled={busy}
+        onClick={onPress}
+      >
+        {label}
+      </button>
+    </div>
+  );
 }
 
 type MemberCopy = ReturnType<typeof useLanguage>["messages"]["leagueMembers"];
@@ -112,11 +133,8 @@ function computeEcho(
 
 /** The usage record's zone for each tool's page (ADR 0015); the chips page is the resources. */
 const TOOL_ZONES: Record<MemberTool, UsageZone> = {
-  "current-squad": "squad",
-  "what-if": "what-if",
   duel: "duel",
   chips: "resources",
-  card: "squad",
 };
 
 /** A closed section of the page's secondary tools, read one click away. */
@@ -135,6 +153,7 @@ function Tool({ title, children }: { title: string; children: ReactNode }) {
 function LeagueMemberContent({
   squad,
   advice,
+  weekPlan = null,
   coachNews = null,
   adviceIssue,
   adviceLoading = false,
@@ -147,10 +166,7 @@ function LeagueMemberContent({
   computeService = "static",
   computePending = false,
   deviceDependencies,
-  whatIfDependencies,
   liveDependencies,
-  deviceRivals,
-  rivalSquad = null,
   duelSquad = null,
   duelIssue,
   windowControl = null,
@@ -159,6 +175,8 @@ function LeagueMemberContent({
   fixtures = null,
   fixturesPending = false,
   scoreboard = null,
+  tableNow = null,
+  playedFunds,
   history = null,
   tool,
 }: LeagueMemberViewProps) {
@@ -173,7 +191,6 @@ function LeagueMemberContent({
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     entryId,
-    resolve,
     selection,
     indexReadable,
     selectionAvailable,
@@ -181,7 +198,6 @@ function LeagueMemberContent({
     job,
     device,
     onDevice,
-    rivalsLoading,
     request,
     shown,
     rejectedContext,
@@ -192,21 +208,22 @@ function LeagueMemberContent({
       advice,
       adviceIssue,
       adviceLoading,
-      members,
       index,
       client,
       capabilities,
       computeService,
       deviceDependencies,
-      deviceRivals,
     },
     searchParams,
   );
   // Past its deadline the week is closed: nothing is computed for it and none of its plans
   // can be applied, so the page leaves out what only changes or recomputes the plan.
   const closed = deadlinePassed !== null;
-  const deadline = gameweekDeadline(fixtures, view.season, view.gameweek);
-  const canStart = () => !closed && passedDeadline(deadline, Date.now()) === null;
+  const [initialNow] = useState(Date.now);
+  const state = memberWeekPolicy(view, fixtures, scoreboard, now ?? initialNow);
+  const deadline = state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
+  const canStart = () =>
+    !closed && memberWeekPolicy(view, fixtures, scoreboard, Date.now()).planClosed !== true;
   // While one of the live week's matches is played the page follows it, whichever week it
   // shows: a goal by the member's players plays its moment on an open week's page too.
   // What the member's latest live read said (their clubs, the matches still unfinished), kept
@@ -229,14 +246,27 @@ function LeagueMemberContent({
           }),
     [liveDependencies, queryClient],
   );
-  const liveMatch = useLiveWindow(fixtures, matchFilter);
+  const liveEvents =
+    scoreboard?.season === view.season && scoreboard.league_id === view.league_id
+      ? scoreboard.gameweeks
+      : [];
+  const liveMatch = useLiveWindow(
+    fixtures?.season === view.season ? fixtures : null,
+    matchFilter,
+    liveEvents,
+  );
+  const matchOn = closed && liveMatch.open;
+  // A closed week's heading: the live mark while a match is on, the week's own name otherwise.
+  const closedHeading = !closed
+    ? undefined
+    : matchOn
+      ? copy.liveWeek
+      : copy.weekLabel(view.gameweek);
   const liveWeek = useMemberLiveScore(
     view,
     fixtures,
     liveReads,
-    (closed || liveMatch.open || liveMatch.slow) &&
-      view.league_id === leagueId &&
-      (!tool || tool === "current-squad"),
+    (closed || liveMatch.open || liveMatch.slow) && view.league_id === leagueId && !tool,
     // The replay stands in for the page's own reads: nothing follows while it plays. A match
     // that may still be played (stalled) is read now and then until its limit.
     replaying || !(liveMatch.open || liveMatch.slow) ? null : liveMatch.gameweek,
@@ -270,40 +300,92 @@ function LeagueMemberContent({
   // While the board plays, the page draws the read from before its first moment: the card and
   // the pitch take the newest one together once its last moment has landed.
   const drawnLive = useSettledRead(liveWeek.shown, hold.waiting, String(view.entry.entry_id));
-  const displayedSquad = closed ? squadWithPlayedWeek(view, drawnLive?.lineup ?? null) : view;
+  // Whether the live week's card is to be expected, by what the page holds before its first
+  // read: the card's place is kept only then (liveCardPlace.ts).
+  const livePlace = useLiveCardPlace(view, fixtures, now ?? initialNow);
+  // One squad object for each read the page draws, so what is drawn from it is not taken for
+  // new on the page's next render.
+  // A bundle that still names the week before (the game has not moved on yet) is not this
+  // week's squad, so it is not drawn as one.
+  const playedLineup =
+    drawnLive?.lineup != null && drawnLive.lineup.gameweek >= view.gameweek
+      ? drawnLive.lineup
+      : null;
+  const displayedSquad = useMemo(
+    () => (closed ? squadWithPlayedWeek(view, playedLineup) : view),
+    [closed, view, playedLineup],
+  );
   // With the service answering, a selection it computes and nobody published is not a
   // dead end: the panel offers the computation and no "not listed" card stands beside it.
   // The same holds for a selection the member's device solves, until a run ends without a
   // plan: the card then says what is published again. Both hold only while the week is
   // open; a closed week has no panel, so the card says what is published.
+  const deviceComputes = device.available && !deviceEndedWithoutPlan(device.state);
   const computeOnly =
     selection.status === "not-listed" &&
     !closed &&
-    ((computeAvailable && selection.computable !== undefined) ||
-      (device.available && !deviceEndedWithoutPlan(device.state)));
-  // The what-if mode starts from the plan on screen when it is a solved week without a chip.
-  const advised = advisedFifteen(shown?.envelope.payload);
+    ((computeAvailable && selection.computable !== undefined) || deviceComputes);
+  // Where the decision's own press sends the selection: the member's device when it solves
+  // it, as the settings' device button does, otherwise the service.
+  const computeHere: "device" | "service" = deviceComputes ? "device" : "service";
   // The duel (#1133): the other human members, and the one `?duel=` names among them.
   const duelCandidates = rivalCandidates(members, view.entry.entry_id);
   const duelId = duelRivalId(searchParams, members, view.entry.entry_id);
-  // Looked up only for a plan with a rival: the list's system row has no entry id either, so a
-  // plan with none would otherwise name that row.
-  const selectedRival =
-    selection.request.rivalEntryId == null
-      ? undefined
-      : members.find((member) => member.entry_id === selection.request.rivalEntryId);
-  const rivalName = selectedRival?.team_name ?? selectedRival?.manager_name;
+  // Side by side after the deadline: the two published documents are from before it, so they
+  // hold the squads from before the last transfers, armbands and chips. Each team's played
+  // picks are read once and set in their place; until both are read nothing is drawn, and
+  // picks that cannot be read are not replaced by the squads from before.
+  const duelRival = duelSquad?.payload.entry.entry_id === duelId ? duelSquad : null;
+  const toolPlayed = closed && tool !== undefined && view.league_id === leagueId;
+  const duelPlayed = toolPlayed && tool === "duel";
+  // The chips page reads the same bundle for the chip played at the deadline: the published
+  // chip record is from before it and would still offer that chip.
+  const ownPlayed = usePlayedLineup(
+    view,
+    tool === "chips" ? toolPlayed : duelPlayed && duelRival !== null,
+    liveReads,
+  );
+  const chipsSquad = useMemo(
+    () =>
+      ownPlayed.week === null
+        ? displayedSquad
+        : { ...displayedSquad, ...chipsWithPlayedWeek(displayedSquad, ownPlayed.week) },
+    [displayedSquad, ownPlayed.week],
+  );
+  const rivalPlayed = usePlayedLineup(duelRival?.payload ?? null, duelPlayed, liveReads);
+  const duelSides = useMemo((): {
+    squad: typeof squad;
+    rival: typeof duelRival;
+    issue: typeof duelIssue;
+  } => {
+    if (!duelPlayed || duelRival === null) return { squad, rival: duelRival, issue: duelIssue };
+    if (ownPlayed.pending || rivalPlayed.pending) return { squad, rival: null, issue: "loading" };
+    if (ownPlayed.lineup === null || rivalPlayed.lineup === null) {
+      return { squad, rival: null, issue: "unreadable" };
+    }
+    return {
+      squad: { ...squad, payload: squadWithPlayedWeek(view, ownPlayed.lineup) },
+      rival: {
+        ...duelRival,
+        payload: squadWithPlayedWeek(duelRival.payload, rivalPlayed.lineup),
+      },
+      issue: undefined,
+    };
+  }, [
+    duelPlayed,
+    duelRival,
+    duelIssue,
+    squad,
+    view,
+    ownPlayed.pending,
+    ownPlayed.lineup,
+    rivalPlayed.pending,
+    rivalPlayed.lineup,
+  ]);
   const selectionSummary = [
-    isMemberStrategy(selection.request.strategy)
-      ? copy.strategies[selection.request.strategy].name
-      : {
-          garantici: messages.decision.modes.safe,
-          agresif: messages.decision.modes.aggressive,
-          "asiri-agresif": messages.decision.modes.extreme,
-        }[selection.request.strategy],
+    copy.strategies["saf-puan"].name,
     messages.decision.week(selection.request.window),
     selection.request.model === "football" ? copy.modelNames.football : null,
-    rivalName ? `${copy.rivalLabel}: ${rivalName}` : null,
     selection.top100.weight !== 0 ? copy.top100Weight(selection.top100.weight) : null,
     selection.evidence.on ? EVIDENCE_COPY[language].legend : null,
     selection.chip.chip ? copy.chipNames[selection.chip.chip] : null,
@@ -313,8 +395,33 @@ function LeagueMemberContent({
   const echo = computeEcho(copy, COMPUTE_COPY[language], job.state);
   const codes = useMemo(() => clubCodesFromFixtures(fixtures), [fixtures]);
   // The member's latest finished week, from the scoreboard and their history; null leaves
-  // the page without the card.
-  const lastWeek = lastWeekResult(view, scoreboard, history);
+  // the page without the card. It is called last week against the week the top bar names.
+  const settled = lastWeekResult(view, scoreboard, history);
+  const played = useMemo(
+    () =>
+      closed &&
+      scoreboard?.season === view.season &&
+      scoreboard.league_id === view.league_id &&
+      betweenDeadlines(view, fixtures, now ?? initialNow) &&
+      settled?.gameweek !== view.gameweek
+        ? playedWeekResult(view, drawnLive, tableNow, weekPlan, history)
+        : null,
+    [
+      closed,
+      view,
+      fixtures,
+      now,
+      initialNow,
+      settled?.gameweek,
+      drawnLive,
+      tableNow,
+      weekPlan,
+      history,
+      scoreboard,
+    ],
+  );
+  const lastWeek = played ?? settled;
+  const barWeek = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now).week.gameweek;
   const plan = !adviceLoading && shown ? shown.envelope.payload : null;
   const onPitch = squadOnPitch(closed ? null : plan, displayedSquad);
   // The week can still be changed only while the calendar states a deadline that is ahead:
@@ -327,7 +434,7 @@ function LeagueMemberContent({
     plan && weekOpen ? <ApplyOnFpl plan={plan} squad={view} canOpen={canStart} /> : null;
   // The page arrives once, and its decision once it is drawn (weekArrival.ts).
   const arrival = useRef<HTMLDivElement>(null);
-  useWeekArrival(arrival, !adviceLoading && !rivalsLoading && shown != null);
+  useWeekArrival(arrival, !adviceLoading && shown != null);
   // One fixture rail: its own column from 1180 px (and on a page rendered without the
   // shell), beside the squad on a tablet, and a sheet over the page on a phone.
   const railPlacement: RailPlacement = !shell
@@ -337,13 +444,14 @@ function LeagueMemberContent({
       : layout === "tablet"
         ? "flow"
         : "column";
+  const railWeek = closed ? state.weeks.memberRail : state.weeks.plan;
   const rail = (
     <MemberFixtureRail
       placement={railPlacement}
-      fixtures={fixtures}
-      pending={fixturesPending}
+      fixtures={railWeek === null ? null : fixtures}
+      pending={railWeek !== null && fixturesPending}
       season={view.season}
-      gameweek={view.gameweek}
+      gameweek={railWeek ?? view.gameweek}
       moves={closed ? [] : (plan?.moves ?? [])}
       eleven={onPitch.eleven}
       codes={codes}
@@ -379,34 +487,18 @@ function LeagueMemberContent({
       // The decision's "change settings" link lands here; focus follows it.
       tabIndex={-1}
     >
-      {/* The plan is chosen in one place: the templates head it as presets that set the same
-          strategy and window as the controls under them. */}
+      {/* The plan is the most points; the member chooses how many weeks it looks ahead. */}
       <MemberDecisionControls
         entryId={entryId}
-        members={members}
         index={selection.status === "index-error" ? null : index}
         capabilities={capabilities}
         onDevice={onDevice}
         part="plan"
-        presets={
-          <TemplatePicker
-            members={members}
-            canApply={(params) => {
-              const offered = resolve(params);
-              return (
-                !adviceLoading &&
-                indexReadable &&
-                (offered.status === "ready" || offered.computable?.selection === true)
-              );
-            }}
-          />
-        }
       />
       {/* The Top 100 influence stays in front, just after the plan: its options are useful
           enough not to fold away (#1248). */}
       <MemberDecisionControls
         entryId={entryId}
-        members={members}
         index={selection.status === "index-error" ? null : index}
         capabilities={capabilities}
         onDevice={onDevice}
@@ -417,7 +509,6 @@ function LeagueMemberContent({
       <Tool title={copy.advancedSettings}>
         <MemberDecisionControls
           entryId={entryId}
-          members={members}
           index={selection.status === "index-error" ? null : index}
           capabilities={capabilities}
           onDevice={onDevice}
@@ -425,7 +516,6 @@ function LeagueMemberContent({
         />
         <MemberDecisionControls
           entryId={entryId}
-          members={members}
           index={selection.status === "index-error" ? null : index}
           capabilities={capabilities}
           onDevice={onDevice}
@@ -455,11 +545,9 @@ function LeagueMemberContent({
           selection.computable ? "ready" : computeService === "ready" ? "static" : computeService
         }
         computable={computeAvailable}
-        // While the rivals' documents are read, nothing is said yet about what can be
-        // computed or what was published for this selection.
-        pending={computePending || rivalsLoading}
+        pending={computePending}
         published={
-          adviceLoading || rivalsLoading || !indexReadable
+          adviceLoading || !indexReadable
             ? undefined
             : selection.status === "not-listed" || selection.status === "declared-unavailable"
               ? false
@@ -479,39 +567,16 @@ function LeagueMemberContent({
   // The member's tools, each its own page that the sidebar links (lib/leagueAddresses.ts);
   // a tool this member's week has nothing for is null and its page says so.
   const tools: Record<MemberTool, { title: string; body: ReactNode | null }> = {
-    "current-squad": {
-      title: copy.memberSquad,
-      body:
-        displayedSquad.starting_xi.length > 0 ? (
-          <HeldSquad
-            squad={displayedSquad}
-            codes={codes}
-            pointsKind={closed ? "actual" : "expected"}
-          />
-        ) : null,
-    },
-    "what-if": {
-      title: copy.whatIfTitle,
-      body:
-        advised !== null && isDevicePlanEntry(view.device_plan) ? (
-          <WhatIfPanel
-            key={whatIfBasis(view, advised)}
-            squad={view}
-            advised={advised}
-            dependencies={whatIfDependencies}
-          />
-        ) : null,
-    },
     duel: {
       title: copy.duelTitle,
       body:
         canDuel(squad) && duelCandidates.length > 0 ? (
           <RivalDuel
-            squad={squad}
+            squad={duelSides.squad}
             candidates={duelCandidates}
             selected={duelId}
-            rival={duelSquad?.payload.entry.entry_id === duelId ? duelSquad : null}
-            issue={duelIssue}
+            rival={duelSides.rival}
+            issue={duelSides.issue}
             onSelect={(rivalId) =>
               setSearchParams(
                 (current) => {
@@ -525,12 +590,7 @@ function LeagueMemberContent({
           />
         ) : null,
     },
-    chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={view} /> },
-    card: {
-      title: copy.cardTitle,
-      body:
-        !adviceLoading && shown ? <SquadCard view={shown.envelope.payload} squad={view} /> : null,
-    },
+    chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={chipsSquad} /> },
   };
 
   if (tool !== undefined) {
@@ -544,6 +604,9 @@ function LeagueMemberContent({
               squad={squad}
               members={members}
               fixtures={fixtures}
+              scoreboard={scoreboard}
+              tableNow={tableNow}
+              playedFunds={playedFunds}
               deadlinePassed={deadlinePassed}
               now={now}
             />
@@ -567,39 +630,42 @@ function LeagueMemberContent({
     <>
       {goalMoments}
       <div ref={arrival} className={styles.layout} data-rail={railPlacement}>
-        <div className={styles.page}>
+        <div className={styles.page} data-closed-week={closed ? view.gameweek : undefined}>
           <MemberTopBar
             squad={squad}
             members={members}
             fixtures={fixtures}
+            scoreboard={scoreboard}
+            tableNow={tableNow}
+            playedFunds={playedFunds}
             deadlinePassed={deadlinePassed}
             now={now}
           />
           {/* A phone's one column is long: the strip keeps its two parts a tap away, pinned
             under the phone bar once the decision has been read past. Wider layouts pin the
             top bar instead and show more of the page at once. */}
-          {layout === "phone" ? <MemberSections closed={closed} /> : null}
+          {layout === "phone" ? <MemberSections closedName={closedHeading} /> : null}
 
-          {deadlinePassed !== null ? (
-            <p className={styles.deadlineNotice} role="status" data-testid="deadline-passed">
-              {COMPUTE_COPY[language].deadlinePassedTitle}
-            </p>
-          ) : null}
-          {/* The week being played (#1008), beside the notice that its deadline has passed. A
-            closed week leaves the plan's settings out, so the card adds nothing to the open
-            week's page. It needs the calendar for each club's id. */}
+          {/* The week being played (#1008) opens a closed week's page: what the member's week
+            has come to, before anything else. A closed week leaves the plan's settings out, so
+            the card adds nothing to the open week's page. It needs the calendar for each
+            club's id. */}
           {deadlinePassed !== null && fixtures !== null && view.league_id === leagueId ? (
             <MemberLiveWeekView
               squad={view}
               live={{ ...liveWeek, shown: drawnLive }}
               brought={drawnLive === liveWeek.shown ? 0 : hold.brought}
+              place={livePlace}
             />
           ) : null}
 
-          {/* What the member's last finished week came to, before what this week decides. */}
-          {lastWeek ? (
+          {/* What the member's last finished week came to, before what this week decides. A
+            closed week's page is about the week being played, so a week before it stays out:
+            two weeks' results on one page read as one. */}
+          {lastWeek && !(closed && lastWeek.gameweek < view.gameweek) ? (
             <LastWeekCard
               result={lastWeek}
+              barWeek={barWeek}
               historyHref={
                 lastWeek.suggested !== null && view.league_id === leagueId && leagueId > 0
                   ? memberHistoryAddress(leagueId, entryId)
@@ -609,19 +675,21 @@ function LeagueMemberContent({
           ) : null}
 
           <section aria-labelledby="entry-advice-title" className={styles.adviceSection}>
-            <div className={styles.decision} data-mark="decision" data-zone="decision">
+            <div className={`${styles.decision} board`} data-mark="decision" data-zone="decision">
               <div className={styles.headingRow}>
                 <div className={styles.headingText}>
                   {/* Once the deadline has passed the page is the week being played, not a
-                    plan: the heading says so as a green mark with a pulsing light, and the
-                    settings' summary goes with the plan. */}
+                    plan, and the settings' summary goes with the plan. The heading is the
+                    green mark with its pulsing light only while one of the member's matches
+                    is played, as LIVE's own light is; between matches, before the first and
+                    after the last it names the week. */}
                   <h2
                     className={styles.decisionTitle}
                     id="entry-advice-title"
-                    data-live={closed || undefined}
+                    data-live={matchOn || undefined}
                   >
-                    {closed ? <span className={styles.liveLight} aria-hidden="true" /> : null}
-                    {closed ? copy.liveWeek : copy.decisionTitle}
+                    {matchOn ? <span className={styles.liveLight} aria-hidden="true" /> : null}
+                    {closedHeading ?? copy.decisionTitle}
                   </h2>
                   {closed ? null : (
                     <p className={styles.selectionSummary} data-testid="member-selection-summary">
@@ -643,16 +711,34 @@ function LeagueMemberContent({
                 {layout === "phone" ? null : apply}
               </div>
               {/* Under LIVE WEEK nothing waits on the plan, which is not drawn there. */}
-              {adviceLoading || rivalsLoading ? (
+              {adviceLoading ? (
                 closed ? null : (
-                  <EmptyState title={adviceLoading ? copy.loadingAdvice : copy.loadingRivals} />
+                  <EmptyState title={copy.loadingAdvice} />
                 )
               ) : shown ? (
                 // Under LIVE WEEK the closed week's plan is not drawn: the week being played is.
                 closed ? null : (
                   <AdviceDecision shown={shown} squad={squad} fixtures={fixtures} />
                 )
-              ) : computeOnly && !rejectedContext ? null : closed ? null : (
+              ) : computeOnly && !rejectedContext ? (
+                // Nothing published answers this selection, and the member's device or the
+                // service computes it: the decision offers that press itself, rather than
+                // standing empty above the settings that hold the button.
+                <DecisionCompute
+                  label={copy.decisionCompute}
+                  busy={
+                    device.state.phase === "loading" ||
+                    device.state.phase === "solving" ||
+                    job.state.phase === "requesting" ||
+                    job.state.phase === "waiting"
+                  }
+                  onPress={() => {
+                    if (!canStart()) return;
+                    if (computeHere === "device") device.run();
+                    else job.compute(request);
+                  }}
+                />
+              ) : closed ? null : (
                 // Under LIVE WEEK no plan is drawn, so no card says one is missing or points at one.
                 <MissingAdviceCard
                   issue={
@@ -689,7 +775,7 @@ function LeagueMemberContent({
             {/* One team on its own (league 0) has no league address for its history. */}
             {view.league_id === leagueId && leagueId > 0 ? (
               <p className={styles.historyLink}>
-                <Link to={memberHistoryAddress(leagueId, entryId)}>
+                <Link className="tap-target" to={memberHistoryAddress(leagueId, entryId)}>
                   {messages.suggestionHistory.title}
                 </Link>
               </p>
@@ -701,12 +787,7 @@ function LeagueMemberContent({
                   view={shown.envelope.payload}
                   latest={closed ? undefined : capabilities?.decisionInformation}
                 />
-                <AdviceDetails
-                  shown={shown}
-                  squad={squad}
-                  rivalSquad={rivalSquad}
-                  windowControl={windowControl}
-                />
+                <AdviceDetails shown={shown} windowControl={windowControl} />
               </>
             ) : null}
           </section>

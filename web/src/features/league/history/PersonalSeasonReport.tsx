@@ -1,7 +1,9 @@
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import type { SuggestionHistory } from "./historyData";
+import type { SuggestionHistory, WeekReview } from "./historyData";
+import { settledHistoryWeeks } from "./historySummary";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import styles from "./PersonalSeasonReport.module.css";
 
 const COPY = {
@@ -28,17 +30,26 @@ const COPY = {
 };
 
 /** The visitor's report only. The identity is the site's existing member selection. */
-export function PersonalSeasonReport({ history }: { history: SuggestionHistory }) {
+export function PersonalSeasonReport({
+  history,
+  weeks: shownWeeks = history.payload.weeks,
+  liveWeek,
+}: {
+  history: SuggestionHistory;
+  weeks?: WeekReview[];
+  liveWeek?: number;
+}) {
   const { language, locale } = useLanguage();
   const { member } = useLeagueIdentity(history.payload.league_id);
   if (member?.entryId !== history.payload.entry_id) return null;
-  const weeks = history.payload.weeks
-    .filter((week) => week.status === "available" && week.actual && week.suggested)
+  const checked = settledHistoryWeeks(shownWeeks);
+  const weeks = shownWeeks
+    .filter((week) => checked.includes(week.gameweek) && week.actual && week.suggested)
     .sort((left, right) => right.gameweek - left.gameweek);
   if (!weeks.length) return null;
   const copy = COPY[language];
   return (
-    <details className={styles.report}>
+    <details className={styles.report} data-zone="history-report">
       <summary>{copy.title}</summary>
       <div className={styles.weeks}>
         {weeks.map((week) => {
@@ -52,6 +63,12 @@ export function PersonalSeasonReport({ history }: { history: SuggestionHistory }
             >
               <h2>
                 {copy.week} {week.gameweek}
+                {week.gameweek === liveWeek && (
+                  <>
+                    {" "}
+                    <PlayedWeekMark />
+                  </>
+                )}
               </h2>
               <dl className={styles.totals}>
                 <div>

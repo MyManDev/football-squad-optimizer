@@ -12,10 +12,13 @@ import { points, signedPoints } from "../../../lib/format";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
 import { useOpenRows } from "../components/useOpenRows";
 import { LeagueDataMissing } from "../dataErrors";
-import type { SuggestionHistory, WeekReview } from "../history/historyData";
+import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
+import { usePlayedReview } from "../history/usePlayedReview";
 import styles from "./LeagueMemberHistoryPage.module.css";
-import { summarizeHistory } from "../history/historySummary";
+import { PublicationWeekHeading } from "./PublicationWeekHeading";
+import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
+import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import { useSuggestionHistory } from "../queries";
 
 export function LeagueMemberHistoryPage() {
@@ -50,33 +53,49 @@ export function LeagueMemberHistoryPage() {
       </EmptyState>
     );
   }
-  return <LeagueMemberHistoryView key={entryId} history={query.data} />;
+  return <MemberHistoryWithLiveWeek key={entryId} history={query.data} />;
 }
 
-export function LeagueMemberHistoryView({ history }: { history: SuggestionHistory }) {
+function MemberHistoryWithLiveWeek({ history }: { history: SuggestionHistory }) {
+  const played = usePlayedReview(history);
+  return <LeagueMemberHistoryView history={history} played={played} />;
+}
+
+export function LeagueMemberHistoryView({
+  history,
+  played = null,
+}: {
+  history: SuggestionHistory;
+  played?: WeekReview | null;
+}) {
   const { messages } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.suggestionHistory;
-  const { entry_id: entryId, weeks } = history.payload;
+  const { entry_id: entryId, weeks: published } = history.payload;
+  const weeks = played
+    ? [...published.filter((week) => week.gameweek !== played.gameweek), played]
+    : published;
   const [selected, setSelected] = useState<number | null>(null);
   const ordered = [...weeks].sort((a, b) => b.gameweek - a.gameweek);
   const week = ordered.find((item) => item.gameweek === selected);
+  const checked = settledHistoryWeeks(weeks);
   return (
-    <div className={styles.page} data-zone="history">
-      <header>
+    <div className={styles.page}>
+      <header data-zone="history-header">
         <Link to={memberAddress(leagueId, entryId)} className={styles.back}>
           {copy.back}
         </Link>
         <h1>{copy.title}</h1>
+        <PublicationWeekHeading history={history} />
       </header>
-      <PersonalSeasonReport history={history} />
+      <PersonalSeasonReport history={history} weeks={weeks} liveWeek={played?.gameweek} />
       {weeks.length === 0 ? (
         <EmptyState title={copy.empty}>
           <p>{copy.emptyBody}</p>
         </EmptyState>
       ) : (
         <>
-          <label className={styles.selector}>
+          <label className={styles.selector} data-zone="history-picker">
             {copy.week}
             <select
               value={week?.gameweek ?? "overview"}
@@ -93,9 +112,13 @@ export function LeagueMemberHistoryView({ history }: { history: SuggestionHistor
             </select>
           </label>
           {week ? (
-            <WeekResult week={week} />
+            <WeekResult
+              week={week}
+              settled={checked.includes(week.gameweek)}
+              live={week === played}
+            />
           ) : (
-            <HistoryOverview weeks={weeks} onSelect={setSelected} />
+            <HistoryOverview weeks={weeks} liveWeek={played?.gameweek} onSelect={setSelected} />
           )}
         </>
       )}
@@ -110,9 +133,11 @@ export function LeagueMemberHistoryView({ history }: { history: SuggestionHistor
  */
 function HistoryOverview({
   weeks,
+  liveWeek,
   onSelect,
 }: {
   weeks: WeekReview[];
+  liveWeek?: number;
   onSelect: (week: number) => void;
 }) {
   const { messages, locale } = useLanguage();
@@ -125,7 +150,7 @@ function HistoryOverview({
   const fold = useOpenRows();
   const details = messages.leagueMembers.storyDetail;
   return (
-    <Card title={copy.overview}>
+    <Card title={copy.overview} zone="history-table">
       <div className={styles.overviewScroll} tabIndex={0} role="region" aria-label={copy.overview}>
         <table className={styles.overviewTable}>
           <thead>
@@ -146,10 +171,10 @@ function HistoryOverview({
             </tr>
           </thead>
           <tbody>
-            {summary.rows.map(({ week, cumulative }) => {
+            {summary.rows.map(({ week, scored, cumulative }) => {
               const open = phone && fold.isOpen(week.gameweek);
               const detailsId = `history-week-${week.gameweek}-details`;
-              const difference = signed(week.status === "available" ? week.net_difference : null);
+              const difference = signed(scored ? week.net_difference : null);
               return (
                 <Fragment key={week.gameweek}>
                   <tr>
@@ -162,17 +187,19 @@ function HistoryOverview({
                       >
                         {messages.common.gameweekShort(week.gameweek)}
                       </button>
+                      {week.gameweek === liveWeek && <PlayedWeekMark />}
                       {week.status === "unsettled" && (
                         <span className={styles.rowStatus}>{copy.unsettled}</span>
+                      )}
+                      {isNoAdvice(week) && (
+                        <span className={styles.rowStatus}>{copy.noAdvice}</span>
                       )}
                       {week.advice_source === "requested_server" && (
                         <span className={styles.rowStatus}>{copy.requested}</span>
                       )}
                     </th>
-                    <td>
-                      {format(week.status === "available" ? week.suggested?.net_points : null)}
-                    </td>
-                    <td>{format(week.status === "available" ? week.actual?.net_points : null)}</td>
+                    <td>{format(scored ? week.suggested?.net_points : null)}</td>
+                    <td>{format(scored ? week.actual?.net_points : null)}</td>
                     {phone ? (
                       <td className={styles.detailsCell}>
                         <RowDetailsToggle
@@ -233,7 +260,15 @@ function HistoryOverview({
   );
 }
 
-function WeekResult({ week }: { week: WeekReview }) {
+function WeekResult({
+  week,
+  settled,
+  live,
+}: {
+  week: WeekReview;
+  settled: boolean;
+  live: boolean;
+}) {
   const { messages, locale } = useLanguage();
   const copy = messages.suggestionHistory;
   const format = (value: number | null | undefined) =>
@@ -243,11 +278,23 @@ function WeekResult({ week }: { week: WeekReview }) {
     suggested?.chip === "3xc" ? copy.triple : suggested?.chip ? copy[suggested.chip] : copy.noChip;
   return (
     <>
-      <Card title={copy.gameweek(week.gameweek)}>
+      <Card
+        title={copy.gameweek(week.gameweek)}
+        aside={live && <PlayedWeekMark />}
+        zone="history-week"
+      >
         {week.advice_source === "requested_server" && (
           <span className={styles.rowStatus}>{copy.requested}</span>
         )}
-        {week.status !== "available" || !suggested ? (
+        {isNoAdvice(week) ? (
+          <EmptyState title={copy.noAdvice}>
+            {settled && actual ? (
+              <p>
+                {copy.memberNet}: {format(actual.net_points)}
+              </p>
+            ) : null}
+          </EmptyState>
+        ) : !settled || !suggested ? (
           <EmptyState title={week.status === "unsettled" ? copy.unsettled : copy.unavailable} />
         ) : (
           <>
@@ -307,7 +354,7 @@ function WeekResult({ week }: { week: WeekReview }) {
         )}
       </Card>
       <SuggestedMove week={week} />
-      {week.status === "available" && (
+      {settled && week.players.length > 0 && (
         <Card title={copy.players}>
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.players}>
             <table className={styles.players}>

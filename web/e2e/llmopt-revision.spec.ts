@@ -7,13 +7,14 @@ import {
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
-import { installLeagueMocks } from "./leagueMocks";
-import { holdModel, routeChat } from "./llmoptChat";
+import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
+import { chooseDraft, chooseRules, type ChosenDraft } from "./llmoptRules";
+import { observeCompletedJob, reloadQueuedJob, startQueuedJob } from "./queuedAdviceJob";
 
 const API = process.env.VITE_ADVICE_API_ORIGIN?.replace(/\/$/, "");
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ENTRY = EXAMPLE_CLAIM.entryId;
-const PAGE = `/league/${LEAGUE}/members/${ENTRY}/llmopt`;
+const PAGE = `/league/${LEAGUE}/members/${ENTRY}/decisionopt`;
 const JOB = "llmopt-revision-with-player";
 const CORS = {
   "access-control-allow-origin": "*",
@@ -27,7 +28,7 @@ function answer(route: Route, json: unknown, status = 200) {
     : route.fulfill({ json, status, headers: CORS });
 }
 
-test("a chat revision keeps week one and prices both exact comparisons after reload", async ({
+test("a revision keeps week one and prices both exact comparisons after reload", async ({
   page,
 }) => {
   test.skip(!API, "API build required");
@@ -81,23 +82,12 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
     shorter: { arrivals: [], points: [46], hits: 0, bank: 18, free: 2 },
   };
   type Variant = keyof typeof variants;
-  const initialMessage = "Üç haftalık plan yap. İlk hafta transferi sakla ve kalecimi tut.";
-  const revisionMessage =
-    "İlk haftayı olduğu gibi bırak. İkinci hafta sonunda en az 1,2 milyon kalsın. İkinci hafta Saka varken ve yokken iki planı karşılaştır.";
-  const shorterMessage = "Sadece ilk haftayı göster ve aynen koru. Saka karşılaştırmasını kaldır.";
-  const initialDraft = {
+  const initialDraft: ChosenDraft = {
     window: 3,
     hard: [
       { kind: "hold_transfers", week: 1 },
       { kind: "keep_player", player_id: keeper.player_id },
     ],
-    soft: [],
-  };
-  const revisionDraft = {
-    ...initialDraft,
-    keep_weeks: [1],
-    min_bank: { tenths: 12, week: 2 },
-    comparison: { kind: "include_player", player_id: target.player_id, week: 2, both: true },
   };
   const posts: { kind: Variant; window: number; preferences: DecisionPreferences }[] = [];
   const cacheReads: Variant[] = [];
@@ -123,28 +113,8 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
       top100: { available: false, weights: [] },
     }),
   );
-  await routeChat(page, API, (route) => {
-    if (route.request().method() === "OPTIONS") return answer(route, null);
-    const body = route.request().postDataJSON();
-    if (body.message === initialMessage) {
-      expect(body.reference_weeks ?? []).toEqual([]);
-      return answer(route, { status: "draft", draft: initialDraft });
-    }
-    if (body.message === shorterMessage) {
-      expect(body).toMatchObject({ draft: revisionDraft, reference_weeks: [1, 2, 3] });
-      return answer(route, {
-        status: "draft",
-        draft: { ...initialDraft, window: 1, keep_weeks: [1] },
-      });
-    }
-    expect(body).toMatchObject({
-      message: revisionMessage,
-      draft: initialDraft,
-      reference_weeks: [1, 2, 3],
-    });
-    return answer(route, { status: "draft", draft: revisionDraft });
-  });
   await page.route(`${API}/api/v1/advice-jobs/${JOB}`, (route) => {
+    if (route.request().method() === "OPTIONS") return answer(route, null);
     polls += 1;
     return answer(route, { job_id: JOB, status: completed ? "completed" : "queued" });
   });
@@ -174,8 +144,7 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
         return answer(route, { job_id: JOB, status: "queued" }, 202);
     } else {
       cacheReads.push(kind);
-      if (kind === "with" && !completed)
-        return answer(route, { error: { code: "NOT_COMPUTED" } }, 404);
+      if (kind === "with" && !completed) return adviceNotStored(route, CORS);
     }
     const variant = variants[kind];
     const departures = replacements.slice(0, variant.arrivals.length);
@@ -216,28 +185,28 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
     });
   });
 
+  await page.clock.install();
   await page.goto(PAGE);
 
-  await holdModel(page);
-  const input = page.getByRole("textbox", { name: "Plan instructions" });
-  const send = page.getByRole("button", { name: "Send", exact: true });
   const compute = page.getByRole("button", { name: "Compute plans" });
   const card = (name: string) =>
     page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
   const ready = (name: string) => card(name).and(page.locator("article[data-plan-ready]"));
   const revision = page.getByRole("region", { name: "Plan revision" });
 
-  await input.fill(initialMessage);
-  await send.click();
-  await expect(page.getByText("Instructions updated.", { exact: true })).toHaveCount(1);
+  await chooseRules(page, initialDraft);
   expect(posts).toHaveLength(0);
   await compute.click();
   await expect(ready("Base plan")).toBeVisible();
   expect(posts.map(({ kind }) => kind)).toEqual(["original"]);
 
-  await input.fill(revisionMessage);
-  await send.click();
-  await expect(page.getByText("Instructions updated.", { exact: true })).toHaveCount(2);
+  // The comparison is chosen in the form, which keeps the computed plan to compare against.
+  // The week's lock and the bank floor come from the tab's saved session.
+  await chooseDraft(page, {
+    comparison: { kind: "include_player", player_id: target.player_id, week: 2, both: true },
+    keep_weeks: [1],
+    min_bank: { tenths: 12, week: 2 },
+  });
   await expect(
     page
       .getByRole("listitem")
@@ -251,7 +220,7 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
   await expect(compute).toBeEnabled();
   expect(posts.map(({ kind }) => kind)).toEqual(["original"]);
 
-  await compute.click();
+  await startQueuedJob(page, JOB, compute, "en");
   await expect.poll(() => polls).toBeGreaterThan(0);
   const revisedPosts = posts.filter(({ kind }) => kind !== "original");
   expect(revisedPosts.map(({ kind }) => kind).sort()).toEqual(["with", "without"]);
@@ -277,10 +246,11 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
   }
 
   const beforeReload = polls;
-  await page.reload();
+  await reloadQueuedJob(page, JOB);
   await expect.poll(() => polls).toBeGreaterThan(beforeReload);
   expect(posts).toHaveLength(3);
   completed = true;
+  await observeCompletedJob(page, JOB);
   await expect(ready("With player")).toBeVisible({ timeout: 15_000 });
 
   const assertComparisons = async () => {
@@ -320,12 +290,12 @@ test("a chat revision keeps week one and prices both exact comparisons after rel
   expect(cacheReads).toEqual(expect.arrayContaining(["with", "without"]));
   expect(posts).toHaveLength(3);
 
-  // The reload dropped the key with the tab's memory; the chat needs it again.
-  await holdModel(page);
   await card("With player").getByRole("button", { name: "Revise this plan" }).click();
-  await expect(input).toBeFocused();
-  await input.fill(shorterMessage);
-  await send.click();
+  await expect(page.getByRole("combobox", { name: "Rule", exact: true })).toBeFocused();
+  // Only the first week, kept as it is: the bank floor and the comparison go.
+  await page.getByRole("button", { name: /^Remove · Keep at least/ }).click();
+  await page.getByRole("button", { name: /^Remove · Include player · Bukayo Saka/ }).click();
+  await page.getByLabel("Plan window").selectOption("1");
   await expect(page.getByLabel("Plan window")).toHaveValue("1");
   expect(posts).toHaveLength(3);
   await compute.click();

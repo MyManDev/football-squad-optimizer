@@ -3,6 +3,8 @@
  * and the answer the solve returns. Shapes mirror `squadopt.application.device_plan`.
  */
 
+import type { DecisionPreferences } from "../advice/decisionPreferences";
+
 export const DEVICE_PLAN_CONTRACT_VERSION = "league_device_plan_v1";
 /**
  * The capture's own table (#981 step 1): the same document once per capture, under
@@ -18,13 +20,12 @@ export function isDeviceChip(value: unknown): value is DeviceChip {
   return typeof value === "string" && (DEVICE_CHIPS as readonly string[]).includes(value);
 }
 
-/** The strategies with a rival's eleven as a constraint, as the catalogue names them. */
+/**
+ * The strategies with a rival's eleven as a constraint, as the catalogue names them. The
+ * device solves neither; the published document still carries their bands.
+ */
 export const RIVAL_STRATEGIES = ["ortak-koru", "fark-yarat"] as const;
 export type RivalStrategy = (typeof RIVAL_STRATEGIES)[number];
-
-export function isRivalStrategy(value: unknown): value is RivalStrategy {
-  return typeof value === "string" && (RIVAL_STRATEGIES as readonly string[]).includes(value);
-}
 
 export interface DevicePlanPlayer {
   id: number;
@@ -60,6 +61,13 @@ export interface DevicePlanRules {
   hit_points_charged: number;
   /** The same on the objective scale; absent on documents from before the field. */
   hit_charged_scaled?: number;
+  /**
+   * What the k-th free transfer carried into next week is worth on the objective scale,
+   * k = 1..cap, for this week's decision: the one-week plan adds the first n of them when
+   * the week leaves n in the bank. Absent on documents from before the field, which priced
+   * a carried transfer at nothing.
+   */
+  banked_values_scaled?: number[];
   expected_points_scale: number;
   /** Each rival strategy's band on the decided week; absent on documents from before the field. */
   strategies?: Partial<
@@ -96,50 +104,15 @@ export interface DevicePlanDocument {
   players: DevicePlanPlayer[];
 }
 
-/** The rival a strategy is played against: their public eleven and captain, from their entry document. */
-export interface DeviceRival {
-  entry_id: number;
-  starting_xi: number[];
-  captain: number;
-}
-
-export function hasCompleteStartingXi(playerIds: readonly number[]): boolean {
-  return playerIds.length === 11 && new Set(playerIds).size === 11;
-}
-
-export type DeviceRivalPlanKind = "within_free_transfers" | "with_hits";
-
-/** What a rival strategy publishes beyond the plan itself, as the server names it. */
-export interface DeviceRivalFields {
-  mode: RivalStrategy;
-  rival_entry_id: number;
-  expected_points_cost: number;
-  expected_points_cost_ceiling: number;
-  overlap_count: number;
-  transfer_cap: number;
-  overlap_target: number;
-  overlap_applied: number;
-  plan_kind: DeviceRivalPlanKind;
-  alternative_plan: {
-    kind: DeviceRivalPlanKind;
-    overlap_applied: number;
-    transfer_hit_points: number;
-    expected_points_cost: number;
-    expected_points_cost_ceiling: number;
-  } | null;
-  expected_gap_vs_rival: number;
-  captain_agreement: boolean;
-}
-
 /** What a Top 100 weight publishes beyond the plan: the price on base points and each row's reason. */
 export interface DeviceTop100Fields {
   weight: number;
-  /** Whether the weighted choice differs from the same strategy at zero in a move, the eleven or the captain. */
+  /** Whether the weighted choice differs from the plan at zero in a move, the eleven or the captain. */
   changed: boolean;
   expected_points_cost: number;
   expected_points_cost_ceiling: number;
-  /** One per move row, preserving the unweighted strategy's reason for a shared move. */
-  reasons: Array<"points_gain" | "mode_tradeoff" | "top100_preference">;
+  /** One per move row, preserving the unweighted plan's reason for a shared move. */
+  reasons: Array<"points_gain" | "top100_preference">;
 }
 
 /** One member's side of the problem, from `entries/<id>.json`. */
@@ -153,8 +126,33 @@ export interface DevicePlanEntry {
   top100_weights?: number[];
 }
 
+export interface DevicePreferenceComponent {
+  status: "done" | "failed" | "exhausted" | "unavailable";
+  answer: DevicePlanAnswer | null;
+  error_code: string | null;
+}
+
+export interface DevicePreferenceResult {
+  contract_version: "llmopt_device_preference_v1";
+  request: import("../advice/preferenceBundle").PreferenceBundle;
+  components: DevicePreferenceComponent[];
+  selected: DevicePreferenceComponent | null;
+  applied: number[];
+  accepted: number;
+  budget_exhausted: boolean;
+}
+
 /** What the device's solve proved, in player ids. */
 export interface DevicePlanAnswer {
+  expected_points_cost?: number;
+  preference_bundle?: DevicePreferenceResult;
+  priority_preferences?: import("../advice/preferenceBundle").PriorityResult;
+  restricted?: boolean;
+  alternatives?: DevicePlanAnswer[];
+  preferences?: DecisionPreferences;
+  free_transfers_before?: number;
+  bank_after_tenths?: number;
+  free_transfers_after?: number;
   /** The objective on the integer scale, and the same divided by the scale. */
   objective_scaled: number;
   objective: number;
@@ -191,8 +189,6 @@ export interface DevicePlanAnswer {
    * null where its solve was refused. Absent otherwise.
    */
   chip_gains?: Partial<Record<DeviceChip, number | null>>;
-  /** With a rival strategy: the band's account. Absent for the plain plan and a chip. */
-  rival?: DeviceRivalFields;
   /** With a Top 100 weight: its account. */
   top100?: DeviceTop100Fields;
   seconds: number;
@@ -288,6 +284,10 @@ export function isDevicePlanDocument(value: unknown): value is DevicePlanDocumen
     finite(rules.hit_cost_scaled) &&
     finite(rules.hit_points_charged) &&
     (rules.hit_charged_scaled === undefined || finite(rules.hit_charged_scaled)) &&
+    (rules.banked_values_scaled === undefined ||
+      (Array.isArray(rules.banked_values_scaled) &&
+        rules.banked_values_scaled.length <= rules.max_free_transfers &&
+        rules.banked_values_scaled.every((value) => finite(value) && value >= 0))) &&
     (rules.strategies === undefined || isBands(rules.strategies)) &&
     (rules.top100 === undefined || isTop100Rules(rules.top100)) &&
     finite(rules.expected_points_scale) &&

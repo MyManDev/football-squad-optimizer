@@ -4,12 +4,13 @@
  * the one-week model the server builds (`squadopt/planning/optimizer.py`) over the numbers
  * the server publishes for exactly that purpose (`squadopt/application/device_plan.py`).
  *
- * The options are the ways the member path varies that model: a chip played this week, a
- * different charge per paid transfer (the price tag's anchor), a cap on this week's
- * transfers and a band on how many of a rival's players the fifteen may hold (a rival
- * strategy), and the tie-break tier that holds the primary value and ranks.
+ * The options are the ways the member path varies that model: a chip played this week, the
+ * points the plan is chosen on, a cap on this week's transfers, the decision preferences,
+ * and the tie-break tier that holds the primary value and ranks.
  */
 
+import type { DecisionPreferences } from "../../advice/decisionPreferences";
+import { hardPreferenceRows, oneWeekPreferences } from "../preferences";
 import type { DeviceChip, DevicePlanDocument, DevicePlanEntry, DevicePlanPlayer } from "../types";
 import { chipCoefficients, rebuilds } from "../strategies/chips";
 
@@ -20,13 +21,6 @@ import { row, term, type LpProblem, type LpRow, type LpTerm } from "./problem";
 /** The three variable families, by the player's index in the document's order. */
 export type VariablePrefix = "s" | "x" | "c";
 
-export interface OverlapBand {
-  /** The rival's players, as ids; ids the document does not carry cannot be held. */
-  ids: readonly number[];
-  minimum?: number;
-  maximum?: number;
-}
-
 export interface TieBreak {
   primaryValue: number;
   prefix: VariablePrefix;
@@ -35,14 +29,14 @@ export interface TieBreak {
 }
 
 export interface MemberWeekOptions {
+  preferences?: DecisionPreferences;
+  excludedSquads?: readonly (readonly number[])[];
+  minimumObjectiveScaled?: number;
   chip?: DeviceChip | null;
   /** The points the plan is chosen on, when not the base ones (a Top 100 weight). */
   choice?: CoefficientChoice;
-  /** The cost per paid transfer on the objective scale; the rules' caution margin by default. */
-  hitCostScaled?: number;
   /** At most this many transfers this week. */
   transferCap?: number;
-  overlap?: OverlapBand;
   tieBreak?: TieBreak | null;
 }
 
@@ -81,7 +75,13 @@ export function memberWeekProblem(
 ): LpProblem {
   const { players, rules } = document;
   const chip = options.chip ?? null;
-  const hitCostScaled = options.hitCostScaled ?? rules.hit_cost_scaled;
+  const preferences = oneWeekPreferences(options.preferences);
+  // The cost per paid transfer on the objective scale: what the game charges for a net-points
+  // plan, the rules' caution margin otherwise.
+  const hitCostScaled = preferences?.net_points_priority
+    ? (rules.hit_charged_scaled ??
+      Math.round(rules.hit_points_charged * rules.expected_points_scale))
+    : rules.hit_cost_scaled;
   const heldSet = new Set(entry.held);
   const s = (i: number) => variable("s", i);
   const x = (i: number) => variable("x", i);
@@ -167,16 +167,76 @@ export function memberWeekProblem(
       entry.bank_tenths + proceeds,
     ),
   );
-  if (options.overlap) {
-    const named = new Set(options.overlap.ids);
-    const shared = ones(indices.filter((i) => named.has(players[i]!.id)).map(s));
-    if (options.overlap.minimum !== undefined)
-      rows.push(row("overlap_lo", shared, ">=", options.overlap.minimum));
-    if (options.overlap.maximum !== undefined)
-      rows.push(row("overlap_hi", shared, "<=", options.overlap.maximum));
-  }
 
-  const primary = primaryObjective(document, chip, hitCostScaled, options.choice);
+  rows.push(...hardPreferenceRows(document, entry, preferences, chip));
+  for (const [k, excluded] of (options.excludedSquads ?? []).entries()) {
+    const named = new Set(excluded);
+    if (
+      named.size !== rules.squad_size ||
+      named.size !== excluded.length ||
+      [...named].some((id) => !players.some((p) => p.id === id))
+    )
+      throw new Error("Invalid excluded transfer decision.");
+    rows.push(
+      row(
+        `exclude${k}`,
+        ones(indices.filter((i) => named.has(players[i]!.id)).map(s)),
+        "<=",
+        rules.squad_size - 1,
+      ),
+    );
+  }
+  const choice =
+    options.choice ??
+    (preferences?.net_points_priority
+      ? (player: DevicePlanPlayer): [number, number, number] =>
+          chipCoefficients(
+            { ...player, coefficients: [0, player.coefficients[2], player.coefficients[2]] },
+            chip,
+          )
+      : undefined);
+  const primary = primaryObjective(document, chip, hitCostScaled, choice);
+  // The free transfers the week carries into next week, priced as the server's one-week
+  // plan prices them (`free_next` in `squadopt/planning/optimizer.py`): next week holds
+  // the unused ones plus the new one, up to the cap. `carried_k` is one when it carries at
+  // least k (`carried_free_transfer_k` on the server), so the k-th value is added only
+  // after the ones before it, whatever the schedule's shape. A rebuild week keeps the bank
+  // as it is, and a net points comparison prices nothing beyond the week, so neither
+  // carries it.
+  const bankedScaled = rules.banked_values_scaled ?? [];
+  const carried = bankedScaled.map((_, k) => `carried${k + 1}`);
+  if (
+    bankedScaled.some((value) => value > 0) &&
+    !rebuilds(chip) &&
+    !preferences?.net_points_priority
+  ) {
+    // `paid` is exact at the optimum only while a paid transfer costs more than a carried
+    // one is worth; otherwise paying for a transfer would buy a carried one.
+    if (bankedScaled.some((value) => hitCostScaled <= value))
+      throw new Error("A carried transfer cannot be worth more than a paid one costs.");
+    rows.push(
+      row(
+        "carried",
+        [
+          ...carried.map((name) => term(1, name)),
+          ...arrivals.map((i) => term(1, s(i))),
+          term(-1, "paid"),
+        ],
+        "<=",
+        entry.free_transfers + 1,
+      ),
+    );
+    for (let k = 1; k < carried.length; k += 1)
+      rows.push(
+        row(`carried_order${k + 1}`, [term(1, carried[k - 1]!), term(-1, carried[k]!)], ">=", 0),
+      );
+    bankedScaled.forEach((value, k) => {
+      if (value !== 0) primary.push(term(value, carried[k]!));
+    });
+  }
+  const carries = rows.some((r) => r.name === "carried");
+  if (options.minimumObjectiveScaled !== undefined)
+    rows.push(row("point_floor", primary, ">=", options.minimumObjectiveScaled));
   let sense: LpProblem["sense"] = "Maximize";
   let objective = primary;
   const tieBreak = options.tieBreak ?? null;
@@ -194,6 +254,10 @@ export function memberWeekProblem(
     objective,
     rows,
     generals: [{ variable: "paid", lower: 0, upper: rules.squad_size }],
-    binaries: [...indices.flatMap((i) => [s(i), x(i), c(i)]), ...(hasExcess ? ["moved"] : [])],
+    binaries: [
+      ...indices.flatMap((i) => [s(i), x(i), c(i)]),
+      ...(hasExcess ? ["moved"] : []),
+      ...(carries ? carried : []),
+    ],
   };
 }

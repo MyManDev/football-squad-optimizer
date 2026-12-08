@@ -27,6 +27,7 @@ import pandas as pd
 
 from squadopt.contracts.plan_infeasibility import PlanInfeasibility
 from squadopt.contracts.preferences import DecisionPreferences
+from squadopt.contracts.priority_preferences import PriorityProgram, PriorityReference
 from squadopt.data.errors import DataSourceError
 from squadopt.live.errors import LedgerError
 from squadopt.live.football_observations import availability_observations
@@ -36,8 +37,10 @@ from squadopt.optimization import (
     OptimizationConfig,
     SolverExecutionError,
     SolverStatus,
+    SolverWallTimeLimit,
     wall_clock_stopped_the_search,
 )
+from squadopt.optimization.work_budget import current_work_budget
 from squadopt.planning import (
     CHIP_NAMES,
     ChipAvailability,
@@ -59,7 +62,10 @@ from squadopt.planning.guarded import optimize_guarded_window
 from squadopt.planning.lineup_utility import improve_plan_lineups
 from squadopt.planning.models import TransferPlanningError
 from squadopt.planning.observed import optimize_observed_window
-from squadopt.planning.optimizer import diagnose_infeasible_preferences
+from squadopt.planning.optimizer import (
+    diagnose_infeasible_preferences,
+    optimize_priority_preferences,
+)
 
 LEDGER_TRANSFERS_CONTRACT_VERSION: Final = "ledger_transfers_v1"
 # Free transfers a manager holds for the second deadline: the game grants one after the
@@ -214,28 +220,54 @@ class _MemberPlanningPolicy(TypedDict):
 
     transfer_hit_cost_points: float
     hit_points_charged: float
-    banked_transfer_value_points: float
+    banked_transfer_values_by_remaining: tuple[tuple[float, ...], ...]
     horizon_discount_factor: float
     chip_holding_value_points: Mapping[str, float]
 
 
-MEMBER_PLANNING_POLICY_ID: Final = "member_planning_policy_v2"
+MEMBER_PLANNING_POLICY_ID: Final = "member_planning_policy_v3"
 _MEMBER_PLANNING_POLICY_VALUES: Final[_MemberPlanningPolicy] = {
     "transfer_hit_cost_points": 8.0,
     "hit_points_charged": float(TRANSFER_HIT_POINTS),
-    "banked_transfer_value_points": 0.0,
+    # The value of the 2nd, 3rd, 4th and 5th free transfer carried out of a decision, by
+    # the decisions left in the season after it (the last row for thirteen or more). The
+    # rows are ``all_seasons_value_table`` in ``docs/research/component_banked_value_model.json``.
+    "banked_transfer_values_by_remaining": (
+        (0.0, 0.0, 0.0, 0.0),
+        (2.05, 1.53, 1.19, 0.88),
+        (2.34, 1.91, 1.61, 1.37),
+        (2.53, 2.13, 1.86, 1.50),
+        (2.67, 2.29, 1.96, 1.58),
+        (2.77, 2.36, 2.03, 1.61),
+        (2.82, 2.41, 2.06, 1.63),
+        (2.85, 2.44, 2.08, 1.64),
+        (2.87, 2.46, 2.09, 1.64),
+        (2.88, 2.47, 2.10, 1.65),
+        (2.89, 2.48, 2.10, 1.65),
+        (2.89, 2.48, 2.10, 1.65),
+        (2.90, 2.48, 2.10, 1.65),
+        (2.90, 2.48, 2.11, 1.65),
+    ),
     "horizon_discount_factor": 1.0,
     "chip_holding_value_points": MappingProxyType({}),
 }
 MEMBER_PLANNING_POLICY: Final[Mapping[str, object]] = MappingProxyType(
     _MEMBER_PLANNING_POLICY_VALUES
 )
-"""The member path's planning policy, ``member_planning_policy_v2``: the rule values.
+"""The member path's planning policy, ``member_planning_policy_v3``: the rule values.
 
 Every mid-season member decision plans one week ahead under these five controls; the
 rest of ``TransferPlanningConfig`` is the season's rules (the free-transfer cap, a
-transfer cap when a caller sets one) and the planner's contract. A banked free transfer
-is worth nothing past the week, a single week is not discounted, and no chip carries a
+transfer cap when a caller sets one) and the planner's contract. A free transfer carried
+into next week is worth what a Bellman model over the rest of the season says the stock
+is worth: the first carried transfer is earned anyway and adds nothing, the second about
+2.9 points, the third 2.5, the fourth 2.1 and the fifth 1.65, each falling over the last
+dozen decisions to zero after the season's last (``carried_transfer_values``). So the week
+spends a free transfer only on a move its forecast scores above what holding it is worth,
+and the more it holds the cheaper the next one becomes. The values price the one-week plan
+only: the multi-week windows (``plan_transfer_horizon``) plan the weeks they hold
+explicitly and carry no terminal value. A single week is not
+discounted, and no chip carries a
 holding value because the member path offers no chip unless the operator names one
 (``_chip_availability``), which leaves holding values inert here.
 
@@ -303,6 +335,24 @@ Provenance — what each measurement said about moving them, in date order:
   counted at it. 8 is the top of the measured grid, so it sits on an edge rather than at
   an interior optimum; the next measurement should widen the range (4-12) before it is
   read as one.
+* ``docs/research/component_banked_transfer_value.json`` (2026-11-27): the value of a
+  carried free transfer {0, 0.5, 1, 1.5, 2, 3, 4, 6} on the lookahead-1 chain over the
+  component forecast, bank cap 5, four development seasons, 147 decisions. Against 0:
+  0.5 is +2.60 a week [+1.21, +4.07] (the protocol's ``move``), 1 is +0.78, 1.5 and above
+  at or below 0. The path diagnostic beside it walks 1.12: +0.12 a week [-1.78, +2.12]
+  against 0, below 0.5 in every season. A value computed each week from the next week's
+  plan (``component_computed_banked_value``) read ``unsupported``.
+* **The decision (2026-11-27, Ertugrul Soydal, owner):** set the carried free transfer's
+  value to 1.12, a judgement of what a held transfer is worth rather than the measured
+  best level. 2025-26 is not in the measurement: it stayed the locked season.
+* ``docs/research/component_banked_value_model.json`` (2026-11-27): a Bellman model of the
+  free-transfer stock, its value function built each season from the other three. Against
+  1.12 it is +1.16 a week [-0.35, +3.19], ahead in three seasons of four
+  (``not_separable``); against 0, +1.29 [-0.29, +3.43]; behind 0.5 in every season,
+  -1.31 [-2.98, +0.75]. The table above is the same model on all four seasons' 147
+  decisions (``all_seasons_value_table`` in that record).
+* **The decision (2026-11-27, Ertugrul Soydal, owner):** use the model in place of the
+  constant.
 
 Revisit rule. These values change only in a pull request that cites a measurement on
 the lookahead-1 season chain with 2025-26 included as a season, and that re-pins the
@@ -329,9 +379,24 @@ change: the ledger and the settle step charge the game's 4 regardless.
 """
 
 
+SEASON_LAST_GAMEWEEK: Final = 38
+
+
+def carried_transfer_values(gameweek: int, max_free_transfers: int) -> tuple[float, ...]:
+    """The member policy's value of the ``k``-th free transfer carried out of the decision at
+    ``gameweek``, ``k = 1..max_free_transfers``: zero for the first, which every week earns
+    anyway, then the policy's row for the decisions left in the season after this one."""
+
+    table = _MEMBER_PLANNING_POLICY_VALUES["banked_transfer_values_by_remaining"]
+    remaining = max(0, SEASON_LAST_GAMEWEEK - int(gameweek))
+    row = table[min(remaining, len(table) - 1)]
+    return (0.0, *row)[:max_free_transfers]
+
+
 def _transfer_config(
     rules: SeasonRules,
     *,
+    gameweek: int,
     transfer_cap: int | None = None,
     transfer_hit_cost_points: float | None = None,
 ) -> TransferPlanningConfig:
@@ -343,13 +408,21 @@ def _transfer_config(
     ``None`` is the policy, which is what every published plan uses.
     """
 
-    values = _MEMBER_PLANNING_POLICY_VALUES.copy()
-    if transfer_hit_cost_points is not None:
-        values["transfer_hit_cost_points"] = float(transfer_hit_cost_points)
+    values = _MEMBER_PLANNING_POLICY_VALUES
     return TransferPlanningConfig(
         max_free_transfers=rules.transfers.max_free_transfers,
         max_transfers_per_gameweek=transfer_cap,
-        **values,
+        transfer_hit_cost_points=(
+            values["transfer_hit_cost_points"]
+            if transfer_hit_cost_points is None
+            else float(transfer_hit_cost_points)
+        ),
+        hit_points_charged=values["hit_points_charged"],
+        banked_transfer_values=carried_transfer_values(
+            gameweek, rules.transfers.max_free_transfers
+        ),
+        horizon_discount_factor=values["horizon_discount_factor"],
+        chip_holding_value_points=values["chip_holding_value_points"],
     )
 
 
@@ -476,6 +549,7 @@ def _prepare_planning(
         ].to_numpy()
     transfer_config = _transfer_config(
         rules,
+        gameweek=gameweek,
         transfer_cap=None if transfer_cap is None else int(transfer_cap),
         transfer_hit_cost_points=transfer_hit_cost_points,
     )
@@ -515,10 +589,26 @@ class MemberPlanningInputs:
     settings: OptimizationConfig
 
 
-def member_planning_policy(rules: SeasonRules) -> TransferPlanningConfig:
-    """The member planning policy under this season's rules, as every published plan uses it."""
+def member_window_policy(
+    rules: SeasonRules, *, gameweek: int, transfer_cap: int | None, weeks: int
+) -> TransferPlanningConfig:
+    """The member planning policy as a horizon of ``weeks`` plans under it.
 
-    return _transfer_config(rules)
+    The carried free transfers' values are the one-week plan's terminal term, so a one-week
+    horizon from ``gameweek`` keeps them and plans what the one-week card plans. A longer
+    window plans the weeks it holds explicitly, and the window solvers refuse a terminal
+    value, so it carries none.
+    """
+
+    policy = _transfer_config(rules, gameweek=gameweek, transfer_cap=transfer_cap)
+    return policy if weeks == 1 else replace(policy, banked_transfer_values=())
+
+
+def member_planning_policy(rules: SeasonRules, gameweek: int) -> TransferPlanningConfig:
+    """The member planning policy for the decision at ``gameweek``, as every published plan
+    uses it."""
+
+    return _transfer_config(rules, gameweek=gameweek)
 
 
 def member_planning_inputs(
@@ -884,12 +974,14 @@ class HorizonNoSolutionError(DataSourceError):
         status: SolverStatus,
         deterministic_time_used: object = None,
         relative_optimality_gap: object = None,
+        wall_time_exhausted: bool = False,
         infeasibility: PlanInfeasibility | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
         self.deterministic_time_used = deterministic_time_used
         self.relative_optimality_gap = relative_optimality_gap
+        self.wall_time_exhausted = wall_time_exhausted
         self.infeasibility = infeasibility
 
 
@@ -912,7 +1004,7 @@ def _refuse_clock_stopped_seed(plan: TransferPlanResult, label: str) -> None:
         unfinished = probe.get("status") in {"FEASIBLE", "UNKNOWN"}
         stopped = stopped or (unfinished and used < limit - 1e-9)
     if stopped:
-        raise SolverExecutionError(
+        raise SolverWallTimeLimit(
             f"The named chip window's {label} seed reached its wall-clock safety limit."
         )
 
@@ -969,6 +1061,20 @@ def _plan_named_chip_window(
         "linearization_level": linearization_level,
         "preferences": preferences,
     }
+    if current_work_budget() is not None:
+        # An admitted job reserves one requested model, including its hold probe,
+        # native witness and CP fallback. The unbound legacy seed sequence also
+        # solves a separate no-chip model and several replays; it cannot spend
+        # that reservation before the requested chip search starts (ADR 0018).
+        return optimize_transfer_plan(
+            horizon,
+            state,
+            settings,
+            policy,
+            chips=chips,
+            protect_hold=True,
+            **restrictions,
+        )
     without_preferences = (
         replace(preferences, wildcard_week=None)
         if preferences is not None and preferences.wildcard_week is not None
@@ -1103,6 +1209,63 @@ def _plan_named_chip_window(
     )
 
 
+def _priority_plan(
+    horizon: PlanningHorizon,
+    state: InitialSquadState,
+    settings: OptimizationConfig,
+    policy: TransferPlanningConfig,
+    hard: DecisionPreferences,
+    chips: ChipAvailability | None,
+    program: PriorityProgram,
+    reference: PriorityReference,
+) -> TransferPlanResult:
+    """Reconstruct the cached path's resources before certifying J in the tier model."""
+    if len(reference.weeks) != len(horizon.gameweeks):
+        raise TransferPlanningError("The reference does not cover this planning window.")
+    frozen = optimize_transfer_plan(
+        horizon,
+        state,
+        replace(settings, solver_deterministic_time_limit=1.0, solver_time_limit_seconds=30.0),
+        policy,
+        chips=chips,
+        linearization_level=2,
+        preferences=replace(hard, frozen_weeks=reference.weeks),
+        protect_hold=False,
+    )
+    if not frozen.has_solution:
+        raise TransferPlanningError("The cached reference could not be certified.")
+    # Proving the fixed decision says nothing about the main search's global proof.
+    frozen = replace(
+        frozen, solver_status=SolverStatus.OPTIMAL if reference.proved else SolverStatus.FEASIBLE
+    )
+    outcome = optimize_priority_preferences(
+        horizon,
+        state,
+        settings,
+        policy,
+        frozen,
+        program,
+        hard=hard,
+        chips=chips,
+    )
+    return replace(
+        outcome.plan,
+        diagnostics={
+            **outcome.plan.diagnostics,
+            "priority_preferences": {
+                "contract_version": "llmopt_priority_result_v1",
+                "satisfied": list(outcome.satisfied),
+                "left_out": list(outcome.left_out),
+                "unsearched": list(outcome.unsearched),
+                "total_cost": outcome.total_cost,
+                "completed_priorities": list(outcome.completed_priorities),
+                "reference_proved": outcome.reference_proved,
+                "budget_exhausted": outcome.budget_exhausted,
+            },
+        },
+    )
+
+
 def plan_transfer_horizon(
     inputs: RecommendationInputs,
     projection_horizon: ProjectionHorizon,
@@ -1119,6 +1282,11 @@ def plan_transfer_horizon(
     chip_strategy: bool = False,
     chip_tail_forecast: ChipTailForecast | None = None,
     preferences: DecisionPreferences | None = None,
+    transfer_packages: bool = False,
+    package_gate: bool = False,
+    priority_program: PriorityProgram | None = None,
+    priority_reference: PriorityReference | None = None,
+    reduce_player_pool: bool = False,
 ) -> tuple[TransferPlanResult, TransferPlanningConfig]:
     """Plan several gameweeks from the held squad and one projection horizon.
 
@@ -1158,6 +1326,8 @@ def plan_transfer_horizon(
     """
 
     net_points_priority = preferences is not None and preferences.net_points_priority
+    if priority_program is not None and (not net_points_priority or priority_reference is None):
+        raise DataSourceError("Priority preferences require the computed net-points reference.")
     if net_points_priority and chip_strategy:
         raise DataSourceError("Net points comparisons cannot use automatic chips.")
     if chip_tail_forecast is not None and not chip_strategy:
@@ -1283,12 +1453,15 @@ def plan_transfer_horizon(
     planning_policy = (
         # The same MEMBER_PLANNING_POLICY the one-week path builds from. Spelling the
         # controls out here instead would price a member's window at one hit cost and
-        # their week at another the moment the policy moves.
-        _transfer_config(
+        # their week at another the moment the policy moves. A window carries no
+        # carried-transfer value (``member_window_policy``).
+        member_window_policy(
             rules,
+            gameweek=int(projection_horizon.target_gameweeks[0]),
             transfer_cap=None
             if len(projection_horizon.target_gameweeks) == 1 or game_transfer_limits
             else 1,
+            weeks=len(projection_horizon.target_gameweeks),
         )
         if transfer_config is None
         else transfer_config
@@ -1305,6 +1478,10 @@ def plan_transfer_horizon(
         if frozen_caps:
             # A prior legal decision may predate our narrower default search policy.
             planning_policy = replace(planning_policy, transfer_caps_by_gameweek=frozen_caps)
+    if transfer_packages and len(projection_horizon.target_gameweeks) == 3:
+        planning_policy = replace(
+            planning_policy, transfer_packages=True, package_gate=package_gate
+        )
     if net_points_priority:
         planning_policy = planning_policy.for_net_points()
     if len(projection_horizon.target_gameweeks) > 1:
@@ -1372,8 +1549,30 @@ def plan_transfer_horizon(
         else None
     )
     planning_horizon = PlanningHorizon(planning_table)
+    # The priority, observed, expected, guarded and chip-strategy solvers refuse a
+    # terminal constant, so a one-week horizon routed to one of them plans without the
+    # carried value; only the plain and named-chip solves carry it.
+    if (
+        (priority_program is not None and priority_reference is not None)
+        or (information is not None and information.nodes)
+        or expected_lineups
+        or guarded_football
+        or chip_strategy
+    ):
+        planning_policy = replace(planning_policy, banked_transfer_values=())
     plan = (
-        optimize_observed_window(
+        _priority_plan(
+            planning_horizon,
+            state,
+            settings,
+            planning_policy,
+            preferences if preferences is not None else DecisionPreferences(),
+            chips,
+            priority_program,
+            priority_reference,
+        )
+        if priority_program is not None and priority_reference is not None
+        else optimize_observed_window(
             planning_horizon,
             state,
             information.nodes,
@@ -1440,6 +1639,8 @@ def plan_transfer_horizon(
             linearization_level=linearization_level,
             preferences=preferences,
             protect_hold=True,
+            reduce_player_pool=reduce_player_pool
+            and projection_horizon.model_name != "fixture_football_candidate",
         )
     )
     if information is not None:
@@ -1484,6 +1685,8 @@ def plan_transfer_horizon(
                         chips or ChipAvailability(),
                         preferences,
                     )
+        elapsed = plan.diagnostics.get("solve_time_seconds")
+        wall_limit = plan.diagnostics.get("wall_time_limit_seconds")
         raise HorizonNoSolutionError(
             f"The transfer planner produced no {len(projection_horizon.target_gameweeks)}-"
             f"week solution; solver status was {plan.solver_status.name}, "
@@ -1491,6 +1694,13 @@ def plan_transfer_horizon(
             status=plan.solver_status,
             deterministic_time_used=used,
             relative_optimality_gap=relative_gap,
+            wall_time_exhausted=(
+                plan.solver_status is SolverStatus.UNKNOWN
+                and isinstance(elapsed, (int, float))
+                and isinstance(wall_limit, (int, float))
+                and 0 < wall_limit <= elapsed
+                and plan.diagnostics.get("deterministic_time_budget_exhausted") is False
+            ),
             infeasibility=details,
         )
     return plan, planning_policy

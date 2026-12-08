@@ -84,9 +84,9 @@
 }
 
 .phoneWordmark {
-  font-family: var(--font-display);
+  font-family: var(--font-poster);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 400;
   line-height: 24px;
   text-transform: uppercase;
   white-space: nowrap;
@@ -283,9 +283,9 @@
 }
 
 .wordmark {
-  font-family: var(--font-display);
+  font-family: var(--font-poster);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 400;
   line-height: 20px;
   letter-spacing: 0.01em;
   text-transform: uppercase;
@@ -320,6 +320,8 @@
 .who {
   flex: none;
   display: flex;
+  /* A control handed in after Değiştir may take a row of its own under the name. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -328,6 +330,8 @@
 }
 
 .whoText {
+  /* From nothing, so a long name shortens beside Değiştir and never pushes it to a new row. */
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   min-width: 0;

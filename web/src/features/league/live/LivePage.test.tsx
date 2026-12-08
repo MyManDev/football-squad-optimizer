@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { StrictMode, type ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   mockDefaultRival,
@@ -61,6 +61,12 @@ import { WIDE_QUERY } from "./useWide";
 const ON: LivePhase = { on: true, nextGameweek: null, nextKickoff: null, changesIn: null };
 const phase = vi.hoisted(() => ({ current: null as LivePhase | null }));
 vi.mock("./useLivePhase", () => ({ useLivePhase: () => phase.current ?? ON }));
+
+beforeEach(() => {
+  // Static boards open after the last fixture. Follow and live-light cases set their own match time.
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.setSystemTime(Date.parse("2026-11-21T21:00:00Z"));
+});
 
 afterEach(() => {
   phase.current = null;
@@ -353,6 +359,11 @@ describe("the LIVE page's reads", () => {
     expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
     expect(loadTable).toHaveBeenCalledTimes(1);
     expect(forwarder.h2hMatches).not.toHaveBeenCalled();
+    // The member's matches are on, so the points are live.
+    expect(document.querySelector("[data-live-head]")).toHaveAttribute(
+      "aria-label",
+      copy.live.livePoints,
+    );
     // Labels and values only.
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(AS_A_CHANCE);
@@ -426,16 +437,19 @@ describe("the LIVE page's reads", () => {
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 
-  it("follows nothing outside a played week and names the week it waits for", async () => {
+  it("keeps the published heading and names the upcoming week in its waiting panel", async () => {
     phase.current = {
       on: false,
-      nextGameweek: 12,
+      nextGameweek: TEST_WEEK + 1,
       nextKickoff: Date.parse("2026-11-21T12:30:00Z"),
       changesIn: 60_000,
     };
     const forwarder = fakeForwarder([answered(live("2026-11-21T19:30:00Z"))]);
     renderLive({ forwarder });
-    const waiting = await screen.findByText(copy.live.notStarted(12));
+    const waiting = await screen.findByText(copy.live.notStarted(TEST_WEEK + 1));
+    const heading = screen.getByRole("heading", { level: 1 }).closest("header");
+    expect(heading).toHaveTextContent(copy.leagueMembers.weekLabel(TEST_WEEK));
+    expect(heading).toHaveTextContent(copy.leagueMembers.deadlineForWeek(TEST_WEEK + 1, false));
     expect(waiting.closest("[role=status]")).toHaveTextContent(copy.live.firstMatch);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(copy.live.title);
     expect(document.querySelectorAll("[data-live-row]")).toHaveLength(0);
@@ -451,7 +465,6 @@ describe("the LIVE page's reads", () => {
   });
 
   it("reads nothing more by itself between weeks", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-23T10:00:00Z"));
     const forwarder = fakeForwarder([answered(live("2026-11-21T19:30:00Z"))]);
     renderLive({ forwarder });
@@ -463,7 +476,6 @@ describe("the LIVE page's reads", () => {
   });
 
   it("follows the live week once a minute while one of the member's matches is played", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -489,7 +501,6 @@ describe("the LIVE page's reads", () => {
 
   it("puts the heading's light out at the bound that ends the member's match, though FPL has not finished it", async () => {
     // The 15:00 match, two hours and sixteen minutes on: FPL still has it unfinished.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T17:16:00Z"));
     const forwarder = fakeForwarder([answered(live("2026-11-21T17:16:00Z"))]);
     renderLive({ forwarder });
@@ -510,7 +521,6 @@ describe("the LIVE page's reads", () => {
   it("reads nothing more by itself while only other clubs play", async () => {
     // The member's three matches are over; clubs 7 and 8, none of the member's, kicked off
     // half an hour ago.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T20:00:00Z"));
     const fixtures = [
       ...testFixtures().map((fixture) => ({ ...fixture, finished: true })),
@@ -531,10 +541,43 @@ describe("the LIVE page's reads", () => {
     });
     expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("img", { name: copy.live.matchInProgress })).toBeNull();
+    // The member's matches are over, so the week's points are no longer called live.
+    const head = document.querySelector<HTMLElement>("[data-live-head]")!;
+    expect(head).toHaveAttribute("aria-label", copy.live.weekPoints);
+    expect(within(head).getByText(copy.live.weekPoints, { exact: true })).toBeInTheDocument();
+    expect(within(head).queryByText(copy.live.livePoints)).toBeNull();
   });
 
+  it.each(["tr", "en"] as const)(
+    "says the bonus is added beside the week's points while another club's match is on, in %s",
+    async (language) => {
+      // FPL has finished the member's three matches; clubs 7 and 8, none of the member's, play.
+      vi.setSystemTime(Date.parse("2026-11-21T20:00:00Z"));
+      const fixtures = [
+        ...testFixtures().map((fixture) => ({ ...fixture, finished: true })),
+        { id: 104, home: 7, away: 8, kickoff: "2026-11-21T19:30:00Z", finished: false },
+      ];
+      const input = testWeek({ sourceTime: "2026-11-21T20:00:00Z", fixtures });
+      const forwarder = fakeForwarder([
+        answered({
+          contract_version: "week_activity_v1",
+          week: input.live,
+          activity: testActivity(input, { inPlay: [104] }),
+        }),
+      ]);
+      renderLive({ forwarder, calendar: input.fixtures, language });
+      await vi.waitFor(() => expect(document.querySelectorAll("[data-live-row]")).toHaveLength(15));
+      const words = MESSAGES[language].live;
+      const head = document.querySelector<HTMLElement>("[data-live-head]")!;
+      expect(within(head).getByText(words.weekPoints, { exact: true })).toBeInTheDocument();
+      const fresh = document.querySelector<HTMLElement>('[data-zone="live-refresh"]')!;
+      expect(fresh.textContent).not.toMatch(/Bonus/);
+      // The week itself is not over, so it can still be read again.
+      expect(within(fresh).getByRole("button", { name: words.refresh })).toBeInTheDocument();
+    },
+  );
+
   it("holds what changed through a quiet followed read, until the visitor looks again", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -566,7 +609,6 @@ describe("the LIVE page's reads", () => {
 
 describe("the GOL board on LIVE", () => {
   it("rises for the member's goal, and Canlı puan takes its points when they land", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -601,7 +643,6 @@ describe("the GOL board on LIVE", () => {
   });
 
   it("keeps the rival's points and the duel as the read before left them while the board waits", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -626,7 +667,6 @@ describe("the GOL board on LIVE", () => {
   });
 
   it("keeps the whole duel on the read before between the landings of a read's two goals", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -656,7 +696,6 @@ describe("the GOL board on LIVE", () => {
   });
 
   it("keeps a rival picked while the board plays out of sight until the board has played", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -685,7 +724,6 @@ describe("the GOL board on LIVE", () => {
   });
 
   it("keeps the duel's room while the first rival's bundle answers under the board", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([
       answered(live("2026-11-21T15:29:00Z")),
@@ -722,7 +760,6 @@ describe("the GOL board on LIVE", () => {
   });
 
   it("runs the board's points into Canlı puan, which pops as they land", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     // jsdom has no Web Animations: each one here finishes at once, and the totals it moves
     // are noted.
@@ -767,7 +804,6 @@ describe("the GOL board on LIVE", () => {
   });
 
   it("follows nothing while ?replay=1 plays, though a match is on", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));
     const forwarder = fakeForwarder([answered(live("2026-11-21T15:29:00Z", 9, 1))]);
     renderLive({
@@ -1620,7 +1656,6 @@ describe("LIVE's motion", () => {
   });
 
   it("keeps what changed until the read made on coming back lands", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T13:05:00Z"));
     const started = recordMotion();
     const forwarder = fakeForwarder([beat("kickoff"), beat("goal"), beat("card")]);
@@ -1777,7 +1812,6 @@ describe("LIVE's motion", () => {
   it("breathes for a return's read whose own matches open the follow window a render later", async () => {
     // 101 kicked off at 12:30, so its 135 minutes end at 14:45; the read, a minute old, still
     // has it played, and its own matches give it the longer bound one render after its board.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T14:45:30Z"));
     seen("kickoff");
     recordMotion();
@@ -1795,7 +1829,6 @@ describe("LIVE's motion", () => {
   });
 
   it("breathes the heading's light for a newer read while a match is played, never for the first", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     vi.setSystemTime(Date.parse("2026-11-21T13:05:00Z"));
     recordMotion();
     const forwarder = fakeForwarder([beat("kickoff"), beat("goal")]);

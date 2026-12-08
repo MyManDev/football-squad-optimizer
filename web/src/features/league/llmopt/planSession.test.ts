@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readReply } from "../../../testSupport/intentReply";
-import { EMPTY_DRAFT, MAX_MESSAGE_LENGTH, MAX_QUESTION_LENGTH } from "./intent";
+import { EMPTY_DRAFT } from "./intent";
+import { restoreRun } from "./planRun";
 import {
   checkedPlanSession,
   createPlanSessionMemory,
   createPlanSessionStore,
   readPlanSession,
+  type PlanSession,
+  writePlanSession,
 } from "./planSession";
+import { ruleRepairChoices, type RuleRepairContext } from "./ruleRepairChoices";
 
 const OWNED = [
   { id: 1, name: "Held One", team: "Arsenal" },
@@ -19,6 +22,7 @@ const GAMEWEEK = 5;
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  history.replaceState(null, "");
 });
 
 describe("createPlanSessionStore", () => {
@@ -30,6 +34,70 @@ describe("createPlanSessionStore", () => {
     deadline: "2030-01-01T00:00:00Z",
   };
   const draft = { hard: [{ kind: "no_hits" as const }], soft: [] };
+
+  it("retains the same run through history when session storage is blocked", () => {
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const confirmation = { runId: "c".repeat(32), wildcardNotHeld: false, sending: true as const };
+    try {
+      expect(writePlanSession(context, { draft, confirmation })).toBe(true);
+      expect(readPlanSession(context)).toMatchObject({ draft, confirmation });
+    } finally {
+      write.mockRestore();
+      read.mockRestore();
+    }
+  });
+
+  it("refuses a new run when neither store can retain its identity", () => {
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const fallback = vi.spyOn(history, "replaceState").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      expect(
+        writePlanSession(context, {
+          draft,
+          confirmation: { runId: "d".repeat(32), wildcardNotHeld: false },
+        }),
+      ).toBe(false);
+    } finally {
+      write.mockRestore();
+      fallback.mockRestore();
+    }
+  });
+
+  it("keeps an identity-free plan out of history when storage is blocked", () => {
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    try {
+      history.replaceState({ usr: { tab: "squad" } }, "");
+      const session = { draft, confirmation: { wildcardNotHeld: false } };
+      expect(writePlanSession(context, session)).toBe(false);
+      expect(history.state).toEqual({ usr: { tab: "squad" } });
+      expect(readPlanSession(context)).toBeNull();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("clears a reselected member's history fallback when storage recovers", () => {
+    const confirmation = { runId: "a".repeat(32), wildcardNotHeld: false };
+    const { key, ...metadata } = context;
+    const saved = { key, raw: JSON.stringify({ ...metadata, draft, confirmation }) };
+    history.replaceState({ usr: { tab: "squad", llmoptSession: saved } }, "");
+    expect(readPlanSession(context)).toMatchObject({ confirmation });
+    expect(readPlanSession({ ...context, key: "another-member" })).toBeNull();
+    expect(writePlanSession(context, { draft })).toBe(true);
+    expect(history.state.usr).toEqual({ tab: "squad" });
+    expect(readPlanSession(context)).not.toHaveProperty("confirmation");
+  });
 
   it("saves the whole session and keeps the run's confirmation beside it", () => {
     const store = createPlanSessionStore(context);
@@ -48,6 +116,77 @@ describe("createPlanSessionStore", () => {
     expect(store.confirmation).toBeUndefined();
     expect(readPlanSession(context)).not.toHaveProperty("confirmation");
   });
+
+  it("retains a pending repair only with its original run and data identifiers", () => {
+    const runId = "a".repeat(32);
+    const dataId = "b".repeat(64);
+    const repairSearch = { dataId, failedBase: true, failureCode: "CHIP_NOT_HELD" };
+    const confirmation = { runId, wildcardNotHeld: false, repairSearch };
+    const read = (saved: unknown) =>
+      checkedPlanSession({ draft, confirmation: saved }, ROSTER, GAMEWEEK);
+    expect(read(confirmation)?.confirmation).toMatchObject(confirmation);
+    for (const broken of [
+      { ...confirmation, runId: [runId] },
+      { ...confirmation, repairSearch: { ...repairSearch, dataId: [dataId] } },
+      { ...confirmation, repairSearch: null },
+    ]) {
+      expect(read(broken)?.draft).toEqual(draft);
+      expect(read(broken)?.confirmation).toBeUndefined();
+    }
+  });
+
+  it.each(["bank", "chip"] as const)(
+    "restores the server-diagnosed %s repair without restarting its failed base",
+    (family) => {
+      const runId = "a".repeat(32);
+      const dataId = "b".repeat(64);
+      const bank = family === "bank";
+      const session: PlanSession = {
+        draft: bank
+          ? { hard: [], soft: [], window: 3, min_bank: { tenths: 25, week: 2 } }
+          : { hard: [{ kind: "wildcard", week: 2 }], soft: [], window: 3 },
+        confirmation: {
+          runId,
+          wildcardNotHeld: false,
+          repairSearch: bank
+            ? {
+                dataId,
+                failedBase: true,
+                failureCode: "PLAN_NOT_FOUND",
+                diagnosis: {
+                  repairs: [{ kind: "lower_bank_floor", tenths: 13 }],
+                  bank: { required: 25, reachable: 13, exact: true, week: 2 },
+                },
+              }
+            : { dataId, failedBase: true, failureCode: "CHIP_NOT_HELD" },
+        },
+      };
+      const inputs: RuleRepairContext = {
+        gameweek: GAMEWEEK,
+        window: 3,
+        held: new Set(OWNED.map((player) => player.id)),
+        players: ROSTER,
+        language: "en",
+        frozen: [],
+        heldChips: null,
+      };
+      expect(ruleRepairChoices(session.draft, inputs)?.status).not.toBe("conflict");
+      expect(writePlanSession(context, session)).toBe(true);
+      const restored = checkedPlanSession(readPlanSession(context), ROSTER, GAMEWEEK);
+      expect(restored?.confirmation).toMatchObject(session.confirmation!);
+      const request = vi.fn();
+      expect(restoreRun(restored, inputs.held, request)).toBeNull();
+      expect(request).not.toHaveBeenCalled();
+      const search = restored!.confirmation!.repairSearch!;
+      const result = ruleRepairChoices(restored!.draft, { ...inputs, ...search });
+      expect(result?.status).toBe("conflict");
+      expect(result?.choices.map((choice) => choice.draft)).toEqual([
+        bank
+          ? { ...session.draft, min_bank: { tenths: 13, week: 2 } }
+          : { ...session.draft, hard: [] },
+      ]);
+    },
+  );
 
   it("tells its listeners after each save until they leave", () => {
     const store = createPlanSessionStore(context);
@@ -96,7 +235,6 @@ describe("createPlanSessionStore", () => {
       draft: { hard: [{ kind: "hold_transfers" as const }], soft: [] },
       confirmation: { wildcardNotHeld: false, sending: true as const },
       reference: { gameweek: GAMEWEEK, window: 1 as const, net: null, weeks: [] },
-      clarification: { message: "A prior instruction", question: "Which player?" },
     };
     store.save(latest);
     expect(memory.read(context)).toEqual(latest);
@@ -138,7 +276,6 @@ describe("createPlanSessionStore", () => {
     createPlanSessionStore(context).save({
       draft,
       confirmation,
-      clarification: { message: "A prior instruction", question: "Which player?" },
       reference: { gameweek: GAMEWEEK, window: 1, net: null, weeks: [] },
     });
     expect(readPlanSession({ ...context, basis: "other" })).toEqual({ draft });
@@ -176,13 +313,19 @@ describe("checkedPlanSession", () => {
     expect(checkedPlanSession(squadOnly, OWNED, GAMEWEEK)?.draft).toEqual(squadOnly.draft);
   });
 
-  it("restores a clarification at the full message and question lengths", () => {
-    const clarification = {
-      message: "m".repeat(MAX_MESSAGE_LENGTH),
-      question: "q".repeat(MAX_QUESTION_LENGTH),
+  it("restores the rules and the run of a session an earlier page saved with a conversation", () => {
+    const saved = {
+      draft: { hard: [{ kind: "keep_player", player_id: 1 }], soft: [] },
+      clarification: { message: "Keep one of mine", question: "Which player?" },
+      confirmation: { wildcardNotHeld: false },
     };
-    const session = checkedPlanSession({ draft: EMPTY_DRAFT, clarification }, ROSTER, GAMEWEEK);
-    expect(session?.clarification).toEqual(clarification);
+    const session = checkedPlanSession(saved, ROSTER, GAMEWEEK);
+    expect(session).toEqual({
+      draft: saved.draft,
+      reference: undefined,
+      confirmation: { wildcardNotHeld: false, followups: undefined },
+    });
+    expect(session).not.toHaveProperty("clarification");
   });
 
   it("restores a run confirmed just before the reload, before any follow-up started", () => {
@@ -198,22 +341,5 @@ describe("checkedPlanSession", () => {
     });
     const odd = { draft: EMPTY_DRAFT, confirmation: { wildcardNotHeld: false, sending: "yes" } };
     expect(checkedPlanSession(odd, ROSTER, GAMEWEEK)?.confirmation).not.toHaveProperty("sending");
-  });
-});
-
-describe("a clarification question", () => {
-  const ask = (question: string) =>
-    readReply(new Response(JSON.stringify({ status: "clarification", message: question })), ROSTER);
-
-  it("is read up to the length the session restores", async () => {
-    const question = "q".repeat(MAX_QUESTION_LENGTH);
-    await expect(ask(` ${question} `)).resolves.toEqual({
-      status: "clarification",
-      message: question,
-    });
-  });
-
-  it("is refused past that length, so a saved question is never dropped on restore", async () => {
-    await expect(ask("q".repeat(MAX_QUESTION_LENGTH + 1))).rejects.toThrow("Invalid response");
   });
 });

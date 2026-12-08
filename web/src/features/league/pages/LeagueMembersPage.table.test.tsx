@@ -8,10 +8,13 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { exampleCalendar } from "../../../fixtures/forwarder";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
+import { deadlineLong } from "../../../lib/format";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
+import { livePhase, liveWindow } from "../../liveScore/liveWindow";
 import { LeagueMembersView } from "./LeagueMembersPage";
 import { claimIn, forgetIdentity, withLeague } from "../../../testSupport/league";
 
@@ -65,6 +68,15 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     // The team is the first line of its cell and the manager, the link, the second.
     const cells = within(rowOf(second.manager_name!)).getAllByRole("cell");
     expect(cells[2]).toHaveTextContent(`${second.team_name}${second.manager_name}`);
+  });
+
+  it("gives every member's link, in the podium and in the table, the shared tap target", () => {
+    show({}, language);
+    const links = screen
+      .getAllByRole("link")
+      .filter((link) => /\/league\/352490\/members\/\d+$/.test(link.getAttribute("href") ?? ""));
+    expect(links.length).toBeGreaterThanOrEqual(humans.length);
+    for (const link of links) expect(link).toHaveClass("tap-target");
   });
 
   it("measures each gap from the leader's total, and the leader reads 'leader'", () => {
@@ -124,6 +136,65 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(within(bug).getByText(String(leader.total_points))).toBeInTheDocument();
     expect(bug).not.toHaveTextContent(copy.bankLabel);
     expect(bug).not.toHaveTextContent(copy.freeTransfersLabel);
+  });
+
+  it("sets the viewer's mark after their name as a space, a word joiner and the mark", () => {
+    claimIn(leader.entry_id);
+    show({}, language);
+    // The joiner is where a line may end when the last word and the mark cannot share one; without
+    // it Firefox splits the word instead (see .viewerMark).
+    const mark = screen.getByRole("link", { name: leader.manager_name! }).nextElementSibling!;
+    expect([...mark.childNodes].map((node) => node.textContent)).toEqual([
+      " ",
+      "\u2060",
+      `· ${copy.viewerYouBadge}`,
+    ]);
+  });
+
+  it("states a chip played at the passed deadline as used, from the viewer's played week", () => {
+    claimIn(leader.entry_id);
+    const squad = mockEntrySquadEnvelopes[leader.entry_id!]!;
+    const week = squad.payload.gameweek;
+    const resources = MESSAGES[language].memberResources;
+    const card = () =>
+      screen.getByRole("heading", { name: resources.chipsTitle }).closest("section")!;
+    // As published, before the deadline: the wildcard is there to play.
+    show({ viewerSquad: squad }, language);
+    expect(card()).toHaveTextContent(copy.chipLine.available);
+    const before = card().textContent;
+    cleanup();
+    show(
+      {
+        viewerSquad: squad,
+        deadlinePassed: true,
+        viewerPlayedWeek: { active_chip: "wildcard", gameweek: week },
+      },
+      language,
+    );
+    expect(card().textContent).not.toBe(before);
+    expect(card()).toHaveTextContent(copy.chipLine.used(week));
+    // A week with no chip leaves the card as published.
+    cleanup();
+    show(
+      {
+        viewerSquad: squad,
+        deadlinePassed: true,
+        viewerPlayedWeek: { active_chip: null, gameweek: week },
+      },
+      language,
+    );
+    expect(card().textContent).toBe(before);
+  });
+
+  it("leaves the bank out of the bug once the week's deadline has passed", () => {
+    claimIn(leader.entry_id);
+    show(
+      { viewerSquad: mockEntrySquadEnvelopes[leader.entry_id!]!, deadlinePassed: true },
+      language,
+    );
+    expect(scoreBug()).toHaveTextContent(copy.rankLabel);
+    expect(scoreBug()).not.toHaveTextContent(copy.bankLabel);
+    expect(scoreBug()).not.toHaveTextContent(copy.freeTransfersLabel);
   });
 
   it("adds the viewer's chips, bank and chaser once their squad document is read", () => {
@@ -200,3 +271,60 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(scoreBug()).not.toHaveTextContent(copy.bankLabel);
   });
 });
+
+describe.each(["tr", "en"] as const)(
+  "the top bar between the deadline and the next publish in %s",
+  (language) => {
+    const copy = MESSAGES[language].leagueMembers;
+    const { season, gameweek, scored_gameweek: scored } = mockLeagueMembersEnvelope.payload;
+    const deadline = "2026-08-21T17:30:00Z";
+    const next = "2026-08-28T17:30:00Z";
+    // The week's matches all kick off at its deadline; the calendar names the week after.
+    const oneWeek = exampleCalendar({ season, gameweek, deadline });
+    const calendar = {
+      ...oneWeek,
+      gameweeks: [
+        ...oneWeek.gameweeks,
+        { gameweek: gameweek + 1, deadline_utc: next, fixtures: [] },
+      ],
+    };
+    const playing = Date.parse(deadline) + 60 * 60_000;
+    const after = Date.parse("2026-08-25T12:00:00Z");
+    const live = (now: number) => {
+      const phase = livePhase(calendar, now);
+      return phase.on ? liveWindow(calendar, now).gameweek : phase.nextGameweek;
+    };
+    const bar = () => document.querySelector<HTMLElement>('header[data-zone="topbar"]')!;
+    const weekHeader = () => screen.getAllByRole("columnheader")[3]!;
+
+    it("names the published week while its matches are played, with last week beside it", () => {
+      claimIn(leader.entry_id);
+      show({ fixtures: calendar, now: playing, deadlinePassed: true }, language);
+      expect(live(playing)).toBe(gameweek);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlinePassedLabel);
+      expect(within(scoreBug()!).getByText(copy.lastWeekLabel)).toBeInTheDocument();
+      expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
+    });
+
+    it("keeps the published heading and names the coming deadline once LIVE waits", () => {
+      claimIn(leader.entry_id);
+      show({ fixtures: calendar, now: after, deadlinePassed: true }, language);
+      expect(live(after)).toBe(gameweek + 1);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlineForWeek(gameweek + 1, false));
+      expect(bar()).not.toHaveTextContent(copy.deadlinePassedLabel);
+      expect(bar()).toHaveTextContent(deadlineLong(next, language === "tr" ? "tr-TR" : "en-GB"));
+      expect(within(scoreBug()!).getByText(copy.lastWeekLabel)).toBeInTheDocument();
+      expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
+      expect(weekHeader()).toHaveAccessibleName(copy.gameweekNetPointsFor(scored!));
+    });
+
+    it("keeps the passed week where the calendar names none after it", () => {
+      show({ fixtures: oneWeek, now: after, deadlinePassed: true }, language);
+      expect(within(bar()).getByText(copy.weekLabel(gameweek))).toBeInTheDocument();
+      expect(bar()).toHaveTextContent(copy.deadlinePassedLabel);
+      expect(weekHeader()).toHaveTextContent(copy.lastWeekLabel);
+    });
+  },
+);
