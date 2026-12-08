@@ -1218,3 +1218,79 @@ def test_scoring_goes_through_the_existing_official_scorer() -> None:
         scored = score_fold_cells(cells, realized)
         for name, decision in cells.by_name().items():
             assert scored[name] == score_frozen_squad_decision(decision, realized)
+
+
+# --- the committed record --------------------------------------------------------------------
+
+
+def _full_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    inputs = _inputs()
+    _patch_loaders(monkeypatch, inputs, _component(inputs))
+    document = runner.measure(
+        _arguments(tmp_path, _record(tmp_path, inputs), _component_record(tmp_path, inputs))
+    )
+    assert document is not None
+    loaded = json.loads(json.dumps(document))
+    assert isinstance(loaded, dict)
+    return loaded
+
+
+def test_a_committed_record_reproduces_its_summaries_from_its_fold_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = _full_record(tmp_path, monkeypatch)
+    assert runner.disagreements(full) == []
+    assert runner.descriptive_disagreements(full) == []
+
+    committed = json.loads(json.dumps(runner.slim_record(full, source_sha256="0" * 64)))
+
+    assert "rows" not in committed
+    assert committed["fold_table"]["columns"] == runner.slim_columns()
+    assert runner.disagreements(committed) == []
+    kept = runner.record_rows(committed)
+    assert [row["fold_id"] for row in kept] == [row["fold_id"] for row in full["rows"]]
+    for row, full_row in zip(kept, full["rows"], strict=True):
+        assert row["scores"] == full_row["scores"]
+    assert committed["slimmed_from"]["sha256_lf"] == "0" * 64
+    assert len(json.dumps(committed)) < len(json.dumps(full))
+
+
+def test_an_edited_summary_or_score_is_named_and_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = _full_record(tmp_path, monkeypatch)
+    committed = json.loads(json.dumps(runner.slim_record(full, source_sha256="0" * 64)))
+
+    edited = json.loads(json.dumps(committed))
+    edited["arms"][COMPONENT]["estimands"]["lagged"][TOTAL]["mean"] += 0.5
+    assert f"arms.{COMPONENT}.estimands.lagged.{TOTAL}.mean" in runner.disagreements(edited)
+
+    rescored = json.loads(json.dumps(full))
+    rescored["rows"][0]["scores"][COMPONENT]["lagged"][SYSTEM_SYSTEM] += 1.0
+    with pytest.raises(CrowdGapError, match="does not reproduce"):
+        runner.slim_record(rescored, source_sha256="0" * 64)
+    with pytest.raises(CrowdGapError, match="full record"):
+        runner.slim_record(committed, source_sha256="0" * 64)
+
+
+def test_the_record_modes_write_once_and_read_no_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = _full_record(tmp_path, monkeypatch)
+    monkeypatch.setattr(runner, "load_development_inputs", _never)
+    monkeypatch.setattr(runner, "load_component_inputs", _never)
+    source = tmp_path / "full.json"
+    source.write_text(json.dumps(full, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output = tmp_path / "committed" / "record.json"
+
+    assert runner.main(["--slim-from", str(source), "--json-output", str(output)]) == 0
+    markdown = output.with_suffix(".md").read_text(encoding="utf-8")
+    assert "had SHA-256" in markdown
+    assert runner.main(["--verify", str(output)]) == 0
+    assert runner.main(["--slim-from", str(source), "--json-output", str(output)]) == 1
+
+    edited = json.loads(output.read_text(encoding="utf-8"))
+    edited["timing_loss"]["mean"] += 1.0
+    changed = tmp_path / "edited.json"
+    changed.write_text(json.dumps(edited), encoding="utf-8")
+    assert runner.main(["--verify", str(changed)]) == 1

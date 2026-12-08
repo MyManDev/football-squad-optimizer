@@ -22,6 +22,17 @@ depend on how many workers ran.
 sizes, solver statuses by step and how many pool players have no lagged ownership value. It
 never calls the scorer, so it cannot print a point, and it writes nothing.
 
+    python -m scripts.measure_crowd_gap_two_by_two --slim-from <full record> \
+        --json-output docs/research/crowd_gap_two_by_two.json
+    python -m scripts.measure_crowd_gap_two_by_two --verify docs/research/crowd_gap_two_by_two.json
+
+A full record carries every fold's estimands, decision counts, cell diagnostics and solver
+steps, more than a committed record should hold. `--slim-from` keeps the summaries and a fold
+table of the cell scores and selection optimism, from which every summary but the
+descriptive counts is recomputed; it refuses a full record whose own rows do not reproduce
+every summary, the descriptive counts included. `--verify` recomputes a record's summaries
+from its rows or its fold table and names each one that differs. Neither reads the archive.
+
 Measurement only. Nothing is promoted and the locked 2025-26 season is never read.
 """
 
@@ -82,6 +93,7 @@ from squadopt.experiments.crowd_gap_two_by_two import (
     SYSTEM_SYSTEM,
     TIMINGS,
     TOTAL,
+    CellScores,
     ComponentInputs,
     CrowdGapError,
     DevelopmentInputs,
@@ -148,10 +160,10 @@ class Prepared:
     seconds_building: float
 
 
-def _parse_arguments() -> argparse.Namespace:
+def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive-root", type=Path, required=True)
-    parser.add_argument("--handoff-dir", type=Path, required=True)
+    parser.add_argument("--archive-root", type=Path, default=None)
+    parser.add_argument("--handoff-dir", type=Path, default=None)
     parser.add_argument("--benchmark-record", type=Path, default=DEFAULT_BENCHMARK_RECORD)
     parser.add_argument("--component-record", type=Path, default=DEFAULT_COMPONENT_RECORD)
     parser.add_argument("--json-output", type=Path, default=DEFAULT_JSON_OUTPUT)
@@ -162,7 +174,19 @@ def _parse_arguments() -> argparse.Namespace:
         action="store_true",
         help="Build every cell, print structural counts only, score nothing, write nothing.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--slim-from",
+        type=Path,
+        default=None,
+        help="Write the committed record from this full record; reads no archive.",
+    )
+    parser.add_argument(
+        "--verify",
+        type=Path,
+        default=None,
+        help="Recompute this record's summaries from its rows and name each that differs.",
+    )
+    return parser.parse_args(argv)
 
 
 def _mapping(value: object) -> Mapping[str, object]:
@@ -443,6 +467,235 @@ def _selection_optimism(rows: Sequence[Mapping[str, object]], arm: str) -> dict[
             _number(entry["captain_forecast_minus_realized"]) for entry in entries
         ),
     }
+
+
+#: The per-fold fields the committed record keeps, beside the scores and the selection
+#: optimism; every summary it states that is not a descriptive count is recomputed from them.
+SLIM_FOLD_FIELDS: Final = (
+    "fold_id",
+    "season",
+    "gameweek",
+    "pool_players",
+    "same_week_ownership_missing",
+    "lagged_ownership_missing",
+    "lagged_ownership_older_than_one_round",
+    TIMING_LOSS,
+)
+OPTIMISM_FIELDS: Final = (
+    "mean_forecast_minus_realized_per_starter",
+    "captain_forecast_minus_realized",
+)
+
+
+def slim_columns() -> list[str]:
+    """The committed record's fold table columns, nested fields joined by dots."""
+
+    return [
+        *SLIM_FOLD_FIELDS,
+        *(
+            f"scores.{arm}.{timing.value}.{cell}"
+            for arm in ARMS
+            for timing in TIMINGS
+            for cell in CELLS
+        ),
+        *(f"selection_optimism.{arm}.{name}" for arm in ARMS for name in OPTIMISM_FIELDS),
+    ]
+
+
+def _sequence(value: object) -> Sequence[object]:
+    if not isinstance(value, list | tuple):
+        raise CrowdGapError("Expected a list in the record.")
+    return value
+
+
+def _flatten(row: Mapping[str, object], columns: Sequence[str]) -> list[object]:
+    values: list[object] = []
+    for column in columns:
+        value: object = row
+        for part in column.split("."):
+            value = _mapping(value)[part]
+        values.append(value)
+    return values
+
+
+def _unflatten(columns: Sequence[str], values: Sequence[object]) -> dict[str, object]:
+    if len(columns) != len(values):
+        raise CrowdGapError("A fold table row does not match its columns.")
+    row: dict[str, object] = {}
+    for column, value in zip(columns, values, strict=True):
+        *path, last = column.split(".")
+        node = row
+        for part in path:
+            child = node.setdefault(part, {})
+            if not isinstance(child, dict):
+                raise CrowdGapError(f"The column {column!r} nests under a value.")
+            node = child
+        node[last] = value
+    return row
+
+
+def record_rows(document: Mapping[str, object]) -> list[Mapping[str, object]]:
+    """The per-fold rows of a full record, or the fold table of a committed one, as rows."""
+
+    if "rows" in document:
+        return [_mapping(row) for row in _sequence(document["rows"])]
+    table = _mapping(document["fold_table"])
+    columns = [str(column) for column in _sequence(table["columns"])]
+    return [_unflatten(columns, _sequence(values)) for values in _sequence(table["rows"])]
+
+
+def _cell(row: Mapping[str, object], arm: str, timing: str, cell: str) -> float:
+    return _number(_mapping(_mapping(_mapping(row["scores"])[arm])[timing])[cell])
+
+
+def _slim_summaries(
+    rows: Sequence[Mapping[str, object]], arm: str, timing: OwnershipTiming
+) -> dict[str, object]:
+    per_fold = [
+        (
+            str(row["season"]),
+            fold_estimands(CellScores(*(_cell(row, arm, timing.value, cell) for cell in CELLS))),
+        )
+        for row in rows
+    ]
+    return {
+        name: summarize_estimand([(season, values[name]) for season, values in per_fold])
+        for name in ESTIMANDS
+    }
+
+
+def recomputed_summaries(document: Mapping[str, object]) -> dict[str, object]:
+    """Every summary the record states that its kept per-fold fields determine."""
+
+    rows = record_rows(document)
+    arms_in = _mapping(document["arms"])
+    arms: dict[str, object] = {}
+    for arm in ARMS:
+        solver = _mapping(_mapping(arms_in[arm])["solver"])
+        unproved = {str(fold_id) for fold_id in _sequence(solver["unproved_folds"])}
+        block: dict[str, object] = {
+            "cell_means": {
+                timing.value: {
+                    cell: fmean(_cell(row, arm, timing.value, cell) for row in rows)
+                    for cell in CELLS
+                }
+                for timing in TIMINGS
+            },
+            "estimands": {timing.value: _slim_summaries(rows, arm, timing) for timing in TIMINGS},
+            "selection_optimism": _selection_optimism(rows, arm),
+        }
+        if arm == COMPONENT and unproved:
+            proved = [row for row in rows if str(row["fold_id"]) not in unproved]
+            block["proved_folds_only"] = {
+                "folds": len(proved),
+                "estimands": {
+                    PRIMARY_TIMING.value: _slim_summaries(proved, COMPONENT, PRIMARY_TIMING)
+                },
+            }
+        arms[arm] = block
+    primary = _mapping(_mapping(_mapping(arms[PRIMARY_ARM])["estimands"])[PRIMARY_TIMING.value])
+    return {
+        "arms": arms,
+        TIMING_LOSS: summarize_estimand(
+            [(str(row["season"]), _number(row[TIMING_LOSS])) for row in rows]
+        ),
+        "readings": classify_readings({name: _mapping(primary[name]) for name in ESTIMANDS}),
+    }
+
+
+def _walk(stated: object, computed: object, path: str, found: list[str]) -> None:
+    if isinstance(computed, Mapping):
+        if not isinstance(stated, Mapping):
+            found.append(path)
+            return
+        for key, value in computed.items():
+            _walk(stated.get(key), value, f"{path}.{key}", found)
+    elif stated != computed:
+        found.append(path)
+
+
+def disagreements(document: Mapping[str, object]) -> list[str]:
+    """Each stated summary its per-fold fields do not reproduce exactly, by path."""
+
+    found: list[str] = []
+    for key, value in recomputed_summaries(document).items():
+        _walk(document.get(key), value, key, found)
+    return found
+
+
+def descriptive_disagreements(document: Mapping[str, object]) -> list[str]:
+    """Each descriptive count the full record's decision and outcome fields do not reproduce.
+
+    Run on the full record, before those fields are left out of the committed one.
+    """
+
+    rows = record_rows(document)
+    found: list[str] = []
+    arms = _mapping(document["arms"])
+    for arm in ARMS:
+        stated = _mapping(_mapping(arms[arm])["descriptive"])
+        for timing in TIMINGS:
+            _walk(
+                stated.get(timing.value),
+                _descriptive(rows, arm, timing),
+                f"arms.{arm}.descriptive.{timing.value}",
+                found,
+            )
+    between = [_mapping(_mapping(row["decision_counts"])["between_timings"]) for row in rows]
+    _walk(
+        document["between_timings"],
+        {
+            "mean_template_shared_starters": fmean(
+                _number(item["template_shared_starters"]) for item in between
+            ),
+            "template_same_captain_share": _share(
+                [bool(item["template_same_captain"]) for item in between]
+            ),
+        },
+        "between_timings",
+        found,
+    )
+    return found
+
+
+def slim_record(document: Mapping[str, object], *, source_sha256: str) -> dict[str, object]:
+    """The committed record: the full run's summaries and a fold table of only the fields
+    that reproduce them.
+
+    Refused unless the full record's own rows reproduce every summary, the descriptive
+    counts included, and unless the fold table still reproduces every summary it can.
+    """
+
+    if "rows" not in document:
+        raise CrowdGapError("Only a full record with per-fold rows can be slimmed.")
+    missing = disagreements(document) + descriptive_disagreements(document)
+    if missing:
+        raise CrowdGapError(f"The full record does not reproduce {missing[:5]!r}.")
+    columns = slim_columns()
+    slim = {key: value for key, value in document.items() if key != "rows"}
+    slim["fold_table"] = {
+        "columns": columns,
+        "rows": [_flatten(row, columns) for row in record_rows(document)],
+    }
+    slim["slimmed_from"] = {
+        "sha256_lf": source_sha256,
+        "left_out_per_fold": [
+            "estimands",
+            "decision_counts",
+            "cell_diagnostics",
+            "solver",
+            "cell_sizes",
+        ],
+        "note": (
+            "The per-fold estimands are recomputed from the kept scores. The decision counts, "
+            "cell diagnostics and per-fold solver steps are left out; the descriptive and "
+            "between-timings blocks that read them were reproduced from the full rows before "
+            "they were left out, and each arm's solver block names its unproved folds."
+        ),
+    }
+    if disagreements(slim):
+        raise CrowdGapError("The committed record does not reproduce its own summaries.")
+    return slim
 
 
 def measure(arguments: argparse.Namespace) -> dict[str, object] | None:
@@ -829,18 +1082,74 @@ def to_markdown(document: Mapping[str, object]) -> str:
         f"{readings['ranks_and_does_not_certify']}.",
         f"- Seed-fragile intervals: {readings['seed_fragile_intervals']}.",
         "",
-        "Every per-fold value, the solver steps of every fold and the remaining descriptive "
-        "counts are in the JSON record.",
-        "",
     ]
+    slimmed = document.get("slimmed_from")
+    if isinstance(slimmed, Mapping):
+        lines += [
+            "The JSON record keeps every fold's sixteen cell scores and its selection optimism, "
+            "from which every summary above but the descriptive counts is recomputed "
+            "(`--verify`). The full run's record, with each fold's decision counts and solver "
+            f"steps, had SHA-256 `{slimmed['sha256_lf']}` with LF line endings; its rows "
+            "reproduced every summary, the descriptive counts included, before they were left "
+            "out.",
+            "",
+        ]
+    else:
+        lines += [
+            "Every per-fold value, the solver steps of every fold and the remaining descriptive "
+            "counts are in the JSON record.",
+            "",
+        ]
     return "\n".join(lines)
 
 
-def main() -> int:
-    arguments = _parse_arguments()
+def verify(path: Path) -> int:
+    """Recompute a record's summaries from its rows; 0 when every one agrees."""
+
+    document = _mapping(json.loads(path.read_text(encoding="utf-8")))
+    found = disagreements(document)
+    if found:
+        print(f"{path}: {len(found)} stated summaries differ from the rows: {found[:10]!r}")
+        return 1
+    print(f"{path}: every recomputed summary agrees with the record.")
+    return 0
+
+
+def slim(source: Path, json_output: Path, markdown_output: Path) -> int:
+    """Write the committed record and its Markdown from a full record, once."""
+
+    for path in (json_output, markdown_output):
+        if path.exists():
+            print(f"{path} already exists; a record is written once and never replaced.")
+            return 1
+    document = _mapping(json.loads(source.read_text(encoding="utf-8")))
+    committed = slim_record(document, source_sha256=_sha256_lf(source))
+    write_json(json_output, committed)
+    write_text(markdown_output, to_markdown(committed))
+    print(f"Wrote {json_output}")
+    print(f"      {markdown_output}")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    arguments = _parse_arguments(argv)
+    json_output: Path = arguments.json_output
+    markdown_output: Path = (
+        arguments.markdown_output
+        if arguments.markdown_output is not None
+        else json_output.with_suffix(".md")
+    )
+    try:
+        if arguments.verify is not None:
+            return verify(arguments.verify)
+        if arguments.slim_from is not None:
+            return slim(arguments.slim_from, json_output, markdown_output)
+    except (CrowdGapError, OSError, json.JSONDecodeError, KeyError) as error:
+        print(f"Crowd gap record refused: {error}")
+        return 1
     for path in (arguments.archive_root, arguments.handoff_dir):
-        if not path.is_dir():
-            print(f"Directory not found: {path}.")
+        if path is None or not path.is_dir():
+            print(f"Directory not found: {path}. --archive-root and --handoff-dir are required.")
             return 1
     if arguments.dry_run:
         try:
@@ -848,12 +1157,6 @@ def main() -> int:
         except _REFUSALS as error:
             print(f"Crowd gap dry run refused: {error}")
             return 1
-    json_output: Path = arguments.json_output
-    markdown_output: Path = (
-        arguments.markdown_output
-        if arguments.markdown_output is not None
-        else json_output.with_suffix(".md")
-    )
     _, dirty = _git_revision()
     if dirty:
         print(

@@ -538,10 +538,20 @@ def solve_system_decision(
 
 
 def build_crowd_decision(pool: pd.DataFrame) -> FrozenSquadDecision:
-    """The feasible ownership template on the pool's ownership, as `benchmark_v2` builds it."""
+    """The feasible ownership template on the pool's ownership, as `benchmark_v2` builds it.
 
+    The builder accepts only a proved optimum, and its solves run on one search worker at
+    seed 0, so a budget decides whether a template proves, not which template it is. The
+    budget is the ladder's top work limit rather than `OptimizationConfig()`'s ten seconds
+    of wall clock, which a loaded machine can run out of before the tie-break proves.
+    """
+
+    config = OptimizationConfig(
+        solver_time_limit_seconds=LADDER_WALL_CAP_SECONDS,
+        solver_deterministic_time_limit=SOLVER_LADDER[-1],
+    )
     return build_constrained_ownership_template(
-        pool.loc[:, list(_TEMPLATE_COLUMNS)], OptimizationConfig()
+        pool.loc[:, list(_TEMPLATE_COLUMNS)], config
     ).decision
 
 
