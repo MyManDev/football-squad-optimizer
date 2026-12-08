@@ -488,6 +488,7 @@ def markdown(record: Mapping[str, Any]) -> str:
         "level repair, so this record is descriptive: a ranking here is a reason to register "
         "a candidate on unplayed weeks, never evidence of its own.",
         "",
+        *_verdict(record),
         "## Candidates against the control, one-week plan with transfers",
         "",
         "Mean gain per decision with the whole-gameweek 90% interval, by solver seed.",
@@ -550,6 +551,61 @@ def markdown(record: Mapping[str, Any]) -> str:
     for arm, entry in {**record["candidates"], **record["oracles"]}.items():
         lines.append(f"- `{arm}`: {entry['description']}")
     return "\n".join(lines) + "\n"
+
+
+def _verdict(record: Mapping[str, Any]) -> list[str]:
+    """The qualification outcome and the ranking, from the numbers alone."""
+
+    seed = str(record["solver_seeds"][0])
+    rule = record["qualification_rule"]
+    ranked = sorted(
+        (
+            (entry["transfers"]["by_seed"][seed], arm)
+            for arm, entry in record["candidates"].items()
+            if arm != "pre_repair"
+        ),
+        key=lambda item: item[0]["interval_90"][0],
+        reverse=True,
+    )
+    passed = [arm for arm, entry in record["candidates"].items() if entry["transfers"]["qualifies"]]
+    oracles = record["oracles"]
+    lines = [
+        "## Verdict",
+        "",
+        "The qualification rule was fixed before the first solve was read: on the one-week plan "
+        f"with transfers, a mean gain of at least {rule['minimum_mean_gain']:.2f} points per "
+        "decision with a 90% lower endpoint above zero at every seed, and decisions that do not "
+        "depend on the seed.",
+        "",
+    ]
+    if passed:
+        lines.append(f"Candidates that meet it: {', '.join(passed)}.")
+    else:
+        lines.append(
+            "No candidate meets it. No arm is shown to beat the served forecast on these weeks, "
+            "and nothing here earns a pre-registered prospective reading."
+        )
+    lines += [
+        "",
+        "Ranked by the lower endpoint on the plan with transfers (seed 0): "
+        + "; ".join(
+            f"{arm} {_signed(r['mean'])} {_interval(r['interval_90'])}" for r, arm in ranked
+        )
+        + ". `defcon_sharp` was added after the diagnosis and the hindsight arms were seen, so "
+        "its reading carries that selection as well.",
+        "",
+        "Hindsight on defensive contribution would have been worth "
+        f"{_signed(oracles['oracle_defcon']['transfers']['mean'])} "
+        f"{_interval(oracles['oracle_defcon']['transfers']['interval_90'])} per decision with "
+        "transfers, against "
+        f"{_signed(oracles['oracle_appearance']['transfers']['mean'])} for knowing who plays and "
+        f"{_signed(oracles['oracle_position_level']['transfers']['mean'])} for knowing each "
+        "position's level. Knowing the points of those who play is almost all of the room: "
+        f"{_signed(oracles['oracle_conditional']['transfers']['mean'], 1)} of "
+        f"{_signed(oracles['oracle_points']['transfers']['mean'], 1)}.",
+        "",
+    ]
+    return lines
 
 
 def _power(record: Mapping[str, Any]) -> list[str]:
