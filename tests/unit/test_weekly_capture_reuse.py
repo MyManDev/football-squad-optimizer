@@ -33,6 +33,7 @@ from squadopt.data.sources.club_news_coding import (
 )
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.platform import weekly_operations as weekly
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 NEWS_URL = "https://club.example/club-1/news"
 QUOTE = "P1001 will miss the next Premier League match."
@@ -256,10 +257,13 @@ def test_reused_capture_preserves_scoreboard_and_history_bytes(tmp_path: Path) -
     operation = world(tmp_path / "run")
     score_request, _ = _settlement_world(tmp_path / "score")
     score_request = replace(score_request, now_utc="2026-09-20T10:00:00Z")
-    plain_score = publish_scoreboard(score_request).target.read_bytes()
+    plain_score = publish_scoreboard(
+        score_request, league_documents=LEAGUE_DOCUMENTS
+    ).target.read_bytes()
     cached_score = publish_scoreboard(
         replace(score_request, out_dir=tmp_path / "cached-score"),
         read_capture=operation._capture_for_publication,
+        league_documents=LEAGUE_DOCUMENTS,
     ).target.read_bytes()
     assert cached_score == plain_score
 

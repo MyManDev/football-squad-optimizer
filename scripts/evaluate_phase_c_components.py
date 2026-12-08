@@ -56,7 +56,6 @@ from squadopt.evaluation import (
     ScoringPolicy,
     evaluate_component_oof,
     evaluate_phase_c_component_decisions,
-    read_phase_c_component_handoff,
 )
 from squadopt.experiments.phase_c_reporting import (
     phase_c_component_evaluation_to_dict,
@@ -65,6 +64,7 @@ from squadopt.experiments.phase_c_reporting import (
 from squadopt.experiments.shadow_report import ShadowReportError, write_document_once
 from squadopt.features import CrossSeasonConfig
 from squadopt.optimization import OptimizationConfig
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 REPORT_VERSION: Final = "phase_c_component_evaluation_v1"
 HISTORY_SEASONS: Final = (

@@ -79,6 +79,7 @@ from squadopt.platform.publication_workers import (
 from squadopt.platform.publication_workers import (
     pool_mapper as pool_mapper,
 )
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
@@ -303,13 +304,20 @@ def main() -> int:
         # A by-hand build of one league keeps the other leagues the site lists when their
         # trees are there and were rendered from the same capture; another capture is
         # refused, before anything is solved.
-        beside = leagues_beside(request.out_dir / "data", request.league_id, snapshot_id)
+        beside = leagues_beside(
+            request.out_dir / "data",
+            request.league_id,
+            snapshot_id,
+            league_documents=LEAGUE_DOCUMENTS,
+        )
         with league_mapper(
             replace(request, season=prepared.season),
             arguments.workers,
             native_windows=not arguments.cp_sat_windows,
         ) as mapper:
-            result = publish_prepared_league(prepared, mapper=mapper, beside=beside)
+            result = publish_prepared_league(
+                prepared, mapper=mapper, beside=beside, league_documents=LEAGUE_DOCUMENTS
+            )
         report = result.report
         out_dir = league_tree_dir(request.out_dir / "data", request.league_id)
         print(f"Rendered {report.rendered_count} of {len(report.members)} members into {out_dir}")

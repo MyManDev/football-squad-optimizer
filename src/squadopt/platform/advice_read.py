@@ -37,11 +37,7 @@ from squadopt.application.advice_capabilities import (
 )
 from squadopt.application.entries import EntryError
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
-from squadopt.contracts.league_tree import (
-    LeagueDirectoryError,
-    find_league_tree,
-    published_league_trees,
-)
+from squadopt.contracts.league_tree import LeagueDirectoryError
 from squadopt.contracts.llmopt_run import workflow_enabled
 from squadopt.contracts.preference_bundle import BUNDLE_SWITCH, BUNDLE_VERSION, PreferenceBundle
 from squadopt.contracts.preferences import NO_PREFERENCES, DecisionPreferences
@@ -64,6 +60,7 @@ from squadopt.platform.advice_switches import (
     SwitchInputUnavailable,
     switch_identity,
 )
+from squadopt.platform.storage.league_documents import find_league_tree, published_league_trees
 
 LEAGUE_TREE_CONTRACT_VERSION: Final = LEAGUE_VIEW_CONTRACT_VERSION
 

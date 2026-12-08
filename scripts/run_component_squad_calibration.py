@@ -64,7 +64,6 @@ from squadopt.evaluation import (
     complete_optimization_decision,
     evaluate_prepared_folds,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.component_handoff import HANDOFF_KEY, PhaseCComponentHandoff
 from squadopt.evaluation.promotion import PromotionPolicy
@@ -84,6 +83,7 @@ from squadopt.experiments.component_squad_calibration import (
 from squadopt.experiments.shadow_report import ShadowReportError, write_document_once
 from squadopt.features import CrossSeasonConfig
 from squadopt.optimization import OptimizationResult, decision_signature
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction import (
     PredictionProvenance,
     PredictionSnapshot,
