@@ -468,3 +468,14 @@ amendment: the two stops, the void reasons as the table states them, the list of
 reading's code in its record, and the void and unscored weeks in its report. The repository
 test checks these digests; it stops checking `constraints.txt` once the reading's record
 exists, since a later change of a dependency cannot touch a reading already made.
+
+### Receipt of Amendment 2
+
+GitHub recorded the push that carried this amendment at **2026-12-08 18:29:34 UTC** as
+repository activity `53756464910`, a push of branch `paper/crowd-transfer-prereg` from
+`54aecebfe` to `4f5d272b2` on #1650, with the amendment in commit
+`4f5d272b2324cdf606fc7fc7d676169e1e03edfe`. This precedes the GW15 deadline of
+**2026-12-12 13:30:00 UTC** by 3 days, 19 hours, 0 minutes and 26 seconds. The SHA-256 of the
+declaration in that commit, with LF line endings, is
+`1ed003c11dbdcb5f425a138eac39cf46f0a84349c37ec018cc9e65ef9b4a417e`.
+[Declaration and pinned code at Amendment 2](https://github.com/MyManDev/football-squad-optimizer/commit/4f5d272b2324cdf606fc7fc7d676169e1e03edfe).
