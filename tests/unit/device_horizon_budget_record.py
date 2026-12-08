@@ -28,6 +28,7 @@ from tests.unit.device_horizon_stages_record import (
     service_identity,
     sittings,
     stage_rows,
+    worker_files,
 )
 
 ARMS = ("A", "T")
@@ -314,6 +315,13 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     parser.add_argument(
         "--timing", type=Path, action="append", default=[], help="each sitting's log, in order"
     )
+    parser.add_argument(
+        "--worker-files",
+        type=Path,
+        action="append",
+        default=[],
+        help="each sitting's sha256sum listing of the browser worker's files, in order",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     step0_log = rows(args.step0)
@@ -339,6 +347,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "timing_sittings": [
             {"head": p["head"], "resumed_from": p.get("resumed_from", [])} for p in timing_protocols
         ],
+        "worker_files": worker_files(args.worker_files),
         "population": protocol["population"],
         "environment": {
             key: (timing_protocol or protocol).get(key)
