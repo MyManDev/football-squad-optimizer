@@ -300,12 +300,14 @@ def restore_chances(
         assert_component_version(base)
         frame = components(models, scoring_frame(snapshot, season, base.gameweek))
         restored: dict[int, float] = {}
-        for code, row in frame.iterrows():
+        for code, appearance, conditional in zip(
+            frame.index.tolist(), frame.appearance.tolist(), frame.conditional.tolist(), strict=True
+        ):
             served = float(base.expected_points[int(code)])
-            composed = float(row.appearance) * max(0.0, float(row.conditional))
+            composed = float(appearance) * max(0.0, float(conditional))
             if abs(composed - served) > RESTORE_TOLERANCE:
                 raise ValueError(f"The refit does not reproduce the served base for {code}.")
-            restored[int(code)] = float(row.appearance)
+            restored[int(code)] = float(appearance)
         return restored
 
     return chances

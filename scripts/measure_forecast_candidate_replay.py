@@ -42,6 +42,7 @@ from squadopt.data.atomic import write_document_once
 from squadopt.data.snapshots import read_snapshot
 from squadopt.live.recommendation import Projection, read_inputs
 from squadopt.live.rules import read_season_rules
+from squadopt.optimization import SolverExecutionError
 
 KINDS = ("transfers", "fixed")
 
@@ -142,10 +143,24 @@ def solve(data: Path, work: Path, workers: int) -> None:
 
 
 def _attempt(task: tuple[str, str, int, str, int, str]) -> str:
-    try:
-        return _solve(task)
-    except Exception as error:  # One failed task must not stop the others.
-        return f"{task[2:]} failed: {type(error).__name__}: {error}"
+    """Solve one task, once more after a solver crash, and report rather than raise.
+
+    A crash inside the solver under a full machine returns no decision at all, so a second
+    attempt can only produce the decision the first would have; a limit or an unproved
+    solve is a result, never retried.
+    """
+
+    for attempt in (1, 2):
+        try:
+            message = _solve(task)
+        except SolverExecutionError as error:
+            if attempt == 2:
+                return f"{task[2:]} failed: {type(error).__name__}: {error}"
+            continue
+        except Exception as error:  # One failed task must not stop the others.
+            return f"{task[2:]} failed: {type(error).__name__}: {error}"
+        return message if attempt == 1 else f"{message} on a second attempt"
+    raise AssertionError("unreachable")
 
 
 def main() -> None:

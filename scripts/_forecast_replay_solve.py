@@ -69,7 +69,7 @@ def _budgeted(picks: EntryPicks, prices: dict[int, int]) -> tuple[EntryPicks, st
 
 
 def _roles(week: object) -> tuple[tuple[int, ...], tuple[int, ...], int, int]:
-    fields = cast(dict[str, object], lineup_decision_fields(week))  # type: ignore[arg-type]
+    fields = lineup_decision_fields(week)  # type: ignore[arg-type]
     xi = cast(list[dict[str, int]], fields["starting_xi"])
     bench = cast(list[dict[str, int]], fields["bench"])
     captain = cast(dict[str, int], fields["captain"])

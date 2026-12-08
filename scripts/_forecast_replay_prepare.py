@@ -34,6 +34,7 @@ from scripts._forecast_replay_arms import (
     training_frame,
     with_term,
 )
+from scripts._forecast_replay_defcon import sharp_term
 from scripts._forecast_replay_weeks import SEASON, ReplayWeek, load_week
 
 from squadopt.live.recommendation import Projection, project
@@ -56,6 +57,10 @@ CANDIDATES: dict[str, str] = {
     "and no club return. Reference, not a candidate.",
     "position_level": "Control times a walk-forward level per position: (realized + 100) / "
     "(forecast + 100) over the settled replay weeks before the decision.",
+    "defcon_sharp": "Control with the defensive contribution term's prior weight estimated "
+    "each week from the season's spread of player award rates (beta-binomial moments per "
+    "position, bounded 1 to 20 appearances) instead of the declared 20. Added after the "
+    "diagnosis and the defensive contribution oracle were seen.",
     "boosted_points": "Served appearance chance times the declared boosted conditional points "
     "(phase_c_control_components_gbm_points_v1 constants), then today's recipe.",
     "boosted_appearance": "Declared boosted appearance chance (phase_c_control_components_gbm_v1 "
@@ -65,7 +70,8 @@ CANDIDATES: dict[str, str] = {
     "shown for reference.",
 }
 ORACLES: dict[str, str] = {
-    "oracle_points": "Hindsight: every player's forecast is his realized points.",
+    "oracle_points": "Hindsight: every player's forecast is his realized points, floored at zero "
+    "because the planner takes no negative number.",
     "oracle_appearance": "Hindsight on who plays: chance 1 for a player who appeared, 0 otherwise, "
     "times the served conditional points, with the term at that chance and no availability rule.",
     "oracle_position_level": "Hindsight on each position's level in the week: control times "
@@ -137,7 +143,9 @@ def _oracles(
     }
     oracle: dict[str, Projection] = {}
     table = control.table.copy()
-    table["expected_points"] = table.player_id.map(realized.total_points).fillna(0).astype(float)
+    # The planner takes no negative number, so a player who lost points is known as a zero.
+    realized_points = table.player_id.map(realized.total_points).fillna(0).clip(lower=0)
+    table["expected_points"] = realized_points.astype(float)
     oracle["oracle_points"] = Projection(table, (), {"replay_arm": "oracle_points"})
     cond = conditional_points(week.base)
     numbers = compose(week.base, appeared, cond)
@@ -251,6 +259,13 @@ def prepare(data: Path, tree: Path, archive: Path, work: Path, weeks: tuple[int,
         projections["position_level"] = scaled(
             control, _position_factors(history), "position_level"
         )
+        sharp = sharp_term(week.snapshot, week.base, week.served)
+        projections["defcon_sharp"] = decide(
+            week.inputs,
+            sharp.expected_points,
+            dict(week.base.appearance_probability or {}),
+            label="defcon_sharp",
+        )
         scoring = scoring_frame(week.snapshot, SEASON, gameweek)
         linear = components(models[LINEAR_ESTIMATOR], scoring)
         stated = dict(week.base.appearance_probability or {})
@@ -295,10 +310,9 @@ def prepare(data: Path, tree: Path, archive: Path, work: Path, weeks: tuple[int,
             "base_fingerprint": week.base.fingerprint,
             "control_fingerprint": week.served.fingerprint,
             "chances_restored": gameweek < 6,
-            "defcon": json.loads(
-                json.dumps(dict(week.served.diagnostics["defcon_component"]))  # type: ignore[arg-type]
-            ),
+            "defcon": json.loads(json.dumps(week.served.diagnostics["defcon_component"])),
             "position_level_factors": _position_factors(history),
+            "defcon_sharp_weights": sharp.weights,
             "tables": tables,
             "players": _players(week, scoring),
             "outcomes": week.outcomes,

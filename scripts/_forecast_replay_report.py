@@ -16,6 +16,7 @@ every seed, and its decisions do not depend on the seed.
 from __future__ import annotations
 
 import json
+import math
 import pickle
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -25,6 +26,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scripts._experiment_cli import (
+    MEASUREMENT_DETERMINISTIC_TIME_LIMIT,
+    MEASUREMENT_WALL_TIME_LIMIT_SECONDS,
+)
 from scripts._forecast_replay_prepare import CANDIDATES, ORACLES, POSITIONS
 from scripts._forecast_replay_solve import SOLVER_SEEDS
 from scripts._forecast_replay_weeks import LEAGUE, REPLAY_WEEKS, SEASON
@@ -92,11 +97,18 @@ def paired(results: Results, arm: str, seed: int, kind: str) -> list[Row]:
     return rows
 
 
-def reading(rows: Sequence[Row]) -> dict[str, Any]:
-    """The paired mean gain per decision and its whole-gameweek 90% interval."""
+def reading(paired_rows: Sequence[Row]) -> dict[str, Any]:
+    """The paired mean gain per decision and its whole-gameweek 90% interval.
 
-    if len({(r["gameweek"], r["member"]) for r in rows}) != len(rows):
+    Only pairs whose two solves both proved the objective and the tie-break are read; a
+    pair with an unproved side is set aside and counted, never scored as if proved.
+    """
+
+    if len({(r["gameweek"], r["member"]) for r in paired_rows}) != len(paired_rows):
         raise ValueError("Duplicate member-week in a paired reading.")
+    rows = [row for row in paired_rows if row["proved"]]
+    if not rows:
+        raise ValueError("A reading needs at least one proved pair.")
     by_week: dict[int, list[int]] = defaultdict(list)
     for row in rows:
         by_week[row["gameweek"]].append(row["candidate"] - row["control"])
@@ -125,7 +137,7 @@ def reading(rows: Sequence[Row]) -> dict[str, Any]:
         "changed_squads": int(sum(r["squad_changed"] for r in rows)),
         "changed_decisions": int(sum(r["decision_changed"] for r in rows)),
         "changed_captains": int(sum(r["captain_changed"] for r in rows)),
-        "unproved_pairs": int(sum(not r["proved"] for r in rows)),
+        "unproved_pairs_set_aside": len(paired_rows) - len(rows),
         "weekly_difference": {
             str(gameweek): int(sum(pairs)) for gameweek, pairs in sorted(by_week.items())
         },
@@ -169,7 +181,8 @@ def _frame(weeks: Mapping[int, Mapping[str, Any]], arm: str = "control") -> pd.D
         table["route"] = table["route"].fillna("unprojected")
         table["gameweek"] = gameweek
         frames.append(table)
-    return pd.concat(frames, ignore_index=True)
+    combined: pd.DataFrame = pd.concat(frames, ignore_index=True)
+    return combined
 
 
 def _calibration(group: pd.DataFrame) -> dict[str, float | int]:
@@ -229,12 +242,28 @@ def diagnosis(weeks: Mapping[int, Mapping[str, Any]], results: Results) -> dict[
         }
         for position, group in modelled.groupby("position")
     }
+    starters = modelled.loc[
+        modelled.position.isin(["DEF", "MID"]) & modelled.appearance_probability.gt(0.8)
+    ]
+    bands_of_term = {}
+    for position, group in starters.groupby("position"):
+        fifth = pd.qcut(group.defcon_term.rank(method="first"), 5, labels=False)
+        bands_of_term[str(position)] = [
+            {
+                "fifth": int(band) + 1,
+                "rows": len(rows),
+                "mean_declared_term": round(float(rows.defcon_term.mean()), 3),
+                "mean_awarded": round(float(rows.defensive_contribution.mean()), 3),
+            }
+            for band, rows in group.groupby(fifth)
+        ]
     return {
         "calibration_by_position": by_position,
         "calibration_by_forecast_band": bands,
         "calibration_by_history": history,
         "availability_rule": availability,
         "defensive_contribution_by_position": defcon,
+        "defensive_contribution_by_term_fifth": bands_of_term,
         "selection": selection(weeks, results),
     }
 
@@ -278,24 +307,36 @@ def _published_check(weeks: Mapping[int, Mapping[str, Any]], results: Results) -
 
 
 def _points_table(results: Results, arms: Iterable[str]) -> dict[str, Any]:
-    """Every scored decision's official points, by arm, kind and seed, members in order."""
+    """Every scored decision's official points, compactly.
+
+    For each arm and decision, ``weeks`` maps a gameweek to the first seed's points by
+    member ordinal; ``other_seeds`` lists, for each further seed, only the member-weeks
+    whose points differ from the first seed's, as ``[gameweek, member, points]``.
+    """
 
     table: dict[str, Any] = {}
+    first = SOLVER_SEEDS[0]
     for arm in arms:
-        seeds = SOLVER_SEEDS if arm in CANDIDATES else SOLVER_SEEDS[:1]
-        table[arm] = {
-            kind: {
-                str(seed): {
-                    str(gameweek): [
-                        int(row["points"])
-                        for _, row in sorted(results[(gameweek, arm, seed, kind)].items())
-                    ]
+        seeds = SOLVER_SEEDS[1:] if arm in CANDIDATES else ()
+        table[arm] = {}
+        for kind in KINDS:
+            weeks = {
+                str(gameweek): [
+                    int(row["points"])
+                    for _, row in sorted(results[(gameweek, arm, first, kind)].items())
+                ]
+                for gameweek in REPLAY_WEEKS
+            }
+            others = {
+                str(seed): [
+                    [gameweek, member, int(row["points"])]
                     for gameweek in REPLAY_WEEKS
-                }
+                    for member, row in sorted(results[(gameweek, arm, seed, kind)].items())
+                    if row["points"] != results[(gameweek, arm, first, kind)][member]["points"]
+                ]
                 for seed in seeds
             }
-            for kind in KINDS
-        }
+            table[arm][kind] = {"weeks": weeks, "other_seeds": others}
     return table
 
 
@@ -312,7 +353,18 @@ def build(work: Path) -> dict[str, Any]:
     missing = sorted(expected - set(results))
     if missing:
         raise ValueError(f"{len(missing)} solve results are missing, first {missing[0]!r}.")
-    unproved = sum(not row["proved"] for rows in results.values() for row in rows.values())
+    unproved = sorted(
+        [gameweek, arm, seed, kind, member, row["status"]]
+        for (gameweek, arm, seed, kind), rows in results.items()
+        for member, row in rows.items()
+        if not row["proved"]
+    )
+    statuses: dict[str, int] = defaultdict(int)
+    for rows in results.values():
+        for row in rows.values():
+            statuses[
+                f"{row['status']}, tie-break {'proved' if row['proved'] else 'not proved'}"
+            ] += 1
     candidates: dict[str, Any] = {}
     for arm in CANDIDATES:
         if arm == "control":
@@ -387,7 +439,19 @@ def build(work: Path) -> dict[str, Any]:
             str(gameweek): week["position_level_factors"]
             for gameweek, week in sorted(weeks.items())
         },
-        "unproved_solves": unproved,
+        "defcon_sharp_weights": {
+            str(gameweek): week["defcon_sharp_weights"] for gameweek, week in sorted(weeks.items())
+        },
+        "solves": {
+            "count": sum(len(rows) for rows in results.values()),
+            "by_status": dict(sorted(statuses.items())),
+            "unproved": unproved,
+            "limits": {
+                "deterministic_time": MEASUREMENT_DETERMINISTIC_TIME_LIMIT,
+                "wall_clock_seconds": MEASUREMENT_WALL_TIME_LIMIT_SECONDS,
+                "search_workers": 1,
+            },
+        },
         "control": control,
         "candidates": candidates,
         "oracles": oracles,
@@ -469,10 +533,166 @@ def markdown(record: Mapping[str, Any]) -> str:
             f"{_interval(entry['transfers']['interval_90'])} | "
             f"{_signed(entry['fixed']['mean'])} {_interval(entry['fixed']['interval_90'])} |"
         )
+    lines += [
+        "",
+        "## What the decisions see",
+        "",
+        "Both decisions read expected points alone. The one-week planner drops the appearance "
+        "chance before it builds its horizon and orders the bench by expected points, and the "
+        "fixed fifteen does the same, so an arm that changes only the chance reaches a "
+        "decision through the chance times the points if the player appears and through the "
+        "defensive contribution term, which is linear in the chance. Minutes never reach "
+        "either decision. The 147 development folds pass expected points only as well, so "
+        "the two harnesses see the same channel.",
+    ]
+    lines += _power(record) + _diagnosis(record["diagnosis"]) + _checks(record)
     lines += ["", "## Arms", ""]
     for arm, entry in {**record["candidates"], **record["oracles"]}.items():
         lines.append(f"- `{arm}`: {entry['description']}")
     return "\n".join(lines) + "\n"
+
+
+def _power(record: Mapping[str, Any]) -> list[str]:
+    lines = [
+        "",
+        f"## What a {PROSPECTIVE_WEEKS}-week prospective reading could detect",
+        "",
+        "The smallest mean gain a one-sided test would detect with 80% power over ten weeks "
+        "of fifteen members, from the spread of each candidate's weekly mean difference "
+        "here (seed 0).",
+        "",
+        "| Arm | Decision | Weekly spread | At 5% | At 2.5% |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    seed = str(record["solver_seeds"][0])
+    for arm, entry in record["candidates"].items():
+        for kind in KINDS:
+            r = entry[kind]["by_seed"][seed]
+            mde = r["minimum_detectable_gain_10_weeks"]
+            lines.append(
+                f"| {arm} | {kind} | {r['weekly_mean_spread']:.3f} | "
+                f"{mde['alpha_0.05']:.3f} | {mde['alpha_0.025']:.3f} |"
+            )
+    return lines
+
+
+def _diagnosis(diagnosis: Mapping[str, Any]) -> list[str]:
+    lines = [
+        "",
+        "## Where the control forecast missed",
+        "",
+        "Every market row of every week, control forecast against official points.",
+        "",
+        "| Position | Rows | Forecast | Realized | Ratio | Rows forecast 2+ | Ratio there |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for position, entry in diagnosis["calibration_by_position"].items():
+        a, b = entry["all_rows"], entry["forecast_at_least_2"]
+        lines.append(
+            f"| {position} | {a['player_weeks']} | {a['forecast']:.1f} | {a['realized']} | "
+            f"{a['realized_per_forecast']:.3f} | {b['player_weeks']} | "
+            f"{b['realized_per_forecast']:.3f} |"
+        )
+    lines += [
+        "",
+        "| Forecast band | Rows | Forecast | Realized | Ratio |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for band, entry in diagnosis["calibration_by_forecast_band"].items():
+        lines.append(
+            f"| {band} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
+            f"{entry['realized']} | {entry['realized_per_forecast']:.3f} |"
+        )
+    lines += [
+        "",
+        "Recent history is the newcomer proxy: no minutes in the five weeks before the "
+        "decision, read from the capture alone.",
+        "",
+        "| History class | Rows | Forecast | Realized | Ratio | Hauls of 10+ |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for name, entry in diagnosis["calibration_by_history"].items():
+        ratio = entry["realized_per_forecast"]
+        lines.append(
+            f"| {name} | {entry['player_weeks']} | {entry['forecast']:.1f} | "
+            f"{entry['realized']} | {'n/a' if math.isnan(ratio) else f'{ratio:.3f}'} | "
+            f"{entry['hauls_of_10_or_more']} |"
+        )
+    rule = diagnosis["availability_rule"]
+    lines += [
+        "",
+        f"The availability rule removed {rule['removed_rows']} modelled rows with a base "
+        f"forecast above 0.5; {rule['removed_rows_that_played']} of them played and scored "
+        f"{rule['points_of_removed_rows']} points in all.",
+        "",
+        "| Position | Declared defensive contribution term | Points awarded for it |",
+        "| --- | --- | --- |",
+    ]
+    for position, entry in diagnosis["defensive_contribution_by_position"].items():
+        lines.append(f"| {position} | {entry['declared_term']:.1f} | {entry['awarded']} |")
+    lines += [
+        "",
+        "Defenders and midfielders with a chance above 0.8, in fifths of the declared term:",
+        "",
+        "| Position | Fifth | Rows | Mean declared term | Mean awarded |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for position, fifths in diagnosis["defensive_contribution_by_term_fifth"].items():
+        for entry in fifths:
+            lines.append(
+                f"| {position} | {entry['fifth']} | {entry['rows']} | "
+                f"{entry['mean_declared_term']:.3f} | {entry['mean_awarded']:.3f} |"
+            )
+    lines += [
+        "",
+        "Players the control's own plans with transfers chose, seed 0:",
+        "",
+        "| Role | Players | Mean forecast | Mean realized | Played |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for role, entry in diagnosis["selection"].items():
+        lines.append(
+            f"| {role} | {entry['players']} | {entry['mean_forecast']:.3f} | "
+            f"{entry['mean_realized']:.3f} | {entry['played_share']:.3f} |"
+        )
+    return lines
+
+
+def _checks(record: Mapping[str, Any]) -> list[str]:
+    published = record["published_reproduction"]
+    invariance = [
+        f"{arm} {kind} {entry[kind]['seed_invariance']['decisions_differing']}"
+        for arm, entry in record["candidates"].items()
+        for kind in KINDS
+    ]
+    return [
+        "",
+        "## Checks",
+        "",
+        f"- Solves: {record['solves']['count']}; "
+        + "; ".join(f"{status}: {count}" for status, count in record["solves"]["by_status"].items())
+        + f". Unproved solves: {len(record['solves']['unproved'])}, each listed in the JSON "
+        "record and left out of every reading. Every solve ran one search worker under a "
+        f"deterministic limit of {record['solves']['limits']['deterministic_time']:g} with a "
+        f"wall clock of {record['solves']['limits']['wall_clock_seconds']:g} seconds far above "
+        "it, so a proved decision does not depend on the machine's speed.",
+        "- Member-weeks whose decision differs between the three seeds: "
+        + ", ".join(invariance)
+        + "; control "
+        + ", ".join(
+            f"{kind} {record['control'][kind]['seed_invariance']['decisions_differing']}"
+            for kind in KINDS
+        )
+        + ".",
+        f"- The bare base decided by today's planner gave the published points in "
+        f"{published['equal_points']} of {published['compared']} member-weeks; the rest were "
+        "published under earlier planning rules.",
+        "- GW4 states record neither purchase prices nor a squad selling value; every arm "
+        "plans them at the capture's prices, as that week's advice did.",
+        "- GW4 and GW5 bases were written before handoffs carried chances; the chances were "
+        "restored from a refit of the same declared model, checked to give back every served "
+        "number to 1e-9.",
+    ]
 
 
 def report(work: Path, json_output: Path, markdown_output: Path) -> None:
