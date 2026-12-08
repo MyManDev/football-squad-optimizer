@@ -2,7 +2,9 @@
 
 Protocol: `docs/research/crowd_transfer_prereg.md`.
 
-Exploratory. The development folds' crowd fields carry no timestamp, so this reading decides nothing; the shares are the latest earlier round's.
+Exploratory. The development folds' crowd fields carry no timestamp, so this reading decides nothing; the shares are the latest earlier round's. The record keeps the season rule's outcome on these folds under the key `registered_reading`, because the development mode shares the prospective mode's code; on these folds it is the rule applied to exploratory data, not a registered reading, and it decides nothing.
+
+Settings: intervals from the repository's season-aware moving-block bootstrap with label `crowd_transfer_v1`, blocks of 4 folds, 2,000 draws and 90% confidence, at seeds 0, 1 and 2; every solve on one search worker at solver seed 0 under the work-limit ladder of 5, 20, 80 and 320 units, with 8 decision processes in parallel.
 
 ## Transfer test, folds 9 to 147
 
