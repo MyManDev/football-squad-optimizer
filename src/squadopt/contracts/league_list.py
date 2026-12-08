@@ -62,15 +62,13 @@ def parse_league_list(document: Any) -> tuple[int, ...]:
     return ids
 
 
-def read_league_list(path: Path) -> tuple[int, ...]:
-    """The league ids the file at ``path`` lists."""
+def parse_league_list_text(text: str, source: Path) -> tuple[int, ...]:
+    """Validate the operator's league list, using its source in a JSON error."""
 
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise LeagueListError(f"No league list at {path}.") from error
+        document = json.loads(text)
     except ValueError as error:
-        raise LeagueListError(f"{path} does not parse as JSON.") from error
+        raise LeagueListError(f"{source} does not parse as JSON.") from error
     return parse_league_list(document)
 
 

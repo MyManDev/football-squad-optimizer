@@ -46,7 +46,6 @@ from squadopt.evaluation import (
     ScoringPolicy,
     evaluate_prepared_folds,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.component_handoff import HANDOFF_KEY, LOCKED_HOLDOUT_SEASON
 from squadopt.evaluation.promotion import PromotionPolicy
@@ -84,6 +83,7 @@ from squadopt.experiments.team_rating import (
 from squadopt.experiments.team_rating_cs import CsRemeasureConfig
 from squadopt.features import CrossSeasonConfig
 from squadopt.optimization.models import SolverStatus
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 DEFAULT_JSON_OUTPUT = REPOSITORY_ROOT / "docs" / "positional_defence.json"
 DEFAULT_MARKDOWN_OUTPUT = REPOSITORY_ROOT / "docs" / "positional_defence.md"

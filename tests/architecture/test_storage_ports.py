@@ -15,11 +15,8 @@ the annotation; this file holds what mypy does not see. Each registered adapter
   drift apart in a parameter's name, kind, default or annotation;
 - answers a sample call with what the wrapped `data` function answers for the same arguments.
 
-The registry is empty: ADR 0011 created the two homes before the first group lands, and the
-pull request that lands a group registers its adapters here, one entry per wrapped function,
-and deletes the one test that states the homes are empty. Both homes are docstrings only, with
-no barrel, and a port or adapter module that arrives without a registration fails the coverage
-test. While the registry is empty the per-adapter tests report an empty parameter set.
+Each port registers one example per method. A new module in either home without
+a registration fails the coverage test. Both package files remain docstrings only.
 """
 
 from __future__ import annotations
@@ -39,6 +36,9 @@ import pytest
 
 import squadopt.application.ports as ports_home
 import squadopt.platform.storage as storage_home
+from squadopt.application.ports.league_documents import LeagueDocuments
+from squadopt.contracts.league_tree import LEGACY_TREE, PublishedLeague
+from squadopt.platform.storage import league_documents as files
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
@@ -62,9 +62,46 @@ class Registration(NamedTuple):
     sample: Callable[[Path], Arguments]
 
 
-#: Every adapter of `squadopt.platform.storage`, one entry per wrapped `data` function,
-#: registered by the pull request that lands it.
-REGISTRY: tuple[Registration, ...] = ()
+EXAMPLE_LEAGUE = PublishedLeague(42, "Test league", "2026-27", 7, "leagues/42")
+PUBLICATION_TIME = "2026-10-01T09:00:00Z"
+
+
+def _directory_args(root: Path) -> Arguments:
+    return (root, [EXAMPLE_LEAGUE]), {"generated_at_utc": PUBLICATION_TIME}
+
+
+def _populated_directory(root: Path) -> Arguments:
+    files.write_league_directory(root, [EXAMPLE_LEAGUE], generated_at_utc=PUBLICATION_TIME)
+    return (root,), {}
+
+
+def _legacy_tree(root: Path) -> Arguments:
+    tree = root / LEGACY_TREE
+    tree.mkdir()
+    (tree / "members.json").write_text('{"payload":{"league_id":42}}', encoding="utf-8")
+    return (root,), {}
+
+
+def _plan(root: Path) -> Arguments:
+    (root / "plan.json").write_bytes(b'{"week":7}\n')
+    return (root, "plan.json"), {}
+
+
+def _tree_lookup(root: Path) -> Arguments:
+    _populated_directory(root)
+    return (root, 42), {}
+
+
+REGISTRY = tuple(
+    Registration(LeagueDocuments, files.LEAGUE_DOCUMENTS, method.__name__, method, sample)
+    for method, sample in (
+        (files.read_league_directory, _populated_directory),
+        (files.write_league_directory, _directory_args),
+        (files.legacy_tree_league_id, _legacy_tree),
+        (files.device_plan_sha256, _plan),
+        (files.find_league_tree, _tree_lookup),
+    )
+)
 
 #: The shared durable-state primitives `platform.storage` holds beside the adapters (ADR 0011,
 #: decision 3; moved there by the first unit pull request): the queue lock, the store probe,
@@ -154,20 +191,6 @@ def test_the_registry_covers_every_module_of_both_homes() -> None:
         for module in sorted(registered_ports)
         if module not in PORT_HOMES and module.rpartition(".")[0] not in PORT_HOMES
     ] == []
-
-
-def test_the_homes_hold_no_module_until_the_first_group_lands() -> None:
-    """The one test the first group's pull request deletes: both homes hold no adapter today.
-
-    It states the empty registry as a fact of this tree, rather than leaving it to a
-    parametrize that matched nothing; the coverage test above keeps the registry and the homes
-    in step once it goes. The storage home already holds the shared primitives, which are not
-    adapters.
-    """
-
-    assert _modules(PORTS) == set()
-    assert _modules(STORAGE) == SHARED_PRIMITIVES
-    assert REGISTRY == ()
 
 
 @each_adapter

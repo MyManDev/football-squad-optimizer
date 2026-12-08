@@ -6,6 +6,8 @@ import { DevicePlanRefused } from "../solve/week";
 
 export type HorizonRequest = DevicePlanRequest & { window: 3 | 5 };
 
+export const HORIZON_CEILING_SECONDS = 60;
+
 export type HorizonReply =
   | { id: number; kind: "answer"; answer: DeviceHorizonAnswer }
   | { id: number; kind: "refused"; status: string; stage: string }

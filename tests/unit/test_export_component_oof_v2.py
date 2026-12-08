@@ -25,8 +25,9 @@ from scripts.export_component_oof import (
 from squadopt.backtest.splits import DecisionPoint
 from squadopt.data.errors import DataError
 from squadopt.evaluation import DEVELOPMENT_OOF_CONTRACT_VERSION as READER_DEVELOPMENT_CONTRACT
-from squadopt.evaluation import EvaluationValidationError, read_phase_c_component_handoff
+from squadopt.evaluation import EvaluationValidationError
 from squadopt.features.component_targets import build_component_targets
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_dataset import (
     COMPONENT_DEVELOPMENT_SEASONS_V2,
     COMPONENT_TRAINING_SEASONS,
