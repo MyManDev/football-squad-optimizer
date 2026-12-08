@@ -33,7 +33,6 @@ from squadopt.application.advice import (
     TOP100_LIMIT,
     AdviseEntryRequest,
     HorizonBuilder,
-    _requested_picks,
     advise_entry,
     advise_with_managers_word,
     advise_with_top100,
