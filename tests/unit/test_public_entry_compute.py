@@ -2,7 +2,7 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from unittest.mock import Mock
 
@@ -11,15 +11,22 @@ import pytest
 from fastapi.testclient import TestClient
 from tests.fixtures.backend_app import app_for_capture
 from tests.unit import test_advice_worker as worker_tests
+from tests.unit.test_advice_read import _valid_advice_document
 
 from squadopt.api.runtime import app_for_backend
-from squadopt.platform.advice_documents import league_capabilities_schema
+from squadopt.application.advice_capabilities import (
+    MEMBER_WINDOWS,
+    PREDICTION_MODELS,
+    TOP100_WEIGHTS,
+)
+from squadopt.platform.advice_cache import advice_cache_key
+from squadopt.platform.advice_documents import league_capabilities_schema, validate_advice_document
 from squadopt.platform.advice_queue import run_advice_worker_once
 from squadopt.platform.advice_read import AdviceBackendNotReadyError, advice_context_identity
 from squadopt.platform.advice_submit import FixedWindowRateLimiter
 from squadopt.platform.advice_worker import build_advice_compute
 from squadopt.platform.backend_runtime import CANONICAL_SITE_ORIGIN, SITE_ORIGINS, build_backend
-from squadopt.platform.public_entry_inputs import MAX_BUNDLE_BYTES
+from squadopt.platform.public_entry_inputs import MAX_BUNDLE_BYTES, PUBLIC_ENTRY_SWITCH
 
 ENTRY = 987654
 BODY = {"strategy": "saf-puan", "window": 1}
@@ -350,7 +357,7 @@ def test_public_capabilities_name_the_pure_points_menu_and_the_pinned_teams_chip
     jsonschema.validate(document, league_capabilities_schema())
     assert document["league_id"] == league
     assert document["capture_snapshot_id"] == backend.contexts.current().capture_snapshot_id
-    assert set(document["strategies"]) == {"saf-puan", "ortak-koru", "fark-yarat"}
+    assert set(document["strategies"]) == {"saf-puan"}
     assert document["strategies"]["saf-puan"] == {"windows": [1], "requires_rival": False}
     assert document["chips"]["strategy"]["windows"] == [1]
     assert document["chips"]["held_by_entry"] == {}
@@ -370,38 +377,82 @@ def test_public_capabilities_are_disabled_until_the_deployment_opts_in(tmp_path,
     assert response.status_code == 503
 
 
-def test_a_public_team_is_planned_against_a_public_rival_whose_inputs_are_pinned_too(public):
-    """A rival strategy fetches and pins the rival beside the member, and the worker solves it."""
-    backend, client, fetch = public
-    rival = ENTRY + 1
-    route = f"/api/v1/public/leagues/239/entries/{ENTRY}/advice"
-    body = {"strategy": "fark-yarat", "window": 1, "rival_entry_id": rival}
-    accepted = client.post(route, json=body)
-    assert accepted.status_code == 202, accepted.text
-    assert sorted(call.args for call in fetch.call_args_list) == [(ENTRY, 2), (rival, 2)]
-    context = backend.contexts.current()
-    assert backend.public_inputs.fingerprint(context, rival)
-    completed = run_advice_worker_once(
-        backend.queue,
-        backend.cache,
-        build_advice_compute(
-            backend.contexts, backend.job_specs, public_inputs=backend.public_inputs
-        ),
-        at_utc=worker_tests.world_module.GW2_CAPTURED_AT,
-    )
-    assert completed.status == "completed", completed
-    served = client.get(route, params={"strategy": "fark-yarat", "window": 1, "rival": rival})
-    assert served.status_code == 200, served.text
-    payload = served.json()["payload"]
-    assert payload["entry_id"] == ENTRY
-    assert len(payload["starting_xi"]) == 11
-    # Both pins stand for the capture: a pure-points request afterwards fetches nothing more.
-    plain = client.post(route, json=BODY)
-    assert plain.status_code == 202, plain.text
-    assert fetch.call_count == 2
+@pytest.fixture(scope="module")
+def retired_routes(tmp_path_factory):
+    with pytest.MonkeyPatch.context() as patch:
+        backend = worker_tests._deployment(
+            tmp_path_factory.mktemp("retired-routes"), patch, public_entries=True
+        )["backend"]
+        # A retired selection must not fetch public inputs or file a job.
+        fetch = Mock(side_effect=AssertionError("unexpected public input read"))
+        patch.setattr(backend.public_inputs, "_fetch", fetch)
+        with TestClient(
+            app_for_capture(backend, worker_tests.world_module.GW2_CAPTURED_AT)
+        ) as client:
+            yield client, backend
+        fetch.assert_not_called()
+        assert backend.queue.jobs() == ()
 
-    capabilities = client.get(f"/api/v1/public/leagues/239/entries/{ENTRY}/capabilities").json()
-    assert capabilities["strategies"]["fark-yarat"] == {
-        "windows": [1],
-        "requires_rival": True,
-    }
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+@pytest.mark.parametrize("scope", ["", "public/"], ids=["captured", "public"])
+@pytest.mark.parametrize("strategy", ["ortak-koru", "fark-yarat"])
+@pytest.mark.parametrize("window", MEMBER_WINDOWS)
+@pytest.mark.parametrize("top100_weight", TOP100_WEIGHTS)
+@pytest.mark.parametrize("model", PREDICTION_MODELS)
+def test_retired_rival_request_is_refused(
+    retired_routes, method, scope, strategy, window, top100_weight, model
+):
+    client, _ = retired_routes
+    league, entry = worker_tests.LEAGUE_ID, worker_tests.ENTRY_ID
+    route = f"/api/v1/{scope}leagues/{league}/entries/{entry}/advice"
+    fields = dict(strategy=strategy, window=window, top100_weight=top100_weight, model=model)
+    if method == "GET":
+        response = client.get(route, params={**fields, "rival": worker_tests.RIVAL_ID})
+    else:
+        response = client.post(route, json={**fields, "rival_entry_id": worker_tests.RIVAL_ID})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "UNSUPPORTED_ADVICE_REQUEST"
+
+
+@pytest.mark.parametrize("scope", ["", "public/"], ids=["captured", "public"])
+@pytest.mark.parametrize("strategy", ["ortak-koru", "fark-yarat"])
+def test_previously_cached_rival_answer_remains_readable_but_is_never_served(
+    public, scope, strategy, monkeypatch
+):
+    backend, client, _ = public
+    context = backend.contexts.current()
+    entry, rival, league = worker_tests.ENTRY_ID, worker_tests.RIVAL_ID, worker_tests.LEAGUE_ID
+    switches = {}
+    if scope:
+        for team in (entry, rival):
+            backend.public_inputs.prepare(context, team)
+        switches[PUBLIC_ENTRY_SWITCH] = {
+            "fingerprint": backend.public_inputs.fingerprint(context, entry),
+            "rival_fingerprint": backend.public_inputs.fingerprint(context, rival),
+        }
+    key = advice_cache_key(
+        **asdict(context),
+        entry_id=entry,
+        league_id=league,
+        strategy=strategy,
+        window=1,
+        rival_entry_id=rival,
+        strategy_uses_rival=True,
+        switches=switches,
+    )
+    old = json.loads(_valid_advice_document(entry))
+    old["payload"].update(mode=strategy, rival_entry_id=rival, gameweek=context.gameweek)
+    saved = json.dumps(old).encode()
+    validate_advice_document(saved)
+    backend.cache.put(key, saved)
+    assert backend.cache.get(key) == saved
+
+    def unexpected_lookup(_key):
+        pytest.fail("Refused selections must not look up a cached answer.")
+
+    monkeypatch.setattr(backend.cache, "get", unexpected_lookup)
+    route = f"/api/v1/{scope}leagues/{league}/entries/{entry}/advice"
+    response = client.get(route, params={"strategy": strategy, "window": 1, "rival": rival})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "UNSUPPORTED_ADVICE_REQUEST"

@@ -129,7 +129,7 @@ def test_a_filed_job_is_polled_to_completion_and_the_answer_read_back(
     polls = [path for _method, path, _body in stub.requests if path.endswith(JOB)]
     assert len(polls) == 3
     posted = [body for method, _path, body in stub.requests if method == "POST"]
-    assert posted == [{"strategy": "saf-puan", "window": 1, "rival_entry_id": None}]
+    assert posted == [{"strategy": "saf-puan", "window": 1}]
     assert stub.requests[-1][1].endswith("/advice?strategy=saf-puan&window=1")
     assert stub.user_agents == {smoke.USER_AGENT}
 
@@ -209,15 +209,15 @@ def test_an_allowed_origin_is_reported(backend: tuple[StubBackend, str]) -> None
     assert f"cors: {ORIGIN} allowed" in lines
 
 
-def test_a_rival_is_sent_in_the_body_and_the_read(backend: tuple[StubBackend, str]) -> None:
+@pytest.mark.parametrize("selection", [["--rival", "202"], ["--strategy", "ortak-koru"]])
+def test_rival_smoke_options_are_rejected_before_any_http_request(
+    backend: tuple[StubBackend, str], selection: list[str]
+) -> None:
     stub, base_url = backend
-
-    code, _lines = _run(base_url, rival_entry_id=202)
-
-    assert code == 0
-    posted = [body for method, _path, body in stub.requests if method == "POST"]
-    assert posted == [{"strategy": "saf-puan", "window": 1, "rival_entry_id": 202}]
-    assert stub.requests[-1][1].endswith("&rival=202")
+    with pytest.raises(SystemExit) as error:
+        smoke.main(["--base-url", base_url, "--league", "1", "--entry", "1", *selection])
+    assert error.value.code == 2
+    assert stub.requests == []
 
 
 def test_nothing_listening_is_a_failure_not_a_traceback() -> None:

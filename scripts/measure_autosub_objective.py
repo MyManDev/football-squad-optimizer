@@ -65,12 +65,12 @@ import pandas as pd
 from squadopt.evaluation.component_handoff import (
     DEVELOPMENT_OOF_CONTRACT_VERSION,
     PhaseCComponentHandoff,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.promotion import PromotionPolicy
 from squadopt.evaluation.scoring import score_frozen_squad_decision
 from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.optimization.coefficients import scale_expected_points
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.integration import PredictionProvenance, prepare_optimizer_projection
 from squadopt.scenarios.components import (
     ComponentScenarioInputs,

@@ -107,6 +107,7 @@ from squadopt.live.recommendation import (
     read_inputs,
 )
 from squadopt.optimization.coefficients import scale_expected_points
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 
@@ -595,7 +596,9 @@ def reading(scored: Sequence[tuple[WeekDecisions, Mapping[str, float]]]) -> dict
 def _development(arguments: argparse.Namespace) -> DevelopmentWeeks:
     handoff = arguments.handoff_dir
     return load_development_weeks(
-        arguments.archive_root, *(handoff / name for name in COMPONENT_FILES)
+        arguments.archive_root,
+        *(handoff / name for name in COMPONENT_FILES),
+        read_handoff=read_phase_c_component_handoff,
     )
 
 

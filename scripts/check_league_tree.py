@@ -36,8 +36,8 @@ from squadopt.contracts.league_tree import (
     LEAGUE_DIRECTORY_CONTRACT_VERSION,
     LEAGUE_DIRECTORY_FILE,
     LEGACY_TREE,
-    device_plan_sha256,
 )
+from squadopt.platform.storage.league_documents import device_plan_sha256
 
 LIMIT = re.compile(
     r"^The plan was chosen with the Top 100 influence at (\d+); every expected-points "

@@ -47,7 +47,7 @@ from squadopt.application.weekly_suggestion_eval import (
     review_member_weeks,
 )
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE
-from squadopt.contracts.league_tree import LEAGUE_DIRECTORY_FILE, find_league_tree
+from squadopt.contracts.league_tree import LEAGUE_DIRECTORY_FILE
 from squadopt.data.atomic import replace_retrying
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
@@ -119,6 +119,7 @@ class SettledPublicationResult:
 #: The league tree release check of a ``data`` directory, returning its findings. It runs
 #: on the accepted tree and on the candidate before the candidate is written; a finding
 #: the candidate has and the accepted tree does not refuses the candidate.
+FindLeagueTree = Callable[[Path, int], Path | None]
 LeagueTreeCheck = Callable[[Path], Sequence[str]]
 
 _CONTRACT_VERSION = re.compile(r"[a-z0-9_]+")
@@ -144,27 +145,27 @@ def _document(content: bytes, name: str) -> dict[str, Any]:
     return value
 
 
-def _tree_name(request: SettledPublicationRequest) -> str:
+def _tree_name(request: SettledPublicationRequest, *, find_tree: FindLeagueTree) -> str:
     """The league's tree in the accepted site, relative to the site root (``data/...``).
 
     The candidate is a copy of the accepted tree, so the same name holds on both sides:
     a settled publish rewrites a tree, it never moves one.
     """
 
-    tree = find_league_tree(request.accepted_dir / "data", request.league_id)
+    tree = find_tree(request.accepted_dir / "data", request.league_id)
     if tree is None:
         raise DataError(f"The accepted tree does not publish league {request.league_id}.")
     return tree.relative_to(request.accepted_dir).as_posix()
 
 
-def _allowed(name: str, request: SettledPublicationRequest) -> bool:
+def _allowed(name: str, request: SettledPublicationRequest, *, find_tree: FindLeagueTree) -> bool:
     if {"advice", "entries"} & set(Path(name).parts):
         return False
     if name.startswith(f"data/{request.season}/"):
         return True
     # series-horizon is derived from the SAME history rows and names the same
     # member-week key set, so histories and this companion travel together.
-    tree = _tree_name(request)
+    tree = _tree_name(request, find_tree=find_tree)
     if name in (
         f"{tree}/members.json",
         f"{tree}/scoreboard.json",
@@ -179,7 +180,7 @@ def _allowed(name: str, request: SettledPublicationRequest) -> bool:
 
 
 def _preflight(
-    request: SettledPublicationRequest,
+    request: SettledPublicationRequest, *, find_tree: FindLeagueTree
 ) -> tuple[dict[str, bytes], dict[str, Any], CapturedSnapshot, dict[int, EntryGameweekPoints]]:
     league = _approved_league()
     if (request.season, request.gameweek, request.league_id) != (
@@ -204,7 +205,7 @@ def _preflight(
     if any(out.is_relative_to(p.resolve()) or p.resolve().is_relative_to(out) for p in inputs):
         raise DataError("Output must be separate from every input path.")
     accepted = _files(request.accepted_dir)
-    name = f"{_tree_name(request)}/members.json"
+    name = f"{_tree_name(request, find_tree=find_tree)}/members.json"
     if name not in accepted:
         raise DataError(f"Accepted tree is missing {name}")
     members = _document(accepted[name], name)
@@ -219,7 +220,7 @@ def _preflight(
     ids = EntryRegistry.load(request.registry_path).ids()
     if len(ids) != 15 or len(rows) != 15 or {row.get("entry_id") for row in rows} != set(ids):
         raise DataError("The accepted tree and registry must identify the same fifteen members.")
-    tree = _tree_name(request)
+    tree = _tree_name(request, find_tree=find_tree)
     for path, content in accepted.items():
         if Path(path).name == "recommendation.json":
             decision_week = _document(content, path)["payload"].get("gameweek")
@@ -277,7 +278,9 @@ def _preflight(
         season=request.season,
         league_id=request.league_id,
         entry_ids=ids,
-        published=published_advice_captures(request.accepted_dir / _tree_name(request)),
+        published=published_advice_captures(
+            request.accepted_dir / _tree_name(request, find_tree=find_tree)
+        ),
     )
     for entry_id, reviewed_weeks in reviews.items():
         if any(week.gameweek > request.gameweek for week in reviewed_weeks):
@@ -291,7 +294,9 @@ def _preflight(
             )
         if reviewed.outcome_snapshot_id != request.snapshot_id:
             raise DataError(f"Member {entry_id} history did not settle on the named capture.")
-        advice_path = f"{_tree_name(request)}/advice/{entry_id}/saf-puan/1.json"
+        advice_path = (
+            f"{_tree_name(request, find_tree=find_tree)}/advice/{entry_id}/saf-puan/1.json"
+        )
         # WeekReview carries advice_sha256: the canonical payload digest, not
         # published_sha256 (the envelope's original bytes and publication clock).
         payload = (
@@ -323,14 +328,14 @@ def _preflight(
 
 
 def _carry_scoreboard_evidence(
-    request: SettledPublicationRequest, document: dict[str, Any]
+    request: SettledPublicationRequest, document: dict[str, Any], *, find_tree: FindLeagueTree
 ) -> None:
     """Retain independent historical cells, with their original week and sources.
 
     These cells do not enter the builder's system/member/game cumulative arithmetic.
     GW5 evidence is a separate approval: never infer it from an earlier comparison.
     """
-    name = f"{_tree_name(request)}/scoreboard.json"
+    name = f"{_tree_name(request, find_tree=find_tree)}/scoreboard.json"
     source = request.accepted_dir / name
     if not source.exists():
         return
@@ -384,6 +389,8 @@ def _publish_scoreboard(
     snapshot: CapturedSnapshot,
     candidate: Path,
     ids: tuple[int, ...],
+    *,
+    find_tree: FindLeagueTree,
 ) -> None:
     # Both publication paths render persisted outcomes. Settlement is an explicit
     # write-once operation, never a side effect of building the scoreboard.
@@ -399,8 +406,8 @@ def _publish_scoreboard(
         cohort=None,
         generated_at_utc=snapshot.metadata.captured_at_utc,
     )
-    _carry_scoreboard_evidence(request, document)
-    (candidate / _tree_name(request) / "scoreboard.json").write_text(
+    _carry_scoreboard_evidence(request, document, find_tree=find_tree)
+    (candidate / _tree_name(request, find_tree=find_tree) / "scoreboard.json").write_text(
         json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
         newline="\n",
@@ -586,7 +593,10 @@ def _check_candidate(
 
 
 def publish_settled(
-    request: SettledPublicationRequest, *, league_tree_check: LeagueTreeCheck | None = None
+    request: SettledPublicationRequest,
+    *,
+    find_tree: FindLeagueTree,
+    league_tree_check: LeagueTreeCheck | None = None,
 ) -> SettledPublicationResult:
     """Build a complete scratch candidate, or expose no candidate at all on refusal.
 
@@ -594,8 +604,8 @@ def publish_settled(
     candidate, before the candidate is written. The command line passes
     ``scripts.check_league_tree``, which this package cannot import.
     """
-    accepted, members, snapshot, scores = _preflight(request)
-    accepted_tree = request.accepted_dir / _tree_name(request)
+    accepted, members, snapshot, scores = _preflight(request, find_tree=find_tree)
+    accepted_tree = request.accepted_dir / _tree_name(request, find_tree=find_tree)
     try:
         prior_identity = check_tree_identity(accepted_tree)
     except ValueError as error:
@@ -643,7 +653,7 @@ def publish_settled(
                 raise DataError(
                     f"Season publisher needs a path outside the approved list: data/{path}"
                 )
-        _publish_scoreboard(request, snapshot, candidate, tuple(scores))
+        _publish_scoreboard(request, snapshot, candidate, tuple(scores), find_tree=find_tree)
         publish_suggestion_histories(
             record_root=request.record_root,
             snapshot_root=request.snapshot_root,
@@ -651,8 +661,10 @@ def publish_settled(
             season=request.season,
             league_id=request.league_id,
             entry_ids=tuple(scores),
-            out_dir=candidate / _tree_name(request),
-            published=published_advice_captures(request.accepted_dir / _tree_name(request)),
+            out_dir=candidate / _tree_name(request, find_tree=find_tree),
+            published=published_advice_captures(
+                request.accepted_dir / _tree_name(request, find_tree=find_tree)
+            ),
         )
         members["generated_at_utc"] = stamp
         members["payload"]["scored_gameweek"] = request.gameweek
@@ -663,7 +675,7 @@ def publish_settled(
                 transfer_cost=score.transfer_cost,
                 total_points=score.total_points,
             )
-        (candidate / _tree_name(request) / "members.json").write_text(
+        (candidate / _tree_name(request, find_tree=find_tree) / "members.json").write_text(
             json.dumps(members, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
             encoding="utf-8",
             newline="\n",
@@ -679,7 +691,7 @@ def publish_settled(
             )
         if prior_identity is not None:
             record_tree_identity(
-                candidate / _tree_name(request),
+                candidate / _tree_name(request, find_tree=find_tree),
                 source_snapshot_id=prior_identity["source_snapshot_id"],
             )
         proposed = _files(candidate)
@@ -691,7 +703,7 @@ def publish_settled(
             )
         )
         for path in changed:
-            if not _allowed(path, request):
+            if not _allowed(path, request, find_tree=find_tree):
                 raise DataError(f"Publisher changed a path outside the approved list: {path}")
         checks = _check_candidate(candidate / "data", request, league_tree_check)
         if _files(request.accepted_dir) != accepted:

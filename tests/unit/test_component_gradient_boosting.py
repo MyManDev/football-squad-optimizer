@@ -20,7 +20,7 @@ from scripts.compare_component_oof_development import main as compare_main
 from scripts.export_component_oof import DEVELOPMENT_OOF_CONTRACT_VERSION, main
 from tests.unit.test_export_component_oof_v2 import LOCKED, NEW, OLD, THREE, _run_export
 
-from squadopt.evaluation import read_phase_c_component_handoff
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_models import (
     COMPONENT_MODEL_VERSION,
     EQUAL_WEIGHTING,

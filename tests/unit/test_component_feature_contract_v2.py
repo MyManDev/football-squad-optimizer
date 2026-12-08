@@ -33,8 +33,8 @@ from tests.unit.test_export_component_oof_v2 import (
 )
 
 from squadopt.data.errors import DataError
-from squadopt.evaluation import read_phase_c_component_handoff
 from squadopt.features.component_targets import build_component_targets
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_dataset import (
     COMPONENT_FEATURE_CONFIG_V2,
     FEATURE_CONTRACT_VERSION,

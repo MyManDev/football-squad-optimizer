@@ -45,6 +45,7 @@ from squadopt.application.league_views import (
 from squadopt.application.manager_words import ManagerWords, load_manager_words
 from squadopt.application.player_figures import player_figures
 from squadopt.application.player_names import game_names, with_game_short_names
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.application.top100_weight import (
     Top100Counts,
@@ -66,13 +67,9 @@ from squadopt.contracts.league_tree import (
     PublishedLeague,
     device_plan_capture,
     device_plan_path,
-    device_plan_sha256,
     league_tree,
     league_tree_dir,
-    legacy_tree_league_id,
     player_figures_path,
-    read_league_directory,
-    write_league_directory,
 )
 from squadopt.data.atomic import replace_retrying
 from squadopt.data.errors import DataError
@@ -481,6 +478,7 @@ def prepare_league_publication(
 def publish_league(
     request: LeaguePublicationRequest,
     *,
+    league_documents: LeagueDocuments,
     mapper: MemberMapper = map,
     on_prepared: Callable[[PreparedLeaguePublication], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
@@ -502,6 +500,7 @@ def publish_league(
         read_capture=read_capture,
         on_stage=on_stage,
         baselines=baselines,
+        league_documents=league_documents,
     )
 
 
@@ -590,7 +589,9 @@ def purchase_prices_note(
     return "; ".join([note, *reasons])
 
 
-def adopt_legacy_tree(site_data_root: Path, league_id: int) -> tuple[str, Path] | None:
+def adopt_legacy_tree(
+    site_data_root: Path, league_id: int, *, league_documents: LeagueDocuments
+) -> tuple[str, Path] | None:
     """Make the legacy tree the league's own before a publication into the new layout.
 
     A site from before the directory carries the league under ``data/league/``; the
@@ -606,10 +607,10 @@ def adopt_legacy_tree(site_data_root: Path, league_id: int) -> tuple[str, Path] 
     legacy = root / LEGACY_TREE
     if not legacy.is_dir():
         return None
-    if read_league_directory(root):
+    if league_documents.read_league_directory(root):
         shutil.rmtree(legacy)
         return ("removed", legacy)
-    named = legacy_tree_league_id(root)
+    named = league_documents.legacy_tree_league_id(root)
     if named != league_id:
         raise LeagueDirectoryError(
             f"{legacy} names league {named}, not league {league_id}; it cannot be adopted."
@@ -636,7 +637,7 @@ def records_advice_for(league_id: int) -> bool:
 
 
 def settle_legacy_tree(
-    site_data_root: Path, league_ids: Sequence[int]
+    site_data_root: Path, league_ids: Sequence[int], *, league_documents: LeagueDocuments
 ) -> tuple[str, int | None] | None:
     """Settle a tree from before the league directory before any league renders.
 
@@ -652,10 +653,10 @@ def settle_legacy_tree(
     legacy = root / LEGACY_TREE
     if not legacy.is_dir():
         return None
-    if read_league_directory(root):
+    if league_documents.read_league_directory(root):
         shutil.rmtree(legacy)
         return ("removed", None)
-    named = legacy_tree_league_id(root)
+    named = league_documents.legacy_tree_league_id(root)
     if named is None:
         raise LeagueDirectoryError(
             f"{legacy} has no readable members.json naming its league; it cannot be adopted."
@@ -665,7 +666,7 @@ def settle_legacy_tree(
             f"{legacy} names league {named}, which this publication does not render; it "
             "cannot be adopted."
         )
-    adopt_legacy_tree(root, named)
+    adopt_legacy_tree(root, named, league_documents=league_documents)
     return ("adopted", named)
 
 
@@ -838,7 +839,9 @@ def league_tree_capture(tree: Path) -> str | None:
     return None
 
 
-def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> list[PublishedLeague]:
+def leagues_beside(
+    site_data_root: Path, league_id: int, snapshot_id: str, *, league_documents: LeagueDocuments
+) -> list[PublishedLeague]:
     """The other leagues a build of ``league_id`` alone keeps in the site's directory.
 
     A league whose tree is gone is not kept. One rendered from another capture refuses
@@ -848,7 +851,7 @@ def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> li
 
     root = Path(site_data_root)
     kept: list[PublishedLeague] = []
-    for line in read_league_directory(root):
+    for line in league_documents.read_league_directory(root):
         if line.league_id == league_id:
             continue
         tree = root / Path(*PurePosixPath(line.path).parts)
@@ -876,7 +879,10 @@ def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> li
                     "would leave the site on two captures. Rebuild every league with the "
                     "weekly run's league list."
                 )
-            if device_plan_sha256(root, line.device_plan) != line.device_plan_sha256:
+            if (
+                league_documents.device_plan_sha256(root, line.device_plan)
+                != line.device_plan_sha256
+            ):
                 raise DataError(
                     f"The site lists league {line.league_id} with a device-plan table whose "
                     f"bytes are not the ones its line names ({line.device_plan}). Rebuild every "
@@ -889,6 +895,7 @@ def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> li
 def publish_prepared_league(
     prepared: PreparedLeaguePublication,
     *,
+    league_documents: LeagueDocuments,
     mapper: MemberMapper = map,
     beside: Sequence[PublishedLeague] = (),
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
@@ -922,7 +929,7 @@ def publish_prepared_league(
     site_data = request.out_dir / "data"
     # A tree from before the directory is this league's: adopted before anything reads
     # or writes the league's path, so its histories carry over.
-    legacy = settle_legacy_tree(site_data, (request.league_id,))
+    legacy = settle_legacy_tree(site_data, (request.league_id,), league_documents=league_documents)
     out_dir = league_tree_dir(site_data, request.league_id)
     manager_words = load_publication_manager_words(request, read_capture=read_capture)
     if manager_words is not None and (manager_words.season, manager_words.gameweek) != (
@@ -1071,11 +1078,11 @@ def publish_prepared_league(
         path=league_tree(report.league_id).as_posix(),
         device_plan=device_plan_path(request.snapshot_id).as_posix(),
         # The table's version: a republish of the capture replaces the file at this path.
-        device_plan_sha256=device_plan_sha256(
+        device_plan_sha256=league_documents.device_plan_sha256(
             site_data, device_plan_path(request.snapshot_id).as_posix()
         ),
     )
-    directory = write_league_directory(
+    directory = league_documents.write_league_directory(
         site_data,
         [*(line for line in beside if line.league_id != published.league_id), published],
         generated_at_utc=report.generated_at_utc,
