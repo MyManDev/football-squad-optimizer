@@ -1,0 +1,138 @@
+% Supplementary material for "What Does the Fantasy Crowd Add to an Exact Squad Planner?"
+% Build: after the tables step, pdflatex three times from this directory with -output-directory ../../artifacts/paper_crowd.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\pending}[1]{\textcolor{gray}{[#1]}}
+\newcommand{\datadir}{../../artifacts/paper_crowd}
+% A table body is read with the primitive input, which a tabular accepts before a rule.
+\makeatletter\newcommand{\tablebody}[1]{\@@input \datadir/#1 }\makeatother
+\input{\datadir/numbers.tex}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\emergencystretch=2em
+
+\title{Supplementary Material: What Does the Fantasy Crowd Add to an Exact Squad Planner?}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{The Planner's Programme}
+\label{sec:formulation}
+
+Let $N$ be the players of a gameweek, each with a position $g(i)\in\{\mathrm{GK},\mathrm{DEF},\mathrm{MID},\mathrm{FWD}\}$, a club $k(i)$, a price $p_i$ in tenths of a million and a forecast $m_i\ge 0$ of expected points. The forecast is scaled to an integer, $\hat m_i=\lfloor 1000\,m_i+\tfrac12\rfloor$. Three binary variables describe a decision: $x_i$ (in the squad), $y_i$ (starts) and $c_i$ (captain). The planner solves
+\begin{align}
+\max_{x,y,c}\quad & \sum_{i\in N}\hat m_i\,\bigl(y_i+c_i\bigr)+\tfrac{1}{10}\sum_{i\in N}\hat m_i\,\bigl(x_i-y_i\bigr) \label{eq:objective}\\
+\text{subject to}\quad & \sum_{i\in N}x_i=15,\qquad \sum_{i:\,g(i)=g}x_i=n_g\quad\text{for each position } g, \\
+& \sum_{i:\,k(i)=k}x_i\le 3\quad\text{for each club } k,\qquad \sum_{i\in N}p_i\,x_i\le 1000,\\
+& \sum_{i\in N}y_i=11,\qquad \ell_g\le\sum_{i:\,g(i)=g}y_i\le u_g\quad\text{for each position } g,\\
+& \sum_{i\in N}c_i=1,\qquad c_i\le y_i\le x_i\quad\text{for each } i,\\
+& x_i,y_i,c_i\in\{0,1\},
+\end{align}
+with squad counts $n=(2,5,5,3)$ and starting bounds $\ell=(1,3,2,1)$ and $u=(1,5,5,3)$ for goalkeepers, defenders, midfielders and forwards. The captain's forecast enters the objective a second time through $c_i$, and the bench enters at a tenth of its forecast. Among optimal solutions a second solve with the objective fixed at its optimum chooses lexicographically by a fixed player order: the captain first, then the starters, then the squad, so equal objectives never leave the choice to the solver. The vice-captain is the starter with the second-highest forecast, and the bench is ordered with the goalkeeper first and the outfield players by forecast.
+
+The programme is solved by a constraint programming solver with one search worker at seed 0. Its budget is a ladder of deterministic work limits, 5, 20, 80 and 320 units, climbed until a rung proves the optimum. The work limit, not the clock, ends a rung, so which decisions are proved does not depend on the machine. A wall-clock guard of 3,600 seconds a rung exists only to stop a runaway solve, and a decision any of whose rungs reached it would count as unproved; on the development gameweeks the longest single solve took \devLongestSolve\ seconds. Of \devSolves\ development solves, \devSolvesProved\ were proved; the record lists the others.
+
+\paragraph{The Crowd's Squad:} The template maximizes the total holding share of fifteen legal players under the same squad, club and budget rules, then the total share of a legal eleven within them, each as a proved optimum under the ladder's top work limit, with the same lexicographic tie-break. Its captain and vice-captain are its two most-held starters.
+
+\paragraph{The Crossed Squads:} The two crossed squads of Section~5 keep a squad, an eleven and a bench and re-choose only the captain and vice-captain. The planner's eleven under the crowd's rule takes its two most-held starters; the crowd's eleven under the planner's rule takes the two starters the planner's forecast rates highest. Ties go to the lower player identifier.
+
+\section{The Registered Season Test}
+\label{sec:protocol}
+
+\paragraph{Question:} For single-gameweek squads chosen afresh from the opening budget by the exact planner, does adding the share of managers holding each player and the week's net transfers into him raise realized official points by at least 1.5 points a gameweek?
+
+\paragraph{Population:} Season 2026--27, gameweeks 15 to 38. The recalibrations for gameweek $t$ use every earlier non-void gameweek from gameweek 6, so gameweek 15 trains on nine gameweeks and gameweek 38 on up to thirty-two. The outcome of a scored gameweek reaches its own decisions in no way.
+
+\paragraph{Inputs:} Each gameweek is bound to the decision capture that the public forecast record names, the last forecast published before the deadline; the capture time must precede the publication time, and both the deadline. The issued forecast is the stored one for that capture that reproduces every published value at the record's precision, and exactly one must exist. A gameweek issued under the registered forecast is used as issued, and one issued under its base is rebuilt from the same capture, as the weekly builder does from gameweek 15. A gameweek whose deciding run served another model is bound through the registered forecast, or else its base, that the same run stored for the same capture; a gameweek that cannot be bound in one of these ways is void, neither trains nor scores, and is listed. The crowd's terms come from the capture's public player list: the holding share, the transfers in and out since the previous deadline and the number of managers. Official points are the public record's checked values, and every captured point total must equal the record's.
+
+\paragraph{Forecasts, Solver and Reading:} The three forecasts, the ladder and the three-outcome reading are those of Sections~3 and~5. The registered reading uses every scored gameweek and stands only if the gameweeks whose three forecasts were all proved read the same; otherwise, and with fewer than 16 scored gameweeks, it is undetermined. It is read once, after gameweek 38 is settled and checked, and every number for one quantity comes from that one run. Reported beside it and scoring no gate: crowd-calibrated minus base, calibrated minus base and the template minus base, each with the same intervals; each forecast's selection optimism; how many starters and captains the crowd's terms changed; the two recalibrations' coefficients each gameweek; and each gameweek's capture time before the deadline.
+
+\paragraph{Prior Evidence:} Before the protocol was fixed, no point total had been computed, on any gameweek, development or live, for a forecast that adds the crowd's terms. Three earlier measurements bear on the expected answer: an earlier run of the swap (Section~\ref{sec:earlier}), whose component planner showed no selection optimism and whose crowd's squad was behind it; a scan of forecast residuals in which the lagged holding share explained little of an older forecast's error; and an audit that found no development gameweek whose crowd fields can be dated before its deadline. On this evidence the protocol states the expected reading as \emph{less than the margin} or \emph{undetermined}.
+
+\paragraph{Publication:} The protocol, its code and its power statement were made public on \pubTime, \pubLeadHours\ hours before the deadline of gameweek 15. The SHA-256 checksum of the declaration as made public is
+\begin{center}\footnotesize\texttt{\pubSha}\end{center}
+
+\section{Power from Decisions Alone}
+\label{sec:power}
+
+Table~\ref{tab:dry} gives the dry run's counts: for each population the gameweeks decided, those in which the crowd's terms changed at least one starter and the captain, the mean number of starters changed, the null spread and the power of the reading at 24 scored gameweeks when the crowd adds nothing, and the gameweeks that would give the reading a power of 0.80.
+
+\begin{table}[h]
+\centering
+\caption{The dry run, which decided every gameweek without scoring any.}
+\label{tab:dry}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Population & Weeks & Starter & Captain & Starters & Spread & Power & For 0.80 \\
+\midrule
+\tablebody{tableS1.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Intervals at Three Seeds}
+\label{sec:seeds}
+
+\begin{table}[h]
+\centering
+\caption{Every interval of Tables~1 and~3 of the main text at bootstrap seeds 0, 1 and 2.}
+\label{tab:seeds}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Quantity & Seed 0 & Seed 1 & Seed 2 \\
+\midrule
+\tablebody{tableS2.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{An Earlier Run of the Swap}
+\label{sec:earlier}
+
+Before the deterministic ladder of Section~\ref{sec:formulation} was adopted for every solve, the swap was run for the component and form-window planners with a first solve bounded by ten seconds of wall clock, the ladder serving only solves that the first did not prove. On the component planner, \tbtFirstProved\ of the \tbtFolds\ first solves proved and \tbtLadderProved\ more proved on the ladder, leaving \tbtUnproved\ unproved. Table~\ref{tab:earlier} gives that run. With one search worker at a fixed seed, a budget decides whether a solve proves, not which optimum it returns, so the two runs should differ only where a solve was unproved in one of them. Over the \crossFolds\ gameweeks, the component planner's squads of the two runs scored the same points in \crossBaseAgree, the form-window planner's in \crossFormAgree, and the crowd's squads in \crossLagTemplateAgree\ with the previous round's holdings and \crossSameTemplateAgree\ with the same round's.
+
+\begin{table}[h]
+\centering
+\caption{The earlier run of the swap: crowd minus planner, points a gameweek, 90\% intervals at seed 0.}
+\label{tab:earlier}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Planner & Round & Total & Eleven & Captain \\
+\midrule
+\tablebody{tableS3.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Seasons}
+\label{sec:seasons}
+
+\begin{table}[h]
+\centering
+\caption{Season means, points a gameweek, with the number of gameweeks in brackets: the crowd's squad minus the form-window and component planners with the previous round's holdings, and the primary contrast of the transfer test.}
+\label{tab:seasons}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Season & Crowd $-$ form window & Crowd $-$ component & Crowd-calibrated $-$ calibrated \\
+\midrule
+\tablebody{tableS4.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

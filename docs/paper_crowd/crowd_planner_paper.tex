@@ -1,0 +1,60 @@
+% What does the fantasy crowd add to an exact squad planner? Anonymised manuscript.
+% Build: after the tables step, pdflatex three times from this directory with -output-directory ../../artifacts/paper_crowd.
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{flafter}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage[authoryear,round]{natbib}
+\usepackage{pgfplots}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\pgfplotsset{compat=1.18}
+\pgfplotsset{
+  discard if not/.style 2 args={
+    x filter/.append code={
+      \edef\tempa{\thisrow{#1}}
+      \edef\tempb{#2}
+      \ifx\tempa\tempb
+      \else
+        \def\pgfmathresult{inf}
+      \fi
+    }
+  }
+}
+\captionsetup{font={small,stretch=1.0},labelfont=bf}
+\emergencystretch=2em
+\newcommand{\pending}[1]{\textcolor{gray}{[#1]}}
+\newcommand{\datadir}{../../artifacts/paper_crowd}
+% A table body is read with the primitive input, which a tabular accepts before a rule.
+\makeatletter\newcommand{\tablebody}[1]{\@@input \datadir/#1 }\makeatother
+\input{\datadir/numbers.tex}
+
+\title{What Does the Fantasy Crowd Add to an Exact Squad Planner?}
+\date{}
+
+\begin{document}
+\maketitle
+\doublespacing
+
+\begin{abstract}
+\input{abstract}
+\end{abstract}
+
+\noindent\textbf{Keywords:} fantasy sport; crowd wisdom; optimizer's curse; integer programming; forecast combination; pre-registration
+
+\input{front}
+\input{results}
+
+\section*{Data Availability Statement}
+The development data are a public archive of Fantasy Premier League player statistics. The 2026--27 data are captures of the game's public player lists taken before each deadline; the game's terms permit private use only, so the captures cannot be shared. The supplementary package contains the per-gameweek values behind every table and figure, the code that computes them from those values, the formulation of the planner, the full protocol of the season test and checksums of every input.
+
+\singlespacing
+\input{references}
+
+\end{document}

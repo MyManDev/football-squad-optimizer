@@ -1,0 +1,162 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Where the Crowd's Edge Sits}
+\label{sec:edge}
+
+Table~\ref{tab:swap} splits the gap between the crowd's squad and each planner's on the \devFolds\ development gameweeks. Against the form-window planner the crowd's squad was ahead: the difference was \devFormSameTotal\ points a gameweek with the same round's holdings, 90\% interval [\devFormSameTotalLow, \devFormSameTotalHigh], and \devFormLagTotal\ with the previous round's, an interval covering zero. Against the component planner it was behind under both timings: \devCompLagTotal\ points a gameweek with the previous round's holdings, 90\% interval [\devCompLagTotalLow, \devCompLagTotalHigh], and \devCompSameTotal\ with the same round's, [\devCompSameTotalLow, \devCompSameTotalHigh]. Against the ridge planner it was level, at \devRidgeLagTotal\ and \devRidgeSameTotal, both intervals covering zero. Against every planner the same round's holdings added \devTimingGain\ points a gameweek to the crowd's squad.
+
+The gap sat in the eleven. Against the component planner the eleven part was \devCompLagEleven\ of the \devCompLagTotal\ and the captain part \devCompLagCaptain\ [\devCompLagCaptainLow, \devCompLagCaptainHigh]; against the form-window planner the eleven part was \devFormSameEleven\ of the \devFormSameTotal. In no row of the table did the captain part exceed \devCaptainMaxAbs\ points in size, and no captain interval reached beyond \devCaptainBound\ points either way: which players started mattered far more than who wore the armband.
+
+\begin{table}[t]
+\centering
+\caption{The crowd's squad minus each planner's, points a gameweek on \devFolds\ development gameweeks, split into the eleven and the captain, with the crowd's holdings of the previous round or of the same round. Brackets are 90\% moving-block bootstrap intervals at seed 0; Table~S2 gives seeds 1 and 2.}
+\label{tab:swap}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{Crowd minus planner} \\
+\cmidrule(l){3-5}
+Planner & Round & Total & Eleven & Captain \\
+\midrule
+\tablebody{table1.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The Edge Follows Selection Optimism}
+\label{sec:optimism}
+
+Table~\ref{tab:optimism} gives each forecast's selection optimism. The form-window forecast overstated the points of its starters by \optFormStarterAbs\ each and of its captains by \optFormCaptainAbs. The ridge forecast's selection optimism was \optRidgeStarter\ per starter and \optRidgeCaptain\ per captain, and the component forecast's \optBaseStarter\ and \optBaseCaptain: on the players they chose, neither of these two forecasts was materially optimistic. Figure~\ref{fig:optimism} places each planner's selection optimism against the crowd's edge over it.
+
+\begin{table}[t]
+\centering
+\caption{Selection optimism: each forecast minus the realized points of the players its squads chose, points, averaged over the starters and over the captains of the development gameweeks it decided. The two recalibrated forecasts start after the burn-in.}
+\label{tab:optimism}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Forecast & Weeks & Per starter & Captain \\
+\midrule
+\tablebody{table3.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The edge follows the optimism in order under both timings: the crowd's squad was furthest ahead of the planner whose forecast most overstated its own choices, and behind the planner whose forecast did not overstate them. The size of the edge does not follow the optimism. The ridge and component forecasts were both nearly free of selection optimism, yet the component planner's squads scored \devCompOverRidge\ points a gameweek more than the ridge planner's. Selection optimism marks where the crowd's edge appears; once a forecast is free of it, how far the crowd's squad falls behind depends on how well the forecast ranks the players it can choose.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.78\textwidth, height=0.46\textwidth,
+  xlabel={Selection optimism per starter (points)},
+  ylabel={Crowd minus planner (points)},
+  xmin=-1, xmax=4.5,
+  grid=major, grid style={gray!25},
+  legend pos=north west, legend cell align=left,
+]
+\addplot[only marks, mark=*, mark size=2.2pt, black, discard if not={timing}{lagged},
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.append style={font=\scriptsize, anchor=west, xshift=2pt},
+  error bars/.cd, y dir=both, y explicit]
+  table[col sep=comma, x=optimism_per_starter, y=mean, meta=label,
+    y error plus expr=\thisrow{upper}-\thisrow{mean},
+    y error minus expr=\thisrow{mean}-\thisrow{lower}]{\datadir/figure1.csv};
+\addlegendentry{Previous round's holdings}
+\addplot[only marks, mark=square*, mark size=2.2pt, gray,
+  discard if not={timing}{same_week},
+  error bars/.cd, y dir=both, y explicit]
+  table[col sep=comma, x=optimism_per_starter, y=mean,
+    y error plus expr=\thisrow{upper}-\thisrow{mean},
+    y error minus expr=\thisrow{mean}-\thisrow{lower}]{\datadir/figure1.csv};
+\addlegendentry{Same round's holdings}
+\draw[dashed, gray] (axis cs:-1,0) -- (axis cs:4.5,0);
+\end{axis}
+\end{tikzpicture}
+\caption{The crowd's edge over each planner against the planner's selection optimism per starter, on the development gameweeks. From left to right the planners are the component, ridge and form-window planners; bars are 90\% intervals.}
+\label{fig:optimism}
+\end{figure}
+
+\subsection{Adding the Crowd to the Forecast}
+\label{sec:transfer}
+
+Table~\ref{tab:transfer} reports the transfer test on the \devPrimaryWeeks\ development gameweeks after an eight-gameweek burn-in, with the previous round's holdings and transfers as the crowd's terms. The crowd-calibrated forecast's squads minus the calibrated forecast's averaged \devPrimaryMean\ points a gameweek, 90\% interval [\devPrimaryLow, \devPrimaryHigh], an interval that covers zero and reaches past the margin. Read by the season test's rule, the development contrast is \emph{\devPrimaryReading}. At the rule's level the smallest gain these gameweeks could detect was \devPrimaryMde\ points a gameweek, more than the margin itself. The crowd's terms changed \devStartersChanged\ starters a gameweek on average and the captain in \devCaptainsChanged\ of the \devPrimaryWeeks\ gameweeks. The holding term entered the refit with a positive coefficient in \gammaOwnPositive\ of the \devRefits\ refits, averaging \gammaOwnMean\ points per unit of log-odds, and the transfer term in \gammaFlowPositive, averaging \gammaFlowMean; with the crowd's terms in the refit the slope on the component forecast averaged \slopeCrowdCalMean, against \slopeCalMean\ without them, so the holdings took over part of the weight the forecast carried.
+The recalibration itself moved the base forecast's points by \devCalBaseMean\ [\devCalBaseLow, \devCalBaseHigh], and the crowd's squad minus the base planner's was \devTemplateBaseMean\ over the same gameweeks. Figure~\ref{fig:folds} shows the primary contrast gameweek by gameweek, and Table~S4 by season.
+
+\begin{table}[t]
+\centering
+\caption{The transfer test: paired differences of realized points a gameweek. Development: the 2021--22 to 2024--25 gameweeks after the burn-in, the crowd's terms taken from the previous round. Brackets are 90\% intervals at seed 0; $+/-$ counts the gameweeks with a positive and a negative difference. The 2026--27 column is filled once, after gameweek 38.}
+\label{tab:transfer}
+\small
+\begin{tabular}{@{}lrlcl@{}}
+\toprule
+Contrast & Weeks & Development & $+/-$ & 2026--27 \\
+\midrule
+\tablebody{table2.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=0.36\textwidth,
+  xlabel={Development gameweek, in decision order},
+  ylabel={Points},
+  xmin=0, xmax=140, enlarge y limits=0.05,
+  ybar, bar width=0.8pt,
+  grid=major, grid style={gray!25},
+]
+\addplot[fill=gray!70, draw=none]
+  table[col sep=comma, x=index, y=difference]{\datadir/figure2.csv};
+\end{axis}
+\end{tikzpicture}
+\caption{Crowd-calibrated minus calibrated, realized points in each development gameweek after the burn-in.}
+\label{fig:folds}
+\end{figure}
+
+\subsection{Robustness}
+\label{sec:robustness}
+
+\paragraph{Bootstrap Seeds:} Every interval of Tables~\ref{tab:swap} and~\ref{tab:transfer} was drawn again at bootstrap seeds 1 and 2 (Table~S2). No end of any interval moved by more than \devSeedShift\ points between seeds, no interval crossed zero at one seed and not at another, and no reading changed.
+
+\paragraph{Seasons:} Table~S4 gives the season means. With the previous round's holdings, the crowd's squad was behind the component planner in \devCompLagBehindSeasons\ of the \devSeasons\ seasons and ahead of the form-window planner in \devFormLagAheadSeasons. The primary contrast's season means ranged from \devPrimarySeasonMin\ to \devPrimarySeasonMax\ points a gameweek.
+
+\paragraph{Proved Gameweeks:} On the \devProvedWeeks\ gameweeks whose three forecasts were all proved, the primary contrast averaged \devProvedMean\ points a gameweek [\devProvedLow, \devProvedHigh], which the season test's rule also reads as \emph{\devPrimaryReading}.
+
+\paragraph{An Earlier Run:} Before every solve used the deterministic ladder, an earlier run of the swap bounded its first solve by wall-clock time (Supplementary Section~S5). Its component and form-window squads and both crowd squads scored the same points as this run's in \crossAgreeText\ gameweeks.
+
+\subsection{The Registered Season Test}
+\label{sec:prospective}
+
+The dry run built the three forecasts' squads for gameweeks 7 to 14 of 2026--27 and for the development gameweeks without scoring any of them. In the \drySWeeks\ gameweeks of 2026--27 the crowd's terms changed \drySStarters\ starters a gameweek on average, at least one in \drySStarterWeeks\ of them, and the captain in \drySCaptainWeeks\ of them; on the \dryDWeeks\ development gameweeks they changed at least one starter in \dryDStarterWeeks\ and the captain in \dryDCaptainWeeks. Each changed starter brings a whole gameweek's points variance into the contrast, so its null spread was \drySSpread\ points a gameweek in 2026--27 and \dryDSpread\ on the development gameweeks (Table~S1). At that spread the registered reading is a test for a large gain. If the crowd adds nothing, the rule reads \emph{less than the margin} with probability \drySPower\ after 24 scored gameweeks, and \drySWeeksForPower\ gameweeks would be needed for a probability of 0.80. With 24 gameweeks the upper end of the interval falls below the margin only when the mean is below \drySLessBelow\ points, and the crowd adds at least the margin only when the mean is above \drySAtLeastAbove, so the most likely reading is \emph{undetermined}. Nothing in the protocol was changed after the dry run.
+
+\paragraph{What Each Reading Would Mean:} The three readings were given their meaning before the first scored deadline. \emph{At least the margin} would mean that the crowd's pre-deadline choices carry information worth at least 1.5 points a gameweek that the component forecast lacks, and that a planner should use them. \emph{Less than the margin} would mean that, for a planner without measurable selection optimism, the crowd's choices are worth less than that; together with Section~\ref{sec:optimism}, it would support reading the crowd's edge over other planners as their optimizer's curse. \emph{Undetermined} would mean that one season cannot tell, and it would be reported as such, with its interval.
+
+\pending{The registered reading of gameweeks 15 to 38, with the mean, its interval at seeds 0, 1 and 2, the proved-gameweeks check and the void gameweeks, is added here once after gameweek 38.}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What the Crowd Adds:} The crowd's squad beat the planner whose forecast overstated its own choices, was level with a planner whose forecast barely did, and lost to the planner with the best forecast. Its edge sat in the eleven, not on the armband. As far as the edge goes, these facts fit the second reading of the introduction: the crowd's squad escapes an optimizer's curse that the form-window planner suffers, and against forecasts without the curse the edge is gone. They do not settle the first reading. Adding the crowd's holdings and transfers to the component forecast moved realized points by an amount whose interval runs from a small loss to a little more than the margin, and the development gameweeks could detect only a gain larger than the margin. The crowd's choices may still carry information worth having. What the evidence shows is that a planner whose forecast is free of selection optimism need not trail the crowd; whether the crowd adds 1.5 points a gameweek to such a planner remains open.
+
+\paragraph{Timing:} The same round's holdings were worth \devTimingGain\ points a gameweek to the crowd's squad against every planner. They contain the round's own transfers, made up to the deadline and, in the archive, recorded after it; part of the crowd's apparent edge in published comparisons may come from reading holdings that already contain late team news. A decision can use only what is public before its deadline, which is what the 2026--27 captures hold.
+
+\paragraph{Reading Comparisons with the Crowd:} A planner's record against the crowd's squad is often read as a verdict on its forecast. Our results suggest reading it beside the planner's selection optimism. A planner whose forecast overstates its own choices can trail the crowd for that reason alone, and a planner without that overstatement can lead the crowd without knowing anything the crowd does not. Two habits would make such comparisons informative: reporting the planner's forecast minus the realized points of the players it chose, and reading the crowd from holdings recorded before the deadline rather than from the same round's, which already contain the round's last transfers.
+
+\paragraph{Correcting Optimism Directly:} The recalibrations of the transfer test correct a forecast's level and slope over all players, not its optimism over the players it selects. \citet{smith2006} proposed the direct correction: shrink each estimate towards a prior in proportion to its noise before optimizing, so that the noisiest high estimates lose most. A planner whose forecast carries selection optimism could be corrected that way without the crowd, and the crowd's holdings could serve as part of the prior. We did not ask why the component forecast is free of optimism on its selections; a forecast that already shrinks noisy scoring rates towards their position's level would carry less of it, and the form-window forecast, built from five rounds without shrinkage, carries the most.
+
+\paragraph{The Crowd as a Second Forecaster:} Read as forecast combination, the transfer test pairs the component forecast with a second forecaster, the crowd, whose forecast is its holdings and transfers. A combination gains most when the second forecaster's errors are weakly correlated with the first's \citep{bates1969}. The crowd's holdings are likely to reflect much of what a forecast already uses, a player's price, recent points and fixtures, so the part of the crowd's information that is new to the forecast may be small, and that part has to survive estimation in a refit each gameweek \citep{claeskens2016}. The refits are consistent with that: the holding term was positive in every refit, and the forecast's slope fell when the crowd's terms entered, as it would if the holdings partly restate the forecast. What the terms add then acts through a few marginal choices, \devStartersChanged\ starters a gameweek on average.
+
+\paragraph{Prices and Carried Squads:} The game moves a player's price with the transfers into and out of him, so a manager who buys the players the crowd is buying gains budget, and one who sells them early saves it. That channel lies outside our decisions by construction: every squad is chosen afresh at the week's prices and kept for one gameweek. The crowd's transfers may therefore be worth more to a manager who carries a squad than our test can show, through prices rather than points. Measuring that needs a model of price changes and a season of carried squads with transfer costs and chips, a larger test than this one.
+
+\paragraph{Which Crowd:} The holding shares count every manager once, including managers who no longer change their squads. A crowd restricted to active or skilled managers may carry more information \citep{mannes2014,goldstein2014}, and the holdings of the highest-ranked managers are a natural candidate. Captaincy shares, published after each deadline, would let the crowd's captaincy be measured directly rather than inferred from holdings. The registered test reads the whole crowd's public choices, the ones every manager sees before the deadline.
+
+\paragraph{Limitations:} The development crowd fields carry no timestamp. The previous round's holdings were public before the deadline, but they are a round older than what a manager sees, so the lagged reading understates what the crowd knew and the same round's overstates it; the development evidence is exploratory for that reason and decides nothing. The component forecast was developed on the same four seasons, out of fold but with its design chosen on them, so its lack of selection optimism there may itself be flattering; the gameweeks the season test scores come after every design choice was fixed. That reading rests on 24 gameweeks of one season, and at the spread its dry run found before any outcome it can tell only a large gain or loss from the margin; its most likely outcome is undetermined, and it will be reported as one rather than as evidence of no effect. Every decision is a fresh squad from the opening budget; a manager carrying a squad through a season spends the same information through a few transfers a week, and the value of the crowd's choices there may differ. Captaincy shares are published only after a deadline, so the crowd's captain is inferred from holdings. Table~\ref{tab:swap} holds eighteen intervals; we read their pattern across planners and timings, which the optimism ordering predicts, rather than any one of them, and the transfer test has one registered contrast and one rule. The planners share one solver and one scorer, and the conclusions concern this game's rules and its crowd.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The fantasy crowd's edge over an exact squad planner tracked the planner's forecast. Against a planner whose forecast overstated its own choices the crowd's squad was ahead; against a planner whose forecast showed no such optimism it was behind, by \devCompLagTotalAbs\ points a gameweek with the previous round's holdings, and the gap sat in the eleven. Adding the crowd's pre-deadline choices to that planner's forecast moved realized points on the development gameweeks by \devPrimaryMean\ a gameweek, with an interval that excludes neither zero nor the margin of 1.5. Whether the crowd's choices are worth that margin to such a planner in a live season is the registered test, read once after the season's final gameweek; at the spread its dry run found, one season can detect only a large gain, and an answer at the margin itself needs several seasons of decisions.
