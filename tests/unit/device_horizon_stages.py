@@ -310,7 +310,10 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     if args.plan == "smoke":
         document, provenance = fixture["document"], {"pool": "parity-24", "smoke_only": True}
         cells = {
-            (member["entry"]["free_transfers"], window, index + 1): member
+            (member["entry"]["free_transfers"], window, index + 1): {
+                "member": f"parity-{index + 1}",
+                "entry": member["entry"],
+            }
             for index, member in enumerate(fixture["members"])
             for window in (3, 5)
         }
