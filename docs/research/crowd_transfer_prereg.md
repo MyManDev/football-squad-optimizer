@@ -269,4 +269,10 @@ every week before the first solve, and writes its record once.
 
 ## Publication receipt
 
-To be added from the repository's activity log after the first push.
+GitHub recorded the first push of the declaration, runner and tests at
+**2026-12-08 11:24:32 UTC** as repository activity `53698849342`, a branch creation at
+commit `69046236beef83e633db2adffdcc7c2346d70e95`, opened as #1650. This precedes the GW15
+deadline of **2026-12-12 13:30:00 UTC** by 4 days, 2 hours, 5 minutes and 28 seconds. The
+SHA-256 of the declaration in that commit, with LF line endings, is
+`956b82e89425fe086866b4eb14f0a4ea1b7157e3710cd7b92286587b9af01e14`.
+[Frozen declaration and runner](https://github.com/MyManDev/football-squad-optimizer/commit/69046236beef83e633db2adffdcc7c2346d70e95).
