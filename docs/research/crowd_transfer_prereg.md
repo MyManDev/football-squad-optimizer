@@ -361,3 +361,121 @@ repository activity `53731548148`, a push of branch `paper/crowd-transfer-prereg
 declaration in that commit, with LF line endings, is
 `eca0f86835f51bf58d234369aea0da3a1bd280c2c508c5428c3143dffb799c5c`.
 [Amended declaration and pinned code](https://github.com/MyManDev/football-squad-optimizer/commit/7f2cd84dfb323768fd7595402543f350605a2c44).
+
+## Amendment 2, 8 December 2026
+
+This amendment was written on 8 December 2026, after the outcomes of the development reading
+were seen and before the GW15 deadline. It changes neither the question, the arms, the crowd
+terms, the population, the solver ladder, the margin of 1.5 points nor the reading's rule. It
+restores two stops that Amendment 1 turned into void weeks, matches the void reasons to the
+code, names the tree the reading runs at, and corrects what the power section says of the dry
+run's commit.
+
+### Two stops restored
+
+Amendment 1 voids every week that fails to bind or settle. Two such failures are errors of the
+setup or the code, not of a week: a run in which no week can be scored, which a wrong data
+path produces by voiding every week, and replay that fails in every week served under one
+model version, which replay code that has moved produces. Under Amendment 1 either would spend
+the one reading on an `undetermined` record. Both stop the run again.
+
+The run stops, before the first solve and with no record written, when:
+
+- the forecast record given is not the 2026-27 record at its published scale;
+- GW38 is not yet settled and checked;
+- the runner's tree is not committed, a module of the repository loads from outside that
+  tree, or the repository does not hold the commit of Amendment 1;
+- a week is void because none of the handoffs stored for its capture reproduces its published
+  values, and a model version stored for that week reproduces the published values of no
+  week;
+- no week can be scored, because every week is void or no week from GW15 is left with an
+  earlier week to refit on.
+
+Any other error also stops the run, as Amendment 1 says: its cause is fixed, the fix is listed
+here as a further amendment, and the run is repeated from the start.
+
+### Weeks that cannot be bound or settled
+
+This table replaces the table of Amendment 1. Each failure voids its week. A void week neither
+trains nor scores, and the record and the report list it with its reason.
+
+| Failure | Consequence |
+| --- | --- |
+| The public forecast record has no row for the week | void |
+| The record names no decision capture, publication time or deadline for the week | void |
+| The decision capture is missing or fails its checksums | void |
+| The capture's deadline differs from the deadline the record states | void |
+| The capture was taken after the publication | void |
+| The publication is not before the deadline | void |
+| An archived handoff stored for the capture fails its content address | void |
+| Not exactly one stored handoff reproduces every published value | void |
+| The deciding run served another model and stored neither the registered version nor its base for the capture | void |
+| The deciding run served another model and stored more than one handoff of the registered version, or none of it and more than one of its base | void |
+| The bound version does not record the registered term as `added` | void |
+| The capture states no managers, or a projected player is missing from it | void |
+| The week's outcome is not checked in the record | void |
+| The outcome capture is missing or fails its checksums, or a captured point total differs from the record | void |
+
+A week bound through a companion takes the registered version when the run stored exactly one
+handoff of it, however many handoffs of its base the run stored. A week from GW15 whose
+earlier weeks are all void trains the later weeks and is not scored, as Amendment 1 says; the
+record and the report list it as unscored.
+
+### The tree the reading runs at
+
+The reading also depends on code the three digests do not pin: `optimize_squad`,
+`score_frozen_squad_decision`, `build_constrained_ownership_template`,
+`season_aware_moving_block_interval`, `project` and `read_inputs`, `served_handoff` and
+`week_outcomes`, and the modules they import. Therefore:
+
+- the reading runs at a commit whose three pinned files match the digests below;
+- the record names that commit and the three files' digests;
+- the record lists every change since `7f2cd84df` to a module the runner imports, directly or
+  not: the files that differ between that commit and the reading's, and each commit after it
+  that changed one of them. The runner reads the list from git when the reading runs.
+
+A change to one of the three files is also listed here, as a further dated amendment, before
+the reading runs.
+
+### The dry run's commit
+
+The power section says the dry run's record was made at `f20f13142`, the commit that holds
+this runner. That commit holds the runner and the study module as first pushed, whose SHA-256
+with LF line endings are `5987ef10dc846302d92185852a6b7b7a9ec1a8dc996e254b7daf465ecd1377b7`
+and `4b6d3bc1ae7ddbb5b9b06fb17b78b7adafc0a46cca01c3813e104a49f23a7389`. The registered code
+differs from them in the verify mode, the reader's import and the void handling of Amendment
+1, and in the changes of this amendment. None of these changes a dry-run number: the dry run
+stops at any void week, and the stops, the void reasons, the list of the reading's code and
+the report's lists act only in the registered reading. The dry run's record is the one first
+pushed, SHA-256 `75604d107ad6c4c7f2e04d4726775c23be9f2b4e50c284ac1c9661024bc72480` with LF
+line endings, and the registered runner's verify mode recomputes every one of its summaries
+from its rows.
+
+### The code that makes the reading
+
+The reading runs with these files, each given by the SHA-256 of its bytes with LF line
+endings:
+
+| File | SHA-256 |
+| --- | --- |
+| `scripts/measure_crowd_transfer.py` | `812a46d9fb7cecd33f4db829f384eef1dd051bbd53f5efa2e40050712396d0a3` |
+| `src/squadopt/experiments/crowd_transfer.py` | `84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd` |
+| `constraints.txt` | `dfc2963862d91cbc8eeb5bb0492d0022da997a26b994bb616eda34d3fbf79b87` |
+
+The registered version stays `phase_c_control_components_defcon_return_2026_v1` over its base
+`phase_c_control_components_v1`. Since Amendment 1 only the runner has changed, in this
+amendment: the two stops, the void reasons as the table states them, the list of the
+reading's code in its record, and the void and unscored weeks in its report. The repository
+test checks these digests; it stops checking `constraints.txt` once the reading's record
+exists, since a later change of a dependency cannot touch a reading already made.
+
+### Receipt of Amendment 2
+
+GitHub recorded the push that carried this amendment at **2026-12-08 18:29:34 UTC** as
+repository activity `53756464910`, a push of branch `paper/crowd-transfer-prereg` from
+`54aecebfe` to `4f5d272b2` on #1650, with the amendment in commit
+`4f5d272b2324cdf606fc7fc7d676169e1e03edfe`. This precedes the GW15 deadline of
+**2026-12-12 13:30:00 UTC** by 3 days, 19 hours, 0 minutes and 26 seconds. The SHA-256 of the
+declaration in that commit, with LF line endings, is
+`1ed003c11dbdcb5f425a138eac39cf46f0a84349c37ec018cc9e65ef9b4a417e`.
+[Declaration and pinned code at Amendment 2](https://github.com/MyManDev/football-squad-optimizer/commit/4f5d272b2324cdf606fc7fc7d676169e1e03edfe).

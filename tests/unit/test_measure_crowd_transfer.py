@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 from scripts import measure_crowd_transfer as runner
 from tests.unit.test_crowd_transfer import _development_week, _outcomes, _week
@@ -269,33 +270,40 @@ def test_the_verify_mode_needs_a_record_and_the_solving_modes_their_outputs() ->
 
 
 #: The registered code, SHA-256 over its bytes with LF line endings, as the declaration's
-#: first amendment lists it. Changing one of these files is a further amendment: list the
+#: second amendment lists it. Changing one of these files is a further amendment: list the
 #: change in the declaration first, then the new digest here.
 REGISTERED_CODE = {
     "scripts/measure_crowd_transfer.py": (
-        "85208b9256ca8115e5955f8d8cfc70f132b1fcffddcb0e65d0b34d52fb163a75"
+        "812a46d9fb7cecd33f4db829f384eef1dd051bbd53f5efa2e40050712396d0a3"
     ),
     "src/squadopt/experiments/crowd_transfer.py": (
         "84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd"
     ),
     "constraints.txt": "dfc2963862d91cbc8eeb5bb0492d0022da997a26b994bb616eda34d3fbf79b87",
 }
+#: The registered reading's record. Once it exists, a later change of a dependency cannot
+#: touch the reading, so the dependency pin is no longer checked.
+READING_RECORD = Path("docs") / "research" / "crowd_transfer.json"
 
 
 def test_the_registered_version_and_code_are_the_declared_ones() -> None:
     assert runner.REGISTERED_VERSION == "phase_c_control_components_defcon_return_2026_v1"
     assert runner.COMPONENT_MODEL_VERSION == "phase_c_control_components_v1"
+    assert set(runner.PINNED_FILES) == set(REGISTERED_CODE)
     root = Path(__file__).resolve().parents[2]
     declaration = (root / "docs" / "research" / "crowd_transfer_prereg.md").read_text(
         encoding="utf-8"
     )
+    read = (root / READING_RECORD).exists()
     for path, digest in REGISTERED_CODE.items():
+        assert f"`{path}`" in declaration
+        assert f"`{digest}`" in declaration
+        if path == "constraints.txt" and read:
+            continue
         body = (root / path).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(body).hexdigest() == digest, (
             f"{path} is not the registered code; list the change as an amendment first."
         )
-        assert f"`{path}`" in declaration
-        assert f"`{digest}`" in declaration
 
 
 def _public_record(weeks: list[dict[str, object]]) -> runner.PublicRecord:
@@ -367,7 +375,7 @@ def test_a_week_whose_outcome_fails_neither_trains_nor_scores(
     assert void == [{"gameweek": 15, "reason": "the public outcome is not checked"}]
 
 
-def test_a_season_of_void_weeks_reads_undetermined_instead_of_stopping(tmp_path: Path) -> None:
+def _season_arguments(tmp_path: Path) -> argparse.Namespace:
     gameweeks = [
         {"gameweek": gameweek, "actual_checked": True, "forecast_snapshot_id": None}
         for gameweek in range(6, 39)
@@ -383,13 +391,208 @@ def test_a_season_of_void_weeks_reads_undetermined_instead_of_stopping(tmp_path:
     }
     path = tmp_path / "forecast-record.json"
     path.write_text(json.dumps(record), encoding="utf-8")
-    arguments = argparse.Namespace(forecast_record=path, data=tmp_path, workers=1)
-    result = runner.run_prospective(arguments)
-    assert result["scored_weeks"] == 0
-    void = result["void_weeks"]
-    assert isinstance(void, list)
-    assert [entry["gameweek"] for entry in void] == list(range(6, 39))
-    assert {entry["reason"] for entry in void} == {"the public record names no decision capture"}
-    reading = result["reading"]
-    assert isinstance(reading, dict)
-    assert reading["primary"]["registered_reading"]["reading"] == study.READING_UNDETERMINED
+    return argparse.Namespace(forecast_record=path, data=tmp_path, workers=1)
+
+
+def _refuse(*_: object, **__: object) -> None:
+    raise AssertionError("The run must stop before this step.")
+
+
+def test_a_season_with_no_week_to_score_stops_before_anything_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A wrong data path voids every week; that is a setup error, so it stops the run
+    instead of spending the one reading on an undetermined record."""
+
+    monkeypatch.setattr(runner, "scored_rows", _refuse)
+    with pytest.raises(SystemExit, match="No week can be scored: 33 of the 33 weeks are void"):
+        runner.run_prospective(_season_arguments(tmp_path))
+
+
+def test_a_lone_settled_week_from_gw15_cannot_be_scored_either(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def bind(_: object, gameweek: int, *__: object) -> object:
+        if gameweek != 20:
+            raise runner.VoidWeek("the public record names no decision capture")
+        return _week(gameweek, gameweek)
+
+    monkeypatch.setattr(runner, "bind_week", bind)
+    monkeypatch.setattr(runner, "week_realized", lambda *_: _outcomes(_week(20, 20), 20))
+    monkeypatch.setattr(runner, "scored_rows", _refuse)
+    with pytest.raises(SystemExit, match="No week can be scored"):
+        runner.run_prospective(_season_arguments(tmp_path))
+
+
+def test_replay_that_fails_in_every_week_of_a_version_stops_before_anything_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Replay code that has moved fails every week served under one version; the run stops
+    instead of voiding those weeks."""
+
+    def bind(_: object, gameweek: int, __: object, ___: object, replays: runner.Replays) -> object:
+        served = runner.COMPONENT_MODEL_VERSION if gameweek < 15 else runner.REGISTERED_VERSION
+        replays.note(gameweek, served, reproduces=gameweek >= 15)
+        if gameweek < 15:
+            replays.failed.add(gameweek)
+            raise runner.VoidWeek("0 issued handoffs reproduce every published value, not one")
+        return _week(gameweek, gameweek)
+
+    monkeypatch.setattr(runner, "bind_week", bind)
+    monkeypatch.setattr(runner, "settled_weeks", _refuse)
+    with pytest.raises(SystemExit, match=runner.COMPONENT_MODEL_VERSION):
+        runner.run_prospective(_season_arguments(tmp_path))
+
+
+def test_a_whole_version_failing_replay_is_told_from_a_week_failing_it() -> None:
+    base, registered = runner.COMPONENT_MODEL_VERSION, runner.REGISTERED_VERSION
+
+    def ledger(failed_base_weeks: range, companion_only_week: int | None) -> runner.Replays:
+        replays = runner.Replays()
+        for gameweek in range(6, 15):
+            replays.note(gameweek, base, reproduces=gameweek not in failed_base_weeks)
+        replays.failed.update(failed_base_weeks)
+        for gameweek in range(15, 39):
+            if gameweek == companion_only_week:
+                # The served handoff was not stored; only its registered companion was.
+                replays.note(gameweek, registered, reproduces=False)
+                replays.failed.add(gameweek)
+            else:
+                replays.note(gameweek, registered, reproduces=True)
+        return replays
+
+    assert ledger(range(6, 15), None).broken_versions() == [base]
+    assert ledger(range(9, 10), None).broken_versions() == []
+    assert ledger(range(0), 20).broken_versions() == []
+    empty = runner.Replays(failed={20})
+    assert empty.broken_versions() == []
+
+
+def test_every_replay_is_noted_and_a_week_no_handoff_reproduces_is_marked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = "fpl-live-20270101T000000Z-000000000000"
+    archive = tmp_path / "by-capture" / capture
+    archive.mkdir(parents=True)
+    stored: dict[str, SimpleNamespace] = {}
+    for model, points in ((runner.REGISTERED_VERSION, 2.0), (runner.COMPONENT_MODEL_VERSION, 1.5)):
+        body = model.encode()
+        path = archive / f"{hashlib.sha256(body).hexdigest()}.json"
+        path.write_bytes(body)
+        stored[path.name] = SimpleNamespace(
+            model_version=model,
+            source_snapshot_id=capture,
+            season=runner.PROSPECTIVE_SEASON,
+            gameweek=20,
+            fingerprint=model,
+            points=points,
+        )
+    monkeypatch.setattr(runner, "read_projection_handoff", lambda path: stored[path.name])
+
+    def project(_: object, in_season: SimpleNamespace) -> SimpleNamespace:
+        table = pd.DataFrame({"player_id": [501], "expected_points": [in_season.points]})
+        return SimpleNamespace(table=table)
+
+    monkeypatch.setattr(runner, "project", project)
+    inputs = SimpleNamespace(snapshot_id=capture, deadline=SimpleNamespace(gameweek=20))
+    replays = runner.Replays()
+    issued = runner._issued(tmp_path, inputs, {501: 2000}, replays)  # type: ignore[arg-type]
+    assert issued.model_version == runner.REGISTERED_VERSION
+    assert replays.as_record() == {
+        "stored": {runner.COMPONENT_MODEL_VERSION: [20], runner.REGISTERED_VERSION: [20]},
+        "reproduced": {runner.REGISTERED_VERSION: [20]},
+        "failed": [],
+    }
+    with pytest.raises(runner.VoidWeek, match="0 issued handoffs"):
+        runner._issued(tmp_path, inputs, {501: 3000}, replays)  # type: ignore[arg-type]
+    assert replays.failed == {20}
+
+
+def test_void_weeks_are_listed_in_the_record_and_the_report_and_the_rest_are_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def bind(_: object, gameweek: int, *__: object) -> object:
+        if gameweek in (7, 20):
+            raise runner.VoidWeek("the capture was taken after the publication")
+        return _week(gameweek, gameweek)
+
+    targets: list[int] = []
+
+    def scored_rows(
+        weeks: list[study.DecisionWeek], _: object, *, first_target: int, workers: int
+    ) -> tuple[list[object], list[object]]:
+        targets.extend(week.gameweek for week in weeks[first_target:])
+        return [], []
+
+    monkeypatch.setattr(runner, "bind_week", bind)
+    monkeypatch.setattr(runner, "week_realized", lambda *_: _outcomes(_week(6, 6), 6))
+    monkeypatch.setattr(runner, "scored_rows", scored_rows)
+    result = runner.run_prospective(_season_arguments(tmp_path))
+    assert targets == [gameweek for gameweek in range(15, 39) if gameweek != 20]
+    reason = "the capture was taken after the publication"
+    assert result["void_weeks"] == [
+        {"gameweek": 7, "reason": reason},
+        {"gameweek": 20, "reason": reason},
+    ]
+    report = runner._markdown("prospective", result)
+    assert "## Void weeks\n\n| Gameweek | Reason |\n| ---: | --- |\n" in report
+    assert f"| 7 | {reason} |\n| 20 | {reason} |\n" in report
+    assert "## Unscored weeks\n\nNone.\n" in report
+    assert "Registered reading: **undetermined** (" in report
+
+
+def test_the_reading_names_its_tree_and_every_change_to_an_imported_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = runner.REPOSITORY_ROOT
+    optimizer = "src/squadopt/optimization/optimizer.py"
+    modules = {
+        "scripts.measure_crowd_transfer": SimpleNamespace(
+            __file__=str(root / "scripts" / "measure_crowd_transfer.py")
+        ),
+        "squadopt.optimization.optimizer": SimpleNamespace(__file__=str(root / optimizer)),
+        "numpy": SimpleNamespace(__file__=str(root.parent / "elsewhere" / "numpy.py")),
+    }
+    since = runner.AMENDMENT_ONE_COMMIT
+    answers = {
+        ("ls-files", "-z"): f"scripts/measure_crowd_transfer.py\0{optimizer}\0docs/a.md\0",
+        ("diff", "--name-only", since, "c" * 40): f"{optimizer}\ndocs/a.md\n",
+        ("log", "--format=%x1e%H%x1f%cI%x1f%s", "--name-only", f"{since}..{'c' * 40}"): (
+            f"\x1e{'a' * 40}\x1f2027-05-30T10:00:00+00:00\x1ffix(optimization): a change\n\n"
+            f"{optimizer}\ndocs/a.md\n"
+            f"\x1e{'b' * 40}\x1f2027-05-29T10:00:00+00:00\x1fdocs: only prose\n\ndocs/a.md\n"
+        ),
+    }
+    monkeypatch.setattr(runner, "_git", lambda *arguments: answers[arguments])
+    code = runner.code_changes("c" * 40, modules)
+    assert code["commit"] == "c" * 40
+    assert code["changes_since"] == since
+    assert set(code["pinned_files"]) == set(runner.PINNED_FILES)  # type: ignore[arg-type]
+    assert code["imported_files"] == ["scripts/measure_crowd_transfer.py", optimizer]
+    assert code["changed_files"] == [optimizer]
+    assert code["commits"] == [
+        {
+            "commit": "a" * 40,
+            "committed_at": "2027-05-30T10:00:00+00:00",
+            "subject": "fix(optimization): a change",
+            "files": [optimizer],
+        }
+    ]
+
+
+def test_the_reading_stops_on_code_from_another_tree_or_a_missing_amendment_commit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inside = SimpleNamespace(__file__=str(runner.REPOSITORY_ROOT / "src" / "squadopt" / "a.py"))
+    outside = SimpleNamespace(__file__=str(runner.REPOSITORY_ROOT.parent / "other" / "a.py"))
+    monkeypatch.setattr(runner, "_git", lambda *_: "")
+    runner.check_tree({"squadopt.a": inside, "numpy": outside})
+    with pytest.raises(SystemExit, match=r"outside the runner's tree: squadopt\.a\."):
+        runner.check_tree({"squadopt.a": outside})
+
+    def missing(*arguments: str) -> str:
+        raise SystemExit(f"git {arguments[0]} failed")
+
+    monkeypatch.setattr(runner, "_git", missing)
+    with pytest.raises(SystemExit, match="does not hold"):
+        runner.check_tree({"squadopt.a": inside})

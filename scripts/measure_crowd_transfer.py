@@ -12,6 +12,8 @@ The protocol is ``docs/research/crowd_transfer_prereg.md``. Three modes:
     The exploratory reading on the 147 development folds, with the two reference planners.
 ``prospective``
     The registered reading, once, after GW38 is settled and checked in the public record.
+    Its record names the commit, the pinned files' digests and, read from git, every change
+    since the first amendment to a repository module the runner imports.
 ``verify``
     Recomputes every summary of a dry-run or development record from the rows it stores,
     without a solve, and exits 1 if any stated value differs from its recomputation.
@@ -30,10 +32,12 @@ import json
 import math
 import os
 import platform
+import subprocess
+import sys
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -121,12 +125,64 @@ COMPONENT_FILES = (
     "phase_c_component_oof_v1.roster.csv",
     "phase_c_component_oof_v1.manifest.json",
 )
+#: The commit of the declaration's first amendment. The reading's record lists every change
+#: since it to a repository module the runner imports, directly or not.
+AMENDMENT_ONE_COMMIT: Final = "7f2cd84dfb323768fd7595402543f350605a2c44"
+#: The files the declaration pins by digest.
+PINNED_FILES: Final = (
+    "scripts/measure_crowd_transfer.py",
+    "src/squadopt/experiments/crowd_transfer.py",
+    "constraints.txt",
+)
+#: The repository's own top-level packages, which must load from the runner's tree.
+REPOSITORY_PACKAGES: Final = ("scripts", "squadopt")
 
 
 class VoidWeek(Exception):
     """A week the registered reading cannot use. It neither trains nor scores, and the
-    record lists it with the reason; the declaration's first amendment lists every failure
-    that voids a week and the few that stop the reading instead."""
+    record and the report list it with the reason; the declaration's amendments list every
+    failure that voids a week and the few that stop the reading instead."""
+
+
+@dataclass
+class Replays:
+    """Every replay of a stored handoff against a week's published values.
+
+    For each model version, the weeks a handoff of it was stored for and the weeks one of
+    them reproduced every published value; and the weeks no stored handoff reproduced.
+    """
+
+    stored: dict[str, set[int]] = field(default_factory=dict)
+    reproduced: dict[str, set[int]] = field(default_factory=dict)
+    failed: set[int] = field(default_factory=set)
+
+    def note(self, gameweek: int, version: str, reproduces: bool) -> None:
+        self.stored.setdefault(version, set()).add(gameweek)
+        if reproduces:
+            self.reproduced.setdefault(version, set()).add(gameweek)
+
+    def broken_versions(self) -> list[str]:
+        """The versions stored for a week no handoff reproduced that reproduce no week.
+
+        A handoff that once reproduced the published values and no longer does points at
+        the replay code or the data, not at the week; when that holds for every week of a
+        version, the reading stops instead of voiding them.
+        """
+
+        return sorted(
+            version
+            for version, weeks in self.stored.items()
+            if weeks & self.failed and not self.reproduced.get(version)
+        )
+
+    def as_record(self) -> dict[str, object]:
+        return {
+            "stored": {version: sorted(weeks) for version, weeks in sorted(self.stored.items())},
+            "reproduced": {
+                version: sorted(weeks) for version, weeks in sorted(self.reproduced.items())
+            },
+            "failed": sorted(self.failed),
+        }
 
 
 # --- binding a 2026-27 week -------------------------------------------------------------------
@@ -159,9 +215,16 @@ def _published(record: PublicRecord, gameweek: int, field: str) -> dict[int, int
 
 
 def _issued(
-    handoff_root: Path, inputs: RecommendationInputs, published: Mapping[int, int]
+    handoff_root: Path,
+    inputs: RecommendationInputs,
+    published: Mapping[int, int],
+    replays: Replays | None = None,
 ) -> InSeasonProjection:
-    """The one handoff issued for the capture whose forecast reproduces every published value."""
+    """The one handoff issued for the capture whose forecast reproduces every published value.
+
+    Every replay is noted in ``replays`` when one is given, including a week's that is then
+    void, so the reading can tell a week's failure from a whole version's.
+    """
 
     gameweek = inputs.deadline.gameweek
     current = handoff_path_for(handoff_root, PROSPECTIVE_SEASON, gameweek)
@@ -183,8 +246,12 @@ def _issued(
             int(code): scale_expected_points(points, FORECAST_POINTS_SCALE)
             for code, points in zip(table["player_id"], table["expected_points"], strict=True)
         }
+        if replays is not None:
+            replays.note(gameweek, handoff.model_version, replayed == published)
         if replayed == published:
             matches[handoff.fingerprint] = handoff
+    if not matches and replays is not None:
+        replays.failed.add(gameweek)
     if len(matches) != 1:
         raise VoidWeek(f"{len(matches)} issued handoffs reproduce every published value, not one")
     return next(iter(matches.values()))
@@ -195,8 +262,10 @@ def _companion(handoff_root: Path, inputs: RecommendationInputs) -> InSeasonProj
     of another model; None when the run stored neither.
 
     Each is a function of the capture and the frozen training seasons alone, so a companion
-    carries no information the deciding run did not have. More than one of a version is
-    refused rather than chosen between.
+    carries no information the deciding run did not have. More than one handoff of the
+    version the week would be bound through is refused rather than chosen between: of the
+    registered version when the run stored it, else of its base. One registered handoff
+    binds the week however many of its base the run stored.
     """
 
     gameweek = inputs.deadline.gameweek
@@ -272,7 +341,11 @@ def _capture(snapshot_root: Path, snapshot_id: object, role: str) -> CapturedSna
 
 
 def bind_week(
-    record: PublicRecord, gameweek: int, snapshot_root: Path, handoff_root: Path
+    record: PublicRecord,
+    gameweek: int,
+    snapshot_root: Path,
+    handoff_root: Path,
+    replays: Replays | None = None,
 ) -> DecisionWeek:
     """One 2026-27 decision week from the capture and handoff the public record names."""
 
@@ -285,11 +358,13 @@ def bind_week(
     stated_deadline = week.get("deadline_utc")
     if not isinstance(published_at, str) or not isinstance(stated_deadline, str):
         raise VoidWeek("the public record names no publication time or deadline")
-    if deadline != as_instant(stated_deadline) or not (
-        captured <= as_instant(published_at) < deadline
-    ):
-        raise VoidWeek("the capture or the publication is not before the deadline")
-    issued = _issued(handoff_root, inputs, _published(record, gameweek, "expected_scaled"))
+    if deadline != as_instant(stated_deadline):
+        raise VoidWeek("the capture's deadline differs from the public record's")
+    if captured > as_instant(published_at):
+        raise VoidWeek("the capture was taken after the publication")
+    if not as_instant(published_at) < deadline:
+        raise VoidWeek("the publication is not before the deadline")
+    issued = _issued(handoff_root, inputs, _published(record, gameweek, "expected_scaled"), replays)
     source = issued
     if issued.model_version not in (REGISTERED_VERSION, COMPONENT_MODEL_VERSION):
         companion = _companion(handoff_root, inputs)
@@ -350,6 +425,7 @@ def bind_season(
     gameweeks: Sequence[int],
     snapshot_root: Path,
     handoff_root: Path,
+    replays: Replays | None = None,
 ) -> tuple[list[DecisionWeek], list[dict[str, object]]]:
     weeks: list[DecisionWeek] = []
     void: list[dict[str, object]] = []
@@ -358,7 +434,7 @@ def bind_season(
             void.append({"gameweek": gameweek, "reason": "not in the public forecast record"})
             continue
         try:
-            weeks.append(bind_week(record, gameweek, snapshot_root, handoff_root))
+            weeks.append(bind_week(record, gameweek, snapshot_root, handoff_root, replays))
         except VoidWeek as error:
             void.append({"gameweek": gameweek, "reason": str(error)})
     return weeks, void
@@ -820,6 +896,10 @@ def run_development(arguments: argparse.Namespace) -> dict[str, object]:
 
 
 def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
+    """The registered reading. Every week is bound and settled before the first solve, and
+    the two setup errors the declaration's second amendment names stop the run there, with
+    nothing written: replay that fails for a whole model version, and no week to score."""
+
     record = read_public_record(arguments.forecast_record)
     last = record.weeks.get(LAST_SCORED_GAMEWEEK)
     if last is None or not last["actual_checked"]:
@@ -827,7 +907,14 @@ def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
     snapshot_root = Path(addressable(arguments.data / "snapshots"))
     handoff_root = Path(addressable(arguments.data / "handoffs"))
     gameweeks = range(FIRST_TRAINING_GAMEWEEK, LAST_SCORED_GAMEWEEK + 1)
-    bound, void_bindings = bind_season(record, gameweeks, snapshot_root, handoff_root)
+    replays = Replays()
+    bound, void_bindings = bind_season(record, gameweeks, snapshot_root, handoff_root, replays)
+    broken = replays.broken_versions()
+    if broken:
+        raise SystemExit(
+            f"No stored handoff of {', '.join(broken)} reproduces the published values of any "
+            "week: the replay code or the data path is wrong. Nothing is written."
+        )
     weeks, outcomes, void_outcomes = settled_weeks(record, bound, snapshot_root)
     void = sorted([*void_bindings, *void_outcomes], key=lambda entry: int(str(entry["gameweek"])))
     first = next(
@@ -839,17 +926,20 @@ def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
         # No earlier week to refit on: the week trains the later ones and is not scored.
         unscored.append({"gameweek": weeks[0].gameweek, "reason": "no earlier week to refit on"})
         first = 1
-    scored, rows = (
-        scored_rows(weeks, outcomes, first_target=first, workers=arguments.workers)
-        if first < len(weeks)
-        else ([], [])
-    )
+    if first >= len(weeks):
+        raise SystemExit(
+            f"No week can be scored: {len(void)} of the {len(gameweeks)} weeks are void, and "
+            "no week from GW15 is left with an earlier week to refit on. The data path or the "
+            "setup is wrong. Nothing is written."
+        )
+    scored, rows = scored_rows(weeks, outcomes, first_target=first, workers=arguments.workers)
     result: dict[str, object] = {
         "void_weeks": void,
         "unscored_weeks": unscored,
         "scored_weeks": len(scored),
         "minimum_scored_weeks": MIN_SCORED_WEEKS,
         "public_record_sha256": record.sha256,
+        "replays": replays.as_record(),
         "solver": solver_block([decisions for decisions, _ in scored]),
         "weeks": rows,
     }
@@ -881,13 +971,16 @@ def _markdown(mode: str, result: Mapping[str, Any]) -> str:
         return "\n".join(lines)
     if mode == "development":
         return "\n".join(lines + _development_markdown(result)) + "\n"
-    primary = result["reading"]["primary"]
+    verdict = result["reading"]["primary"]["registered_reading"]
+    reason = f" ({verdict['reason']})" if verdict.get("reason") else ""
     lines += [
-        f"Registered reading: **{primary['registered_reading']['reading']}**"
-        f" ({primary['registered_reading']['reason']}).",
+        f"Registered reading: **{verdict['reading']}**{reason}.",
+        "",
+        f"Scored weeks: {result['scored_weeks']}; the rule needs at least "
+        f"{result['minimum_scored_weeks']}.",
         "",
     ]
-    summary = primary.get("summary")
+    summary = result["reading"]["primary"].get("summary")
     if summary is not None:
         lines += ["| Quantity | Value |", "| --- | ---: |"]
         for key in ("weeks", "mean", "median", "standard_deviation"):
@@ -896,7 +989,21 @@ def _markdown(mode: str, result: Mapping[str, Any]) -> str:
             lines.append(
                 f"| 90% interval, seed {seed} | {interval[0]:+.3f} to {interval[1]:+.3f} |"
             )
-    return "\n".join(lines) + "\n"
+        lines.append("")
+    lines += _week_list("Void weeks", result["void_weeks"])
+    lines += _week_list("Unscored weeks", result["unscored_weeks"])
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _week_list(title: str, entries: Sequence[Mapping[str, Any]]) -> list[str]:
+    """A report section listing the weeks of one kind, each with its reason."""
+
+    lines = [f"## {title}", ""]
+    if not entries:
+        return [*lines, "None.", ""]
+    lines += ["| Gameweek | Reason |", "| ---: | --- |"]
+    lines += [f"| {entry['gameweek']} | {entry['reason']} |" for entry in entries]
+    return [*lines, ""]
 
 
 def _interval_text(summary: Mapping[str, Any], seed: str = "0") -> str:
@@ -1202,6 +1309,119 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+# --- the reading's code --------------------------------------------------------------------------
+
+
+def _git(*arguments: str) -> str:
+    """The output of one git command run in the repository; a failure stops the run."""
+
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=REPOSITORY_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        ).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"git {arguments[0]} failed: {error}") from error
+
+
+def _repository_path(module: object) -> str | None:
+    """The module's file as a path inside the repository, or None when it lies outside."""
+
+    location = getattr(module, "__file__", None)
+    if not isinstance(location, str):
+        return None
+    try:
+        return Path(location).resolve().relative_to(REPOSITORY_ROOT).as_posix()
+    except ValueError:
+        return None
+
+
+def _loaded(modules: Mapping[str, object] | None) -> dict[str, object]:
+    return dict(sys.modules if modules is None else modules)
+
+
+def check_tree(modules: Mapping[str, object] | None = None) -> None:
+    """Stop unless the repository's packages load from this tree and git holds the first
+    amendment's commit: code from another checkout is code the record cannot name, and
+    without that commit the record cannot list what changed since it."""
+
+    foreign = sorted(
+        name
+        for name, module in _loaded(modules).items()
+        if name.partition(".")[0] in REPOSITORY_PACKAGES
+        and isinstance(getattr(module, "__file__", None), str)
+        and _repository_path(module) is None
+    )
+    if foreign:
+        raise SystemExit(f"Modules load from outside the runner's tree: {', '.join(foreign)}.")
+    try:
+        _git("cat-file", "-e", f"{AMENDMENT_ONE_COMMIT}^{{commit}}")
+    except SystemExit as error:
+        raise SystemExit(
+            f"The repository does not hold {AMENDMENT_ONE_COMMIT}, the first amendment's "
+            "commit: fetch it, then run again."
+        ) from error
+
+
+def pinned_digests() -> dict[str, str]:
+    """The SHA-256 of each pinned file in the tree, over its bytes with LF line endings."""
+
+    return {
+        path: hashlib.sha256(
+            (REPOSITORY_ROOT / path).read_bytes().replace(b"\r\n", b"\n")
+        ).hexdigest()
+        for path in PINNED_FILES
+    }
+
+
+def imported_files(
+    tracked: Collection[str], modules: Mapping[str, object] | None = None
+) -> list[str]:
+    """Every tracked file of the repository loaded as a module in this process: what the
+    runner imports, directly or not."""
+
+    found = {_repository_path(module) for module in _loaded(modules).values()}
+    return sorted(path for path in found if path is not None and path in tracked)
+
+
+def code_changes(commit: str, modules: Mapping[str, object] | None = None) -> dict[str, object]:
+    """The reading's code, read from git when the reading runs.
+
+    The commit, the pinned files' digests, and every change since the first amendment's
+    commit to a repository module the runner imports, directly or not: the files that differ
+    from that commit and every commit that changed one of them.
+    """
+
+    files = imported_files(set(_git("ls-files", "-z").split("\0")), modules)
+    wanted = set(files)
+    differ = set(_git("diff", "--name-only", AMENDMENT_ONE_COMMIT, commit).splitlines())
+    log = _git(
+        "log", "--format=%x1e%H%x1f%cI%x1f%s", "--name-only", f"{AMENDMENT_ONE_COMMIT}..{commit}"
+    )
+    commits: list[dict[str, object]] = []
+    for entry in log.split("\x1e")[1:]:
+        header, _, names = entry.partition("\n")
+        sha, committed_at, subject = header.split("\x1f", 2)
+        touched = sorted(wanted & {name.strip() for name in names.splitlines()})
+        if touched:
+            commits.append(
+                {"commit": sha, "committed_at": committed_at, "subject": subject, "files": touched}
+            )
+    return {
+        "commit": commit,
+        "pinned_files": pinned_digests(),
+        "changes_since": AMENDMENT_ONE_COMMIT,
+        "imported_files": files,
+        "changed_files": sorted(wanted & differ),
+        "commits": commits,
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parse_arguments(argv)
     if arguments.mode == "verify":
@@ -1209,27 +1429,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     commit, dirty = _git_revision()
     if dirty:
         raise SystemExit("Commit the runner first: a record names a clean commit.")
+    if arguments.mode == "prospective":
+        check_tree()
     started = _now()
     runners = {"dry-run": run_dry, "development": run_development, "prospective": run_prospective}
     try:
         result = runners[arguments.mode](arguments)
     except CrowdTransferError as error:
         raise SystemExit(str(error)) from error
-    record = plain_record(
-        {
-            "contract_version": CONTRACT_VERSION,
-            "protocol": PROTOCOL,
-            "mode": arguments.mode,
-            "repository_commit": commit,
-            "started_at_utc": started,
-            "finished_at_utc": _now(),
-            "environment": environment(),
-            "workers": arguments.workers,
-            "solver_ladder": list(SOLVER_LADDER),
-            "forecast_arms": list(FORECAST_ARMS),
-            "result": result,
-        }
-    )
+    fields: dict[str, object] = {
+        "contract_version": CONTRACT_VERSION,
+        "protocol": PROTOCOL,
+        "mode": arguments.mode,
+        "repository_commit": commit,
+        "started_at_utc": started,
+        "finished_at_utc": _now(),
+        "environment": environment(),
+        "workers": arguments.workers,
+        "solver_ladder": list(SOLVER_LADDER),
+        "forecast_arms": list(FORECAST_ARMS),
+        "result": result,
+    }
+    if arguments.mode == "prospective":
+        fields["code"] = code_changes(commit)
+    record = plain_record(fields)
     markdown = _markdown(arguments.mode, result).encode("utf-8")
     if arguments.mode == "prospective":
         if write_document_once(record, arguments.json_output) != "written":
