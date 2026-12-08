@@ -94,7 +94,7 @@ def test_the_old_selection_rules_are_untouched_when_the_new_arguments_are_left_a
 
 def test_the_advice_service_validates_its_selection_capabilities() -> None:
     menu = menu_capabilities()
-    assert set(menu) == set(advice_capabilities())
+    assert set(menu) == {"saf-puan"}
     assert PRODUCER_WEIGHTS is TOP100_WEIGHTS
     for slug, capability in menu.items():
         assert capability.windows == (1, 3, 5)
@@ -107,12 +107,13 @@ def test_the_advice_service_validates_its_selection_capabilities() -> None:
 
     check(top100_weight=50, managers_word=True)
     check(window=5, top100_weight=5)
-    check(strategy="fark-yarat", window=3, rival_entry_id=2, top100_weight=10)
+    with pytest.raises(EntryError, match="not computed"):
+        check(strategy="fark-yarat", window=3, rival_entry_id=2, top100_weight=10)
     with pytest.raises(EntryError, match="manager's word applies"):
         check(window=3, managers_word=True)
-    with pytest.raises(EntryError, match="manager's word applies"):
+    with pytest.raises(EntryError, match="not computed"):
         check(strategy="ortak-koru", rival_entry_id=2, managers_word=True)
-    with pytest.raises(EntryError, match="needs a rival"):
+    with pytest.raises(EntryError, match="not computed"):
         check(strategy="ortak-koru", window=3)
     for bad in (15, True, 20.0, "20", None, -5):
         with pytest.raises(EntryError, match="must be one of"):
@@ -142,8 +143,6 @@ def test_a_request_refuses_what_it_cannot_carry() -> None:
     [
         {},
         {"window": 3},
-        {"strategy": "ortak-koru", "rival_entry_id": RIVAL},
-        {"strategy": "fark-yarat", "rival_entry_id": RIVAL},
     ],
 )
 def test_a_plain_request_is_advise_entrys_own_payload(
@@ -169,7 +168,7 @@ def test_a_switch_without_its_input_is_refused_by_name(world: dict[str, Any]) ->
     assert isinstance(word.value, EntryError)
     with pytest.raises(EntryError, match="is not the capture's"):
         advise_menu_entry(
-            _request(gameweek=3, strategy="ortak-koru", window=3, rival_entry_id=RIVAL),
+            _request(gameweek=3, window=3),
             **collaborators,
         )
 
@@ -319,18 +318,6 @@ def test_the_word_and_the_pair_are_the_batchs_payloads(world: dict[str, Any]) ->
 _EVERY_KIND: dict[str, tuple[dict[str, Any], bool, int]] = {
     "plain week": ({}, False, 1),
     "plain window": ({"window": 5}, False, 1),
-    "plain rival week": ({"strategy": "ortak-koru", "rival_entry_id": RIVAL}, False, 1),
-    "rival window": ({"strategy": "fark-yarat", "window": 3, "rival_entry_id": RIVAL}, False, 2),
-    "rival window under a setting": (
-        {"strategy": "ortak-koru", "window": 5, "rival_entry_id": RIVAL, "top100_weight": 50},
-        False,
-        3,
-    ),
-    "rival week under a setting": (
-        {"strategy": "fark-yarat", "rival_entry_id": RIVAL, "top100_weight": 20},
-        False,
-        2,
-    ),
     "window under a setting": ({"window": 3, "top100_weight": 50}, False, 2),
     "week under a setting": ({"top100_weight": 10}, False, 1),
     "the word": ({"managers_word": True}, False, 1),
@@ -340,11 +327,6 @@ _EVERY_KIND: dict[str, tuple[dict[str, Any], bool, int]] = {
     "a chip under a setting": ({"chip": "3xc", "top100_weight": 20}, False, 1),
     "preferences": ({"window": 3, "preferences": DecisionPreferences(no_hits=True)}, False, 1),
     "football window under a setting": ({"window": 5, "top100_weight": 20}, True, 1),
-    "football rival window under a setting": (
-        {"strategy": "ortak-koru", "window": 3, "rival_entry_id": RIVAL, "top100_weight": 20},
-        True,
-        3,
-    ),
 }
 
 
@@ -365,12 +347,8 @@ def _stub_producers(monkeypatch: pytest.MonkeyPatch) -> None:
         "advise_with_chip",
         "advise_window_with_top100",
         "advise_with_top100",
-        "advise_rival_window",
-        "advise_rival_with_top100",
     ):
         monkeypatch.setattr(menu, name, advice(name))
-    for name in ("solve_member_control", "solve_pricing_control", "held_squad_from_picks"):
-        monkeypatch.setattr(menu, name, lambda *_args, **_kwargs: None)
     monkeypatch.setattr(menu, "held_member_chips", lambda *_args, **_kwargs: ("wildcard",))
 
 
@@ -475,16 +453,11 @@ def test_a_request_that_fails_tells_only_what_it_solved_before_failing(
 PRODUCERS = (
     "advise_entry",
     "advise_window_with_top100",
-    "advise_rival_window",
-    "advise_rival_with_top100",
     "advise_with_top100",
     "advise_with_managers_word",
     "advise_with_chip",
     "advise_chip_strategy",
 )
-
-#: A rival strategy against the world's rival, the address the switches are added to.
-AGAINST: dict[str, Any] = {"strategy": "ortak-koru", "rival_entry_id": RIVAL}
 
 
 def _chips_held(world: dict[str, Any]) -> dict[str, Any]:
@@ -508,17 +481,10 @@ def _chips_held(world: dict[str, Any]) -> dict[str, Any]:
     [
         ({}, 1, 0),
         ({"window": 3}, 1, 1),
-        (AGAINST, 1, 0),
         ({"window": 3, "top100_weight": 50}, 2, 2),
         ({"top100_weight": 50}, 1, 0),
         ({"managers_word": True}, 1, 0),
         ({"top100_weight": 50, "managers_word": True}, 1, 0),
-        ({**AGAINST, "top100_weight": 50}, 2, 0),
-        ({**AGAINST, "window": 3}, 2, 2),
-        # The pure-points window at 0 prices this document and the strategy's window at 0
-        # it is compared with: one solve, not one per dependent.
-        ({**AGAINST, "window": 3, "top100_weight": 50}, 3, 3),
-        ({**AGAINST, "strategy": "fark-yarat", "window": 5, "top100_weight": 20}, 3, 3),
         ({"chip": "bboost"}, 1, 0),
         ({"chip": "3xc", "window": 3, "top100_weight": 20}, 1, 0),
     ],
@@ -614,20 +580,3 @@ def test_a_rebuilt_control_is_solved_at_the_pages_level(
     for selection in ({}, {"managers_word": True}, {"top100_weight": 50}):
         advise_menu_entry(_request(**selection), **collaborators)
     assert levels and set(levels) == {TRACKED_MEMBER_LINEARIZATION_LEVEL}
-    # Through the menu's own rebuild for a rival document at a setting.
-    controls: list[Any] = []
-    original_control = menu.solve_member_control
-
-    def control(*args: Any, **kwargs: Any) -> Any:
-        controls.append(original_control(*args, **kwargs))
-        return controls[-1]
-
-    monkeypatch.setattr(menu, "solve_member_control", control)
-    advise_menu_entry(
-        _request(strategy="ortak-koru", rival_entry_id=RIVAL, top100_weight=50), **collaborators
-    )
-    assert [solved.linearization_level for solved in controls] == [
-        TRACKED_MEMBER_LINEARIZATION_LEVEL
-    ]
-    diagnostics = controls[0].plan.diagnostics
-    assert diagnostics["linearization_level"] == TRACKED_MEMBER_LINEARIZATION_LEVEL
