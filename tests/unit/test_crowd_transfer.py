@@ -10,6 +10,8 @@ import pandas as pd
 import pytest
 
 from squadopt.evaluation import FrozenSquadDecision
+from squadopt.evaluation.promotion import PromotionPolicy
+from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.experiments import crowd_transfer as study
 from squadopt.optimization import OptimizationConfig, OptimizationResult, optimize_squad
 from squadopt.optimization.models import SolverStatus
@@ -441,3 +443,56 @@ def test_the_swap_is_scored_for_every_planner_and_both_share_timings() -> None:
             assert (cells[0], cells[3]) == (points[planner], points[templates[timing]])
             parts = study.swap_parts(cells)
             assert parts["eleven"] + parts["captain"] == pytest.approx(parts["total"])
+
+
+def test_the_reading_settings_are_the_declared_ones() -> None:
+    # The declaration fixes these; a change here is an amendment, not a refactor.
+    assert study.CONTRACT_VERSION == "crowd_transfer_v1"
+    assert study.BOOTSTRAP_CANDIDATE_ID == "crowd_transfer_v1"
+    assert study.BOOTSTRAP_SEEDS == (0, 1, 2)
+    assert study.BOOTSTRAP_RESAMPLES == 2_000
+    assert study.BOOTSTRAP_BLOCK_LENGTH == 4
+    assert study.BOOTSTRAP_CONFIDENCE == 0.90
+    assert study.DELTA_POINTS == 1.5
+    assert study.MIN_SCORED_WEEKS == 16
+    assert (study.FIRST_SCORED_GAMEWEEK, study.LAST_SCORED_GAMEWEEK) == (15, 38)
+    assert study.PRIMARY_CONTRAST == (study.CROWD_CALIBRATED, study.CALIBRATED)
+
+
+def test_each_interval_is_the_repository_interval_at_the_declared_settings() -> None:
+    random = np.random.default_rng(11)
+    values = [("2025-26", float(value)) for value in random.normal(0.8, 6.0, 9)] + [
+        ("2026-27", float(value)) for value in random.normal(0.8, 6.0, 15)
+    ]
+    summary = study.summarize_contrast(values)
+    intervals = summary["interval_90_by_seed"]
+    assert isinstance(intervals, dict)
+    assert set(intervals) == {"0", "1", "2"}
+    for seed in (0, 1, 2):
+        policy = PromotionPolicy(
+            confidence_level=0.90,
+            bootstrap_resamples=2_000,
+            moving_block_length=4,
+            deterministic_seed=seed,
+        )
+        lower, upper = season_aware_moving_block_interval(
+            values, policy=policy, candidate_id="crowd_transfer_v1"
+        )
+        assert intervals[str(seed)] == [lower, upper]
+    assert summary["mean"] == pytest.approx(sum(value for _, value in values) / len(values))
+
+
+def test_the_reading_holds_its_bounds_at_the_edges() -> None:
+    # A mean of exactly the margin with every lower end above zero is at least the margin.
+    exactly = _summary(1.5, [(0.01, 2.9), (0.02, 3.0), (0.03, 2.8)])
+    assert study.classify_contrast(exactly) == study.READING_AT_LEAST_DELTA
+    # A mean above the margin with one seed's lower end at or below zero decides nothing.
+    for lower in (0.0, -0.01):
+        one_seed_at_zero = _summary(2.0, [(0.1, 3.9), (lower, 3.8), (0.05, 4.0)])
+        assert study.classify_contrast(one_seed_at_zero) == study.READING_UNDETERMINED
+    # A mean just below the margin is not at least the margin, however high the lower ends.
+    below = _summary(1.4999, [(0.5, 2.5), (0.6, 2.4), (0.5, 2.6)])
+    assert study.classify_contrast(below) == study.READING_UNDETERMINED
+    # An upper end exactly at the margin is not below it.
+    upper_at_delta = _summary(0.2, [(-1.0, 1.4), (-1.1, 1.5), (-0.9, 1.49)])
+    assert study.classify_contrast(upper_at_delta) == study.READING_UNDETERMINED

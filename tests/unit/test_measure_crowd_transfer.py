@@ -266,3 +266,126 @@ def test_the_verify_mode_needs_a_record_and_the_solving_modes_their_outputs() ->
         runner.main(["verify"])
     with pytest.raises(SystemExit):
         runner.main(["development", "--json-output", "out.json"])
+
+
+#: The registered code, SHA-256 over its bytes with LF line endings, as the declaration's
+#: first amendment lists it. Changing one of these files is a further amendment: list the
+#: change in the declaration first, then the new digest here.
+REGISTERED_CODE = {
+    "scripts/measure_crowd_transfer.py": "85208b9256ca8115e5955f8d8cfc70f132b1fcffddcb0e65d0b34d52fb163a75",
+    "src/squadopt/experiments/crowd_transfer.py": "84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd",
+    "constraints.txt": "dfc2963862d91cbc8eeb5bb0492d0022da997a26b994bb616eda34d3fbf79b87",
+}
+
+
+def test_the_registered_version_and_code_are_the_declared_ones() -> None:
+    assert runner.REGISTERED_VERSION == "phase_c_control_components_defcon_return_2026_v1"
+    assert runner.COMPONENT_MODEL_VERSION == "phase_c_control_components_v1"
+    root = Path(__file__).resolve().parents[2]
+    declaration = (root / "docs" / "research" / "crowd_transfer_prereg.md").read_text(
+        encoding="utf-8"
+    )
+    for path, digest in REGISTERED_CODE.items():
+        body = (root / path).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(body).hexdigest() == digest, (
+            f"{path} is not the registered code; list the change as an amendment first."
+        )
+        assert f"`{path}`" in declaration
+        assert f"`{digest}`" in declaration
+
+
+def _public_record(weeks: list[dict[str, object]]) -> runner.PublicRecord:
+    return runner.PublicRecord({int(str(week["gameweek"])): week for week in weeks}, [], "0" * 64)
+
+
+def test_a_week_missing_from_the_public_record_is_void_not_a_stop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    record = _public_record([{"gameweek": 6}, {"gameweek": 8}])
+    monkeypatch.setattr(runner, "bind_week", lambda _, gameweek, *__: _week(gameweek, gameweek))
+    weeks, void = runner.bind_season(record, [6, 7, 8], Path("snapshots"), Path("handoffs"))
+    assert [week.gameweek for week in weeks] == [6, 8]
+    assert void == [{"gameweek": 7, "reason": "not in the public forecast record"}]
+
+
+def test_an_unnamed_or_missing_capture_voids_the_week(tmp_path: Path) -> None:
+    with pytest.raises(runner.VoidWeek, match="names no decision capture"):
+        runner._capture(tmp_path, None, "decision")
+    with pytest.raises(runner.VoidWeek, match="outcome capture is missing"):
+        runner._capture(tmp_path, "fpl-live-20270101T000000Z-000000000000", "outcome")
+
+
+def test_no_single_matching_handoff_or_a_broken_content_address_voids_the_week(
+    tmp_path: Path,
+) -> None:
+    capture = "fpl-live-20270101T000000Z-000000000000"
+    inputs = SimpleNamespace(snapshot_id=capture, deadline=SimpleNamespace(gameweek=20))
+    with pytest.raises(runner.VoidWeek, match="0 issued handoffs"):
+        runner._issued(tmp_path, inputs, {})  # type: ignore[arg-type]
+    archive = tmp_path / "by-capture" / capture
+    archive.mkdir(parents=True)
+    (archive / f"{'0' * 64}.json").write_bytes(b"{}")
+    with pytest.raises(runner.VoidWeek, match="content address"):
+        runner._issued(tmp_path, inputs, {})  # type: ignore[arg-type]
+    with pytest.raises(runner.VoidWeek, match="content address"):
+        runner._companion(tmp_path, inputs)  # type: ignore[arg-type]
+
+
+def test_an_outcome_that_fails_its_checks_voids_the_week(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unchecked = _public_record([{"gameweek": 20, "actual_checked": False}])
+    with pytest.raises(runner.VoidWeek, match="not checked"):
+        runner.week_realized(unchecked, 20, tmp_path, {})
+    capture = "fpl-live-20270101T000000Z-000000000000"
+    week = {"gameweek": 20, "actual_checked": True, "actual_snapshot_id": capture, "actual": [5]}
+    record = runner.PublicRecord({20: week}, [{"id": 501}], "0" * 64)
+    monkeypatch.setattr(runner, "week_outcomes", lambda *_: {501: {"points": 4, "minutes": 90}})
+    cache = {capture: SimpleNamespace()}
+    with pytest.raises(runner.VoidWeek, match="differ from the public record"):
+        runner.week_realized(record, 20, tmp_path, cache)  # type: ignore[arg-type]
+
+
+def test_a_week_whose_outcome_fails_neither_trains_nor_scores(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    weeks = [_week(gameweek, gameweek) for gameweek in (14, 15, 16)]
+
+    def realized(_: object, gameweek: int, *__: object) -> object:
+        if gameweek == 15:
+            raise runner.VoidWeek("the public outcome is not checked")
+        return _outcomes(weeks[0], gameweek)
+
+    monkeypatch.setattr(runner, "week_realized", realized)
+    kept, outcomes, void = runner.settled_weeks(_public_record([]), weeks, Path("snapshots"))
+    assert [week.gameweek for week in kept] == [14, 16]
+    assert set(outcomes) == {"2026-27-gw14", "2026-27-gw16"}
+    assert void == [{"gameweek": 15, "reason": "the public outcome is not checked"}]
+
+
+def test_a_season_of_void_weeks_reads_undetermined_instead_of_stopping(tmp_path: Path) -> None:
+    gameweeks = [
+        {"gameweek": gameweek, "actual_checked": True, "forecast_snapshot_id": None}
+        for gameweek in range(6, 39)
+    ]
+    record = {
+        "contract_version": "forecast_record_v1",
+        "payload": {
+            "season": "2026-27",
+            "points_scale": 1000,
+            "players": [],
+            "gameweeks": gameweeks,
+        },
+    }
+    path = tmp_path / "forecast-record.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    arguments = argparse.Namespace(forecast_record=path, data=tmp_path, workers=1)
+    result = runner.run_prospective(arguments)
+    assert result["scored_weeks"] == 0
+    void = result["void_weeks"]
+    assert isinstance(void, list)
+    assert [entry["gameweek"] for entry in void] == list(range(6, 39))
+    assert {entry["reason"] for entry in void} == {"the public record names no decision capture"}
+    reading = result["reading"]
+    assert isinstance(reading, dict)
+    assert reading["primary"]["registered_reading"]["reading"] == study.READING_UNDETERMINED
