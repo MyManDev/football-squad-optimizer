@@ -170,7 +170,7 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
 )
 
 #: Every direct import from a source to a storage or source module of `data` on 2026-10-13,
-#: with its remedy and phase: 122 edges from 43 modules (`application` 89 from 30, `live` 17
+#: with its remedy and phase: 119 edges from 43 modules (`application` 86 from 30, `live` 17
 #: from 9, `features` 16 from 4). **It may only shrink.** If this test fails because an import
 #: is new, remove the import; do not add it here.
 BASELINE: dict[str, str] = {

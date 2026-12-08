@@ -161,7 +161,10 @@ def test_each_unit_has_its_package_file_and_only_storage_holds_modules() -> None
     assert populated == {"storage"}
     storage = (PLATFORM / "storage").glob("*.py")
     moved = {f"squadopt.platform.storage.{path.stem}" for path in storage}
-    assert moved - {"squadopt.platform.storage.__init__"} == {new for new, _ in MOVED.values()}
+    assert moved - {
+        "squadopt.platform.storage.__init__",
+        "squadopt.platform.storage.league_document_writer",
+    } == {new for new, _ in MOVED.values()}
 
 
 def test_the_guide_places_each_moved_module_under_storage_and_each_alias_once() -> None:

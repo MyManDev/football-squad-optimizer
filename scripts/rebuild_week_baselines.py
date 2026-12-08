@@ -36,8 +36,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
-
 
 def _solve(arguments: argparse.Namespace) -> int:
     # Only names the solving commit already has: this step runs that commit's code.
@@ -75,6 +73,7 @@ def _solve(arguments: argparse.Namespace) -> int:
 
 def _record(arguments: argparse.Namespace) -> int:
     from squadopt.application.advice_record import mark_rebuilt_baseline, record_member_advice
+    from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
 
     document = json.loads(arguments.input.read_text(encoding="utf-8"))
     if document.get("snapshot_id") != arguments.shown_capture:

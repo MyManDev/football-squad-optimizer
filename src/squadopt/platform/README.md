@@ -14,7 +14,7 @@ package file only.
 [ADR 0011](../../../docs/architecture/decisions/0011-storage-ports-and-platform-split.md)
 splits the package into seven subpackages by deployment unit in Phase 3 and keeps every
 command as it is; the first unit pull request moved the shared durable-state modules into
-`storage/`, which holds no adapter yet. Until the other moves land this page is the map: every
+`storage/`. The league document writer lives there too. Until the other moves land this page is the map: every
 module is in exactly one family below.
 
 Review: either owner approves a change here; the `club_news_*` modules are İbrahim's zone
@@ -150,13 +150,13 @@ The file adapters behind the storage ports of ADR 0011 (decision 1), one module 
 each exports a stateless frozen slots dataclass singleton annotated with its port, calls the
 `data` functions unchanged or holds code moved verbatim, and is wired into the use cases by the
 composition roots (`weekly_operations.py`, `cli.py`, `publication_workers.py` and the scripts).
-`tests/architecture/test_storage_ports.py` holds each adapter to its port. The subpackage holds
-no adapter yet: each group lands in its own pull request. It already holds the shared
+`tests/architecture/test_storage_ports.py` holds each adapter to its port. The subpackage also holds the shared
 durable-state primitives every unit above it uses (ADR 0011, decision 3): the queue lock, the
 store probe, handoff retention and the backup command.
 
 | Module | What it does |
 | --- | --- |
+| `storage/league_document_writer.py` | Writes league files, lands immutable advice records under a lock, and atomically replaces publication identities. |
 | `storage/__init__.py` | The package file, a docstring that names the adapter groups and the rule each adapter follows. |
 | `storage/_queue_lock.py` | Short metadata transactions under an OS lock that is released when its process dies; also used by `weekly_journal` and `benchmark_capture`. |
 | `storage/store_probe.py` | Proves that the shared store provides what the adapters rely on before the backend serves. |
