@@ -49,6 +49,23 @@ class Decision:
     proved: bool
     status: str
     model_objective: float | None
+    budget: str = "recorded"
+
+
+def _budgeted(picks: EntryPicks, prices: dict[int, int]) -> tuple[EntryPicks, str]:
+    """The member's state with a budget the planner accepts.
+
+    The GW4 records state neither purchase prices nor a squad selling value: they were
+    written before either was captured, and that week's advice planned on the capture's
+    prices. The replay plans those states the same way, every player sold at the market
+    price, for every arm alike, and marks the decision so; every later state is planned
+    on what it records.
+    """
+
+    if picks.purchase_prices_known or picks.squad_sell_value_tenths is not None:
+        return picks, "recorded"
+    market = {player: prices[player] for player in picks.squad}
+    return replace(picks, purchase_prices=market, purchase_prices_known=True), "market_prices"
 
 
 def _roles(week: object) -> tuple[tuple[int, ...], tuple[int, ...], int, int]:
@@ -83,6 +100,7 @@ def transfer_decision(
             strict=True,
         )
     }
+    picks, budget = _budgeted(picks, prices)
     held = held_squad_from_picks(picks, current_prices=prices)
     plan, decision, _ = plan_transfers(
         inputs,
@@ -110,6 +128,7 @@ def transfer_decision(
         proved=proved,
         status=plan.solver_status.name,
         model_objective=None if objective is None else float(cast(float, objective)),
+        budget=budget,
     )
 
 

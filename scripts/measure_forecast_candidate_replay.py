@@ -101,6 +101,7 @@ def _solve(task: tuple[str, str, int, str, int, str]) -> str:
                 "proved": decision.proved,
                 "status": decision.status,
                 "model_objective": decision.model_objective,
+                "budget": decision.budget,
             }
         )
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -131,9 +132,20 @@ def solve(data: Path, work: Path, workers: int) -> None:
     # One solver thread per process; the pool supplies the parallelism.
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    failed = 0
     with multiprocessing.get_context("spawn").Pool(workers) as pool:
-        for done, message in enumerate(pool.imap_unordered(_solve, planned), 1):
+        for done, message in enumerate(pool.imap_unordered(_attempt, planned), 1):
+            failed += "failed" in message
             print(f"[{done}/{len(planned)}] {message}", flush=True)
+    if failed:
+        raise SystemExit(f"{failed} solve tasks failed; rerun to retry them.")
+
+
+def _attempt(task: tuple[str, str, int, str, int, str]) -> str:
+    try:
+        return _solve(task)
+    except Exception as error:  # One failed task must not stop the others.
+        return f"{task[2:]} failed: {type(error).__name__}: {error}"
 
 
 def main() -> None:
