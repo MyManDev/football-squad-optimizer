@@ -1,6 +1,6 @@
 # ADR 0017: LLMOPT with the member's own model key, which the site never receives
 
-- **Status:** Superseded by the [retirement of the chat routes](https://github.com/MyManDev/football-squad-optimizer/pulls?q=is%3Apr+head%3Acodex%2Fretire-decision-chat-routes). Members choose plan rules in the form.
+- **Status:** Superseded by the [PR #1639](https://github.com/MyManDev/football-squad-optimizer/pull/1639). Members choose plan rules in the form.
 - **Date:** 2026-11-17
 - **Decider:** the owner
 - **Related:** [ADR 0006](0006-backend-hosting.md), [ADR 0012](0012-fpl-forwarder.md),
