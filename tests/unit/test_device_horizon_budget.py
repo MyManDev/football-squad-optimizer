@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 from tests.unit.device_horizon_budget import cell_order, step0_tasks, timing_order
-from tests.unit.device_horizon_budget_record import verdict
+from tests.unit.device_horizon_budget_record import kept_samples, verdict
+from tests.unit.device_horizon_stages import resumed_cells
 from tests.unit.device_horizon_stages_record import committed_text
 
 
@@ -72,3 +74,25 @@ def test_a_committed_record_leaves_out_counters_an_arm_does_not_record() -> None
         committed_text(record)
         == '{"runs":[{"four":null,"stages":[{"seconds":1.5,"stage":"primary"}]}]}'
     )
+
+
+def test_a_resumed_sitting_runs_the_pairs_left_and_keeps_each_pairs_latest_full_set() -> None:
+    runs = timing_order()
+    pairs = [runs[index : index + 2] for index in range(0, len(runs), 2)]
+    earlier: list[dict[str, Any]] = [
+        {"event": "stage_sample", "label": {"run": run}, "repeat": False} for run in range(7)
+    ]
+    earlier.append({"event": "cell_void", "runs": [2, 3], "repeat": False})
+    left, owed = resumed_cells(pairs, earlier)
+    assert [pair[0]["run"] for pair in left] == list(range(6, len(runs), 2))
+    assert [[run["run"] for run in pair] for pair in owed] == [[2, 3]]
+
+    def row(run: int, sitting: int) -> dict[str, Any]:
+        label = {"seed": 0, "cell": "gw13-member1-w3", "run": run}
+        return {"event": "stage_sample", "label": label, "sitting": sitting} | {
+            "load": {"p_other_busy_pct": 1.0}
+        }
+
+    kept, void = kept_samples([row(6, 0), row(6, 1), row(7, 1)])
+    assert kept == [row(6, 1), row(7, 1)]
+    assert void == []

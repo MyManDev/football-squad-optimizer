@@ -39,9 +39,11 @@ from tests.unit.device_horizon_stages import (
     UNIQUENESS_CAP_SECONDS,
     build_arguments,
     busy,
+    earlier_rows,
     node_worker,
     pinned_browser,
     quiet_start,
+    resumed_cells,
     sha256,
 )
 
@@ -163,6 +165,13 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     parser.add_argument("--service-processes", type=int, default=2)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--load-script", type=Path, help="pcore-load.ps1; required for timing")
+    parser.add_argument(
+        "--resume-from",
+        type=Path,
+        action="append",
+        default=[],
+        help="an earlier sitting's timing log; its reported cells are not run again",
+    )
     args = parser.parse_args()
     if args.plan == "order":
         for run in timing_order():
@@ -216,6 +225,11 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 "physical_cpus": psutil.cpu_count(logical=False),
                 "solver_threading": wasm_contract(),
                 "population": provenance,
+                "resumed_from": [
+                    {"file": path.name, "bytes": len(raw), "sha256": sha256(raw)}
+                    for path in args.resume_from
+                    for raw in [path.read_bytes()]
+                ],
             }
         )
         build = subprocess.run(
@@ -317,8 +331,9 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 return void
 
             pairs = [runs[index : index + 2] for index in range(0, len(runs), 2)]
-            void_cells = [pair for pair in pairs if run_cell(pair, repeat=False)]
-            for pair in void_cells:
+            left, owed = resumed_cells(pairs, earlier_rows(args.resume_from))
+            void_cells = [pair for pair in left if run_cell(pair, repeat=False)]
+            for pair in sorted(owed + void_cells, key=lambda cell: cell[0]["run"]):
                 run_cell(pair, repeat=True)
             emit({"event": "timing_finished"})
 

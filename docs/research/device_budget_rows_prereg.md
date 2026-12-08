@@ -193,3 +193,26 @@ if the stage-start reading finds that starts help. The first-week bank is the on
 the rows treat as a constant; cells that stay slow point at the later weeks' cash (a
 fraction of a downgrade spent a week later), which a further lever would have to address
 with its own declaration. Nothing here changes `admission.ts`, the member page or a flag.
+
+## Resuming after a stop
+
+Added on 8 December 2026 after step 0 and before the first timed run. It changes no arm,
+seed, cell, cap, processor, rule or threshold. The stage-start reading was stopped by
+machine load earlier that day, and this reading runs on the same machine.
+
+If the load rule ends the timed runs (no quiet check within the hour) or the operator stops
+them on machine load alone, the stop is recorded with its time, its reason and the runs
+reported, void and not run; no outcome enters the decision to stop. The reading then
+resumes in a later sitting on a quiet machine:
+
+- It runs the declared order from the first cell not reported in full, then the void cells
+  of every sitting, each once, in the declared order (`--resume-from` with the earlier
+  sittings' logs). A cell that a sitting reported only in part runs again in full, and the
+  record keeps its latest full pair.
+- The worker is built from the same sources into the same directories, and the record
+  states whether its files match the earlier sitting's build.
+- Each sitting writes its own log; the record joins them and names each run's sitting. A
+  run's probe is flagged against the median probe of its own sitting.
+
+The driver gained `--resume-from`, and the record builder takes one `--timing` log per
+sitting; neither change touches the timed path.

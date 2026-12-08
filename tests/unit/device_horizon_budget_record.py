@@ -18,12 +18,15 @@ from tests.unit.device_horizon_stages_record import (
     committed_text,
     compare,
     four,
+    latest_complete,
     lever_verdict,
     manifest,
     outcome,
     plan_sha256,
+    probe_medians,
     rows,
     service_identity,
+    sittings,
     stage_rows,
 )
 
@@ -138,7 +141,7 @@ def kept_samples(log: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[
     for key, by_repeat in attempts.items():
         chosen = None
         for repeat in (False, True):
-            pair = by_repeat.get(repeat)
+            pair = latest_complete(by_repeat.get(repeat) or [], len(ARMS))
             if not pair:
                 continue
             if any(r.get("load", {}).get("p_other_busy_pct", 0) > QUIET_PCORE_PCT for r in pair):
@@ -182,8 +185,7 @@ def verdict(
 
 def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str, Any]:
     samples, void_cells = kept_samples(log)
-    probes = [row["probe"]["milliseconds"] for row in samples if row.get("probe")]
-    probe_median = statistics.median(probes) if probes else None
+    medians = probe_medians(samples)
     references = step0["_references"]
     runs = []
     for sample in samples:
@@ -198,9 +200,11 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
             same_plan = not reference["unique"] or reference.get("plan") in (None, plan)
             identity = "equal" if mine == reference["four"] and same_plan else "different"
         probe = sample.get("probe", {}).get("milliseconds")
+        median = medians.get(sample.get("sitting", 0))
         runs.append(
             {
                 "run": label["run"],
+                "sitting": sample.get("sitting", 0),
                 "cell": label["cell"],
                 "week": label["week"],
                 "window": label["window"],
@@ -219,7 +223,7 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
                 "plan_sha256": plan,
                 "identity": identity,
                 "probe_milliseconds": probe,
-                "probe_flagged": bool(probe and probe_median and probe > PROBE_FLAG * probe_median),
+                "probe_flagged": bool(probe and median and probe > PROBE_FLAG * median),
                 "load": sample.get("load"),
                 "load_before": (sample.get("load_before") or {}).get("line"),
                 "repeat": bool(sample.get("repeat")),
@@ -286,7 +290,7 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
             }
         )
     return {
-        "probe_median_milliseconds": probe_median,
+        "probe_median_milliseconds_by_sitting": {str(k): v for k, v in medians.items()},
         "void_cells": void_cells,
         "load_checks": [
             {k: row[k] for k in ("cell_runs", "attempt", "pcore_busy_pct", "ecore_busy_pct")}
@@ -307,17 +311,20 @@ def timing_summary(log: list[dict[str, Any]], step0: dict[str, Any]) -> dict[str
 def main() -> None:  # pragma: no cover - opt-in record builder
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--step0", type=Path, required=True)
-    parser.add_argument("--timing", type=Path)
+    parser.add_argument(
+        "--timing", type=Path, action="append", default=[], help="each sitting's log, in order"
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     step0_log = rows(args.step0)
     protocol = next(row for row in step0_log if row["event"] == "protocol")
     step0 = step0_summary(step0_log)
-    timing = timing_protocol = None
+    timing = None
+    timing_protocols: list[dict[str, Any]] = []
     if args.timing:
-        timing_log = rows(args.timing)
-        timing_protocol = next(row for row in timing_log if row["event"] == "protocol")
+        timing_log, timing_protocols = sittings(args.timing)
         timing = timing_summary(timing_log, step0)
+    timing_protocol = timing_protocols[0] if timing_protocols else None
     step0.pop("_references")
     record = {
         "kind": "device_budget_rows",
@@ -327,8 +334,11 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         "step0_repository_commit": protocol["head"],
         "declaration_sha256_at_runs": {
             "step0": protocol["declaration_sha256"],
-            "timing": (timing_protocol or {}).get("declaration_sha256"),
+            "timing": [p["declaration_sha256"] for p in timing_protocols],
         },
+        "timing_sittings": [
+            {"head": p["head"], "resumed_from": p.get("resumed_from", [])} for p in timing_protocols
+        ],
         "population": protocol["population"],
         "environment": {
             key: (timing_protocol or protocol).get(key)
@@ -340,7 +350,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
                 "physical_cpus",
             )
         },
-        "raw_logs": [manifest(path) for path in (args.step0, args.timing) if path],
+        "raw_logs": [manifest(path) for path in (args.step0, *args.timing)],
         "step0": step0,
         "timing": timing,
     }
