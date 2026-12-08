@@ -239,21 +239,36 @@ def pinned_browser(cpus: list[int], emit: Callable[[Any], None]) -> Iterator[Con
         )
 
 
-def node_worker(tasks: list[dict[str, Any]], emit: Callable[[Any], None]) -> None:
-    """One untimed Node controller working through its share of step 0, in order."""
+def started_node() -> Controller:
     controller = Controller("node")
+    if controller.receive().get("event") != "boot":
+        raise RuntimeError("Node controller did not boot")
+    controller.send({"command": "go"})
+    if controller.receive().get("event") != "ready":
+        raise RuntimeError("Node controller did not load")
+    return controller
+
+
+def node_worker(tasks: list[dict[str, Any]], emit: Callable[[Any], None]) -> None:
+    """One untimed Node controller working through its share of step 0, in order.
+
+    A solver abort leaves that wasm instance unusable, so the process is replaced and
+    the task is tried once more; every attempt is recorded.
+    """
+    controller = started_node()
     try:
-        if controller.receive().get("event") != "boot":
-            raise RuntimeError("Node controller did not boot")
-        controller.send({"command": "go"})
-        if controller.receive().get("event") != "ready":
-            raise RuntimeError("Node controller did not load")
         for task in tasks:
-            controller.send(task["command"])
-            result = controller.receive()
-            if result.get("event") != "node_stage_sample":
-                raise RuntimeError(f"Unexpected Node reply: {result.get('event')}")
-            emit(result)
+            for attempt in (0, 1):
+                controller.send(task["command"])
+                result = controller.receive()
+                if result.get("event") != "node_stage_sample":
+                    raise RuntimeError(f"Unexpected Node reply: {result.get('event')}")
+                emit(result | {"attempt": attempt})
+                if result["reply"]["kind"] != "failed":
+                    break
+                if controller.finish():
+                    emit({"event": "node_exit", "stderr": "".join(controller.stderr)[-3000:]})
+                controller = started_node()
     finally:
         if controller.finish():
             emit({"event": "node_exit", "stderr": "".join(controller.stderr)[-3000:]})
@@ -295,7 +310,7 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     parser.add_argument("--plan", choices=["smoke", "step0", "timing", "order"], required=True)
     parser.add_argument("--rule-bootstrap", type=Path)
     parser.add_argument("--cpus", default="0,2,6,10")
-    parser.add_argument("--processes", type=int, default=8)
+    parser.add_argument("--processes", type=int, default=5)
     parser.add_argument("--service-processes", type=int, default=2)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

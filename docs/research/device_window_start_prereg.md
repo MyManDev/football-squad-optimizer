@@ -170,3 +170,13 @@ with zero tolerances, each proved to return the four-stage answer; or a swap-seq
 search with its own proof of lexicographic identity. That reading gets its own
 declaration and a confirmation on GW13 and GW14 shapes with real sale prices that this
 reading did not use. Nothing here changes `admission.ts`, the member page or a flag.
+
+## Amendment before step 0 ran in full
+
+Added on 8 December 2026 after the first step 0 launch, before any step 0 outcome was
+used. Three of its first eight Node references stopped with a solver abort (`Aborted()`)
+after their root LP while eight references and two service references ran at once; the
+same references run alone did not abort. Step 0 now runs five Node processes, and a
+reference that ends in an abort is run once more in a new process. Every attempt is
+recorded. The aborted launch's log is kept beside the others. Timed runs are unchanged: a
+timed run that aborts is a recorded failure and is not repeated.
