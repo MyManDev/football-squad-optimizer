@@ -1,6 +1,6 @@
 # Forecast candidates on the settled league weeks
 
-League 352490, 2026-27, GW4 to GW14: 165 member-weeks per arm. Report commit `d1ae662df40c`, solves at `bf12b7f6d39e`, week files from a prepare that stamped no commit; the numbers are in [the JSON record](forecast_candidate_replay.json).
+League 352490, 2026-27, GW4 to GW14: 165 member-weeks per arm. Report commit `fafa797ec05e`, solves at `bf12b7f6d39e`, week files from a prepare that stamped no commit; the numbers are in [the JSON record](forecast_candidate_replay.json).
 
 Every arm is decided from the bare base retained for the week's published decision capture, for every member from the recorded starting state. The control goes through today's recipe: the declared defensive contribution term, the availability rule and the club appearance return. The candidates `position_level`, `defcon_sharp`, `boosted_points`, `boosted_appearance` and `boosted_pair` go through the same recipe with the one change the Arms list names; `pre_repair` is the pre-repair reference, and the hindsight arms are built as the Arms list says. The one-week plan with transfers is the decision the live card makes; the fixed fifteen keeps the recorded squad and chooses only the eleven, bench order and captains. Both are scored with the official scorer on the settled week. These weeks were already read by the regret decomposition, the eleven-loss study, the price replay and the level repair, so this record is descriptive: a ranking here is a reason to register a candidate on unplayed weeks, never evidence of its own.
 
