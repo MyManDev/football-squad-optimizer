@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-08T02:04:51Z",
+  "generated_at_utc": "2026-12-09T02:04:43Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -212,7 +212,7 @@
         "position": "MID",
         "team": "Brentford",
         "price_tenths": 52,
-        "expected_points": 2.6760423099330137,
+        "expected_points": 2.676086150028688,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -309,7 +309,7 @@
     "purchase_prices_known": true,
     "squad_sell_value_tenths": 987,
     "spendable_budget_tenths": 993,
-    "source_snapshot_id": "fpl-live-20261208T020113Z-caf070c2c02b",
+    "source_snapshot_id": "fpl-live-20261209T020106Z-280d2ed3eb10",
     "squadopt_comparison": null,
     "data_quality": "complete",
     "missing_fields": [],
