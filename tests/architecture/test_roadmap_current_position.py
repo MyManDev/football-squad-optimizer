@@ -35,7 +35,7 @@ from pathlib import Path
 
 from squadopt.application.manager_words import SOURCE_CLUB_NEWS_CAPTURE
 from squadopt.application.strategies.rule import STRATEGY_RULE_ID
-from squadopt.contracts.league_tree import published_league_trees
+from squadopt.platform.storage.league_documents import published_league_trees
 from squadopt.prediction.elite_evidence import COMPONENT_ELITE_MODEL_VERSION
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]

@@ -20,7 +20,6 @@ takes its path from here, so no module spells the layout.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Iterable
@@ -90,16 +89,6 @@ def device_plan_capture(device_plan: str) -> str | None:
     if len(parts) == 3 and parts[0] == DEVICE_ROOT and parts[2] == DEVICE_PLAN_FILE:
         return parts[1]
     return None
-
-
-def device_plan_sha256(site_data_root: Path, device_plan: str) -> str | None:
-    """The sha256 of the table a directory line names, as its file's bytes, or None where
-    the file is missing. A line carries it as ``device_plan_sha256``."""
-
-    target = Path(site_data_root) / Path(*PurePosixPath(device_plan).parts)
-    if not target.is_file():
-        return None
-    return hashlib.sha256(target.read_bytes()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,40 +168,31 @@ def _published(record: object) -> PublishedLeague:
     return PublishedLeague(league_id, name, season, gameweek, path, device_plan, digest)
 
 
-def read_league_directory(site_data_root: Path) -> list[PublishedLeague]:
-    """The directory under ``data/``; an empty list where the site publishes none yet."""
+def parse_league_directory(text: str, source: Path) -> list[PublishedLeague]:
+    """Validate the directory text, retaining the source name in diagnostics."""
 
-    target = Path(site_data_root) / LEAGUE_DIRECTORY_FILE
-    if not target.is_file():
-        return []
-    document = json.loads(target.read_text(encoding="utf-8"))
+    document = json.loads(text)
     if (
         not isinstance(document, dict)
         or document.get("contract_version") != LEAGUE_DIRECTORY_CONTRACT_VERSION
         or not isinstance(document.get("payload"), dict)
         or not isinstance(document["payload"].get("leagues"), list)
     ):
-        raise LeagueDirectoryError(f"{target} is not a league directory.")
+        raise LeagueDirectoryError(f"{source} is not a league directory.")
     leagues = [_published(record) for record in document["payload"]["leagues"]]
     ids = [league.league_id for league in leagues]
     if len(set(ids)) != len(ids):
-        raise LeagueDirectoryError(f"{target} lists a league twice.")
+        raise LeagueDirectoryError(f"{source} lists a league twice.")
     return leagues
 
 
-def write_league_directory(
-    site_data_root: Path,
+def league_directory_document(
     leagues: Iterable[PublishedLeague],
     *,
     generated_at_utc: str,
     source_kind: str = "live",
-) -> Path:
-    """Write the directory: exactly the leagues given, sorted by league id.
-
-    The directory is what the last publication rendered, so it is written whole; a league
-    the run did not render is not listed, and every line is checked the way a reader
-    checks it before it is written, so no line can be written that no reader accepts.
-    """
+) -> dict[str, Any]:
+    """The complete publication directory, validated and ordered by league id."""
 
     rows = sorted((_published(league.as_record()) for league in leagues), key=lambda r: r.league_id)
     if not rows:
@@ -221,95 +201,20 @@ def write_league_directory(
         raise LeagueDirectoryError("A directory lists a league once.")
     if len({row.path for row in rows}) != len(rows):
         raise LeagueDirectoryError("Two leagues cannot share a tree.")
-    target = Path(site_data_root) / LEAGUE_DIRECTORY_FILE
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps(
-            {
-                "contract_version": LEAGUE_DIRECTORY_CONTRACT_VERSION,
-                "generated_at_utc": generated_at_utc,
-                "source_kind": source_kind,
-                "payload": {"leagues": [row.as_record() for row in rows]},
-            },
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    return target
+    return {
+        "contract_version": LEAGUE_DIRECTORY_CONTRACT_VERSION,
+        "generated_at_utc": generated_at_utc,
+        "source_kind": source_kind,
+        "payload": {"leagues": [row.as_record() for row in rows]},
+    }
 
 
-def _tree_path(site_data_root: Path, league: PublishedLeague) -> Path:
-    return Path(site_data_root) / Path(*PurePosixPath(league.path).parts)
+def parse_legacy_tree_league_id(text: str) -> int | None:
+    """The league named in a legacy members document, if readable."""
 
-
-def legacy_tree_league_id(site_data_root: Path) -> int | None:
-    """The league the legacy tree names, or None where there is no legacy tree.
-
-    A members document that cannot be read names no league; the caller decides whether
-    an unreadable tree is a refusal.
-    """
-
-    members = Path(site_data_root) / LEGACY_TREE / "members.json"
-    if not members.is_file():
-        return None
     try:
-        document = json.loads(members.read_text(encoding="utf-8"))
+        document = json.loads(text)
         league_id = document["payload"]["league_id"]
-    except (ValueError, KeyError, TypeError, OSError):
+    except (ValueError, KeyError, TypeError):
         return None
     return league_id if isinstance(league_id, int) and not isinstance(league_id, bool) else None
-
-
-def find_league_tree(site_data_root: Path, league_id: int) -> Path | None:
-    """The tree a reader opens for a league, or None where the site does not publish it.
-
-    The directory's line for the league. A site from before the directory has one league
-    under ``data/league/``, read for any id: its members document names the league, and
-    the caller checks it (an unreadable one is the caller's refusal, not an absence). A
-    directory that does not list the league is a site that does not publish it, legacy
-    tree or not.
-    """
-
-    leagues = read_league_directory(site_data_root)
-    if not leagues:
-        return Path(site_data_root) / LEGACY_TREE
-    for league in leagues:
-        if league.league_id == league_id:
-            return _tree_path(site_data_root, league)
-    return None
-
-
-def published_league_trees(site_data_root: Path) -> list[Path]:
-    """Every tree the site publishes: one per directory line, in directory order, or the
-    legacy tree alone where the site publishes no directory."""
-
-    leagues = read_league_directory(site_data_root)
-    if not leagues:
-        return [Path(site_data_root) / LEGACY_TREE]
-    return [_tree_path(site_data_root, league) for league in leagues]
-
-
-def single_league_tree(site_data_root: Path, league_id: int | None = None) -> Path:
-    """The one tree a single-league reader opens.
-
-    With an id, that league's tree, which the site must publish. Without one, the only
-    league the directory lists, or the legacy tree where the site publishes no directory;
-    a directory listing several leagues needs the id.
-    """
-
-    if league_id is not None:
-        tree = find_league_tree(site_data_root, league_id)
-        if tree is None:
-            raise LeagueDirectoryError(f"The site does not publish league {league_id}.")
-        return tree
-    leagues = read_league_directory(site_data_root)
-    if len(leagues) > 1:
-        raise LeagueDirectoryError(
-            f"{Path(site_data_root) / LEAGUE_DIRECTORY_FILE} lists {len(leagues)} leagues; "
-            "say which one (--league)."
-        )
-    if leagues:
-        return _tree_path(site_data_root, leagues[0])
-    return Path(site_data_root) / LEGACY_TREE
