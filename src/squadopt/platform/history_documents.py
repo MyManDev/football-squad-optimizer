@@ -89,7 +89,10 @@ def history_schema() -> dict[str, Any]:
     }
     plan = {
         "published_path": {"type": "string", "pattern": "^advice/[1-9][0-9]*/"},
-        "strategy": {"enum": [*STRATEGY_CATALOG, *MODE_SLUGS.values()]},
+        "strategy": {
+            "enum": [*STRATEGY_CATALOG, *MODE_SLUGS.values()],
+            "$comment": "The rival strategies ortak-koru and fark-yarat are read-only history.",
+        },
         "window": {"const": 1},
         "rival_entry_id": {"type": ["integer", "null"], "minimum": 1},
         "chip": chip,

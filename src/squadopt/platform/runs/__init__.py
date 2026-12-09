@@ -1,4 +1,6 @@
-"""Run identity, provenance and the stage journal (ADR 0011, decision 3). Empty until its
-modules move; the record names `weekly_journal` for this unit, because the backend-read
-football bundle imports it.
+"""Run identity and provenance (ADR 0011, decision 3).
+
+`component_handoff` reads the Phase C run manifest and CSV files, verifies their byte digests
+and passes their contents to the evaluation contract. ADR 0011 also places the stage journal
+in this unit as the platform split continues.
 """

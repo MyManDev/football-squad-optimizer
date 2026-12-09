@@ -15,12 +15,9 @@ from tests.unit.test_league_views import _legal_squad, _member_picks, _Provider,
 from squadopt.application.device_plan import DEVICE_PLAN_DOCUMENT
 from squadopt.application.entries import EntryRegistration
 from squadopt.application.league_views import build_league_views
-from squadopt.contracts.league_tree import (
-    PublishedLeague,
-    read_league_directory,
-    write_league_directory,
-)
+from squadopt.contracts.league_tree import PublishedLeague
 from squadopt.data.errors import DataError
+from squadopt.platform.storage.league_documents import read_league_directory, write_league_directory
 
 
 @pytest.fixture(name="world")

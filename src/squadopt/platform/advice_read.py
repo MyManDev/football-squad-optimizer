@@ -30,17 +30,14 @@ from squadopt.application.advice_capabilities import (
     COMPUTED_WINDOW,
     MEMBER_WINDOWS,
     PREDICTION_MODELS,
+    RIVAL_STRATEGIES,
     TOP100_WEIGHTS,
     AdviceCapability,
     validate_advice_selection,
 )
 from squadopt.application.entries import EntryError
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
-from squadopt.contracts.league_tree import (
-    LeagueDirectoryError,
-    find_league_tree,
-    published_league_trees,
-)
+from squadopt.contracts.league_tree import LeagueDirectoryError
 from squadopt.contracts.llmopt_run import workflow_enabled
 from squadopt.contracts.preference_bundle import BUNDLE_SWITCH, BUNDLE_VERSION, PreferenceBundle
 from squadopt.contracts.preferences import NO_PREFERENCES, DecisionPreferences
@@ -63,6 +60,7 @@ from squadopt.platform.advice_switches import (
     SwitchInputUnavailable,
     switch_identity,
 )
+from squadopt.platform.storage.league_documents import find_league_tree, published_league_trees
 
 LEAGUE_TREE_CONTRACT_VERSION: Final = LEAGUE_VIEW_CONTRACT_VERSION
 
@@ -140,16 +138,11 @@ def advice_context_identity(context: AdviceRequestContext) -> str:
 
 
 class AdviceInputsNotPreparedError(AdviceNotComputedError):
-    """A public entry has no pinned inputs yet; only a POST may prepare them.
+    """A public entry has no pinned inputs yet; a POST can prepare them."""
 
-    ``entries`` names the teams whose inputs are missing: the member, and the rival of a
-    rival strategy; empty means the member alone.
-    """
-
-    def __init__(self, context: AdviceRequestContext, entries: tuple[int, ...] = ()) -> None:
+    def __init__(self, context: AdviceRequestContext) -> None:
         super().__init__("This entry has not requested a computation for this capture.")
         self.context = context
-        self.entries = entries
 
 
 class AdviceContextProvider(Protocol):
@@ -443,7 +436,8 @@ class AdviceReadStore:
 
     ``strategies`` maps each computable slug onto whether it uses a rival — the
     forced-null rule's input. It is injected rather than imported so this module
-    states no opinion about the catalogue; the composition root wires the real one.
+    can run against the selections wired by the composition root. Retired rival strategies
+    are refused even if an older configuration includes them.
 
     ``capabilities`` is the fuller statement of the same thing (windows, and which
     windows each switch may be asked at); left out, it is derived from ``strategies`` as
@@ -482,16 +476,18 @@ class AdviceReadStore:
         self._directory = directory
         self._cache = cache
         self._context = context_provider
-        self._strategies = dict(strategies)
+        self._strategies = {
+            slug: rival for slug, rival in strategies.items() if slug not in RIVAL_STRATEGIES
+        }
         self._capabilities = (
             {
                 slug: AdviceCapability(
                     MEMBER_WINDOWS if slug == COMPUTED_MODE else (COMPUTED_WINDOW,), rival
                 )
-                for slug, rival in strategies.items()
+                for slug, rival in self._strategies.items()
             }
             if capabilities is None
-            else {slug: capabilities[slug] for slug in strategies}
+            else {slug: capabilities[slug] for slug in self._strategies}
         )
         self._switches = switches
         self._chip_availability = chip_availability
@@ -772,6 +768,8 @@ class AdviceReadStore:
             preferences.validate_window(window)
         except ValueError as error:
             raise UnsupportedAdviceRequestError(str(error)) from error
+        if strategy in RIVAL_STRATEGIES:
+            raise UnsupportedAdviceRequestError(f"Strategy {strategy!r} is no longer offered.")
         if model not in PREDICTION_MODELS:
             raise UnsupportedAdviceRequestError("Unknown prediction model.")
         if strategy not in self._strategies:
