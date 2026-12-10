@@ -479,3 +479,146 @@ repository activity `53756464910`, a push of branch `paper/crowd-transfer-prereg
 declaration in that commit, with LF line endings, is
 `1ed003c11dbdcb5f425a138eac39cf46f0a84349c37ec018cc9e65ef9b4a417e`.
 [Declaration and pinned code at Amendment 2](https://github.com/MyManDev/football-squad-optimizer/commit/4f5d272b2324cdf606fc7fc7d676169e1e03edfe).
+
+## Amendment 3, 10 December 2026
+
+This amendment was written on 10 December 2026, after the outcomes of the development reading
+were seen and before the GW15 deadline. It changes neither the question, the arms, the crowd
+terms, the population, the solver ladder, the margin of 1.5 points nor the reading's rule. It
+narrows the stop on replay to what only the code or the data can cause, turns three setup
+errors that Amendment 2 left as void weeks into stops, checks the tree and the pinned code
+more strictly, and says how GW38 is checked.
+
+### Words
+
+A handoff is **stored** for a capture when the data folder holds it, under the capture's name
+or as the week's current handoff for that capture. A handoff is **served** when the weekly run
+published the forecast it gives. The weekly run keeps every handoff it builds for a capture,
+so a capture can store handoffs that were never served; such a handoff reproduces no week's
+published values, by construction.
+
+### Stops
+
+This list replaces the list of Amendment 2. The run stops, with no record written, when:
+
+- the forecast record given is not the 2026-27 record at its published scale;
+- GW38 is not yet settled and checked;
+- the repository is shallow, the runner's tree is not committed, a module of the repository's
+  `scripts` or `squadopt` packages, or the module run as the program, loads from a file that
+  git does not track in that tree, the module run is not that tree's
+  `scripts/measure_crowd_transfer.py`, or the repository does not hold the commit of
+  Amendment 1;
+- the three pinned files do not have exactly the digests of the latest table of the code that
+  makes the reading in this declaration;
+- a capture the public record names for a week from GW6 is missing from the data folder or
+  fails its checksums, a handoff archived for a decision capture it names fails its content
+  address, no handoff is stored for such a capture, or the outcome of a week from GW15 is not
+  checked in the record;
+- a week is void because none of the handoffs stored for its capture reproduces its published
+  values, every handoff stored for that week is of one model version, and that version
+  reproduces the published values of no week;
+- a week the dry run bound, GW6 to GW14, is void, or its decision capture, its issued handoff
+  or its registered version differs from the one the dry run bound;
+- no week can be scored, because every week is void or no week from GW15 is left with an
+  earlier week to refit on;
+- once every week is decided and before anything is written, HEAD has moved, the tree is no
+  longer clean or no longer passes the checks above, or a file that loaded as a module has
+  changed.
+
+Every stop but the last comes before the first solve. A stop on a missing file lists every
+file and week that is missing. A failed week that stores handoffs of more than one version,
+one of them built and never served, is void and does not stop the run. A week from GW6 to
+GW14 that is void for any reason in the table below stops the run under the dry-run stop.
+
+The dry run's record holds a row for every week it bound from GW7; it bound GW6 only to train
+on and holds no row for it. For GW6 the runner holds the binding that this amendment's runner
+gave on the data the dry run used: decision capture `fpl-live-20261010T035732Z-c77d032165af`,
+issued handoff `7371ed36dcaf977bb5eceb07da98b3263105bd98916a84e2e209bf8c5989e1eb` and
+registered version `1ea466ff4c428f3946bee5a17ef971d29f3f2f603c85a0d7c731ec35462795fb`. The
+runner reads the dry run's record only when its SHA-256 with LF line endings is the one
+Amendment 2 states.
+
+Any other error also stops the run, as Amendment 1 says: its cause is fixed, the fix is listed
+here as a further amendment, and the run is repeated from the start. A file that is lost for
+good cannot be fetched again; a further dated amendment then names the file and voids its
+week, before the reading runs. If a stop cannot be cleared without changing the question, the
+forecasts, the crowd's terms, the population, the ladder, the margin or the rule, no reading
+is made, and what is reported is that there is no reading, with the stop's reason.
+
+### Weeks that cannot be bound or settled
+
+This table replaces the table of Amendment 2. Each failure voids its week. A void week neither
+trains nor scores, and the record and the report list it with its reason.
+
+| Failure | Consequence |
+| --- | --- |
+| The public forecast record has no row for the week | void |
+| The record names no decision capture, publication time or deadline for the week | void |
+| The record names no outcome capture for the week | void |
+| The capture's deadline differs from the deadline the record states | void |
+| The capture was taken after the publication | void |
+| The publication is not before the deadline | void |
+| Not exactly one stored handoff reproduces every published value | void, unless the stop on one model version applies |
+| The deciding run served another model and stored neither the registered version nor its base for the capture | void |
+| The deciding run served another model and stored more than one handoff of the registered version, or none of it and more than one of its base | void |
+| The bound version does not record the registered term as `added` | void |
+| The capture states no managers, or a projected player is missing from it | void |
+| A captured point total differs from the record | void |
+
+A missing or broken capture, a broken handoff, a capture with no stored handoff and an
+unchecked week from GW15, which Amendment 2 voided, now stop the run. A week bound through a
+companion takes the registered version as Amendment 2 says, and a week from GW15 whose earlier
+weeks are all void trains the later weeks and is not scored, as Amendment 1 says.
+
+### How GW38 is checked
+
+The reading waits for GW38 to be checked in the public record. The weekly capture cannot give
+that: it reads the live documents of the weeks before the next open deadline only, and it
+refuses to run once every deadline of the season has closed. GW38 is therefore checked by a
+capture taken after the game has checked the season's last fixtures, which reads every week's
+live document; the public record takes GW38's outcome from that capture by the same rule as
+every other week's, and names it as GW38's outcome capture. That capture and the step that
+writes the record are code the reading does not pin, added to the weekly tooling before the
+end of the season.
+
+### The code the record names
+
+The record lists, besides the commit and the three pinned digests, the SHA-256 with LF line
+endings of every tracked file that loaded as a module during the run. Its `changed_files` are
+the files among them that differ between the tree of `7f2cd84df` and the reading's tree. Its
+commit list holds every commit after `7f2cd84df` that changed one of them, and can also name
+commits whose change `7f2cd84df` already holds, when the same change reached the history by
+another branch; the squash commit of the pull request that carries this declaration will be
+one.
+
+### The check of this amendment
+
+On 10 December 2026, from 08:30:15 to 08:30:28 UTC, this amendment's runner bound GW6 to GW14
+on the data folder that holds the captures, against the public record generated at 02:08:55
+UTC and fetched at 08:24 UTC, whose SHA-256 is
+`def3c3e295d901b55a0d3a774c867cde8abc859bdf7067aec42de5f2e7f3f57b`. The tree checks passed,
+with the runner's module standing in for the check script as the program run. Every week
+bound; the base's stored handoff reproduced the published
+values of each of the nine weeks; no version stop fired; and GW7 to GW14 gave exactly the
+decision captures, issued handoffs and registered versions of the dry run's record. The one
+file missing was the outcome capture the record names for these weeks, taken on 10 December
+and not yet copied to that data folder; the stop on missing files listed it, as it will list
+any file the reading machine lacks.
+
+### The code that makes the reading
+
+The reading runs with these files, each given by the SHA-256 of its bytes with LF line
+endings:
+
+| File | SHA-256 |
+| --- | --- |
+| `scripts/measure_crowd_transfer.py` | `aee391a48822164077d8ebb46c957487f54804ba944ca2daba9dcd2e3eece2bd` |
+| `src/squadopt/experiments/crowd_transfer.py` | `84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd` |
+| `constraints.txt` | `dfc2963862d91cbc8eeb5bb0492d0022da997a26b994bb616eda34d3fbf79b87` |
+
+The registered version stays `phase_c_control_components_defcon_return_2026_v1` over its base
+`phase_c_control_components_v1`. Since Amendment 2 only the runner has changed, in this
+amendment: the stops above, the check of the stored files, the comparison with the dry run,
+the stricter tree check, the comparison of the pinned digests with this table, the digests of
+the loaded files in the record, and the checks once every week is decided. The study module
+and `constraints.txt` keep their digests.
