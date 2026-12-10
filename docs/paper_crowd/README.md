@@ -9,7 +9,7 @@ makes, such as which side of zero each interval lies on at every seed.
 
 | Item | Value |
 | --- | --- |
-| Protocol | `docs/research/crowd_transfer_prereg.md`, pushed before the GW15 deadline, with Amendments 1 to 4 and the five receipts (#1650); the supplement prints the checksum of the declaration as first published and that of the whole file, the declaration in its final form |
+| Protocol | `docs/research/crowd_transfer_prereg.md`, pushed before the GW15 deadline, with Amendments 1 to 4 and the five receipts (#1650); the supplement prints the checksum of the declaration as first published and that of the whole file, the declaration in its final form, registered with the Open Science Framework on 10 December 2026 (embargoed); `REGISTERED_PROTOCOL_SHA` pins it and the build fails if the file read differs |
 | Records | the development reading `docs/research/crowd_transfer_development.json` (#1652), the dry run `docs/research/crowd_transfer_dry_run.json` (#1650), which scores no decision, the earlier two-by-two `docs/research/crowd_gap_two_by_two.json` (#1648), the component evaluation `docs/phase_c_component_evaluation.json` and the benchmark of the form-window and ridge forecasts `docs/learned_benchmark_development.json`; each research record has its row in the [measurements index](../measurements_index.md) once its pull request is merged |
 | Requirements | Python 3.11 or later, standard library only, for step 1; a TeX distribution with `pdflatex`, `pgfplots` 1.18 with its `groupplots` library, `natbib`, `booktabs`, `caption`, `setspace` and `placeins` for steps 2 and 3 |
 | Outputs in git | none; everything is written under `artifacts/paper_crowd/` (git-ignored) |

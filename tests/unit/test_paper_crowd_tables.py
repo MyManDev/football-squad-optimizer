@@ -24,6 +24,9 @@ from squadopt.evaluation.promotion import PromotionPolicy
 from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.experiments import crowd_transfer
 
+#: The deposited checksum, read before any test patches it.
+DEPOSITED_PROTOCOL_SHA = tables.REGISTERED_PROTOCOL_SHA
+
 SEASONS = ("2021-22", "2022-23", "2023-24", "2024-25")
 BURN_IN = 2
 REFIT_ARMS = ("calibrated", "crowd_calibrated")
@@ -365,6 +368,13 @@ PROTOCOL = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _registered_protocol(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The test protocol stands in for the registered declaration."""
+    registered = hashlib.sha256(PROTOCOL.encode("utf-8")).hexdigest()
+    monkeypatch.setattr(tables, "REGISTERED_PROTOCOL_SHA", registered)
+
+
 #: The frozen component forecast's identity, as the development record and its own evaluation
 #: record both state it.
 COMPONENT_IDENTITY = {
@@ -666,3 +676,19 @@ def test_an_amendment_heading_the_paper_does_not_know_is_refused(
 
     assert tables.main(_arguments(tmp_path, development, protocol=protocol)) == 1
     assert not (tmp_path / "out" / "numbers.tex").exists()
+
+
+def test_a_declaration_other_than_the_registered_one_is_refused(tmp_path: Path) -> None:
+    development = _development(_rows(random.Random(5)))
+    protocol = PROTOCOL + "\nA sentence added after the registration.\n"
+
+    assert tables.main(_arguments(tmp_path, development, protocol=protocol)) == 1
+    checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
+    assert "FAIL  the declaration read is the one registered" in checks
+    assert not (tmp_path / "out" / "numbers.tex").exists()
+
+
+def test_the_registered_checksum_is_the_deposited_one() -> None:
+    assert DEPOSITED_PROTOCOL_SHA == (
+        "247307cd2ce43f36104861ee4f912366b78004f7b20278eb33718cf93f776866"
+    )

@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import NormalDist, fmean, median, stdev
-from typing import Any
+from typing import Any, Final
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 RESEARCH = REPOSITORY_ROOT / "docs" / "research"
@@ -70,6 +70,9 @@ RECEIPTS = (
 #: so a later amendment cannot move the printed checksum without its own entry and prose.
 AMENDMENT_HEADING = re.compile(r"^#{2,3} (?:Receipt of )?Amendment\b.*$", re.MULTILINE)
 DEFAULT_OUTPUT = REPOSITORY_ROOT / "artifacts" / "paper_crowd"
+#: The SHA-256, with LF line endings, of the declaration in its final form as registered with
+#: the Open Science Framework on 10 December 2026; the build fails if the file read differs.
+REGISTERED_PROTOCOL_SHA: Final = "247307cd2ce43f36104861ee4f912366b78004f7b20278eb33718cf93f776866"
 
 SEEDS = ("0", "1", "2")
 RESAMPLES = 2_000
@@ -1935,6 +1938,7 @@ def receipt_macros(ledger: Ledger, protocol: str) -> None:
     )
     ledger.check("the receipts' push times follow one another", True, times == sorted(set(times)))
     path, digest = ledger.records["protocol"]
+    ledger.check("the declaration read is the one registered", REGISTERED_PROTOCOL_SHA, digest)
     ledger.macro("protocolSha", digest, record="protocol", pointer=f"{path.name}, LF line endings")
 
 
