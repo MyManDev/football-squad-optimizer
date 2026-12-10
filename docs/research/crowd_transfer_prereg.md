@@ -622,3 +622,14 @@ amendment: the stops above, the check of the stored files, the comparison with t
 the stricter tree check, the comparison of the pinned digests with this table, the digests of
 the loaded files in the record, and the checks once every week is decided. The study module
 and `constraints.txt` keep their digests.
+
+### Receipt of Amendment 3
+
+GitHub recorded the push that carried this amendment at **2026-12-10 08:32:16 UTC** as
+repository activity `54021195069`, a push of branch `paper/crowd-transfer-prereg` from
+`c7fe279a4` to `cc638e677` on #1650, with the amendment in commit
+`cc638e677c73a296609090648389360db836c896`. This precedes the GW15 deadline of
+**2026-12-12 13:30:00 UTC** by 2 days, 4 hours, 57 minutes and 44 seconds. The SHA-256 of the
+declaration in that commit, with LF line endings, is
+`0073fa7e24fe08d7b64a96360f3016b5631f2831692844d91f003c6efb74a0c3`.
+[Declaration and pinned code at Amendment 3](https://github.com/MyManDev/football-squad-optimizer/commit/cc638e677c73a296609090648389360db836c896).
