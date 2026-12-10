@@ -18,6 +18,15 @@ from tests.unit.test_crowd_transfer import _development_week, _outcomes, _week
 
 from squadopt.experiments import crowd_transfer as study
 
+#: The real reader of the dry run's record; the season tests below replace it with one that
+#: binds no week, so their weeks need not match the dry run's.
+DRY_RUN_BINDINGS = runner.dry_run_bindings
+
+
+@pytest.fixture(autouse=True)
+def _no_dry_run_weeks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "dry_run_bindings", dict)
+
 
 def test_the_crowd_fields_are_shares_of_the_stated_managers() -> None:
     bootstrap = {
@@ -271,11 +280,11 @@ def test_the_verify_mode_needs_a_record_and_the_solving_modes_their_outputs() ->
 
 
 #: The registered code, SHA-256 over its bytes with LF line endings, as the declaration's
-#: second amendment lists it. Changing one of these files is a further amendment: list the
+#: third amendment lists it. Changing one of these files is a further amendment: list the
 #: change in the declaration first, then the new digest here.
 REGISTERED_CODE = {
     "scripts/measure_crowd_transfer.py": (
-        "812a46d9fb7cecd33f4db829f384eef1dd051bbd53f5efa2e40050712396d0a3"
+        "aee391a48822164077d8ebb46c957487f54804ba944ca2daba9dcd2e3eece2bd"
     ),
     "src/squadopt/experiments/crowd_transfer.py": (
         "84f2f3b7c0b33999d943dc6dad6a58c379b5e089c22ece69e5296685fb3d88bd"
@@ -296,6 +305,7 @@ def test_the_registered_version_and_code_are_the_declared_ones() -> None:
         encoding="utf-8"
     )
     read = (root / READING_RECORD).exists()
+    assert runner.registered_digests(declaration) == REGISTERED_CODE
     for path, digest in REGISTERED_CODE.items():
         assert f"`{path}`" in declaration
         assert f"`{digest}`" in declaration
@@ -469,6 +479,26 @@ def test_a_whole_version_failing_replay_is_told_from_a_week_failing_it() -> None
     assert empty.broken_versions() == []
 
 
+def test_a_build_never_served_in_a_failed_week_voids_it_and_a_lone_version_stops() -> None:
+    """The weekly run keeps every handoff it builds for a capture. One it built and never
+    served reproduces no week by construction, so a failed week that also stores it is
+    void; a failed week that stores one version only stops when that version reproduces no
+    week."""
+
+    registered, unserved = runner.REGISTERED_VERSION, "a_build_never_served_v0"
+    replays = runner.Replays()
+    for gameweek in range(15, 39):
+        replays.note(gameweek, registered, reproduces=gameweek != 20)
+    replays.note(20, unserved, reproduces=False)
+    replays.failed.add(20)
+    assert replays.broken_versions() == []
+    alone = runner.Replays()
+    alone.note(20, unserved, reproduces=False)
+    alone.note(20, unserved, reproduces=False)
+    alone.failed.add(20)
+    assert alone.broken_versions() == [unserved]
+
+
 def test_every_replay_is_noted_and_a_week_no_handoff_reproduces_is_marked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -570,6 +600,7 @@ def test_the_reading_names_its_tree_and_every_change_to_an_imported_module(
     assert code["changes_since"] == since
     assert set(code["pinned_files"]) == set(runner.PINNED_FILES)  # type: ignore[arg-type]
     assert code["imported_files"] == ["scripts/measure_crowd_transfer.py", optimizer]
+    assert set(code["imported_digests"]) == set(code["imported_files"])  # type: ignore[arg-type]
     assert code["changed_files"] == [optimizer]
     assert code["commits"] == [
         {
@@ -581,22 +612,60 @@ def test_the_reading_names_its_tree_and_every_change_to_an_imported_module(
     ]
 
 
-def test_the_reading_stops_on_code_from_another_tree_or_a_missing_amendment_commit(
+def _tree_git(tracked: str, shallow: str = "false") -> object:
+    def git(*arguments: str) -> str:
+        if arguments[:2] == ("rev-parse", "--is-shallow-repository"):
+            return f"{shallow}\n"
+        if arguments == ("ls-files", "-z"):
+            return tracked
+        return ""
+
+    return git
+
+
+def test_the_reading_stops_on_code_that_is_not_tracked_in_its_tree(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    inside = SimpleNamespace(__file__=str(runner.REPOSITORY_ROOT / "src" / "squadopt" / "a.py"))
-    outside = SimpleNamespace(__file__=str(runner.REPOSITORY_ROOT.parent / "other" / "a.py"))
-    monkeypatch.setattr(runner, "_git", lambda *_: "")
-    runner.check_tree({"squadopt.a": inside, "numpy": outside})
-    with pytest.raises(SystemExit, match=r"outside the runner's tree: squadopt\.a\."):
-        runner.check_tree({"squadopt.a": outside})
+    root = runner.REPOSITORY_ROOT
+    runner_module = SimpleNamespace(__file__=str(root / "scripts" / "measure_crowd_transfer.py"))
+    inside = SimpleNamespace(__file__=str(root / "src" / "squadopt" / "a.py"))
+    nested = SimpleNamespace(
+        __file__=str(root / ".claude" / "worktrees" / "x" / "src" / "squadopt" / "a.py")
+    )
+    outside = SimpleNamespace(__file__=str(root.parent / "other" / "a.py"))
+    tracked = "scripts/measure_crowd_transfer.py\0src/squadopt/a.py\0"
+    monkeypatch.setattr(runner, "_git", _tree_git(tracked))
+    runner.check_tree({"__main__": runner_module, "squadopt.a": inside, "numpy": outside})
+    for module in (outside, nested):
+        with pytest.raises(SystemExit, match=r"not tracked in the runner's tree: squadopt\.a\."):
+            runner.check_tree({"__main__": runner_module, "squadopt.a": module})
+    with pytest.raises(SystemExit, match=r"not tracked in the runner's tree: __main__\."):
+        runner.check_tree({"__main__": outside, "squadopt.a": inside})
+    other = SimpleNamespace(__file__=str(root / "src" / "squadopt" / "a.py"))
+    with pytest.raises(SystemExit, match=r"python -m scripts\.measure_crowd_transfer"):
+        runner.check_tree({"__main__": other, "squadopt.a": inside})
+
+
+def test_a_shallow_repository_or_a_missing_amendment_commit_stops_the_reading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = runner.REPOSITORY_ROOT
+    modules = {
+        "__main__": SimpleNamespace(__file__=str(root / "scripts" / "measure_crowd_transfer.py"))
+    }
+    monkeypatch.setattr(runner, "_git", _tree_git("scripts/measure_crowd_transfer.py\0", "true"))
+    with pytest.raises(SystemExit, match=r"git fetch --unshallow.*pull/1650/head"):
+        runner.check_tree(modules)
+    complete = _tree_git("scripts/measure_crowd_transfer.py\0")
 
     def missing(*arguments: str) -> str:
-        raise SystemExit(f"git {arguments[0]} failed")
+        if arguments[0] == "cat-file":
+            raise SystemExit("git cat-file failed")
+        return complete(*arguments)  # type: ignore[operator, no-any-return]
 
     monkeypatch.setattr(runner, "_git", missing)
     with pytest.raises(SystemExit, match="does not hold"):
-        runner.check_tree({"squadopt.a": inside})
+        runner.check_tree(modules)
 
 
 def _in_runner_order(result: dict[str, Any]) -> dict[str, Any]:
@@ -631,3 +700,271 @@ def test_the_committed_development_readout_renders_the_committed_record() -> Non
     assert record["mode"] == "development"
     rendered = runner._markdown("development", _in_runner_order(record["result"]))
     assert rendered.encode("utf-8") == readout
+
+
+def test_the_pinned_digests_must_equal_the_latest_table_exactly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def table(digest: str) -> str:
+        return (
+            "### The code that makes the reading\n\n| File | SHA-256 |\n| --- | --- |\n"
+            f"| `scripts/measure_crowd_transfer.py` | `{digest * 64}` |\n"
+        )
+
+    declaration = tmp_path / "declaration.md"
+    declaration.write_text(table("a") + "\n## Amendment\n\n" + table("b"), encoding="utf-8")
+    monkeypatch.setattr(runner, "DECLARATION", declaration)
+    runner.check_digests({"scripts/measure_crowd_transfer.py": "b" * 64})
+    for pinned in ({"scripts/measure_crowd_transfer.py": "a" * 64}, {}):
+        with pytest.raises(SystemExit, match=r"scripts/measure_crowd_transfer\.py"):
+            runner.check_digests(pinned)
+
+
+def _stored(root: Path, capture: str, body: bytes, *, address: str | None = None) -> None:
+    archive = root / "by-capture" / capture
+    archive.mkdir(parents=True, exist_ok=True)
+    (archive / f"{address or hashlib.sha256(body).hexdigest()}.json").write_bytes(body)
+
+
+def test_every_file_the_record_points_at_must_be_there_and_every_week_from_gw15_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = {"fpl-live-a", "fpl-live-out"}
+
+    def read_snapshot(_: Path, identifier: str) -> object:
+        if identifier not in held:
+            raise runner.DataSourceError(f"no capture {identifier}")
+        return SimpleNamespace()
+
+    monkeypatch.setattr(runner, "read_snapshot", read_snapshot)
+    _stored(tmp_path, "fpl-live-a", b"{}")
+    _stored(tmp_path, "fpl-live-b", b"{}", address="0" * 64)
+    record = _public_record(
+        [
+            {
+                "gameweek": 14,
+                "forecast_snapshot_id": "fpl-live-a",
+                "actual_checked": True,
+                "actual_snapshot_id": "fpl-live-out",
+            },
+            {"gameweek": 15, "forecast_snapshot_id": "fpl-live-b", "actual_checked": False},
+            {
+                "gameweek": 16,
+                "forecast_snapshot_id": "fpl-live-c",
+                "actual_checked": True,
+                "actual_snapshot_id": "fpl-live-gone",
+            },
+            # A week the record names no capture for is void, not missing.
+            {"gameweek": 17, "forecast_snapshot_id": None, "actual_checked": True},
+        ]
+    )
+    missing = runner.missing_files(record, range(14, 19), tmp_path, tmp_path)
+    assert missing == [
+        "GW15: the decision capture fpl-live-b is missing or fails its checksums",
+        f"GW15: the archived handoff {'0' * 64}.json fails its content address",
+        "GW15: the outcome is not checked in the public record",
+        "GW16: the decision capture fpl-live-c is missing or fails its checksums",
+        "GW16: no handoff is stored for the decision capture fpl-live-c",
+        "GW16: the outcome capture fpl-live-gone is missing or fails its checksums",
+    ]
+
+
+def test_a_missing_file_stops_the_reading_before_any_week_is_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "missing_files", lambda *_: ["GW20: no handoff is stored"])
+    monkeypatch.setattr(runner, "bind_week", _refuse)
+    with pytest.raises(SystemExit, match="nothing is written:\n- GW20: no handoff is stored"):
+        runner.run_prospective(_season_arguments(tmp_path))
+
+
+def test_the_dry_run_record_gives_what_it_bound_and_gw6_the_amendment_binding() -> None:
+    bound = DRY_RUN_BINDINGS()
+    assert set(bound) == set(range(6, 15))
+    assert bound[6] == runner.GAMEWEEK_SIX_BINDING
+    assert bound[7]["decision_snapshot_id"] == "fpl-live-20261016T060154Z-b1702d00c8cd"
+    assert all(set(fields) == set(runner.BOUND_FIELDS) for fields in bound.values())
+
+
+def _bound(gameweek: int, fingerprint: str) -> study.DecisionWeek:
+    provenance = {
+        "decision_snapshot_id": f"capture-{gameweek}",
+        "issued_fingerprint": fingerprint,
+        "registered_fingerprint": f"registered-{gameweek}",
+    }
+    return dataclasses.replace(_week(gameweek, gameweek), provenance=provenance)
+
+
+def test_a_week_the_dry_run_bound_must_bind_as_it_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = {
+        gameweek: {
+            "decision_snapshot_id": f"capture-{gameweek}",
+            "issued_fingerprint": "issued",
+            "registered_fingerprint": f"registered-{gameweek}",
+        }
+        for gameweek in (6, 7, 8)
+    }
+    weeks = [_bound(6, "issued"), _bound(7, "another")]
+    void = [{"gameweek": 8, "reason": "registered term refused"}]
+    assert runner.dry_run_drift(weeks, void, expected) == [
+        "GW7 gives another issued_fingerprint",
+        "GW8 is void: registered term refused",
+    ]
+    assert runner.dry_run_drift([_bound(6, "issued")], [], {6: expected[6]}) == []
+    assert runner.dry_run_drift([], [], {6: expected[6]}) == ["GW6 is not bound"]
+
+    monkeypatch.setattr(runner, "dry_run_bindings", lambda: {6: expected[6]})
+    monkeypatch.setattr(runner, "bind_week", lambda _, gameweek, *__: _bound(gameweek, "other"))
+    monkeypatch.setattr(runner, "week_realized", lambda *_: _outcomes(_week(6, 6), 6))
+    monkeypatch.setattr(runner, "scored_rows", _refuse)
+    with pytest.raises(SystemExit, match="- GW6 gives another issued_fingerprint"):
+        runner.run_prospective(_season_arguments(tmp_path))
+
+
+def test_the_real_bind_week_voids_a_week_for_each_timing_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deadline = "2027-01-10T11:00:00Z"
+    monkeypatch.setattr(
+        runner,
+        "read_snapshot",
+        lambda _, identifier: SimpleNamespace(
+            metadata=SimpleNamespace(snapshot_id=identifier, captured_at_utc="2027-01-09T03:00:00Z")
+        ),
+    )
+    monkeypatch.setattr(
+        runner,
+        "read_inputs",
+        lambda _, season, gameweek: SimpleNamespace(
+            snapshot_id="capture",
+            deadline=SimpleNamespace(gameweek=gameweek, deadline_utc=deadline),
+        ),
+    )
+
+    def issued(*_: object) -> object:
+        raise runner.VoidWeek("the timing checks passed")
+
+    monkeypatch.setattr(runner, "_issued", issued)
+
+    def week(gameweek: int, published: str | None, stated: str | None) -> dict[str, object]:
+        return {
+            "gameweek": gameweek,
+            "forecast_snapshot_id": f"fpl-live-{gameweek}",
+            "forecast_generated_at_utc": published,
+            "deadline_utc": stated,
+            "expected_scaled": [],
+        }
+
+    record = _public_record(
+        [
+            week(20, None, deadline),
+            week(21, "2027-01-09T05:00:00Z", "2027-01-10T12:00:00Z"),
+            week(22, "2027-01-09T02:00:00Z", deadline),
+            week(23, deadline, deadline),
+            week(24, "2027-01-09T05:00:00Z", deadline),
+        ]
+    )
+    weeks, void = runner.bind_season(record, range(20, 25), Path("snapshots"), Path("handoffs"))
+    assert weeks == []
+    assert void == [
+        {"gameweek": 20, "reason": "the public record names no publication time or deadline"},
+        {"gameweek": 21, "reason": "the capture's deadline differs from the public record's"},
+        {"gameweek": 22, "reason": "the capture was taken after the publication"},
+        {"gameweek": 23, "reason": "the publication is not before the deadline"},
+        {"gameweek": 24, "reason": "the timing checks passed"},
+    ]
+
+
+def test_one_registered_handoff_binds_the_week_beside_two_of_its_base(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capture = "fpl-live-20270101T000000Z-000000000000"
+    stored: dict[str, SimpleNamespace] = {}
+    builds = (
+        (runner.REGISTERED_VERSION, b"registered"),
+        (runner.COMPONENT_MODEL_VERSION, b"base one"),
+        (runner.COMPONENT_MODEL_VERSION, b"base two"),
+    )
+    for model, body in builds:
+        _stored(tmp_path, capture, body)
+        stored[f"{hashlib.sha256(body).hexdigest()}.json"] = SimpleNamespace(
+            model_version=model,
+            source_snapshot_id=capture,
+            season=runner.PROSPECTIVE_SEASON,
+            gameweek=20,
+            fingerprint=body.decode(),
+        )
+    monkeypatch.setattr(runner, "read_projection_handoff", lambda path: stored[path.name])
+    inputs = SimpleNamespace(snapshot_id=capture, deadline=SimpleNamespace(gameweek=20))
+    companion = runner._companion(tmp_path, inputs)  # type: ignore[arg-type]
+    assert companion is not None
+    assert companion.fingerprint == "registered"
+
+
+def test_the_prospective_mode_checks_the_tree_first_and_records_its_code_and_replays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    block = {"commit": "c" * 40, "imported_digests": {"scripts/a.py": "d" * 64}}
+
+    def check_tree() -> None:
+        calls.append("check_tree")
+
+    def code_changes(commit: str) -> dict[str, object]:
+        calls.append("code_changes")
+        return {**block, "pinned_files": {}}
+
+    def bind(_: object, gameweek: int, *__: object) -> object:
+        assert calls[:3] == ["check_tree", "code_changes", "check_digests"]
+        return _week(gameweek, gameweek)
+
+    monkeypatch.setattr(runner, "_git_revision", lambda: ("c" * 40, False))
+    monkeypatch.setattr(runner, "check_tree", check_tree)
+    monkeypatch.setattr(runner, "code_changes", code_changes)
+    monkeypatch.setattr(runner, "check_digests", lambda _: calls.append("check_digests"))
+    monkeypatch.setattr(runner, "bind_week", bind)
+    monkeypatch.setattr(runner, "week_realized", lambda *_: _outcomes(_week(6, 6), 6))
+    monkeypatch.setattr(runner, "scored_rows", lambda *_, **__: ([], []))
+    arguments = _season_arguments(tmp_path)
+    output = tmp_path / "reading.json"
+    runner.main(
+        [
+            "prospective",
+            "--data",
+            str(tmp_path),
+            "--forecast-record",
+            str(arguments.forecast_record),
+            "--json-output",
+            str(output),
+            "--markdown-output",
+            str(tmp_path / "reading.md"),
+            "--workers",
+            "1",
+        ]
+    )
+    assert calls[0] == "check_tree"
+    assert calls[-2:] == ["check_tree", "code_changes"]
+    record = json.loads(output.read_text(encoding="utf-8"))
+    assert record["code"]["imported_digests"] == block["imported_digests"]
+    assert set(record["result"]["replays"]) == {"stored", "reproduced", "failed"}
+
+
+def test_the_reading_writes_nothing_when_head_moves_or_a_loaded_file_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = {"imported_digests": {"scripts/a.py": "d" * 64}}
+    monkeypatch.setattr(runner, "check_tree", lambda: None)
+    monkeypatch.setattr(runner, "_git_revision", lambda: ("e" * 40, False))
+    with pytest.raises(SystemExit, match="HEAD moved"):
+        runner.code_after_run("c" * 40, before)
+    monkeypatch.setattr(runner, "_git_revision", lambda: ("c" * 40, True))
+    with pytest.raises(SystemExit, match="HEAD moved or the tree changed"):
+        runner.code_after_run("c" * 40, before)
+    monkeypatch.setattr(runner, "_git_revision", lambda: ("c" * 40, False))
+    monkeypatch.setattr(
+        runner, "code_changes", lambda _: {"imported_digests": {"scripts/a.py": "f" * 64}}
+    )
+    with pytest.raises(SystemExit, match=r"changed while the reading ran: scripts/a\.py"):
+        runner.code_after_run("c" * 40, before)
