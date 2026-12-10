@@ -355,7 +355,10 @@ PROTOCOL = (
     "declaration's SHA-256 is\n`" + "ef" * 32 + "`.\n\n## Amendment 2, 8 December 2026\n\n"
     "Two stops restored, with `" + "12" * 32 + "` for the runner.\n\n"
     "### Receipt of Amendment 2\n\nPushed at **2026-12-08 18:30:00 UTC**; the declaration's "
-    "SHA-256 is\n`" + "34" * 32 + "`.\n"
+    "SHA-256 is\n`" + "34" * 32 + "`.\n\n## Amendment 3, 10 December 2026\n\n"
+    "Stops on missing files, with `" + "56" * 32 + "` for the runner.\n\n"
+    "### Receipt of Amendment 3\n\nPushed at **2026-12-10 08:30:00 UTC**; the declaration's "
+    "SHA-256 is\n`" + "78" * 32 + "`.\n"
 )
 
 
@@ -502,6 +505,8 @@ def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
     assert "\\newcommand{\\amendOneLeadHours}{94}" in macros
     assert "\\newcommand{\\amendTwoTime}{8 December 2026 at 18:30 UTC}" in macros
     assert "\\newcommand{\\amendTwoLeadHours}{91}" in macros
+    assert "\\newcommand{\\amendThreeTime}{10 December 2026 at 08:30 UTC}" in macros
+    assert "\\newcommand{\\amendThreeLeadHours}{53}" in macros
     # Only the first publication's checksum is quoted from a receipt; the registered one is
     # the checksum of the declaration file itself, with LF line endings.
     registered = hashlib.sha256(PROTOCOL.encode("utf-8")).hexdigest()
@@ -642,3 +647,17 @@ def test_a_record_that_does_not_reproduce_its_summary_is_refused(tmp_path: Path)
     checks = (tmp_path / "out" / "checks.txt").read_text(encoding="utf-8")
     assert "FAIL  development swap base lagged total: mean" in checks
     assert sorted(path.name for path in (tmp_path / "out").iterdir()) == ["checks.txt"]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["## Amendment 4, 1 January 2027", "### Receipt of Amendment 4", "## Amendment 3a"],
+)
+def test_an_amendment_heading_the_paper_does_not_know_is_refused(
+    tmp_path: Path, heading: str
+) -> None:
+    development = _development(_rows(random.Random(5)))
+    protocol = PROTOCOL + f"\n{heading}\n\nA later change.\n"
+
+    assert tables.main(_arguments(tmp_path, development, protocol=protocol)) == 1
+    assert not (tmp_path / "out" / "numbers.tex").exists()

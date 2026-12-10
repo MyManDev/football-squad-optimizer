@@ -1,9 +1,15 @@
 % What does the fantasy crowd add to an exact squad planner? Anonymised manuscript.
 % Build: after the tables step, pdflatex three times from this directory with -output-directory ../../artifacts/paper_crowd.
 \documentclass[12pt,a4paper]{article}
-% No build date or file identifier in the PDF, so the file names no machine or time.
-\pdfinfoomitdate=1
-\pdftrailerid{}
+% No build date, file identifier or engine banner in the PDF, so the file names no machine or
+% time. These primitives exist in pdfTeX only; another engine builds with a warning.
+\ifdefined\pdfinfoomitdate
+  \pdfinfoomitdate=1
+  \pdftrailerid{}
+  \pdfsuppressptexinfo=-1
+\else
+  \GenericWarning{}{Build this file with pdflatex: another engine keeps the build date and file identifier}
+\fi
 
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}

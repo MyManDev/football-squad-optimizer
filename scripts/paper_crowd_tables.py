@@ -20,8 +20,8 @@ and writes what the manuscript inputs:
 
 The protocol's publication time and the checksum of the declaration as first published are
 read from the declaration's own publication receipt, and the time of each amendment from
-that amendment's receipt. The checksum of the declaration as registered is that of the
-protocol file read.
+that amendment's receipt; a heading of an amendment it does not list is refused. The
+checksum of the declaration in its final form is that of the protocol file read.
 
 Standard library only. The interval is the repository's season-aware moving-block
 bootstrap, which draws from ``random.Random``, so it is reproduced here draw for draw. A
@@ -62,8 +62,12 @@ FIRST_SCORED_DEADLINE = datetime(2026, 12, 12, 13, 30, tzinfo=UTC)
 RECEIPTS = (
     ("pub", None, "## Publication receipt", "## Amendment 1"),
     ("amendOne", "## Amendment 1", "### Receipt of Amendment 1", "## Amendment 2"),
-    ("amendTwo", "## Amendment 2", "### Receipt of Amendment 2", None),
+    ("amendTwo", "## Amendment 2", "### Receipt of Amendment 2", "## Amendment 3"),
+    ("amendThree", "## Amendment 3", "### Receipt of Amendment 3", None),
 )
+#: Any heading of an amendment or of its receipt; one the list above does not name is refused,
+#: so a later amendment cannot move the printed checksum without its own entry and prose.
+AMENDMENT_HEADING = re.compile(r"^#{2,3} (?:Receipt of )?Amendment\b.*$", re.MULTILINE)
 DEFAULT_OUTPUT = REPOSITORY_ROOT / "artifacts" / "paper_crowd"
 
 SEEDS = ("0", "1", "2")
@@ -864,16 +868,18 @@ def table_circular(ledger: Ledger, development: Development, derived: Derived) -
     every = len(PLANNERS) * len(TIMINGS) * len(PARTS) + len(estimates)
     if not moved:
         sentence = (
-            f"With circular blocks every one of the {every} intervals keeps its side of zero."
+            f"At seed 0, with circular blocks every one of the {every} intervals keeps its "
+            "side of zero."
         )
     elif len(moved) == 1:
         sentence = (
-            f"With circular blocks one of the {every} intervals changes its side of zero: "
-            f"{moved[0]}."
+            f"At seed 0, with circular blocks one of the {every} intervals changes its side of "
+            f"zero: {moved[0]}."
         )
     else:
         sentence = (
-            f"With circular blocks {NUMBER_WORDS.get(len(moved), str(len(moved)))} of the "
+            f"At seed 0, with circular blocks {NUMBER_WORDS.get(len(moved), str(len(moved)))} "
+            "of the "
             f"{every} intervals change their side of zero: {'; '.join(moved)}."
         )
     ledger.macro(
@@ -1891,8 +1897,18 @@ def _receipt(protocol: str, heading: str, following: str | None) -> tuple[dateti
 def receipt_macros(ledger: Ledger, protocol: str) -> None:
     """When the protocol and each of its amendments were made public and how long before the
     first scored deadline, from the receipts; the checksum of the declaration as first made
-    public, from its receipt; and that of the declaration as registered, the file read."""
+    public, from its receipt; and that of the declaration in its final form, the file read."""
 
+    known = {item for _, section, heading, _ in RECEIPTS for item in (section, heading) if item}
+    unknown = [
+        line
+        for line in AMENDMENT_HEADING.findall(protocol)
+        if not any(line == item or line.startswith(f"{item},") for item in known)
+    ]
+    if unknown:
+        raise PaperNumbersError(
+            f"The protocol has amendment headings the paper does not know: {unknown}."
+        )
     headings: list[str] = []
     times: list[datetime] = []
     for stem, section, heading, following in RECEIPTS:

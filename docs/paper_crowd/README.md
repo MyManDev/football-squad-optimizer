@@ -9,7 +9,7 @@ makes, such as which side of zero each interval lies on at every seed.
 
 | Item | Value |
 | --- | --- |
-| Protocol | `docs/research/crowd_transfer_prereg.md`, pushed before the GW15 deadline, with Amendments 1 and 2 and the three receipts (#1650); the supplement prints the checksum of the declaration as first published and that of the whole file, the declaration as registered |
+| Protocol | `docs/research/crowd_transfer_prereg.md`, pushed before the GW15 deadline, with Amendments 1 to 3 and the four receipts (#1650); the supplement prints the checksum of the declaration as first published and that of the whole file, the declaration in its final form |
 | Records | the development reading `docs/research/crowd_transfer_development.json` (#1652), the dry run `docs/research/crowd_transfer_dry_run.json` (#1650), which scores no decision, the earlier two-by-two `docs/research/crowd_gap_two_by_two.json` (#1648), the component evaluation `docs/phase_c_component_evaluation.json` and the benchmark of the form-window and ridge forecasts `docs/learned_benchmark_development.json`; each research record has its row in the [measurements index](../measurements_index.md) once its pull request is merged |
 | Requirements | Python 3.11 or later, standard library only, for step 1; a TeX distribution with `pdflatex`, `pgfplots` 1.18 with its `groupplots` library, `natbib`, `booktabs`, `caption`, `setspace` and `placeins` for steps 2 and 3 |
 | Outputs in git | none; everything is written under `artifacts/paper_crowd/` (git-ignored) |
@@ -60,11 +60,12 @@ the PDFs.
 | `docs/research/crowd_gap_two_by_two.json` | `a7e470646656c0839ee58dac4b2b89632e424cc954c2d0a44cfb7c7b19f80408` |
 | `docs/phase_c_component_evaluation.json` | `8e5250c0f1259bd824eea37621ca8a7abd6a5a6001fdfc5b698c7d0560f3e079` |
 | `docs/learned_benchmark_development.json` | `2a9ac54dfe68eefd11e1c8bf68cacd0da7938e89ac0e5fd023696b4891b6ff80` |
-| `docs/research/crowd_transfer_prereg.md`, its three receipts and the checksum printed as the declaration as registered | `d6b9188ff6847019f4e0ac248e451e5faa115985d4b08a12033fde8467f8005a` |
+| `docs/research/crowd_transfer_prereg.md`, its four receipts and the checksum printed as the declaration in its final form | `978fd1e2c433a7e5f4d8b8b8d8fbbc3920ab661af878f6dafd9b334634686593` |
 
-The benchmark of the form-window and ridge forecasts names no commit and no time; it arrived in
-`955a5f53d` (#33, 2026-08-13T20:22:36Z), and the results say that its record names no code
-version.
+The benchmark of the form-window and ridge forecasts names no code commit and no time: its run
+metadata holds the data archive's commit `8c97b2a` and the model's version label. It arrived in
+`955a5f53d` (#33, 2026-08-13T20:22:36Z), and the results say that its record names the version
+label but no commit of the code that produced it.
 
 ## Facts the Prose Takes From the History
 
@@ -74,9 +75,9 @@ each is listed here with its source.
 
 | Prose | Source |
 | --- | --- |
-| The code that produced the component forecasts dates from 3 September 2026 | the evaluation names producer commit `a43c0ec55`, 2026-09-03T13:48:30Z |
+| The code that produced the component forecasts dates from 3 September 2026 | the evaluation names producer commit `a43c0ec55`, 2026-09-03T13:48:30Z, a commit of #348, which was squash-merged as `9f94df171` |
 | Their evaluation dates from 4 September 2026 | printed from `generated_at_utc` of `docs/phase_c_component_evaluation.json`, 2026-09-04T05:36:44Z; the record arrived in `80d7789bc` (#350, 2026-09-05T17:44:17Z) and names `a188475c9` (2026-09-04T05:36:32Z) as the commit it ran at, which only an archive ref holds |
-| The first comparison of the component planner with the crowd's squad, 21 November 2026 | `33348f845` (2026-11-21T09:05:24Z) is its first record: the two-by-two protocol's amendment, made before any scoring, computed the crowd's squad minus the component planner from two committed records, -2.891 a gameweek, and made the component planner the primary arm; the two-by-two record names `3a69e8298` (2026-11-21T09:37:13Z, pushed with #1648) as its run commit and ran from 09:37:21Z to 09:54:25Z |
+| The first comparison of the component planner with the crowd's squad, 21 November 2026 | `33348f845` (2026-11-21T09:05:24Z, also pushed with #1648) is its first record: the two-by-two protocol's amendment, made before any scoring, computed the crowd's squad minus the component planner from two committed records, -2.891 a gameweek, and made the component planner the primary arm; the two-by-two record names `3a69e8298` (2026-11-21T09:37:13Z, pushed with #1648) as its run commit and ran from 09:37:21Z to 09:54:25Z |
 | An August 2026 scan of the previous round's holding share | `residual_signal_scan`, `240ddcb88`, 2026-08-17 |
 | A series from 19 August 2026 that set the crowd's most-held squad against a form-window planner season by season | `template_rival_strength`, `c49a83385` (#148, 2026-08-19T20:47:37Z), 2024-25: +7.19 a week [+2.35, +11.97]; extended to 2021-22 to 2023-24 in `37f2472f4` (#201, 2026-08-23T06:53:09Z); `windowed_rank`, `rival_calibration`, `strategy_bench` and `strategy_screening` later built the same template from the same holdings |
 | A benchmark of 1 September 2026 against the form-window planner | Benchmark V2, `0a766799d`, 2026-09-01T07:21:48Z; its template-minus-system gap over the 147 folds is the paper's same-round gap against the form-window planner |
