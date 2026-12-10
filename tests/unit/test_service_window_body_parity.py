@@ -147,4 +147,4 @@ def test_worker_arm_preserves_serializer_bytes_and_the_target_seed(monkeypatch):
     )
     assert left[1] == right[1] == [[]]
     assert m.receipt("gw12-m1-w3-s17", left, right)["bytes_equal"] is False
-    assert advice.SERVICE_WINDOW_POOL_REDUCTION_ENABLED is False
+    assert advice.SERVICE_WINDOW_POOL_REDUCTION_ENABLED is True
