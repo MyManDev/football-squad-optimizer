@@ -683,3 +683,14 @@ record, GW6 included. No decision was solved and no contrast between the arms wa
 This amendment changes no code. The table of the code that makes the reading in Amendment 3
 stays the latest table in this declaration, and the runner's check of the pinned digests
 reads it unchanged.
+
+### Receipt of Amendment 4
+
+GitHub recorded the push that carried this amendment at **2026-12-10 09:38:53 UTC** as
+repository activity `54029549708`, a push of branch `paper/crowd-transfer-prereg` from
+`5e5f8c1e3` to `ae3656a4b` on #1650, with the amendment in commit
+`ae3656a4bf0518b83a4026b5617b6752af45d7d3`. This precedes the GW15 deadline of
+**2026-12-12 13:30:00 UTC** by 2 days, 3 hours, 51 minutes and 7 seconds. The SHA-256 of the
+declaration in that commit, with LF line endings, is
+`3afd3d48176388da140138f2a95b723bf812c545ebbc12b1e0d8691059818fcf`.
+[Declaration at Amendment 4](https://github.com/MyManDev/football-squad-optimizer/commit/ae3656a4bf0518b83a4026b5617b6752af45d7d3).
