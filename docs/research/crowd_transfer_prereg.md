@@ -633,3 +633,53 @@ repository activity `54021195069`, a push of branch `paper/crowd-transfer-prereg
 declaration in that commit, with LF line endings, is
 `0073fa7e24fe08d7b64a96360f3016b5631f2831692844d91f003c6efb74a0c3`.
 [Declaration and pinned code at Amendment 3](https://github.com/MyManDev/football-squad-optimizer/commit/cc638e677c73a296609090648389360db836c896).
+
+## Amendment 4, 10 December 2026
+
+This amendment was written on 10 December 2026, after the outcomes of the development reading
+were seen and before the GW15 deadline. It changes only the declaration's text: neither the
+question, the arms, the crowd terms, the population, the solver ladder, the margin of 1.5
+points, the reading's rule nor the code. It replaces the rule for a file that is lost with a
+rule that leaves no choice to the author, and it reports the settling of GW6 to GW14.
+
+### A file that is lost
+
+This section replaces the sentence of Amendment 3 under which a further dated amendment could
+name a file lost for good and void its week. Before the run, every file the public record
+names for a week from GW6 to GW38 that the reading machine's data folder lacks, or holds
+failing its check, is searched for in three copies: the reading machine's data folder, the
+weekly run's data folder on the host that runs it, and every snapshot of the nightly backup of
+that folder in Cloudflare R2. A capture passes its check when it passes its checksums, and a
+handoff when the SHA-256 of its bytes is its content address. A file that passes its check in
+any copy is copied, unchanged, into the reading machine's data folder before the run. A file
+that is absent from all three copies, or fails its check in all three, is lost.
+
+If any file is lost, the run stops and no reading is made. What is reported is that there is
+no reading, with its reason and, for each lost file, the result of the search in each of the
+three copies. No week is voided by an amendment, so a week from GW6 to GW14 can no longer be
+voided for a lost file and then stop the run under the dry-run stop; the two rules no longer
+meet. The runner's stop on missing files, which Amendment 3 lists, still fires on any file the
+data folder lacks when the run starts.
+
+No week's difference between the arms, nor any other contrast the reading uses, is computed
+for any week before the full run.
+
+### The settling of GW6 to GW14
+
+The check of Amendment 3, on 10 December 2026 from 08:30:15 to 08:30:28 UTC, bound GW6 to GW14
+and compared the bound fields with the dry run's, but did not settle their outcomes, because
+the outcome capture `fpl-live-20261210T020105Z-c57b90825af0` was not yet on the checking
+machine. That capture was then copied from the weekly run's data folder on the host into a
+scratch copy of the data folder; its 93 files had the same SHA-256 on both machines. On the
+same day from 09:37:21 to 09:37:32 UTC, the runner of Amendment 3, at commit `5e5f8c1e3`, ran
+on that copy against the same public record, whose SHA-256 is
+`def3c3e295d901b55a0d3a774c867cde8abc859bdf7067aec42de5f2e7f3f57b`. The tree and digest
+checks passed; no file was missing for GW6 to GW14; all nine weeks bound and settled, with no
+void week; no version stop fired; and the dry-run stop found no difference from the dry run's
+record, GW6 included. No decision was solved and no contrast between the arms was computed.
+
+### The code
+
+This amendment changes no code. The table of the code that makes the reading in Amendment 3
+stays the latest table in this declaration, and the runner's check of the pinned digests
+reads it unchanged.
