@@ -12,8 +12,10 @@ The protocol is ``docs/research/crowd_transfer_prereg.md``. Three modes:
     The exploratory reading on the 147 development folds, with the two reference planners.
 ``prospective``
     The registered reading, once, after GW38 is settled and checked in the public record.
-    Its record names the commit, the pinned files' digests and, read from git, every change
-    since the first amendment to a repository module the runner imports.
+    Before the first solve it checks the tree, the pinned digests, every stored file the
+    public record names and the weeks the dry run bound. Its record names the commit, the
+    digests of the files that loaded and, read from git, every change since the first
+    amendment to a repository module the runner imports.
 ``verify``
     Recomputes every summary of a dry-run or development record from the rows it stores,
     without a solve, and exits 1 if any stated value differs from its recomputation.
@@ -32,6 +34,7 @@ import json
 import math
 import os
 import platform
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -134,8 +137,25 @@ PINNED_FILES: Final = (
     "src/squadopt/experiments/crowd_transfer.py",
     "constraints.txt",
 )
-#: The repository's own top-level packages, which must load from the runner's tree.
+#: The repository's own top-level packages, which must load from tracked files of the
+#: runner's tree, as must the module run as ``__main__``, which is this runner's file.
 REPOSITORY_PACKAGES: Final = ("scripts", "squadopt")
+RUNNER_FILE: Final = "scripts/measure_crowd_transfer.py"
+#: The declaration. Its latest table of the code that makes the reading gives the digests
+#: the pinned files must have.
+DECLARATION: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_transfer_prereg.md"
+#: The dry run's record as first pushed, and its SHA-256 with LF line endings.
+DRY_RUN_RECORD: Final = REPOSITORY_ROOT / "docs" / "research" / "crowd_transfer_dry_run.json"
+DRY_RUN_RECORD_SHA256: Final = "75604d107ad6c4c7f2e04d4726775c23be9f2b4e50c284ac1c9661024bc72480"
+#: What a week's binding gives that the dry run fixed for each week it bound.
+BOUND_FIELDS: Final = ("decision_snapshot_id", "issued_fingerprint", "registered_fingerprint")
+#: GW6 only trains in the dry run, so its record holds no row for it. Its binding at the
+#: third amendment's commit, which the declaration prints, stands in for one.
+GAMEWEEK_SIX_BINDING: Final = {
+    "decision_snapshot_id": "fpl-live-20261010T035732Z-c77d032165af",
+    "issued_fingerprint": "7371ed36dcaf977bb5eceb07da98b3263105bd98916a84e2e209bf8c5989e1eb",
+    "registered_fingerprint": "1ea466ff4c428f3946bee5a17ef971d29f3f2f603c85a0d7c731ec35462795fb",
+}
 
 
 class VoidWeek(Exception):
@@ -162,18 +182,24 @@ class Replays:
             self.reproduced.setdefault(version, set()).add(gameweek)
 
     def broken_versions(self) -> list[str]:
-        """The versions stored for a week no handoff reproduced that reproduce no week.
+        """Each version that is the only one stored for a week no stored handoff
+        reproduced, and that reproduces no week.
 
-        A handoff that once reproduced the published values and no longer does points at
-        the replay code or the data, not at the week; when that holds for every week of a
-        version, the reading stops instead of voiding them.
+        A failed week that stores handoffs of more than one version is void: the weekly run
+        keeps every handoff it builds for a capture, and one it built and did not serve
+        reproduces no week by construction. A failed week that stores one version only
+        points at the replay code or the data when that version reproduces no week at all,
+        and the reading stops instead of voiding it.
         """
 
-        return sorted(
-            version
-            for version, weeks in self.stored.items()
-            if weeks & self.failed and not self.reproduced.get(version)
-        )
+        broken: set[str] = set()
+        for gameweek in self.failed:
+            versions = {version for version, weeks in self.stored.items() if gameweek in weeks}
+            if len(versions) == 1:
+                (version,) = versions
+                if not self.reproduced.get(version):
+                    broken.add(version)
+        return sorted(broken)
 
     def as_record(self) -> dict[str, object]:
         return {
@@ -458,6 +484,119 @@ def settled_weeks(
             continue
         kept.append(week)
     return kept, outcomes, void
+
+
+# --- checks before the first solve ----------------------------------------------------------------
+
+
+def _handoff_problems(handoff_root: Path, snapshot_id: str, gameweek: int) -> list[str]:
+    """What is wrong with the handoffs stored for a decision capture: an archived one that
+    fails its content address, or none stored at all."""
+
+    archived = sorted((handoff_root / "by-capture" / snapshot_id).glob("*.json"))
+    problems = [
+        f"the archived handoff {path.name} fails its content address"
+        for path in archived
+        if hashlib.sha256(path.read_bytes()).hexdigest() != path.stem
+    ]
+    current = handoff_path_for(handoff_root, PROSPECTIVE_SEASON, gameweek)
+    serves = current.exists() and read_projection_handoff(current).source_snapshot_id == snapshot_id
+    if not archived and not serves:
+        problems.append(f"no handoff is stored for the decision capture {snapshot_id}")
+    return problems
+
+
+def missing_files(
+    record: PublicRecord, gameweeks: Sequence[int], snapshot_root: Path, handoff_root: Path
+) -> list[str]:
+    """Every file the public record points at for the weeks that the data folder lacks or
+    that fails its checksums, and every week from GW15 whose outcome is not checked.
+
+    A week the record has no row for, or names no capture for, is void, not missing; so is
+    a week whose stored handoffs reproduce no published value. Only a file the record
+    points at and the data folder does not hold, or holds broken, stops the reading.
+    """
+
+    readable: dict[str, bool] = {}
+
+    def holds(snapshot_id: str) -> bool:
+        if snapshot_id not in readable:
+            try:
+                read_snapshot(snapshot_root, snapshot_id)
+            except (DataSourceError, SnapshotIntegrityError):
+                readable[snapshot_id] = False
+            else:
+                readable[snapshot_id] = True
+        return readable[snapshot_id]
+
+    missing: list[str] = []
+    for gameweek in gameweeks:
+        week = record.weeks.get(gameweek)
+        if week is None:
+            continue
+        decision = week.get("forecast_snapshot_id")
+        if isinstance(decision, str) and decision:
+            if not holds(decision):
+                missing.append(
+                    f"GW{gameweek}: the decision capture {decision} is missing or fails its "
+                    "checksums"
+                )
+            missing.extend(
+                f"GW{gameweek}: {problem}"
+                for problem in _handoff_problems(handoff_root, decision, gameweek)
+            )
+        if gameweek >= FIRST_SCORED_GAMEWEEK and not week.get("actual_checked"):
+            missing.append(f"GW{gameweek}: the outcome is not checked in the public record")
+        outcome = week.get("actual_snapshot_id")
+        if isinstance(outcome, str) and outcome and not holds(outcome):
+            missing.append(
+                f"GW{gameweek}: the outcome capture {outcome} is missing or fails its checksums"
+            )
+    return missing
+
+
+def dry_run_bindings() -> dict[int, dict[str, object]]:
+    """What the dry run bound for each week: from its record, which must be the one first
+    pushed, and for GW6, which it bound only to train on, from ``GAMEWEEK_SIX_BINDING``."""
+
+    raw = DRY_RUN_RECORD.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(raw).hexdigest() != DRY_RUN_RECORD_SHA256:
+        raise SystemExit(
+            f"{DRY_RUN_RECORD.name} is not the dry run's record as first pushed. "
+            "Nothing is written."
+        )
+    bound = {
+        int(str(row["week"]).rpartition("gw")[2]): {
+            name: row["provenance"][name] for name in BOUND_FIELDS
+        }
+        for row in json.loads(raw)["result"]["season"]["weeks"]
+    }
+    bound[FIRST_TRAINING_GAMEWEEK] = dict(GAMEWEEK_SIX_BINDING)
+    return bound
+
+
+def dry_run_drift(
+    weeks: Sequence[DecisionWeek],
+    void: Sequence[Mapping[str, object]],
+    bound: Mapping[int, Mapping[str, object]],
+) -> list[str]:
+    """Each week the dry run bound that is now void, or whose capture, issued handoff or
+    registered version differs from the one the dry run bound."""
+
+    reasons = {int(str(entry["gameweek"])): entry["reason"] for entry in void}
+    found = {week.gameweek: week for week in weeks}
+    drift: list[str] = []
+    for gameweek, expected in sorted(bound.items()):
+        if gameweek in reasons:
+            drift.append(f"GW{gameweek} is void: {reasons[gameweek]}")
+        elif gameweek not in found:
+            drift.append(f"GW{gameweek} is not bound")
+        else:
+            provenance = found[gameweek].provenance
+            differ = [name for name in BOUND_FIELDS if provenance.get(name) != expected[name]]
+            if differ:
+                drift.append(f"GW{gameweek} gives another {', '.join(differ)}")
+    return drift
 
 
 # --- decisions in parallel ----------------------------------------------------------------------
@@ -897,8 +1036,10 @@ def run_development(arguments: argparse.Namespace) -> dict[str, object]:
 
 def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
     """The registered reading. Every week is bound and settled before the first solve, and
-    the two setup errors the declaration's second amendment names stop the run there, with
-    nothing written: replay that fails for a whole model version, and no week to score."""
+    the setup errors the declaration's amendments name stop the run there, with nothing
+    written: a file the public record points at that the data folder lacks, a week from
+    GW15 not checked, replay that fails for a whole model version, a week the dry run bound
+    that no longer binds as it did, and no week to score."""
 
     record = read_public_record(arguments.forecast_record)
     last = record.weeks.get(LAST_SCORED_GAMEWEEK)
@@ -907,6 +1048,12 @@ def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
     snapshot_root = Path(addressable(arguments.data / "snapshots"))
     handoff_root = Path(addressable(arguments.data / "handoffs"))
     gameweeks = range(FIRST_TRAINING_GAMEWEEK, LAST_SCORED_GAMEWEEK + 1)
+    missing = missing_files(record, gameweeks, snapshot_root, handoff_root)
+    if missing:
+        raise SystemExit(
+            "The data folder lacks what the public record points at, or a week is not "
+            "checked yet; nothing is written:\n" + "\n".join(f"- {item}" for item in missing)
+        )
     replays = Replays()
     bound, void_bindings = bind_season(record, gameweeks, snapshot_root, handoff_root, replays)
     broken = replays.broken_versions()
@@ -917,6 +1064,13 @@ def run_prospective(arguments: argparse.Namespace) -> dict[str, object]:
         )
     weeks, outcomes, void_outcomes = settled_weeks(record, bound, snapshot_root)
     void = sorted([*void_bindings, *void_outcomes], key=lambda entry: int(str(entry["gameweek"])))
+    drift = dry_run_drift(weeks, void, dry_run_bindings())
+    if drift:
+        raise SystemExit(
+            "A week the dry run bound no longer binds as it did: the code that binds or "
+            "rebuilds the forecasts has changed. Nothing is written:\n"
+            + "\n".join(f"- {item}" for item in drift)
+        )
     first = next(
         (index for index, week in enumerate(weeks) if week.gameweek >= FIRST_SCORED_GAMEWEEK),
         len(weeks),
@@ -1345,20 +1499,44 @@ def _loaded(modules: Mapping[str, object] | None) -> dict[str, object]:
     return dict(sys.modules if modules is None else modules)
 
 
-def check_tree(modules: Mapping[str, object] | None = None) -> None:
-    """Stop unless the repository's packages load from this tree and git holds the first
-    amendment's commit: code from another checkout is code the record cannot name, and
-    without that commit the record cannot list what changed since it."""
+def _tracked() -> set[str]:
+    return set(_git("ls-files", "-z").split("\0"))
 
+
+def check_tree(modules: Mapping[str, object] | None = None) -> None:
+    """Stop unless the repository is complete, its packages and the runner load from
+    tracked files of this tree, and git holds the first amendment's commit.
+
+    A shallow repository lists the wrong commits since that commit. Code from another
+    checkout, or from a worktree nested in this one, is code the record cannot name; the
+    runner itself must be this tree's ``scripts/measure_crowd_transfer.py``.
+    """
+
+    if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+        raise SystemExit(
+            "The repository is shallow, so git cannot list every commit since the first "
+            "amendment: run `git fetch --unshallow`, and `git fetch origin pull/1650/head` "
+            "for the commits only the pull request holds, then run again."
+        )
+    loaded = _loaded(modules)
+    tracked = _tracked()
     foreign = sorted(
         name
-        for name, module in _loaded(modules).items()
-        if name.partition(".")[0] in REPOSITORY_PACKAGES
+        for name, module in loaded.items()
+        if (name == "__main__" or name.partition(".")[0] in REPOSITORY_PACKAGES)
         and isinstance(getattr(module, "__file__", None), str)
-        and _repository_path(module) is None
+        and _repository_path(module) not in tracked
     )
     if foreign:
-        raise SystemExit(f"Modules load from outside the runner's tree: {', '.join(foreign)}.")
+        raise SystemExit(
+            f"Modules load from files that are not tracked in the runner's tree: "
+            f"{', '.join(foreign)}."
+        )
+    if _repository_path(loaded.get("__main__")) != RUNNER_FILE:
+        raise SystemExit(
+            f"Run the reading as `python -m scripts.measure_crowd_transfer` in the tree that "
+            f"holds it: the module run is not this tree's {RUNNER_FILE}."
+        )
     try:
         _git("cat-file", "-e", f"{AMENDMENT_ONE_COMMIT}^{{commit}}")
     except SystemExit as error:
@@ -1368,15 +1546,37 @@ def check_tree(modules: Mapping[str, object] | None = None) -> None:
         ) from error
 
 
+def _digest(path: str) -> str:
+    """The SHA-256 of a file of the tree, over its bytes with LF line endings."""
+
+    return hashlib.sha256((REPOSITORY_ROOT / path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def pinned_digests() -> dict[str, str]:
     """The SHA-256 of each pinned file in the tree, over its bytes with LF line endings."""
 
-    return {
-        path: hashlib.sha256(
-            (REPOSITORY_ROOT / path).read_bytes().replace(b"\r\n", b"\n")
-        ).hexdigest()
-        for path in PINNED_FILES
-    }
+    return {path: _digest(path) for path in PINNED_FILES}
+
+
+def registered_digests(declaration: str) -> dict[str, str]:
+    """The digests in the declaration's latest table of the code that makes the reading."""
+
+    table = declaration.rpartition("### The code that makes the reading")[2]
+    return dict(re.findall(r"^\| `([^`]+)` \| `([0-9a-f]{64})` \|$", table, flags=re.MULTILINE))
+
+
+def check_digests(pinned: Mapping[str, str]) -> None:
+    """Stop unless the pinned files' digests equal the latest amendment's table exactly."""
+
+    registered = registered_digests(DECLARATION.read_text(encoding="utf-8"))
+    if dict(pinned) != registered:
+        differ = sorted(
+            path for path in {*pinned, *registered} if pinned.get(path) != registered.get(path)
+        )
+        raise SystemExit(
+            "The pinned files differ from the declaration's latest table: "
+            f"{', '.join(differ)}. Nothing is written."
+        )
 
 
 def imported_files(
@@ -1392,12 +1592,15 @@ def imported_files(
 def code_changes(commit: str, modules: Mapping[str, object] | None = None) -> dict[str, object]:
     """The reading's code, read from git when the reading runs.
 
-    The commit, the pinned files' digests, and every change since the first amendment's
-    commit to a repository module the runner imports, directly or not: the files that differ
-    from that commit and every commit that changed one of them.
+    The commit, the pinned files' digests, the digest of every tracked file that loaded as a
+    module, and every change since the first amendment's commit to one of them: the files
+    that differ between that commit's tree and the reading's (``changed_files``), and every
+    commit after it that changed one of them (``commits``). The commit list can also name
+    commits whose change that commit already holds, when they reached the history by
+    another branch.
     """
 
-    files = imported_files(set(_git("ls-files", "-z").split("\0")), modules)
+    files = imported_files(_tracked(), modules)
     wanted = set(files)
     differ = set(_git("diff", "--name-only", AMENDMENT_ONE_COMMIT, commit).splitlines())
     log = _git(
@@ -1417,9 +1620,36 @@ def code_changes(commit: str, modules: Mapping[str, object] | None = None) -> di
         "pinned_files": pinned_digests(),
         "changes_since": AMENDMENT_ONE_COMMIT,
         "imported_files": files,
+        "imported_digests": {path: _digest(path) for path in files},
         "changed_files": sorted(wanted & differ),
         "commits": commits,
     }
+
+
+def code_after_run(commit: str, before: Mapping[str, object]) -> dict[str, object]:
+    """The code block the record holds, read again once the run is over.
+
+    The run stops, with nothing written, when HEAD has moved, the tree is no longer clean
+    or no longer passes ``check_tree``, or a file that loaded before the run now differs.
+    Files that loaded during the run join the block.
+    """
+
+    head, dirty = _git_revision()
+    if head != commit or dirty:
+        raise SystemExit(
+            "HEAD moved or the tree changed while the reading ran. Nothing is written."
+        )
+    check_tree()
+    after = code_changes(commit)
+    earlier: Mapping[str, str] = before["imported_digests"]  # type: ignore[assignment]
+    later: Mapping[str, str] = after["imported_digests"]  # type: ignore[assignment]
+    changed = sorted(path for path, digest in earlier.items() if later.get(path) != digest)
+    if changed:
+        raise SystemExit(
+            f"Files that loaded changed while the reading ran: {', '.join(changed)}. "
+            "Nothing is written."
+        )
+    return after
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1429,8 +1659,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commit, dirty = _git_revision()
     if dirty:
         raise SystemExit("Commit the runner first: a record names a clean commit.")
+    code: dict[str, object] = {}
     if arguments.mode == "prospective":
         check_tree()
+        code = code_changes(commit)
+        check_digests(code["pinned_files"])  # type: ignore[arg-type]
     started = _now()
     runners = {"dry-run": run_dry, "development": run_development, "prospective": run_prospective}
     try:
@@ -1451,7 +1684,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "result": result,
     }
     if arguments.mode == "prospective":
-        fields["code"] = code_changes(commit)
+        fields["code"] = code_after_run(commit, code)
     record = plain_record(fields)
     markdown = _markdown(arguments.mode, result).encode("utf-8")
     if arguments.mode == "prospective":
