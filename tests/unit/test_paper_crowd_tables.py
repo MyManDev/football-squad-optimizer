@@ -358,7 +358,10 @@ PROTOCOL = (
     "SHA-256 is\n`" + "34" * 32 + "`.\n\n## Amendment 3, 10 December 2026\n\n"
     "Stops on missing files, with `" + "56" * 32 + "` for the runner.\n\n"
     "### Receipt of Amendment 3\n\nPushed at **2026-12-10 08:30:00 UTC**; the declaration's "
-    "SHA-256 is\n`" + "78" * 32 + "`.\n"
+    "SHA-256 is\n`" + "78" * 32 + "`.\n\n## Amendment 4, 10 December 2026\n\n"
+    "A lost file stops the run; no code changes.\n\n"
+    "### Receipt of Amendment 4\n\nPushed at **2026-12-10 09:40:00 UTC**; the declaration's "
+    "SHA-256 is\n`" + "9a" * 32 + "`.\n"
 )
 
 
@@ -507,6 +510,8 @@ def test_every_number_is_recomputed_and_traced(tmp_path: Path) -> None:
     assert "\\newcommand{\\amendTwoLeadHours}{91}" in macros
     assert "\\newcommand{\\amendThreeTime}{10 December 2026 at 08:30 UTC}" in macros
     assert "\\newcommand{\\amendThreeLeadHours}{53}" in macros
+    assert "\\newcommand{\\amendFourTime}{10 December 2026 at 09:40 UTC}" in macros
+    assert "\\newcommand{\\amendFourLeadHours}{52}" in macros
     # Only the first publication's checksum is quoted from a receipt; the registered one is
     # the checksum of the declaration file itself, with LF line endings.
     registered = hashlib.sha256(PROTOCOL.encode("utf-8")).hexdigest()
@@ -651,7 +656,7 @@ def test_a_record_that_does_not_reproduce_its_summary_is_refused(tmp_path: Path)
 
 @pytest.mark.parametrize(
     "heading",
-    ["## Amendment 4, 1 January 2027", "### Receipt of Amendment 4", "## Amendment 3a"],
+    ["## Amendment 5, 1 January 2027", "### Receipt of Amendment 5", "## Amendment 4a"],
 )
 def test_an_amendment_heading_the_paper_does_not_know_is_refused(
     tmp_path: Path, heading: str

@@ -9,7 +9,7 @@ makes, such as which side of zero each interval lies on at every seed.
 
 | Item | Value |
 | --- | --- |
-| Protocol | `docs/research/crowd_transfer_prereg.md`, pushed before the GW15 deadline, with Amendments 1 to 3 and the four receipts (#1650); the supplement prints the checksum of the declaration as first published and that of the whole file, the declaration in its final form |
+| Protocol | `docs/research/crowd_transfer_prereg.md`, pushed before the GW15 deadline, with Amendments 1 to 4 and the five receipts (#1650); the supplement prints the checksum of the declaration as first published and that of the whole file, the declaration in its final form |
 | Records | the development reading `docs/research/crowd_transfer_development.json` (#1652), the dry run `docs/research/crowd_transfer_dry_run.json` (#1650), which scores no decision, the earlier two-by-two `docs/research/crowd_gap_two_by_two.json` (#1648), the component evaluation `docs/phase_c_component_evaluation.json` and the benchmark of the form-window and ridge forecasts `docs/learned_benchmark_development.json`; each research record has its row in the [measurements index](../measurements_index.md) once its pull request is merged |
 | Requirements | Python 3.11 or later, standard library only, for step 1; a TeX distribution with `pdflatex`, `pgfplots` 1.18 with its `groupplots` library, `natbib`, `booktabs`, `caption`, `setspace` and `placeins` for steps 2 and 3 |
 | Outputs in git | none; everything is written under `artifacts/paper_crowd/` (git-ignored) |
@@ -60,7 +60,7 @@ the PDFs.
 | `docs/research/crowd_gap_two_by_two.json` | `a7e470646656c0839ee58dac4b2b89632e424cc954c2d0a44cfb7c7b19f80408` |
 | `docs/phase_c_component_evaluation.json` | `8e5250c0f1259bd824eea37621ca8a7abd6a5a6001fdfc5b698c7d0560f3e079` |
 | `docs/learned_benchmark_development.json` | `2a9ac54dfe68eefd11e1c8bf68cacd0da7938e89ac0e5fd023696b4891b6ff80` |
-| `docs/research/crowd_transfer_prereg.md`, its four receipts and the checksum printed as the declaration in its final form | `978fd1e2c433a7e5f4d8b8b8d8fbbc3920ab661af878f6dafd9b334634686593` |
+| `docs/research/crowd_transfer_prereg.md`, its five receipts and the checksum printed as the declaration in its final form | `247307cd2ce43f36104861ee4f912366b78004f7b20278eb33718cf93f776866` |
 
 The benchmark of the form-window and ridge forecasts names no code commit and no time: its run
 metadata holds the data archive's commit `8c97b2a` and the model's version label. It arrived in

@@ -63,7 +63,8 @@ RECEIPTS = (
     ("pub", None, "## Publication receipt", "## Amendment 1"),
     ("amendOne", "## Amendment 1", "### Receipt of Amendment 1", "## Amendment 2"),
     ("amendTwo", "## Amendment 2", "### Receipt of Amendment 2", "## Amendment 3"),
-    ("amendThree", "## Amendment 3", "### Receipt of Amendment 3", None),
+    ("amendThree", "## Amendment 3", "### Receipt of Amendment 3", "## Amendment 4"),
+    ("amendFour", "## Amendment 4", "### Receipt of Amendment 4", None),
 )
 #: Any heading of an amendment or of its receipt; one the list above does not name is refused,
 #: so a later amendment cannot move the printed checksum without its own entry and prose.
