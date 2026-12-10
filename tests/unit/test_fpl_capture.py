@@ -789,3 +789,23 @@ def test_the_recorded_instant_is_taken_after_every_read(
 
     # And the value written is the later tick, not the provisional one.
     assert written.captured_at_utc == "2026-08-25T00:00:11Z"
+
+
+def test_the_season_end_capture_reads_every_live_document_the_last_included() -> None:
+    """After the last deadline no week is open; the capture still runs and holds GW38's
+    live document, the only capture that can, so the record can settle the last week."""
+
+    bootstrap = json.dumps({"events": _season_events(39)}).encode("utf-8")
+    after = (datetime(2026, 8, 21, 17, 30, tzinfo=UTC) + timedelta(weeks=38)).isoformat()
+
+    assert fpl_capture.capture_gameweek(bootstrap, as_of_utc=after) == 39
+    endpoints = fpl_capture.live_history_endpoints(bootstrap, as_of_utc=after)
+    assert tuple(endpoints) == tuple(f"event-gw{week:02d}-live.json" for week in range(1, 39))
+    assert fpl_capture.capture_gameweek(bootstrap, as_of_utc=_deadline(37)) == 38
+
+
+def test_a_payload_with_no_deadline_is_still_refused() -> None:
+    with pytest.raises(DataSourceError):
+        fpl_capture.capture_gameweek(
+            json.dumps({"events": []}).encode("utf-8"), as_of_utc="2026-09-01T00:00:00Z"
+        )
