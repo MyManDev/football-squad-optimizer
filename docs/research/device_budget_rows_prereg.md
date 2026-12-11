@@ -216,3 +216,19 @@ resumes in a later sitting on a quiet machine:
 
 The driver gained `--resume-from`, and the record builder takes one `--timing` log per
 sitting; neither change touches the timed path.
+
+## Amendment after the first sitting ended without a stop event
+
+Added on 11 December 2026 after the first timed sitting ended, before any further run.
+
+The first sitting ran on 10 December from 14:16Z at commit 185a4f723 and reported runs 0 to
+115 (58 of 60 cells), with no void cell. The cell of runs 116 and 117 was waiting for a quiet
+check (32 checks, the last at 13.0 percent) when the driver's process ended from outside,
+without a traceback or a cleanup event, most likely when the session that started it was
+ended. The cell never started and no run was in progress, so no outcome could enter the
+stop. Runs 116 to 119 have not run.
+
+The reading resumes in a second sitting under the resume section above, as if the stop had
+been an operator stop on load: it runs the cells of runs 116 to 119 (`--resume-from` with the
+first sitting's log), with every arm, cap, processor, rule and threshold unchanged, and the
+record states whether the second sitting's worker files match the first sitting's.
