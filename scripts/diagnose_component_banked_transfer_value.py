@@ -43,6 +43,7 @@ from squadopt.experiments.season_chain_runs import (
     chain_comparison,
     season_fixture_counts,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 ROOT = REPOSITORY_ROOT / "artifacts" / "component_banked_transfer_value"
 RECORD = (
@@ -55,7 +56,9 @@ CELL_NAME = "_".join(PRIMARY_CELL)
 
 def _walk_owner_level(season: str, archive: Path, handoff_dir: Path) -> int:
     panel = build_panel(archive)
-    inputs = load_component_chain_inputs(handoff_dir, panel)
+    inputs = load_component_chain_inputs(
+        handoff_dir, panel, read_handoff=read_phase_c_component_handoff
+    )
     counts = season_fixture_counts(archive, season)
     records: list[dict[str, object]] = []
     for budget in BUDGETS:

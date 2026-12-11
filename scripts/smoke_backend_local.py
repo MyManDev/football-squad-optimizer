@@ -28,7 +28,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-DEFAULT_STRATEGY = "saf-puan"
+PLAIN_STRATEGY = "saf-puan"
 DEFAULT_WINDOW = 1
 # The site's own patience: 150 polls two seconds apart (web useAdviceJob.ts).
 DEFAULT_TIMEOUT_SECONDS = 300.0
@@ -97,9 +97,7 @@ def run_smoke(
     league_id: int,
     entry_id: int,
     *,
-    strategy: str = DEFAULT_STRATEGY,
     window: int = DEFAULT_WINDOW,
-    rival_entry_id: int | None = None,
     origin: str | None = None,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     poll_seconds: float = DEFAULT_POLL_SECONDS,
@@ -120,9 +118,7 @@ def run_smoke(
     if origin:
         headers["Origin"] = origin
     advice_path = f"/api/v1/leagues/{league_id}/entries/{entry_id}/advice"
-    advice_query = f"{advice_path}?strategy={strategy}&window={window}"
-    if rival_entry_id is not None:
-        advice_query += f"&rival={rival_entry_id}"
+    advice_query = f"{advice_path}?strategy={PLAIN_STRATEGY}&window={window}"
 
     def get(path: str) -> HttpAnswer:
         return send("GET", root + path, None, headers)
@@ -151,9 +147,7 @@ def run_smoke(
             f"{league_document.get('member_count')} members"
         )
 
-        body = json.dumps(
-            {"strategy": strategy, "window": window, "rival_entry_id": rival_entry_id}
-        )
+        body = json.dumps({"strategy": PLAIN_STRATEGY, "window": window})
         started = clock()
         posted = send(
             "POST",
@@ -190,9 +184,9 @@ def run_smoke(
         payload = _object(advice, "GET advice").get("payload")
         if not isinstance(payload, dict):
             raise SmokeFailure("GET advice: the document has no payload object")
-        if payload.get("entry_id") != entry_id or payload.get("mode") != strategy:
+        if payload.get("entry_id") != entry_id or payload.get("mode") != PLAIN_STRATEGY:
             raise SmokeFailure(
-                f"GET advice: asked for entry {entry_id} {strategy}, got entry "
+                f"GET advice: asked for entry {entry_id} {PLAIN_STRATEGY}, got entry "
                 f"{payload.get('entry_id')} {payload.get('mode')}"
             )
         report(f"advice: solver_status {payload.get('solver_status')}")
@@ -247,11 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", required=True, help="for example http://127.0.0.1:8000")
     parser.add_argument("--league", type=int, required=True)
     parser.add_argument("--entry", type=int, required=True)
-    parser.add_argument("--strategy", default=DEFAULT_STRATEGY)
     parser.add_argument("--window", type=int, default=DEFAULT_WINDOW, choices=(1, 3, 5))
-    parser.add_argument(
-        "--rival", type=int, default=None, help="the rival entry a rival strategy is asked against"
-    )
     parser.add_argument(
         "--origin",
         default=None,
@@ -266,9 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         arguments.base_url,
         arguments.league,
         arguments.entry,
-        strategy=arguments.strategy,
         window=arguments.window,
-        rival_entry_id=arguments.rival,
         origin=arguments.origin,
         timeout_seconds=arguments.timeout_seconds,
         poll_seconds=arguments.poll_seconds,
