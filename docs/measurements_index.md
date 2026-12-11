@@ -1,5 +1,12 @@
 # Measurements Index
 
+- 2026-12-06. [Development folds from an inherited squad](research/inherited_squad_folds.md)
+  ([decisions, ledgers, scores and repeat checks](research/inherited_squad_folds.json)).
+  On the same 147 weeks the chained control scored 8,350 net and the fresh drafts 9,304.
+  Holding a squad under the same forecast cost 954 points compared with weekly redrafting.
+  On 143 inherited decisions three solver seeds gave identical transfer and eleven-and-bench
+  scores. Each pooled control-seed 90% interval was [0, 0]. Both complete runs matched.
+
 - 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
   ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
   Across 150 paired league decisions, playing-starter choices cost the advice 715
