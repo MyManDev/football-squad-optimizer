@@ -120,6 +120,6 @@ launch aborted.
 ## What follows
 
 Starts are the lever for the five-week tie-break stages and do nothing for three weeks.
-The budget-row reading ([record](device_budget_rows.md)) reads the other lever on real
+The budget-row reading (#1647) reads the other lever on real
 members. Even with starts, hard five-week plans stay far above the 60-second phone line on
 a desktop core. Nothing here changes `admission.ts`, the member page or a flag.
