@@ -1,4 +1,5 @@
 {
+  "$comment": "Jobs for retired rival selections are read-only history.",
   "$id": "https://squadopt.dev/contracts/advice_job_view_v2.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,

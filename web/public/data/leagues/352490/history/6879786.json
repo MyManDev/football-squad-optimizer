@@ -1,24 +1,24 @@
 {
   "contract_version": "weekly_suggestion_history_v1",
-  "generated_at_utc": "2026-12-07T09:15:56.826674Z",
+  "generated_at_utc": "2026-12-11T02:01:07.788153Z",
   "payload": {
     "league_id": 352490,
     "entry_id": 6879786,
     "season": "2026-27",
-    "as_of_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
+    "as_of_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
     "weeks": [
       {
         "gameweek": 15,
         "status": "unsettled",
         "reason": "not_settled",
         "deadline_utc": "2026-12-12T13:30:00Z",
-        "advice_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "advice_captured_at_utc": "2026-12-07T09:15:56.826674Z",
-        "advice_generated_at_utc": "2026-12-07T09:20:33Z",
-        "advice_sha256": "f06746cdd8b63a8eb2534e65e415a620cef149e13e69349d869bbaae1d52d5bc",
+        "advice_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "advice_captured_at_utc": "2026-12-11T02:01:07.788153Z",
+        "advice_generated_at_utc": "2026-12-11T02:04:54Z",
+        "advice_sha256": "fa99ee4f37acd5c54b28db73fe9eb5965340b45d00e9eff9f43dec1c1a21ed60",
         "outcome_snapshot_id": null,
         "outcome_captured_at_utc": null,
-        "expected_own_points": 55.18248820703836,
+        "expected_own_points": 55.1226567547629,
         "suggested": null,
         "actual": null,
         "actual_reason": null,
@@ -28,7 +28,7 @@
           "starting_xi": [
             154561,
             226597,
-            97032,
+            200834,
             487838,
             465730,
             222531,
@@ -51,7 +51,7 @@
           "moves": [
             {
               "player_out": 466075,
-              "player_in": 97032
+              "player_in": 200834
             }
           ]
         },
@@ -66,8 +66,8 @@
         "advice_captured_at_utc": "2026-12-05T03:02:27.925476Z",
         "advice_generated_at_utc": "2026-12-05T03:05:55Z",
         "advice_sha256": "60bffad1c5ea28d7c77f859c2949cd95559f5e64ae1742eaf4238e3c65675c4e",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 51.252076720747915,
         "suggested": {
           "gross_points": 44.0,
@@ -81,7 +81,38 @@
           "gross_points": 54.0,
           "transfer_hit_points": 0.0,
           "net_points": 54.0,
-          "details": null
+          "details": {
+            "source_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+            "captain": {
+              "player_id": 201658,
+              "name": "Tavernier",
+              "points": 2.0,
+              "multiplier": 2,
+              "counted_points": 4.0
+            },
+            "transfers": [
+              {
+                "player_out": "Dunk",
+                "player_in": {
+                  "player_id": 487838,
+                  "name": "Hall",
+                  "points": 2.0,
+                  "multiplier": 1,
+                  "counted_points": 2.0
+                }
+              },
+              {
+                "player_out": "João Pedro",
+                "player_in": {
+                  "player_id": 177815,
+                  "name": "Calvert-Lewin",
+                  "points": 13.0,
+                  "multiplier": 1,
+                  "counted_points": 13.0
+                }
+              }
+            ]
+          }
         },
         "actual_reason": null,
         "net_difference": -10.0,
@@ -297,7 +328,6 @@
             "forecast_error": 0.0
           }
         ],
-        "data_checked": false,
         "recorded_plans": []
       },
       {
@@ -309,8 +339,8 @@
         "advice_captured_at_utc": "2026-12-01T02:00:56.532355Z",
         "advice_generated_at_utc": "2026-12-01T02:04:47Z",
         "advice_sha256": "c98b254d0ee7d523670959069fc6e0ca89b529dfd4b771a6525b308bf4620769",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 53.7385385648671,
         "suggested": {
           "gross_points": 56.0,
@@ -561,8 +591,8 @@
         "advice_captured_at_utc": "2026-11-27T10:34:17.394541Z",
         "advice_generated_at_utc": "2026-11-27T10:37:54Z",
         "advice_sha256": "d6d070cda16b6667fe995506b6af0e039426452291dd6d2081b1ef426725716d",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 52.718766276430486,
         "suggested": {
           "gross_points": 67.0,
@@ -813,8 +843,8 @@
         "advice_captured_at_utc": "2026-11-21T03:02:14.125516Z",
         "advice_generated_at_utc": "2026-11-28T16:28:26.339467+00:00",
         "advice_sha256": "e4a28a64bad614246436cc6e140afcd94aa3196b98b1d37bd04899ab1099be10",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 54.59428935952192,
         "suggested": {
           "gross_points": 43.0,
@@ -1106,8 +1136,8 @@
         "advice_captured_at_utc": "2026-11-06T08:31:54.156133Z",
         "advice_generated_at_utc": "2026-11-28T16:29:55.565552+00:00",
         "advice_sha256": "2df08ea508cf7af2e1a97d9115748e9522b5cec27cb65cb21b60bae77dbc25b2",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 53.287423742399234,
         "suggested": {
           "gross_points": 53.0,
@@ -1358,8 +1388,8 @@
         "advice_captured_at_utc": "2026-10-30T07:00:58.818398Z",
         "advice_generated_at_utc": "2026-10-30T08:03:14Z",
         "advice_sha256": "1941d6830102dcdd1c78859f6b2ab4bc5646b4f4c0bdcc111048d39d23774660",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 51.32082028315835,
         "suggested": {
           "gross_points": 40.0,
@@ -2431,8 +2461,8 @@
         "advice_captured_at_utc": "2026-10-23T11:16:47.162538Z",
         "advice_generated_at_utc": "2026-10-23T12:40:33Z",
         "advice_sha256": "22c35d4838fd417cbd3511355fa54c9dfe2221d4279b6c5c8e304130bb4815e9",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 49.58833024167122,
         "suggested": {
           "gross_points": 40.0,
@@ -3404,8 +3434,8 @@
         "advice_captured_at_utc": "2026-10-16T06:01:54.275749Z",
         "advice_generated_at_utc": "2026-10-16T07:13:49Z",
         "advice_sha256": "6fbcaad3909bcee5bfb877bd0fb24ed7581c3fac56eb1a6b5a6d3066d27506be",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 48.99252312996303,
         "suggested": {
           "gross_points": 56.0,
@@ -4253,8 +4283,8 @@
         "advice_captured_at_utc": "2026-10-10T03:57:32.746463Z",
         "advice_generated_at_utc": "2026-10-10T06:07:04Z",
         "advice_sha256": "c6a5a884bdb7979ccdcc551545e85aae491fb356ebd105c0cd553816e989283c",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 48.511979684691866,
         "suggested": {
           "gross_points": 68.0,
@@ -5129,8 +5159,8 @@
         "advice_captured_at_utc": "2026-09-18T12:25:16.241963Z",
         "advice_generated_at_utc": "2026-09-18T14:05:59Z",
         "advice_sha256": "2cfaf71402a898bf23623e373a752ed8eb33b706aa0326bd4ef59b2028a72405",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 50.13964106594459,
         "suggested": {
           "gross_points": 41.0,
@@ -5391,8 +5421,8 @@
         "advice_captured_at_utc": "2026-09-12T10:00:00.227050Z",
         "advice_generated_at_utc": "2026-09-12T10:50:08Z",
         "advice_sha256": "8e77cf16e408833e41c8de595372db844eaf97d0361badd81d9b76c10ec1613f",
-        "outcome_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
-        "outcome_captured_at_utc": "2026-12-07T09:15:56.826674Z",
+        "outcome_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+        "outcome_captured_at_utc": "2026-12-11T02:01:07.788153Z",
         "expected_own_points": 55.57794297987969,
         "suggested": {
           "gross_points": 57.0,

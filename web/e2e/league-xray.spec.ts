@@ -151,7 +151,7 @@ test("the sidebar opens the page on the ownership list of the latest gameweek", 
   await chooseTab(page, copy.niche);
   const niche = page.locator('[data-zone="xray-niche"]');
   await expect(niche.getByRole("heading", { name: copy.nicheRanking })).toBeVisible();
-  await expect(niche).toContainText(copy.nicheCount(3));
+  await expect(niche).toContainText(copy.nicheCount(2));
 
   // A week back: every team held the same fifteen but one, and the eleven scored less.
   await page.getByRole("button", { name: copy.previousWeek }).click();

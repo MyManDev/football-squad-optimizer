@@ -1,8 +1,8 @@
 {
   "contract_version": "fixtures_v1",
-  "generated_at_utc": "2026-12-07T09:25:19Z",
+  "generated_at_utc": "2026-12-11T02:09:53Z",
   "payload": {
-    "captured_at_utc": "2026-12-07T09:15:56.826674Z",
+    "captured_at_utc": "2026-12-11T02:01:07.788153Z",
     "current_gameweek": 15,
     "gameweeks": [
       {
@@ -6695,7 +6695,7 @@
       }
     ],
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261207T091556Z-3878282eeb4f",
+    "source_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
     "unscheduled_count": 0
   }
 }

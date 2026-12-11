@@ -7,6 +7,8 @@ losing season; and the three readings follow the protocol's order, name a candid
 under ``move``, and say when the best level sits on the edge of the grid.
 """
 
+from typing import Never
+
 import pytest
 
 from squadopt.experiments import (
@@ -180,15 +182,20 @@ def test_the_forecast_gap_is_projected_minus_realized_per_decision() -> None:
 
 
 def test_the_composer_refuses_the_locked_season_before_it_opens_a_file(tmp_path: object) -> None:
+    def unexpected_read(*_: object) -> Never:
+        pytest.fail("The experiment tried to read before validating its seasons.")
+
     with pytest.raises(ExperimentConfigurationError, match="locked holdout"):
         load_component_chain_inputs(
             tmp_path,  # type: ignore[arg-type]
             None,  # type: ignore[arg-type]
+            read_handoff=unexpected_read,
             seasons=("2024-25", "2025-26"),
         )
     with pytest.raises(ExperimentConfigurationError, match="once"):
         load_component_chain_inputs(
             tmp_path,  # type: ignore[arg-type]
             None,  # type: ignore[arg-type]
+            read_handoff=unexpected_read,
             seasons=("2024-25", "2024-25"),
         )

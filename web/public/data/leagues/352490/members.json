@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-07T09:20:33Z",
+  "generated_at_utc": "2026-12-11T02:04:54Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -58,8 +58,8 @@
         "gameweek_points": 56,
         "transfer_cost": 0,
         "total_points": 829,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 2,
         "data_quality": "partial"
       },
       {
@@ -84,8 +84,8 @@
         "gameweek_points": 54,
         "transfer_cost": 0,
         "total_points": 806,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -97,6 +97,19 @@
         "gameweek_points": 24,
         "transfer_cost": 0,
         "total_points": 804,
+        "movement": "down",
+        "movement_places": 3,
+        "data_quality": "complete"
+      },
+      {
+        "member_kind": "human",
+        "entry_id": 4287206,
+        "manager_name": "eren keskin",
+        "team_name": "Bilecikspor",
+        "rank": 8,
+        "gameweek_points": 48,
+        "transfer_cost": 0,
+        "total_points": 793,
         "movement": "same",
         "movement_places": 0,
         "data_quality": "complete"
@@ -106,25 +119,12 @@
         "entry_id": 5662073,
         "manager_name": "Ali Y\u0131lmaz",
         "team_name": "beyazbo\u011fazl\u0131kazak",
-        "rank": 8,
+        "rank": 9,
         "gameweek_points": 86,
         "transfer_cost": 0,
         "total_points": 793,
-        "movement": "same",
-        "movement_places": 0,
-        "data_quality": "complete"
-      },
-      {
-        "member_kind": "human",
-        "entry_id": 4287206,
-        "manager_name": "eren keskin",
-        "team_name": "Bilecikspor",
-        "rank": 9,
-        "gameweek_points": 48,
-        "transfer_cost": 0,
-        "total_points": 793,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 4,
         "data_quality": "complete"
       },
       {
@@ -136,8 +136,8 @@
         "gameweek_points": 47,
         "transfer_cost": 0,
         "total_points": 780,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -149,8 +149,8 @@
         "gameweek_points": 66,
         "transfer_cost": 0,
         "total_points": 774,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -162,7 +162,7 @@
         "gameweek_points": 46,
         "transfer_cost": 0,
         "total_points": 763,
-        "movement": "up",
+        "movement": "down",
         "movement_places": 2,
         "data_quality": "complete"
       },
@@ -175,7 +175,7 @@
         "gameweek_points": 64,
         "transfer_cost": 0,
         "total_points": 759,
-        "movement": "down",
+        "movement": "up",
         "movement_places": 1,
         "data_quality": "complete"
       },
@@ -189,7 +189,7 @@
         "transfer_cost": 0,
         "total_points": 757,
         "movement": "down",
-        "movement_places": 1,
+        "movement_places": 3,
         "data_quality": "complete"
       },
       {
