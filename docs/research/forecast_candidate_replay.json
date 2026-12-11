@@ -1,0 +1,7957 @@
+{
+  "bootstrap": {
+    "draws": 10000,
+    "percentile_half_width_over_t": 0.8652910555401248,
+    "seed": 20261208,
+    "two_sided_coverage_if_weekly_means_are_normal": 0.8521192746097912,
+    "unit": "gameweek"
+  },
+  "candidates": {
+    "boosted_appearance": {
+      "description": "Declared boosted appearance chance (phase_c_control_components_gbm_v1 classifier) times the served linear conditional points; the term uses the boosted chance. A reopening of the line the owner closed with #1130.",
+      "fixed": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8742,
+            "changed_captains": 2,
+            "changed_decisions": 54,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 4,
+            "gameweeks": 11,
+            "independence_floor": 0.6220550227614077,
+            "interval_90": [
+              -0.3090909090909091,
+              0.34545454545454546
+            ],
+            "losses": 11,
+            "mean": 0.024242424242424242,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.6042151717267239,
+              "alpha_0.05": 0.5362556259694485
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.6784001004463694,
+              "alpha_0.05": 0.5858685466968822
+            },
+            "t_interval_90": [
+              -0.3484582221751132,
+              0.39694307065996176
+            ],
+            "ties": 145,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -19,
+              "11": -3,
+              "12": -2,
+              "13": 9,
+              "14": -10,
+              "4": 12,
+              "5": 16,
+              "6": -2,
+              "7": -6,
+              "8": 2,
+              "9": 7
+            },
+            "weekly_mean_spread": 0.6820053615121462,
+            "wins": 9
+          },
+          "17": {
+            "candidate_points": 8742,
+            "changed_captains": 2,
+            "changed_decisions": 54,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 4,
+            "gameweeks": 11,
+            "independence_floor": 0.6220550227614077,
+            "interval_90": [
+              -0.3090909090909091,
+              0.34545454545454546
+            ],
+            "losses": 11,
+            "mean": 0.024242424242424242,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.6042151717267239,
+              "alpha_0.05": 0.5362556259694485
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.6784001004463694,
+              "alpha_0.05": 0.5858685466968822
+            },
+            "t_interval_90": [
+              -0.3484582221751132,
+              0.39694307065996176
+            ],
+            "ties": 145,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -19,
+              "11": -3,
+              "12": -2,
+              "13": 9,
+              "14": -10,
+              "4": 12,
+              "5": 16,
+              "6": -2,
+              "7": -6,
+              "8": 2,
+              "9": 7
+            },
+            "weekly_mean_spread": 0.6820053615121462,
+            "wins": 9
+          },
+          "29": {
+            "candidate_points": 8742,
+            "changed_captains": 2,
+            "changed_decisions": 54,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 4,
+            "gameweeks": 11,
+            "independence_floor": 0.6220550227614077,
+            "interval_90": [
+              -0.3090909090909091,
+              0.34545454545454546
+            ],
+            "losses": 11,
+            "mean": 0.024242424242424242,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.6042151717267239,
+              "alpha_0.05": 0.5362556259694485
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.6784001004463694,
+              "alpha_0.05": 0.5858685466968822
+            },
+            "t_interval_90": [
+              -0.3484582221751132,
+              0.39694307065996176
+            ],
+            "ties": 145,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -19,
+              "11": -3,
+              "12": -2,
+              "13": 9,
+              "14": -10,
+              "4": 12,
+              "5": 16,
+              "6": -2,
+              "7": -6,
+              "8": 2,
+              "9": 7
+            },
+            "weekly_mean_spread": 0.6820053615121462,
+            "wins": 9
+          }
+        },
+        "qualifies": null,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      },
+      "transfers": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8962,
+            "changed_captains": 5,
+            "changed_decisions": 64,
+            "changed_squads": 20,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 5,
+            "gameweeks": 11,
+            "independence_floor": 0.8822662257095866,
+            "interval_90": [
+              -0.3393939393939394,
+              0.38181818181818183
+            ],
+            "losses": 16,
+            "mean": 0.030303030303030304,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.6699707328447967,
+              "alpha_0.05": 0.5946152819965779
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.8776023326484704,
+              "alpha_0.05": 0.7579002462827609
+            },
+            "t_interval_90": [
+              -0.38295790205406277,
+              0.44356396266012343
+            ],
+            "ties": 134,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -15,
+              "11": -1,
+              "12": 10,
+              "13": 5,
+              "14": 2,
+              "4": 14,
+              "5": 7,
+              "6": -10,
+              "7": -21,
+              "8": 2,
+              "9": 12
+            },
+            "weekly_mean_spread": 0.756226677576762,
+            "wins": 15
+          },
+          "17": {
+            "candidate_points": 8962,
+            "changed_captains": 5,
+            "changed_decisions": 64,
+            "changed_squads": 20,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 5,
+            "gameweeks": 11,
+            "independence_floor": 0.8822662257095866,
+            "interval_90": [
+              -0.3393939393939394,
+              0.38181818181818183
+            ],
+            "losses": 16,
+            "mean": 0.030303030303030304,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.6699707328447967,
+              "alpha_0.05": 0.5946152819965779
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.8776023326484704,
+              "alpha_0.05": 0.7579002462827609
+            },
+            "t_interval_90": [
+              -0.38295790205406277,
+              0.44356396266012343
+            ],
+            "ties": 134,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -15,
+              "11": -1,
+              "12": 10,
+              "13": 5,
+              "14": 2,
+              "4": 14,
+              "5": 7,
+              "6": -10,
+              "7": -21,
+              "8": 2,
+              "9": 12
+            },
+            "weekly_mean_spread": 0.756226677576762,
+            "wins": 15
+          },
+          "29": {
+            "candidate_points": 8962,
+            "changed_captains": 5,
+            "changed_decisions": 64,
+            "changed_squads": 20,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 5,
+            "gameweeks": 11,
+            "independence_floor": 0.8822662257095866,
+            "interval_90": [
+              -0.3393939393939394,
+              0.38181818181818183
+            ],
+            "losses": 16,
+            "mean": 0.030303030303030304,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.6699707328447967,
+              "alpha_0.05": 0.5946152819965779
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.8776023326484704,
+              "alpha_0.05": 0.7579002462827609
+            },
+            "t_interval_90": [
+              -0.38295790205406277,
+              0.44356396266012343
+            ],
+            "ties": 134,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -15,
+              "11": -1,
+              "12": 10,
+              "13": 5,
+              "14": 2,
+              "4": 14,
+              "5": 7,
+              "6": -10,
+              "7": -21,
+              "8": 2,
+              "9": 12
+            },
+            "weekly_mean_spread": 0.756226677576762,
+            "wins": 15
+          }
+        },
+        "qualifies": false,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      }
+    },
+    "boosted_pair": {
+      "description": "Both boosted (phase_c_control_components_gbm_v1). The closed pin of #1130, shown for reference.",
+      "fixed": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8586,
+            "changed_captains": 62,
+            "changed_decisions": 148,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -152,
+            "gameweeks": 11,
+            "independence_floor": 1.296018881847007,
+            "interval_90": [
+              -2.2848484848484847,
+              0.40606060606060607
+            ],
+            "losses": 62,
+            "mean": -0.9212121212121213,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 2.524236149276188,
+              "alpha_0.05": 2.240320832157188
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 2.8341593150094395,
+              "alpha_0.05": 2.4475892587567167
+            },
+            "t_interval_90": [
+              -2.478247575745943,
+              0.6358233333217009
+            ],
+            "ties": 69,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 58,
+              "11": 4,
+              "12": -37,
+              "13": 21,
+              "14": -20,
+              "4": -51,
+              "5": 20,
+              "6": -105,
+              "7": -5,
+              "8": -14,
+              "9": -23
+            },
+            "weekly_mean_spread": 2.84922105250902,
+            "wins": 34
+          },
+          "17": {
+            "candidate_points": 8586,
+            "changed_captains": 62,
+            "changed_decisions": 148,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -152,
+            "gameweeks": 11,
+            "independence_floor": 1.296018881847007,
+            "interval_90": [
+              -2.2848484848484847,
+              0.40606060606060607
+            ],
+            "losses": 62,
+            "mean": -0.9212121212121213,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 2.524236149276188,
+              "alpha_0.05": 2.240320832157188
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 2.8341593150094395,
+              "alpha_0.05": 2.4475892587567167
+            },
+            "t_interval_90": [
+              -2.478247575745943,
+              0.6358233333217009
+            ],
+            "ties": 69,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 58,
+              "11": 4,
+              "12": -37,
+              "13": 21,
+              "14": -20,
+              "4": -51,
+              "5": 20,
+              "6": -105,
+              "7": -5,
+              "8": -14,
+              "9": -23
+            },
+            "weekly_mean_spread": 2.84922105250902,
+            "wins": 34
+          },
+          "29": {
+            "candidate_points": 8586,
+            "changed_captains": 62,
+            "changed_decisions": 148,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -152,
+            "gameweeks": 11,
+            "independence_floor": 1.296018881847007,
+            "interval_90": [
+              -2.2848484848484847,
+              0.40606060606060607
+            ],
+            "losses": 62,
+            "mean": -0.9212121212121213,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 2.524236149276188,
+              "alpha_0.05": 2.240320832157188
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 2.8341593150094395,
+              "alpha_0.05": 2.4475892587567167
+            },
+            "t_interval_90": [
+              -2.478247575745943,
+              0.6358233333217009
+            ],
+            "ties": 69,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 58,
+              "11": 4,
+              "12": -37,
+              "13": 21,
+              "14": -20,
+              "4": -51,
+              "5": 20,
+              "6": -105,
+              "7": -5,
+              "8": -14,
+              "9": -23
+            },
+            "weekly_mean_spread": 2.84922105250902,
+            "wins": 34
+          }
+        },
+        "qualifies": null,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      },
+      "transfers": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8950,
+            "changed_captains": 86,
+            "changed_decisions": 158,
+            "changed_squads": 95,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": -7,
+            "gameweeks": 11,
+            "independence_floor": 1.993149143504636,
+            "interval_90": [
+              -2.0606060606060606,
+              1.878787878787879
+            ],
+            "losses": 64,
+            "mean": -0.04242424242424243,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 3.6776867504047557,
+              "alpha_0.05": 3.2640362287192493
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 4.1292294163266865,
+              "alpha_0.05": 3.566016036155611
+            },
+            "t_interval_90": [
+              -2.3109475985656514,
+              2.2260991137171664
+            ],
+            "ties": 36,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 111,
+              "11": -31,
+              "12": -15,
+              "13": 36,
+              "14": 38,
+              "4": -22,
+              "5": -4,
+              "6": -136,
+              "7": -14,
+              "8": -23,
+              "9": 53
+            },
+            "weekly_mean_spread": 4.151173620103407,
+            "wins": 65
+          },
+          "17": {
+            "candidate_points": 8950,
+            "changed_captains": 86,
+            "changed_decisions": 158,
+            "changed_squads": 95,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": -7,
+            "gameweeks": 11,
+            "independence_floor": 1.993149143504636,
+            "interval_90": [
+              -2.0606060606060606,
+              1.878787878787879
+            ],
+            "losses": 64,
+            "mean": -0.04242424242424243,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 3.6776867504047557,
+              "alpha_0.05": 3.2640362287192493
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 4.1292294163266865,
+              "alpha_0.05": 3.566016036155611
+            },
+            "t_interval_90": [
+              -2.3109475985656514,
+              2.2260991137171664
+            ],
+            "ties": 36,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 111,
+              "11": -31,
+              "12": -15,
+              "13": 36,
+              "14": 38,
+              "4": -22,
+              "5": -4,
+              "6": -136,
+              "7": -14,
+              "8": -23,
+              "9": 53
+            },
+            "weekly_mean_spread": 4.151173620103407,
+            "wins": 65
+          },
+          "29": {
+            "candidate_points": 8950,
+            "changed_captains": 86,
+            "changed_decisions": 158,
+            "changed_squads": 95,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": -7,
+            "gameweeks": 11,
+            "independence_floor": 1.993149143504636,
+            "interval_90": [
+              -2.0606060606060606,
+              1.878787878787879
+            ],
+            "losses": 64,
+            "mean": -0.04242424242424243,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 3.6776867504047557,
+              "alpha_0.05": 3.2640362287192493
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 4.1292294163266865,
+              "alpha_0.05": 3.566016036155611
+            },
+            "t_interval_90": [
+              -2.3109475985656514,
+              2.2260991137171664
+            ],
+            "ties": 36,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 111,
+              "11": -31,
+              "12": -15,
+              "13": 36,
+              "14": 38,
+              "4": -22,
+              "5": -4,
+              "6": -136,
+              "7": -14,
+              "8": -23,
+              "9": 53
+            },
+            "weekly_mean_spread": 4.151173620103407,
+            "wins": 65
+          }
+        },
+        "qualifies": false,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      }
+    },
+    "boosted_points": {
+      "description": "Served appearance chance times the declared boosted conditional points (phase_c_control_components_gbm_points_v1 constants), then today's recipe.",
+      "fixed": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8603,
+            "changed_captains": 52,
+            "changed_decisions": 138,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -135,
+            "gameweeks": 11,
+            "independence_floor": 1.2458949593827022,
+            "interval_90": [
+              -2.224545454545454,
+              0.4727272727272727
+            ],
+            "losses": 54,
+            "mean": -0.8181818181818182,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 2.5401164158410214,
+              "alpha_0.05": 2.254414954062386
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 2.85198934466909,
+              "alpha_0.05": 2.4629873307165946
+            },
+            "t_interval_90": [
+              -2.3850127659288978,
+              0.7486491295652612
+            ],
+            "ties": 78,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 52,
+              "11": 8,
+              "12": -33,
+              "13": 21,
+              "14": -25,
+              "4": -34,
+              "5": 24,
+              "6": -113,
+              "7": 2,
+              "8": -14,
+              "9": -23
+            },
+            "weekly_mean_spread": 2.8671458373311345,
+            "wins": 33
+          },
+          "17": {
+            "candidate_points": 8603,
+            "changed_captains": 52,
+            "changed_decisions": 138,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -135,
+            "gameweeks": 11,
+            "independence_floor": 1.2458949593827022,
+            "interval_90": [
+              -2.224545454545454,
+              0.4727272727272727
+            ],
+            "losses": 54,
+            "mean": -0.8181818181818182,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 2.5401164158410214,
+              "alpha_0.05": 2.254414954062386
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 2.85198934466909,
+              "alpha_0.05": 2.4629873307165946
+            },
+            "t_interval_90": [
+              -2.3850127659288978,
+              0.7486491295652612
+            ],
+            "ties": 78,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 52,
+              "11": 8,
+              "12": -33,
+              "13": 21,
+              "14": -25,
+              "4": -34,
+              "5": 24,
+              "6": -113,
+              "7": 2,
+              "8": -14,
+              "9": -23
+            },
+            "weekly_mean_spread": 2.8671458373311345,
+            "wins": 33
+          },
+          "29": {
+            "candidate_points": 8603,
+            "changed_captains": 52,
+            "changed_decisions": 138,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -135,
+            "gameweeks": 11,
+            "independence_floor": 1.2458949593827022,
+            "interval_90": [
+              -2.224545454545454,
+              0.4727272727272727
+            ],
+            "losses": 54,
+            "mean": -0.8181818181818182,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 2.5401164158410214,
+              "alpha_0.05": 2.254414954062386
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 2.85198934466909,
+              "alpha_0.05": 2.4629873307165946
+            },
+            "t_interval_90": [
+              -2.3850127659288978,
+              0.7486491295652612
+            ],
+            "ties": 78,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 52,
+              "11": 8,
+              "12": -33,
+              "13": 21,
+              "14": -25,
+              "4": -34,
+              "5": 24,
+              "6": -113,
+              "7": 2,
+              "8": -14,
+              "9": -23
+            },
+            "weekly_mean_spread": 2.8671458373311345,
+            "wins": 33
+          }
+        },
+        "qualifies": null,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      },
+      "transfers": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8997,
+            "changed_captains": 75,
+            "changed_decisions": 154,
+            "changed_squads": 94,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 40,
+            "gameweeks": 11,
+            "independence_floor": 2.1005519048576806,
+            "interval_90": [
+              -2.0,
+              2.5578787878787836
+            ],
+            "losses": 59,
+            "mean": 0.24242424242424243,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 4.244894004724031,
+              "alpha_0.05": 3.7674464300058954
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 4.766077804632535,
+              "alpha_0.05": 4.116000388276879
+            },
+            "t_interval_90": [
+              -2.3759720070663635,
+              2.860820491914848
+            ],
+            "ties": 37,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 158,
+              "11": -22,
+              "12": -19,
+              "13": 23,
+              "14": 28,
+              "4": -22,
+              "5": 8,
+              "6": -143,
+              "7": -4,
+              "8": -23,
+              "9": 56
+            },
+            "weekly_mean_spread": 4.791406448797238,
+            "wins": 69
+          },
+          "17": {
+            "candidate_points": 8997,
+            "changed_captains": 75,
+            "changed_decisions": 154,
+            "changed_squads": 94,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 40,
+            "gameweeks": 11,
+            "independence_floor": 2.1005519048576806,
+            "interval_90": [
+              -2.0,
+              2.5578787878787836
+            ],
+            "losses": 59,
+            "mean": 0.24242424242424243,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 4.244894004724031,
+              "alpha_0.05": 3.7674464300058954
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 4.766077804632535,
+              "alpha_0.05": 4.116000388276879
+            },
+            "t_interval_90": [
+              -2.3759720070663635,
+              2.860820491914848
+            ],
+            "ties": 37,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 158,
+              "11": -22,
+              "12": -19,
+              "13": 23,
+              "14": 28,
+              "4": -22,
+              "5": 8,
+              "6": -143,
+              "7": -4,
+              "8": -23,
+              "9": 56
+            },
+            "weekly_mean_spread": 4.791406448797238,
+            "wins": 69
+          },
+          "29": {
+            "candidate_points": 8997,
+            "changed_captains": 75,
+            "changed_decisions": 154,
+            "changed_squads": 94,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 40,
+            "gameweeks": 11,
+            "independence_floor": 2.1005519048576806,
+            "interval_90": [
+              -2.0,
+              2.5578787878787836
+            ],
+            "losses": 59,
+            "mean": 0.24242424242424243,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 4.244894004724031,
+              "alpha_0.05": 3.7674464300058954
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 4.766077804632535,
+              "alpha_0.05": 4.116000388276879
+            },
+            "t_interval_90": [
+              -2.3759720070663635,
+              2.860820491914848
+            ],
+            "ties": 37,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 158,
+              "11": -22,
+              "12": -19,
+              "13": 23,
+              "14": 28,
+              "4": -22,
+              "5": 8,
+              "6": -143,
+              "7": -4,
+              "8": -23,
+              "9": 56
+            },
+            "weekly_mean_spread": 4.791406448797238,
+            "wins": 69
+          }
+        },
+        "qualifies": false,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      }
+    },
+    "defcon_sharp": {
+      "description": "Control with the defensive contribution term's prior weight estimated each week from the season's spread of player award rates (beta-binomial moments per position, bounded 1 to 20 appearances) instead of the declared 20. Added after the diagnosis and the defensive contribution oracle were seen.",
+      "fixed": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8739,
+            "changed_captains": 0,
+            "changed_decisions": 36,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 1,
+            "gameweeks": 11,
+            "independence_floor": 0.2786392161232227,
+            "interval_90": [
+              -0.14575757575757547,
+              0.15151515151515152
+            ],
+            "losses": 6,
+            "mean": 0.006060606060606061,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.28134456258600127,
+              "alpha_0.05": 0.249700126018838
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.31588776391187295,
+              "alpha_0.05": 0.27280170660441605
+            },
+            "t_interval_90": [
+              -0.1674823720844167,
+              0.17960358420562883
+            ],
+            "ties": 152,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 8,
+              "11": 0,
+              "12": -2,
+              "13": 0,
+              "14": -10,
+              "4": -2,
+              "5": 4,
+              "6": -1,
+              "7": 2,
+              "8": 5,
+              "9": -3
+            },
+            "weekly_mean_spread": 0.31756650460727887,
+            "wins": 7
+          },
+          "17": {
+            "candidate_points": 8739,
+            "changed_captains": 0,
+            "changed_decisions": 36,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 1,
+            "gameweeks": 11,
+            "independence_floor": 0.2786392161232227,
+            "interval_90": [
+              -0.14575757575757547,
+              0.15151515151515152
+            ],
+            "losses": 6,
+            "mean": 0.006060606060606061,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.28134456258600127,
+              "alpha_0.05": 0.249700126018838
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.31588776391187295,
+              "alpha_0.05": 0.27280170660441605
+            },
+            "t_interval_90": [
+              -0.1674823720844167,
+              0.17960358420562883
+            ],
+            "ties": 152,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 8,
+              "11": 0,
+              "12": -2,
+              "13": 0,
+              "14": -10,
+              "4": -2,
+              "5": 4,
+              "6": -1,
+              "7": 2,
+              "8": 5,
+              "9": -3
+            },
+            "weekly_mean_spread": 0.31756650460727887,
+            "wins": 7
+          },
+          "29": {
+            "candidate_points": 8739,
+            "changed_captains": 0,
+            "changed_decisions": 36,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 1,
+            "gameweeks": 11,
+            "independence_floor": 0.2786392161232227,
+            "interval_90": [
+              -0.14575757575757547,
+              0.15151515151515152
+            ],
+            "losses": 6,
+            "mean": 0.006060606060606061,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.28134456258600127,
+              "alpha_0.05": 0.249700126018838
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.31588776391187295,
+              "alpha_0.05": 0.27280170660441605
+            },
+            "t_interval_90": [
+              -0.1674823720844167,
+              0.17960358420562883
+            ],
+            "ties": 152,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 8,
+              "11": 0,
+              "12": -2,
+              "13": 0,
+              "14": -10,
+              "4": -2,
+              "5": 4,
+              "6": -1,
+              "7": 2,
+              "8": 5,
+              "9": -3
+            },
+            "weekly_mean_spread": 0.31756650460727887,
+            "wins": 7
+          }
+        },
+        "qualifies": null,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      },
+      "transfers": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8982,
+            "changed_captains": 1,
+            "changed_decisions": 60,
+            "changed_squads": 21,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 25,
+            "gameweeks": 11,
+            "independence_floor": 0.5511304425636225,
+            "interval_90": [
+              -0.06666666666666667,
+              0.3515151515151515
+            ],
+            "losses": 13,
+            "mean": 0.15151515151515152,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.396284014284912,
+              "alpha_0.05": 0.3517116783657259
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.5482170209999953,
+              "alpha_0.05": 0.4734420132845371
+            },
+            "t_interval_90": [
+              -0.09292642360591055,
+              0.3959567266362135
+            ],
+            "ties": 133,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 10,
+              "11": 1,
+              "12": 6,
+              "13": 8,
+              "14": 2,
+              "4": -2,
+              "5": -12,
+              "6": -5,
+              "7": 2,
+              "8": 10,
+              "9": 5
+            },
+            "weekly_mean_spread": 0.4473039325568333,
+            "wins": 19
+          },
+          "17": {
+            "candidate_points": 8982,
+            "changed_captains": 1,
+            "changed_decisions": 60,
+            "changed_squads": 21,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 25,
+            "gameweeks": 11,
+            "independence_floor": 0.5511304425636225,
+            "interval_90": [
+              -0.06666666666666667,
+              0.3515151515151515
+            ],
+            "losses": 13,
+            "mean": 0.15151515151515152,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.396284014284912,
+              "alpha_0.05": 0.3517116783657259
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.5482170209999953,
+              "alpha_0.05": 0.4734420132845371
+            },
+            "t_interval_90": [
+              -0.09292642360591055,
+              0.3959567266362135
+            ],
+            "ties": 133,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 10,
+              "11": 1,
+              "12": 6,
+              "13": 8,
+              "14": 2,
+              "4": -2,
+              "5": -12,
+              "6": -5,
+              "7": 2,
+              "8": 10,
+              "9": 5
+            },
+            "weekly_mean_spread": 0.4473039325568333,
+            "wins": 19
+          },
+          "29": {
+            "candidate_points": 8982,
+            "changed_captains": 1,
+            "changed_decisions": 60,
+            "changed_squads": 21,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 25,
+            "gameweeks": 11,
+            "independence_floor": 0.5511304425636225,
+            "interval_90": [
+              -0.06666666666666667,
+              0.3515151515151515
+            ],
+            "losses": 13,
+            "mean": 0.15151515151515152,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.396284014284912,
+              "alpha_0.05": 0.3517116783657259
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.5482170209999953,
+              "alpha_0.05": 0.4734420132845371
+            },
+            "t_interval_90": [
+              -0.09292642360591055,
+              0.3959567266362135
+            ],
+            "ties": 133,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 10,
+              "11": 1,
+              "12": 6,
+              "13": 8,
+              "14": 2,
+              "4": -2,
+              "5": -12,
+              "6": -5,
+              "7": 2,
+              "8": 10,
+              "9": 5
+            },
+            "weekly_mean_spread": 0.4473039325568333,
+            "wins": 19
+          }
+        },
+        "qualifies": false,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      }
+    },
+    "position_level": {
+      "description": "Control times a walk-forward level per position: (realized + 100) / (forecast + 100) over the settled replay weeks before the decision.",
+      "fixed": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8742,
+            "changed_captains": 6,
+            "changed_decisions": 60,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 4,
+            "gameweeks": 11,
+            "independence_floor": 0.41413198001500745,
+            "interval_90": [
+              -0.18787878787878787,
+              0.24848484848484848
+            ],
+            "losses": 9,
+            "mean": 0.024242424242424242,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.4119782495888443,
+              "alpha_0.05": 0.36564069301289287
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.4625605231064906,
+              "alpha_0.05": 0.3994687814070761
+            },
+            "t_interval_90": [
+              -0.22987989362809327,
+              0.27836474211294177
+            ],
+            "ties": 146,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -3,
+              "11": -4,
+              "12": 0,
+              "13": -2,
+              "14": -3,
+              "4": 0,
+              "5": 15,
+              "6": -11,
+              "7": 6,
+              "8": 8,
+              "9": -2
+            },
+            "weekly_mean_spread": 0.46501873536710775,
+            "wins": 10
+          },
+          "17": {
+            "candidate_points": 8742,
+            "changed_captains": 6,
+            "changed_decisions": 60,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 4,
+            "gameweeks": 11,
+            "independence_floor": 0.41413198001500745,
+            "interval_90": [
+              -0.18787878787878787,
+              0.24848484848484848
+            ],
+            "losses": 9,
+            "mean": 0.024242424242424242,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.4119782495888443,
+              "alpha_0.05": 0.36564069301289287
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.4625605231064906,
+              "alpha_0.05": 0.3994687814070761
+            },
+            "t_interval_90": [
+              -0.22987989362809327,
+              0.27836474211294177
+            ],
+            "ties": 146,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -3,
+              "11": -4,
+              "12": 0,
+              "13": -2,
+              "14": -3,
+              "4": 0,
+              "5": 15,
+              "6": -11,
+              "7": 6,
+              "8": 8,
+              "9": -2
+            },
+            "weekly_mean_spread": 0.46501873536710775,
+            "wins": 10
+          },
+          "29": {
+            "candidate_points": 8742,
+            "changed_captains": 6,
+            "changed_decisions": 60,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": 4,
+            "gameweeks": 11,
+            "independence_floor": 0.41413198001500745,
+            "interval_90": [
+              -0.18787878787878787,
+              0.24848484848484848
+            ],
+            "losses": 9,
+            "mean": 0.024242424242424242,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.4119782495888443,
+              "alpha_0.05": 0.36564069301289287
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.4625605231064906,
+              "alpha_0.05": 0.3994687814070761
+            },
+            "t_interval_90": [
+              -0.22987989362809327,
+              0.27836474211294177
+            ],
+            "ties": 146,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -3,
+              "11": -4,
+              "12": 0,
+              "13": -2,
+              "14": -3,
+              "4": 0,
+              "5": 15,
+              "6": -11,
+              "7": 6,
+              "8": 8,
+              "9": -2
+            },
+            "weekly_mean_spread": 0.46501873536710775,
+            "wins": 10
+          }
+        },
+        "qualifies": null,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      },
+      "transfers": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8988,
+            "changed_captains": 7,
+            "changed_decisions": 74,
+            "changed_squads": 18,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 31,
+            "gameweeks": 11,
+            "independence_floor": 0.7894568879149286,
+            "interval_90": [
+              -0.2606060606060606,
+              0.6363636363636364
+            ],
+            "losses": 15,
+            "mean": 0.18787878787878787,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.8372811588828967,
+              "alpha_0.05": 0.7431073448321925
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.9400816941831305,
+              "alpha_0.05": 0.8118576273574032
+            },
+            "t_interval_90": [
+              -0.3285849550906085,
+              0.7043425308481844
+            ],
+            "ties": 131,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -25,
+              "11": 10,
+              "12": -6,
+              "13": 0,
+              "14": 1,
+              "4": 0,
+              "5": 15,
+              "6": -6,
+              "7": 5,
+              "8": 32,
+              "9": 5
+            },
+            "weekly_mean_spread": 0.9450776249450185,
+            "wins": 19
+          },
+          "17": {
+            "candidate_points": 8988,
+            "changed_captains": 7,
+            "changed_decisions": 74,
+            "changed_squads": 18,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 31,
+            "gameweeks": 11,
+            "independence_floor": 0.7894568879149286,
+            "interval_90": [
+              -0.2606060606060606,
+              0.6363636363636364
+            ],
+            "losses": 15,
+            "mean": 0.18787878787878787,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.8372811588828967,
+              "alpha_0.05": 0.7431073448321925
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.9400816941831305,
+              "alpha_0.05": 0.8118576273574032
+            },
+            "t_interval_90": [
+              -0.3285849550906085,
+              0.7043425308481844
+            ],
+            "ties": 131,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -25,
+              "11": 10,
+              "12": -6,
+              "13": 0,
+              "14": 1,
+              "4": 0,
+              "5": 15,
+              "6": -6,
+              "7": 5,
+              "8": 32,
+              "9": 5
+            },
+            "weekly_mean_spread": 0.9450776249450185,
+            "wins": 19
+          },
+          "29": {
+            "candidate_points": 8988,
+            "changed_captains": 7,
+            "changed_decisions": 74,
+            "changed_squads": 18,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": 31,
+            "gameweeks": 11,
+            "independence_floor": 0.7894568879149286,
+            "interval_90": [
+              -0.2606060606060606,
+              0.6363636363636364
+            ],
+            "losses": 15,
+            "mean": 0.18787878787878787,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.8372811588828967,
+              "alpha_0.05": 0.7431073448321925
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 0.9400816941831305,
+              "alpha_0.05": 0.8118576273574032
+            },
+            "t_interval_90": [
+              -0.3285849550906085,
+              0.7043425308481844
+            ],
+            "ties": 131,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -25,
+              "11": 10,
+              "12": -6,
+              "13": 0,
+              "14": 1,
+              "4": 0,
+              "5": 15,
+              "6": -6,
+              "7": 5,
+              "8": 32,
+              "9": 5
+            },
+            "weekly_mean_spread": 0.9450776249450185,
+            "wins": 19
+          }
+        },
+        "qualifies": false,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      }
+    },
+    "pre_repair": {
+      "description": "The bare base as it was decided before the repair: availability only, no term and no club return. Reference, not a candidate.",
+      "fixed": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8725,
+            "changed_captains": 6,
+            "changed_decisions": 71,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -13,
+            "gameweeks": 11,
+            "independence_floor": 0.7116840664203811,
+            "interval_90": [
+              -0.6181818181818182,
+              0.4484848484848485
+            ],
+            "losses": 16,
+            "mean": -0.07878787878787878,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.9832879195282744,
+              "alpha_0.05": 0.8726918877060529
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 1.1040150174802033,
+              "alpha_0.05": 0.9534309818012662
+            },
+            "t_interval_90": [
+              -0.685313600701549,
+              0.5277378431257915
+            ],
+            "ties": 137,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 4,
+              "11": 1,
+              "12": 3,
+              "13": -2,
+              "14": -2,
+              "4": -31,
+              "5": 31,
+              "6": 1,
+              "7": -1,
+              "8": -27,
+              "9": 10
+            },
+            "weekly_mean_spread": 1.1098821486258728,
+            "wins": 12
+          },
+          "17": {
+            "candidate_points": 8725,
+            "changed_captains": 6,
+            "changed_decisions": 71,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -13,
+            "gameweeks": 11,
+            "independence_floor": 0.7116840664203811,
+            "interval_90": [
+              -0.6181818181818182,
+              0.4484848484848485
+            ],
+            "losses": 16,
+            "mean": -0.07878787878787878,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.9832879195282744,
+              "alpha_0.05": 0.8726918877060529
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 1.1040150174802033,
+              "alpha_0.05": 0.9534309818012662
+            },
+            "t_interval_90": [
+              -0.685313600701549,
+              0.5277378431257915
+            ],
+            "ties": 137,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 4,
+              "11": 1,
+              "12": 3,
+              "13": -2,
+              "14": -2,
+              "4": -31,
+              "5": 31,
+              "6": 1,
+              "7": -1,
+              "8": -27,
+              "9": 10
+            },
+            "weekly_mean_spread": 1.1098821486258728,
+            "wins": 12
+          },
+          "29": {
+            "candidate_points": 8725,
+            "changed_captains": 6,
+            "changed_decisions": 71,
+            "changed_squads": 0,
+            "control_points": 8738,
+            "decisions": 165,
+            "difference": -13,
+            "gameweeks": 11,
+            "independence_floor": 0.7116840664203811,
+            "interval_90": [
+              -0.6181818181818182,
+              0.4484848484848485
+            ],
+            "losses": 16,
+            "mean": -0.07878787878787878,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 0.9832879195282744,
+              "alpha_0.05": 0.8726918877060529
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 1.1040150174802033,
+              "alpha_0.05": 0.9534309818012662
+            },
+            "t_interval_90": [
+              -0.685313600701549,
+              0.5277378431257915
+            ],
+            "ties": 137,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": 4,
+              "11": 1,
+              "12": 3,
+              "13": -2,
+              "14": -2,
+              "4": -31,
+              "5": 31,
+              "6": 1,
+              "7": -1,
+              "8": -27,
+              "9": 10
+            },
+            "weekly_mean_spread": 1.1098821486258728,
+            "wins": 12
+          }
+        },
+        "qualifies": null,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      },
+      "transfers": {
+        "by_seed": {
+          "0": {
+            "candidate_points": 8928,
+            "changed_captains": 4,
+            "changed_decisions": 100,
+            "changed_squads": 40,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": -29,
+            "gameweeks": 11,
+            "independence_floor": 1.035135400259865,
+            "interval_90": [
+              -0.7575757575757576,
+              0.4
+            ],
+            "losses": 28,
+            "mean": -0.17575757575757575,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 1.0820786908251763,
+              "alpha_0.05": 0.9603710943542852
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 1.2149352199297112,
+              "alpha_0.05": 1.0492220316045593
+            },
+            "t_interval_90": [
+              -0.8432208345709239,
+              0.49170568305577234
+            ],
+            "ties": 110,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -15,
+              "11": -13,
+              "12": 17,
+              "13": -30,
+              "14": 6,
+              "4": -31,
+              "5": 22,
+              "6": 16,
+              "7": 0,
+              "8": -8,
+              "9": 7
+            },
+            "weekly_mean_spread": 1.2213918207512198,
+            "wins": 27
+          },
+          "17": {
+            "candidate_points": 8928,
+            "changed_captains": 4,
+            "changed_decisions": 100,
+            "changed_squads": 40,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": -29,
+            "gameweeks": 11,
+            "independence_floor": 1.035135400259865,
+            "interval_90": [
+              -0.7575757575757576,
+              0.4
+            ],
+            "losses": 28,
+            "mean": -0.17575757575757575,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 1.0820786908251763,
+              "alpha_0.05": 0.9603710943542852
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 1.2149352199297112,
+              "alpha_0.05": 1.0492220316045593
+            },
+            "t_interval_90": [
+              -0.8432208345709239,
+              0.49170568305577234
+            ],
+            "ties": 110,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -15,
+              "11": -13,
+              "12": 17,
+              "13": -30,
+              "14": 6,
+              "4": -31,
+              "5": 22,
+              "6": 16,
+              "7": 0,
+              "8": -8,
+              "9": 7
+            },
+            "weekly_mean_spread": 1.2213918207512198,
+            "wins": 27
+          },
+          "29": {
+            "candidate_points": 8928,
+            "changed_captains": 4,
+            "changed_decisions": 100,
+            "changed_squads": 40,
+            "control_points": 8957,
+            "decisions": 165,
+            "difference": -29,
+            "gameweeks": 11,
+            "independence_floor": 1.035135400259865,
+            "interval_90": [
+              -0.7575757575757576,
+              0.4
+            ],
+            "losses": 28,
+            "mean": -0.17575757575757575,
+            "minimum_detectable_gain_10_weeks": {
+              "alpha_0.025": 1.0820786908251763,
+              "alpha_0.05": 0.9603710943542852
+            },
+            "minimum_detectable_gain_10_weeks_conservative": {
+              "alpha_0.025": 1.2149352199297112,
+              "alpha_0.05": 1.0492220316045593
+            },
+            "t_interval_90": [
+              -0.8432208345709239,
+              0.49170568305577234
+            ],
+            "ties": 110,
+            "unproved_pairs_set_aside": 0,
+            "weekly_difference": {
+              "10": -15,
+              "11": -13,
+              "12": 17,
+              "13": -30,
+              "14": 6,
+              "4": -31,
+              "5": 22,
+              "6": 16,
+              "7": 0,
+              "8": -8,
+              "9": 7
+            },
+            "weekly_mean_spread": 1.2213918207512198,
+            "wins": 27
+          }
+        },
+        "qualifies": false,
+        "seed_invariance": {
+          "decisions_differing": 0,
+          "points_differing": 0
+        }
+      }
+    }
+  },
+  "captures": {
+    "10": {
+      "base_fingerprint": "d36f1b66a8b5f03b94251683813031c3d2777c9e532169135a10f37184227bf3",
+      "chances_restored": false,
+      "control_fingerprint": "70caabc78139a734b09527e464e89f0de13fdd05eb2dee8a9c41805f40c2699e",
+      "deadline_utc": "2026-11-06T18:30:00Z",
+      "decision": "fpl-live-20261106T083154Z-8b1a248398c6",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "11": {
+      "base_fingerprint": "97cc7ccad1c649a380fc1164a1f90c6cfa82f299f6cb337d40ed77f6aad05bd9",
+      "chances_restored": false,
+      "control_fingerprint": "b66dca9d9f4885d6f83ad201021d7f80c22543aecb62ca8d563866239165a44b",
+      "deadline_utc": "2026-11-21T11:00:00Z",
+      "decision": "fpl-live-20261121T030214Z-3d3cac1a09b8",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "12": {
+      "base_fingerprint": "a915173d6073bb896e72066a1f6566509fde68bf64e51dbb9ad7783bd36d6918",
+      "chances_restored": false,
+      "control_fingerprint": "fbe8803539fdb43f4840072dc7da0d15f81d2868bd90c2bf7c446a50febfd501",
+      "deadline_utc": "2026-11-27T18:30:00Z",
+      "decision": "fpl-live-20261127T103417Z-2907c387f11f",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "13": {
+      "base_fingerprint": "9008b2b064b2c290951fad7ba21506e413a6727701c32d9487926534a4ce6ef1",
+      "chances_restored": false,
+      "control_fingerprint": "1278c6ddd02917c3ef1b833aef5e1f05863f3c3e7a01b355b2101926c7cee084",
+      "deadline_utc": "2026-12-01T18:30:00Z",
+      "decision": "fpl-live-20261201T020056Z-abde764d066b",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "14": {
+      "base_fingerprint": "94dc5a7124a16e05b6b215b8d2602bea41f786528dc92e17dc7258ffb12c73fd",
+      "chances_restored": false,
+      "control_fingerprint": "4b4dcd5254b4e6cb88a923970ef50ae8620fb48c69d3767a407865d8bf4aa17e",
+      "deadline_utc": "2026-12-05T11:00:00Z",
+      "decision": "fpl-live-20261205T030227Z-750d418e1ffd",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "4": {
+      "base_fingerprint": "24793c59b46b443b51d2ef3a4433ed21a21d4bb0a26e86adbca9d6e3993513a5",
+      "chances_restored": true,
+      "control_fingerprint": "6a011de9849807f2146092673dcd7752536b482829099e9c1d96e51d469ae526",
+      "deadline_utc": "2026-09-12T12:30:00Z",
+      "decision": "fpl-live-20260912T100000Z-24613792ef57",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "5": {
+      "base_fingerprint": "175cd089583c58ccf0e79cb44d0abad388c5e890019e1cb57ed2e4d7f37e4b4a",
+      "chances_restored": true,
+      "control_fingerprint": "9328127fe9f519adca8a5d0b406dfec9187b9268226fe4b85910e25398af9e3f",
+      "deadline_utc": "2026-09-18T17:30:00Z",
+      "decision": "fpl-live-20260918T122516Z-cd5c04029774",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "6": {
+      "base_fingerprint": "7371ed36dcaf977bb5eceb07da98b3263105bd98916a84e2e209bf8c5989e1eb",
+      "chances_restored": false,
+      "control_fingerprint": "1ea466ff4c428f3946bee5a17ef971d29f3f2f603c85a0d7c731ec35462795fb",
+      "deadline_utc": "2026-10-10T10:00:00Z",
+      "decision": "fpl-live-20261010T035732Z-c77d032165af",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "7": {
+      "base_fingerprint": "334e6a7eadf1483d680388879fcf948796147445918993bd5cbb3b3f7518cdf2",
+      "chances_restored": false,
+      "control_fingerprint": "648c48a2512aad02cbe5cd11b4cf8c7e1f9e98c860ea8061a6c8014bee78b9e9",
+      "deadline_utc": "2026-10-17T10:00:00Z",
+      "decision": "fpl-live-20261016T060154Z-b1702d00c8cd",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "8": {
+      "base_fingerprint": "2a0d589a35ead4aab2214731774cd30d18a290ba1aa4eda3120cd95089466caf",
+      "chances_restored": false,
+      "control_fingerprint": "80e61361f6d5d7ea5daf0d70c5f187b31d58b695e861b6247a5743c373c07de4",
+      "deadline_utc": "2026-10-23T17:30:00Z",
+      "decision": "fpl-live-20261023T111647Z-a2cd55fde426",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    },
+    "9": {
+      "base_fingerprint": "75aa3816aa3c4c4353886fdc872914cbb49aad671c23793f76a525c9d20fdebd",
+      "chances_restored": false,
+      "control_fingerprint": "dc2fb0a23b0a0555472cc6da3e9ec195212118e461ec2e09ed424c2a19d45b07",
+      "deadline_utc": "2026-10-31T11:00:00Z",
+      "decision": "fpl-live-20261030T070058Z-8b2a93c0babe",
+      "outcome": "fpl-live-20261208T020113Z-caf070c2c02b"
+    }
+  },
+  "control": {
+    "description": "Today's recipe: served base, declared defensive contribution term, availability rule and club appearance return.",
+    "fixed": {
+      "points": 8738,
+      "seed_invariance": {
+        "decisions_differing": 0,
+        "points_differing": 0
+      }
+    },
+    "transfers": {
+      "points": 8957,
+      "seed_invariance": {
+        "decisions_differing": 0,
+        "points_differing": 0
+      }
+    }
+  },
+  "decisions_per_arm": 165,
+  "defcon_sharp_weights": {
+    "10": {
+      "DEF": 6.552224638981685,
+      "FWD": 20.0,
+      "MID": 10.00474484824433
+    },
+    "11": {
+      "DEF": 5.819772337364449,
+      "FWD": 20.0,
+      "MID": 10.329435270811423
+    },
+    "12": {
+      "DEF": 5.542784399729987,
+      "FWD": 20.0,
+      "MID": 7.926443616762393
+    },
+    "13": {
+      "DEF": 5.417115799161001,
+      "FWD": 20.0,
+      "MID": 10.45117870810404
+    },
+    "14": {
+      "DEF": 5.673413893644284,
+      "FWD": 20.0,
+      "MID": 8.851038162079812
+    },
+    "4": {
+      "DEF": 7.363644903040461,
+      "FWD": 20.0,
+      "MID": 4.027217185048841
+    },
+    "5": {
+      "DEF": 8.577456300209912,
+      "FWD": 20.0,
+      "MID": 4.266417085941274
+    },
+    "6": {
+      "DEF": 5.121957920438739,
+      "FWD": 20.0,
+      "MID": 6.895464878177357
+    },
+    "7": {
+      "DEF": 4.64427280673453,
+      "FWD": 20.0,
+      "MID": 8.796012336334483
+    },
+    "8": {
+      "DEF": 4.997026317725506,
+      "FWD": 20.0,
+      "MID": 12.636709259121586
+    },
+    "9": {
+      "DEF": 6.459456166075284,
+      "FWD": 20.0,
+      "MID": 9.586782834201994
+    }
+  },
+  "diagnosis": {
+    "availability_rule": {
+      "points_of_removed_rows": 12,
+      "removed_rows": 209,
+      "removed_rows_that_played": 4
+    },
+    "calibration_by_forecast_band": {
+      "0-1": {
+        "forecast": 647.5,
+        "player_weeks": 3776,
+        "realized": 761,
+        "realized_per_forecast": 1.175
+      },
+      "1-2": {
+        "forecast": 1575.0,
+        "player_weeks": 1049,
+        "realized": 1365,
+        "realized_per_forecast": 0.867
+      },
+      "2-3": {
+        "forecast": 3164.3,
+        "player_weeks": 1239,
+        "realized": 3254,
+        "realized_per_forecast": 1.028
+      },
+      "3-4": {
+        "forecast": 3542.2,
+        "player_weeks": 1040,
+        "realized": 3521,
+        "realized_per_forecast": 0.994
+      },
+      "4-5": {
+        "forecast": 869.1,
+        "player_weeks": 199,
+        "realized": 917,
+        "realized_per_forecast": 1.055
+      },
+      "5-6": {
+        "forecast": 187.4,
+        "player_weeks": 35,
+        "realized": 132,
+        "realized_per_forecast": 0.705
+      },
+      "6+": {
+        "forecast": 121.3,
+        "player_weeks": 16,
+        "realized": 93,
+        "realized_per_forecast": 0.767
+      }
+    },
+    "calibration_by_history": {
+      "component_no_recent_minutes": {
+        "forecast": 222.2,
+        "hauls_of_10_or_more": 0,
+        "player_weeks": 2702,
+        "realized": 128,
+        "realized_per_forecast": 0.576
+      },
+      "component_recent_minutes": {
+        "forecast": 9554.1,
+        "hauls_of_10_or_more": 146,
+        "player_weeks": 4408,
+        "realized": 9733,
+        "realized_per_forecast": 1.019
+      },
+      "direct_control": {
+        "forecast": 330.5,
+        "hauls_of_10_or_more": 0,
+        "player_weeks": 244,
+        "realized": 182,
+        "realized_per_forecast": 0.551
+      },
+      "unprojected": {
+        "forecast": 0.0,
+        "hauls_of_10_or_more": 0,
+        "player_weeks": 0,
+        "realized": 0,
+        "realized_per_forecast": null
+      }
+    },
+    "calibration_by_position": {
+      "DEF": {
+        "all_rows": {
+          "forecast": 3451.9,
+          "player_weeks": 2393,
+          "realized": 3459,
+          "realized_per_forecast": 1.002
+        },
+        "forecast_at_least_2": {
+          "forecast": 2731.3,
+          "player_weeks": 874,
+          "realized": 2717,
+          "realized_per_forecast": 0.995
+        }
+      },
+      "FWD": {
+        "all_rows": {
+          "forecast": 1117.8,
+          "player_weeks": 867,
+          "realized": 1199,
+          "realized_per_forecast": 1.073
+        },
+        "forecast_at_least_2": {
+          "forecast": 840.2,
+          "player_weeks": 253,
+          "realized": 893,
+          "realized_per_forecast": 1.063
+        }
+      },
+      "GK": {
+        "all_rows": {
+          "forecast": 728.4,
+          "player_weeks": 813,
+          "realized": 794,
+          "realized_per_forecast": 1.09
+        },
+        "forecast_at_least_2": {
+          "forecast": 619.5,
+          "player_weeks": 211,
+          "realized": 764,
+          "realized_per_forecast": 1.233
+        }
+      },
+      "MID": {
+        "all_rows": {
+          "forecast": 4808.7,
+          "player_weeks": 3281,
+          "realized": 4591,
+          "realized_per_forecast": 0.955
+        },
+        "forecast_at_least_2": {
+          "forecast": 3693.3,
+          "player_weeks": 1191,
+          "realized": 3543,
+          "realized_per_forecast": 0.959
+        }
+      }
+    },
+    "defensive_contribution_by_position": {
+      "DEF": {
+        "awarded": 516,
+        "declared_term": 462.3
+      },
+      "FWD": {
+        "awarded": 2,
+        "declared_term": 2.2
+      },
+      "GK": {
+        "awarded": 0,
+        "declared_term": 0.0
+      },
+      "MID": {
+        "awarded": 290,
+        "declared_term": 250.6
+      }
+    },
+    "defensive_contribution_by_term_fifth": {
+      "DEF": [
+        {
+          "fifth": 1,
+          "mean_awarded": 0.132,
+          "mean_declared_term": 0.253,
+          "rows": 167
+        },
+        {
+          "fifth": 2,
+          "mean_awarded": 0.133,
+          "mean_declared_term": 0.295,
+          "rows": 166
+        },
+        {
+          "fifth": 3,
+          "mean_awarded": 0.325,
+          "mean_declared_term": 0.355,
+          "rows": 166
+        },
+        {
+          "fifth": 4,
+          "mean_awarded": 0.759,
+          "mean_declared_term": 0.447,
+          "rows": 166
+        },
+        {
+          "fifth": 5,
+          "mean_awarded": 0.904,
+          "mean_declared_term": 0.591,
+          "rows": 166
+        }
+      ],
+      "MID": [
+        {
+          "fifth": 1,
+          "mean_awarded": 0.057,
+          "mean_declared_term": 0.092,
+          "rows": 247
+        },
+        {
+          "fifth": 2,
+          "mean_awarded": 0.114,
+          "mean_declared_term": 0.104,
+          "rows": 246
+        },
+        {
+          "fifth": 3,
+          "mean_awarded": 0.081,
+          "mean_declared_term": 0.112,
+          "rows": 246
+        },
+        {
+          "fifth": 4,
+          "mean_awarded": 0.211,
+          "mean_declared_term": 0.152,
+          "rows": 246
+        },
+        {
+          "fifth": 5,
+          "mean_awarded": 0.502,
+          "mean_declared_term": 0.27,
+          "rows": 247
+        }
+      ]
+    },
+    "selection": {
+      "bought": {
+        "mean_forecast": 4.797,
+        "mean_realized": 4.626,
+        "played_share": 0.983,
+        "players": 115
+      },
+      "captain": {
+        "mean_forecast": 7.823,
+        "mean_realized": 6.139,
+        "played_share": 1.0,
+        "players": 165
+      },
+      "eleven": {
+        "mean_forecast": 4.35,
+        "mean_realized": 4.256,
+        "played_share": 0.959,
+        "players": 1815
+      },
+      "sold": {
+        "mean_forecast": 1.385,
+        "mean_realized": 1.722,
+        "played_share": 0.504,
+        "players": 115
+      }
+    }
+  },
+  "first_week_defcon_component": {
+    "base_fingerprint": "24793c59b46b443b51d2ef3a4433ed21a21d4bb0a26e86adbca9d6e3993513a5",
+    "base_model_version": "phase_c_control_components_v1",
+    "candidate_version": "phase_c_control_components_defcon_return_2026_v1",
+    "contract_version": "defcon_augmentation_2026_v1",
+    "declaration_sha256": "7750f0a72106e7d6e3cedae0fe7bbbf69c16794d8ffe958235d56052b79063ee",
+    "excluded_fit_rows": 0,
+    "fitted_gameweeks": [
+      1,
+      2,
+      3
+    ],
+    "input_hashes": {
+      "bootstrap-static.json": "d78f1075dcb1c6b07c2e6e735eb06777a2cf51b7cab0d256116532a98739327b",
+      "event-gw01-live.json": "0974be7e805ad6b65b3345bee327fee541c4e445837b2871473ed9ba1d794d87",
+      "event-gw02-live.json": "2bc0e5b3ca2035f0f0cce42a4c77d699d6c316bc290342cddf562b1a317f5715",
+      "event-gw03-live.json": "c33c2af4674b0a9d4276b412a441ebae8b87e01a3d093cd113446e7ef6a02482",
+      "fixtures.json": "78a6eb9299b4c6b832d5dc3c37b8a106873c2af92508d37c3df8a6f0c4d31a45"
+    },
+    "left_out_gameweeks": [],
+    "players_with_a_term": 470,
+    "players_without_a_stated_chance": 42,
+    "position_appearances": {
+      "DEF": 330,
+      "FWD": 105,
+      "MID": 434
+    },
+    "position_awards": {
+      "DEF": 65,
+      "MID": 30
+    },
+    "prior_fixture_appearances": 20,
+    "term_total": 59.13741204054361
+  },
+  "gameweeks": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "league_id": 352490,
+  "measurement": "forecast_candidate_replay",
+  "oracles": {
+    "oracle_appearance": {
+      "description": "Hindsight on who plays: chance 1 for a player who appeared, 0 otherwise, times the served conditional points, with the term at that chance and no availability rule.",
+      "fixed": {
+        "candidate_points": 8774,
+        "changed_captains": 1,
+        "changed_decisions": 129,
+        "changed_squads": 0,
+        "control_points": 8738,
+        "decisions": 165,
+        "difference": 36,
+        "gameweeks": 11,
+        "independence_floor": 0.5544151883153433,
+        "interval_90": [
+          -0.03636363636363636,
+          0.5212121212121212
+        ],
+        "losses": 12,
+        "mean": 0.21818181818181817,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 0.5289918552614157,
+          "alpha_0.05": 0.4694931073399985
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 0.5939409411370518,
+          "alpha_0.05": 0.5129293403388162
+        },
+        "t_interval_90": [
+          -0.10811850599261696,
+          0.5444821423562535
+        ],
+        "ties": 130,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 2,
+          "11": 2,
+          "12": 3,
+          "13": 0,
+          "14": 1,
+          "4": -11,
+          "5": 6,
+          "6": 8,
+          "7": -2,
+          "8": 1,
+          "9": 26
+        },
+        "weekly_mean_spread": 0.5970973559858163,
+        "wins": 23
+      },
+      "transfers": {
+        "candidate_points": 9016,
+        "changed_captains": 6,
+        "changed_decisions": 134,
+        "changed_squads": 47,
+        "control_points": 8957,
+        "decisions": 165,
+        "difference": 59,
+        "gameweeks": 11,
+        "independence_floor": 1.1700710544581925,
+        "interval_90": [
+          -0.22424242424242424,
+          1.0
+        ],
+        "losses": 27,
+        "mean": 0.3575757575757576,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 1.1426049997568832,
+          "alpha_0.05": 1.0140896621801074
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 1.2828928879597508,
+          "alpha_0.05": 1.1079104960954573
+        },
+        "t_interval_90": [
+          -0.3472222050313533,
+          1.0623737201828685
+        ],
+        "ties": 96,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": -11,
+          "11": -9,
+          "12": 10,
+          "13": 8,
+          "14": 36,
+          "4": -11,
+          "5": 3,
+          "6": 12,
+          "7": 1,
+          "8": -21,
+          "9": 41
+        },
+        "weekly_mean_spread": 1.2897106401645042,
+        "wins": 42
+      }
+    },
+    "oracle_conditional": {
+      "description": "Hindsight on points when playing: the served chance times the realized points of every modelled player who appeared; everyone else keeps the served number.",
+      "fixed": {
+        "candidate_points": 10293,
+        "changed_captains": 134,
+        "changed_decisions": 165,
+        "changed_squads": 0,
+        "control_points": 8738,
+        "decisions": 165,
+        "difference": 1555,
+        "gameweeks": 11,
+        "independence_floor": 1.5796344938844318,
+        "interval_90": [
+          8.44848484848485,
+          10.418181818181818
+        ],
+        "losses": 0,
+        "mean": 9.424242424242424,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 1.8540902783893625,
+          "alpha_0.05": 1.6455501108986488
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 2.0817336107291076,
+          "alpha_0.05": 1.7977919583523585
+        },
+        "t_interval_90": [
+          8.280575933218389,
+          10.56790891526646
+        ],
+        "ties": 10,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 141,
+          "11": 161,
+          "12": 107,
+          "13": 102,
+          "14": 124,
+          "4": 177,
+          "5": 159,
+          "6": 155,
+          "7": 104,
+          "8": 128,
+          "9": 197
+        },
+        "weekly_mean_spread": 2.0927966885959037,
+        "wins": 155
+      },
+      "transfers": {
+        "candidate_points": 18693,
+        "changed_captains": 165,
+        "changed_decisions": 165,
+        "changed_squads": 165,
+        "control_points": 8957,
+        "decisions": 165,
+        "difference": 9736,
+        "gameweeks": 11,
+        "independence_floor": 4.559319676259029,
+        "interval_90": [
+          51.842424242424244,
+          66.01818181818182
+        ],
+        "losses": 0,
+        "mean": 59.00606060606061,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 13.319512673506289,
+          "alpha_0.05": 11.821390690880602
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 14.954868991092077,
+          "alpha_0.05": 12.915073798026398
+        },
+        "t_interval_90": [
+          50.79012824342938,
+          67.22199296869184
+        ],
+        "ties": 0,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 925,
+          "11": 1126,
+          "12": 1186,
+          "13": 645,
+          "14": 1056,
+          "4": 943,
+          "5": 1142,
+          "6": 569,
+          "7": 652,
+          "8": 814,
+          "9": 678
+        },
+        "weekly_mean_spread": 15.034344520181623,
+        "wins": 165
+      }
+    },
+    "oracle_defcon": {
+      "description": "Hindsight on defensive contribution: the served base without the term plus the points each player was awarded for it.",
+      "fixed": {
+        "candidate_points": 8850,
+        "changed_captains": 14,
+        "changed_decisions": 111,
+        "changed_squads": 0,
+        "control_points": 8738,
+        "decisions": 165,
+        "difference": 112,
+        "gameweeks": 11,
+        "independence_floor": 0.8539662979526333,
+        "interval_90": [
+          0.32727272727272727,
+          1.0424242424242425
+        ],
+        "losses": 14,
+        "mean": 0.6787878787878788,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 0.6644572590752622,
+          "alpha_0.05": 0.5897219402436749
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 0.8494520058088474,
+          "alpha_0.05": 0.733589531906804
+        },
+        "t_interval_90": [
+          0.2689278461997193,
+          1.0886479113760383
+        ],
+        "ties": 117,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": -4,
+          "11": -2,
+          "12": 15,
+          "13": 17,
+          "14": 2,
+          "4": -1,
+          "5": 27,
+          "6": 28,
+          "7": 13,
+          "8": 13,
+          "9": 4
+        },
+        "weekly_mean_spread": 0.7500033669958093,
+        "wins": 34
+      },
+      "transfers": {
+        "candidate_points": 9639,
+        "changed_captains": 32,
+        "changed_decisions": 157,
+        "changed_squads": 125,
+        "control_points": 8957,
+        "decisions": 165,
+        "difference": 682,
+        "gameweeks": 11,
+        "independence_floor": 1.8694230520204551,
+        "interval_90": [
+          2.672727272727273,
+          5.5636363636363635
+        ],
+        "losses": 32,
+        "mean": 4.133333333333334,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 2.6908185269843465,
+          "alpha_0.05": 2.3881667344341513
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 3.021194508857439,
+          "alpha_0.05": 2.609113464205385
+        },
+        "t_interval_90": [
+          2.4735441533738918,
+          5.793122513292774
+        ],
+        "ties": 26,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 13,
+          "11": 126,
+          "12": 74,
+          "13": 0,
+          "14": 70,
+          "4": 55,
+          "5": 110,
+          "6": -3,
+          "7": 75,
+          "8": 118,
+          "9": 44
+        },
+        "weekly_mean_spread": 3.0372502183535834,
+        "wins": 107
+      }
+    },
+    "oracle_points": {
+      "description": "Hindsight: every player's forecast is his realized points, floored at zero because the planner takes no negative number.",
+      "fixed": {
+        "candidate_points": 10313,
+        "changed_captains": 137,
+        "changed_decisions": 165,
+        "changed_squads": 0,
+        "control_points": 8738,
+        "decisions": 165,
+        "difference": 1575,
+        "gameweeks": 11,
+        "independence_floor": 1.5737828037495134,
+        "interval_90": [
+          8.624242424242425,
+          10.49090909090909
+        ],
+        "losses": 0,
+        "mean": 9.545454545454545,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 1.7468593504152987,
+          "alpha_0.05": 1.5503800604020948
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 1.9613369776874867,
+          "alpha_0.05": 1.693817032079675
+        },
+        "t_interval_90": [
+          8.467931769520739,
+          10.622977321388351
+        ],
+        "ties": 8,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 143,
+          "11": 161,
+          "12": 109,
+          "13": 102,
+          "14": 124,
+          "4": 177,
+          "5": 159,
+          "6": 155,
+          "7": 120,
+          "8": 128,
+          "9": 197
+        },
+        "weekly_mean_spread": 1.9717602247328105,
+        "wins": 157
+      },
+      "transfers": {
+        "candidate_points": 19776,
+        "changed_captains": 165,
+        "changed_decisions": 165,
+        "changed_squads": 165,
+        "control_points": 8957,
+        "decisions": 165,
+        "difference": 10819,
+        "gameweeks": 11,
+        "independence_floor": 4.296644960974797,
+        "interval_90": [
+          59.03,
+          71.99484848484848
+        ],
+        "losses": 0,
+        "mean": 65.56969696969696,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 12.146044699061145,
+          "alpha_0.05": 10.779909389785777
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 13.63732380357362,
+          "alpha_0.05": 11.777237462638162
+        },
+        "t_interval_90": [
+          58.07759991126063,
+          73.0617940281333
+        ],
+        "ties": 0,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 945,
+          "11": 1216,
+          "12": 1301,
+          "13": 758,
+          "14": 1144,
+          "4": 968,
+          "5": 1202,
+          "6": 801,
+          "7": 757,
+          "8": 983,
+          "9": 744
+        },
+        "weekly_mean_spread": 13.709797425729727,
+        "wins": 165
+      }
+    },
+    "oracle_position_level": {
+      "description": "Hindsight on each position's level in the week: control times realized over forecast for the position.",
+      "fixed": {
+        "candidate_points": 8799,
+        "changed_captains": 12,
+        "changed_decisions": 95,
+        "changed_squads": 0,
+        "control_points": 8738,
+        "decisions": 165,
+        "difference": 61,
+        "gameweeks": 11,
+        "independence_floor": 0.6497180391725422,
+        "interval_90": [
+          0.10909090909090909,
+          0.6363636363636364
+        ],
+        "losses": 12,
+        "mean": 0.3696969696969697,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 0.49157945225749416,
+          "alpha_0.05": 0.43628869187562946
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 0.6462834574484807,
+          "alpha_0.05": 0.5581325087075376
+        },
+        "t_interval_90": [
+          0.06647389918325758,
+          0.6729200402106819
+        ],
+        "ties": 128,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 4,
+          "11": 6,
+          "12": 12,
+          "13": 7,
+          "14": 2,
+          "4": -8,
+          "5": 5,
+          "6": -2,
+          "7": 19,
+          "8": 18,
+          "9": -2
+        },
+        "weekly_mean_spread": 0.5548682617331684,
+        "wins": 25
+      },
+      "transfers": {
+        "candidate_points": 9012,
+        "changed_captains": 12,
+        "changed_decisions": 110,
+        "changed_squads": 35,
+        "control_points": 8957,
+        "decisions": 165,
+        "difference": 55,
+        "gameweeks": 11,
+        "independence_floor": 1.067758587455053,
+        "interval_90": [
+          -0.12727272727272726,
+          0.8545454545454545
+        ],
+        "losses": 26,
+        "mean": 0.3333333333333333,
+        "minimum_detectable_gain_10_weeks": {
+          "alpha_0.025": 0.9252303225105668,
+          "alpha_0.05": 0.8211643616063042
+        },
+        "minimum_detectable_gain_10_weeks_conservative": {
+          "alpha_0.025": 1.0621141326160686,
+          "alpha_0.05": 0.917245240518929
+        },
+        "t_interval_90": [
+          -0.23738047098794812,
+          0.9040471376546146
+        ],
+        "ties": 104,
+        "unproved_pairs_set_aside": 0,
+        "weekly_difference": {
+          "10": 1,
+          "11": -4,
+          "12": 6,
+          "13": 6,
+          "14": -4,
+          "4": -15,
+          "5": 17,
+          "6": -14,
+          "7": 17,
+          "8": 40,
+          "9": 5
+        },
+        "weekly_mean_spread": 1.044349877515513,
+        "wins": 35
+      }
+    }
+  },
+  "points": {
+    "boosted_appearance": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            42,
+            44,
+            39,
+            50,
+            42,
+            55,
+            69,
+            66,
+            68,
+            45,
+            40,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            41,
+            36,
+            34,
+            65,
+            34,
+            35,
+            33,
+            35,
+            55,
+            28,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            32,
+            48,
+            46,
+            57,
+            29,
+            49,
+            58,
+            42,
+            43,
+            44,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            30,
+            37,
+            44,
+            49,
+            59,
+            51,
+            43,
+            43
+          ],
+          "14": [
+            68,
+            55,
+            50,
+            73,
+            50,
+            69,
+            33,
+            48,
+            54,
+            46,
+            67,
+            52,
+            53,
+            37,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            48,
+            84,
+            63,
+            63,
+            53,
+            80,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            64,
+            37,
+            38,
+            61,
+            49,
+            57,
+            41,
+            54,
+            50,
+            73,
+            41,
+            41
+          ],
+          "6": [
+            73,
+            83,
+            73,
+            50,
+            73,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            37,
+            54,
+            73,
+            53,
+            47,
+            61,
+            60,
+            60,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            41,
+            40,
+            62,
+            39,
+            62,
+            60,
+            36,
+            32,
+            40,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            54,
+            49,
+            48,
+            42,
+            55,
+            57,
+            37,
+            50,
+            54,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            42,
+            54,
+            39,
+            50,
+            48,
+            61,
+            69,
+            66,
+            64,
+            69,
+            40,
+            62,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            52,
+            29,
+            37,
+            51,
+            30,
+            35,
+            47,
+            36,
+            69,
+            28,
+            40,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            53,
+            54,
+            46,
+            56,
+            35,
+            49,
+            58,
+            42,
+            44,
+            44,
+            41,
+            59
+          ],
+          "13": [
+            54,
+            47,
+            38,
+            40,
+            55,
+            61,
+            47,
+            42,
+            37,
+            56,
+            46,
+            67,
+            51,
+            56,
+            43
+          ],
+          "14": [
+            66,
+            55,
+            50,
+            59,
+            51,
+            83,
+            31,
+            53,
+            54,
+            42,
+            68,
+            52,
+            54,
+            37,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            44,
+            84,
+            63,
+            63,
+            53,
+            80,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            52,
+            37,
+            38,
+            61,
+            49,
+            57,
+            41,
+            54,
+            50,
+            73,
+            50,
+            41
+          ],
+          "6": [
+            73,
+            83,
+            73,
+            49,
+            67,
+            36,
+            73,
+            88,
+            61,
+            64,
+            46,
+            75,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            39,
+            55,
+            73,
+            55,
+            45,
+            61,
+            60,
+            64,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            41,
+            40,
+            59,
+            39,
+            62,
+            59,
+            53,
+            32,
+            40,
+            69,
+            50,
+            26,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            54,
+            55,
+            48,
+            42,
+            56,
+            57,
+            46,
+            50,
+            53,
+            53,
+            52,
+            46,
+            60
+          ]
+        }
+      }
+    },
+    "boosted_pair": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            80,
+            66,
+            49,
+            44,
+            49,
+            58,
+            40,
+            55,
+            75,
+            63,
+            76,
+            45,
+            49,
+            57,
+            78
+          ],
+          "11": [
+            25,
+            38,
+            32,
+            41,
+            36,
+            34,
+            65,
+            31,
+            35,
+            34,
+            36,
+            55,
+            28,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            39,
+            48,
+            32,
+            52,
+            46,
+            53,
+            29,
+            41,
+            50,
+            34,
+            41,
+            46,
+            34,
+            63
+          ],
+          "13": [
+            46,
+            47,
+            45,
+            33,
+            46,
+            61,
+            47,
+            30,
+            45,
+            44,
+            47,
+            59,
+            51,
+            43,
+            42
+          ],
+          "14": [
+            67,
+            54,
+            49,
+            65,
+            48,
+            66,
+            30,
+            42,
+            53,
+            43,
+            77,
+            48,
+            52,
+            44,
+            57
+          ],
+          "4": [
+            77,
+            76,
+            67,
+            48,
+            63,
+            56,
+            56,
+            53,
+            75,
+            56,
+            58,
+            87,
+            77,
+            77,
+            84
+          ],
+          "5": [
+            49,
+            51,
+            41,
+            52,
+            37,
+            38,
+            61,
+            64,
+            57,
+            40,
+            54,
+            50,
+            69,
+            41,
+            42
+          ],
+          "6": [
+            68,
+            73,
+            65,
+            50,
+            62,
+            34,
+            73,
+            82,
+            56,
+            47,
+            43,
+            66,
+            69,
+            49,
+            69
+          ],
+          "7": [
+            69,
+            73,
+            48,
+            40,
+            54,
+            73,
+            53,
+            51,
+            60,
+            57,
+            60,
+            63,
+            59,
+            65,
+            61
+          ],
+          "8": [
+            45,
+            41,
+            41,
+            47,
+            37,
+            62,
+            60,
+            36,
+            32,
+            40,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            63,
+            59,
+            38,
+            52,
+            53,
+            34,
+            55,
+            53,
+            37,
+            52,
+            54,
+            43,
+            52,
+            41,
+            56
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            80,
+            60,
+            57,
+            64,
+            51,
+            59,
+            69,
+            61,
+            75,
+            78,
+            74,
+            60,
+            59,
+            68,
+            71
+          ],
+          "11": [
+            25,
+            38,
+            32,
+            44,
+            37,
+            37,
+            51,
+            32,
+            35,
+            37,
+            39,
+            57,
+            28,
+            30,
+            34
+          ],
+          "12": [
+            40,
+            39,
+            48,
+            46,
+            46,
+            38,
+            60,
+            29,
+            41,
+            57,
+            48,
+            48,
+            46,
+            48,
+            63
+          ],
+          "13": [
+            54,
+            47,
+            45,
+            43,
+            55,
+            61,
+            47,
+            46,
+            45,
+            56,
+            55,
+            62,
+            57,
+            56,
+            42
+          ],
+          "14": [
+            70,
+            54,
+            51,
+            65,
+            54,
+            66,
+            33,
+            42,
+            53,
+            50,
+            92,
+            54,
+            54,
+            46,
+            57
+          ],
+          "4": [
+            84,
+            76,
+            67,
+            60,
+            62,
+            56,
+            56,
+            60,
+            75,
+            57,
+            58,
+            87,
+            76,
+            77,
+            82
+          ],
+          "5": [
+            48,
+            51,
+            41,
+            44,
+            25,
+            36,
+            61,
+            64,
+            57,
+            43,
+            54,
+            50,
+            69,
+            43,
+            42
+          ],
+          "6": [
+            68,
+            73,
+            61,
+            48,
+            58,
+            34,
+            70,
+            74,
+            50,
+            47,
+            38,
+            66,
+            69,
+            49,
+            69
+          ],
+          "7": [
+            69,
+            75,
+            48,
+            49,
+            55,
+            73,
+            54,
+            51,
+            60,
+            57,
+            60,
+            63,
+            59,
+            65,
+            61
+          ],
+          "8": [
+            45,
+            41,
+            41,
+            46,
+            37,
+            62,
+            56,
+            36,
+            35,
+            40,
+            71,
+            54,
+            26,
+            74,
+            58
+          ],
+          "9": [
+            63,
+            63,
+            44,
+            68,
+            59,
+            41,
+            66,
+            61,
+            46,
+            61,
+            59,
+            46,
+            58,
+            51,
+            57
+          ]
+        }
+      }
+    },
+    "boosted_points": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            80,
+            66,
+            49,
+            44,
+            48,
+            58,
+            40,
+            56,
+            75,
+            63,
+            76,
+            45,
+            43,
+            57,
+            78
+          ],
+          "11": [
+            25,
+            38,
+            32,
+            41,
+            36,
+            34,
+            65,
+            31,
+            35,
+            34,
+            36,
+            55,
+            33,
+            28,
+            44
+          ],
+          "12": [
+            44,
+            39,
+            48,
+            32,
+            52,
+            48,
+            53,
+            29,
+            41,
+            50,
+            34,
+            43,
+            46,
+            34,
+            63
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            30,
+            45,
+            44,
+            47,
+            59,
+            51,
+            43,
+            49
+          ],
+          "14": [
+            67,
+            54,
+            49,
+            65,
+            50,
+            66,
+            30,
+            42,
+            53,
+            43,
+            77,
+            48,
+            53,
+            44,
+            49
+          ],
+          "4": [
+            77,
+            76,
+            67,
+            48,
+            70,
+            56,
+            63,
+            53,
+            75,
+            56,
+            58,
+            84,
+            84,
+            84,
+            76
+          ],
+          "5": [
+            49,
+            51,
+            41,
+            52,
+            37,
+            38,
+            61,
+            64,
+            57,
+            40,
+            54,
+            50,
+            73,
+            41,
+            42
+          ],
+          "6": [
+            68,
+            73,
+            65,
+            50,
+            62,
+            34,
+            73,
+            74,
+            56,
+            47,
+            43,
+            66,
+            69,
+            49,
+            69
+          ],
+          "7": [
+            69,
+            73,
+            48,
+            40,
+            54,
+            73,
+            53,
+            51,
+            60,
+            64,
+            60,
+            63,
+            59,
+            65,
+            61
+          ],
+          "8": [
+            45,
+            41,
+            41,
+            47,
+            37,
+            62,
+            60,
+            36,
+            32,
+            40,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            63,
+            59,
+            38,
+            52,
+            53,
+            34,
+            55,
+            53,
+            37,
+            52,
+            54,
+            43,
+            52,
+            41,
+            56
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            80,
+            66,
+            57,
+            66,
+            73,
+            59,
+            64,
+            62,
+            75,
+            78,
+            74,
+            65,
+            75,
+            68,
+            71
+          ],
+          "11": [
+            25,
+            38,
+            32,
+            44,
+            37,
+            30,
+            51,
+            32,
+            35,
+            37,
+            39,
+            57,
+            33,
+            30,
+            45
+          ],
+          "12": [
+            42,
+            39,
+            48,
+            48,
+            46,
+            38,
+            62,
+            29,
+            41,
+            57,
+            46,
+            50,
+            46,
+            38,
+            63
+          ],
+          "13": [
+            55,
+            47,
+            38,
+            43,
+            48,
+            61,
+            47,
+            46,
+            45,
+            56,
+            55,
+            62,
+            57,
+            49,
+            49
+          ],
+          "14": [
+            70,
+            54,
+            51,
+            65,
+            56,
+            66,
+            33,
+            42,
+            53,
+            46,
+            92,
+            54,
+            54,
+            46,
+            49
+          ],
+          "4": [
+            77,
+            76,
+            67,
+            60,
+            62,
+            56,
+            63,
+            60,
+            75,
+            56,
+            58,
+            84,
+            76,
+            84,
+            79
+          ],
+          "5": [
+            52,
+            51,
+            41,
+            40,
+            29,
+            40,
+            61,
+            64,
+            57,
+            43,
+            54,
+            50,
+            73,
+            43,
+            42
+          ],
+          "6": [
+            68,
+            73,
+            61,
+            56,
+            60,
+            34,
+            61,
+            66,
+            50,
+            47,
+            38,
+            66,
+            69,
+            49,
+            69
+          ],
+          "7": [
+            69,
+            75,
+            48,
+            49,
+            55,
+            73,
+            54,
+            51,
+            60,
+            64,
+            63,
+            63,
+            59,
+            65,
+            61
+          ],
+          "8": [
+            45,
+            41,
+            41,
+            46,
+            37,
+            62,
+            56,
+            36,
+            35,
+            40,
+            71,
+            54,
+            26,
+            74,
+            58
+          ],
+          "9": [
+            63,
+            66,
+            44,
+            68,
+            59,
+            41,
+            71,
+            61,
+            46,
+            61,
+            59,
+            46,
+            58,
+            46,
+            57
+          ]
+        }
+      }
+    },
+    "control": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            44,
+            48,
+            50,
+            42,
+            55,
+            69,
+            66,
+            68,
+            45,
+            43,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            41,
+            37,
+            34,
+            65,
+            31,
+            35,
+            33,
+            35,
+            55,
+            33,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            32,
+            48,
+            46,
+            57,
+            29,
+            49,
+            58,
+            42,
+            43,
+            46,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            26,
+            37,
+            44,
+            49,
+            55,
+            51,
+            43,
+            42
+          ],
+          "14": [
+            68,
+            55,
+            50,
+            73,
+            50,
+            69,
+            33,
+            48,
+            54,
+            46,
+            67,
+            52,
+            53,
+            47,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            48,
+            70,
+            63,
+            63,
+            53,
+            82,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            48,
+            37,
+            38,
+            61,
+            49,
+            57,
+            41,
+            54,
+            50,
+            73,
+            41,
+            41
+          ],
+          "6": [
+            73,
+            83,
+            75,
+            50,
+            73,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            45,
+            54,
+            73,
+            53,
+            47,
+            61,
+            60,
+            60,
+            59,
+            59,
+            65,
+            60
+          ],
+          "8": [
+            45,
+            41,
+            38,
+            62,
+            39,
+            62,
+            60,
+            36,
+            32,
+            40,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            44,
+            49,
+            51,
+            42,
+            55,
+            57,
+            37,
+            50,
+            54,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            41,
+            48,
+            50,
+            48,
+            61,
+            69,
+            75,
+            64,
+            69,
+            43,
+            62,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            52,
+            30,
+            32,
+            51,
+            30,
+            35,
+            47,
+            36,
+            69,
+            33,
+            40,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            53,
+            41,
+            46,
+            56,
+            35,
+            49,
+            58,
+            42,
+            45,
+            46,
+            41,
+            59
+          ],
+          "13": [
+            54,
+            47,
+            38,
+            40,
+            55,
+            61,
+            47,
+            38,
+            37,
+            56,
+            46,
+            67,
+            51,
+            56,
+            42
+          ],
+          "14": [
+            66,
+            55,
+            48,
+            59,
+            51,
+            83,
+            31,
+            53,
+            54,
+            42,
+            68,
+            52,
+            54,
+            37,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            42,
+            70,
+            63,
+            63,
+            53,
+            82,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            52,
+            37,
+            38,
+            61,
+            49,
+            57,
+            41,
+            54,
+            50,
+            73,
+            43,
+            41
+          ],
+          "6": [
+            73,
+            83,
+            75,
+            49,
+            73,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            61,
+            54,
+            73,
+            55,
+            47,
+            61,
+            60,
+            64,
+            59,
+            59,
+            65,
+            60
+          ],
+          "8": [
+            45,
+            41,
+            38,
+            59,
+            39,
+            62,
+            59,
+            53,
+            32,
+            40,
+            69,
+            50,
+            26,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            44,
+            55,
+            51,
+            42,
+            70,
+            57,
+            37,
+            40,
+            53,
+            53,
+            52,
+            46,
+            60
+          ]
+        }
+      }
+    },
+    "defcon_sharp": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            51,
+            44,
+            48,
+            50,
+            42,
+            55,
+            69,
+            66,
+            68,
+            45,
+            49,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            41,
+            37,
+            34,
+            65,
+            31,
+            35,
+            33,
+            35,
+            55,
+            33,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            32,
+            48,
+            46,
+            57,
+            29,
+            49,
+            58,
+            42,
+            43,
+            44,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            26,
+            37,
+            44,
+            49,
+            55,
+            51,
+            43,
+            42
+          ],
+          "14": [
+            68,
+            55,
+            50,
+            73,
+            50,
+            69,
+            33,
+            48,
+            54,
+            46,
+            67,
+            52,
+            53,
+            37,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            48,
+            70,
+            63,
+            63,
+            53,
+            80,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            48,
+            37,
+            38,
+            61,
+            49,
+            57,
+            41,
+            54,
+            50,
+            73,
+            41,
+            45
+          ],
+          "6": [
+            73,
+            83,
+            73,
+            50,
+            73,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            80,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            45,
+            54,
+            73,
+            53,
+            47,
+            61,
+            60,
+            60,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            43,
+            41,
+            62,
+            39,
+            62,
+            60,
+            36,
+            32,
+            40,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            42,
+            49,
+            51,
+            42,
+            55,
+            57,
+            37,
+            50,
+            54,
+            43,
+            51,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            51,
+            47,
+            48,
+            50,
+            48,
+            61,
+            69,
+            66,
+            64,
+            74,
+            49,
+            62,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            52,
+            30,
+            32,
+            51,
+            30,
+            35,
+            47,
+            35,
+            69,
+            33,
+            42,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            53,
+            41,
+            44,
+            62,
+            35,
+            49,
+            58,
+            42,
+            45,
+            44,
+            45,
+            59
+          ],
+          "13": [
+            54,
+            47,
+            38,
+            45,
+            55,
+            61,
+            47,
+            38,
+            37,
+            56,
+            54,
+            67,
+            51,
+            51,
+            42
+          ],
+          "14": [
+            66,
+            55,
+            48,
+            59,
+            51,
+            83,
+            31,
+            53,
+            54,
+            45,
+            68,
+            52,
+            54,
+            37,
+            49
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            42,
+            70,
+            63,
+            63,
+            53,
+            80,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            36,
+            37,
+            38,
+            61,
+            49,
+            57,
+            41,
+            54,
+            50,
+            73,
+            43,
+            45
+          ],
+          "6": [
+            73,
+            83,
+            73,
+            49,
+            69,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            80,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            60,
+            55,
+            73,
+            55,
+            47,
+            61,
+            60,
+            64,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            43,
+            41,
+            59,
+            39,
+            62,
+            59,
+            53,
+            32,
+            40,
+            69,
+            50,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            42,
+            55,
+            51,
+            42,
+            70,
+            57,
+            37,
+            45,
+            53,
+            56,
+            51,
+            46,
+            60
+          ]
+        }
+      }
+    },
+    "oracle_appearance": {
+      "fixed": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            44,
+            49,
+            50,
+            42,
+            56,
+            69,
+            66,
+            68,
+            45,
+            43,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            41,
+            36,
+            34,
+            64,
+            34,
+            35,
+            33,
+            35,
+            56,
+            33,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            33,
+            54,
+            47,
+            53,
+            29,
+            49,
+            58,
+            42,
+            43,
+            44,
+            39,
+            60
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            26,
+            37,
+            44,
+            49,
+            55,
+            51,
+            43,
+            42
+          ],
+          "14": [
+            68,
+            55,
+            50,
+            73,
+            50,
+            69,
+            33,
+            49,
+            54,
+            46,
+            67,
+            52,
+            53,
+            47,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            48,
+            70,
+            63,
+            63,
+            53,
+            82,
+            53,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            48,
+            37,
+            38,
+            62,
+            49,
+            57,
+            41,
+            53,
+            50,
+            73,
+            41,
+            47
+          ],
+          "6": [
+            73,
+            83,
+            75,
+            50,
+            73,
+            39,
+            73,
+            88,
+            61,
+            64,
+            48,
+            80,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            69,
+            52,
+            37,
+            54,
+            73,
+            59,
+            39,
+            61,
+            63,
+            68,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            43,
+            37,
+            62,
+            39,
+            62,
+            60,
+            36,
+            32,
+            40,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            71,
+            63,
+            57,
+            49,
+            53,
+            42,
+            55,
+            61,
+            37,
+            55,
+            52,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            45,
+            49,
+            50,
+            49,
+            56,
+            69,
+            66,
+            71,
+            59,
+            43,
+            62,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            47,
+            37,
+            39,
+            50,
+            34,
+            35,
+            47,
+            36,
+            60,
+            33,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            54,
+            48,
+            47,
+            58,
+            35,
+            49,
+            60,
+            42,
+            42,
+            44,
+            42,
+            60
+          ],
+          "13": [
+            54,
+            47,
+            46,
+            40,
+            55,
+            61,
+            57,
+            38,
+            37,
+            50,
+            46,
+            56,
+            58,
+            56,
+            42
+          ],
+          "14": [
+            66,
+            55,
+            50,
+            89,
+            51,
+            83,
+            33,
+            54,
+            54,
+            43,
+            68,
+            52,
+            54,
+            37,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            42,
+            70,
+            63,
+            63,
+            53,
+            82,
+            53,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            40,
+            37,
+            38,
+            62,
+            49,
+            57,
+            43,
+            53,
+            50,
+            73,
+            50,
+            47
+          ],
+          "6": [
+            73,
+            83,
+            75,
+            49,
+            73,
+            39,
+            73,
+            88,
+            61,
+            64,
+            52,
+            80,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            69,
+            52,
+            53,
+            54,
+            73,
+            62,
+            38,
+            61,
+            63,
+            75,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            43,
+            37,
+            57,
+            39,
+            61,
+            58,
+            53,
+            31,
+            40,
+            59,
+            43,
+            26,
+            74,
+            58
+          ],
+          "9": [
+            71,
+            63,
+            57,
+            47,
+            53,
+            42,
+            69,
+            61,
+            46,
+            50,
+            58,
+            56,
+            52,
+            46,
+            60
+          ]
+        }
+      }
+    },
+    "oracle_conditional": {
+      "fixed": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            86,
+            68,
+            60,
+            44,
+            58,
+            58,
+            50,
+            68,
+            78,
+            66,
+            77,
+            56,
+            57,
+            60,
+            81
+          ],
+          "11": [
+            28,
+            60,
+            40,
+            54,
+            44,
+            41,
+            79,
+            37,
+            42,
+            48,
+            42,
+            68,
+            37,
+            34,
+            66
+          ],
+          "12": [
+            44,
+            67,
+            50,
+            44,
+            61,
+            51,
+            58,
+            42,
+            64,
+            62,
+            43,
+            43,
+            47,
+            42,
+            78
+          ],
+          "13": [
+            48,
+            54,
+            47,
+            45,
+            50,
+            64,
+            49,
+            38,
+            48,
+            44,
+            58,
+            70,
+            53,
+            46,
+            53
+          ],
+          "14": [
+            85,
+            61,
+            65,
+            77,
+            58,
+            78,
+            36,
+            56,
+            62,
+            51,
+            77,
+            60,
+            57,
+            52,
+            64
+          ],
+          "4": [
+            92,
+            113,
+            77,
+            60,
+            89,
+            70,
+            66,
+            63,
+            90,
+            79,
+            65,
+            103,
+            92,
+            92,
+            87
+          ],
+          "5": [
+            57,
+            62,
+            44,
+            65,
+            41,
+            39,
+            73,
+            80,
+            65,
+            58,
+            57,
+            61,
+            87,
+            43,
+            53
+          ],
+          "6": [
+            82,
+            95,
+            93,
+            64,
+            79,
+            39,
+            80,
+            98,
+            67,
+            68,
+            51,
+            98,
+            89,
+            70,
+            93
+          ],
+          "7": [
+            79,
+            82,
+            66,
+            53,
+            58,
+            75,
+            53,
+            63,
+            63,
+            67,
+            71,
+            70,
+            61,
+            68,
+            66
+          ],
+          "8": [
+            57,
+            54,
+            50,
+            62,
+            47,
+            68,
+            62,
+            54,
+            32,
+            61,
+            78,
+            46,
+            31,
+            83,
+            73
+          ],
+          "9": [
+            81,
+            76,
+            68,
+            55,
+            63,
+            52,
+            68,
+            79,
+            44,
+            60,
+            67,
+            61,
+            62,
+            48,
+            78
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            119,
+            117,
+            120,
+            124,
+            116,
+            113,
+            116,
+            113,
+            119,
+            122,
+            135,
+            121,
+            116,
+            126,
+            123
+          ],
+          "11": [
+            100,
+            107,
+            99,
+            128,
+            116,
+            122,
+            132,
+            103,
+            97,
+            129,
+            123,
+            128,
+            105,
+            114,
+            110
+          ],
+          "12": [
+            126,
+            122,
+            119,
+            138,
+            141,
+            113,
+            136,
+            116,
+            130,
+            121,
+            130,
+            122,
+            117,
+            130,
+            137
+          ],
+          "13": [
+            87,
+            88,
+            77,
+            104,
+            107,
+            89,
+            84,
+            70,
+            78,
+            85,
+            108,
+            125,
+            84,
+            102,
+            92
+          ],
+          "14": [
+            127,
+            118,
+            118,
+            139,
+            126,
+            123,
+            111,
+            113,
+            114,
+            127,
+            136,
+            130,
+            118,
+            134,
+            125
+          ],
+          "4": [
+            140,
+            141,
+            130,
+            132,
+            135,
+            130,
+            129,
+            132,
+            134,
+            136,
+            124,
+            131,
+            135,
+            134,
+            135
+          ],
+          "5": [
+            123,
+            123,
+            118,
+            138,
+            120,
+            122,
+            125,
+            132,
+            129,
+            126,
+            121,
+            123,
+            128,
+            127,
+            119
+          ],
+          "6": [
+            101,
+            113,
+            114,
+            121,
+            109,
+            85,
+            104,
+            110,
+            103,
+            96,
+            94,
+            121,
+            105,
+            100,
+            103
+          ],
+          "7": [
+            100,
+            117,
+            100,
+            120,
+            103,
+            102,
+            100,
+            96,
+            104,
+            93,
+            107,
+            113,
+            90,
+            111,
+            109
+          ],
+          "8": [
+            99,
+            99,
+            95,
+            118,
+            98,
+            101,
+            121,
+            95,
+            81,
+            99,
+            119,
+            113,
+            90,
+            116,
+            115
+          ],
+          "9": [
+            104,
+            104,
+            96,
+            106,
+            92,
+            77,
+            111,
+            102,
+            78,
+            99,
+            107,
+            115,
+            90,
+            94,
+            93
+          ]
+        }
+      }
+    },
+    "oracle_defcon": {
+      "fixed": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            44,
+            47,
+            50,
+            38,
+            56,
+            69,
+            66,
+            68,
+            45,
+            43,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            41,
+            37,
+            34,
+            65,
+            34,
+            35,
+            37,
+            36,
+            55,
+            28,
+            28,
+            40
+          ],
+          "12": [
+            39,
+            61,
+            48,
+            32,
+            56,
+            49,
+            57,
+            29,
+            49,
+            58,
+            37,
+            43,
+            46,
+            39,
+            61
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            62,
+            47,
+            26,
+            37,
+            44,
+            49,
+            64,
+            51,
+            46,
+            46
+          ],
+          "14": [
+            70,
+            52,
+            53,
+            73,
+            50,
+            66,
+            33,
+            49,
+            56,
+            46,
+            67,
+            52,
+            53,
+            47,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            55,
+            70,
+            63,
+            63,
+            53,
+            82,
+            56,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            50,
+            36,
+            64,
+            37,
+            38,
+            61,
+            64,
+            57,
+            41,
+            54,
+            50,
+            70,
+            41,
+            41
+          ],
+          "6": [
+            73,
+            86,
+            78,
+            58,
+            73,
+            39,
+            73,
+            92,
+            61,
+            64,
+            48,
+            82,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            71,
+            57,
+            52,
+            54,
+            67,
+            53,
+            47,
+            61,
+            66,
+            60,
+            59,
+            59,
+            65,
+            64
+          ],
+          "8": [
+            45,
+            31,
+            41,
+            62,
+            41,
+            62,
+            60,
+            36,
+            32,
+            58,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            44,
+            49,
+            51,
+            42,
+            55,
+            59,
+            37,
+            52,
+            54,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            72,
+            60,
+            52,
+            44,
+            54,
+            61,
+            47,
+            63,
+            69,
+            61,
+            72,
+            62,
+            45,
+            62,
+            64
+          ],
+          "11": [
+            38,
+            38,
+            37,
+            62,
+            53,
+            43,
+            62,
+            33,
+            35,
+            53,
+            51,
+            64,
+            41,
+            51,
+            52
+          ],
+          "12": [
+            43,
+            61,
+            48,
+            54,
+            64,
+            47,
+            62,
+            35,
+            49,
+            68,
+            49,
+            57,
+            46,
+            42,
+            61
+          ],
+          "13": [
+            52,
+            40,
+            36,
+            59,
+            54,
+            55,
+            53,
+            29,
+            30,
+            54,
+            55,
+            73,
+            48,
+            54,
+            43
+          ],
+          "14": [
+            75,
+            57,
+            56,
+            61,
+            61,
+            63,
+            38,
+            54,
+            56,
+            57,
+            77,
+            57,
+            57,
+            51,
+            53
+          ],
+          "4": [
+            76,
+            90,
+            80,
+            63,
+            66,
+            64,
+            66,
+            62,
+            83,
+            58,
+            63,
+            84,
+            92,
+            90,
+            73
+          ],
+          "5": [
+            52,
+            50,
+            36,
+            66,
+            48,
+            49,
+            65,
+            64,
+            75,
+            67,
+            56,
+            50,
+            70,
+            53,
+            41
+          ],
+          "6": [
+            73,
+            87,
+            74,
+            59,
+            70,
+            40,
+            71,
+            80,
+            63,
+            60,
+            44,
+            67,
+            86,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            69,
+            57,
+            78,
+            67,
+            67,
+            62,
+            52,
+            65,
+            66,
+            76,
+            62,
+            59,
+            75,
+            64
+          ],
+          "8": [
+            48,
+            31,
+            49,
+            70,
+            41,
+            65,
+            73,
+            54,
+            35,
+            58,
+            74,
+            65,
+            49,
+            83,
+            68
+          ],
+          "9": [
+            70,
+            63,
+            47,
+            56,
+            58,
+            42,
+            64,
+            59,
+            47,
+            51,
+            62,
+            57,
+            52,
+            46,
+            60
+          ]
+        }
+      }
+    },
+    "oracle_points": {
+      "fixed": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            86,
+            68,
+            60,
+            44,
+            58,
+            58,
+            50,
+            69,
+            78,
+            67,
+            77,
+            56,
+            57,
+            60,
+            81
+          ],
+          "11": [
+            28,
+            60,
+            40,
+            54,
+            44,
+            41,
+            79,
+            37,
+            42,
+            48,
+            42,
+            68,
+            37,
+            34,
+            66
+          ],
+          "12": [
+            44,
+            67,
+            50,
+            44,
+            62,
+            51,
+            58,
+            42,
+            64,
+            62,
+            43,
+            43,
+            47,
+            42,
+            79
+          ],
+          "13": [
+            48,
+            54,
+            47,
+            45,
+            50,
+            64,
+            49,
+            38,
+            48,
+            44,
+            58,
+            70,
+            53,
+            46,
+            53
+          ],
+          "14": [
+            85,
+            61,
+            65,
+            77,
+            58,
+            78,
+            36,
+            56,
+            62,
+            51,
+            77,
+            60,
+            57,
+            52,
+            64
+          ],
+          "4": [
+            92,
+            113,
+            77,
+            60,
+            89,
+            70,
+            66,
+            63,
+            90,
+            79,
+            65,
+            103,
+            92,
+            92,
+            87
+          ],
+          "5": [
+            57,
+            62,
+            44,
+            65,
+            41,
+            39,
+            73,
+            80,
+            65,
+            58,
+            57,
+            61,
+            87,
+            43,
+            53
+          ],
+          "6": [
+            82,
+            95,
+            93,
+            64,
+            79,
+            39,
+            80,
+            98,
+            67,
+            68,
+            51,
+            98,
+            89,
+            70,
+            93
+          ],
+          "7": [
+            79,
+            82,
+            66,
+            53,
+            58,
+            75,
+            61,
+            63,
+            63,
+            75,
+            71,
+            70,
+            61,
+            68,
+            66
+          ],
+          "8": [
+            57,
+            54,
+            50,
+            62,
+            47,
+            68,
+            62,
+            54,
+            32,
+            61,
+            78,
+            46,
+            31,
+            83,
+            73
+          ],
+          "9": [
+            81,
+            76,
+            68,
+            55,
+            63,
+            52,
+            68,
+            79,
+            44,
+            60,
+            67,
+            61,
+            62,
+            48,
+            78
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            119,
+            117,
+            120,
+            124,
+            120,
+            117,
+            124,
+            113,
+            119,
+            122,
+            135,
+            125,
+            116,
+            126,
+            123
+          ],
+          "11": [
+            107,
+            113,
+            106,
+            136,
+            118,
+            125,
+            135,
+            105,
+            110,
+            130,
+            126,
+            134,
+            112,
+            120,
+            126
+          ],
+          "12": [
+            134,
+            130,
+            127,
+            146,
+            145,
+            120,
+            139,
+            123,
+            138,
+            134,
+            142,
+            137,
+            125,
+            133,
+            140
+          ],
+          "13": [
+            102,
+            96,
+            91,
+            104,
+            107,
+            94,
+            100,
+            85,
+            88,
+            98,
+            112,
+            125,
+            93,
+            102,
+            96
+          ],
+          "14": [
+            127,
+            129,
+            122,
+            145,
+            133,
+            123,
+            125,
+            119,
+            125,
+            128,
+            143,
+            130,
+            124,
+            140,
+            134
+          ],
+          "4": [
+            140,
+            142,
+            130,
+            136,
+            139,
+            130,
+            129,
+            132,
+            138,
+            140,
+            124,
+            135,
+            135,
+            134,
+            139
+          ],
+          "5": [
+            132,
+            129,
+            125,
+            144,
+            129,
+            128,
+            126,
+            133,
+            130,
+            133,
+            122,
+            124,
+            130,
+            129,
+            120
+          ],
+          "6": [
+            116,
+            123,
+            129,
+            137,
+            119,
+            102,
+            125,
+            125,
+            117,
+            117,
+            114,
+            134,
+            120,
+            116,
+            117
+          ],
+          "7": [
+            105,
+            117,
+            104,
+            125,
+            113,
+            114,
+            113,
+            107,
+            108,
+            106,
+            117,
+            113,
+            100,
+            115,
+            113
+          ],
+          "8": [
+            108,
+            110,
+            106,
+            124,
+            107,
+            107,
+            125,
+            114,
+            106,
+            114,
+            129,
+            123,
+            109,
+            126,
+            120
+          ],
+          "9": [
+            109,
+            108,
+            105,
+            109,
+            97,
+            86,
+            113,
+            102,
+            87,
+            99,
+            109,
+            121,
+            91,
+            96,
+            102
+          ]
+        }
+      }
+    },
+    "oracle_position_level": {
+      "fixed": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            44,
+            49,
+            50,
+            38,
+            62,
+            69,
+            66,
+            68,
+            45,
+            43,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            41,
+            24,
+            41,
+            37,
+            34,
+            65,
+            34,
+            35,
+            37,
+            36,
+            55,
+            33,
+            28,
+            40
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            43,
+            48,
+            48,
+            57,
+            27,
+            49,
+            58,
+            43,
+            43,
+            46,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            62,
+            47,
+            26,
+            37,
+            44,
+            49,
+            55,
+            51,
+            43,
+            48
+          ],
+          "14": [
+            68,
+            55,
+            50,
+            73,
+            50,
+            69,
+            33,
+            45,
+            54,
+            46,
+            67,
+            57,
+            53,
+            47,
+            50
+          ],
+          "4": [
+            61,
+            83,
+            74,
+            55,
+            70,
+            63,
+            63,
+            52,
+            80,
+            66,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            48,
+            37,
+            38,
+            61,
+            49,
+            57,
+            40,
+            54,
+            50,
+            73,
+            41,
+            47
+          ],
+          "6": [
+            73,
+            83,
+            76,
+            56,
+            73,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            79,
+            53,
+            71
+          ],
+          "7": [
+            69,
+            77,
+            53,
+            48,
+            54,
+            73,
+            53,
+            47,
+            61,
+            66,
+            60,
+            63,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            41,
+            40,
+            62,
+            39,
+            62,
+            60,
+            37,
+            32,
+            58,
+            69,
+            43,
+            31,
+            74,
+            55
+          ],
+          "9": [
+            67,
+            63,
+            44,
+            49,
+            49,
+            42,
+            55,
+            57,
+            37,
+            50,
+            54,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {},
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            41,
+            59,
+            52,
+            48,
+            62,
+            69,
+            54,
+            64,
+            69,
+            51,
+            62,
+            64
+          ],
+          "11": [
+            25,
+            41,
+            24,
+            52,
+            38,
+            39,
+            51,
+            34,
+            35,
+            43,
+            36,
+            64,
+            33,
+            28,
+            40
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            53,
+            38,
+            48,
+            56,
+            30,
+            49,
+            60,
+            48,
+            45,
+            46,
+            45,
+            59
+          ],
+          "13": [
+            54,
+            47,
+            38,
+            40,
+            51,
+            62,
+            47,
+            38,
+            37,
+            53,
+            54,
+            67,
+            51,
+            54,
+            48
+          ],
+          "14": [
+            66,
+            55,
+            48,
+            59,
+            50,
+            83,
+            31,
+            53,
+            54,
+            42,
+            66,
+            52,
+            53,
+            37,
+            50
+          ],
+          "4": [
+            61,
+            83,
+            74,
+            42,
+            70,
+            63,
+            63,
+            52,
+            80,
+            66,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            64,
+            37,
+            38,
+            61,
+            49,
+            57,
+            40,
+            54,
+            50,
+            73,
+            43,
+            47
+          ],
+          "6": [
+            73,
+            83,
+            76,
+            49,
+            73,
+            36,
+            74,
+            88,
+            61,
+            64,
+            41,
+            75,
+            79,
+            53,
+            71
+          ],
+          "7": [
+            69,
+            77,
+            53,
+            64,
+            54,
+            73,
+            52,
+            47,
+            61,
+            66,
+            65,
+            63,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            41,
+            40,
+            79,
+            39,
+            62,
+            58,
+            52,
+            32,
+            58,
+            69,
+            50,
+            31,
+            74,
+            55
+          ],
+          "9": [
+            67,
+            63,
+            44,
+            55,
+            49,
+            42,
+            56,
+            58,
+            37,
+            50,
+            58,
+            56,
+            52,
+            48,
+            60
+          ]
+        }
+      }
+    },
+    "position_level": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            42,
+            44,
+            49,
+            50,
+            42,
+            61,
+            69,
+            66,
+            68,
+            45,
+            40,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            41,
+            37,
+            27,
+            65,
+            34,
+            35,
+            33,
+            35,
+            55,
+            33,
+            28,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            32,
+            48,
+            46,
+            57,
+            29,
+            49,
+            58,
+            42,
+            43,
+            46,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            26,
+            37,
+            44,
+            47,
+            55,
+            51,
+            43,
+            42
+          ],
+          "14": [
+            68,
+            55,
+            50,
+            73,
+            50,
+            69,
+            33,
+            45,
+            54,
+            46,
+            67,
+            52,
+            53,
+            47,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            48,
+            70,
+            63,
+            63,
+            53,
+            82,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            48,
+            37,
+            38,
+            61,
+            54,
+            57,
+            47,
+            54,
+            50,
+            73,
+            41,
+            45
+          ],
+          "6": [
+            73,
+            84,
+            75,
+            50,
+            73,
+            36,
+            73,
+            88,
+            61,
+            58,
+            48,
+            75,
+            79,
+            53,
+            74
+          ],
+          "7": [
+            69,
+            77,
+            53,
+            45,
+            54,
+            73,
+            53,
+            47,
+            61,
+            60,
+            60,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            41,
+            38,
+            62,
+            39,
+            62,
+            60,
+            35,
+            32,
+            49,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            42,
+            49,
+            51,
+            42,
+            55,
+            57,
+            37,
+            50,
+            54,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            42,
+            47,
+            51,
+            50,
+            48,
+            61,
+            69,
+            54,
+            64,
+            69,
+            40,
+            59,
+            64
+          ],
+          "11": [
+            25,
+            38,
+            24,
+            52,
+            38,
+            30,
+            51,
+            34,
+            35,
+            47,
+            36,
+            69,
+            33,
+            40,
+            45
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            53,
+            41,
+            46,
+            56,
+            29,
+            49,
+            58,
+            42,
+            45,
+            46,
+            41,
+            59
+          ],
+          "13": [
+            54,
+            47,
+            38,
+            40,
+            55,
+            61,
+            47,
+            38,
+            37,
+            56,
+            54,
+            67,
+            51,
+            48,
+            42
+          ],
+          "14": [
+            66,
+            55,
+            50,
+            59,
+            50,
+            83,
+            31,
+            53,
+            54,
+            42,
+            68,
+            52,
+            54,
+            37,
+            50
+          ],
+          "4": [
+            68,
+            90,
+            74,
+            42,
+            70,
+            63,
+            63,
+            53,
+            82,
+            64,
+            65,
+            84,
+            84,
+            84,
+            69
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            52,
+            37,
+            38,
+            61,
+            54,
+            57,
+            47,
+            54,
+            50,
+            73,
+            43,
+            45
+          ],
+          "6": [
+            73,
+            84,
+            75,
+            56,
+            71,
+            36,
+            73,
+            88,
+            61,
+            58,
+            48,
+            75,
+            79,
+            53,
+            74
+          ],
+          "7": [
+            69,
+            77,
+            53,
+            61,
+            54,
+            73,
+            54,
+            47,
+            61,
+            60,
+            64,
+            59,
+            59,
+            65,
+            62
+          ],
+          "8": [
+            45,
+            41,
+            38,
+            78,
+            39,
+            62,
+            59,
+            52,
+            32,
+            49,
+            69,
+            50,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            42,
+            55,
+            51,
+            42,
+            70,
+            59,
+            37,
+            40,
+            58,
+            51,
+            52,
+            48,
+            60
+          ]
+        }
+      }
+    },
+    "pre_repair": {
+      "fixed": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            44,
+            49,
+            50,
+            38,
+            62,
+            69,
+            66,
+            68,
+            45,
+            43,
+            51,
+            64
+          ],
+          "11": [
+            25,
+            41,
+            24,
+            41,
+            37,
+            34,
+            65,
+            34,
+            35,
+            37,
+            36,
+            55,
+            28,
+            28,
+            40
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            32,
+            48,
+            49,
+            57,
+            29,
+            49,
+            58,
+            42,
+            43,
+            46,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            33,
+            46,
+            61,
+            47,
+            26,
+            37,
+            44,
+            47,
+            55,
+            51,
+            43,
+            42
+          ],
+          "14": [
+            68,
+            55,
+            49,
+            73,
+            50,
+            69,
+            32,
+            48,
+            54,
+            46,
+            67,
+            52,
+            53,
+            47,
+            50
+          ],
+          "4": [
+            61,
+            83,
+            74,
+            48,
+            70,
+            59,
+            63,
+            53,
+            82,
+            56,
+            65,
+            84,
+            84,
+            84,
+            64
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            64,
+            37,
+            38,
+            61,
+            64,
+            57,
+            41,
+            54,
+            50,
+            73,
+            41,
+            41
+          ],
+          "6": [
+            73,
+            83,
+            76,
+            50,
+            73,
+            36,
+            73,
+            88,
+            61,
+            64,
+            48,
+            75,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            45,
+            54,
+            73,
+            53,
+            47,
+            61,
+            60,
+            60,
+            59,
+            58,
+            65,
+            60
+          ],
+          "8": [
+            45,
+            31,
+            37,
+            47,
+            39,
+            62,
+            60,
+            36,
+            32,
+            39,
+            69,
+            43,
+            31,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            52,
+            49,
+            51,
+            42,
+            55,
+            57,
+            37,
+            52,
+            54,
+            43,
+            52,
+            41,
+            60
+          ]
+        }
+      },
+      "transfers": {
+        "other_seeds": {
+          "17": [],
+          "29": []
+        },
+        "weeks": {
+          "10": [
+            72,
+            60,
+            49,
+            44,
+            46,
+            52,
+            48,
+            62,
+            69,
+            54,
+            72,
+            69,
+            50,
+            49,
+            64
+          ],
+          "11": [
+            25,
+            41,
+            24,
+            53,
+            38,
+            32,
+            51,
+            34,
+            35,
+            43,
+            43,
+            59,
+            28,
+            28,
+            40
+          ],
+          "12": [
+            44,
+            49,
+            48,
+            53,
+            41,
+            49,
+            56,
+            35,
+            49,
+            58,
+            51,
+            52,
+            46,
+            39,
+            59
+          ],
+          "13": [
+            46,
+            47,
+            38,
+            36,
+            55,
+            61,
+            47,
+            38,
+            37,
+            56,
+            46,
+            56,
+            51,
+            49,
+            42
+          ],
+          "14": [
+            66,
+            55,
+            49,
+            54,
+            51,
+            83,
+            31,
+            53,
+            54,
+            44,
+            79,
+            49,
+            54,
+            37,
+            50
+          ],
+          "4": [
+            61,
+            83,
+            74,
+            42,
+            70,
+            59,
+            63,
+            53,
+            82,
+            56,
+            65,
+            84,
+            84,
+            84,
+            64
+          ],
+          "5": [
+            49,
+            51,
+            36,
+            52,
+            37,
+            38,
+            61,
+            64,
+            57,
+            41,
+            54,
+            50,
+            73,
+            50,
+            41
+          ],
+          "6": [
+            73,
+            83,
+            76,
+            58,
+            73,
+            36,
+            76,
+            88,
+            61,
+            64,
+            51,
+            75,
+            79,
+            53,
+            80
+          ],
+          "7": [
+            69,
+            73,
+            53,
+            62,
+            54,
+            73,
+            55,
+            47,
+            61,
+            60,
+            64,
+            59,
+            58,
+            65,
+            60
+          ],
+          "8": [
+            45,
+            31,
+            37,
+            63,
+            39,
+            62,
+            59,
+            53,
+            33,
+            39,
+            68,
+            50,
+            26,
+            74,
+            58
+          ],
+          "9": [
+            67,
+            63,
+            52,
+            48,
+            51,
+            42,
+            69,
+            57,
+            46,
+            40,
+            53,
+            51,
+            52,
+            46,
+            60
+          ]
+        }
+      }
+    }
+  },
+  "position_level_factors": {
+    "10": {
+      "DEF": 1.0277785224753861,
+      "FWD": 1.02792018165282,
+      "GK": 1.1037357258697453,
+      "MID": 0.9229116784459299
+    },
+    "11": {
+      "DEF": 1.019799215938281,
+      "FWD": 1.0387412548814898,
+      "GK": 1.0991501219725668,
+      "MID": 0.9368675235528605
+    },
+    "12": {
+      "DEF": 1.0082398625616846,
+      "FWD": 1.050289475708393,
+      "GK": 1.1071255992975013,
+      "MID": 0.9537555281075667
+    },
+    "13": {
+      "DEF": 0.985913880209535,
+      "FWD": 1.072814053611179,
+      "GK": 1.0844133886036682,
+      "MID": 0.96253717517824
+    },
+    "14": {
+      "DEF": 0.9972163501767236,
+      "FWD": 1.066394798753506,
+      "GK": 1.07302629180875,
+      "MID": 0.9585196082724343
+    },
+    "4": {
+      "DEF": 1.0,
+      "FWD": 1.0,
+      "GK": 1.0,
+      "MID": 1.0
+    },
+    "5": {
+      "DEF": 1.0040061770330828,
+      "FWD": 1.0376470040637977,
+      "GK": 1.1098657958893485,
+      "MID": 0.8944248519653916
+    },
+    "6": {
+      "DEF": 1.0401779550955677,
+      "FWD": 1.000860996318597,
+      "GK": 1.1634035230822832,
+      "MID": 0.9300543602152118
+    },
+    "7": {
+      "DEF": 0.9900817769357476,
+      "FWD": 1.0491950554915817,
+      "GK": 1.0677538002639722,
+      "MID": 0.9564053495617699
+    },
+    "8": {
+      "DEF": 0.9925817329918228,
+      "FWD": 1.0619437063082222,
+      "GK": 1.0671357165263935,
+      "MID": 0.9355429621812101
+    },
+    "9": {
+      "DEF": 1.0244688600385787,
+      "FWD": 1.0368761404352724,
+      "GK": 1.10686645321063,
+      "MID": 0.9288110731897831
+    }
+  },
+  "power": {
+    "conservative_test": "one-sided t test with 9 degrees of freedom, the spread no lower than the independence floor",
+    "independence_floor": "standard deviation of the member-week differences over the square root of the members per week",
+    "members_per_week": 15.0,
+    "power": 0.8,
+    "test": "one-sided z test, the weekly-mean spread seen here taken as known",
+    "weeks": 10
+  },
+  "provenance": {
+    "arm_table_digest": "sha256 of the arm's decided table as pandas to_csv writes it, without the index and with LF line ends, encoded as UTF-8",
+    "arm_tables": {
+      "10": {
+        "boosted_appearance": "db28f4e0e51a511fbf94d92df37283c7d3af38a4eca1e85d9a639500a1686520",
+        "boosted_pair": "378a418e8b5874eb1f4c6d558b60cac1d0e33707a295c39fa8943395584eb3e5",
+        "boosted_points": "1439c79ed38dab83f0800d43dc96884e5f30c5e72eadacddf6bb814262358f18",
+        "control": "9cbb5df631c1aa0af2811d922f9ca230ca34d0ee6f01dce4b068c534e8b4aaad",
+        "defcon_sharp": "5c53c4ee7e609845c9ed88468d6ea902e97f5b0d8eec2531e8dc69c1b1b055e3",
+        "oracle_appearance": "1a97ee2b1a925def3a1b868df9313e5fef84a1a5feee91b832ddb0bfa6d4bceb",
+        "oracle_conditional": "97180e7e9fb5a2b1b90a01cf16e731eb99702b82368cf84b0340bcc7e8a9718c",
+        "oracle_defcon": "3e2adf93d934dd2e3959e2f1e151362578c7a6bc715501e2b5f389721383978a",
+        "oracle_points": "d0ca292ffe8cfc5b795c0d3fc461567e3638a7860f5801736f028b400e1c5058",
+        "oracle_position_level": "dea7e8b8813e2a43fd7a51387dbcd02577f57235f5307c8eb113fa77d89c759e",
+        "position_level": "f3451059f7b94102aa107542022c0b324bcea286973122de7410a293ff7c8e9a",
+        "pre_repair": "6487249e72ab2bb32047660e5303d92508c64fb99dd17c871e60bc7a8085e968"
+      },
+      "11": {
+        "boosted_appearance": "62fb79da859c9a4f3bec3d1c9c82f1da4fa5c4aff093a9cd4ab7bd688a3dc5d5",
+        "boosted_pair": "8b691d5e5809a53fb7e62315c1624e7d3701ac96ec3724919a0c88bcf6a65f8e",
+        "boosted_points": "2e22e4989f63eef6bbf23adc4a3c3bbd3d92937e5499d5612eddd8df799c9b46",
+        "control": "e394b505e53966f956e38a78a14e9ee83c0335cfaf9e501d784bf48cd7e0bff5",
+        "defcon_sharp": "d00a7d1eeb15182bed5582f228f320c9d4fff4efe171400363c88088c27ae7a0",
+        "oracle_appearance": "dbfdf760816c1070b8b24851913d4aa75c0cd489af439e24cbd12b81f3f39fa3",
+        "oracle_conditional": "9e5fda96ed802ac01ea0a1c86a81a5e49faff4582cf5ab1874e68b255e709b2b",
+        "oracle_defcon": "3798f2d42bd75ae9097fadceab0dae1963da706b313ba34426c3312d1e5581b2",
+        "oracle_points": "d4b0b29ee2111d062705b538eba6291f51e99d6c37db0a208c7c174767109333",
+        "oracle_position_level": "4bfef49940fbdc88bb63696c3a1cd90d80473282fe6bddea4eb90c7ee9b580d0",
+        "position_level": "a18bfc75c035053d1981140a1246e7e731249027b4cb09ff1ad5163346dde0d1",
+        "pre_repair": "1e06f3ebb7840609bdf7191e7465f401b30c2731d16385d21d9e2fc9e064590d"
+      },
+      "12": {
+        "boosted_appearance": "591e0143345f2c02ec8ec9fb8ae3747066653f862a8511ab7afb668a3a47a06b",
+        "boosted_pair": "bbdee8dd3d6429afc75247266a968b01be92a6b7af5ed99713a80f25b78bf08b",
+        "boosted_points": "b3db2bbbee773ad6644f5067a4da48d384cd401bb0bfceae06c644d6083dabb0",
+        "control": "bbd1b96b39a90630ce3c6b874d93e2d16d84faf6adf2d9a3e691ddae748ce872",
+        "defcon_sharp": "a23dd03a73b70f13e16ab6d68efd0cc1b2ac69e4a1cb5b09a394fa3bf61604b1",
+        "oracle_appearance": "894b5cc631704c1d3c8a095485063d959d2499b942c73e992d18d14643ddff26",
+        "oracle_conditional": "11ba871185e867c4aad399ec0fed0bad3b34ccf3bb69aa361659ac320a42dfd1",
+        "oracle_defcon": "3c071f84c258efb2b430b749ac6495994c7b99c873ebd2429615238e0c15dcf6",
+        "oracle_points": "83d5e9e6c512c71a6c043dd4a9eae0b023c8675c8ba1f750bac395e4c32d66da",
+        "oracle_position_level": "6b8ae80d0ab4c664a1009fea239a1406b653956deac9563a591dd0d719f3fac5",
+        "position_level": "392fb46874420e6e76ae66c7b182acb3b61dec5a41a02bda65ef761f12bfa5c2",
+        "pre_repair": "941a5bb1b9001f6e673cbbf1098dc9d8c939539a91eee0ac2e92bd07d2824dee"
+      },
+      "13": {
+        "boosted_appearance": "debc62b3b72593fb548e7bc7ba6fe50e359a84a220326ac1ccec2f23af64ded4",
+        "boosted_pair": "c4537cb3de2afea55d6f9f91474199252e6d883218ac4e9460dfeb830f54cdd8",
+        "boosted_points": "863f65314a9d6da862abbb496e03e23af7f9f08f9000d4ff66ccdf6c29ca21bc",
+        "control": "7874d37e26667a020b54099aa5659c75c205e27e2a120076d4d5a2b1f504e4d0",
+        "defcon_sharp": "fe3b990b09f64426ee41a1fea4fbbfd22a31a57cb38ee72a3dc0bd09e4ea4358",
+        "oracle_appearance": "ec65280dc1cc8497ee4974abaa80c75fb2d6c4cfeb89e0c919cee6582e521125",
+        "oracle_conditional": "b0ca5624f6cff0d36a02af905899af65004260982e415b84bb2f6860320c6931",
+        "oracle_defcon": "90ec6691c2f3d42e4588c7d7ac9e609d7d616b3356a61737d17cfe1c0ab4eb3a",
+        "oracle_points": "f78ad9c2bedc17bb520560691044b93f980db70b8fd32b24877e9f6989491d7f",
+        "oracle_position_level": "0ff504391d9f768d63cbb927d54c1df847dfe0184f0e6c914649466a22087c77",
+        "position_level": "c95783c674854fba0c2cb6f39105175239c97a2c172455b440b631d58e3ee970",
+        "pre_repair": "203387e32b69d9acaffd53a86d06961a0d06ec30da1d7dd460f645a3c84e2cf0"
+      },
+      "14": {
+        "boosted_appearance": "dd637be9f7849c5dc097b722861dbc912dfaa3186b86149dc1f93a1cc594fad4",
+        "boosted_pair": "808ad09cbe7ac372aa26ae306dd912b46f8e84e99385d5907c00e5b6a33c7040",
+        "boosted_points": "0cf43f66e6c563619420daee4c22218e4d56b421855f0c5c58711403ffcd2d07",
+        "control": "425fcc261d6ce2bd5ad58f9840c172707be02b59bef05ae48a8821256c0baebf",
+        "defcon_sharp": "0f9c9b154cdf803ed500a8294b170d5018c93e8922c3e995fcfdbc3172aab758",
+        "oracle_appearance": "c28d994940f77ec2107a1d186eb67789c03142338abe4dbd8c0c5d66d0ab943a",
+        "oracle_conditional": "ea01baf0415d1f638749899f0af7a606affbbb10a6c834c9ffe10cd242cc7b97",
+        "oracle_defcon": "45cb238a9f6559a306d92304c2fed58163bc8f621b466970b226e79a06c83271",
+        "oracle_points": "8150a04aafe19974f096007a97030854997465596fabda3a063c7b68c1a77236",
+        "oracle_position_level": "0c9636b65b757863301cef32e278ff9196a2869a9c668e0a7d30840b4e8ab65a",
+        "position_level": "1de24acdff2d720c9a9dce65c5cdca99bd73a4d967ca1468705ddf03e7c15484",
+        "pre_repair": "e2d9787894ec4adacec169c8b3ee6327dca5119d2c96465d7b9921a833a5dfc2"
+      },
+      "4": {
+        "boosted_appearance": "e381cccbc678591dc82a6191f9a436c3c80a73e4331149d639f18575c35d6f05",
+        "boosted_pair": "9e09b3cf25f53174578e98cd1c02a6b355c3f0c54577e261aa54b6f190645edb",
+        "boosted_points": "73ce4b7d754e1561b5359ed20854128cb7b71a38faa8f9c309dae699dc806b6c",
+        "control": "914e17dd874f728d1b9744904bb8a389f4d5b03aab03ffaa934aea78fff20f32",
+        "defcon_sharp": "905ee69dce605a8ac46a10a6911acdd563e00c9d25b19532177c76ac526473e6",
+        "oracle_appearance": "c9fb838923382fbbe50b5a82ac9dcb9a8e047c0d14b07aed74d47b8c20c04b59",
+        "oracle_conditional": "6706dae814dbc0b5a6fd5560e152b8ec6c7676eb1b20b37869cd6b7a5261d839",
+        "oracle_defcon": "c6bbeb219b9be8c2114487076408607725e303105380b777e723ee0aca34ce3d",
+        "oracle_points": "fe0f34cbbd7aeb7d68bf82539a87c59582ce37ab18b81ad2b62cd8228e7a9354",
+        "oracle_position_level": "03abfabaffea42a58291b5502a05e3afa59400ef1b3ec3164e021945b2c049ae",
+        "position_level": "914e17dd874f728d1b9744904bb8a389f4d5b03aab03ffaa934aea78fff20f32",
+        "pre_repair": "e2e0ef0d2e26dcce31e6940b2d6fc46617cb595965cd03aa07baa759e6f0cafc"
+      },
+      "5": {
+        "boosted_appearance": "4d0ed26337be881a19e9f1c9281ceaba4dc6c5121290917dec0fd7255373e8fa",
+        "boosted_pair": "ff65074d8d9792b113901b2765ed6388d830714e94556d5189dc30a311182898",
+        "boosted_points": "19dbbfc9a2f925ddd87d05046b43fd4370e183dca531531f9dbba68f1851bc7b",
+        "control": "f46f12652c4e90944a09c510d6cdcf24b0ede506dec13171a5893e29b7288447",
+        "defcon_sharp": "7bbfcac3ce0d52db82d0543a34a0c161daeae0ce0ca59f5186ab76dc4db4aa0b",
+        "oracle_appearance": "880ed26c2cd2be1b2b02ab6c13ef721e83f82b5f2d3e05f2382817ce48cec34b",
+        "oracle_conditional": "507f37d6eca49a8414cb264bdbf7d4834cf23201a2a7a0311e1269243b1c7f69",
+        "oracle_defcon": "acdf78fb9e0ff53d0131bd8f8ada210957180d64017d79d242e3bc6708559f74",
+        "oracle_points": "a39a23822a0df89d4464da886c95839a79033a63a90d0e9fdb7ff9f6997b267c",
+        "oracle_position_level": "f694d5194d8e8108e118acdccfe67ed34715f028672c30f9faabdb5fe6d0fbe7",
+        "position_level": "0fbd843275fe46eead5c2978c17ba1e2f3bf06b53fca465d8ac6e48c5389f30b",
+        "pre_repair": "8558f081b648319c03249b771487098dcb3d8ac440ed3b85a31391f47094a250"
+      },
+      "6": {
+        "boosted_appearance": "7f2939a3b5df5c6468c9f509fdb0baaa009831ce9f2dc000baffd3fe3f7b8e09",
+        "boosted_pair": "23c5c0f83b37f443a7a16365814e49d6f0205ab3b49fc7dd89650e520dbe787d",
+        "boosted_points": "aecd6d547a1a3da41dfd9a99cca67d466f3115869d1f9af4dba7b2bdcd3ce60e",
+        "control": "7b4d5d9e73e0cb0c0734da0eeaac0ef42566576fcf694d25da3fed1d005d98c8",
+        "defcon_sharp": "63c0bbcd2d7f98bd66896020023f8f2e35a141bce77d61b9b4032ca9280dc2b9",
+        "oracle_appearance": "c36b1a1d4ba54608318816a8ef626bc5cce97c15b25c2139d018be9820289f1f",
+        "oracle_conditional": "9e8b7a1bfab951279d0d86cf42c4d4b9d84f8c319141fcf7c27730faf08e82c7",
+        "oracle_defcon": "8453f9e1f4fd2c3273c7886def54b67e8cc927047a2b413a268ea511404d0cbc",
+        "oracle_points": "91abfc41858e007c8d4ee86b89fae1951fc32950a38da3e40b365af476c1e805",
+        "oracle_position_level": "f5836b90c79eea7d073eb4797bfb9becd9c7f0b2b828647ff46bbc0966f59770",
+        "position_level": "53ee5a93e4b79dd42612343e0eaa5701520657a1e3fbd1899a4b74f9442ea09a",
+        "pre_repair": "8674e916291e155d267e5813b3e7220daa70cf59d03e720333cb9b6bdb568b4c"
+      },
+      "7": {
+        "boosted_appearance": "7314760aabef7a206cbe45af2492368c5f800b3673a3b86d1a9094f4ce11b9ea",
+        "boosted_pair": "095952f28e39a411e993454ad1e9e73f63ff155c9fd37e82272bd7a801d69ef2",
+        "boosted_points": "eb5afa747ccb0692f833b3c2a923e9693a58d5d3af2f00d310b26d67012a367d",
+        "control": "e5150725faa50f02bc62a75f8875a5c05a08a293c6e4954c6ec01d699e79a227",
+        "defcon_sharp": "1a59bc848671433785f9643abc4f0eee78e3b6c95bccdb298723bb090fea87ff",
+        "oracle_appearance": "dbd9d5b8206dd27e8ee3e8140d1b7a4f1fe2fdd6d2ff66abeb662b93e38be34e",
+        "oracle_conditional": "74d9cc14791d1ab822ae79440595bfce2d3cd73aea00cdcaec60126748ed2d3a",
+        "oracle_defcon": "4e2ffd4c61209089c510ec99c92bddcf7298e54448602d7b3a43cf928227d1b8",
+        "oracle_points": "dc766c4b0fa1f520425d480af9f87e704cabf4a351aee9ecfeb2ead0c9743e07",
+        "oracle_position_level": "e22a65c25353c7371bf9a6c911d5b7c25ac0838ef8a979165808a209fc7b19a8",
+        "position_level": "adb7061128d31489bd5c6deb36e7a2efeb68e3986ce3e607f878e57794a3f021",
+        "pre_repair": "34c067eaa19a9ca6f85b436e1ffe83a33a42e64b739aad672769edbdb49c1445"
+      },
+      "8": {
+        "boosted_appearance": "d11e2c76d51e88e89e47db8c51beffb4b4c90dcb323d906dc95446bd09f73962",
+        "boosted_pair": "a4d6f5bc8959df8dc500884b8f4873299d8a4139644289b33c628dbae1893b85",
+        "boosted_points": "22f9a6937c9c9e23646134c0d3e576071bdd113cc2c99cfc27a1f994bf85b314",
+        "control": "25e7b6247a13872c53974e64aef3e4d32abe6c7e79e6b26adb087a4baf39d904",
+        "defcon_sharp": "195638113cb624aaa7e6e1c5ef1aff5ccd6d2930159be858620baf8d1714fbf7",
+        "oracle_appearance": "370fbfc2d1faa3f3d6f5f1ea467a94b1161bb28b5126b6041774abf1edde8656",
+        "oracle_conditional": "ac6c5238de2d6ba19d0d9971f67209d854d1fa0f2334b39274a78cc451f53796",
+        "oracle_defcon": "f7707e58b0758242d41454e4c57c6fec27113a4ea9aa306d597a2f569b3be779",
+        "oracle_points": "9669bbf82fb5e8dca52e3b4a6672948d08d96aabc278fc14a09cd35751247f53",
+        "oracle_position_level": "6b06f24723a38a92682ba0198f831d5b2948d376ffb39d6e826b3ae20a213825",
+        "position_level": "813904960d3635359980ddc474f433a117b8f719c25d34e1f41515837c541f84",
+        "pre_repair": "5fc30dbee13cd8557932fa7f7e54e88e896dcaaf89ab2d64894320bd7f1b45dd"
+      },
+      "9": {
+        "boosted_appearance": "8e3b958fe9589ca563e1d7d9991b24a1e6ad8eecd0e85d791509ffafefb7fa48",
+        "boosted_pair": "337df61b5894475b34b704baa4dc3c5d9dd1d7cae2001dd16661a0635a540a66",
+        "boosted_points": "3d3db276920258f1cf758c540c809dcbe6d9f41bb9f37b5289e304002f1da71e",
+        "control": "88b3fa54c3dd2b9d86eccdcc1307dfd4279a0105daf9cccb20b1c0dbe0fddb8a",
+        "defcon_sharp": "9fbb37ccd6415f8afa866bfeddf070ae3bc309e33c5205591220e539029bf101",
+        "oracle_appearance": "575ff8cf9151c05697e8ccab1d07a861c8a885794291c02d69dbf0fcecabd2f6",
+        "oracle_conditional": "f0f9a517bda477189a493c1f804573a7ab1de917955886f8fc472059be1d1d9c",
+        "oracle_defcon": "794aba865a2feebc30a796e795e2e20ae5a46f1d4d222817dca6a99d220af721",
+        "oracle_points": "f39c84719f8ce87c2329b2b610a0c7d8582b1f7c8d33e71ba24a9a0d6a7fcc7b",
+        "oracle_position_level": "cd42d8419925b0f3d268d730ecd8250bf8f579674884246376a08bd9c23fb0f1",
+        "position_level": "539e1d6a49219915ba122595ac85bae0bffad51ab3a9bdf6e89c7fad45176b5a",
+        "pre_repair": "3a7461fe0bca7ea32f3a6c7f803fe7dc22365e26df1d313581ea76589ec30326"
+      }
+    },
+    "checking_commit": "90ff1c2e7fb26f9158c6cde9484355ab0f3208d8",
+    "inputs": {
+      "models-gradient_boosting.pkl": "5a6ca680eda41195a90007440f00c2467acf15216cd51b9453078e1aacf5ba2a",
+      "models-gradient_boosting_points.pkl": "d6b4129f42dbd32ad2e78c86f255896f926b54de3ed15d3377e12823658386ff",
+      "models-linear.pkl": "8e3aa21f8aaa6fef093db3ce87885d720fa90b5010ae50a0ef73efde7f457157",
+      "training.pkl": "166498db1975b3c69523083b0dfe682f52f5752ca49f409bc886fd077b948c69"
+    },
+    "preparing_commits": [],
+    "result_files": 572,
+    "result_files_naming_their_week_file": 0,
+    "solving_commit": "bf12b7f6d39e425966bc1bc6126b40894428fed9",
+    "table_code": {
+      "compared_with": "bf12b7f6d39e425966bc1bc6126b40894428fed9",
+      "modules": {
+        "scripts/_forecast_replay_arms.py": {
+          "bytes_identical": false,
+          "code_identical_without_docstrings": true
+        },
+        "scripts/_forecast_replay_defcon.py": {
+          "bytes_identical": true,
+          "code_identical_without_docstrings": true
+        },
+        "scripts/_forecast_replay_prepare.py": {
+          "bytes_identical": true,
+          "code_identical_without_docstrings": true
+        },
+        "scripts/_forecast_replay_weeks.py": {
+          "bytes_identical": false,
+          "code_identical_without_docstrings": true
+        }
+      }
+    },
+    "week_files": {
+      "10": "c79b27683184461f44481d022ca141ab8cd780b9d3f8ad417523fe489e4a5f7c",
+      "11": "5c5c30dce427b92532525f1265acdae62dc64148390689c6f1f6246099611533",
+      "12": "670551d0ed036e1065501c99ce06da095c76b8df95b74bbdb6d05d71ec599c71",
+      "13": "3bc22cd476ee4d20be431f4388f0ebcc107c0dbfc9533a9a528d7b71705532eb",
+      "14": "b82ef05a387412966e1a0679e5c3d7f0d8a6f79d50dff4297cc1c41412ca49c5",
+      "4": "717fbe18574420121ef26f497e8c5b88bb92f35b005dd02380b1c06b631687dc",
+      "5": "e8c0257e2ff092541c04483ece62c66691f17a7566a6c3a7c75c9af62b396e9b",
+      "6": "8f15e73af360cfd7de84ca954573cc7f33fb62901d59b99a5ab298ec60a2e334",
+      "7": "8d845afe09df86690e8d636c865860fc77c60d3fce490b077cebabf6ebafad97",
+      "8": "0cfd009ccd707c59e5ebc77f7584b081a8ae08f9f9cbe074e99305f0abe3976f",
+      "9": "bd66731aa85d78ba4aeb38c9d9eb932dcfdd8b84d2758acbf712d4079fc692ad"
+    }
+  },
+  "published_reproduction": {
+    "by_gameweek": {
+      "10": {
+        "compared": 15,
+        "equal_captain": 14,
+        "equal_points": 0,
+        "equal_squad": 0,
+        "published_chip": 0
+      },
+      "11": {
+        "compared": 15,
+        "equal_captain": 14,
+        "equal_points": 1,
+        "equal_squad": 0,
+        "published_chip": 0
+      },
+      "12": {
+        "compared": 15,
+        "equal_captain": 15,
+        "equal_points": 2,
+        "equal_squad": 1,
+        "published_chip": 0
+      },
+      "13": {
+        "compared": 15,
+        "equal_captain": 15,
+        "equal_points": 15,
+        "equal_squad": 15,
+        "published_chip": 0
+      },
+      "14": {
+        "compared": 15,
+        "equal_captain": 15,
+        "equal_points": 15,
+        "equal_squad": 15,
+        "published_chip": 0
+      },
+      "4": {
+        "compared": 15,
+        "equal_captain": 14,
+        "equal_points": 0,
+        "equal_squad": 0,
+        "published_chip": 0
+      },
+      "5": {
+        "compared": 15,
+        "equal_captain": 14,
+        "equal_points": 2,
+        "equal_squad": 1,
+        "published_chip": 0
+      },
+      "6": {
+        "compared": 15,
+        "equal_captain": 14,
+        "equal_points": 1,
+        "equal_squad": 0,
+        "published_chip": 0
+      },
+      "7": {
+        "compared": 15,
+        "equal_captain": 14,
+        "equal_points": 0,
+        "equal_squad": 0,
+        "published_chip": 0
+      },
+      "8": {
+        "compared": 15,
+        "equal_captain": 15,
+        "equal_points": 2,
+        "equal_squad": 2,
+        "published_chip": 0
+      },
+      "9": {
+        "compared": 15,
+        "equal_captain": 15,
+        "equal_points": 3,
+        "equal_squad": 2,
+        "published_chip": 0
+      }
+    },
+    "compared": 165,
+    "equal_captain": 159,
+    "equal_points": 41,
+    "equal_squad": 36,
+    "other_points": {
+      "other_squad": 124,
+      "same_squad_and_captain": 0,
+      "same_squad_other_captain": 0
+    },
+    "published_chip": 0
+  },
+  "qualification_rule": {
+    "decision": "transfers",
+    "every_seed": true,
+    "lower_endpoint_above": 0.0,
+    "minimum_mean_gain": 0.1,
+    "seed_invariant_decisions": true
+  },
+  "repository_commit": "fafa797ec05eb6998f62587fe66a9fa3bde67fa7",
+  "repository_dirty": false,
+  "rerun_check": {
+    "earlier_commits": [
+      "665f8b8caa503b8a748c5283f3a6a4e2cd560454"
+    ],
+    "tasks_by_arm": {
+      "boosted_appearance": 66,
+      "boosted_pair": 66,
+      "boosted_points": 66,
+      "control": 66,
+      "defcon_sharp": 66,
+      "oracle_appearance": 22,
+      "oracle_conditional": 22,
+      "oracle_defcon": 22,
+      "oracle_points": 22,
+      "oracle_position_level": 22,
+      "position_level": 66,
+      "pre_repair": 66
+    },
+    "tasks_compared": 489,
+    "tasks_differing": [],
+    "tasks_not_compared_by_arm": {
+      "defcon_sharp": 66,
+      "oracle_points": 15,
+      "position_level": 1,
+      "pre_repair": 1
+    }
+  },
+  "season": "2026-27",
+  "solver_seeds": [
+    0,
+    17,
+    29
+  ],
+  "solves": {
+    "by_status": {
+      "OPTIMAL, tie-break proved": 8580
+    },
+    "count": 8580,
+    "limits": {
+      "deterministic_time": 5.0,
+      "search_workers": 1,
+      "search_workers_read_from": "configured solver",
+      "wall_clock_seconds": 600.0
+    },
+    "unproved": []
+  },
+  "solving_commits": [
+    "bf12b7f6d39e425966bc1bc6126b40894428fed9"
+  ],
+  "states_planned_on_capture_prices": {
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "4": 15,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0
+  },
+  "t_interval": {
+    "degrees_of_freedom": 10,
+    "level": 0.9,
+    "unit": "weekly mean"
+  },
+  "week_checks": {
+    "10": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 9.880984919163893e-15,
+      "largest_refit_points_difference": 1.865174681370263e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 667,
+      "zero_chance_players": 0
+    },
+    "11": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 9.2148511043888e-15,
+      "largest_refit_points_difference": 1.9095836023552692e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 667,
+      "zero_chance_players": 0
+    },
+    "12": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 8.881784197001252e-15,
+      "largest_refit_points_difference": 2.531308496145357e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 668,
+      "zero_chance_players": 0
+    },
+    "13": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 8.43769498715119e-15,
+      "largest_refit_points_difference": 2.5757174171303632e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 669,
+      "zero_chance_players": 0
+    },
+    "14": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 1.0436096431476471e-14,
+      "largest_refit_points_difference": 2.5757174171303632e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 670,
+      "zero_chance_players": 0
+    },
+    "4": {
+      "chances_restored": true,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 0.0,
+      "largest_refit_points_difference": 1.4654943925052066e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 610,
+      "zero_chance_players": 0
+    },
+    "5": {
+      "chances_restored": true,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 0.0,
+      "largest_refit_points_difference": 2.4202861936828413e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 610,
+      "zero_chance_players": 0
+    },
+    "6": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 1.1712852909795402e-14,
+      "largest_refit_points_difference": 3.3084646133829665e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 610,
+      "zero_chance_players": 0
+    },
+    "7": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 1.3988810110276972e-14,
+      "largest_refit_points_difference": 3.2862601528904634e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 626,
+      "zero_chance_players": 0
+    },
+    "8": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 1.2656542480726785e-14,
+      "largest_refit_points_difference": 3.086420008457935e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 654,
+      "zero_chance_players": 0
+    },
+    "9": {
+      "chances_restored": false,
+      "largest_boosted_points_model_difference": 0.0,
+      "largest_refit_chance_difference": 1.3489209749195652e-14,
+      "largest_refit_points_difference": 3.4861002973229915e-14,
+      "largest_sharp_term_served_difference": 0.0,
+      "modelled_players": 659,
+      "zero_chance_players": 0
+    }
+  }
+}

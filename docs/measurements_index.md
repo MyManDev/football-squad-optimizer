@@ -1,5 +1,19 @@
 # Measurements Index
 
+- 2026-12-08. [Forecast candidates on the settled league weeks](research/forecast_candidate_replay.md)
+  ([paired decisions, seeds, hindsight arms and diagnosis](research/forecast_candidate_replay.json)).
+  The control, five candidate forecasts and the pre-repair reference were decided from every
+  member's recorded GW4 to GW14 state, 165 member-weeks, on the one-week plan with transfers
+  and on the fixed fifteen; the control goes through today's recipe and each candidate
+  through that recipe with one change. No candidate met the rule fixed before the first
+  solve. The closest, a defensive contribution term with an estimated prior weight (built
+  after the diagnosis and the defensive contribution oracle were seen), gained +0.152
+  [−0.067, +0.352] per decision with transfers; the walk-forward position level +0.188
+  [−0.261, +0.636]; boosted conditional points +0.242 [−2.000, +2.558]; boosted appearance
+  +0.030 [−0.339, +0.382]. Seeds 0, 17 and 29 gave identical decisions for these seven arms,
+  and all 8,580 solves proved. Hindsight on defensive contribution, solved at seed 0, was
+  worth +4.133 [+2.673, +5.564] per decision. Descriptive only.
+
 - 2026-12-06. [Where the fixed fifteen lose points](research/advice_eleven_loss.md)
   ([447 decisions, lineups and paired intervals](research/advice_eleven_loss.json)).
   Across 150 paired league decisions, playing-starter choices cost the advice 715
