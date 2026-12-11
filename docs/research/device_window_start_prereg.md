@@ -248,3 +248,25 @@ session chooses. The resumed sitting is the same reading:
 
 The driver gained `--resume-from`, and the record builder takes one `--timing` log per
 sitting; neither change touches the timed path.
+
+## Amendment after the load rule stopped the second sitting
+
+Added on 8 December 2026 after the second sitting stopped, before any further run.
+
+The second sitting started at 13:57Z at commit de602fcbe and reported runs 48 to 83, with
+no void cell; its worker files match the first sitting's build, file for file. Its next
+cell, runs 84 to 86, waited for a quiet check from about 15:20Z: the owner's own use of the
+PC kept the performance-core processors above 10 percent at every one of its 60 checks
+(11.1 to 34.7 percent), and at 16:28Z the driver stopped under the load rule's hour limit,
+as declared. The cell never started, so no outcome could enter the stop. Runs 84 to 107 and
+the repeats of the void cells of runs 42 to 44 and 45 to 47 have not run.
+
+The reading resumes in a third sitting on a quiet machine, at a time the coordinating
+session chooses, on the terms of the amendment above: it runs the declared order from the
+first cell not reported in full (runs 84 to 107), then the void cells still owed a repeat,
+each once, in the declared order (`--resume-from` with both earlier sittings' logs).
+Everything the amendment above keeps unchanged stays unchanged; the record states whether
+the third sitting's worker files match the earlier builds, and a run's probe is flagged
+against its own sitting's median. If the load rule or an operator stop ends the third
+sitting too, it is recorded the same way, and the reading continues only under a further
+amendment.
