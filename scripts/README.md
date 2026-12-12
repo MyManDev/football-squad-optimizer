@@ -74,6 +74,7 @@ column is the author date of the file's last commit when this catalogue was last
 | `run_measurement_preflight.py` | operational | validates a `docs/*.json` record; ADR 0003, `docs/measurements_index.md` | 2026-08-16 |
 | `run_week.py` | shim | `squadopt.platform.weekly_operations`; `docs/weekly_runbook.md` | 2026-10-12 |
 | `seed_entry_registry.py` | operational | `data/entries/registry.json`; `docs/weekly_runbook.md` | 2026-10-04 |
+| `settle_forecast_record.py` | operational | `--record` (the site's `<season>/forecast-record.json`): the actual columns a capture shows over and checked, by the weekly build's rule and with no forecast change; for the season's last gameweek, from the season-end capture; `docs/contracts/forecast_record_v1.md` | 2026-12-10 |
 | `smoke_backend_local.py` | operational | `docs/backend_free_hosting.md`; standard library only, writes nothing | 2026-09-26 |
 | `usage_report.mjs` | operational | prints counts per page, tool and step for a date range from the usage dataset; writes nothing; [ADR 0014](../docs/architecture/decisions/0014-usage-measurement.md) | 2026-11-09 |
 
