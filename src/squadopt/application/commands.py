@@ -16,9 +16,13 @@ from typing import Literal, Protocol
 import pandas as pd
 
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
+    live_event_outcomes,
+    live_payload,
+)
 from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_event_outcomes, live_payload
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import (
     CONTROL_MODEL_NAME,

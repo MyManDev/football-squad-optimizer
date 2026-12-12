@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from squadopt.data.errors import format_examples
-from squadopt.data.sources.fpl_live import FREE_HIT_CHIP, EntryTransferHistory
+from squadopt.data.payloads.fpl_live import FREE_HIT_CHIP, EntryTransferHistory
 from squadopt.live.rules import TRANSFER_HIT_POINTS
 
 # The two chips under which transfers consume no free transfer and cost nothing. Bench

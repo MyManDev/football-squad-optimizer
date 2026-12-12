@@ -42,7 +42,7 @@ from itertools import groupby
 from types import MappingProxyType
 
 from squadopt.data.errors import format_examples
-from squadopt.data.sources.fpl_live import FREE_HIT_CHIP, EntryTransfer, EntryTransferHistory
+from squadopt.data.payloads.fpl_live import FREE_HIT_CHIP, EntryTransfer, EntryTransferHistory
 from squadopt.data.timestamps import as_instant
 from squadopt.live.banking import TRANSFER_CHIPS
 from squadopt.live.free_hit import FIRST_GAMEWEEK

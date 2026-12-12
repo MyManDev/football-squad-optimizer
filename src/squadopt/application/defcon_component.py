@@ -9,13 +9,13 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, live_payload
 from squadopt.data.snapshots import (
     CapturedSnapshot,
     build_snapshot_id,
     payload_checksum,
     snapshot_fingerprint,
 )
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, live_payload
 from squadopt.data.timestamps import as_instant
 from squadopt.live.recommendation import InSeasonProjection, infer_season, read_inputs
 from squadopt.live.rules import read_season_rules

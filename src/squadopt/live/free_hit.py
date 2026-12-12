@@ -19,7 +19,7 @@ and the ledger's resolved to a squad that never existed.
 from collections.abc import Callable, Iterable
 from typing import Final
 
-from squadopt.data.sources.fpl_live import FREE_HIT_CHIP
+from squadopt.data.payloads.fpl_live import FREE_HIT_CHIP
 
 __all__ = [
     "FIRST_GAMEWEEK",

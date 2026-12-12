@@ -19,7 +19,7 @@ from squadopt.application.entries import (
 )
 from squadopt.application.forecast_record import CaptureReading, WeekOutcome
 from squadopt.data.errors import DataError, format_examples
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
     EntryPicksRecord,
