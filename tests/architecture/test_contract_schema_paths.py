@@ -8,9 +8,7 @@ that writes it or as a constant the tests read; none reads the schema when it ru
 (decision 6) puts the folder in one place, `squadopt.contracts.schema_paths`: its
 `contract_schema_path` answers the same relative path those modules built, so every write
 default and every test read is unchanged, and it refuses a name that is not `<name>_v<N>`.
-Seven modules now take their path from it. `platform.history_documents` still builds its own
-in `write_history_schema`, and leaves `ALLOWLIST` when #969, which edits that module, has
-merged; under the ratchet rule of ADR 0010 (Decision 4), `ALLOWLIST` may only shrink.
+All eight modules take their schema path from the resolver.
 
 Three checks hold this. Each `*_SCHEMA_PATH` constant is pinned to the literal it was before
 the resolver, so a change to the resolver that moved a schema fails here before a schema
@@ -18,7 +16,7 @@ equality test reads the wrong file. The scan reads every Python file under `src/
 reports a module when one expression names the `docs` folder followed by `contracts`: a string
 such as `"docs/contracts/x.json"`, a chain such as `Path("docs") / "contracts" / name`, or the
 arguments of `Path`, `PurePath`, `joinpath` or `os.path.join`; docstrings and comments are prose,
-not paths, and are not read. Only the resolver and the allowlist may name the folder. And every
+not paths, and are not read. Only the resolver may name the folder. And every
 path a pinned constant holds is a file git tracks.
 """
 
@@ -44,20 +42,6 @@ RESOLVER = "squadopt.contracts.schema_paths"
 
 #: The calls whose arguments are joined into one path.
 PATH_CALLS = frozenset({"Path", "PurePath", "PurePosixPath", "PureWindowsPath", "joinpath", "join"})
-
-#: The remedy and phase of an entry, as ARCHITECTURE.md's known violations write them.
-TAKES_THE_PATH_FROM_THE_RESOLVER = (
-    "write_history_schema takes its path from contract_schema_path once #969, which edits the "
-    "module, has merged; Phase 3"
-)
-
-#: Every module under `src/squadopt` other than the resolver that names a path into
-#: `docs/contracts` on 2026-10-13, with its remedy and phase: one, in `platform`. **It may only
-#: shrink.** If the scan reports a module that is not here, take the path from the resolver; do
-#: not add the module.
-ALLOWLIST: dict[str, str] = {
-    "squadopt.platform.history_documents": TAKES_THE_PATH_FROM_THE_RESOLVER,
-}
 
 #: Each `*_SCHEMA_PATH` constant and the literal it was before the resolver.
 FORMER_LITERALS: dict[tuple[str, str], Path] = {
@@ -283,24 +267,8 @@ def test_every_pinned_path_is_a_committed_file() -> None:
         assert literal in tracked, f"{literal} is not tracked by git"
 
 
-def test_only_the_resolver_and_the_allowlist_name_a_path_into_docs_contracts() -> None:
-    found = _modules()
-
-    assert RESOLVER in found, "the resolver is the one place that names the folder"
-    assert {
-        module: lines
-        for module, lines in found.items()
-        if module != RESOLVER and module not in ALLOWLIST
-    } == {}, "a module names a path into docs/contracts: take it from contract_schema_path"
-    assert sorted(module for module in ALLOWLIST if module not in found) == [], (
-        "this module no longer names docs/contracts: delete its entry from ALLOWLIST"
-    )
-    assert len(found) == 1 + len(ALLOWLIST)
-
-
-def test_the_allowlist_only_shrinks() -> None:
-    assert set(ALLOWLIST) <= {"squadopt.platform.history_documents"}
-    assert set(ALLOWLIST.values()) <= {TAKES_THE_PATH_FROM_THE_RESOLVER}
+def test_only_the_resolver_names_the_schema_folder() -> None:
+    assert set(_modules()) == {RESOLVER}
 
 
 def test_the_scan_finds_each_way_of_naming_the_folder() -> None:

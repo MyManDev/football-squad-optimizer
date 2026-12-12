@@ -6,7 +6,6 @@ configuration. A marker certifies the held inputs; activation remains a separate
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Mapping
@@ -23,6 +22,7 @@ from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE, publication_path
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import document_bytes, write_bytes_once
+from squadopt.data.digests import sha256_of_bytes as _digest
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.data.sources.club_news_capture import read_club_news_capture
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
@@ -76,10 +76,6 @@ def _object(raw: bytes) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise ValueError("A football bundle document must be an object.")
     return result
-
-
-def _digest(raw: bytes) -> str:
-    return hashlib.sha256(raw).hexdigest()
 
 
 def _preparation_target(role: str, path: Path) -> Path:
