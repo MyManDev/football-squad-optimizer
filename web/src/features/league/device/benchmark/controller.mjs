@@ -51,7 +51,7 @@ if (process.argv[2] === "build") {
   const gate = await iterator.next();
   if (gate.done || JSON.parse(gate.value).command !== "go") throw new Error("No launcher gate");
   const runtime = process.argv[2];
-  let server, browserServer, browser, page, solve, cdp;
+  let server, browserServer, browser, page, solve, cdp, stagesNode;
   let currentRate = 1;
   async function openPage() {
     page = await browser.newPage();
@@ -162,6 +162,63 @@ if (process.argv[2] === "build") {
             ({ count, repeats }) => window.deviceBenchmark.calibrate(count, repeats),
             command,
           )),
+        });
+      } else if (command.command === "stage-run") {
+        // One declared run: a new stage worker, an unscored warm-up, a kernel probe, then
+        // the scored run with the page's clock at the cap and this clock just outside it.
+        if (!page || runtime !== "browser")
+          throw new Error("Stage runs need the dedicated worker context");
+        const solverVersion = await page.evaluate(() => window.deviceBenchmark.stagesFresh());
+        const warmup = command.warmup
+          ? await page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
+              value: command.warmup,
+              ms: 120_000,
+            })
+          : null;
+        const kernelProbe = await page.evaluate(
+          ({ count, warmup }) => window.deviceBenchmark.stagesProbe(count, warmup),
+          command.probe,
+        );
+        const pageClock = Math.round((command.run.cap_seconds + 15) * 1000);
+        const result = await guardedBrowserSolve(
+          () =>
+            page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
+              value: command.run,
+              ms: pageClock,
+            }),
+          replaceOwnContext,
+          pageClock + 15_000,
+        );
+        emit({
+          event: "stage_sample",
+          label: command.label,
+          solver_version: solverVersion,
+          warmup: warmup && {
+            reply_kind: warmup.reply.kind,
+            elapsed_seconds: warmup.elapsed_seconds,
+          },
+          probe: kernelProbe,
+          ...result,
+        });
+      } else if (command.command === "node-stages") {
+        // Untimed Node work for the declaration's step 0: references and uniqueness.
+        if (runtime !== "node") throw new Error("Step 0 runs in Node only");
+        stagesNode ??= await (await import(pathToFileURL(nodeBundle).href)).nodeStages();
+        const result = stagesNode.run(command.run);
+        const uniqueness =
+          command.uniqueness_cap_seconds && result.reply.kind === "answer"
+            ? stagesNode.anotherPlan(
+                command.run.request,
+                result.reply.answer,
+                command.uniqueness_cap_seconds,
+              )
+            : null;
+        emit({
+          event: "node_stage_sample",
+          label: command.label,
+          solver_version: stagesNode.version,
+          ...result,
+          uniqueness,
         });
       } else if (command.command === "measure") {
         const { document, members } = command.problem;
