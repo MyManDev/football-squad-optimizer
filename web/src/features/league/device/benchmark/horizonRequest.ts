@@ -1,4 +1,5 @@
 /** The unadmitted worker's plain horizon request, outside the member page's bundle. */
+import type { HorizonBudget } from "../lp/horizon";
 import type { LpSolver } from "../lp/problem";
 import type { DevicePlanRequest } from "../requests";
 import { solveHorizon, type DeviceHorizonAnswer } from "../solve/horizon";
@@ -13,7 +14,11 @@ export type HorizonReply =
   | { id: number; kind: "refused"; status: string; stage: string }
   | { id: number; kind: "failed"; inputsUnavailable?: true };
 
-export function horizonReply(solver: LpSolver, request: HorizonRequest): HorizonReply {
+export function horizonReply(
+  solver: LpSolver,
+  request: HorizonRequest,
+  budget: HorizonBudget = "plain",
+): HorizonReply {
   const { id, document, entry, window } = request;
   try {
     if (
@@ -28,7 +33,8 @@ export function horizonReply(solver: LpSolver, request: HorizonRequest): Horizon
       request.priorityMain
     )
       throw new DevicePlanRefused("unsupported horizon selection", "plan");
-    return { id, kind: "answer", answer: solveHorizon(solver, document, entry, window) };
+    const answer = solveHorizon(solver, document, entry, window, undefined, undefined, budget);
+    return { id, kind: "answer", answer };
   } catch (error) {
     if (error instanceof DevicePlanRefused) {
       return { id, kind: "refused", status: error.status, stage: error.stage };
