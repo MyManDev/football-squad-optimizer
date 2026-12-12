@@ -99,6 +99,7 @@ reaches, and a backticked name is not a link.
 | [Rank-conditional shrinkage of expected points](rank_conditional_shrinkage_prereg.md) | Recorded in [rank-conditional shrinkage](rank_conditional_shrinkage.md): measured, not certified |
 | [Joint team-match sampler, zero atom and club block in one draw](moe_sampler_prereg.md) | Recorded in [the calibration reading](moe_sampler.md) and [the fidelity diagnostic](moe_sampler_fidelity.md): `candidate_within_gates` at the frozen seed 0, measured, not certified; not robust across seeds (added after the result, 2026-10-18, at `d3b9dab1`) and not a basis for a pin |
 | [Club-news join counts of the GW8 decision run](club_news_join_counts_gw8_prereg.md) | Recorded in [the GW8 reading](club_news_join_counts_gw8.md): 5 unique joins, no unmatched or ambiguous identities; 3 unapplied statements, routing #1006 items 3, 7, 4 and 10 |
+| [Crowd gap two by two: eleven or captain, same-week or lagged ownership](crowd_gap_two_by_two_prereg.md) | Recorded in [the two-by-two reading](crowd_gap_two_by_two.md): reading (c), no crowd edge over the component base |
 
 ## Reproducing a record
 
