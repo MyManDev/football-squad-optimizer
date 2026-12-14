@@ -500,19 +500,51 @@ describe("Lig Röntgeni", () => {
     const ranks = within(ranking!).getAllByRole("listitem");
     expect(ranks).toHaveLength(10);
     expect(ranks[0]!.textContent).toContain(names.get(XRAY_ENTRIES[9]!)!);
-    expect(ranks[0]!.textContent).toContain("3 niş oyuncu");
-    expect(ranks[1]!.textContent).toContain("2 niş oyuncu");
+    expect(ranks[0]!.textContent).toContain("2 niş oyuncu");
+    expect(ranks[1]!.textContent).toContain("1 niş oyuncu");
     expect(ranks[3]!.textContent).toContain("0 niş oyuncu");
     // The viewer's own row is marked as the league table marks it.
     const own = ranks.find((rank) => rank.getAttribute("aria-current") === "true")!;
     expect(own.textContent).toContain(names.get(XRAY_ENTRIES[0]!)!);
     const cards = [...picks!.children] as HTMLElement[];
-    expect(cards).toHaveLength(5);
-    // Three teams hold Demir: one too many for a niche pick.
-    expect(cards.some((card) => within(card).queryByText("Demir") !== null)).toBe(false);
-    const shared = cards.find((card) => within(card).queryByText("Player 34") !== null)!;
-    expect(within(shared).getByText("2/10")).toBeTruthy();
-    expect(within(within(shared).getByRole("list")).getAllByRole("listitem")).toHaveLength(2);
+    expect(cards).toHaveLength(4);
+    // Two of the ten teams hold Player 34: one too many for a niche pick in a league of ten.
+    expect(cards.some((card) => within(card).queryByText("Player 34") !== null)).toBe(false);
+    const rare = cards.find((card) => within(card).queryByText("Quill") !== null)!;
+    expect(within(rare).getByText("1/10")).toBeTruthy();
+    expect(within(within(rare).getByRole("list")).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("draws the first ten of a large league's ranking and the visitor's own row", async () => {
+    const template = mockLeagueMembersEnvelope.payload.members.find(
+      (member) => member.member_kind === "human",
+    )!;
+    const large = {
+      ...mockLeagueMembersEnvelope,
+      payload: {
+        ...mockLeagueMembersEnvelope.payload,
+        members: Array.from({ length: 30 }, (_, at) => ({
+          ...template,
+          entry_id: 70000 + at,
+          rank: at + 1,
+        })),
+      },
+    };
+    mount({
+      members: large,
+      viewer: 70025,
+      address: `/league/${LEAGUE.leagueId}/xray?tab=niche`,
+    });
+    await screen.findByRole("heading", { level: 2, name: copy.nicheRanking });
+    const [ranking] = screen.getAllByRole("list").filter((list) => list.closest("li") === null);
+    const ranks = within(ranking!).getAllByRole("listitem");
+    expect(ranks).toHaveLength(11);
+    expect(ranks.map((rank) => rank.getAttribute("aria-current"))).toEqual([
+      ...Array(10).fill(null),
+      "true",
+    ]);
+    // The own row keeps its place in the whole ranking.
+    expect(ranks[10]!.getAttribute("value")).toBe("26");
   });
 
   it("keeps the tab in the address", async () => {

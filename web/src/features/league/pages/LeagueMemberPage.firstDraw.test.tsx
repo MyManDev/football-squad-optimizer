@@ -10,7 +10,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,11 +24,18 @@ import {
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { memberAddress, memberToolAddress } from "../../../lib/leagueAddresses";
+import { exampleCalendar, exampleTable } from "../../../fixtures/forwarder";
+import { money } from "../../../lib/format";
+import { FIXTURES_QUERY } from "../../fixtures/data";
+import { entrySeasonQuery } from "../forwarded/reads";
+import { ForwardedTreeProvider } from "../forwarded/ForwardedTreeProvider";
+import { useLeague } from "../useLeague";
+import * as forwarder from "../forwarder/client";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "../../../testSupport/league";
 import { LeagueDataMissing, type LeagueTree } from "../data";
 import type { SuggestionHistory } from "../history/historyData";
 import { LeagueContext } from "../LeagueContext";
-import { leagueKeys } from "../queries";
+import { LEAGUE_READ, leagueKeys } from "../queries";
 import type { LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";
 import { FIRST_DRAW_WAIT_MS } from "./firstDraw";
 import { LeagueMemberPage } from "./LeagueMemberPage";
@@ -378,5 +385,156 @@ describe("once drawn", () => {
     expect(skeleton()).toBeNull();
     expect(decision()).toBe(drawn);
     expect(lastWeekCard()).not.toBeNull();
+  });
+});
+
+describe("the member's played bank and team value", () => {
+  const { season, gameweek } = SQUAD.payload;
+  const deadline = "2026-08-21T17:30:00Z";
+  const next = "2026-08-28T17:30:00Z";
+  const fixture = exampleCalendar({ season, gameweek, deadline });
+  const calendarData = {
+    ...fixture,
+    captured_at_utc: "2026-08-20T17:30:00Z",
+    gameweeks: [...fixture.gameweeks, { gameweek: gameweek + 1, deadline_utc: next, fixtures: [] }],
+  };
+  const played = Date.parse(deadline) + 60_000;
+  function cache(now: number) {
+    vi.setSystemTime(now);
+    const client = new QueryClient();
+    client.setQueryData(FIXTURES_QUERY.queryKey, calendarData);
+    return client;
+  }
+
+  function seasonRead(event: number, bank: number | null, value: number | null, at = played) {
+    return vi.spyOn(forwarder, "entrySeason").mockResolvedValue({
+      ok: true,
+      copy: "hit",
+      document: {
+        contract_version: "fpl_entry_season_v1",
+        entry_id: ENTRY,
+        source_time: new Date(at).toISOString(),
+        chips: [],
+        weeks: [
+          {
+            event,
+            bank,
+            value,
+            points: 30,
+            total_points: 90,
+            rank: 1,
+            overall_rank: 163,
+            event_transfers: 0,
+            event_transfers_cost: 0,
+          },
+        ],
+      },
+    });
+  }
+
+  function figure(label: string) {
+    const bar = document.querySelector('header[data-zone="topbar"]');
+    expect(bar).not.toBeNull();
+    return [...bar!.querySelectorAll("dt")].find((dt) => dt.textContent === label)
+      ?.nextElementSibling?.textContent;
+  }
+
+  it.each([false, true])(
+    "shows both game figures from one member season read (already held: %s)",
+    async (held) => {
+      const client = cache(played);
+      const read = seasonRead(gameweek, 0, 1043);
+      if (held) {
+        const table = exampleTable({ season, gameweek, capture: "published-table" });
+        const forwarded = renderHook(useLeague, {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={client}>
+              <ForwardedTreeProvider
+                leagueId={777}
+                leagueName="Other league"
+                tableRef={{ path: "device/table.json", sha256: "a".repeat(64) }}
+                table={{
+                  contract_version: "provisional_league_ui_v1",
+                  generated_at_utc: deadline,
+                  source_kind: "live",
+                  payload: table,
+                }}
+              >
+                {children}
+              </ForwardedTreeProvider>
+            </QueryClientProvider>
+          ),
+        });
+        await forwarded.result.current.tree.raw(`history/${ENTRY}.json`);
+        forwarded.unmount();
+        vi.setSystemTime(played + 120_000);
+        client.setQueryData(FIXTURES_QUERY.queryKey, calendarData);
+      }
+      open({ client });
+      await settle();
+      expect(figure(copy.bankLabel)).toBe(money(0, "tr"));
+      expect(figure(copy.teamValueLabel)).toBe(money(1043, "tr"));
+      expect(figure(copy.freeTransfersLabel)).toBeUndefined();
+      expect(read).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["failed", "other week", "incomplete"])(
+    "hides both figures with a %s season row",
+    async (kind) => {
+      const client = cache(played);
+      const read = seasonRead(
+        kind === "other week" ? gameweek - 1 : gameweek,
+        14,
+        kind === "incomplete" ? null : 1043,
+      );
+      if (kind === "failed") read.mockResolvedValue({ ok: false, reason: "network" });
+      open({ client });
+      await settle();
+      expect(read).toHaveBeenCalledOnce();
+      expect(figure(copy.bankLabel)).toBeUndefined();
+      expect(figure(copy.teamValueLabel)).toBeUndefined();
+    },
+  );
+
+  it("keeps the published bank before the deadline without reading the season", async () => {
+    const client = cache(Date.parse(deadline) - 60_000);
+    const read = seasonRead(gameweek, 0, 1043);
+    open({ client });
+    await settle();
+    expect(figure(copy.bankLabel)).toBe(money(SQUAD.payload.bank_tenths, "tr"));
+    expect(figure(copy.teamValueLabel)).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    "rereads a cache from five seconds before the deadline once (played row available: %s)",
+    async (available) => {
+      const start = Date.parse(deadline);
+      const client = cache(start - 5_000);
+      const earlier = seasonRead(gameweek - 1, 27, 997, start - 5_000);
+      await client.fetchQuery({ ...entrySeasonQuery(season, ENTRY), ...LEAGUE_READ });
+      expect(earlier).toHaveBeenCalledOnce();
+      vi.setSystemTime(start + 5_000);
+      const now = seasonRead(available ? gameweek : gameweek - 1, 0, 1043, start + 5_000);
+      now.mockClear();
+      open({ client });
+      await settle();
+      expect(figure(copy.bankLabel)).toBe(available ? money(0, "tr") : undefined);
+      expect(figure(copy.teamValueLabel)).toBe(available ? money(1043, "tr") : undefined);
+      expect(now).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("stops using the row at the next deadline even when the cache holds it", async () => {
+    const client = cache(Date.parse(next));
+    const read = seasonRead(gameweek, 0, 1043);
+    await client.fetchQuery({ ...entrySeasonQuery(season, ENTRY), ...LEAGUE_READ });
+    read.mockClear();
+    open({ client });
+    await settle();
+    expect(figure(copy.bankLabel)).toBeUndefined();
+    expect(figure(copy.teamValueLabel)).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
   });
 });

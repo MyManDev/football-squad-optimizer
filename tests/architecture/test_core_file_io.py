@@ -1,14 +1,11 @@
-"""The vocabulary, the decision core and prediction touch no file, apart from a shrinking list.
+"""The vocabulary, the decision core and prediction touch no file.
 
 ADR 0010 puts `contracts` in the vocabulary ring (R1) and `optimization`, `planning`,
 `scenarios`, `evaluation` and `prediction` in the domain ring (R2). Reading and writing files is
 an adapter's job (R4). The contract "The decision core imports no OS or process module" refuses
 `os`, `shutil` and `tempfile` in the first five packages, but a file is also reached through
-`pathlib`, the `open` builtin, pandas and NumPy, which no import contract can refuse. Today two
-modules of `contracts` and one of `evaluation` do that, so this test states the rule with
-today's calls as its allowlist, under the ratchet rule of ADR 0010 (Decision 4): `ALLOWLIST`
-holds exactly today's violations, each with its remedy and phase, and may only shrink.
-`prediction` makes no such call today, so it is held to the rule with no entry.
+`pathlib`, the `open` builtin, pandas and NumPy, which no import contract can refuse.
+All six packages must remain free of file access.
 
 The scan reads every Python file of these packages and reports, for each function (written as
 its qualified name, `<module>` for module level code), a call that touches the file system:
@@ -158,34 +155,6 @@ MODULE_FILE_FUNCTIONS: dict[str, frozenset[str]] = {
 NAMESAKE_MODULES = frozenset({"ast"})
 FILE_MODULES = frozenset({"shutil", "tempfile", "glob"})
 
-#: The remedy and phase of an entry, as ARCHITECTURE.md's known violations write them.
-LEAGUE_FILES = (
-    "Move the file IO to an adapter, with a one-release re-export; Phase 3, after issue #981"
-)
-COMPONENT_HANDOFF = (
-    "Move read_phase_c_component_handoff to an adapter, so evaluation receives the parsed "
-    "tables; Phase 3"
-)
-
-#: Every function of these packages that touches the file system on 2026-10-13, with its
-#: remedy and phase: 9 functions in 3 modules. **It may only shrink.** If this test fails
-#: because a call is new, move the call to an adapter; do not add it here.
-ALLOWLIST: dict[tuple[str, str], str] = {
-    ("squadopt.contracts.league_list", "read_league_list"): LEAGUE_FILES,
-    ("squadopt.contracts.league_tree", "device_plan_sha256"): LEAGUE_FILES,
-    ("squadopt.contracts.league_tree", "read_league_directory"): LEAGUE_FILES,
-    ("squadopt.contracts.league_tree", "write_league_directory"): LEAGUE_FILES,
-    ("squadopt.contracts.league_tree", "legacy_tree_league_id"): LEAGUE_FILES,
-    ("squadopt.evaluation.component_handoff", "_manifest"): COMPONENT_HANDOFF,
-    ("squadopt.evaluation.component_handoff", "_sha256"): COMPONENT_HANDOFF,
-    ("squadopt.evaluation.component_handoff", "_file_sha256"): COMPONENT_HANDOFF,
-    ("squadopt.evaluation.component_handoff", "_read_csv"): COMPONENT_HANDOFF,
-}
-
-#: The size of `ALLOWLIST`. Lower it when an entry leaves; raising it is the growth the
-#: ratchet refuses.
-ALLOWLIST_SIZE = 9
-
 
 def _imported_names(tree: ast.Module) -> dict[str, str]:
     """Each name an import binds to a module or a module's attribute, by its dotted target.
@@ -324,31 +293,8 @@ def test_every_package_named_here_is_under_src() -> None:
     ] == []
 
 
-def test_the_core_touches_files_exactly_where_the_allowlist_says() -> None:
-    offending = _offending()
-
-    assert {key: calls for key, calls in offending.items() if key not in ALLOWLIST} == {}, (
-        "file IO belongs to an adapter in platform or in the storage half of data; the "
-        "allowlist does not grow"
-    )
-    assert sorted(key for key in ALLOWLIST if key not in offending) == [], (
-        "this function no longer touches a file: delete its entry from ALLOWLIST"
-    )
-
-
-def test_every_entry_names_a_package_held_here_and_a_known_remedy() -> None:
-    assert [
-        module
-        for module, _ in ALLOWLIST
-        if not any(module.startswith(f"{package}.") for package in PACKAGES)
-    ] == []
-    assert set(ALLOWLIST.values()) == {LEAGUE_FILES, COMPONENT_HANDOFF}
-
-
-def test_the_allowlist_keeps_its_size() -> None:
-    assert len(ALLOWLIST) == ALLOWLIST_SIZE, (
-        "the allowlist only shrinks: when an entry leaves, lower ALLOWLIST_SIZE with it"
-    )
+def test_the_core_never_touches_files() -> None:
+    assert _offending() == {}, "File IO belongs to an adapter."
 
 
 def test_the_scan_finds_each_form_of_file_access() -> None:

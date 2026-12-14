@@ -1330,3 +1330,100 @@ def test_the_fixtures_of_one_gameweek_are_asked_of_the_game_s_fixture_list(
     monkeypatch.setattr(gate, "fetch", lambda url: asked.append(url) or b"[]")
     assert gate.fpl_fixtures(13) == b"[]"
     assert asked == ["https://fantasy.premierleague.com/api/fixtures/?event=13"]
+
+
+#: The host's final run: 8 h before the deadline, with 7 h kept for a run (the unit's flags).
+HOST_TIMES = ("--final-lead-hours", "8", "--run-hours", "7")
+GW9_FINAL = "final-2026-27-gw09"
+
+
+@pytest.mark.parametrize(
+    "now,markers,expected,reason",
+    [
+        ("2026-10-31T03:20Z", [], "none 9", "already started"),
+        (
+            "2026-10-31T03:20Z",
+            ["news-refused-20261031T0308Z"],
+            "none 9",
+            "club news refused the final run for gameweek 9 at 2026-10-31T03:08Z; it starts "
+            "once more at 2026-10-31T03:28Z",
+        ),
+        (
+            "2026-10-31T03:30Z",
+            ["news-refused-20261031T0308Z"],
+            f"final 9 {GW9_FINAL}-again",
+            "the final run for gameweek 9, once more: club news refused it at 2026-10-31T03:08Z",
+        ),
+        ("2026-10-31T03:45Z", ["news-refused-20261031T0308Z", "again"], "none 9", "already"),
+        (
+            "2026-10-31T04:05Z",
+            ["news-refused-20261031T0308Z"],
+            "none 9",
+            "club news refused the final run for gameweek 9 at 2026-10-31T03:08Z, and a second "
+            "start no longer fits before the deadline",
+        ),
+    ],
+)
+def test_a_final_run_club_news_refused_starts_once_more_while_a_run_fits(
+    now: str, markers: list[str], expected: str, reason: str
+) -> None:
+    """On 2026-12-01 the model answered none of three clubs and gameweek 13 had no final run."""
+
+    events = gate.schedule_events(_bootstrap(DEADLINES))
+    held = [GW9_FINAL, *(f"{GW9_FINAL}-{marker}" for marker in markers)]
+    decision = gate.decide(
+        events,
+        datetime.fromisoformat(now),
+        "2026-27",
+        held,
+        settled={8},
+        lead_hours=8.0,
+        run_hours=7.0,
+    )
+    said = " ".join((decision.action, str(decision.gameweek), decision.marker)).strip()
+    assert said == expected
+    assert reason in decision.reason
+
+
+def test_club_news_refusing_a_final_run_twice_leaves_one_second_start(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    started = workspace / "data" / "runtime" / "weekly-schedule" / "started"
+    host = _Host(news_exit=1, minutes=8)
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
+    assert sorted(path.name for path in started.iterdir()) == [
+        f"{GW9_FINAL}-news-refused-20261031T0308Z.json",
+        f"{GW9_FINAL}.json",
+    ]
+    assert host.posted[-1].endswith(
+        f"{STAYS} The gate starts the final run once more from 2026-10-31T03:28Z, if a run "
+        "still fits before the deadline."
+    )
+    # Too soon: nothing starts, and nothing is posted.
+    posted = len(host.posted)
+    assert _main(workspace, "2026-10-31T03:15:00Z", host, *HOST_TIMES) == 0
+    assert len(host.posted) == posted
+    # Once more, and refused again: that refusal stands, with no promise of a third start.
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 2
+    assert (started / f"{GW9_FINAL}-again.json").is_file()
+    assert host.posted[-1].endswith(STAYS)
+    assert len(list(started.glob(f"{GW9_FINAL}-news-refused-*.json"))) == 1
+    assert _main(workspace, "2026-10-31T03:45:00Z", host, *HOST_TIMES) == 0
+    assert len([text for text in host.posted if text.startswith("Weekly run")]) == 4
+
+
+def test_a_second_start_runs_the_week_once_club_news_answers(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    host = _Host(news_exit=1, minutes=8)
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
+    host.news_exit = 0
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 0
+    weekly = [
+        command for command in host.commands if "squadopt.platform.weekly_operations" in command
+    ]
+    assert len(weekly) == 1
+    assert "--rotation-capture" in weekly[0]
+    assert "the final run for gameweek 9, with club news" in host.posted[-2]

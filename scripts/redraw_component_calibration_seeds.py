@@ -49,7 +49,6 @@ from squadopt.evaluation import (
     ScoringPolicy,
     evaluate_prepared_folds,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
 )
 from squadopt.experiments.component_squad_calibration import (
     BOUND_TOLERANCE,
@@ -57,6 +56,7 @@ from squadopt.experiments.component_squad_calibration import (
 )
 from squadopt.features import CrossSeasonConfig
 from squadopt.optimization import OptimizationResult
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction import PredictionSnapshot
 from squadopt.prediction.components import COMPONENT_MODEL_ROUTE
 from squadopt.scenarios import (

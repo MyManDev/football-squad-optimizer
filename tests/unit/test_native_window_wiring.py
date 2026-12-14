@@ -56,9 +56,6 @@ def _three_week_task(request: Any) -> MemberRenderTask:
         season=str(request.season),
         gameweek=int(request.gameweek),
         league_id=int(request.league_id),
-        rival_ids=(),
-        default_rival_id=None,
-        rival_strategies=(),
         windows=(3,),
         chips=False,
     )

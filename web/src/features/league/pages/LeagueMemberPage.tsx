@@ -4,6 +4,7 @@ import {
   retiredMemberToolAddress,
 } from "../../../lib/leagueAddresses";
 import { useLeague } from "../useLeague";
+import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 
@@ -12,7 +13,9 @@ import { useLanguage } from "../../../i18n/context";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { useFixtures } from "../../fixtures/data";
 import { LeagueDataMissing } from "../data";
-import { useLeagueScoreboard, useSuggestionHistory } from "../queries";
+import type { FplEntrySeason } from "../forwarder/documents";
+import { entrySeasonQuery } from "../forwarded/reads";
+import { LEAGUE_READ, useLeagueScoreboard, useSuggestionHistory } from "../queries";
 import { FIRST_DRAW_WAIT_MS, unanswered } from "./firstDraw";
 import { lastWeekResult } from "./lastWeekResult";
 import { memberWeekPolicy } from "./memberWeekPolicy";
@@ -30,7 +33,7 @@ export type { AdviceIssue } from "./memberPageTypes";
 export function LeagueMemberPage() {
   const { messages } = useLanguage();
   const {
-    league: { leagueId },
+    league: { leagueId, season },
     forwarded,
   } = useLeague();
   const copy = messages.leagueMembers;
@@ -91,11 +94,44 @@ export function LeagueMemberPage() {
   const historyWanted =
     ownSquad !== undefined && lastWeekResult(ownSquad, scoreboardView, null) !== null;
   const history = useSuggestionHistory(ownSquad?.entry.entry_id ?? 0, historyWanted);
-  const weekPlan = useWeekPlan(
-    ownSquad,
-    index,
-    tool === undefined && ownSquad !== undefined && betweenDeadlines(ownSquad, fixtures.data, now),
-  );
+  const playing = ownSquad !== undefined && betweenDeadlines(ownSquad, fixtures.data, now);
+  const fundsOf = (document?: FplEntrySeason) => {
+    if (
+      !ownSquad ||
+      !document ||
+      document.entry_id !== ownSquad.entry.entry_id ||
+      !betweenDeadlines(ownSquad, fixtures.data, Date.parse(document.source_time))
+    )
+      return undefined;
+    const row = document.weeks.find((row) => row.event === ownSquad.gameweek);
+    return row?.bank != null && row.value != null ? row : undefined;
+  };
+  const entrySeason = useQuery({
+    ...entrySeasonQuery(season, ownSquad?.entry.entry_id ?? 0),
+    ...LEAGUE_READ,
+    // A forwarded league's history or board may already hold both figures for this deadline.
+    enabled: ({ state }) => playing && !(state.data?.ok && fundsOf(state.data.document)),
+  });
+  const weekFunds =
+    playing && !entrySeason.isError && entrySeason.data?.ok
+      ? fundsOf(entrySeason.data.document)
+      : undefined;
+  const lastSeasonRead = Math.max(entrySeason.dataUpdatedAt, entrySeason.errorUpdatedAt);
+  const entryReadBeforeDeadline =
+    playing &&
+    !weekFunds &&
+    deadlinePassed !== null &&
+    lastSeasonRead > 0 &&
+    lastSeasonRead < Date.parse(deadlinePassed)
+      ? ownSquad.entry.entry_id
+      : null;
+  const refreshSeason = entrySeason.refetch;
+  useEffect(() => {
+    // The old week can still be within the normal cache minute at the deadline. Join a
+    // read already in flight, or fetch the newly played row once when none has started.
+    if (entryReadBeforeDeadline !== null) void refreshSeason({ cancelRefetch: false });
+  }, [entryReadBeforeDeadline, refreshSeason]);
+  const weekPlan = useWeekPlan(ownSquad, index, tool === undefined && playing);
 
   // The page's first draw for a member: once drawn, the page never goes back to its skeleton
   // for that member, whatever a later read, a read made again or a prefetch does.
@@ -200,6 +236,7 @@ export function LeagueMemberPage() {
       computeService={computeService}
       computePending={computePending}
       deadlinePassed={deadlinePassed}
+      playedFunds={weekFunds}
       now={now}
       fixtures={fixtures.data ?? null}
       fixturesPending={fixtures.isPending}

@@ -86,7 +86,13 @@ def test_device_members_need_no_solver_and_remove_old_advice(world, tmp_path, co
     index = read("advice/101/index.json")["payload"]
     if count > 1:
         assert index["default_rival_entry_id"] == 102
-        assert index["suggested_strategy"]["rival_entry_id"] == 102
+        assert index["rival_entry_ids"] == [102]
+    else:
+        assert index["default_rival_entry_id"] is None
+        assert index["rival_entry_ids"] == []
+    assert index["suggested_strategy"] is None
+    assert index["strategies"] == ["saf-puan"]
+    assert index["windows"] == {"saf-puan": []}
     # The page throws "The published device menu is invalid." for a device index with no
     # windows (publicationShape.ts), so the checker must not pass that tree either.
     published = (out / "advice/101/index.json").read_bytes()

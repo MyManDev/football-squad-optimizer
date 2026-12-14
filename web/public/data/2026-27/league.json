@@ -1,8 +1,8 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-12-05T03:09:47Z",
+  "generated_at_utc": "2026-12-12T05:41:27Z",
   "payload": {
-    "captured_at_utc": "2026-12-05T03:02:27.925476Z",
+    "captured_at_utc": "2026-12-12T05:32:49.980767Z",
     "league_total_average_score": 167.0,
     "our_total_realized_net_score": 168.0,
     "ownership": {
@@ -13,27 +13,27 @@
         437730,
         503139
       ],
-      "effective_ownership": 335.09999999999997,
+      "effective_ownership": 328.7,
       "gameweek": 5,
       "least_owned_starter": 503139,
-      "mean_starter_ownership": 23.509090909090904,
+      "mean_starter_ownership": 22.854545454545455,
       "most_owned_starter": 223094,
       "ownership_percent": {
-        "204936": 6.6,
-        "216616": 2.5,
-        "219168": 29.4,
-        "223094": 76.5,
-        "226182": 12.0,
-        "244723": 3.7,
-        "244850": 45.9,
-        "437730": 5.1,
-        "446008": 13.7,
+        "204936": 6.4,
+        "216616": 2.4,
+        "219168": 28.7,
+        "223094": 77.3,
+        "226182": 11.5,
+        "244723": 3.2,
+        "244850": 41.0,
+        "437730": 5.3,
+        "446008": 12.9,
         "490145": 0.7,
-        "494521": 3.6,
+        "494521": 3.4,
         "503139": 2.1,
-        "60307": 47.8,
-        "67089": 13.2,
-        "97032": 15.9
+        "60307": 47.6,
+        "67089": 13.4,
+        "97032": 15.2
       },
       "squad": [
         {
@@ -235,14 +235,14 @@
     },
     "scored_gameweeks": 3,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+    "source_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
     "total_difference_to_average": 1.0,
-    "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 24% ownership.",
+    "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 23% ownership.",
     "verdict_code": "standing",
     "verdict_params": {
       "caveat": "noise",
       "difference": 1.0,
-      "mean_starter_ownership": 23.5,
+      "mean_starter_ownership": 22.9,
       "scored": 3
     },
     "weeks": [
@@ -390,12 +390,12 @@
         "our_realized_score": null
       },
       {
-        "average_entry_score": null,
+        "average_entry_score": 48.0,
         "deadline_utc": "2026-12-05T11:00:00Z",
         "difference_to_average": null,
-        "finished": false,
+        "finished": true,
         "gameweek": 14,
-        "highest_score": null,
+        "highest_score": 122.0,
         "our_projected_score": null,
         "our_realized_net_score": null,
         "our_realized_score": null

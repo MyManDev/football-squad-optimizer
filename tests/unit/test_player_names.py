@@ -21,6 +21,7 @@ from squadopt.application.player_names import (
     with_full_name_accents,
     with_game_short_names,
 )
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 world = world_module._world  # re-register the fixture in this module
 
@@ -208,7 +209,7 @@ def test_the_publication_names_the_tree_and_the_capture_table_from_the_bootstrap
 
     monkeypatch.setattr(league_publication, "game_names", with_web_names)
     request = publication_world(tmp_path)
-    publish_league(request)
+    publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     data = request.out_dir / "data"
 
     shared = json.loads(

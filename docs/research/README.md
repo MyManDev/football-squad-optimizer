@@ -17,9 +17,11 @@ The [service window pool confirmation](service_window_pool_confirm_prereg.md) de
 | Choosing a lineup from a fixed fifteen using the pre-deadline price | [Fixed-squad price prior pre-registration](advice_fixed_eleven_price_prereg.md) |
 | Position levels and squad selection | [Registered decision test](advice_position_levels_prereg.md) |
 | Price prior on inherited squads in GW15 to GW24 | [Prospective real-squad declaration](prospective_real_squad_price_prereg.md) |
+| Forecast level after the repair in GW15 to GW18 | [Forward reading and level band](forecast_level_forward_prereg.md) |
 | Phase C gradient-boosting candidate (declaration and comparison method) | [Gradient-boosting method](phase_c_gradient_boosting_method.md) |
 | Phase C feature contract v2 (declaration and comparison method) | [Feature contract v2 method](phase_c_feature_contract_v2_method.md) |
 | Phase C points-only gradient-boosting candidate (declaration, comparison method and decision-level reading) | [Points-only gradient-boosting method](phase_c_gradient_boosting_points_method.md) |
+| Picking the squad by its expected official score, against the bench-weight surrogate (#1393, pre-registration) | [Expected official score protocol](autosub_objective_prereg.md) |
 | Phase C solver budget and card rule in the decision reading (declaration, descriptive measurement) | [Solver budget and card rule method](phase_c_solver_budget_cards_method.md) |
 | Phase C solver budget and card rule: readout of the runs (reproduction at 5.0, the card rule, squad overlap) | [Solver budget and card rule readout](phase_c_solver_budget_cards.md), [record](phase_c_solver_budget_cards.json) |
 | Regime-gated experts for the Phase C components (mixture-of-experts line 3: declaration, rule and decision-level reading) | [Regime pre-registration](moe_regime_prereg.md) |

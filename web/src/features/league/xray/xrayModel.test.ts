@@ -22,9 +22,15 @@ import {
   bundleGameweek,
   elevenPoints,
   favouriteEleven,
+  LARGE_LEAGUE_TEAMS,
+  listedNiche,
+  listedRanking,
   listedRows,
+  NICHE_CARDS,
+  NICHE_RANKS,
   nicheRanking,
   nicheRows,
+  nicheTeams,
   OWNERSHIP_ROWS,
   ownershipRows,
   playersByElement,
@@ -237,25 +243,80 @@ describe("the favourite eleven", () => {
 });
 
 describe("the niche picks", () => {
-  it("are the players two teams or fewer hold, the rarest first", () => {
-    expect(nicheRows(rows).map((held) => held.player.elementId)).toEqual([3, 26, 27, 35, 34]);
+  it("are held by two in fifteen of the league's teams or fewer, and never by fewer than one", () => {
+    expect([1, 10, 14, 15, 20, 22, 30, 50].map(nicheTeams)).toEqual([1, 1, 1, 2, 2, 2, 4, 6]);
   });
 
-  it("leave out a player three teams hold", () => {
+  it("are the players two teams or fewer hold in a league of fifteen, the rarest first", () => {
+    expect(nicheRows(rows, 15).map((held) => held.player.elementId)).toEqual([3, 26, 27, 35, 34]);
+  });
+
+  it("leave out a player three of fifteen teams hold", () => {
     const held = rows.find((row) => row.player.elementId === 16)!;
     expect(held.count).toBe(3);
-    expect(nicheRows(rows)).not.toContain(held);
+    expect(nicheRows(rows, 15)).not.toContain(held);
   });
 
-  it("rank the members by how many they hold", () => {
+  it("are the players one team holds in a league of ten", () => {
+    expect(nicheRows(rows, 10).map((held) => held.player.elementId)).toEqual([3, 26, 27, 35]);
+  });
+
+  it("rank the members by how many they hold, equals in the member list's order", () => {
+    // Ten teams: a niche pick is one a single team holds.
     const ranking = nicheRanking(members, squadsOf(2), rows);
     expect(ranking.slice(0, 4).map((rank) => [rank.member.entryId, rank.count])).toEqual([
-      [XRAY_ENTRIES[9], 3],
-      [XRAY_ENTRIES[8], 2],
+      [XRAY_ENTRIES[9], 2],
       [XRAY_ENTRIES[7], 1],
+      [XRAY_ENTRIES[8], 1],
       [XRAY_ENTRIES[0], 0],
     ]);
     expect(ranking).toHaveLength(10);
+  });
+});
+
+describe("a large league's niche tab", () => {
+  const picks = Array.from({ length: NICHE_CARDS + 5 }, (_, at) => ({
+    ...rows[0]!,
+    player: { ...rows[0]!.player, elementId: 500 + at },
+    count: 1,
+    // The first two have no season points read; the rest have more the later they come.
+    seasonPoints: at < 2 ? null : at,
+  }));
+  const ranking = Array.from({ length: LARGE_LEAGUE_TEAMS + 10 }, (_, at) => ({
+    member: { entryId: 9000 + at, managerName: `Manager ${at}`, teamName: null },
+    count: 40 - at,
+  }));
+
+  it("draws every pick as it comes in a league of twenty teams", () => {
+    expect(listedNiche(picks, LARGE_LEAGUE_TEAMS)).toEqual(picks);
+  });
+
+  it("draws the twenty picks with the most season points in a larger league", () => {
+    const listed = listedNiche(picks, LARGE_LEAGUE_TEAMS + 1);
+    expect(listed).toHaveLength(NICHE_CARDS);
+    expect(listed.map((held) => held.seasonPoints)).toEqual(
+      Array.from({ length: NICHE_CARDS }, (_, at) => NICHE_CARDS + 4 - at),
+    );
+  });
+
+  it("keeps the picks' own order where no season points are read", () => {
+    const unread = picks.map((held) => ({ ...held, seasonPoints: null }));
+    expect(listedNiche(unread, 50)).toEqual(unread.slice(0, NICHE_CARDS));
+  });
+
+  it("draws the whole ranking in a league of twenty teams", () => {
+    expect(listedRanking(ranking, 9025, LARGE_LEAGUE_TEAMS)).toEqual(ranking);
+  });
+
+  it("draws the first ten of a larger league's ranking, and the viewer's row after them", () => {
+    const listed = listedRanking(ranking, 9025, 30);
+    expect(listed.map((rank) => rank.member.entryId)).toEqual([
+      ...ranking.slice(0, NICHE_RANKS).map((rank) => rank.member.entryId),
+      9025,
+    ]);
+    // A viewer among the first ten is drawn once, and a visitor without a team adds no row.
+    expect(listedRanking(ranking, 9003, 30)).toEqual(ranking.slice(0, NICHE_RANKS));
+    expect(listedRanking(ranking, null, 30)).toEqual(ranking.slice(0, NICHE_RANKS));
   });
 });
 
