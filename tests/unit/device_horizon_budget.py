@@ -25,16 +25,16 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-import psutil  # type: ignore[import-untyped]
-from tests.unit.device_horizon_benchmark import CONTROLLER, ROOT, cpu_topology, wasm_contract
 from tests.unit.device_horizon_captured import CAPTURES, captured_problem
 from tests.unit.device_horizon_stages import (
+    CONTROLLER,
     E_CORES,
     FIXTURE,
     P_CORES,
     PROBE,
     QUIET_PCORE_PCT,
     REFERENCE_CAP_SECONDS,
+    ROOT,
     TIMING_CAP_SECONDS,
     UNIQUENESS_CAP_SECONDS,
     build_arguments,
@@ -157,6 +157,10 @@ def service_reference(data: str, name: str) -> dict[str, Any]:  # pragma: no cov
 
 
 def main() -> None:  # pragma: no cover - opt-in Windows reading
+    # psutil and the benchmark helpers load here, so the order helpers import without psutil.
+    import psutil  # type: ignore[import-untyped]
+    from tests.unit.device_horizon_benchmark import cpu_topology, wasm_contract
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", choices=["step0", "timing", "order"], required=True)
     parser.add_argument("--data", type=Path, help="the main checkout's data directory")
