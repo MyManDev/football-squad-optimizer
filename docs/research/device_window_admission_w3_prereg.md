@@ -4,15 +4,15 @@ This declaration fixes an admission reading for the plain three-week device plan
 points, no chip, at most one transfer a week) solved with the budget rows. It precedes
 every run it scores. It admits nothing by itself: `admission.ts`, `PUBLISH_DEVICE_HORIZON`,
 the member page and the service stay as they are. The reading passes when both
-free-transfer classes pass; that meets the first half of the program's first admission
-condition for three-week plans on this population, and the rest is listed under
-[What a pass allows](#what-a-pass-allows).
+free-transfer classes pass; [What a pass allows](#what-a-pass-allows) lists what must
+still follow before any visitor's three-week plan is solved on the device.
 
 The rules below are implemented, before any run, by the reading's driver
 (`tests/unit/device_horizon_admission.py`) and its record builder
 (`tests/unit/device_horizon_admission_record.py`), with unit tests on synthetic logs. The
 driver chooses each sitting's work with the record builder's rules, so no rule is applied
-in one form while the runs are made and in another when they are scored.
+in one form while the runs are made and in another when they are scored. The text, the
+code and the build are fixed at step 0 (see [Fixed at step 0](#fixed-at-step-0)).
 
 ## Why this reading
 
@@ -20,20 +20,26 @@ The budget-row reading ([record](device_budget_rows.md)) found that the rows cha
 answer and show no effect on three-week times on a desktop core: the median of the rows'
 time over the plain model's time was 0.852, with all 60 three-week runs proved. This
 reading times the same configuration on the 4-times worker profile against the 60-second
-line, on squads no earlier reading used.
+line of the device admission rule, on squads no earlier reading used. The line is the one
+`web/src/features/league/device/admission.ts` (line 3) and its evidence
+(`benchmark/evidence/pool-reduction-20261128.json`, lines 93 and 96) apply: every attempt
+optimal, with both durations strictly below 60 seconds. It is not the device's ceiling:
+`solve/ceiling.ts` (line 19) stops any request at 120 seconds as a safety stop, and
+admission asks that a window's solves finish in half of that.
 
 Stage starts are not part of this configuration: the stage-start reading
 ([record](device_window_start.md)) showed no effect over three weeks.
 
 ## The 4-times worker profile
 
-The program's plan called this the reading "on CDP4". Chrome's 4x CPU throttling slows a
-dedicated worker by only 0.997 to 0.998 times
-(`web/src/features/league/device/benchmark/evidence/pool-reduction-20261128.json`, line
-103, `observed_worker_factors`), so the reading runs instead on a Windows Job Object CPU
-cap on the driver's own browser processes, calibrated so that the data-free kernel runs
-3.90 to 4.10 times slower than at the full rate. The band is the kernel's slowdown, not
-the solves': how much a solve slows under the same cap is not measured here.
+The admission evidence times the device under Chrome's 4x CPU throttling (CDP4, the same
+file, line 99). That throttling leaves a dedicated worker's time unchanged (0.997 to 0.998
+times its unthrottled time; the same file, line 103, `observed_worker_factors`), so this
+reading runs instead on a Windows Job Object CPU cap on the driver's own browser
+processes, calibrated so that the data-free kernel runs 3.90 to 4.10 times slower than at
+the full rate. The band, 4 times plus or minus 0.1, is this declaration's own choice. It
+is the kernel's slowdown, not the solves': how much a solve slows under the same cap is
+not measured here.
 
 ## Population
 
@@ -81,18 +87,23 @@ class: 15 cells in each class.
 - An **attempt** is one scored request for a run. A run has a first attempt and at most
   one repeat, not counting attempts set aside with a void sitting (see
   [Decision rule](#decision-rule)).
-- A **sitting** is one `--plan timing` invocation of the driver. Sittings are numbered
-  from 0.
+- A **sitting** is a `--plan timing` invocation of the driver that opens its log (writes
+  the log's protocol row). Sittings are numbered from 0. An invocation refused before
+  its log opens is not a sitting.
 - The **blocks** 0, 1 and 2 are seeds 0, 17 and 29.
 - The **four integers** are the scaled primary objective and the captain, starter and
   squad rank sums.
-- A run is **complete** when its reply is an answer and its four stage records (primary,
-  captain, starter, squad) are all `Optimal`.
+- An attempt is **complete** when its reply is an answer and its four stage records
+  (primary, captain, starter, squad) are all `Optimal`; a step 0 reference or class-check
+  solve is complete on the same terms.
 - The **page timer** is the sample's `elapsed_seconds`: the page's clock from posting the
   request to the worker's reply. The **outer timer** is `outer_elapsed_seconds`: the
   controller's clock around the page call, read before any context restart. A missing
   timer counts as at or above 60 seconds. The worker's own `worker_seconds` is
   descriptive only.
+- The **line row** is the row the controller writes when its own clock, started just
+  after the outer timer, reaches 60 seconds during a scored request; it means the outer
+  timer has reached 60 seconds.
 - The **kernel** is the data-free loop of `benchmark/kernel.ts`: 1,200,000,000
   iterations timed after 50,000,000 untimed ones.
 - A **calibration pair** is the kernel's median of five repeats at the full rate (10000),
@@ -100,15 +111,28 @@ class: 15 cells in each class.
   worker; its slowdown is the second median over the first. The kernel's checksum must be
   the same in every repeat of a pair, or the sitting ends.
 - A sitting's **full-rate kernel time** is the median of the full-rate repeats of the two
-  pairs that accepted its opening calibration.
-- A run's **probe slowdown** is its kernel time, measured once under the cap right after
-  the scored request in the same worker (in a new one if the request was stopped), over
-  its sitting's full-rate kernel time. An attempt is **light** when its probe slowdown is
-  below 3.90 or missing.
+  pairs that accepted its opening calibration. The record recomputes it from those pairs'
+  logged repeats; a sitting whose logged value differs leaves both classes not
+  determined.
+- An attempt's **probe slowdown** is its kernel time, measured once under the cap right
+  after the scored request in the same worker (in a new one if the request was stopped),
+  over its sitting's full-rate kernel time.
+- An attempt is **light** when its probe slowdown is below 3.80 or missing.
+- An attempt's **judged timers** are its page and outer timers as measured, except that
+  an attempt whose probe slowdown lies from 3.80 to below 3.90 is judged on both timers
+  multiplied by 3.90 over its probe slowdown. This is the declaration's own convention for
+  a probe just below the band, a small, proportional adjustment toward the band's lower
+  edge; it is not a claim about how solves scale with the cap. The 0.10 between the
+  light floor and the band keeps one probe's noise around an accepted rate near 3.90 from
+  making correct runs light.
 - The machine is **quiet** when the coordinator's `pcore-load.ps1` line shows
   `pcore_busy_pct` at most 10. An attempt or a calibration pair is **load-void** when the
   mean busy percent of the performance-core processors outside the timed set was above 10
   while it ran.
+- An attempt or a calibration pair is **asleep** when the System log holds a sleep or
+  resume event (Kernel-Power 42 or 107, Power-Troubleshooter 1) logged from its start
+  until its row was written. For an attempt with no report, the interval is the one its
+  line row checked.
 
 ## Configuration under test
 
@@ -116,8 +140,22 @@ One arm: the product's legacy one-shot solve per stage on the model with the bud
 (`budget: "transport"`), with the same LP text, the same exact options and the same four
 stages (primary, then the captain, starter and squad rank sums with the earlier optima
 fixed). This is arm T of the budget-row reading, built from the sources of the commit that
-runs each sitting; no model, option or solver change follows. The rows are answer-neutral
-by proof and by the earlier reading.
+runs step 0; no model, option or solver change follows. The rows are answer-neutral by
+proof and by the earlier reading.
+
+## Fixed at step 0
+
+Every protocol row records the SHA-256 of these files as committed: the controller
+(`benchmark/controller.mjs`), its watchdog (`benchmark/watchdog.mjs`), the driver, the
+record builder, the stage driver (`tests/unit/device_horizon_stages.py`) and its record
+helpers (`tests/unit/device_horizon_stages_record.py`), the CPU-job and benchmark helpers
+(`tests/unit/device_horizon_benchmark.py`), and the load script; and the SHA-256 of every
+file of the worker build and of the Node bundle. The driver refuses an invocation whose
+hashes differ from step 0's. The record builder refuses logs whose hashes differ from
+each other or from its own files, and writes its own hashes into the record.
+
+Neither this text nor those files change after step 0. A fault that needs a change ends
+the reading not determined, reported in full; a new reading needs its own declaration.
 
 ## Step 0, untimed
 
@@ -154,16 +192,23 @@ reference that the service contradicts under the rule in [Identity](#identity).
 
 Step 0 **leaves a class not determined** when a cell of the class has no device
 reference, or, for FT1 to FT5 only, when a member's count from item 3 is not complete
-within 900 seconds or the counts differ; no part of a class is then read on its own. FT0
-has no class-check condition.
+within 900 seconds or item 3's results differ across the counts; no part of a class is
+then read on its own. FT0 has no class-check condition.
 
 If step 0 stops the reading or leaves either class not determined, no timed sitting
 runs: no timed result could make the reading pass, and it ends not determined. The driver
 refuses a timed sitting in either case.
 
-Step 0 runs once. If it ends before its last row, it runs once more from the start; both
-logs are cited in the record and the finished one is read. Step 0 times are process times
-under shared load and are not evidence.
+Step 0 reads the stop file as a timed sitting does: it does not start while the file
+exists, and it reads the file between tasks. A stop or an exception writes a stop row at
+once, and no further task starts. No end of step 0 depends on its rows: the operator
+does not end step 0. Step 0 runs once. If it ends from outside (its log has neither a
+stop row nor its last row), it runs once more from the start, with the same text, code
+and build. A stop, or a second early end, ends the reading not determined, reported in
+full, and the record is built from the logs as they stand. Every stop and class
+condition that any step 0 log found binds: a task an earlier log finished counts as it
+ended there, and what that log never reached counts for nothing. Step 0 times are
+process times under shared load and are not evidence.
 
 ## Calibration
 
@@ -173,35 +218,45 @@ the driver's own Windows Job Object with a hard CPU cap. No other work is pinned
 processors, and no timed run of this reading overlaps a timed run of another.
 
 The calibrations run in the reading's own stage worker, by the driver, under the load
-rule: before every calibration pair the machine must be quiet, and a load-void pair is
-run again, three tries at most; after three load-void tries the sitting ends.
+rule: before every calibration pair the machine must be quiet, and a pair that is
+load-void or asleep is run again, three tries at most; after three such tries the sitting
+ends.
 
-- **The first opening.** The first sitting searches from rate 63, six rates at most. A
-  rate is accepted when its pair and then a confirming pair both have a slowdown within
-  3.90 to 4.10 times. After a pair outside the band (the first or the confirming one), the
-  next rate is the rate times that pair's slowdown over 4, rounded, and moved by at least
-  one in the direction the slowdown asks for. The accepted rate is frozen for the whole
-  reading. If no rate is accepted, the sitting ends before its first run, and a later
-  sitting searches again from 63.
+- **The first opening.** The first sitting searches from rate 63, six rates at most; 63
+  is only where the search starts. A rate is accepted when its pair and then a
+  confirming pair both have a slowdown within 3.90 to 4.10 times. After a pair outside the
+  band (the first or the confirming one), the next rate is the rate times that pair's
+  slowdown over 4, rounded, and moved by at least one in the direction the slowdown asks
+  for. The accepted rate is frozen for the whole reading. If no rate is accepted, the
+  sitting ends before its first run, and a later sitting searches again from 63.
 - **The check of the frozen rate.** Every other calibration (each later sitting's
-  opening and every closing) measures the frozen rate only, with no search: a pair and a
-  confirming pair. It holds when both slowdowns lie within 3.90 to 4.10 times.
+  opening, every closing, and the closing-only invocation) measures the frozen rate only,
+  with no search: a pair and a confirming pair. It holds when both slowdowns lie within
+  3.90 to 4.10 times. A first pair outside the band fails it at once, with no confirming
+  pair.
+- **A check cut short** by a stop, an exception or an outside end is judged on its
+  logged pairs: a logged pair outside the band that was neither load-void nor asleep
+  fails it, as the finished check would have failed. A check with no such pair decides
+  nothing and waits for the next check.
 - **The closing.** A sitting that ran any attempt ends with the check. A sitting that
-  stopped first is closed by the next check of the frozen rate, which is the next
-  sitting's opening.
+  stopped first is closed by the next check of the frozen rate that decides: the next
+  sitting's opening, or the closing-only invocation (see
+  [Stops and resume](#stops-and-resume)).
 
 A sitting's attempts count only if its opening accepted the rate and its closing check
-held. If the closing check fails, the sitting is void: its attempts are set aside and its
-runs are owed once more. A sitting that is never closed leaves its runs not determined.
+held. If the closing check fails, the sitting is void: its attempts are set aside, except
+the recorded failures that stand (see [Decision rule](#decision-rule)), and its runs are
+owed once more. A sitting that is never closed leaves its runs not determined, except its
+standing failures.
 
 ## Timed runs
 
 Per run: a new stage worker; the scored request is its first solve, with a cap of 120
 seconds for the whole request (the device's production ceiling, `solve/ceiling.ts`; page
 stop at 135, outer watchdog at 150); then, under the same cap, the kernel once for the
-probe. There is no warm-up solve. Both timers exclude page open,
-worker start and wasm load, as the product's ceiling does (its clock starts after the
-solver has loaded).
+probe. There is no warm-up solve. Both timers exclude page open, worker start and wasm
+load, as the product's ceiling does (its clock starts after the solver has loaded). The
+controller writes the line row if its clock reaches 60 seconds before the reply.
 
 The order is fixed and printed by `--plan order` of the driver: blocks 0, 1 and 2 for
 seeds 0, 17 and 29; in each block members 1 to 15, each member's two cells in a row, FT0
@@ -214,37 +269,64 @@ hour the sitting stops). The mean busy percent of the performance-core processor
 the timed set, of the timed set and of the efficiency cores is recorded for every attempt
 and every calibration pair.
 
+**Sleep.** Step 0, every sitting and the closing-only invocation ask Windows to keep the
+system out of sleep while they work (`SetThreadExecutionState` with `ES_CONTINUOUS |
+ES_SYSTEM_REQUIRED`, reset when the invocation ends); no power setting is changed, and
+the protocol row records the call. A lid or a power button can still put the PC to
+sleep, so after each attempt, each line row and each calibration pair the driver reads
+the System log, read-only, for the events in [Definitions](#definitions), and stores what
+it found in the row. A System log that cannot be read voids nothing: the driver writes the
+row with the failure and ends the invocation with an exception.
+
 **Work in a sitting.** After its opening, a sitting works through what all the logs of
 the reading still owe, recomputed after every attempt: runs never attempted, in the
-declared order; then repeats owed to load-void runs and to runs void by an outside end or
-by a void sitting, in run order; then repeats owed to light runs, in run order; then the
-closing check.
+declared order; then repeats owed to void runs (load-void, asleep, ended from outside, or
+set aside by a void sitting), in run order; then repeats owed to light runs, in run
+order; then the closing check.
 
 ## Stops and resume
 
 - No stop depends on any outcome. The operator stops a sitting only by writing a reason
-  into `.codex-tmp/device-admission-w3/STOP`, which the driver reads between runs and
-  between calibration pairs; the driver refuses to start while that file exists.
+  into `.codex-tmp/device-admission-w3/STOP`, which the driver reads before each run and
+  before each calibration begins, never between a calibration's pairs. Every invocation
+  refuses to start while that file exists.
 - The load rule's hour limit ends the sitting cleanly.
-- Every stop writes a stop row with its time and cause. An exception writes a stop row
-  with the exception and then ends the process. Pressing Ctrl-C during a run is such an
-  exception, so the operator uses the stop file.
-- A `run_started` row is written before each scored request. A started run with no report
-  is a recorded failure, except when the process ended from outside (no stop row): then
-  the attempt is void and the run is owed once more. A second outside end of the same run
-  makes it a recorded failure.
+- Every stop writes a stop row with its time and cause, a browser that fails to start
+  included. An exception writes a stop row with the exception and then ends the process.
+  Pressing Ctrl-C during a run is such an exception, so the operator uses the stop file.
+- A `run_started` row is written before each scored request. A started attempt with no
+  report, and its repeat, are judged by rules 2 and 3 of the
+  [Decision rule](#decision-rule) and its repeat rule.
 - A later sitting names every earlier timing log of this declaration with
   `--resume-from`, in sitting order, and passes the frozen rate with `--rate` once a
-  sitting has accepted one; the driver
-  refuses a sitting that leaves out a log, or whose logs ran under another text of this
-  declaration or read another population. Its opening is the check of the frozen rate,
-  which also closes the sitting before it if that one stopped; if the check fails, that
-  sitting is void and the new sitting ends.
-- Each sitting hashes its worker files after its build and does not start if they
-  differ from the first sitting's.
-- At most four sittings run. Runs still owed after the fourth are not determined.
+  sitting has accepted one; the driver refuses a sitting that leaves out a log, or whose
+  logs ran under another text of this declaration or read another population. Its opening
+  is the check of the frozen rate, which also closes the sitting before it if that one
+  was not closed; if the check fails, that sitting is void and the new sitting ends.
+- After any stop, the reading goes on with the next sitting until no run is owed or
+  waits for a closing, or four sittings have run. Runs still owed after the fourth are not
+  determined.
+- After the fourth sitting, if a run still waits for a closing, one closing-only
+  invocation (`--plan close`) runs the check of the frozen rate alone. It closes the
+  sittings before it as a later opening would, runs no attempt and does not count toward
+  the four.
+- The record is built only when the reading has ended under these rules. A record built
+  earlier, because the reading was abandoned, says so and gives the reason.
 - Once any timed run has been reported, the reading is not repeated under this
   declaration; a new reading needs its own declaration, which reports this one in full.
+
+**The logs.** Every log of the reading is a `.jsonl` file in
+`.codex-tmp/device-admission-w3/` of the checkout that runs step 0, and every invocation
+runs from that checkout; the protocol row records the directory's absolute path. The
+directory holds only the reading's logs and the stop file. Every invocation reads every
+file there, whatever its name, and refuses to start while any other entry is there,
+except a file with no complete row, which an outside end leaves if it comes as an
+invocation creates its log: such a file is listed in the record and is not a sitting. The
+record builder refuses unless it is given every timing log in the directory, in sitting
+order, and the closing-only log if one ran; it refuses more than four timing logs, a log
+that ran on another step 0 log, and logs that differ in the declaration's SHA-256, in the
+log directory or in any hash fixed at step 0. It reports step 0's commit and the
+declaration's SHA-256.
 
 ## Identity
 
@@ -260,43 +342,70 @@ reference, the service comparison of step 0 carries over:
 - where the service did not prove its primary, no service comparison is made, and the
   record says so.
 
+An identity failure in a timed run, and a step 0 stop, is a defect of arm T, reported in
+full, and keeps T out of any later admission reading, as in the stage-start reading
+(`device_window_start_prereg.md`, lines 137-138) and the budget-row reading
+(`device_budget_rows_prereg.md`, lines 162-163).
+
 ## Decision rule
 
 Each attempt is judged by these rules in order:
 
-1. In a void sitting: set aside. A run whose attempts one void sitting set aside is owed
-   once more; attempts set aside by a second void sitting leave it not determined.
-2. Started and not reported: void after an outside end, a recorded failure otherwise.
-3. Load-void: void.
-4. Not complete, either timer at or above 60 seconds (or missing), or identity failed: a
-   recorded failure.
-5. No device reference for its cell: not determined.
-6. Light: light.
-7. Otherwise: a pass.
+1. In a sitting whose opening did not accept the rate, or that ran other worker files:
+   set aside. In a void sitting: set aside, except a recorded failure that stands
+   (below). A run whose attempts one such sitting set aside is owed once more; attempts
+   set aside by a second such sitting leave it not determined.
+2. Asleep: void.
+3. Started and not reported: a recorded failure when its line row shows the outer clock
+   reached 60 seconds, whatever ended the process, or when a stop row follows it;
+   otherwise void, an outside end.
+4. Load-void: void.
+5. Not complete, either judged timer at or above 60 seconds (or missing), or identity
+   failed: a recorded failure.
+6. No device reference for its cell: not determined.
+7. Light: light.
+8. Otherwise: a pass.
+
+A recorded failure **stands** whatever happens to its sitting (a failed closing, a stop,
+no closing yet), except a reported attempt that failed under rule 5 on completeness or
+time while its probe slowdown was above 4.10: it ran on a profile heavier than the band,
+so a void sitting sets it aside like a pass. In a sitting not yet closed, every other
+attempt waits for the closing.
 
 A run's first attempt that is not set aside settles it, unless that attempt is void or
 light. A void or light first attempt is repeated once, and the repeat is judged by the
 same rules: it settles the run, unless it is void or light too, which leaves the run not
-determined; a second outside end is a recorded failure. A light attempt that would fail
-is therefore a failure, never repeated.
+determined; except that a second outside end of the same run is a recorded failure. A
+light attempt that would fail is therefore a failure, never repeated.
+
+Rule 3 departs from the stage-start and budget-row readings, where a run that did not
+report was a recorded failure (`device_window_start_prereg.md`, lines 107-108;
+`device_budget_rows_prereg.md`, lines 140-141): a power cut or the end of a session is
+not the solve's failure. The line row keeps the departure narrow: once the controller's
+own clock has reached 60 seconds, an attempt with no report is a failure whatever ended
+it.
 
 Per class (FT0: 15 cells, 45 runs; FT1 to FT5: 15 cells, 45 runs):
 
 - **Fail**: any run of the class is a recorded failure.
-- **Pass**: every one of its 45 runs is a pass, step 0 left the class open, and the
-  population matched the declared one.
-- **Not determined**: anything else.
+- **Pass**: every one of its 45 runs is a pass, step 0 did not leave the class not
+  determined, and the population matched the declared one.
+- **Not determined**: anything else. The record reports every run left owed or waiting
+  for a closing as not determined, with the reason.
 
 There is no margin and no interval: one recorded failure fails the class. **The reading
 passes when both classes pass**, because `admission.ts` admits whole windows. A fail or a
 not-determined class keeps three-week plans on the service.
 
 Reported beside the verdicts, deciding nothing: per class and per cell, the median and
-the largest of each timer over the runs a pass or a failure settled; the stage split of
-every attempt; per class, how many of those runs have both timers strictly below 30, 60
-and 120 seconds; every attempt's probe slowdown and load figures; every calibration pair;
-the largest timer of the FT1 to FT5 class at each count the members hold; and step 0's
-class-check times by count.
+the largest of each timer as measured over the runs a pass or a failure settled; the
+stage split of every attempt; per class, how many of those runs have both timers strictly
+below 30, 60 and 120 seconds; every attempt's probe slowdown, judged timers, load figures,
+sleep check and line row; every calibration pair with its repeats; per sitting, the
+spread of the capped repeats of its opening and closing pairs (median, least, largest and
+relative standard deviation) and the spread of its attempts' probe slowdowns; the largest
+timer of the FT1 to FT5 class at each count the members hold; and step 0's class-check
+times by count.
 
 ## What a pass does not decide
 
@@ -313,8 +422,9 @@ class-check times by count.
 
 ## What a pass allows
 
-A pass meets the first half of the program's first admission condition for three-week
-plans on this population. Before any visitor's three-week plan is solved on the device:
+A pass is the desktop half of the evidence for three-week plans on this population; the
+other half is a run on a real phone. Before any visitor's three-week plan is solved on the
+device:
 
 1. A report-only run on at least one real phone agrees (a later declaration).
 2. A further reading, on another capture or league or in the real-phone declaration,
@@ -333,5 +443,6 @@ rates), 90 runs and a closing of about 1.5 minutes. In the budget-row reading th
 three-week solves took a median of 3.8 seconds and at most 11.8 seconds on a desktop
 core; if the solves slow down about as much as the kernel, a run with its load check and
 probe takes about 25 to 60 seconds, and the sitting about 45 to 90 minutes on a quiet
-machine. If many runs reach the 120-second cap it can take about 3.5 hours, and machine
-load adds its waits.
+machine. Those times are Own cells only: FT0 times on these squads are not yet known, as
+the budget-row reading timed no FT0 cell. If many runs reach the 120-second cap it can
+take about 3.5 hours, and machine load adds its waits.
