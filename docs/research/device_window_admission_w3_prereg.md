@@ -103,7 +103,8 @@ class: 15 cells in each class.
   descriptive only.
 - The **line row** is the row the controller writes when its own clock, started just
   after the outer timer, reaches 60 seconds during a scored request; it means the outer
-  timer has reached 60 seconds.
+  timer has reached 60 seconds. The driver adds to it the load from the attempt's start
+  to the line and a System-log check.
 - The **kernel** is the data-free loop of `benchmark/kernel.ts`: 1,200,000,000
   iterations timed after 50,000,000 untimed ones.
 - A **calibration pair** is the kernel's median of five repeats at the full rate (10000),
@@ -121,18 +122,24 @@ class: 15 cells in each class.
 - An attempt's **judged timers** are its page and outer timers as measured, except that
   an attempt whose probe slowdown lies from 3.80 to below 3.90 is judged on both timers
   multiplied by 3.90 over its probe slowdown. This is the declaration's own convention for
-  a probe just below the band, a small, proportional adjustment toward the band's lower
-  edge; it is not a claim about how solves scale with the cap. The 0.10 between the
-  light floor and the band keeps one probe's noise around an accepted rate near 3.90 from
-  making correct runs light.
+  a probe just below the band, a proportional adjustment to the band's lower edge; it is
+  not a claim about how solves scale with the cap. It only ever raises timers, and it
+  changes a verdict only when the larger measured timer lies from 60 times 3.80 over 3.90
+  (about 58.46 seconds) to below 60 seconds.
+- An attempt is **scaled** when both its measured timers are below 60 seconds and a
+  judged timer is not. Like a light attempt, it is repeated once (see
+  [Decision rule](#decision-rule)).
 - The machine is **quiet** when the coordinator's `pcore-load.ps1` line shows
-  `pcore_busy_pct` at most 10. An attempt or a calibration pair is **load-void** when the
-  mean busy percent of the performance-core processors outside the timed set was above 10
-  while it ran.
+  `pcore_busy_pct` at most 10, the quiet line of the budget-row reading
+  (`device_budget_rows_prereg.md`, line 145; `QUIET_PCORE_PCT` in
+  `tests/unit/device_horizon_stages.py`, line 51). An attempt or a calibration pair is
+  **load-void** when the mean busy percent of the performance-core processors outside the
+  timed set was above 10 while it ran. For an attempt with a line row, only the mean from
+  the attempt's start to its line row counts.
 - An attempt or a calibration pair is **asleep** when the System log holds a sleep or
   resume event (Kernel-Power 42 or 107, Power-Troubleshooter 1) logged from its start
-  until its row was written. For an attempt with no report, the interval is the one its
-  line row checked.
+  until its row was written. For an attempt with a line row, only an event stamped before
+  its line row's check ended counts, whichever of the attempt's checks found it.
 
 ## Configuration under test
 
@@ -154,8 +161,16 @@ file of the worker build and of the Node bundle. The driver refuses an invocatio
 hashes differ from step 0's. The record builder refuses logs whose hashes differ from
 each other or from its own files, and writes its own hashes into the record.
 
+Step 0 and every invocation after it run from one commit, in a checkout with no
+uncommitted change: the driver refuses an invocation in a changed checkout or at another
+commit than step 0's, and the record builder refuses logs whose commits differ. The
+commit fixes what the hashes do not name, the service planner and the solver package
+(`src/squadopt`) among them.
+
 Neither this text nor those files change after step 0. A fault that needs a change ends
-the reading not determined, reported in full; a new reading needs its own declaration.
+the reading: the classes are judged on the logs as they stand, so a recorded failure that
+stands still fails its class, and every unsettled run is not determined. The fault is
+reported in full; a new reading needs its own declaration.
 
 ## Step 0, untimed
 
@@ -165,12 +180,16 @@ recorded in the log:
 
 1. **Device references.** Every cell in Node with the rows and with the plain model, seed
    0, a 900-second cap per request: the status of each stage, the four integers and the
-   plan.
+   plan. The cap is the earlier readings' (`device_window_start_prereg.md`, line 66;
+   `device_budget_rows_prereg.md`, line 111; `REFERENCE_CAP_SECONDS` in
+   `tests/unit/device_horizon_stages.py`, line 44).
 2. **Uniqueness.** For each plain reference that is complete, a no-good cut on the plan's
    squad, starter, captain, buy and sell columns with the four integers fixed, at a
-   300-second cap. The verdict is UNIQUE (no second plan), NOT_UNIQUE (a second plan that
-   holds every row), UNKNOWN (not settled within the cap) or INVALID_WITNESS (the solver
-   returned a plan that does not differ or does not hold the rows).
+   300-second cap, the budget-row reading's (`device_budget_rows_prereg.md`, line 116;
+   `UNIQUENESS_CAP_SECONDS`, line 45). The verdict is UNIQUE (no second plan),
+   NOT_UNIQUE (a second plan that holds every row), UNKNOWN (not settled within the cap)
+   or INVALID_WITNESS (the solver returned a plan that does not differ or does not hold
+   the rows).
 3. **Free-transfer class.** For every member, the Own cell's squad at free transfers 1 to
    5 in Node with the rows, seed 0, a 900-second cap and the solver's log on: the four
    integers must be the same for every count, and where item 2 found the Own cell UNIQUE,
@@ -202,13 +221,14 @@ refuses a timed sitting in either case.
 Step 0 reads the stop file as a timed sitting does: it does not start while the file
 exists, and it reads the file between tasks. A stop or an exception writes a stop row at
 once, and no further task starts. No end of step 0 depends on its rows: the operator
-does not end step 0. Step 0 runs once. If it ends from outside (its log has neither a
-stop row nor its last row), it runs once more from the start, with the same text, code
-and build. A stop, or a second early end, ends the reading not determined, reported in
-full, and the record is built from the logs as they stand. Every stop and class
-condition that any step 0 log found binds: a task an earlier log finished counts as it
-ended there, and what that log never reached counts for nothing. Step 0 times are
-process times under shared load and are not evidence.
+writes the stop file during step 0 only for a cause outside them (a fault that needs a
+change, or the PC needed elsewhere), and any stop ends the reading. Step 0 runs once. If
+it ends from outside (its log has neither a stop row nor its last row), it runs once more
+from the start, with the same text, code and build. A stop, or a second early end, ends
+the reading not determined, reported in full, and the record is built from the logs as
+they stand. Every stop and class condition that any step 0 log found binds: a task an
+earlier log finished counts as it ended there, and what that log never reached counts
+for nothing. Step 0 times are process times under shared load and are not evidence.
 
 ## Calibration
 
@@ -224,11 +244,12 @@ ends.
 
 - **The first opening.** The first sitting searches from rate 63, six rates at most; 63
   is only where the search starts. A rate is accepted when its pair and then a
-  confirming pair both have a slowdown within 3.90 to 4.10 times. After a pair outside the
-  band (the first or the confirming one), the next rate is the rate times that pair's
-  slowdown over 4, rounded, and moved by at least one in the direction the slowdown asks
-  for. The accepted rate is frozen for the whole reading. If no rate is accepted, the
-  sitting ends before its first run, and a later sitting searches again from 63.
+  confirming pair both have a slowdown within 3.95 to 4.05 times, the middle half of the
+  band. After a pair outside 3.95 to 4.05 (the first or the confirming one), the next
+  rate is the rate times that pair's slowdown over 4, rounded, and moved by at least one
+  in the direction the slowdown asks for. The accepted rate is frozen for the whole
+  reading. If no rate is accepted, the sitting ends before its first run, and a later
+  sitting searches again from 63.
 - **The check of the frozen rate.** Every other calibration (each later sitting's
   opening, every closing, and the closing-only invocation) measures the frozen rate only,
   with no search: a pair and a confirming pair. It holds when both slowdowns lie within
@@ -249,6 +270,22 @@ the recorded failures that stand (see [Decision rule](#decision-rule)), and its 
 owed once more. A sitting that is never closed leaves its runs not determined, except its
 standing failures.
 
+The search is narrower than the check because the check of the frozen rate carries most
+of the risk that a class ends not determined: with the frozen profile at a band edge,
+half of all pairs fall outside the band, so one check fails three times in four whatever
+the probe's noise. With the slowdown roughly proportional to one over the rate, the
+slowdowns of neighbouring rates near 4 times differ by about 0.064, so the 0.10 from 3.95
+to 4.05 always holds one rate's. The margin between the light floor and the band, and the
+centred search, are meant to keep probe noise from making correct runs light or scaled or
+failing the checks; the record reports the spreads of the probes and of the pairs, which
+show whether they did. If every solve were fast and one probe's relative standard
+deviation were 1, 1.5 or 2 percent (assumed: the capped probe's spread is not yet
+measured), the reading would end without a pass in under 0.1, about 0.9 and about 6.5
+percent of readings. These figures come from the record builder's own search, check and
+verdict functions over 40,000 simulated readings per spread, with the full-rate time
+taken as exact and the slowdown taken as proportional to one over the rate and as 3.946
+at rate 63, which an untimed trial of the cap found on 7 December.
+
 ## Timed runs
 
 Per run: a new stage worker; the scored request is its first solve, with a cap of 120
@@ -258,6 +295,16 @@ probe. There is no warm-up solve. Both timers exclude page open, worker start an
 load, as the product's ceiling does (its clock starts after the solver has loaded). The
 controller writes the line row if its clock reaches 60 seconds before the reply.
 
+Each run departs from the stage-start and budget-row readings
+(`device_window_start_prereg.md`, lines 95-98 and 156-158; `device_budget_rows_prereg.md`,
+lines 128-131 and 177-179) in four places. There is no warm-up solve, because a visitor's
+request is the worker's first solve. The probe comes after the request, so that it reads
+the cap the request ran under. The kernel runs four times as many timed iterations
+(1,200,000,000 against 300,000,000), to cut the probe's spread, which is not yet
+measured. An absolute light floor, with repeats and the scaling of judged timers,
+replaces the flag on a probe above 1.15 times the session's median, because the verdict
+is an absolute line.
+
 The order is fixed and printed by `--plan order` of the driver: blocks 0, 1 and 2 for
 seeds 0, 17 and 29; in each block members 1 to 15, each member's two cells in a row, FT0
 first where the member's ordinal plus the block's number is even and Own first where it
@@ -266,8 +313,9 @@ is odd. Member 1 runs Own first at seed 0.
 **Machine load rule.** Before each run the `pcore-load.ps1` line is stored and the run
 starts only when the machine is quiet (a minute between checks, an hour at most; after an
 hour the sitting stops). The mean busy percent of the performance-core processors outside
-the timed set, of the timed set and of the efficiency cores is recorded for every attempt
-and every calibration pair.
+the timed set, of the timed set and of the efficiency cores is recorded for every
+attempt, every line row (from the attempt's start to the line) and every calibration
+pair.
 
 **Sleep.** Step 0, every sitting and the closing-only invocation ask Windows to keep the
 system out of sleep while they work (`SetThreadExecutionState` with `ES_CONTINUOUS |
@@ -275,14 +323,15 @@ ES_SYSTEM_REQUIRED`, reset when the invocation ends); no power setting is change
 the protocol row records the call. A lid or a power button can still put the PC to
 sleep, so after each attempt, each line row and each calibration pair the driver reads
 the System log, read-only, for the events in [Definitions](#definitions), and stores what
-it found in the row. A System log that cannot be read voids nothing: the driver writes the
-row with the failure and ends the invocation with an exception.
+it found in the row. A System log that cannot be read (a timeout, an error or output
+that does not parse) voids nothing: the driver writes the row with the failure and, once
+the attempt or pair has finished, ends the invocation with an exception.
 
 **Work in a sitting.** After its opening, a sitting works through what all the logs of
 the reading still owe, recomputed after every attempt: runs never attempted, in the
 declared order; then repeats owed to void runs (load-void, asleep, ended from outside, or
-set aside by a void sitting), in run order; then repeats owed to light runs, in run
-order; then the closing check.
+set aside by a void sitting), in run order; then repeats owed to light or scaled runs,
+in run order; then the closing check.
 
 ## Stops and resume
 
@@ -294,9 +343,11 @@ order; then the closing check.
 - Every stop writes a stop row with its time and cause, a browser that fails to start
   included. An exception writes a stop row with the exception and then ends the process.
   Pressing Ctrl-C during a run is such an exception, so the operator uses the stop file.
-- A `run_started` row is written before each scored request. A started attempt with no
-  report, and its repeat, are judged by rules 2 and 3 of the
-  [Decision rule](#decision-rule) and its repeat rule.
+- Before each scored request the driver sets the cap, reads it back and takes the load
+  baseline; it writes the `run_started` row once the request has been sent, so a request
+  that never left the driver is no attempt. A started attempt with no report, and its
+  repeat, are judged by rules 3 and 4 of the [Decision rule](#decision-rule) and its
+  repeat rule.
 - A later sitting names every earlier timing log of this declaration with
   `--resume-from`, in sitting order, and passes the frozen rate with `--rate` once a
   sitting has accepted one; the driver refuses a sitting that leaves out a log, or whose
@@ -310,8 +361,12 @@ order; then the closing check.
   invocation (`--plan close`) runs the check of the frozen rate alone. It closes the
   sittings before it as a later opening would, runs no attempt and does not count toward
   the four.
-- The record is built only when the reading has ended under these rules. A record built
-  earlier, because the reading was abandoned, says so and gives the reason.
+- The record is built only when the reading has ended under these rules or has been
+  abandoned. The reading is abandoned only for a cause outside its outcomes: a fault that
+  needs a change, or the PC needed elsewhere. The record of an abandoned reading says so
+  and gives the cause and the time it was decided, next to the time of the last logged
+  row (the record builder's `--ended-early` and `--decided-at`), and the classes are
+  judged on the logs as they stand.
 - Once any timed run has been reported, the reading is not repeated under this
   declaration; a new reading needs its own declaration, which reports this one in full.
 
@@ -320,13 +375,16 @@ order; then the closing check.
 runs from that checkout; the protocol row records the directory's absolute path. The
 directory holds only the reading's logs and the stop file. Every invocation reads every
 file there, whatever its name, and refuses to start while any other entry is there,
-except a file with no complete row, which an outside end leaves if it comes as an
-invocation creates its log: such a file is listed in the record and is not a sitting. The
-record builder refuses unless it is given every timing log in the directory, in sitting
-order, and the closing-only log if one ran; it refuses more than four timing logs, a log
-that ran on another step 0 log, and logs that differ in the declaration's SHA-256, in the
-log directory or in any hash fixed at step 0. It reports step 0's commit and the
-declaration's SHA-256.
+except a rowless file: one that is empty, or that has no line break and holds strict
+UTF-8 text beginning with `{`. That is what an outside end leaves if it comes as an
+invocation writes its log's first row. A rowless file is not a sitting; the record lists
+it with its size and SHA-256. A log may be cut short only in its last line: a log with a
+line that is not a row before its end is refused. The record builder refuses the entries
+the driver refuses, and refuses unless it is given every timing log in the directory, in
+sitting order, and the closing-only log if one ran; it refuses more than four timing
+logs, a log that ran on another step 0 log, and logs that differ in the declaration's
+SHA-256, in the commit, in the log directory or in any hash fixed at step 0. It reports
+step 0's commit and the declaration's SHA-256.
 
 ## Identity
 
@@ -342,10 +400,15 @@ reference, the service comparison of step 0 carries over:
 - where the service did not prove its primary, no service comparison is made, and the
   record says so.
 
-An identity failure in a timed run, and a step 0 stop, is a defect of arm T, reported in
-full, and keeps T out of any later admission reading, as in the stage-start reading
+An identity failure in a timed run is a defect of arm T, reported in full, and keeps T
+out of any later admission reading, as in the stage-start reading
 (`device_window_start_prereg.md`, lines 137-138) and the budget-row reading
-(`device_budget_rows_prereg.md`, lines 162-163).
+(`device_budget_rows_prereg.md`, lines 162-163). So is a step 0 stop for a cell whose two
+references are complete and differ, which the budget-row reading called a defect of the
+rows (`device_budget_rows_prereg.md`, lines 119-120); barring T for it is this
+declaration's own rule. An INVALID_WITNESS, or a service contradiction of a device
+reference, which both device models share, stops the reading and is reported in full as
+a defect of the check or of both device models.
 
 ## Decision rule
 
@@ -355,35 +418,44 @@ Each attempt is judged by these rules in order:
    set aside. In a void sitting: set aside, except a recorded failure that stands
    (below). A run whose attempts one such sitting set aside is owed once more; attempts
    set aside by a second such sitting leave it not determined.
-2. Asleep: void.
-3. Started and not reported: a recorded failure when its line row shows the outer clock
-   reached 60 seconds, whatever ended the process, or when a stop row follows it;
-   otherwise void, an outside end.
-4. Load-void: void.
-5. Not complete, either judged timer at or above 60 seconds (or missing), or identity
-   failed: a recorded failure.
-6. No device reference for its cell: not determined.
-7. Light: light.
-8. Otherwise: a pass.
+2. Complete, with identity failed: a recorded failure. A sleep or load cannot turn one
+   proved answer into another, so this rule comes before the sleep and load rules.
+3. With a line row: void when asleep before the line or load-void up to it (see
+   [Definitions](#definitions)); otherwise a recorded failure, reported or not, whatever
+   follows the line row.
+4. Started and not reported, with no line row: a recorded failure when a stop row
+   follows it; otherwise void, an outside end.
+5. Asleep: void.
+6. Load-void: void.
+7. Not complete, or either measured timer at or above 60 seconds (or missing): a
+   recorded failure.
+8. No device reference for its cell: not determined.
+9. Scaled: scaled.
+10. Light: light.
+11. Otherwise: a pass.
 
-A recorded failure **stands** whatever happens to its sitting (a failed closing, a stop,
-no closing yet), except a reported attempt that failed under rule 5 on completeness or
-time while its probe slowdown was above 4.10: it ran on a profile heavier than the band,
-so a void sitting sets it aside like a pass. In a sitting not yet closed, every other
-attempt waits for the closing.
+A recorded failure under rules 2 to 7 **stands** whatever happens to its sitting (a failed
+closing, a stop, no closing yet), except a reported attempt that failed under rule 3 or
+7 while its probe slowdown was above 4.10: it ran on a profile heavier than the band, so
+a void sitting sets it aside like a pass. A failure under rule 2, and a failure of an
+attempt with no report, always stand. In a sitting not yet closed, every other attempt
+waits for the closing. Because rule 7 comes before rules 9 and 10, an attempt whose
+probe is below the band is a failure, never repeated, when it is not complete or a
+measured timer is at or above 60 seconds.
 
-A run's first attempt that is not set aside settles it, unless that attempt is void or
-light. A void or light first attempt is repeated once, and the repeat is judged by the
-same rules: it settles the run, unless it is void or light too, which leaves the run not
-determined; except that a second outside end of the same run is a recorded failure. A
-light attempt that would fail is therefore a failure, never repeated.
+A run's first attempt that is not set aside settles it, unless that attempt is void,
+light or scaled. A void, light or scaled first attempt is repeated once, and the repeat
+is judged by the same rules: it settles the run, unless it is void or light, which leaves
+the run not determined. A scaled repeat, and a second outside end of the same run, fail
+the run. Neither is a failure under rules 2 to 7, so each waits for its sitting's
+closing, and a void sitting sets it aside.
 
-Rule 3 departs from the stage-start and budget-row readings, where a run that did not
+Rule 4 departs from the stage-start and budget-row readings, where a run that did not
 report was a recorded failure (`device_window_start_prereg.md`, lines 107-108;
 `device_budget_rows_prereg.md`, lines 140-141): a power cut or the end of a session is
-not the solve's failure. The line row keeps the departure narrow: once the controller's
-own clock has reached 60 seconds, an attempt with no report is a failure whatever ended
-it.
+not the solve's failure. Rule 3 keeps the departure narrow: once the controller's own
+clock has reached 60 seconds, the attempt is judged there, reported or not, and only a
+sleep before the line or load up to it voids it.
 
 Per class (FT0: 15 cells, 45 runs; FT1 to FT5: 15 cells, 45 runs):
 
