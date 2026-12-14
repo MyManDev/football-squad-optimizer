@@ -810,6 +810,7 @@ def backend_api_schema() -> dict[str, Any]:
             "capture_snapshot_id",
         ],
     )
+    advise["$comment"] = "Stored requests for ortak-koru and fark-yarat are read-only history."
     decide_body = _object(
         {
             "snapshot_id": nullable_identifier,

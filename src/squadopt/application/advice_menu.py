@@ -2,11 +2,8 @@
 
 The batch (``league_views.render_member``) walks a member's menu in one pass and hands
 each producer what the pass already solved. A request path has one address to answer and
-nothing in hand, so this module is the same dispatch turned inside out: it validates the
-combination, computes whatever the chosen producer needs first (the member's control, the
-pricing plan, the pure-points window at setting 0, the strategy's own document at 0) and
-calls the producer the batch calls, with the same arguments. Nothing about advice is
-decided here; for the same inputs the payload is the batch's payload.
+nothing in hand. It validates the selection and uses the same producers and inputs as
+the batch. A weighted window may also need its setting-zero plan for comparison.
 
 Experimental football windows use one budget for the requested Top 100 setting. They
 state base-model points and the setting's source, without an unmeasured comparison to
@@ -19,8 +16,7 @@ A plain request, no setting and no word, on a combination ``advise_entry`` answe
 documents a request needs: what it is priced or compared against at setting 0, then the
 asked one. ``documents_to_solve`` leaves out the ones a lookup already holds, and
 ``advise_menu_entry`` tells ``on_document`` about exactly those, once each, as it solves
-them. A caller can therefore say "one of three" before the first solve and count up from
-there, with nothing estimated from time.
+them. A caller can display the document count before solving and update it on each result.
 
 **Adding a switch.** A switch is a field on ``MenuRequest`` with an off default, a tuple
 of windows on ``AdviceCapability``, a per-capture input handed in as a keyword that may be
@@ -28,7 +24,6 @@ of windows on ``AdviceCapability``, a per-capture input handed in as a keyword t
 captured history and needs no separate artifact.
 """
 
-import copy
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
@@ -42,11 +37,8 @@ from squadopt.application.advice import (
     advise_entry,
     advise_with_managers_word,
     advise_with_top100,
-    solve_member_control,
-    solve_pricing_control,
 )
 from squadopt.application.advice_capabilities import (
-    advice_capabilities,
     menu_capabilities,
     validate_advice_selection,
 )
@@ -55,8 +47,6 @@ from squadopt.application.advice_chips import ChipUnavailable as ChipUnavailable
 from squadopt.application.advice_chips import advise_with_chip, member_chip_menu
 from squadopt.application.advice_variants import (
     TOP100_WINDOW_LIMIT,
-    advise_rival_window,
-    advise_rival_with_top100,
     advise_window_with_top100,
 )
 from squadopt.application.chip_forecast_publication import (
@@ -64,7 +54,7 @@ from squadopt.application.chip_forecast_publication import (
     member_chip_forecast,
     published_chip_gains,
 )
-from squadopt.application.entries import EntryError, EntryPicksProvider, held_squad_from_picks
+from squadopt.application.entries import EntryError, EntryPicksProvider
 from squadopt.application.manager_words import ManagerWords
 from squadopt.application.top100_weight import Top100Counts
 from squadopt.contracts.preferences import NO_PREFERENCES, DecisionPreferences
@@ -223,32 +213,19 @@ def menu_documents(request: MenuRequest, *, projection: Projection) -> tuple[Men
     """The documents ``advise_menu_entry`` produces for ``request``, in the order it solves them.
 
     The ones it is priced or compared against come first, each at setting 0, and the asked
-    one last. That is the asked one alone, except for a window under a setting (the same
-    window at 0 first), a rival window (the pure-points window at 0 first, then, under a
-    setting, the rival window at 0) and a rival week under a setting (the rival week at 0
-    first). So there are at most three. Nothing is solved or read: the request and which
-    model ``projection`` is decide it, in the same order ``advise_menu_entry`` dispatches.
+    one last. A weighted window depends on its setting-zero plan, except when it uses
+    the single-budget football model or the chip and preferences producer.
     """
 
     if (
-        _one_budget_window(request, projection)
-        or request.preferences.active
-        or request.chip is not None
+        request.window != COMPUTED_WINDOW
+        and request.top100_weight
+        and not _one_budget_window(request, projection)
+        and not request.preferences.active
+        and request.chip is None
     ):
-        return (request,)
-    supported = advice_capabilities().get(request.strategy)
-    if request.is_plain and supported is not None and request.window in supported.windows:
-        return (request,)
-    if request.strategy == COMPUTED_MODE:
-        if request.window != COMPUTED_WINDOW:
-            return (replace(request, top100_weight=0), request)
-        return (request,)
-    if request.window != COMPUTED_WINDOW:
-        control = replace(request, strategy=COMPUTED_MODE, rival_entry_id=None, top100_weight=0)
-        if not request.top100_weight:
-            return (control, request)
-        return (control, replace(request, top100_weight=0), request)
-    return (replace(request, top100_weight=0), request)
+        return (replace(request, top100_weight=0), request)
+    return (request,)
 
 
 def documents_to_solve(
@@ -268,52 +245,6 @@ def documents_to_solve(
         *(address for address in before if prerequisite is None or prerequisite(address) is None),
         asked,
     )
-
-
-class _ReportOnce:
-    """Passes an address to ``on_document`` the first time a document is solved for it.
-
-    A rival window under a setting asks for the pure-points window at 0, and so does the
-    rival window at 0 it is compared with. ``_SolvedInThisCall`` has the second need read
-    what the first one solved, so it is solved once; this keeps it told once as well,
-    should a document ever be solved twice in one call.
-    """
-
-    __slots__ = ("_on_document", "_told")
-
-    def __init__(self, on_document: DocumentSolved) -> None:
-        self._on_document = on_document
-        self._told: set[MenuRequest] = set()
-
-    def __call__(self, address: MenuRequest) -> None:
-        if address not in self._told:
-            self._told.add(address)
-            self._on_document(address)
-
-
-class _SolvedInThisCall:
-    """The caller's lookup, plus every prerequisite one ``advise_menu_entry`` call solved.
-
-    A rival window under a setting depends on the pure-points window at 0 twice: it is
-    priced against it, and so is the strategy's window at 0 it is compared with, which a
-    nested call answers. The nested call is handed this same lookup, so the second need
-    reads the document the first one solved instead of solving the window again. Each
-    reader gets its own copy. It lives for one call: what is kept across calls is the
-    caller's lookup alone.
-    """
-
-    def __init__(self, caller: PrerequisiteLookup | None) -> None:
-        self._caller = caller
-        self._solved: dict[MenuRequest, dict[str, object]] = {}
-
-    def __call__(self, address: MenuRequest) -> Mapping[str, object] | None:
-        solved = self._solved.get(address)
-        if solved is not None:
-            return copy.deepcopy(solved)
-        return self._caller(address) if self._caller is not None else None
-
-    def keep(self, address: MenuRequest, payload: Mapping[str, object]) -> None:
-        self._solved[address] = copy.deepcopy(dict(payload))
 
 
 def _require_capture(
@@ -358,10 +289,8 @@ def advise_menu_entry(
     ``top100_counts`` and ``manager_words`` are the capture's inputs for the two switches;
     ``None`` means the capture has none, and a request that needs one is refused with
     ``MenuInputUnavailable`` naming it. ``prerequisite`` lets a caller that keeps answers
-    hand back a document this one is priced or compared against (the pure-points window
-    at 0, the strategy's own document at 0) rather than have it solved again; it must
-    have been computed from these same inputs, and anything it does not hold is solved
-    here, once per call however many parts of the request depend on it.
+    supply the pure-points window at setting 0 for comparison. It must have been
+    computed from these same inputs. A missing prerequisite is solved here.
 
     ``on_document`` is told the address of each document solved here, once per address:
     each one this is priced or compared against as it is solved (not one ``prerequisite``
@@ -370,11 +299,6 @@ def advise_menu_entry(
     request that fails tells nothing more after the failure.
     """
 
-    report = (
-        on_document
-        if on_document is None or isinstance(on_document, _ReportOnce)
-        else _ReportOnce(on_document)
-    )
     payload = _advise_menu_entry(
         request,
         provider=provider,
@@ -386,13 +310,13 @@ def advise_menu_entry(
         manager_words=manager_words,
         prerequisite=prerequisite,
         chip_forecast_source=chip_forecast_source,
-        report=report,
+        report=on_document,
         include_resource_state=include_resource_state,
         priority_program=priority_program,
         priority_reference=priority_reference,
     )
-    if report is not None:
-        report(request)
+    if on_document is not None:
+        on_document(request)
     return payload
 
 
@@ -506,20 +430,13 @@ def _advise_menu_entry(
         except EntryError as error:
             raise TransferPlanningError(str(error)) from error
 
-    # A nested call is handed the lookup its outer call made, so the whole call shares it.
-    lookup = (
-        prerequisite
-        if isinstance(prerequisite, _SolvedInThisCall)
-        else _SolvedInThisCall(prerequisite)
-    )
-
     def at_zero(address: MenuRequest) -> dict[str, object]:
         """A document this one depends on: taken from the lookup when held, else solved."""
 
-        held = lookup(address)
+        held = prerequisite(address) if prerequisite is not None else None
         if held is not None:
             return dict(held)
-        solved = advise_menu_entry(
+        return advise_menu_entry(
             address,
             provider=provider,
             inputs=inputs,
@@ -527,14 +444,10 @@ def _advise_menu_entry(
             rules=rules,
             horizon_builder=horizon_builder,
             include_resource_state=include_resource_state,
-            prerequisite=lookup,
             on_document=report,
         )
-        lookup.keep(address, solved)
-        return solved
 
-    supported = advice_capabilities().get(request.strategy)
-    if request.is_plain and supported is not None and request.window in supported.windows:
+    if request.is_plain:
         return advise_entry(
             plain,
             provider=provider,
@@ -545,56 +458,9 @@ def _advise_menu_entry(
             include_resource_state=include_resource_state,
         )
     weight = request.top100_weight
-    if request.strategy == COMPUTED_MODE:
-        if request.window != COMPUTED_WINDOW:
-            assert top100_counts is not None
-            return advise_window_with_top100(
-                plain,
-                weight=weight,
-                counts=top100_counts,
-                provider=provider,
-                inputs=inputs,
-                projection=projection,
-                rules=rules,
-                horizon_builder=horizon_builder,
-                control_payload=at_zero(replace(request, top100_weight=0)),
-            ).payload
-        if not weight:
-            assert manager_words is not None
-            return advise_with_managers_word(
-                plain,
-                words=manager_words,
-                provider=provider,
-                inputs=inputs,
-                projection=projection,
-                rules=rules,
-            )
-        assert top100_counts is not None
-        advice = advise_with_top100(
-            plain,
-            weight=weight,
-            counts=top100_counts,
-            provider=provider,
-            inputs=inputs,
-            projection=projection,
-            rules=rules,
-            words=manager_words if request.managers_word else None,
-        )
-        if not request.managers_word:
-            return advice.payload
-        if advice.word_payload is None:
-            raise ManagersWordNotSolved(
-                advice.word_unavailable or "The manager's word could not be applied to this plan."
-            )
-        return advice.word_payload
     if request.window != COMPUTED_WINDOW:
-        # Priced against the pure-points window at 0 whatever the setting; under a setting
-        # it is also compared with this same strategy's window at 0.
-        control_payload = at_zero(
-            replace(request, strategy=COMPUTED_MODE, rival_entry_id=None, top100_weight=0)
-        )
-        window_at_zero = at_zero(replace(request, top100_weight=0)) if weight else None
-        return advise_rival_window(
+        assert top100_counts is not None
+        return advise_window_with_top100(
             plain,
             weight=weight,
             counts=top100_counts,
@@ -603,35 +469,20 @@ def _advise_menu_entry(
             projection=projection,
             rules=rules,
             horizon_builder=horizon_builder,
-            control_payload=control_payload,
-            reference_payload=window_at_zero,
+            control_payload=at_zero(replace(request, top100_weight=0)),
         ).payload
-    assert top100_counts is not None
-    picks = _requested_picks(plain, request.entry_id, provider=provider, inputs=inputs)
-    control = solve_member_control(picks, inputs, projection, rules)
-    reference_address = replace(request, top100_weight=0)
-    held_reference = prerequisite(reference_address) if prerequisite is not None else None
-    if held_reference is not None:
-        reference = dict(held_reference)
-    else:
-        reference = advise_entry(
+    if not weight:
+        assert manager_words is not None
+        return advise_with_managers_word(
             plain,
+            words=manager_words,
             provider=provider,
             inputs=inputs,
             projection=projection,
             rules=rules,
-            control=control,
         )
-        if report is not None:
-            report(reference_address)
-    prices = {
-        int(str(row["player_id"])): int(str(row["price_tenths"]))
-        for _, row in inputs.players.iterrows()
-    }
-    pricing = solve_pricing_control(
-        inputs, projection, held_squad_from_picks(picks, current_prices=prices), rules, control
-    )
-    return advise_rival_with_top100(
+    assert top100_counts is not None
+    advice = advise_with_top100(
         plain,
         weight=weight,
         counts=top100_counts,
@@ -639,7 +490,12 @@ def _advise_menu_entry(
         inputs=inputs,
         projection=projection,
         rules=rules,
-        control=control,
-        pricing=pricing,
-        reference_payload=reference,
-    ).payload
+        words=manager_words if request.managers_word else None,
+    )
+    if not request.managers_word:
+        return advice.payload
+    if advice.word_payload is None:
+        raise ManagersWordNotSolved(
+            advice.word_unavailable or "The manager's word could not be applied to this plan."
+        )
+    return advice.word_payload

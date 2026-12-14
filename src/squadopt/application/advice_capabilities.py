@@ -1,12 +1,7 @@
 """Computable member requests, shared by the producer and transport adapters.
 
-Two lists, on purpose. ``advice_capabilities`` is what ``advise_entry`` itself answers and
-has not moved: the pure-points plan at every window, a rival strategy at one week.
-``menu_capabilities`` is the whole member menu, which ``advise_menu_entry`` answers by
-dispatching to the producer each document has: a rival strategy over a window, a Top 100
-setting on all of them, the manager's word on the one-week pure-points plan. A caller that
-passes neither a setting nor the word and leaves ``capabilities`` alone is validated
-exactly as before.
+The direct one-week producer still generates historical device fixtures. The service
+advertises the pure-points plan and its switches through ``menu_capabilities``.
 """
 
 from collections.abc import Mapping
@@ -48,18 +43,17 @@ class AdviceCapability:
     chip_windows: tuple[int, ...] = ()
 
 
-def _rival_strategies() -> tuple[str, ...]:
-    return tuple(
-        slug
-        for slug, strategy in STRATEGY_CATALOG.items()
-        if strategy.constraints.overlap_floor is not None
-        or strategy.constraints.overlap_ceiling is not None
-    )
+RIVAL_STRATEGIES = tuple(
+    slug
+    for slug, strategy in STRATEGY_CATALOG.items()
+    if strategy.constraints.overlap_floor is not None
+    or strategy.constraints.overlap_ceiling is not None
+)
 
 
 def advice_capabilities() -> dict[str, AdviceCapability]:
     capabilities = {COMPUTED_MODE: AdviceCapability(MEMBER_WINDOWS, False)}
-    for slug in _rival_strategies():
+    for slug in RIVAL_STRATEGIES:
         capabilities[slug] = AdviceCapability((COMPUTED_WINDOW,), True)
     return capabilities
 
@@ -71,7 +65,7 @@ def menu_capabilities() -> dict[str, AdviceCapability]:
     is added here the same way and validated in ``validate_advice_selection``.
     """
 
-    capabilities = {
+    return {
         COMPUTED_MODE: AdviceCapability(
             MEMBER_WINDOWS,
             False,
@@ -80,9 +74,6 @@ def menu_capabilities() -> dict[str, AdviceCapability]:
             chip_windows=MEMBER_WINDOWS,
         )
     }
-    for slug in _rival_strategies():
-        capabilities[slug] = AdviceCapability(MEMBER_WINDOWS, True, top100_windows=MEMBER_WINDOWS)
-    return capabilities
 
 
 def validate_advice_selection(
@@ -105,7 +96,7 @@ def validate_advice_selection(
     if capability.requires_rival and rival_entry_id is None:
         raise EntryError(f"Strategy {strategy!r} needs a rival: pass rival_entry_id.")
     if not capability.requires_rival and rival_entry_id is not None:
-        raise EntryError(f"{strategy!r} is rival-free; ask for a rival strategy to name a rival.")
+        raise EntryError(f"{strategy!r} is rival-free.")
     if rival_entry_id is not None and rival_entry_id == entry_id:
         raise EntryError("A member cannot be their own rival.")
     if (

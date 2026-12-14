@@ -66,6 +66,7 @@ from squadopt.experiments.season_chain_runs import (
     chain_record,
     season_fixture_counts,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 LOGGER = logging.getLogger(__name__)
 
@@ -108,7 +109,9 @@ def _setup(arguments: argparse.Namespace, season: str) -> tuple[Any, Any, Any, A
         solver_deterministic_time_limit=deterministic,
     )
     panel = build_panel(arguments.archive_root)
-    inputs = load_component_chain_inputs(arguments.handoff_dir, panel)
+    inputs = load_component_chain_inputs(
+        arguments.handoff_dir, panel, read_handoff=read_phase_c_component_handoff
+    )
     matches = handoff_matches_record(inputs.identity(), COMPONENT_RECORD)
     if not all(matches.values()):
         print(f"The component handoff is not the recorded one: {matches!r}.")

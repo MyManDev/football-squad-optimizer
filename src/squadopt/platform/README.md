@@ -7,15 +7,12 @@ with `squadopt.api`, that may import web frameworks, network clients, model SDKs
 (the contract "Frameworks, network and databases stay in api and platform"). No package below
 it in the layer order imports it, and it imports no laboratory module.
 
-Its 68 Python files serve several deployment units: 52 implementation modules and 4
-aliases at old paths in the flat folder, the package file, and the seven subpackages of ADR
-0011, of which `storage/` holds the four shared durable-state modules and the six others their
-package file only.
+Flat modules and seven deployment subpackages share this package. `storage/` holds the shared
+durable-state primitives and the league document adapter. `runs/` reads the Phase C handoff.
 [ADR 0011](../../../docs/architecture/decisions/0011-storage-ports-and-platform-split.md)
 splits the package into seven subpackages by deployment unit in Phase 3 and keeps every
 command as it is; the first unit pull request moved the shared durable-state modules into
-`storage/`, which holds no adapter yet. Until the other moves land this page is the map: every
-module is in exactly one family below.
+`storage/`. Each module appears in one family below.
 
 Review: either owner approves a change here; the `club_news_*` modules are İbrahim's zone
 ([ownership](../../../docs/architecture/ownership.md)).
@@ -151,14 +148,15 @@ The file adapters behind the storage ports of ADR 0011 (decision 1), one module 
 each exports a stateless frozen slots dataclass singleton annotated with its port, calls the
 `data` functions unchanged or holds code moved verbatim, and is wired into the use cases by the
 composition roots (`weekly_operations.py`, `cli.py`, `publication_workers.py` and the scripts).
-`tests/architecture/test_storage_ports.py` holds each adapter to its port. The subpackage holds
-no adapter yet: each group lands in its own pull request. It already holds the shared
+`tests/architecture/test_storage_ports.py` checks each method of `FileLeagueDocuments` against
+the `LeagueDocuments` protocol. The subpackage also holds the shared
 durable-state primitives every unit above it uses (ADR 0011, decision 3): the queue lock, the
 store probe, handoff retention and the backup command.
 
 | Module | What it does |
 | --- | --- |
-| `storage/__init__.py` | The package file, a docstring that names the adapter groups and the rule each adapter follows. |
+| `storage/__init__.py` | Names the adapter groups and their contracts. |
+| `storage/league_documents.py` | Reads the operator league list, published directory, device digest and legacy member identity. Writes the directory and supplies the `LEAGUE_DOCUMENTS` adapter to publication and settlement. |
 | `storage/_queue_lock.py` | Short metadata transactions under an OS lock that is released when its process dies; also used by `weekly_journal` and `benchmark_capture`. |
 | `storage/store_probe.py` | Proves that the shared store provides what the adapters rely on before the backend serves. |
 | `storage/projection_retention.py` | Retains a handoff's exact bytes by capture before the gameweek alias is published. |
@@ -168,12 +166,13 @@ store probe, handoff retention and the backup command.
 
 The seven subpackages of ADR 0011 (decision 3), one layer each in the contract "Platform
 deployment units import only the shared adapters below them": `operations` and `backend` at
-the top, then `football`, `club_news`, `capture`, `runs` and `storage`. Six hold their package
-file only until their modules move, one pull request per unit.
+the top, then `football`, `club_news`, `capture`, `runs` and `storage`. Five units currently
+contain only their package file.
 
 | Module | What it does |
 | --- | --- |
-| `runs/__init__.py` | Run identity, provenance and the stage journal; empty until its modules move. |
+| `runs/__init__.py` | Names the run identity and provenance unit. |
+| `runs/component_handoff.py` | Reads the Phase C manifest, checks the table and roster digests, and passes the parsed CSV data to evaluation. |
 | `capture/__init__.py` | FPL network captures; empty until its modules move. |
 | `club_news/__init__.py` | Club pages, the official injury capture and the model clients; empty until its modules move. |
 | `football/__init__.py` | Football input artifacts; empty until its modules move. |
@@ -203,8 +202,7 @@ moved object and refuses a new importer of an old path.
 
 ## Ports declared here
 
-15 of the 24 typed `Protocol` classes under `src/squadopt` are declared in this package. The
-first eight rows are the use-case ports of the advice backend. A port that a use case needs
+The first eight rows are the use-case ports of the advice backend. A port that a use case needs
 belongs in `squadopt.application` (R3): these eight move there with the read and submit use
 cases that consume them if #988 keeps the backend, and are deleted with it if #988 retires it
 ([ADR 0011](../../../docs/architecture/decisions/0011-storage-ports-and-platform-split.md),

@@ -28,6 +28,11 @@ the `ui_view_v1`, `live_score_v1`, `fixtures_v1` and `forecast_record_v1` schema
 `src/squadopt/application/site.py` writes from those functions, and the settled publication
 checks a candidate against the copies the accepted site carries.
 
+Rival selections (`ortak-koru` and `fark-yarat`) are read-only history. The advice,
+stored request, job and weekly history schemas keep their original shapes so an earlier
+answer, request fingerprint, job or recorded plan can still be read. New GET and POST
+advice requests for either selection return HTTP 422 with `UNSUPPORTED_ADVICE_REQUEST`.
+
 ## Generated schemas
 
 | File | Written by | Read by | Test that holds the file to the code |

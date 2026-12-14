@@ -77,6 +77,7 @@ from squadopt.experiments.season_chain_runs import (
     chain_rows,
     season_fixture_counts,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 LOGGER = logging.getLogger(__name__)
 PROTOCOL_PATH = "docs/research/component_hit_margin_prereg.md"
@@ -539,7 +540,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     handoff: dict[str, object] | None = None
     try:
         if forecast == COMPONENT:
-            inputs = load_component_chain_inputs(arguments.handoff_dir, panel)
+            inputs = load_component_chain_inputs(
+                arguments.handoff_dir, panel, read_handoff=read_phase_c_component_handoff
+            )
             handoff = inputs.identity()
             matches = handoff_matches_record(handoff, COMPONENT_RECORD)
             handoff["matches_record"] = all(matches.values())

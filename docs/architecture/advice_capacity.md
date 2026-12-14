@@ -67,5 +67,6 @@ $env:SQUADOPT_CAPACITY_PROBE='1'
 
 Each case writes `capacity.json` beside API/worker logs. Use a new output root.
 For a configured deployment, `python -m squadopt.platform.advice_load --help` exposes
-the HTTP-only probe. Supply explicit request coordinates and a new report path.
+the HTTP-only probe. Supply a new report path and a list of requests with `league_id`,
+`entry_id`, `strategy` set to `saf-puan`, and `window`.
 Warm a cache-hit dataset explicitly; the command never hides warmup or retries failures.

@@ -30,8 +30,8 @@ from squadopt.evaluation import (
     EvaluationValidationError,
     evaluate_component_oof,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_models import (
     COMPONENT_MODEL_VERSION,
     EQUAL_WEIGHTING,
