@@ -8,6 +8,7 @@ from squadopt.application.advice_capabilities import TOP100_WEIGHTS
 from squadopt.application.mode_selection import MODE_SLUGS
 from squadopt.application.strategies import STRATEGY_CATALOG
 from squadopt.application.weekly_suggestion_eval import CONTRACT_VERSION
+from squadopt.contracts.schema_paths import contract_schema_path
 from squadopt.live.rules import CHIP_NAMES
 
 
@@ -218,7 +219,7 @@ def history_schema() -> dict[str, Any]:
 
 
 def write_history_schema() -> Path:
-    path = Path("docs/contracts/weekly_suggestion_history_v1.schema.json")
+    path = contract_schema_path(CONTRACT_VERSION)
     path.write_text(
         json.dumps(history_schema(), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
