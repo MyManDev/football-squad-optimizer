@@ -31,12 +31,8 @@ then one more as each is solved. The job view serves that count while the job ru
 worker also names the job it holds in its heartbeat, so the view can say how many of the
 live workers are busy.
 
-The claim is kept alive while the computation runs. One member's plan is not one solve —
-a rival strategy runs the control plan, the banded plan and the payload's own plan — so the
-wall time that matters is a multiple of the 3.0 to 29.6 s single-solve measurement the 300 s
-lease was compared against, and the margin is thinner than it looks. ``queue.heartbeat``
-already existed for exactly this; the loop now uses it rather than arguing that it will not
-be needed.
+The loop renews the lease while a job is computing. A weighted window can require
+both its setting-zero plan and its selected plan.
 """
 
 from __future__ import annotations
@@ -56,9 +52,9 @@ from types import FrameType
 from typing import Final, TypedDict
 
 from squadopt.application.advice_capabilities import (
+    COMPUTED_MODE,
     MEMBER_WINDOWS,
     PREDICTION_MODELS,
-    menu_capabilities,
 )
 from squadopt.application.advice_menu import (
     PLAN_NOT_FOUND_ERRORS,
@@ -356,10 +352,8 @@ def build_advice_compute(
     does not hold when the count starts. Nothing is recorded inside a solve.
     """
 
-    uses_rival = {slug: value.requires_rival for slug, value in menu_capabilities().items()}
-
     def cached_plain(spec: AdviceJobSpec, address: MenuRequest) -> dict[str, object] | None:
-        if cache is None or not address.is_plain or address.strategy not in uses_rival:
+        if cache is None or not address.is_plain or address.strategy != COMPUTED_MODE:
             return None
         key = advice_cache_key(
             advice_contract_version=spec.context.advice_contract_version,
@@ -373,16 +367,8 @@ def build_advice_compute(
             projection_handoff_fingerprint=spec.context.projection_handoff_fingerprint,
             repository_commit=spec.context.repository_commit,
             configuration_fingerprint=spec.context.configuration_fingerprint,
-            rival_entry_id=address.rival_entry_id,
-            strategy_uses_rival=uses_rival[address.strategy],
-            # A public team's prerequisite without a rival was filed under its own pin alone,
-            # whatever rival the asked plan names.
             switches={
-                name: (
-                    {"fingerprint": identity.get("fingerprint")}
-                    if name == PUBLIC_ENTRY_SWITCH and address.rival_entry_id is None
-                    else identity
-                )
+                name: identity
                 for name, identity in spec.switches.items()
                 if name in {MODEL_SWITCH, PUBLIC_ENTRY_SWITCH}
             },
@@ -442,6 +428,8 @@ def build_advice_compute(
             )
         if job_log_fields is not None:
             job_log_fields.update(window=spec.window, strategy=spec.strategy)
+        if spec.strategy != COMPUTED_MODE or spec.rival_entry_id is not None:
+            raise AdviceComputeRefused("REQUEST_UNREADABLE", "Unsupported advice selection.")
         capture = contexts.capture(spec.context)
         if capture is None:
             # The whole context, not just the capture: the key this answer will be filed
@@ -457,15 +445,11 @@ def build_advice_compute(
         if PUBLIC_ENTRY_SWITCH in spec.switches:
             pin = spec.switch(PUBLIC_ENTRY_SWITCH)
             fingerprint = pin.get("fingerprint")
-            rival_fingerprint = pin.get("rival_fingerprint")
-            # Any member window, with any switch the request recorded beside the pin; a
-            # rival strategy names its rival's pin too, and a plan without a rival names none.
             if (
                 public_inputs is None
                 or spec.window not in MEMBER_WINDOWS
                 or not isinstance(fingerprint, str)
-                or (spec.rival_entry_id is None) != (rival_fingerprint is None)
-                or (rival_fingerprint is not None and not isinstance(rival_fingerprint, str))
+                or pin.get("rival_fingerprint") is not None
             ):
                 raise AdviceComputeRefused("REQUEST_UNREADABLE", "Unsupported public team request.")
             identity = contexts.identity()
@@ -475,12 +459,9 @@ def build_advice_compute(
                 raise AdviceComputeRefused(
                     "CONTEXT_UNAVAILABLE", "The capture changed before computation."
                 )
-            pins = {spec.entry_id: fingerprint}
-            if spec.rival_entry_id is not None and isinstance(rival_fingerprint, str):
-                pins[spec.rival_entry_id] = rival_fingerprint
             try:
                 provider = public_inputs.provider_for(
-                    spec.context, pins, identity.snapshot.payloads
+                    spec.context, {spec.entry_id: fingerprint}, identity.snapshot.payloads
                 )
             except (ValueError, OSError) as error:
                 raise AdviceComputeRefused(
@@ -515,15 +496,12 @@ def build_advice_compute(
         horizon_builder = (
             football.build_horizon if football is not None else capture.horizon_builder
         )
-        for label, entry in (("Entry", spec.entry_id), ("Rival", spec.rival_entry_id)):
-            if entry is not None and not capture.provider.holds(entry, spec.context.gameweek - 1):
-                # The member directory and the capture are published separately, so a
-                # member can be listed before a capture holds their squad.
-                raise AdviceComputeRefused(
-                    "ENTRY_NOT_IN_CAPTURE",
-                    f"{label} {entry} is not in the capture this backend answers from, so "
-                    "there is no squad to advise from yet.",
-                )
+        if not capture.provider.holds(spec.entry_id, spec.context.gameweek - 1):
+            raise AdviceComputeRefused(
+                "ENTRY_NOT_IN_CAPTURE",
+                f"Entry {spec.entry_id} is not in the capture this backend answers from, so "
+                "there is no squad to advise from yet.",
+            )
 
         def prerequisite(address: MenuRequest) -> dict[str, object] | None:
             return cached_plain(spec, address)

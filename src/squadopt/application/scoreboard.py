@@ -97,15 +97,11 @@ import pandas as pd
 from squadopt.application.capture_entries import early_member_weeks
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.scoreboard_baselines import human_baseline_rows
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE
-from squadopt.contracts.league_tree import (
-    LEGACY_TREE,
-    find_league_tree,
-    league_tree_dir,
-    read_league_directory,
-)
+from squadopt.contracts.league_tree import LEGACY_TREE, league_tree_dir
 from squadopt.data._long_paths import addressable
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import (
@@ -1323,6 +1319,7 @@ def _read_once(
 def publish_scoreboard(
     request: ScoreboardPublicationRequest,
     *,
+    league_documents: LeagueDocuments,
     read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
 ) -> ScoreboardPublicationResult:
     """Write the existing scoreboard from explicitly named captured inputs."""
@@ -1393,15 +1390,15 @@ def publish_scoreboard(
     # league publication, which runs first; a scoreboard written beside a legacy tree
     # would be published in a tree nothing lists.
     site_data = Path(request.out_dir) / "data"
-    listed = read_league_directory(site_data)
+    listed = league_documents.read_league_directory(site_data)
     if not listed and (site_data / LEGACY_TREE).is_dir():
         raise DataError(
             f"{site_data / LEGACY_TREE} is a tree from before the league directory; "
             "publish the league first, which adopts it."
         )
-    tree = (find_league_tree(site_data, request.league_id) if listed else None) or league_tree_dir(
-        site_data, request.league_id
-    )
+    tree = (
+        league_documents.find_league_tree(site_data, request.league_id) if listed else None
+    ) or league_tree_dir(site_data, request.league_id)
     target = tree / SCOREBOARD_FILE
     # The inherited tree was verified when the weekly preview was seeded. A retry
     # may already contain this stage's new scoreboard beside the previous record.

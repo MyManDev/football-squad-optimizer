@@ -19,7 +19,7 @@ function position(value: string): AdvicePlayer["position"] {
   return value === "GK" || value === "DEF" || value === "MID" || value === "FWD" ? value : "UNK";
 }
 
-function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
+export function advicePlayer(player: DevicePlanPlayer): AdvicePlayer {
   return {
     player_id: player.id,
     name: player.name,

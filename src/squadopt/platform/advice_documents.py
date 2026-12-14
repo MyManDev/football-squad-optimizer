@@ -494,6 +494,7 @@ def advice_read_schema() -> dict[str, Any]:
     schema: dict[str, Any] = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://squadopt.dev/contracts/advice_read_v1.schema.json",
+        "$comment": "Answers for ortak-koru and fark-yarat are read-only history.",
         "title": "SquadOpt served advice document",
         "type": "object",
         "properties": {

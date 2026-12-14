@@ -14,7 +14,7 @@ on the same panel and supply the projection of the handoff's direct-control rows
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -23,7 +23,7 @@ from typing import Final
 import pandas as pd
 
 from squadopt.backtest import build_walk_forward_folds, make_ridge_projection_builder
-from squadopt.evaluation import prepare_phase_c_component_folds, read_phase_c_component_handoff
+from squadopt.evaluation import PhaseCComponentHandoff, prepare_phase_c_component_folds
 from squadopt.evaluation.promotion import ExperimentConfigurationError, ExperimentExecutionError
 from squadopt.experiments.multi_gw_rehearsal import DecisionWeekProjections
 from squadopt.experiments.season_chain_runs import (
@@ -74,6 +74,7 @@ def load_component_chain_inputs(
     handoff_dir: Path,
     panel: pd.DataFrame,
     *,
+    read_handoff: Callable[[Path, Path, Path], PhaseCComponentHandoff],
     seasons: Sequence[str] = DEFAULT_DEVELOPMENT_SEASONS,
 ) -> ComponentChainInputs:
     """Compose the component base's projection for every decision of ``seasons``.
@@ -92,9 +93,7 @@ def load_component_chain_inputs(
             "holds no forecast for it and none is composed."
         )
     root = Path(handoff_dir)
-    handoff = read_phase_c_component_handoff(
-        root / HANDOFF_TABLE, root / HANDOFF_ROSTER, root / HANDOFF_MANIFEST
-    )
+    handoff = read_handoff(root / HANDOFF_TABLE, root / HANDOFF_ROSTER, root / HANDOFF_MANIFEST)
     held = tuple(dict.fromkeys(str(season) for season in handoff.rows["season"].tolist()))
     if held != development:
         raise ExperimentExecutionError(

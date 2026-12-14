@@ -1,6 +1,7 @@
 {
   "$defs": {
     "AdviseCommandRequest": {
+      "$comment": "Stored requests for ortak-koru and fark-yarat are read-only history.",
       "additionalProperties": false,
       "properties": {
         "capture_snapshot_id": {
