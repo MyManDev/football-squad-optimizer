@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,6 +16,10 @@ FULL_MS = 1000.0
 FILES = {"assets/stages.worker.js": "a" * 64}
 TIERS = {"objective_scaled": 100, "captain": 2, "starter": 3, "squad": 4}
 PLAN = [{"squad": [1], "starting_xi": [1], "transfers_in": [], "transfers_out": [], "captain": 1}]
+OTHER_PLAN = [
+    {"squad": [2], "starting_xi": [2], "transfers_in": [], "transfers_out": [], "captain": 2}
+]
+SLEEP = {"events": [{"provider": "Microsoft-Windows-Kernel-Power", "id": 42, "time": "t"}]}
 
 
 def records(last: str = "Optimal") -> list[dict[str, Any]]:
@@ -34,8 +41,12 @@ def records(last: str = "Optimal") -> list[dict[str, Any]]:
     ]
 
 
+def probe(slowdown: float) -> dict[str, Any]:
+    return {"milliseconds": slowdown * FULL_MS, "checksum": 1}
+
+
 def sample(run: int, **change: Any) -> dict[str, Any]:
-    """A complete run of the declared order that passes unless changed."""
+    """A complete attempt of the declared order that passes unless changed."""
     row: dict[str, Any] = {
         "event": "stage_sample",
         "label": {"run": run, "cell": rules.timing_order()[run]["cell"]},
@@ -45,12 +56,24 @@ def sample(run: int, **change: Any) -> dict[str, Any]:
         "elapsed_seconds": 10.0,
         "outer_elapsed_seconds": 10.5,
         "worker_seconds": 9.0,
-        "probe": {"milliseconds": 4.0 * FULL_MS, "checksum": 1},
+        "probe": probe(4.0),
         "load": {"p_other_busy_pct": 1.0},
+        "sleep": {"events": []},
     }
     for key, value in change.items():
         row[key] = value
     return row
+
+
+def light(run: int, **change: Any) -> dict[str, Any]:
+    """An attempt whose probe lies below 3.80: light when it would pass."""
+    return sample(run, probe=probe(3.79), **change)
+
+
+def crossed(run: int, **change: Any) -> dict[str, Any]:
+    """The controller's row when its outer clock reached the line."""
+    row = {"event": "line_crossed", "label": {"run": run}, "seconds": 60.0}
+    return row | {"sleep": {"events": []}} | change
 
 
 def outcome(purpose: str, procedure: str, accepted: bool = True) -> dict[str, Any]:
@@ -64,22 +87,45 @@ def outcome(purpose: str, procedure: str, accepted: bool = True) -> dict[str, An
     }
 
 
+def pair(purpose: str, role: str, ratio: float, **change: Any) -> dict[str, Any]:
+    """A calibration pair, of the check of the frozen rate unless changed."""
+    row: dict[str, Any] = {
+        "event": "calibration_pair",
+        "purpose": purpose,
+        "procedure": "check",
+        "attempt": 0,
+        "role": role,
+        "try": 0,
+        "rate": 63,
+        "base_repeats_ms": [FULL_MS] * 5,
+        "capped_repeats_ms": [ratio * FULL_MS] * 5,
+        "ratio": ratio,
+        "load": {"p_other_busy_pct": 1.0},
+        "sleep": {"events": []},
+    }
+    return row | change
+
+
 def sitting(
     index: int,
     runs: list[Any],
     *,
     closing: bool | None = True,
     stop: str | None = None,
-    opening: bool = True,
+    opening: bool | None = True,
 ) -> list[dict[str, Any]]:
-    """One sitting's log: each entry of runs is a sample, or a run number started and never
-    reported."""
+    """One sitting's log: each entry of runs is a sample, a line row, or a run number
+    started and never reported. An opening of None left no outcome."""
     log: list[dict[str, Any]] = [
         {"event": "protocol", "plan": "timing", "sitting": index},
         {"event": "worker_files", "files": FILES},
-        outcome("opening", "search" if index == 0 else "check", opening),
     ]
+    if opening is not None:
+        log.append(outcome("opening", "search" if index == 0 else "check", opening))
     for item in runs:
+        if isinstance(item, dict) and item["event"] == "line_crossed":
+            log.append(item)
+            continue
         number = item if isinstance(item, int) else item["label"]["run"]
         log.append({"event": "run_started", "run": number, "reason": None})
         if not isinstance(item, int):
@@ -97,13 +143,21 @@ REFERENCES = {
 }
 
 
+def states(
+    logs: list[list[dict[str, Any]]], references: dict[str, Any] = REFERENCES
+) -> dict[int, dict[str, Any]]:
+    return rules.run_verdicts(logs, references, provisional_last=False)
+
+
 def verdict(logs: list[list[dict[str, Any]]], run: int = 0) -> str:
-    states = rules.run_verdicts(logs, REFERENCES, provisional_last=False)
-    return str(states[run]["verdict"])
+    return str(states(logs)[run]["verdict"])
 
 
 def owed(logs: list[list[dict[str, Any]]]) -> list[tuple[int, Any]]:
     return [(item["run"], item["reason"]) for item in rules.owed_work(logs, REFERENCES)]
+
+
+# The declared constants and edges.
 
 
 def test_the_declared_constants_are_pinned() -> None:
@@ -111,11 +165,18 @@ def test_the_declared_constants_are_pinned() -> None:
     assert rules.MEMBERS == 15
     assert rules.WINDOW == 3
     assert rules.BAND == (3.90, 4.10)
+    assert rules.LIGHT_FLOOR == 3.80
     assert rules.ADMISSION_LINE_SECONDS == 60.0
     assert rules.TIMING_CAP_SECONDS == 120
     assert rules.KERNEL == {"count": 1_200_000_000, "warmup": 50_000_000}
     assert (rules.FIRST_RATE, rules.RATE_ATTEMPTS, rules.MAX_SITTINGS) == (63, 6, 4)
+    assert rules.CALIBRATION_TRIES == 3
     assert rules.QUIET_PCORE_PCT == stages.QUIET_PCORE_PCT == 10.0
+    assert rules.SLEEP_EVENTS == (
+        ("Microsoft-Windows-Kernel-Power", 42),
+        ("Microsoft-Windows-Kernel-Power", 107),
+        ("Microsoft-Windows-Power-Troubleshooter", 1),
+    )
 
 
 def test_the_band_and_the_line_are_strict_where_declared() -> None:
@@ -124,6 +185,9 @@ def test_the_band_and_the_line_are_strict_where_declared() -> None:
     assert rules.both_under({"elapsed_seconds": 59.999, "outer_elapsed_seconds": 59.999}, 60)
     assert not rules.both_under({"elapsed_seconds": 59.0, "outer_elapsed_seconds": 60.0}, 60)
     assert not rules.both_under({"elapsed_seconds": None, "outer_elapsed_seconds": 1.0}, 60)
+
+
+# The calibration.
 
 
 def fake(ratios: dict[int, list[float]]) -> tuple[rules.Measure, list[tuple[int, str]]]:
@@ -170,11 +234,47 @@ def test_the_next_rate_always_moves() -> None:
     assert rules.next_rate(63, 4.8) == 76
 
 
-def test_a_check_needs_both_pairs_in_the_band() -> None:
+def test_a_check_needs_both_pairs_and_ends_at_a_first_pair_outside_the_band() -> None:
     assert rules.check(fake({63: [3.9, 4.1]})[0], 63)[0]
     assert not rules.check(fake({63: [4.0, 4.2]})[0], 63)[0]
-    accepted, pairs = rules.check(fake({63: [3.8, 4.0]})[0], 63)
-    assert not accepted and len(pairs) == 2
+    measure, seen = fake({63: [3.8, 4.0]})
+    accepted, pairs = rules.check(measure, 63)
+    assert not accepted and len(pairs) == 1 and seen == [(63, "first")]
+
+
+def test_the_full_rate_time_is_the_median_of_both_pairs_repeats() -> None:
+    pairs = [
+        {"base_repeats_ms": [1.0, 2.0, 3.0, 4.0, 100.0]},
+        {"base_repeats_ms": [5.0, 6.0, 7.0, 8.0, 9.0]},
+    ]
+    assert rules.full_rate_ms(pairs) == 5.5
+
+
+def test_the_full_rate_time_is_recomputed_from_the_accepting_pairs() -> None:
+    log = sitting(0, [sample(0)])
+    log[2:2] = [
+        pair("opening", "first", 4.3, procedure="search", base_repeats_ms=[500.0] * 5),
+        pair("opening", "first", 4.0, procedure="search", attempt=1),
+        pair("opening", "confirming", 4.0, attempt=1, load={"p_other_busy_pct": 50.0}),
+        pair("opening", "confirming", 4.0, attempt=1, base_repeats_ms=[1010.0] * 5),
+    ]
+    fact = rules.sitting_facts([log], provisional_last=False)[0]
+    assert fact["full_rate_recomputed_ms"] == 1005.0 and fact["full_rate_agrees"] is False
+    log[2:6] = [pair("opening", "first", 4.0), pair("opening", "confirming", 4.0)]
+    assert rules.sitting_facts([log], provisional_last=False)[0]["full_rate_agrees"] is True
+    # Only a pair that was not void accepts, wherever a void try is logged.
+    loaded = {"p_other_busy_pct": 50.0}
+    log.insert(4, pair("opening", "confirming", 4.0, load=loaded, base_repeats_ms=[9.0] * 5))
+    assert rules.sitting_facts([log], provisional_last=False)[0]["full_rate_agrees"] is True
+
+
+def test_the_probe_is_judged_against_the_opening_full_rate_time() -> None:
+    log = sitting(0, [sample(0)])
+    log[-1] = log[-1] | {"full_rate_ms": 1100.0}
+    assert verdict([log]) == "pass"
+
+
+# One attempt.
 
 
 def test_a_run_passes_only_below_the_line_on_both_timers() -> None:
@@ -184,21 +284,39 @@ def test_a_run_passes_only_below_the_line_on_both_timers() -> None:
     assert verdict([sitting(0, [sample(0, reply={"kind": "timeout"})])]) == "fail"
     unproved = records("Time limit reached")
     assert verdict([sitting(0, [sample(0, records=unproved)])]) == "fail"
+    assert verdict([sitting(0, [sample(0, records=records()[:3])])]) == "fail"
 
 
 def test_identity_fails_a_run_and_a_missing_reference_settles_nothing() -> None:
     other = TIERS | {"squad": 5}
     assert verdict([sitting(0, [sample(0, tiers=other)])]) == "fail"
-    states = rules.run_verdicts([sitting(0, [sample(0)])], {}, provisional_last=False)
-    assert states[0]["verdict"] == "not determined"
+    assert states([sitting(0, [sample(0)])], {})[0]["verdict"] == "not determined"
 
 
-def light(run: int, **change: Any) -> dict[str, Any]:
-    return sample(run, probe={"milliseconds": 3.89 * FULL_MS, "checksum": 1}, **change)
+def test_a_unique_cell_fails_a_run_with_another_plan() -> None:
+    unique = {
+        cell: {"four": four(TIERS), "plan": "another plan", "unique": True, "service": None}
+        for cell in rules.cell_order()
+    }
+    assert states([sitting(0, [sample(0)])], unique)[0]["verdict"] == "fail"
+
+
+def test_a_run_the_service_contradicts_is_a_failure() -> None:
+    mine = four(TIERS)
+    assert mine is not None
+    service = {
+        "status": "OPTIMAL",
+        "tiebreak_completed": True,
+        "unique_moves": False,
+        "four": [mine[0], mine[1] + 1, *mine[2:]],
+        "plan_sha256": None,
+    }
+    references = {cell: ref | {"service": service} for cell, ref in REFERENCES.items()}
+    assert states([sitting(0, [sample(0)])], references)[0]["verdict"] == "fail"
 
 
 def test_a_light_run_that_would_pass_is_repeated_once() -> None:
-    assert verdict([sitting(0, [sample(0, probe={"milliseconds": 3900.0})])]) == "pass"
+    assert verdict([sitting(0, [sample(0, probe=probe(3.90))])]) == "pass"
     assert owed([sitting(0, [light(0)], closing=None)])[0] == (1, None)
     assert (0, "light") in owed([sitting(0, [light(0)], closing=None)])
     assert verdict([sitting(0, [light(0), sample(0)])]) == "pass"
@@ -211,6 +329,23 @@ def test_a_light_run_that_would_pass_is_repeated_once() -> None:
 def test_a_light_run_that_would_fail_is_a_failure() -> None:
     assert verdict([sitting(0, [light(0, elapsed_seconds=60.0)])]) == "fail"
     assert verdict([sitting(0, [light(0, reply={"kind": "timeout"})])]) == "fail"
+    assert verdict([sitting(0, [light(0, tiers=TIERS | {"squad": 5})])]) == "fail"
+    assert states([sitting(0, [light(0)])], {})[0]["verdict"] == "not determined"
+
+
+def test_a_probe_just_below_the_band_scales_the_timers_to_its_edge() -> None:
+    # 60 x 3.85 / 3.90 = 59.23 s: a larger timer above that fails, one below it passes.
+    over = sample(0, probe=probe(3.85), outer_elapsed_seconds=59.3)
+    assert verdict([sitting(0, [over])]) == "fail"
+    under = sample(0, probe=probe(3.85), outer_elapsed_seconds=59.1)
+    assert verdict([sitting(0, [under])]) == "pass"
+    assert verdict([sitting(0, [sample(0, probe=probe(3.80))])]) == "pass"
+    edge = sample(0, probe=probe(3.90), outer_elapsed_seconds=59.9)
+    assert verdict([sitting(0, [edge])]) == "pass"
+    assert (0, "light") in owed([sitting(0, [sample(0, probe=probe(3.799))], closing=None)])
+    scaled = rules.judged_timers(sample(0, outer_elapsed_seconds=58.5), 3.85)
+    assert scaled["outer"] == pytest.approx(58.5 * 3.90 / 3.85)
+    assert rules.judged_timers(sample(0), 3.79) == rules.timers(sample(0))
 
 
 def test_a_run_under_load_is_void_and_owed_once() -> None:
@@ -219,6 +354,18 @@ def test_a_run_under_load_is_void_and_owed_once() -> None:
     assert verdict([sitting(0, [sample(0, load=loaded), sample(0, load=loaded)])]) == (
         "not determined"
     )
+    assert verdict([sitting(0, [sample(0, load={"p_other_busy_pct": 10.0})])]) == "pass"
+    slow = sample(0, load={"p_other_busy_pct": 50.0}, elapsed_seconds=70.0)
+    assert verdict([sitting(0, [slow, sample(0)])]) == "pass"
+
+
+def test_a_sleep_in_an_attempt_voids_it_before_the_timer_rule() -> None:
+    asleep = sample(0, sleep=SLEEP, elapsed_seconds=900.0, outer_elapsed_seconds=900.0)
+    assert (0, "void_sleep") in owed([sitting(0, [asleep], closing=None)])
+    assert verdict([sitting(0, [asleep, sample(0)])]) == "pass"
+    assert verdict([sitting(0, [asleep, asleep])]) == "not determined"
+    unknown = sample(0, sleep={"events": None, "error": "x"})
+    assert verdict([sitting(0, [unknown])]) == "pass"
 
 
 def test_an_unreported_run_is_a_failure_unless_the_process_ended_from_outside() -> None:
@@ -227,6 +374,22 @@ def test_an_unreported_run_is_a_failure_unless_the_process_ended_from_outside() 
     assert verdict(outside) == "pass"
     twice = [sitting(0, [0], closing=None), sitting(1, [0], closing=None), sitting(2, [])]
     assert verdict(twice) == "fail"
+    assert verdict([sitting(0, [light(0), 0], closing=None), sitting(1, [])]) == "not determined"
+
+
+def test_an_unreported_run_past_the_line_is_a_failure_whatever_ended_it() -> None:
+    past = [sitting(0, [0, crossed(0)], closing=None), sitting(1, [sample(0)])]
+    assert verdict(past) == "fail"
+    asleep = [sitting(0, [0, crossed(0, sleep=SLEEP)], closing=None), sitting(1, [sample(0)])]
+    assert verdict(asleep) == "pass"
+    reported = sitting(0, [0, crossed(0)])
+    reported.insert(-1, sample(0))
+    assert verdict([reported]) == "pass"
+    other_run = [sitting(0, [0, crossed(1)], closing=None), sitting(1, [sample(0)])]
+    assert verdict(other_run) == "pass"
+
+
+# Sittings.
 
 
 def test_a_failed_closing_voids_the_sitting_once() -> None:
@@ -236,6 +399,24 @@ def test_a_failed_closing_voids_the_sitting_once() -> None:
     twice = [void, sitting(1, [sample(0)], closing=False), sitting(2, [])]
     assert verdict(twice) == "not determined"
     assert verdict([sitting(0, [sample(0)], closing=None)]) == "pending"
+    both = sitting(0, [light(0), sample(0)], closing=False)
+    assert (0, "void_sitting") in owed([both, sitting(1, [], closing=None)])
+
+
+def test_a_failure_measured_on_the_profile_stands_whatever_its_sitting() -> None:
+    slow = sample(5, elapsed_seconds=61.0)
+    assert verdict([sitting(0, [slow], closing=False), sitting(1, [sample(5)])], 5) == "fail"
+    assert verdict([sitting(0, [slow], stop="operator", closing=None)], 5) == "fail"
+    refused = sitting(1, [], opening=False, closing=None, stop="calibration")
+    assert verdict([sitting(0, [slow], stop="operator", closing=None), refused], 5) == "fail"
+    heavier = sample(5, elapsed_seconds=61.0, probe=probe(4.3))
+    void = [sitting(0, [heavier], closing=False), sitting(1, [], closing=None)]
+    assert (5, "void_sitting") in owed(void)
+    wrong = sample(5, tiers=TIERS | {"squad": 5}, probe=probe(4.3))
+    assert verdict([sitting(0, [wrong], closing=False)], 5) == "fail"
+    assert verdict([sitting(0, [light(5, elapsed_seconds=61.0)], closing=False)], 5) == "fail"
+    assert verdict([sitting(0, [5], stop="exception", closing=False)], 5) == "fail"
+    assert verdict([sitting(0, [sample(5)], closing=False)], 5) == "owed"
 
 
 def test_a_stopped_sitting_is_closed_by_the_next_check() -> None:
@@ -245,6 +426,53 @@ def test_a_stopped_sitting_is_closed_by_the_next_check() -> None:
     assert verdict([stopped, failed]) == "owed"
     with pytest.raises(ValueError, match="no closing"):
         rules.owed_work([sitting(0, [sample(0)], closing=None), [], []], REFERENCES)
+
+
+def test_a_stopped_resumed_sitting_is_voided_by_the_next_failed_check() -> None:
+    first = sitting(0, [sample(run) for run in range(60)], stop="load_limit", closing=None)
+    second = sitting(1, [sample(60)], stop="operator", closing=None)
+    third = sitting(2, [], closing=None, opening=False, stop="calibration")
+    found = states([first, second, third, sitting(3, [], closing=None)])
+    assert found[0]["verdict"] == "pass"
+    assert (found[60]["verdict"], found[60]["owed_reason"]) == ("owed", "void_sitting")
+
+
+def test_a_stopped_sitting_is_closed_by_the_next_opening_not_its_closing() -> None:
+    first = sitting(0, [sample(0)], stop="operator", closing=None)
+    found = states([first, sitting(1, [sample(1)], closing=False)])
+    assert found[0]["verdict"] == "pass" and found[1]["verdict"] == "owed"
+
+
+def test_a_check_cut_short_is_judged_on_its_logged_pairs() -> None:
+    stop = {"event": "stop", "cause": "operator", "reason": "test"}
+    closing_cut = [*sitting(0, [sample(0)], closing=None), pair("closing", "first", 3.70), stop]
+    found = states([closing_cut, sitting(1, [], closing=None)])
+    assert (found[0]["verdict"], found[0]["owed_reason"]) == ("owed", "void_sitting")
+    stopped = sitting(0, [sample(0)], stop="operator", closing=None)
+    opening_cut = [*sitting(1, [], opening=None, closing=None), pair("opening", "first", 4.3), stop]
+    found = states([stopped, opening_cut, sitting(2, [], closing=None)])
+    assert (found[0]["verdict"], found[0]["owed_reason"]) == ("owed", "void_sitting")
+    void_pairs = [
+        pair("closing", "first", 3.70, load={"p_other_busy_pct": 50.0}),
+        pair("closing", "first", 3.70, sleep=SLEEP),
+        pair("closing", "first", 4.0),
+    ]
+    quiet_cut = [*sitting(0, [sample(0)], closing=None), *void_pairs, stop]
+    assert verdict([quiet_cut, sitting(1, [], closing=None)]) == "pass"
+    assert verdict([quiet_cut]) == "pending"
+
+
+def test_a_sitting_with_other_worker_files_is_set_aside() -> None:
+    first = sitting(0, [sample(0)], stop="operator", closing=None)
+    second = sitting(1, [sample(1)])
+    second[1] = {"event": "worker_files", "files": {"assets/stages.worker.js": "b" * 64}}
+    found = states([first, second])
+    assert found[0]["verdict"] == "pass" and found[1]["verdict"] == "owed"
+
+
+def test_attempts_after_a_refused_opening_are_set_aside() -> None:
+    assert verdict([sitting(0, [sample(0)], opening=False)]) == "owed"
+    assert verdict([sitting(0, [sample(0, elapsed_seconds=70.0)], opening=False)]) == "owed"
 
 
 def test_the_work_runs_new_runs_then_void_repeats_then_light_repeats() -> None:
@@ -271,11 +499,62 @@ def test_scenario_b_an_owed_light_repeat_survives_a_stop() -> None:
     assert owed(logs) == [(40, "light")]
 
 
+def closing_only(accepted: bool = True) -> list[dict[str, Any]]:
+    return [
+        {"event": "protocol", "plan": "close", "sitting": None},
+        {"event": "worker_files", "files": FILES},
+        outcome("closing", "check", accepted),
+    ]
+
+
+def test_four_sittings_then_one_closing_only_invocation() -> None:
+    searched = sitting(0, [], closing=None, opening=False, stop="calibration")
+    loaded = sitting(1, [sample(run) for run in range(50)], stop="load_limit", closing=None)
+    loaded[2] = outcome("opening", "search")  # no earlier sitting froze a rate
+    refused = sitting(2, [], closing=None, opening=False, stop="calibration")
+    owed_runs = [*range(50, 90), *range(50)]
+    fourth = sitting(3, [sample(run) for run in owed_runs], stop="operator", closing=None)
+    logs = [searched, loaded, refused, fourth]
+    assert owed([searched, loaded, refused, sitting(3, [], closing=None)])[:1] == [(50, None)]
+    assert rules.next_plan(logs, [], REFERENCES) == "close"
+    assert {state["verdict"] for state in states(logs).values()} == {"pending"}
+    closed = states([*logs, closing_only()])
+    assert {state["verdict"] for state in closed.values()} == {"pass"}
+    assert rules.next_plan(logs, [closing_only()], REFERENCES) is None
+    failed = states([*logs, closing_only(False)])
+    assert {failed[run]["verdict"] for run in range(50, 90)} == {"owed"}
+    assert {failed[run]["verdict"] for run in range(50)} == {"not determined"}
+
+
+def test_the_reading_goes_on_while_work_is_owed_or_a_sitting_waits_for_its_closing() -> None:
+    assert rules.next_plan([], [], REFERENCES) == "timing"
+    done = sitting(0, [sample(run) for run in range(90)])
+    assert rules.next_plan([done], [], REFERENCES) is None
+    stopped = sitting(0, [sample(run) for run in range(90)], stop="operator", closing=None)
+    assert rules.next_plan([stopped], [], REFERENCES) == "timing"
+    part = sitting(0, [sample(run) for run in range(10)], stop="load_limit", closing=None)
+    assert rules.next_plan([part, sitting(1, [], closing=None)], [], REFERENCES) == "timing"
+    empty = [sitting(k, [], closing=None, opening=False) for k in range(4)]
+    assert rules.next_plan(empty, [], REFERENCES) is None
+    # A third sitting left unclosed by a fourth whose opening ended without a decision.
+    third = sitting(2, [sample(run) for run in range(90)], stop="operator", closing=None)
+    cut_opening = sitting(3, [], opening=None, closing=None, stop="exception")
+    logs = [*empty[:2], third, cut_opening]
+    assert rules.next_plan(logs, [], REFERENCES) == "close"
+    assert rules.next_plan(logs, [closing_only()], REFERENCES) is None
+
+
+# The classes.
+
+
 def test_the_classes_need_every_run_and_step0_whole() -> None:
     assert rules.class_verdict(["pass"] * 45, []) == "pass"
     assert rules.class_verdict(["pass"] * 44 + ["not determined"], []) == "not determined"
     assert rules.class_verdict(["pass"] * 44 + ["fail"], ["x"]) == "fail"
     assert rules.class_verdict(["pass"] * 45, ["no device reference"]) == "not determined"
+
+
+# The population.
 
 
 def fingerprint() -> tuple[dict[str, Any], dict[str, Any]]:
@@ -309,6 +588,19 @@ def test_a_population_other_than_the_declared_one_is_refused() -> None:
     assert found["free_transfers"] == rules.POPULATION["free_transfers"]
     bigger = rules.population_fingerprint(provenance, 16)
     assert rules.population_problems(bigger)[0].startswith("league_members")
+    for key in ("source_snapshot_id", "projection_handoff_fingerprint", "document_sha256"):
+        changed = rules.population_problems(found | {key: "other"})
+        assert any(problem.startswith(key) for problem in changed), key
+    assert any(p.startswith("players") for p in rules.population_problems(found | {"players": 1}))
+
+
+def test_the_cohort_digest_joins_the_entry_digests_without_a_separator() -> None:
+    provenance, found = fingerprint()
+    joined = "".join(member["entry_sha256"] for member in provenance["members"])
+    assert found["cohort_sha256"] == hashlib.sha256(joined.encode()).hexdigest()
+
+
+# Step 0.
 
 
 def node(purpose: str, cell: str, budget: str, **change: Any) -> dict[str, Any]:
@@ -356,10 +648,13 @@ def step0_log(**changes: dict[str, Any]) -> list[dict[str, Any]]:
     return [*log, {"event": "step0_finished"}]
 
 
-def conditions(log: list[dict[str, Any]]) -> dict[str, list[str]]:
+def conditions(
+    log: list[dict[str, Any]], earlier: list[list[dict[str, Any]]] | None = None
+) -> dict[str, list[str]]:
     provenance = log[0]["population"]
     own = {m["member"]: m["free_transfers"] for m in provenance["members"]}
-    return rules.class_conditions(rules.step0_summary(log), own)
+    found = [rules.step0_summary(other, found_only=True) for other in earlier or []]
+    return rules.class_conditions(rules.step0_summary(log), own, found)
 
 
 def test_a_whole_step0_leaves_both_classes_open() -> None:
@@ -379,6 +674,38 @@ def test_step0_stops_on_a_rows_difference_an_invalid_witness_or_the_service() ->
     assert conditions(step0_log(**unproved)) == {"ft0": [], "ft1-5": []}
 
 
+def test_step0_reads_the_service_rule_as_declared() -> None:
+    smaller = {"gw15-member3-own/service": {"tiebreak_completed": False, "tiers": [2, 3, 3]}}
+    assert "service differ" in conditions(step0_log(**smaller))["ft0"][0]
+    later = {"gw15-member3-own/service": {"tiebreak_completed": False, "tiers": [3, 1, 1]}}
+    assert conditions(step0_log(**later)) == {"ft0": [], "ft1-5": []}
+    ranks = {"gw15-member3-own/service": {"tiers": [2, 3, 5]}}
+    assert "service differ" in conditions(step0_log(**ranks))["ft0"][0]
+    unique_plan: dict[str, dict[str, Any]] = {
+        "gw15-member3-own/plain": {"uniqueness": {"verdict": "UNIQUE"}},
+        "gw15-member3-own/service": {"weeks": OTHER_PLAN},
+    }
+    assert "service differ" in conditions(step0_log(**unique_plan))["ft0"][0]
+
+
+def test_step0_compares_plans_only_where_the_cell_is_unique() -> None:
+    other_answer: dict[str, Any] = {
+        "reply": {"kind": "answer", "answer": {"plan_weeks": OTHER_PLAN}}
+    }
+    plans: dict[str, dict[str, Any]] = {
+        "gw15-member3-own/plain": {"uniqueness": {"verdict": "UNIQUE"}},
+        "gw15-member3-own/transport": other_answer,
+    }
+    assert "differs from the plain one" in conditions(step0_log(**plans))["ft0"][0]
+    counts: dict[str, dict[str, Any]] = {
+        "gw15-member2-own/plain": {"uniqueness": {"verdict": "UNIQUE"}},
+        "gw15-member2-ft3": other_answer,
+    }
+    found = conditions(step0_log(**counts))
+    assert found["ft0"] == [] and "plan differs between counts" in found["ft1-5"][0]
+    assert conditions(step0_log(**{"gw15-member2-ft3": other_answer})) == {"ft0": [], "ft1-5": []}
+
+
 def test_an_unproved_reference_or_class_count_leaves_its_class_open() -> None:
     slow = records("Time limit reached")
     found = conditions(step0_log(**{"gw15-member2-ft0/plain": {"records": slow}}))
@@ -389,19 +716,164 @@ def test_an_unproved_reference_or_class_count_leaves_its_class_open() -> None:
     assert "differ between counts" in found["ft1-5"][0]
 
 
-def test_the_record_reads_the_reading(monkeypatch: pytest.MonkeyPatch) -> None:
-    step0 = step0_log()
-    monkeypatch.setattr(rules, "POPULATION", step0[0]["population_fingerprint"])
-    protocol = {
+def test_step0_uses_the_last_attempt_of_a_retried_task() -> None:
+    log = step0_log()
+    failed = node("reference", "gw15-member2-ft0", "plain", reply={"kind": "failed"}, tiers=None)
+    index = next(
+        i
+        for i, row in enumerate(log)
+        if row["event"] == "node_stage_sample"
+        and row["label"]["cell"] == "gw15-member2-ft0"
+        and row["label"]["budget"] == "plain"
+    )
+    log.insert(index, failed)
+    assert conditions(log) == {"ft0": [], "ft1-5": []}
+    assert "step 0 did not finish" in rules.step0_summary(log[:-1])["stops"]
+
+
+def cut(log: list[dict[str, Any]], before: str) -> list[dict[str, Any]]:
+    """A step 0 log that ended from outside just before the first row of the given cell."""
+    index = next(i for i, row in enumerate(log) if (row.get("label") or {}).get("cell") == before)
+    return log[:index]
+
+
+def test_what_an_earlier_step0_log_found_binds_but_not_what_it_lacks() -> None:
+    whole = step0_log()
+    assert conditions(whole, [cut(step0_log(), "gw15-member2-ft0")]) == {"ft0": [], "ft1-5": []}
+    witness = {"gw15-member1-ft0/plain": {"uniqueness": {"verdict": "INVALID_WITNESS"}}}
+    found = conditions(whole, [cut(step0_log(**witness), "gw15-member2-ft0")])
+    assert found["ft0"] == found["ft1-5"] != []
+    assert found["ft0"][0].startswith("earlier step 0: gw15-member1-ft0")
+    slow = {"gw15-member1-ft0/plain": {"records": records("Time limit reached")}}
+    found = conditions(whole, [cut(step0_log(**slow), "gw15-member2-ft0")])
+    assert found["ft1-5"] == [] and "no device reference" in found["ft0"][0]
+    aborted = {"gw15-member1-ft0/plain": {"reply": {"kind": "failed"}, "tiers": None}}
+    once = cut(step0_log(**aborted), "gw15-member2-ft0")
+    assert conditions(whole, [once]) == {"ft0": [], "ft1-5": []}
+    count = {"gw15-member1-ft2": {"records": records("Time limit reached")}}
+    found = conditions(whole, [cut(step0_log(**count), "gw15-member2-ft1")])
+    assert found["ft0"] == [] and "not proved" in found["ft1-5"][0]
+
+
+def test_step0_runs_once_more_only_after_an_outside_end() -> None:
+    assert rules.step0_state([])[0] == "open"
+    outside = step0_log()[:10]
+    assert rules.step0_state([outside])[0] == "open"
+    stopped = [*outside, {"event": "stop", "cause": "operator", "reason": "x"}]
+    assert rules.step0_state([stopped])[:2] == ("ended", stopped)
+    assert rules.step0_state([outside, outside[:5]])[0] == "ended"
+    whole = step0_log()
+    assert rules.step0_state([outside, whole]) == ("finished", whole, [outside])
+
+
+# The log directory and the record's refusals.
+
+
+def protocol(plan: str, sitting: int | None = None, **change: Any) -> dict[str, Any]:
+    _, found = fingerprint()
+    return {
+        "event": "protocol",
+        "plan": plan,
+        "sitting": sitting,
+        "declaration": rules.DECLARATION,
+        "declaration_sha256": "d",
+        "code_sha256": {"c": "1"},
+        "build_sha256": {"worker_files": FILES, "node_bundle": "n"},
+        "load_rule": {"script_sha256": "s"},
+        "step0_log": {"file": "step0.jsonl", "sha256": "z"} if plan != "step0" else None,
+        "population_fingerprint": found,
+    } | change
+
+
+def test_the_record_refuses_logs_that_differ_or_exceed_the_declaration() -> None:
+    step0 = [protocol("step0"), {"event": "step0_finished"}]
+    timing = [[protocol("timing", k)] for k in range(4)]
+    assert rules.log_problems([step0], timing, [], "z", {"c": "1"}) == []
+    assert rules.log_problems([step0], timing, [], "y", None)
+    assert rules.log_problems([step0], [*timing, [protocol("timing", 4)]], [], "z", None)
+    assert rules.log_problems([step0], timing[1:], [], "z", None)
+    assert rules.log_problems([step0], timing[:3], [[protocol("close")]], "z", None)
+    assert rules.log_problems([step0], timing, [], "z", {"c": "2"}) == [
+        "the logs ran other code than this checkout holds"
+    ]
+    for key, value in (
+        ("declaration_sha256", "e"),
+        ("code_sha256", {"c": "2"}),
+        ("build_sha256", {"worker_files": {}, "node_bundle": "n"}),
+        ("load_rule", {"script_sha256": "t"}),
+        ("log_directory", "C:/elsewhere/device-admission-w3"),
+    ):
+        changed = [*timing[:3], [protocol("timing", 3, **{key: value})]]
+        assert rules.log_problems([step0], changed, [], "z", None), key
+    assert rules.log_problems([step0, step0], timing, [], "z", None)
+
+
+def test_every_file_of_the_log_directory_is_read(tmp_path: Path) -> None:
+    named = tmp_path / "sitting0.txt"
+    named.write_text(json.dumps(protocol("timing", 0)) + "\n", "utf-8")
+    (tmp_path / "empty.jsonl").write_text("", "utf-8")
+    (tmp_path / "notes.log").write_text("not a log\n", "utf-8")
+    (tmp_path / rules.STOP_NAME).write_text("stop\n", "utf-8")
+    (tmp_path / "folder").mkdir()
+    logs, other = rules.reading_logs(tmp_path)
+    assert list(logs) == [named.resolve()]
+    assert sorted(path.name for path in other) == ["empty.jsonl", "folder", "notes.log"]
+    assert list(rules.logs_in(tmp_path, "timing")) == [named.resolve()]
+    assert rules.logs_in(tmp_path, "step0") == {}
+
+
+def test_the_reading_ends_only_where_its_rules_end_it() -> None:
+    whole = step0_log()
+    assert rules.reading_end([], [], []) is None
+    assert rules.reading_end([whole[:10]], [], []) is None
+    stopped = [*whole[:10], {"event": "stop", "cause": "exception", "reason": "x"}]
+    assert rules.reading_end([stopped], [], []) == "step 0 ended early and cannot run again"
+    unproved = step0_log(**{"gw15-member2-ft4": {"records": records("x")}})
+    assert "left a class not determined" in str(rules.reading_end([unproved], [], []))
+    assert rules.reading_end([whole], [], []) is None
+    done = sitting(0, [sample(run) for run in range(90)])
+    assert "nothing is owed" in str(rules.reading_end([whole], [done], []))
+    fourth = [sitting(k, [], opening=False, closing=None) for k in range(3)]
+    fourth.append(sitting(3, [sample(0)], stop="operator", closing=None))
+    assert rules.reading_end([whole], fourth, []) is None
+    assert rules.reading_end([whole], fourth, [closing_only()]) is not None
+
+
+def test_code_files_are_hashed_as_committed() -> None:
+    found = rules.code_sha256()
+    assert list(found) == list(rules.CODE_FILES)
+    assert all(len(value) == 64 for value in found.values())
+
+
+# The record.
+
+
+def timing_protocol(step0: list[dict[str, Any]], index: int, **change: Any) -> dict[str, Any]:
+    return {
         "event": "protocol",
         "plan": "timing",
-        "sitting": 0,
+        "sitting": index,
         "head": "h",
         "declaration_sha256": "d",
         "population_fingerprint": step0[0]["population_fingerprint"],
-    }
-    log = sitting(0, [sample(run) for run in range(90)])
-    record = rules.build_record(step0, [[protocol, *log[1:]]])
+    } | change
+
+
+def built(
+    monkeypatch: pytest.MonkeyPatch,
+    logs: list[list[dict[str, Any]]],
+    step0: list[dict[str, Any]] | None = None,
+    patch: bool = True,
+) -> dict[str, Any]:
+    step0 = step0 or step0_log()
+    if patch:
+        monkeypatch.setattr(rules, "POPULATION", step0[0]["population_fingerprint"])
+    named = [[timing_protocol(step0, k), *log[1:]] for k, log in enumerate(logs)]
+    return rules.build_record(step0, named)
+
+
+def test_the_record_reads_the_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    record = built(monkeypatch, [sitting(0, [sample(run) for run in range(90)])])
     assert record["classes"]["ft0"]["runs"] == {"pass": 45}
     assert record["classes"]["ft1-5"]["both_timers_under"] == {
         "30.0": 45,
@@ -413,7 +885,117 @@ def test_the_record_reads_the_reading(monkeypatch: pytest.MonkeyPatch) -> None:
     slow = sitting(
         0, [sample(run, elapsed_seconds=60.0 if run == 5 else 10.0) for run in range(90)]
     )
-    record = rules.build_record(step0, [[protocol, *slow[1:]]])
+    record = built(monkeypatch, [slow])
     failed = rules.cell_class(rules.timing_order()[5]["cell"], {})
     assert record["classes"][failed]["verdict"] == "fail" and record["reading"] == "no pass"
     committed_text(record)
+
+
+def test_a_profile_inside_the_band_with_probe_noise_passes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    noisy = [sample(run, probe=probe(3.95 * (0.98 if run % 2 else 1.02))) for run in range(90)]
+    record = built(monkeypatch, [sitting(0, noisy)])
+    assert record["reading"] == "pass"
+    spread = record["sittings"][0]["probe_slowdown_spread"]
+    assert spread["n"] == 90 and spread["min"] == pytest.approx(3.871)
+    assert spread["max"] == pytest.approx(4.029)
+
+
+def test_the_record_reports_the_capped_repeat_spreads(monkeypatch: pytest.MonkeyPatch) -> None:
+    log = sitting(0, [sample(run) for run in range(90)])
+    log[2:2] = [
+        pair("opening", "first", 4.0, procedure="search", capped_repeats_ms=[3900.0] * 5),
+        pair("opening", "confirming", 4.0, procedure="search", capped_repeats_ms=[4100.0] * 5),
+    ]
+    log[-1:-1] = [pair("closing", "first", 4.0), pair("closing", "confirming", 4.0)]
+    entry = built(monkeypatch, [log])["sittings"][0]
+    opening = entry["capped_repeat_spread"]["opening"]
+    assert (opening["n"], opening["median"], opening["min"], opening["max"]) == (
+        10,
+        4000.0,
+        3900.0,
+        4100.0,
+    )
+    assert opening["relative_sd"] == pytest.approx(0.02635, rel=1e-3)
+    assert entry["capped_repeat_spread"]["closing"]["relative_sd"] == 0.0
+    assert entry["full_rate_agrees"] is True
+    assert entry["calibration_pairs"][0]["base_repeats_ms"] == [FULL_MS] * 5
+
+
+def test_the_record_leaves_a_never_closed_last_sitting_not_determined(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    log = sitting(0, [sample(run) for run in range(90)], stop="operator", closing=None)
+    record = built(monkeypatch, [log])
+    assert [record["classes"][n]["verdict"] for n in rules.CLASS_NAMES] == ["not determined"] * 2
+    assert record["reading"] == "no pass"
+    assert record["runs"][0]["verdict"] == "not determined"
+    assert record["runs"][0]["not_determined_reason"] == "its sitting was never closed"
+    owing = built(monkeypatch, [sitting(0, [sample(run) for run in range(89)])])
+    assert owing["runs"][89]["not_determined_reason"] == "owed once more (not yet run)"
+
+
+def test_the_record_refuses_another_population(monkeypatch: pytest.MonkeyPatch) -> None:
+    log = sitting(0, [sample(run) for run in range(90)])
+    assert built(monkeypatch, [log], patch=False)["reading"] == "no pass"
+    step0 = step0_log()
+    monkeypatch.setattr(rules, "POPULATION", step0[0]["population_fingerprint"])
+    other = timing_protocol(step0, 0, population_fingerprint={"players": 1})
+    assert rules.build_record(step0, [[other, *log[1:]]])["reading"] == "no pass"
+
+
+def test_a_step0_problem_of_one_class_leaves_the_other_class_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    step0 = step0_log(**{"gw15-member2-ft4": {"tiers": TIERS | {"starter": 1}}})
+    record = built(monkeypatch, [sitting(0, [sample(run) for run in range(90)])], step0=step0)
+    assert [record["classes"][n]["verdict"] for n in rules.CLASS_NAMES] == [
+        "pass",
+        "not determined",
+    ]
+    assert record["reading"] == "no pass"
+
+
+def test_a_logged_full_rate_time_that_differs_from_its_pairs_settles_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    log = sitting(0, [sample(run) for run in range(90)])
+    log[2:2] = [
+        pair("opening", "first", 4.0, procedure="search", base_repeats_ms=[900.0] * 5),
+        pair("opening", "confirming", 4.0, procedure="search", base_repeats_ms=[900.0] * 5),
+    ]
+    record = built(monkeypatch, [log])
+    assert record["reading"] == "no pass"
+    assert "full-rate kernel time differs" in record["classes"]["ft0"]["problems"][0]
+
+
+def test_descriptive_counts_read_the_settling_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
+    runs: list[Any] = []
+    for run in range(90):
+        if run == 5:
+            runs.append(sample(run, elapsed_seconds=60.0))
+        elif run == 7:
+            runs.append(light(run, elapsed_seconds=50.0, outer_elapsed_seconds=50.5))
+        else:
+            runs.append(sample(run))
+    runs.append(sample(7))  # the light run's repeat
+    record = built(monkeypatch, [sitting(0, runs)])
+    failed = rules.cell_class(rules.timing_order()[5]["cell"], {})
+    assert record["classes"][failed]["counting_runs"] == 45
+    assert record["classes"][failed]["both_timers_under"]["60.0"] == 44
+    repeated = rules.cell_class(rules.timing_order()[7]["cell"], {})
+    assert repeated != failed
+    assert record["classes"][repeated]["timers"]["page"]["largest"] == 10.0
+    assert record["classes"][repeated]["timers"]["outer"]["largest"] == 10.5
+
+
+def test_a_reading_that_ended_at_step0_is_not_determined(monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = step0_log()[:40], step0_log()[:70]
+    monkeypatch.setattr(rules, "POPULATION", first[0]["population_fingerprint"])
+    state, read, others = rules.step0_state([first, second])
+    assert state == "ended" and read is second
+    record = rules.build_record(second, [], earlier_step0=others)
+    assert [record["classes"][n]["verdict"] for n in rules.CLASS_NAMES] == ["not determined"] * 2
+    assert "step 0 did not finish" in record["classes"]["ft0"]["problems"]
+    assert record["reading"] == "no pass" and len(record["earlier_step0"]) == 1

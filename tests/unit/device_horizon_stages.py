@@ -307,16 +307,22 @@ def started_node(build_name: str | None = None) -> Controller:
 
 
 def node_worker(
-    tasks: list[dict[str, Any]], emit: Callable[[Any], None], build_name: str | None = None
+    tasks: list[dict[str, Any]],
+    emit: Callable[[Any], None],
+    build_name: str | None = None,
+    between: Callable[[], None] | None = None,
 ) -> None:
     """One untimed Node controller working through its share of step 0, in order.
 
     A solver abort leaves that wasm instance unusable, so the process is replaced and
-    the task is tried once more; every attempt is recorded.
+    the task is tried once more; every attempt is recorded. ``between`` runs before each
+    task and may raise to end the share there.
     """
     controller = started_node(build_name)
     try:
         for task in tasks:
+            if between is not None:
+                between()
             for attempt in (0, 1):
                 controller.send(task["command"])
                 result = controller.receive()

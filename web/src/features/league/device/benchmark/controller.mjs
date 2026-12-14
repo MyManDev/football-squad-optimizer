@@ -20,6 +20,19 @@ const nodeDist = resolve(web, "node_modules/.cache/device-horizon");
 const nodeBundle = resolve(nodeDist, `real-horizon${suffix}-node.mjs`);
 const emit = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
+/** One line_crossed row once this clock reaches the line, read from the clock itself. */
+function watchLine(label, seconds) {
+  const started = performance.now();
+  let timer;
+  const check = () => {
+    const elapsed = (performance.now() - started) / 1000;
+    if (elapsed >= seconds) emit({ event: "line_crossed", label, seconds: elapsed });
+    else timer = setTimeout(check, Math.ceil((seconds - elapsed) * 1000));
+  };
+  timer = setTimeout(check, seconds * 1000);
+  return () => clearTimeout(timer);
+}
+
 if (process.argv[2] === "build") {
   const { build } = await import("vite");
   // Only this diagnostic build substitutes the reducer. Production request IPC
@@ -211,7 +224,7 @@ if (process.argv[2] === "build") {
           throw new Error("Admission runs need the dedicated worker context");
         const solverVersion = await page.evaluate(() => window.deviceBenchmark.stagesFresh());
         const pageClock = Math.round((command.run.cap_seconds + 15) * 1000);
-        const result = await guardedBrowserSolve(
+        const solving = guardedBrowserSolve(
           () =>
             page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
               value: command.run,
@@ -220,6 +233,10 @@ if (process.argv[2] === "build") {
           replaceOwnContext,
           pageClock + 15_000,
         );
+        // The outer clock started inside the call above, so this one starts just after it:
+        // a line row means the outer clock has reached the admission line.
+        const stopLine = watchLine(command.label, command.line_seconds);
+        const result = await solving.finally(stopLine);
         // A probe that cannot run leaves the run without one, which the reading treats as light.
         const kernelProbe = await page
           .evaluate(

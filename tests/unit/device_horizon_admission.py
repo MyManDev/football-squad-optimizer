@@ -2,7 +2,7 @@
 
 Declared in docs/research/device_window_admission_w3_prereg.md. The declared rules live in
 tests/unit/device_horizon_admission_record.py, which this driver uses to choose each
-sitting's work and the record builder uses to judge the logs. Three plans share the stage
+sitting's work and the record builder uses to judge the logs. The plans share the stage
 driver's controller, built into their own directories:
 
 - ``order``: print the declared timed order;
@@ -10,12 +10,15 @@ driver's controller, built into their own directories:
   free-transfer class check and the unchanged service planner's references;
 - ``timing``: one sitting through one pinned Chromium dedicated worker inside the
   driver's own CPU job, capped at the 4-times worker profile, with the declared
-  calibrations, stops and resume.
+  calibrations, stops and resume;
+- ``close``: after a fourth sitting that ran an attempt and was never closed, the check of
+  the frozen rate alone, which closes it.
 
 The population is every ordinary-league member of the GW15 decision capture, as
 tests/unit/device_horizon_captured.py builds them from the main checkout's ``data/``,
-each at its own free transfers and at none. Every log goes to one directory, so a
-sitting can see every earlier sitting of this declaration.
+each at its own free transfers and at none. Every log of the reading goes to one
+directory of the checkout it runs in, which holds nothing but those logs and the stop
+file, and every invocation reads every file there.
 """
 
 from __future__ import annotations
@@ -31,27 +34,38 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    Future,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 from tests.unit.device_horizon_admission_record import (
     ADMISSION_LINE_SECONDS,
     BAND,
-    CALIBRATION_LOAD_TRIES,
     CALIBRATION_REPEATS,
+    CALIBRATION_TRIES,
     CLASS_NAMES,
     CLASSES,
+    CODE_FILES,
     DECLARATION,
     FIRST_RATE,
     FREE_TRANSFER_COUNTS,
     FULL_RATE,
     KERNEL,
+    LIGHT_FLOOR,
     MAX_SITTINGS,
     MEMBERS,
     QUIET_PCORE_PCT,
     RATE_ATTEMPTS,
     SEEDS,
+    SLEEP_EVENTS,
+    STOP_NAME,
     TIMING_CAP_SECONDS,
     WEEK,
     WINDOW,
@@ -59,12 +73,18 @@ from tests.unit.device_horizon_admission_record import (
     cell_order,
     check,
     class_conditions,
+    code_sha256,
     full_rate_ms,
+    next_plan,
     owed_work,
+    pair_void,
     population_fingerprint,
     population_problems,
-    read_log,
+    protocol_of,
+    reading_logs,
+    rowless,
     search,
+    step0_state,
     step0_summary,
     timing_order,
 )
@@ -87,14 +107,17 @@ from tests.unit.device_horizon_stages import (
 
 BUILD_NAME = "admission"
 LOG_DIR = ROOT / ".codex-tmp" / "device-admission-w3"
-STOP_FILE = LOG_DIR / "STOP"
+STOP_FILE = LOG_DIR / STOP_NAME
 # One thread on each of four performance cores; nothing else is pinned to them.
 TIMED_CPUS = (0, 2, 6, 10)
 LOAD_WAIT_CHECKS = 60  # a minute apart: an hour at most
+# A per-thread request that keeps the system out of sleep while the driver works.
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
 
 
 class Stop(Exception):
-    """An end of the sitting that the declaration provides for, with its cause."""
+    """An end of the invocation that the declaration provides for, with its cause."""
 
     def __init__(self, cause: str, reason: str) -> None:
         super().__init__(f"{cause}: {reason}")
@@ -104,6 +127,10 @@ class Stop(Exception):
 
 def utc() -> str:
     return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+
+
+def now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC)
 
 
 # The population and the step 0 work.
@@ -194,17 +221,6 @@ def service_reference(data: str, name: str) -> dict[str, Any]:  # pragma: no cov
 # The logs of this declaration, and the refusals before any work.
 
 
-def logs_in(directory: Path, plan: str) -> dict[Path, list[dict[str, Any]]]:
-    """Every log of this declaration and plan in the directory, read whole."""
-    found = {}
-    for path in sorted(directory.glob("*.jsonl")):
-        rows, _ = read_log(path)
-        protocol = next((row for row in rows if row["event"] == "protocol"), None)
-        if protocol and protocol["plan"] == plan and protocol["declaration"] == DECLARATION:
-            found[path.resolve()] = rows
-    return found
-
-
 def frozen_rate(logs: list[list[dict[str, Any]]]) -> int | None:
     """The rate the first accepted opening search froze, if a sitting accepted one."""
     for log in logs:
@@ -225,10 +241,10 @@ def resume_problems(
     fingerprint: dict[str, Any],
 ) -> list[str]:
     """Why a sitting may not start: every earlier timing log of this declaration must be
-    named, in sitting order, under the same text and population, and four at most."""
+    named, in sitting order, under the same text and population."""
     problems = []
     if [path.resolve() for path in named] != sorted(
-        found, key=lambda path: next(r for r in found[path] if r["event"] == "protocol")["sitting"]
+        found, key=lambda path: protocol_of(found[path])["sitting"]
     ):
         problems.append("--resume-from must name every earlier timing log, in sitting order")
     for index, path in enumerate(named):
@@ -236,36 +252,95 @@ def resume_problems(
         if rows is None:
             problems.append(f"{path.name} is not a timing log of this declaration")
             continue
-        protocol = next(row for row in rows if row["event"] == "protocol")
+        protocol = protocol_of(rows)
         if protocol["sitting"] != index:
             problems.append(f"{path.name} is sitting {protocol['sitting']}, named {index}")
         if protocol["declaration_sha256"] != declaration_sha256:
             problems.append(f"{path.name} ran under another text of the declaration")
         if protocol["population_fingerprint"] != fingerprint:
             problems.append(f"{path.name} read another population")
-    if len(named) >= MAX_SITTINGS:
-        problems.append(f"{MAX_SITTINGS} sittings have run; the reading has ended")
     return problems
+
+
+def plan_problems(
+    plan: str,
+    timing: list[list[dict[str, Any]]],
+    closes: list[list[dict[str, Any]]],
+    references: dict[str, Any],
+) -> list[str]:
+    """Why this plan is not the reading's next one."""
+    wanted = next_plan(timing, closes, references)
+    if plan == wanted:
+        return []
+    if wanted is None:
+        return ["the reading has ended; build its record"]
+    if wanted == "close":
+        return [f"{MAX_SITTINGS} sittings have run; only the closing-only invocation is left"]
+    return ["a closing-only invocation follows only a fourth sitting that was never closed"]
+
+
+def step0_run_problems(logs: list[list[dict[str, Any]]]) -> list[str]:
+    """Step 0 runs once, and once more only after it ended from outside (no stop row)."""
+    state, _, _ = step0_state(logs)
+    if state == "finished":
+        return ["step 0 has finished; it runs once"]
+    if state == "ended":
+        return ["step 0 stopped, or ended early twice; the reading has ended not determined"]
+    return []
 
 
 def step0_problems(
-    rows: list[dict[str, Any]], declaration_sha256: str, fingerprint: dict[str, Any]
+    rows: list[dict[str, Any]],
+    declaration_sha256: str,
+    fingerprint: dict[str, Any],
+    earlier: list[list[dict[str, Any]]] | None = None,
 ) -> list[str]:
     """Why step 0 does not allow a timed sitting: a stop condition, or a class that no
-    timed result could make pass."""
-    protocol = next(row for row in rows if row["event"] == "protocol")
+    timed result could make pass, in the finished log or found in an earlier one."""
+    others = list(earlier or [])
     problems = []
-    if protocol["declaration_sha256"] != declaration_sha256:
-        problems.append("step 0 ran under another text of the declaration")
-    if protocol["population_fingerprint"] != fingerprint:
-        problems.append("step 0 read another population")
+    for log in [*others, rows]:
+        protocol = protocol_of(log)
+        if protocol["declaration_sha256"] != declaration_sha256:
+            problems.append("a step 0 log ran under another text of the declaration")
+        if protocol["population_fingerprint"] != fingerprint:
+            problems.append("a step 0 log read another population")
     own_free = {
         member["member"]: int(member["free_transfers"])
-        for member in protocol["population"]["members"]
+        for member in protocol_of(rows)["population"]["members"]
     }
-    conditions = class_conditions(step0_summary(rows), own_free)
-    problems.extend(dict.fromkeys(item for name in CLASS_NAMES for item in conditions[name]))
+    found = [step0_summary(log, found_only=True) for log in others]
+    conditions = class_conditions(step0_summary(rows), own_free, found)
+    problems.extend(item for name in CLASS_NAMES for item in conditions[name])
+    return list(dict.fromkeys(problems))
+
+
+def code_problems(step0: dict[str, Any], code: dict[str, str], script_sha256: str) -> list[str]:
+    """Why this invocation would run other code than step 0 ran."""
+    problems = []
+    theirs = step0.get("code_sha256") or {}
+    changed = [path for path in CODE_FILES if theirs.get(path) != code.get(path)]
+    if changed:
+        problems.append("the code differs from step 0's: " + ", ".join(changed))
+    if (step0.get("load_rule") or {}).get("script_sha256") != script_sha256:
+        problems.append("the load script differs from step 0's")
     return problems
+
+
+def same_reading(
+    first: dict[str, Any],
+    declaration_sha256: str,
+    fingerprint: dict[str, Any],
+    code: dict[str, str],
+    script_sha256: str,
+) -> list[str]:
+    """Why a second step 0 would not repeat the first one's text, population and code."""
+    problems = []
+    if first["declaration_sha256"] != declaration_sha256:
+        problems.append("the first step 0 ran under another text of the declaration")
+    if first["population_fingerprint"] != fingerprint:
+        problems.append("the first step 0 read another population")
+    return problems + code_problems(first, code, script_sha256)
 
 
 def worker_files(directory: Path) -> dict[str, str]:
@@ -277,21 +352,90 @@ def worker_files(directory: Path) -> dict[str, str]:
     }
 
 
-# The timed sitting.
-
-
 def operator_stop(path: Path) -> None:
-    """The operator's stop, read only between runs; the file's text is the reason."""
+    """The operator's stop; the file's text is the reason."""
     if path.exists():
         raise Stop("operator", path.read_text(encoding="utf-8").strip() or "no reason given")
 
 
+# The machine: sleep, and the System log.
+
+
+def keep_awake() -> int:  # pragma: no cover - opt-in Windows reading
+    """Ask Windows to keep the system out of sleep while this thread works; this changes
+    no power setting and ends when the thread resets it or ends."""
+    import ctypes
+
+    api = ctypes.WinDLL("kernel32").SetThreadExecutionState
+    api.argtypes, api.restype = [ctypes.c_uint32], ctypes.c_uint32
+    previous = int(api(ES_CONTINUOUS | ES_SYSTEM_REQUIRED))
+    if not previous:
+        raise OSError("SetThreadExecutionState refused the request")
+    return previous
+
+
+def release_awake() -> None:  # pragma: no cover - opt-in Windows reading
+    import ctypes
+
+    api = ctypes.WinDLL("kernel32").SetThreadExecutionState
+    api.argtypes, api.restype = [ctypes.c_uint32], ctypes.c_uint32
+    api(ES_CONTINUOUS)
+
+
+def system_events(text: str) -> list[dict[str, Any]]:
+    """The provider, id and time of each event in wevtutil's XML output."""
+    space = {"e": "http://schemas.microsoft.com/win/2004/08/events/event"}
+    out = []
+    for event in ElementTree.fromstring(f"<Events>{text}</Events>").findall("e:Event", space):
+        system = event.find("e:System", space)
+        if system is None:
+            continue
+        provider = system.find("e:Provider", space)
+        number = system.find("e:EventID", space)
+        created = system.find("e:TimeCreated", space)
+        out.append(
+            {
+                "provider": None if provider is None else provider.get("Name"),
+                "id": None if number is None or number.text is None else int(number.text),
+                "time": None if created is None else created.get("SystemTime"),
+            }
+        )
+    return out
+
+
+def sleep_check(since: datetime.datetime) -> dict[str, Any]:  # pragma: no cover - Windows
+    """Read-only: the System log's sleep and resume events from `since` until now."""
+    start = since.strftime("%Y-%m-%dT%H:%M:%S.") + f"{since.microsecond // 1000:03d}Z"
+    providers = " or ".join(
+        f"(Provider[@Name='{name}'] and EventID={number})" for name, number in SLEEP_EVENTS
+    )
+    query = f"*[System[({providers}) and TimeCreated[@SystemTime>='{start}']]]"
+    out = subprocess.run(
+        ["wevtutil", "qe", "System", f"/q:{query}", "/f:xml"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    checked = {"from": start, "to": now().isoformat(timespec="milliseconds")}
+    if out.returncode != 0:
+        return checked | {"events": None, "error": out.stderr.strip()[-500:]}
+    return checked | {"events": system_events(out.stdout)}
+
+
+# The timed sitting.
+
+
 def quiet(
-    script: Path, emit: Callable[[Any], None], stop_file: Path, label: dict[str, Any]
+    script: Path, emit: Callable[[Any], None], label: dict[str, Any], stop_file: Path | None
 ) -> dict[str, Any]:  # pragma: no cover - opt-in Windows reading
-    """Wait, a minute at a time for at most an hour, until the performance cores are quiet."""
+    """Wait, a minute at a time for at most an hour, until the performance cores are quiet;
+    between runs the stop file is read at every check."""
     for attempt in range(LOAD_WAIT_CHECKS):
-        operator_stop(stop_file)
+        if stop_file is not None:
+            operator_stop(stop_file)
         load = load_line(script)
         emit({"event": "load_check", **label, "attempt": attempt} | load)
         if load["pcore_busy_pct"] <= QUIET_PCORE_PCT:
@@ -325,23 +469,24 @@ def calibration_pair(
     controller: Controller,
     emit: Callable[[Any], None],
     script: Path,
-    stop_file: Path,
     label: dict[str, Any],
     rate: int,
 ) -> dict[str, Any]:  # pragma: no cover - opt-in Windows reading
     """The kernel's median at the full rate, then under the cap, on a quiet machine; a pair
-    that saw load outside the timed set is run again, three tries at most."""
+    that saw load outside the timed set or a sleep is run again, three tries at most."""
     import psutil  # type: ignore[import-untyped]
 
     cpus = list(TIMED_CPUS)
-    for attempt in range(CALIBRATION_LOAD_TRIES):
-        before = quiet(script, emit, stop_file, {"calibration": label, "try": attempt})
+    for attempt in range(CALIBRATION_TRIES):
+        before = quiet(script, emit, {"calibration": label, "try": attempt}, None)
+        started = now()
         psutil.cpu_percent(None, percpu=True)
         controller.job.configure(FULL_RATE)
         base = kernel_repeats(controller, label | {"rate": FULL_RATE})
         controller.job.configure(rate)
         capped = kernel_repeats(controller, label | {"rate": rate})
         load = load_since(psutil.cpu_percent(None, percpu=True), cpus)
+        sleep = sleep_check(started)
         checksums = sorted({row["checksum"] for row in base + capped})
         if len(checksums) != 1:
             raise RuntimeError("The kernel's checksums differ within a calibration pair")
@@ -360,12 +505,15 @@ def calibration_pair(
             "ratio": statistics.median(capped_ms) / statistics.median(base_ms),
             "load": load,
             "load_before": before,
+            "sleep": sleep,
             "owned_membership": controller.job.verify(cpus),
         }
         emit(row)
-        if load["p_other_busy_pct"] <= QUIET_PCORE_PCT:
+        if sleep["events"] is None:
+            raise RuntimeError("The System log could not be read: " + sleep["error"])
+        if not pair_void(row):
             return row
-    raise Stop("calibration_load", "three tries of a calibration pair saw load")
+    raise Stop("calibration_void", "three tries of a calibration pair were void")
 
 
 def calibration(
@@ -377,12 +525,13 @@ def calibration(
     frozen: int | None,
 ) -> tuple[bool, int | None]:  # pragma: no cover - opt-in Windows reading
     """A first sitting's opening searches from rate 63; every other calibration checks the
-    frozen rate with a pair and a confirming pair."""
+    frozen rate. The stop file is read before a calibration begins, never between its pairs."""
+    operator_stop(stop_file)
     procedure = "search" if frozen is None else "check"
 
     def measure(rate: int, role: str, attempt: int) -> dict[str, Any]:
         label = {"purpose": purpose, "procedure": procedure, "attempt": attempt, "role": role}
-        return calibration_pair(controller, emit, script, stop_file, label, rate)
+        return calibration_pair(controller, emit, script, label, rate)
 
     if frozen is None:
         rate, pairs = search(measure)
@@ -413,9 +562,11 @@ def admission_run(
     rate: int,
     before: dict[str, Any],
 ) -> None:  # pragma: no cover - opt-in Windows reading
-    """One scored request, the first solve of a fresh worker, then the kernel probe."""
+    """One scored request, the first solve of a fresh worker, then the kernel probe. The
+    controller writes a line row when its own outer clock reaches the admission line."""
     import psutil
 
+    started = now()
     emit({"event": "run_started", **label})
     readback = controller.job.configure(rate)
     psutil.cpu_percent(None, percpu=True)
@@ -424,6 +575,7 @@ def admission_run(
             "command": "admission-run",
             "label": label,
             "probe": KERNEL,
+            "line_seconds": ADMISSION_LINE_SECONDS,
             "run": {
                 "request": request(cell, run["run"] + 1),
                 "arm": "A",
@@ -433,11 +585,21 @@ def admission_run(
             },
         }
     )
+    checks = []
     result = controller.receive()
+    while result.get("event") == "line_crossed":
+        checks.append(sleep_check(started))
+        emit(result | {"sleep": checks[-1]})
+        result = controller.receive()
     load = load_since(psutil.cpu_percent(None, percpu=True), list(TIMED_CPUS))
     if result.get("event") != "stage_sample":
         raise RuntimeError(f"Unexpected stage reply: {result.get('event')}")
-    emit(result | {"load": load, "load_before": before, "cpu_rate": readback})
+    checks.append(sleep_check(started))
+    emit(result | {"load": load, "load_before": before, "cpu_rate": readback, "sleep": checks[-1]})
+    # A System log that could not be read voids nothing; the sitting ends after the row.
+    unread = [check for check in checks if check["events"] is None]
+    if unread:
+        raise RuntimeError("The System log could not be read: " + unread[0]["error"])
 
 
 def timed_sitting(
@@ -450,42 +612,128 @@ def timed_sitting(
     frozen: int | None,
     script: Path,
     stop_file: Path,
+    plan: str,
 ) -> None:  # pragma: no cover - opt-in Windows reading
-    """The opening calibration, the owed work in the declared order, the closing check.
+    """The opening calibration, the owed work in the declared order, the closing check; or,
+    for the closing-only plan, the check alone.
 
-    Every end the driver sees writes a stop row; an exception is recorded and raised.
+    Every end the driver sees writes a stop row, a failure to start the browser included;
+    an exception is recorded and raised.
     """
     order = timing_order()
     sitting = len(earlier)
-    with pinned_browser(list(TIMED_CPUS), emit, BUILD_NAME) as controller:
-        try:
-            accepted, rate = calibration(controller, emit, script, stop_file, "opening", frozen)
-            if not accepted or rate is None:
-                raise Stop("calibration", "the opening calibration did not accept the rate")
-            tries: Counter[int] = Counter()
-            while work := owed_work([*earlier, rows], references):
-                item = work[0]
-                tries[item["run"]] += 1
-                if tries[item["run"]] > 2:
-                    raise RuntimeError(f"Run {item['run']} was owed a third time in one sitting")
-                run = order[item["run"]]
-                label = run | {
-                    "class": cell_class(run["cell"], own_free),
-                    "reason": item["reason"],
-                    "sitting": sitting,
-                    "rate": rate,
-                }
-                before = quiet(script, emit, stop_file, {"run": run["run"]})
-                admission_run(controller, emit, cells[run["cell"]], run, label, rate, before)
-            if tries:
+    written: list[str] = []
+
+    def stop_row(cause: str, reason: str) -> None:
+        if not written:
+            written.append(cause)
+            emit({"event": "stop", "cause": cause, "reason": reason})
+
+    try:
+        with pinned_browser(list(TIMED_CPUS), emit, BUILD_NAME) as controller:
+            try:
+                if plan == "close":
+                    calibration(controller, emit, script, stop_file, "closing", frozen)
+                    emit({"event": "close_finished"})
+                    return
+                accepted, rate = calibration(controller, emit, script, stop_file, "opening", frozen)
+                if not accepted or rate is None:
+                    raise Stop("calibration", "the opening calibration did not accept the rate")
+                tries: Counter[int] = Counter()
+                while work := owed_work([*earlier, rows], references):
+                    item = work[0]
+                    tries[item["run"]] += 1
+                    if tries[item["run"]] > 2:
+                        raise RuntimeError(
+                            f"Run {item['run']} was owed a third time in one sitting"
+                        )
+                    run = order[item["run"]]
+                    label = run | {
+                        "class": cell_class(run["cell"], own_free),
+                        "reason": item["reason"],
+                        "sitting": sitting,
+                        "rate": rate,
+                    }
+                    before = quiet(script, emit, {"run": run["run"]}, stop_file)
+                    admission_run(controller, emit, cells[run["cell"]], run, label, rate, before)
+                if tries:
+                    calibration(controller, emit, script, stop_file, "closing", rate)
+                emit({"event": "sitting_finished", "attempts": sum(tries.values())})
+            except Stop as stop:
+                stop_row(stop.cause, stop.reason)
+            except BaseException as error:
+                stop_row("exception", repr(error))
+                raise
+    except BaseException as error:
+        stop_row("exception", repr(error))
+        raise
+
+
+def step0_work(
+    data: Path,
+    cells: dict[str, Any],
+    emit: Callable[[Any], None],
+    stop_file: Path,
+    processes: int,
+    service_processes: int,
+) -> None:  # pragma: no cover - opt-in Windows reading
+    """Every step 0 task, the stop file read between tasks. A stop or an exception writes
+    its stop row at once, and no further task starts; Node tasks already running finish
+    and are logged."""
+    tasks = step0_tasks()
+    for task in tasks:
+        cell = cells[task["cell"]]
+        task["command"] = {
+            "command": "node-stages",
+            "label": {k: task[k] for k in ("task", "purpose", "cell", "budget")},
+            "run": {
+                "request": request(cell, task["task"] + 1),
+                "arm": "A",
+                "budget": task["budget"],
+                "seed": task["seed"],
+                "cap_seconds": task["cap_seconds"],
+                "output_flag": task["output_flag"],
+            },
+            "uniqueness_cap_seconds": task["uniqueness_cap_seconds"],
+        }
+    shares: list[list[dict[str, Any]]] = [[] for _ in range(processes)]
+    for index, task in enumerate(tasks):
+        shares[index % processes].append(task)
+    ended = threading.Event()
+
+    def between() -> None:
+        if ended.is_set():
+            raise Stop("ended", "step 0 has ended")
+        operator_stop(stop_file)
+
+    threads = ThreadPoolExecutor(processes)
+    services = ProcessPoolExecutor(service_processes)
+    try:
+        node_jobs = [
+            threads.submit(node_worker, share, emit, BUILD_NAME, between) for share in shares
+        ]
+        service_jobs = {
+            services.submit(service_reference, str(data), name) for name in cell_order()
+        }
+        waiting: set[Future[Any]] = {*node_jobs, *service_jobs}
+        while waiting:
+            done, waiting = wait(waiting, timeout=10, return_when=FIRST_COMPLETED)
+            for job in done:
+                result = job.result()
+                if job in service_jobs:
+                    emit(result)
+            if waiting:
                 operator_stop(stop_file)
-                calibration(controller, emit, script, stop_file, "closing", rate)
-            emit({"event": "sitting_finished", "attempts": sum(tries.values())})
-        except Stop as stop:
-            emit({"event": "stop", "cause": stop.cause, "reason": stop.reason})
-        except BaseException as error:
-            emit({"event": "stop", "cause": "exception", "reason": repr(error)})
-            raise
+        emit({"event": "step0_finished"})
+    except Stop as stop:
+        emit({"event": "stop", "cause": stop.cause, "reason": stop.reason})
+    except BaseException as error:
+        emit({"event": "stop", "cause": "exception", "reason": repr(error)})
+        raise
+    finally:
+        ended.set()
+        services.shutdown(wait=True, cancel_futures=True)
+        threads.shutdown(wait=True)
 
 
 def main() -> None:  # pragma: no cover - opt-in Windows reading
@@ -494,13 +742,13 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     from tests.unit.device_horizon_benchmark import cpu_topology, wasm_contract
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plan", choices=["step0", "timing", "order"], required=True)
+    parser.add_argument("--plan", choices=["step0", "timing", "close", "order"], required=True)
     parser.add_argument("--data", type=Path, help="the main checkout's data directory")
     parser.add_argument("--processes", type=int, default=4)
     parser.add_argument("--service-processes", type=int, default=2)
-    parser.add_argument("--output", type=Path, help=f"a new file in {LOG_DIR}")
-    parser.add_argument("--load-script", type=Path, help="pcore-load.ps1; required for timing")
-    parser.add_argument("--step0", type=Path, help="the finished step 0 log; required for timing")
+    parser.add_argument("--output", type=Path, help=f"a new .jsonl file in {LOG_DIR}")
+    parser.add_argument("--load-script", type=Path, help="pcore-load.ps1; hashed by every plan")
+    parser.add_argument("--step0", type=Path, help="the finished step 0 log; timing and close")
     parser.add_argument("--rate", type=int, help="the frozen rate, once a sitting accepted one")
     parser.add_argument(
         "--resume-from",
@@ -516,45 +764,61 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
         return
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip():
         raise ValueError("Freeze a clean source head before a declared run starts")
-    if args.data is None or args.output is None:
-        raise ValueError("Step 0 and timing need --data and --output")
-    if args.output.resolve().parent != LOG_DIR.resolve():
-        raise ValueError(f"Logs of this reading go to {LOG_DIR}")
+    if args.data is None or args.output is None or args.load_script is None:
+        raise ValueError("Step 0, timing and close need --data, --output and --load-script")
+    if args.output.resolve().parent != LOG_DIR.resolve() or args.output.suffix != ".jsonl":
+        raise ValueError(f"Logs of this reading are .jsonl files in {LOG_DIR}")
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    # The declaration as committed, so line endings in a checkout do not change its hash.
+    # The declaration and the code as committed, so line endings in a checkout change no hash.
     declaration_sha256 = sha256(
         subprocess.check_output(["git", "show", f"HEAD:{DECLARATION}"], cwd=ROOT)
     )
+    code = code_sha256(ROOT)
+    script_sha256 = sha256(args.load_script.read_bytes())
     cells, provenance, fingerprint = population(args.data)
     problems = population_problems(fingerprint)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
+    found, other = reading_logs(LOG_DIR)
+    foreign = [path for path in other if not rowless(path)]
+    if foreign:
+        names = ", ".join(path.name for path in foreign)
+        problems.append(f"{LOG_DIR} holds entries that are not logs of this reading: {names}")
+    if STOP_FILE.exists():
+        problems.append(f"Remove {STOP_FILE} before an invocation starts")
+    by_plan: dict[str, dict[Path, list[dict[str, Any]]]] = {}
+    for path, log_rows in found.items():
+        by_plan.setdefault(protocol_of(log_rows)["plan"], {})[path] = log_rows
+    step0_logs = list(by_plan.get("step0", {}).values())
     earlier_paths: list[Path] = []
     earlier: list[list[dict[str, Any]]] = []
     step0_rows: list[dict[str, Any]] = []
+    # The protocol of the step 0 log that fixed the text, the code and the build.
+    fixed: dict[str, Any] | None = None
     frozen = None
     if args.plan == "step0":
-        found = logs_in(LOG_DIR, "step0")
-        if len(found) >= 2 or any(
-            any(row["event"] == "step0_finished" for row in rows) for rows in found.values()
-        ):
-            problems.append("step 0 has run; it runs once, or once more after an outside end")
+        problems += step0_run_problems(step0_logs)
+        if step0_logs:
+            fixed = protocol_of(step0_logs[0])
+            problems += same_reading(fixed, declaration_sha256, fingerprint, code, script_sha256)
     else:
-        if args.load_script is None or args.step0 is None:
-            raise ValueError("Timed runs need the P-core load script and the step 0 log")
-        finished = [
-            path
-            for path, rows in logs_in(LOG_DIR, "step0").items()
-            if any(row["event"] == "step0_finished" for row in rows)
-        ]
-        if finished != [args.step0.resolve()]:
-            problems.append("--step0 must be the one finished step 0 log of this reading")
+        if args.step0 is None:
+            raise ValueError("Timing and close need the finished step 0 log")
+        state, read, others = step0_state(step0_logs)
+        if state != "finished" or read is None or read is not found.get(args.step0.resolve()):
+            problems.append("--step0 must be the finished step 0 log of this reading")
         else:
-            step0_rows = read_log(args.step0)[0]
-            problems += step0_problems(step0_rows, declaration_sha256, fingerprint)
-        found = logs_in(LOG_DIR, "timing")
-        problems += resume_problems(found, args.resume_from, declaration_sha256, fingerprint)
+            step0_rows = read
+            fixed = protocol_of(read)
+            problems += step0_problems(read, declaration_sha256, fingerprint, others)
+            problems += code_problems(fixed, code, script_sha256)
+        timing_found = by_plan.get("timing", {})
+        problems += resume_problems(timing_found, args.resume_from, declaration_sha256, fingerprint)
         earlier_paths = [path.resolve() for path in args.resume_from]
-        earlier = [found[path] for path in earlier_paths if path in found]
+        earlier = [timing_found[path] for path in earlier_paths if path in timing_found]
+        closes = list(by_plan.get("close", {}).values())
+        if step0_rows:
+            references = step0_summary(step0_rows)["references"]
+            problems += plan_problems(args.plan, earlier, closes, references)
         frozen = frozen_rate(earlier)
         if frozen != args.rate:
             problems.append(
@@ -562,8 +826,6 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 if frozen is not None
                 else "no sitting has accepted a rate, so this sitting searches without --rate"
             )
-        if STOP_FILE.exists():
-            problems.append(f"Remove {STOP_FILE} before a sitting starts")
     if problems:
         raise ValueError("The reading refuses to start:\n- " + "\n- ".join(problems))
     build = subprocess.run(
@@ -576,140 +838,116 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
     )
     built = json.loads(build.stdout.strip().splitlines()[-1])
     files = worker_files(Path(built["browserDist"]))
-    first_files = next(
-        (row["files"] for log in earlier for row in log if row["event"] == "worker_files"),
-        None,
-    )
-    if first_files is not None and files != first_files:
-        raise ValueError("The worker files differ from the first sitting's; nothing was run")
+    build_sha256 = {
+        "worker_files": files,
+        "node_bundle": sha256(Path(built["nodeBundle"]).read_bytes()),
+    }
+    if fixed is not None and build_sha256 != fixed.get("build_sha256"):
+        raise ValueError("The build differs from step 0's; nothing was run")
     own_free = {member["member"]: int(member["free_transfers"]) for member in provenance["members"]}
     cpus = list(TIMED_CPUS)
+    timed = args.plan in ("timing", "close")
     topology = [row for row in cpu_topology() if row["group"] == 0 and row["logical"] in cpus]
     lock = threading.Lock()
     rows: list[dict[str, Any]] = []
-    with args.output.open("x", encoding="utf-8") as log:
+    previous_state = keep_awake()
+    try:
+        # The protocol row is whole before the log is created, so it is the log's first write.
+        protocol = {
+            "event": "protocol",
+            "plan": args.plan,
+            "sitting": len(earlier) if args.plan == "timing" else None,
+            "head": head,
+            "declaration": DECLARATION,
+            "declaration_sha256": declaration_sha256,
+            "code_sha256": code,
+            "build_sha256": build_sha256,
+            "population": provenance,
+            "population_fingerprint": fingerprint,
+            "budget": "transport",
+            "window": WINDOW,
+            "seeds": SEEDS,
+            "cells": cell_order(),
+            "timing_cap_seconds": TIMING_CAP_SECONDS,
+            "admission_line_seconds": ADMISSION_LINE_SECONDS,
+            "reference_cap_seconds": REFERENCE_CAP_SECONDS,
+            "uniqueness_cap_seconds": UNIQUENESS_CAP_SECONDS,
+            "kernel": KERNEL,
+            "calibration": {
+                "repeats": CALIBRATION_REPEATS,
+                "band": BAND,
+                "light_floor": LIGHT_FLOOR,
+                "first_rate": FIRST_RATE,
+                "rate_attempts": RATE_ATTEMPTS,
+                "full_rate": FULL_RATE,
+                "tries": CALIBRATION_TRIES,
+            },
+            "frozen_rate": frozen,
+            "max_sittings": MAX_SITTINGS,
+            "load_rule": {
+                "script": str(args.load_script),
+                "script_sha256": script_sha256,
+                "quiet_pcore_pct": QUIET_PCORE_PCT,
+                "unit": "one run, and each calibration pair",
+            },
+            "keep_awake": {
+                "call": "SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)",
+                "previous_state": previous_state,
+            },
+            "sleep_events": SLEEP_EVENTS,
+            "log_directory": str(LOG_DIR.resolve()),
+            "stop_file": str(STOP_FILE),
+            "driver_cpu_affinity": psutil.Process().cpu_affinity(),
+            "logical_cpu_affinity": cpus if timed else None,
+            "selected_cpu_topology": topology if timed else None,
+            "logical_cpus": psutil.cpu_count(),
+            "physical_cpus": psutil.cpu_count(logical=False),
+            "solver_threading": wasm_contract(),
+            "step0_log": {"file": args.step0.name, "sha256": sha256(args.step0.read_bytes())}
+            if timed
+            else None,
+            "resumed_from": [
+                {"file": path.name, "sha256": sha256(path.read_bytes())} for path in earlier_paths
+            ],
+        }
+        with args.output.open("x", encoding="utf-8") as log:
 
-        def emit(value: Any) -> None:
-            row = {"utc": utc(), **value}
-            text = json.dumps(row, allow_nan=False)
-            with lock:
-                rows.append(row)
-                log.write(text + "\n")
-                log.flush()
+            def emit(value: Any) -> None:
+                row = {"utc": utc(), **value}
+                text = json.dumps(row, allow_nan=False)
+                with lock:
+                    rows.append(row)
+                    log.write(text + "\n")
+                    log.flush()
 
-        emit(
-            {
-                "event": "protocol",
-                "plan": args.plan,
-                "sitting": len(earlier) if args.plan == "timing" else None,
-                "head": head,
-                "declaration": DECLARATION,
-                "declaration_sha256": declaration_sha256,
-                "population": provenance,
-                "population_fingerprint": fingerprint,
-                "budget": "transport",
-                "window": WINDOW,
-                "seeds": SEEDS,
-                "cells": cell_order(),
-                "timing_cap_seconds": TIMING_CAP_SECONDS,
-                "admission_line_seconds": ADMISSION_LINE_SECONDS,
-                "reference_cap_seconds": REFERENCE_CAP_SECONDS,
-                "uniqueness_cap_seconds": UNIQUENESS_CAP_SECONDS,
-                "kernel": KERNEL,
-                "calibration": {
-                    "repeats": CALIBRATION_REPEATS,
-                    "band": BAND,
-                    "first_rate": FIRST_RATE,
-                    "rate_attempts": RATE_ATTEMPTS,
-                    "full_rate": FULL_RATE,
-                    "load_tries": CALIBRATION_LOAD_TRIES,
-                },
-                "frozen_rate": frozen,
-                "max_sittings": MAX_SITTINGS,
-                "load_rule": {
-                    "script": str(args.load_script) if args.load_script else None,
-                    "script_sha256": sha256(args.load_script.read_bytes())
-                    if args.load_script
-                    else None,
-                    "quiet_pcore_pct": QUIET_PCORE_PCT,
-                    "unit": "one run, and each calibration pair",
-                },
-                "stop_file": str(STOP_FILE),
-                "driver_cpu_affinity": psutil.Process().cpu_affinity(),
-                "logical_cpu_affinity": cpus if args.plan == "timing" else None,
-                "selected_cpu_topology": topology if args.plan == "timing" else None,
-                "logical_cpus": psutil.cpu_count(),
-                "physical_cpus": psutil.cpu_count(logical=False),
-                "solver_threading": wasm_contract(),
-                "step0_log": {
-                    "file": args.step0.name,
-                    "sha256": sha256(args.step0.read_bytes()),
+            emit(protocol)
+            emit(built)
+            emit(
+                {
+                    "event": "worker_files",
+                    "files": files,
+                    "node_bundle_sha256": build_sha256["node_bundle"],
                 }
-                if args.plan == "timing"
-                else None,
-                "resumed_from": [
-                    {"file": path.name, "sha256": sha256(path.read_bytes())}
-                    for path in earlier_paths
-                ],
-            }
-        )
-        emit(built)
-        emit(
-            {
-                "event": "worker_files",
-                "files": files,
-                "node_bundle_sha256": sha256(Path(built["nodeBundle"]).read_bytes()),
-            }
-        )
-        if args.plan == "step0":
-            tasks = step0_tasks()
-            for task in tasks:
-                cell = cells[task["cell"]]
-                task["command"] = {
-                    "command": "node-stages",
-                    "label": {k: task[k] for k in ("task", "purpose", "cell", "budget")},
-                    "run": {
-                        "request": request(cell, task["task"] + 1),
-                        "arm": "A",
-                        "budget": task["budget"],
-                        "seed": task["seed"],
-                        "cap_seconds": task["cap_seconds"],
-                        "output_flag": task["output_flag"],
-                    },
-                    "uniqueness_cap_seconds": task["uniqueness_cap_seconds"],
-                }
-            shares: list[list[dict[str, Any]]] = [[] for _ in range(args.processes)]
-            for index, task in enumerate(tasks):
-                shares[index % args.processes].append(task)
-            with (
-                ThreadPoolExecutor(args.processes) as threads,
-                ProcessPoolExecutor(args.service_processes) as processes,
-            ):
-                node_jobs = [
-                    threads.submit(node_worker, share, emit, BUILD_NAME) for share in shares
-                ]
-                service_jobs = [
-                    processes.submit(service_reference, str(args.data), name)
-                    for name in cell_order()
-                ]
-                for service_job in service_jobs:
-                    emit(service_job.result())
-                for node_job in node_jobs:
-                    node_job.result()
-            emit({"event": "step0_finished"})
-            return
-        references = step0_summary(step0_rows)["references"]
-        timed_sitting(
-            emit,
-            rows,
-            earlier,
-            references,
-            cells,
-            own_free,
-            frozen,
-            args.load_script,
-            STOP_FILE,
-        )
+            )
+            if args.plan == "step0":
+                step0_work(
+                    args.data, cells, emit, STOP_FILE, args.processes, args.service_processes
+                )
+                return
+            timed_sitting(
+                emit,
+                rows,
+                earlier,
+                step0_summary(step0_rows)["references"],
+                cells,
+                own_free,
+                frozen,
+                args.load_script,
+                STOP_FILE,
+                args.plan,
+            )
+    finally:
+        release_awake()
 
 
 if __name__ == "__main__":
