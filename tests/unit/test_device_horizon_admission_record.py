@@ -6,12 +6,14 @@ import datetime
 import gzip
 import hashlib
 import json
+import random
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.unit import device_horizon_admission_notpass as notpass
 from tests.unit import device_horizon_admission_record as rules
 from tests.unit import device_horizon_stages as stages
 from tests.unit.device_horizon_stages_record import committed_text, four
@@ -99,7 +101,7 @@ def crossed(run: int, **change: Any) -> dict[str, Any]:
 def scaled(run: int, **change: Any) -> dict[str, Any]:
     """An attempt whose probe lies just below the band and whose scaled outer timer reaches
     the line while the measured one does not: 59.5 x 3.90 / 3.85 = 60.27 s."""
-    return sample(run, probe=probe(3.85), outer_elapsed_seconds=59.5, **change)
+    return sample(run, **({"probe": probe(3.85), "outer_elapsed_seconds": 59.5} | change))
 
 
 def outcome(purpose: str, procedure: str, accepted: bool = True) -> dict[str, Any]:
@@ -408,8 +410,13 @@ def test_a_scaled_attempt_is_repeated_once_and_a_scaled_repeat_fails() -> None:
     assert verdict([sitting(0, [at_line])]) == "fail"
     unproved = sample(0, probe=probe(3.85), records=records("Time limit reached"))
     assert verdict([sitting(0, [unproved])]) == "fail"
-    # A void sitting sets a scaled attempt aside like a light one.
+    # A void sitting sets a scaled first attempt aside like a light one.
     assert (0, "void_sitting") in owed([sitting(0, [scaled(0)], closing=False), sitting(1, [])])
+
+
+def test_a_cell_with_no_reference_is_not_determined_before_the_scaled_rule() -> None:
+    assert states([sitting(0, [scaled(0)])], {})[0]["verdict"] == "not determined"
+    assert states([sitting(0, [scaled(0), scaled(0)])], {})[0]["verdict"] == "not determined"
 
 
 def test_a_probe_of_exactly_the_light_floor_is_scaled() -> None:
@@ -464,6 +471,62 @@ def test_an_unreported_run_past_the_line_is_a_failure_whatever_ended_it() -> Non
     assert verdict(other_run) == "pass"
 
 
+# The repeat: a scaled repeat and a second outside end stand whatever their sitting does.
+
+
+def test_a_scaled_repeat_stands_whatever_happens_to_its_sitting() -> None:
+    # (a) The repeat's sitting fails its closing.
+    later = [
+        sitting(0, [scaled(0)]),
+        sitting(1, [scaled(0)], closing=False),
+        sitting(2, [sample(0)]),
+    ]
+    assert verdict(later) == "fail"
+    # (b) The first attempt and its repeat share a sitting that fails its closing: they stay
+    # first and repeat.
+    shared = [sitting(0, [scaled(0), scaled(0)], closing=False), sitting(1, [sample(0)])]
+    found = states(shared)[0]
+    assert found["verdict"] == "fail"
+    assert [a["status"] for a in found["attempts"]] == ["scaled", "fail", "pass"]
+    # (c) The same sitting, stopped before its closing and never closed.
+    assert verdict([sitting(0, [scaled(0), scaled(0)], stop="operator", closing=None)]) == "fail"
+    # (e) A light first attempt, then a scaled repeat, in one void sitting.
+    light_first = [sitting(0, [light(0), scaled(0)], closing=False), sitting(1, [sample(0)])]
+    assert verdict(light_first) == "fail"
+    # The repeat is the attempt that settled the run.
+    decided = rules.decisive(states(later)[0])
+    assert decided is not None and decided["sitting"] == 1
+
+
+def test_a_second_outside_end_stands_whatever_happens_to_its_sitting() -> None:
+    # (d) The second outside end's sitting opened, and the opening after it failed.
+    refused = sitting(2, [], opening=False, closing=None, stop="calibration")
+    ends = [sitting(0, [0], closing=None), sitting(1, [0], closing=None), refused]
+    assert verdict([*ends, sitting(3, [sample(0)])]) == "fail"
+
+
+def test_a_standing_failure_decides_past_an_attempt_that_waits_for_its_closing() -> None:
+    # (f) A load-void first attempt, then a repeat measured at 61 s, in a sitting never closed.
+    loaded = sample(0, load={"p_other_busy_pct": 50.0})
+    slow = sample(0, elapsed_seconds=61.0)
+    found = states([sitting(0, [loaded, slow], stop="operator", closing=None)])[0]
+    assert found["verdict"] == "fail"
+    assert [a["status"] for a in found["attempts"]] == ["void_load", "fail"]
+
+
+def test_an_earlier_void_sitting_still_sets_a_first_attempt_aside() -> None:
+    # (g) A light first attempt in a void sitting, then a scaled attempt in a later sitting:
+    # the scaled attempt is the run's first that counts, so the run is owed once more.
+    found = states([sitting(0, [light(0)], closing=False), sitting(1, [scaled(0)])])[0]
+    assert (found["verdict"], found["owed_reason"]) == ("owed", "scaled")
+    # (h) A first outside end in a sitting voided by a failed next opening, then an outside
+    # end in a later sitting: the later end is the first that counts.
+    refused = sitting(1, [], opening=False, closing=None, stop="calibration")
+    ends = [sitting(0, [0], closing=None), refused, sitting(2, [0], closing=None), sitting(3, [])]
+    found = states(ends)[0]
+    assert (found["verdict"], found["owed_reason"]) == ("owed", "void_outside")
+
+
 def reported(line: dict[str, Any], report: dict[str, Any]) -> list[list[dict[str, Any]]]:
     """Run 0 with a line row and then its report, and a later sitting where it would pass."""
     log = sitting(0, [0, line])
@@ -509,6 +572,28 @@ def test_a_different_complete_answer_fails_whatever_else_it_shows() -> None:
     assert verdict([sitting(0, [light(0, tiers=wrong)])]) == "fail"
 
 
+def test_an_event_stamped_when_the_line_rows_check_ended_is_not_before_it() -> None:
+    slow = {"elapsed_seconds": 70.0, "outer_elapsed_seconds": 70.5}
+    at_end = SLEEP | {"events": [SLEEP["events"][0] | {"time": "2026-12-15T10:01:00.5000000Z"}]}
+    assert verdict(reported(crossed(0), sample(0, sleep=at_end, **slow))) == "fail"
+    before = SLEEP | {"events": [SLEEP["events"][0] | {"time": "2026-12-15T10:01:00.4999990Z"}]}
+    assert verdict(reported(crossed(0), sample(0, sleep=before, **slow))) == "pass"
+
+
+def test_only_a_complete_answer_fails_identity_before_the_sleep_and_load_rules() -> None:
+    # An attempt that is not complete is judged by the sleep and load rules, whatever its
+    # tiers: other tiers, or none, as a timeout's reply carries.
+    unproved = records("Time limit reached")
+    wrong = {"tiers": TIERS | {"squad": 5}, "records": unproved}
+    timeout = {"tiers": None, "records": unproved, "reply": {"kind": "timeout"}}
+    for change in (wrong, timeout):
+        asleep = sample(0, sleep=SLEEP, **change)
+        assert verdict([sitting(0, [asleep]), sitting(1, [sample(0)])]) == "pass"
+        loaded = sample(0, load={"p_other_busy_pct": 50.0}, **change)
+        assert verdict([sitting(0, [loaded]), sitting(1, [sample(0)])]) == "pass"
+        assert verdict([sitting(0, [sample(0, **change)])]) == "fail"
+
+
 def test_times_are_read_with_their_zone_to_the_microsecond() -> None:
     utc = datetime.UTC
     assert rules.instant("2026-12-15T10:00:30.1234567Z") == datetime.datetime(
@@ -520,6 +605,8 @@ def test_times_are_read_with_their_zone_to_the_microsecond() -> None:
     )
     assert rules.instant("2026-12-15T10:00:00") is None
     assert rules.instant("t") is None and rules.instant(None) is None
+    assert rules.instant("2026-02-30T10:00:00Z") is None
+    assert rules.instant("2026-12-15T25:00:00Z") is None
 
 
 # Sittings.
@@ -563,6 +650,9 @@ def test_a_failure_measured_on_the_profile_stands_whatever_its_sitting() -> None
     )
     assert verdict([sitting(0, [light(5, elapsed_seconds=61.0)], closing=False)], 5) == "fail"
     assert verdict([sitting(0, [5], stop="exception", closing=False)], 5) == "fail"
+    # A failure with no probe stands: nothing shows a heavier profile.
+    unprobed = sample(5, elapsed_seconds=61.0, probe=None)
+    assert verdict([sitting(0, [unprobed], closing=False), sitting(1, [sample(5)])], 5) == "fail"
     assert verdict([sitting(0, [sample(5)], closing=False)], 5) == "owed"
 
 
@@ -616,6 +706,15 @@ def test_a_check_cut_short_is_judged_on_its_logged_pairs() -> None:
     ]
     found = states([confirming_cut, sitting(1, [], closing=None)])
     assert (found[0]["verdict"], found[0]["owed_reason"]) == ("owed", "void_sitting")
+
+
+def test_a_check_cut_short_keeps_the_whole_band() -> None:
+    # A logged pair at 3.92 or 4.08 lies in the band, so the cut check decides nothing and
+    # the next opening closes the sitting.
+    stop = {"event": "stop", "cause": "operator", "reason": "test"}
+    for ratio in (3.92, 4.08):
+        cut = [*sitting(0, [sample(0)], closing=None), pair("closing", "first", ratio), stop]
+        assert verdict([cut, sitting(1, [], closing=None)]) == "pass"
 
 
 def test_a_sitting_with_other_worker_files_is_set_aside() -> None:
@@ -1006,6 +1105,12 @@ def test_only_what_an_outside_end_leaves_is_rowless(tmp_path: Path) -> None:
     assert [rules.rowless(tmp_path / name) for name in names] == [False] * 4 + [True] * 2
     logs, other = rules.reading_logs(tmp_path)
     assert logs == {} and sorted(path.name for path in other) == sorted(names)
+    # A line break, or bytes that are not strict UTF-8, make a file that is not rowless.
+    broken = tmp_path / "two.jsonl"
+    broken.write_bytes(b'{"event": "proto\n{"event": "wor')
+    latin = tmp_path / "latin.jsonl"
+    latin.write_bytes(b'{"event": "caf\xe9')
+    assert not rules.rowless(broken) and not rules.rowless(latin)
     # A whole first row without its newline is a row: its file is a log, not rowless.
     whole = tmp_path / "whole.jsonl"
     whole.write_text(json.dumps(protocol("timing", 0)), "utf-8")
@@ -1091,7 +1196,7 @@ def test_the_record_reads_the_reading(monkeypatch: pytest.MonkeyPatch) -> None:
         "120.0": 45,
     }
     assert [record["classes"][name]["verdict"] for name in rules.CLASS_NAMES] == ["pass", "pass"]
-    assert record["reading"] == "pass"
+    assert record["reading"] == "pass" and record["contract_version"] == 3
     slow = sitting(
         0, [sample(run, elapsed_seconds=60.0 if run == 5 else 10.0) for run in range(90)]
     )
@@ -1200,6 +1305,83 @@ def test_descriptive_counts_read_the_settling_attempts(monkeypatch: pytest.Monke
     assert record["classes"][repeated]["timers"]["outer"]["largest"] == 10.5
 
 
+def test_a_full_rate_disagreement_leaves_both_classes_not_determined_before_a_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repeat: list[Any] = [sample(run) for run in range(90)]
+    repeat[5] = scaled(5)
+    repeat.append(scaled(5))
+    slow: list[Any] = [sample(run, elapsed_seconds=61.0 if run == 5 else 10.0) for run in range(90)]
+    for runs in (repeat, slow):
+        log = sitting(0, runs)
+        log[2:2] = [
+            pair("opening", "first", 4.0, procedure="search", base_repeats_ms=[900.0] * 5),
+            pair("opening", "confirming", 4.0, procedure="search", base_repeats_ms=[900.0] * 5),
+        ]
+        record = built(monkeypatch, [log])
+        assert record["runs"][5]["verdict"] == "fail"
+        verdicts = [record["classes"][n]["verdict"] for n in rules.CLASS_NAMES]
+        assert verdicts == ["not determined"] * 2
+
+
+def test_the_repeat_that_failed_a_run_is_its_settling_attempt() -> None:
+    # 59.4 and 59.6 x 3.90 / 3.85 are 60.17 and 60.37 s: both scaled.
+    first = scaled(0, outer_elapsed_seconds=59.4)
+    again = scaled(0, outer_elapsed_seconds=59.6)
+    for logs in (
+        [sitting(0, [first, again])],
+        # A void sitting before the first attempt, or between it and the repeat, is set
+        # aside.
+        [sitting(0, [sample(0)], closing=False), sitting(1, [first]), sitting(2, [again])],
+        [sitting(0, [first]), sitting(1, [sample(0)], closing=False), sitting(2, [again])],
+        # The repeat stands in its own void sitting.
+        [sitting(0, [first]), sitting(1, [again], closing=False), sitting(2, [sample(0)])],
+    ):
+        state = states(logs)[0]
+        decided = rules.decisive(state)
+        assert state["verdict"] == "fail" and decided is not None
+        assert decided["sample"]["outer_elapsed_seconds"] == 59.6
+
+
+def test_a_record_counts_the_failing_scaled_repeat(monkeypatch: pytest.MonkeyPatch) -> None:
+    runs: list[Any] = [sample(run) for run in range(90)]
+    runs[5] = scaled(5, outer_elapsed_seconds=59.4)
+    repeat = scaled(5, outer_elapsed_seconds=59.6)
+    failed = rules.cell_class(rules.timing_order()[5]["cell"], {})
+    for logs in (
+        [sitting(0, [*runs, repeat])],
+        # A void sitting between the first attempt and its repeat.
+        [sitting(0, runs), sitting(1, [sample(5)], closing=False), sitting(2, [repeat])],
+        # The repeat stands in its own void sitting.
+        [sitting(0, runs), sitting(1, [repeat], closing=False), sitting(2, [])],
+    ):
+        record = built(monkeypatch, logs)
+        assert record["classes"][failed]["verdict"] == "fail"
+        assert record["classes"][failed]["counting_runs"] == 45
+        assert record["classes"][failed]["timers"]["outer"]["largest"] == 59.6
+
+
+def test_the_record_keeps_each_attempts_line_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    line = crossed(0, utc="2026-12-15T10:01:00.600+00:00")
+    record = built(monkeypatch, [sitting(0, [0, line, *[sample(run) for run in range(1, 90)]])])
+    first = record["runs"][0]["attempts"][0]
+    assert first["reported"] is False and record["runs"][0]["verdict"] == "fail"
+    assert first["line_row"] == {
+        "seconds": 60.0,
+        "load": line["load"],
+        "sleep": line["sleep"],
+        "utc": line["utc"],
+    }
+    assert record["runs"][1]["attempts"][0]["line_row"] is None
+
+
+def test_the_not_pass_simulation_runs_on_the_record_rules() -> None:
+    # With no probe noise the search accepts rate 62 and every run passes.
+    assert notpass.reading(0.0, random.Random(0), notpass.ANCHOR) == ["pass", "pass"]
+    assert notpass.GRID_ANCHORS[0] == 3.90 and notpass.GRID_ANCHORS[-1] == 4.10
+    assert len(notpass.GRID_ANCHORS) == 21
+
+
 def test_a_reading_that_ended_at_step0_is_not_determined(monkeypatch: pytest.MonkeyPatch) -> None:
     first, second = step0_log()[:40], step0_log()[:70]
     monkeypatch.setattr(rules, "POPULATION", first[0]["population_fingerprint"])
@@ -1298,6 +1480,16 @@ def test_the_builder_refuses_what_the_driver_refuses(
     assert record["end"].startswith("nothing is owed") and "ended_early" not in record
 
 
+def test_decided_at_without_ended_early_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    step0, timing = reading_folder(tmp_path, [sitting(0, [sample(run) for run in range(90)])])
+    argv = ("--step0", str(step0), "--timing", str(timing[0]))
+    with pytest.raises(ValueError, match="both or neither"):
+        build(monkeypatch, tmp_path, *argv, "--decided-at", "2026-12-15T12:00:00Z")
+    assert not (tmp_path / "record.json").exists()
+
+
 def test_an_abandoned_reading_records_its_cause_and_both_times(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1307,8 +1499,9 @@ def test_an_abandoned_reading_records_its_cause_and_both_times(
     argv = ("--step0", str(step0), "--timing", str(timing[0]), "--ended-early", "the PC")
     with pytest.raises(ValueError, match="both or neither"):
         build(monkeypatch, tmp_path, *argv)
-    with pytest.raises(ValueError, match="must be a UTC time"):
-        build(monkeypatch, tmp_path, *argv, "--decided-at", "tomorrow")
+    for when in ("tomorrow", "2026-02-30T12:00:00Z"):
+        with pytest.raises(ValueError, match="must be a time with its zone"):
+            build(monkeypatch, tmp_path, *argv, "--decided-at", when)
     record = build(monkeypatch, tmp_path, *argv, "--decided-at", "2026-12-15T12:00:00Z")
     assert record["end"] == "ended early: the PC"
     assert record["ended_early"] == {

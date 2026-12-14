@@ -100,6 +100,10 @@ VOID_REASONS = ("void_load", "void_outside", "void_sitting", "void_sleep")
 # Statuses that owe a run one repeat for its profile: a probe below the light floor, or a
 # probe just below the band whose scaled timers reach the line while the measured ones do not.
 REPEATED = ("light", "scaled")
+# A first attempt with one of these statuses owes its run one repeat.
+OWES_REPEAT = ("void_load", "void_outside", "void_sleep", *REPEATED)
+# Sittings whose attempts rule 1 sets aside whatever they show.
+SET_ASIDE = ("no opening", "other build")
 
 
 # The declared design.
@@ -241,7 +245,10 @@ def instant(text: Any) -> datetime.datetime | None:
     if found is None:
         return None
     whole, fraction, zone = found.groups()
-    stamp = datetime.datetime.fromisoformat(whole + ("+00:00" if zone == "Z" else zone))
+    try:
+        stamp = datetime.datetime.fromisoformat(whole + ("+00:00" if zone == "Z" else zone))
+    except ValueError:
+        return None
     return stamp.replace(microsecond=int((fraction or "").ljust(6, "0")[:6]))
 
 
@@ -517,12 +524,17 @@ def failure_stands(
 
 
 def attempt_status(
-    attempt: dict[str, Any], fact: dict[str, Any], references: dict[str, Any]
+    attempt: dict[str, Any],
+    fact: dict[str, Any],
+    references: dict[str, Any],
+    judged: str | None = None,
 ) -> str:
-    """One attempt under the declared rules: the sitting (rule 1), then rules 2 to 11."""
-    if fact["state"] in ("no opening", "other build"):
+    """One attempt under the declared rules: the sitting (rule 1), then rules 2 to 11
+    (`judged`, when run_status has already given it). A repeat that stands is settled with
+    the run's other attempts (see settle)."""
+    if fact["state"] in SET_ASIDE:
         return "void_sitting"
-    status = run_status(attempt, fact, references)
+    status = judged if judged is not None else run_status(attempt, fact, references)
     if fact["state"] in ("valid", "provisional"):
         return status
     # A failed closing check, or none yet: a recorded failure stands; the rest is set
@@ -532,18 +544,53 @@ def attempt_status(
     return "void_sitting" if fact["state"] == "void" else "pending"
 
 
+def settle(attempts: list[dict[str, Any]]) -> None:
+    """Give a run's attempts, in order, their final statuses.
+
+    Each attempt carries its sitting, its status under rule 1 and its sitting's state
+    ("status") and its status under rules 2 to 11 ("judged", None in a sitting rule 1 sets
+    aside whatever it shows). An attempt is the run's repeat when exactly one earlier attempt
+    counts and that one owes a repeat (void, light or scaled): attempts of earlier void
+    sittings do not count, but those of its own sitting do, so a first attempt and its repeat
+    in one sitting stay first and repeat whatever that sitting's closing does. A scaled
+    repeat, and a second outside end, are recorded failures that stand whatever happens to
+    their sitting. When a failure stands in a sitting that is void or not yet closed, the
+    earlier attempts of its sitting keep their judged statuses, so the failure decides the
+    run past them."""
+    for index, attempt in enumerate(attempts):
+        judged = attempt["judged"]
+        if judged is None:
+            continue
+        own = [a for a in attempts[:index] if a["sitting"] == attempt["sitting"]]
+        earlier = [
+            a["status"]
+            for a in attempts[:index]
+            if a["sitting"] != attempt["sitting"] and a["status"] != "void_sitting"
+        ] + [a["judged"] for a in own]
+        if (
+            len(earlier) == 1
+            and earlier[0] in OWES_REPEAT
+            and (judged == "scaled" or earlier[0] == judged == "void_outside")
+        ):
+            attempt["status"] = "fail"
+        if attempt["status"] == "fail":
+            for first in own:
+                if first["judged"] in OWES_REPEAT:
+                    first["status"] = first["judged"]
+
+
 def run_verdict(attempts: list[dict[str, Any]]) -> tuple[str, str | None]:
-    """A run's verdict, and why it is owed another attempt when it is. Attempts in a void
-    sitting are set aside, once per run; of the rest, the first two are judged."""
+    """A run's verdict, and why it is owed another attempt when it is. The attempts are
+    settled first (see settle); attempts set aside by a void sitting do not count, once per
+    run; of the rest, the first two are judged, and a repeat that does not settle the run
+    leaves it not determined."""
+    settle(attempts)
     discarded = {a["sitting"] for a in attempts if a["status"] == "void_sitting"}
     judged = [a["status"] for a in attempts if a["status"] != "void_sitting"]
     for index, status in enumerate(judged[:2]):
         if status in FINAL:
             return FINAL[status], None
         if index == 1:
-            # The repeat settles the run: scaled again, or a second outside end, fails it.
-            if status == "scaled" or judged[0] == status == "void_outside":
-                return "fail", None
             return "not determined", None
     if len(discarded) >= 2:
         return "not determined", None
@@ -558,8 +605,11 @@ def run_verdicts(
     facts = sitting_facts(logs, provisional_last)
     attempts: dict[int, list[dict[str, Any]]] = {run["run"]: [] for run in timing_order()}
     for k, log in enumerate(logs):
+        fact = facts[k]
         for attempt in attempts_of(k, log):
-            attempt["status"] = attempt_status(attempt, facts[k], references)
+            judged = None if fact["state"] in SET_ASIDE else run_status(attempt, fact, references)
+            attempt["judged"] = judged
+            attempt["status"] = attempt_status(attempt, fact, references, judged)
             attempts.setdefault(attempt["run"], []).append(attempt)
     out = {}
     for run, items in attempts.items():
@@ -953,15 +1003,12 @@ PAIR_FIELDS = (
 
 
 def decisive(state: dict[str, Any]) -> dict[str, Any] | None:
-    """The attempt that settled a run, if one did: the one with the run's verdict, or the
-    repeat that failed it (scaled again, or a second outside end)."""
+    """The attempt that settled a run, if one did: the one whose settled status is the run's
+    verdict, a failing repeat included."""
     if state["verdict"] not in ("pass", "fail"):
         return None
-    judged: list[dict[str, Any]] = [a for a in state["attempts"] if a["status"] != "void_sitting"]
-    found = next((a for a in judged if a["status"] == state["verdict"]), None)
-    if found is None and state["verdict"] == "fail" and len(judged) > 1:
-        return judged[1]
-    return found
+    attempts: list[dict[str, Any]] = state["attempts"]
+    return next((a for a in attempts if a["status"] == state["verdict"]), None)
 
 
 def line_row(attempt: dict[str, Any]) -> dict[str, Any] | None:
@@ -1032,6 +1079,7 @@ def build_record(
     for name in CLASS_NAMES:
         problems[name].extend(population_problems(population))
     facts = sitting_facts(sequence, provisional_last=False)
+    disagrees = any(fact["full_rate_agrees"] is False for fact in facts)
     for fact in facts:
         if fact["full_rate_agrees"] is False:
             for name in CLASS_NAMES:
@@ -1094,7 +1142,7 @@ def build_record(
             ]
             by_cell[cell] = timer_summary(cell_samples)
         classes[name] = {
-            "verdict": class_verdict([r["verdict"] for r in mine], problems[name]),
+            "verdict": class_verdict([r["verdict"] for r in mine], problems[name], disagrees),
             "problems": problems[name],
             "runs": Counter(r["verdict"] for r in mine),
             "counting_runs": len(counted),
@@ -1187,8 +1235,12 @@ def build_record(
     }
 
 
-def class_verdict(run_states: list[str], problems: list[str]) -> str:
-    """A fail settles the class; a pass needs every run to pass and no step 0 problem."""
+def class_verdict(run_states: list[str], problems: list[str], disagrees: bool = False) -> str:
+    """A sitting whose logged full-rate kernel time disagrees with its accepting pairs leaves
+    the class not determined, before anything else; then a fail settles the class; a pass
+    needs every run to pass and no problem."""
+    if disagrees:
+        return "not determined"
     if "fail" in run_states:
         return "fail"
     if problems or any(state != "pass" for state in run_states):
@@ -1210,7 +1262,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     )
     parser.add_argument(
         "--decided-at",
-        help="when the reading was abandoned, a UTC time such as 2026-12-15T18:00:00Z",
+        help="when the reading was abandoned, a time with its zone, such as 2026-12-15T18:00:00Z",
     )
     args = parser.parse_args()
     directory = args.step0.resolve().parent
@@ -1239,7 +1291,7 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     if bool(args.ended_early) != bool(args.decided_at):
         refusals.append("--ended-early gives the cause and --decided-at its time; both or neither")
     elif args.decided_at and instant(args.decided_at) is None:
-        refusals.append("--decided-at must be a UTC time such as 2026-12-15T18:00:00Z")
+        refusals.append("--decided-at must be a time with its zone, such as 2026-12-15T18:00:00Z")
     if refusals:
         raise ValueError("The record refuses:\n- " + "\n- ".join(refusals))
     assert read is not None

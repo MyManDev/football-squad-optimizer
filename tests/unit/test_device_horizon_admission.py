@@ -7,6 +7,7 @@ import datetime
 import json
 import subprocess
 import sys
+import threading
 import types
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -229,6 +230,22 @@ def test_the_operator_stops_through_the_file(tmp_path: Path) -> None:
     assert (stop.value.cause, stop.value.reason) == ("operator", "the owner needs the PC")
 
 
+def test_a_stop_file_that_cannot_be_read_still_stops_the_work(tmp_path: Path) -> None:
+    # A reason not written as UTF-8 is kept as far as it can be read.
+    stop_file = tmp_path / "STOP"
+    stop_file.write_bytes(b"caf\xe9")
+    with pytest.raises(driver.Stop) as stop:
+        driver.operator_stop(stop_file)
+    assert (stop.value.cause, stop.value.reason) == ("operator", "caf\ufffd")
+    # A name that cannot be opened as a file stops the work all the same, as a file that
+    # Windows refuses to open while it is renamed into place does.
+    folder = tmp_path / "folder" / "STOP"
+    folder.mkdir(parents=True)
+    with pytest.raises(driver.Stop) as stop:
+        driver.operator_stop(folder)
+    assert (stop.value.cause, stop.value.reason) == ("operator", "the stop file could not be read")
+
+
 # The machine.
 
 
@@ -409,6 +426,89 @@ def test_unreadable_system_log_output_still_writes_the_attempts_row(
     assert verdict_of(rows) == ("pass", None)
 
 
+def test_a_line_rows_unread_check_is_written_and_the_attempt_finishes_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    processors(monkeypatch)
+    clock = [SINCE + datetime.timedelta(seconds=30 * step) for step in range(10)]
+    monkeypatch.setattr(driver, "now", lambda: clock.pop(0))
+    calls: list[datetime.datetime] = []
+
+    def check(since: datetime.datetime) -> dict[str, Any]:
+        calls.append(since)
+        if len(calls) == 1:
+            raise subprocess.TimeoutExpired(cmd="wevtutil", timeout=60)
+        return clean_check(since)
+
+    monkeypatch.setattr(driver, "sleep_check", check)
+    rows = sitting(0, [], closing=None)
+    slow = report(elapsed_seconds=70.0, outer_elapsed_seconds=70.5)
+    line = {"event": "line_crossed", "seconds": 60.0}
+    with pytest.raises(RuntimeError, match="could not be read: TimeoutExpired"):
+        attempt(FakeController(line, {"event": "stage_sample"} | slow), rows)
+    assert [row["event"] for row in rows[-3:]] == ["run_started", "line_crossed", "stage_sample"]
+    assert rows[-2]["sleep"]["events"] is None and rows[-1]["sleep"]["events"] == []
+    # Both checks start at the attempt's start, the time taken before the request was sent.
+    assert calls == [SINCE, SINCE]
+    # The unread line-row check voids nothing: the attempt is judged at the line.
+    assert verdict_of(rows) == ("fail", None)
+
+
+def test_the_cap_and_baselines_come_first_then_started_send_and_run_started(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    order: list[str] = []
+    processors(monkeypatch)
+    fake = sys.modules["psutil"]
+    cpu_percent, cpu_times = fake.cpu_percent, fake.cpu_times
+
+    def percent(*args: Any, **kwargs: Any) -> Any:
+        order.append("cpu_percent")
+        return cpu_percent(*args, **kwargs)
+
+    def times(*args: Any, **kwargs: Any) -> Any:
+        order.append("cpu_times")
+        return cpu_times(*args, **kwargs)
+
+    monkeypatch.setattr(fake, "cpu_percent", percent)
+    monkeypatch.setattr(fake, "cpu_times", times)
+    real_now = driver.now
+
+    def now() -> datetime.datetime:
+        order.append("now")
+        return real_now()
+
+    monkeypatch.setattr(driver, "now", now)
+    monkeypatch.setattr(driver, "sleep_check", lambda since: {"from": "f", "to": "t", "events": []})
+
+    class RecordingJob(Job):
+        def configure(self, rate: int) -> dict[str, Any]:
+            order.append("configure")
+            return super().configure(rate)
+
+    class Recording(FakeController):
+        def send(self, command: dict[str, Any]) -> None:
+            order.append("send")
+            super().send(command)
+
+    controller: Any = Recording({"event": "stage_sample"} | report())
+    controller.job = RecordingJob()
+    rows: list[dict[str, Any]] = []
+
+    def emit(row: dict[str, Any]) -> None:
+        if row["event"] == "run_started":
+            order.append("run_started")
+        rows.append(row)
+
+    run = timing_order()[0]
+    label = run | {"class": "ft1-5", "reason": None, "sitting": 0, "rate": 63}
+    driver.admission_run(controller, emit, {"document": {}, "entry": {}}, run, label, 63, {})
+    assert order[0] == "configure"
+    assert sorted(order[1:3]) == ["cpu_percent", "cpu_times"]
+    assert order[3:6] == ["now", "send", "run_started"]
+    assert rows[-1]["cpu_rate"] == {"rate": 63}
+
+
 def test_a_line_row_carries_the_load_up_to_the_line(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(driver, "sleep_check", clean_check)
     slow = report(elapsed_seconds=70.0, outer_elapsed_seconds=70.5)
@@ -484,15 +584,52 @@ def test_processor_times_give_each_processors_busy_percent() -> None:
     assert driver.busy_between(before, after) == [20.0, 0.0, 0.0]
 
 
+def test_a_processor_time_that_goes_back_counts_as_zero() -> None:
+    # 1.2 s of work in 10 s is 12 percent; adding the system time that went back would give
+    # 0.2 s in 9 s.
+    assert driver.busy_between([Times(100.0, 50.0, 800.0)], [Times(101.2, 49.0, 808.8)]) == [12.0]
+    assert driver.busy_between([Times(5.0, 0.0, 0.0)], [Times(4.0, 0.0, 2.0)]) == [0.0]
+
+
+def test_busy_percent_is_rounded_as_psutil_rounds_it() -> None:
+    zero = [Times(0.0, 0.0, 0.0)]
+    assert driver.busy_between(zero, [Times(1.0, 0.0, 2.0)]) == [33.3]
+    # The share is taken before it is multiplied by 100: the other order gives 14.7 here.
+    assert driver.busy_between(zero, [Times(0.059, 0.0, 0.341)]) == [14.8]
+    # Each processor is rounded before the mean, so other performance cores at 10.04 percent
+    # give 10.0, which is quiet.
+    after = [
+        Times(10.0, 0.0, 0.0)
+        if cpu in driver.TIMED_CPUS
+        else Times(1.004, 0.0, 8.996)
+        if cpu < 16
+        else Times(0.0, 0.0, 10.0)
+        for cpu in range(32)
+    ]
+    load = driver.load_since(driver.busy_between(zero * 32, after), list(driver.TIMED_CPUS))
+    assert load["p_other_busy_pct"] == 10.0
+    assert not rules.loaded({"load": load})
+
+
 # Step 0's stop file, with the Node and service work replaced.
 
 
 def step0_with_stop(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> tuple[list[dict[str, Any]], list[int]]:
+) -> tuple[list[dict[str, Any]], list[int], set[Path]]:
+    """Step 0 with the operator's stop asked once the second Node task has started. The stop
+    is held in memory, so no reading of a file still being written can race the work; the
+    file's own reading has its own tests."""
     stop_file = tmp_path / "STOP"
+    asked = threading.Event()
+    read: set[Path] = set()
     rows: list[dict[str, Any]] = []
     started: list[int] = []
+
+    def operator_stop(path: Path) -> None:
+        read.add(path)
+        if asked.is_set():
+            raise driver.Stop("operator", "test")
 
     def node_worker(tasks: Any, emit: Any, build_name: Any = None, between: Any = None) -> None:
         for task in tasks:
@@ -501,10 +638,9 @@ def step0_with_stop(
             started.append(task["task"])
             emit({"event": "node_stage_sample", "label": {"task": task["task"]}})
             if len(started) == 2:
-                partial = tmp_path / "STOP.partial"
-                partial.write_text("test", encoding="utf-8")
-                partial.replace(stop_file)
+                asked.set()
 
+    monkeypatch.setattr(driver, "operator_stop", operator_stop)
     monkeypatch.setattr(driver, "node_worker", node_worker)
     monkeypatch.setattr(driver, "ProcessPoolExecutor", ThreadPoolExecutor)
     monkeypatch.setattr(
@@ -514,17 +650,17 @@ def step0_with_stop(
         task["cell"]: {"document": {}, "entry": {}} for task in driver.step0_tasks()
     }
     driver.step0_work(tmp_path, cells, rows.append, stop_file, 1, 1)
-    return rows, started
+    return rows, started, read
 
 
 def test_a_step0_stop_writes_its_stop_row_and_starts_no_further_task(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    rows, started = step0_with_stop(monkeypatch, tmp_path)
+    rows, started, read = step0_with_stop(monkeypatch, tmp_path)
     stops = [row for row in rows if row["event"] == "stop"]
     assert [row["cause"] for row in stops] == ["operator"]
     assert not any(row["event"] == "step0_finished" for row in rows)
-    assert len(started) == 2
+    assert len(started) == 2 and read == {tmp_path / "STOP"}
 
 
 # The driver's refusals before any work, with every side effect replaced.
@@ -614,6 +750,20 @@ def test_the_driver_refuses_another_commit_before_it_builds(
     logs = driver_main(monkeypatch, tmp_path, "--plan", "step0")
     (logs / "first.jsonl").write_text(json.dumps(first_step0(head="g")) + "\n", encoding="utf-8")
     sys.argv += ["--output", str(logs / "second.jsonl")]
+    with pytest.raises(ValueError, match="the checkout is at h, not at step 0's commit g"):
+        driver.main()
+
+
+@pytest.mark.parametrize("plan", ["timing", "close"])
+def test_a_sitting_at_another_commit_is_refused_before_it_builds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, plan: str
+) -> None:
+    logs = driver_main(monkeypatch, tmp_path, "--plan", plan)
+    step0 = step0_log()
+    step0[0] = step0[0] | first_step0(head="g")
+    path = logs / "step0.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in step0), encoding="utf-8")
+    sys.argv += ["--output", str(logs / "sitting0.jsonl"), "--step0", str(path)]
     with pytest.raises(ValueError, match="the checkout is at h, not at step 0's commit g"):
         driver.main()
 

@@ -360,9 +360,15 @@ def worker_files(directory: Path) -> dict[str, str]:
 
 
 def operator_stop(path: Path) -> None:
-    """The operator's stop; the file's text is the reason."""
+    """The operator's stop; the file's text is the reason. The file stops the work even when
+    it cannot be read at that moment, as when Windows refuses to open a file that is still
+    being renamed into place."""
     if path.exists():
-        raise Stop("operator", path.read_text(encoding="utf-8").strip() or "no reason given")
+        try:
+            reason = path.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            reason = "the stop file could not be read"
+        raise Stop("operator", reason or "no reason given")
 
 
 # The machine: sleep, and the System log.
@@ -486,16 +492,18 @@ def load_since(per_cpu: list[float], cpus: list[int]) -> dict[str, float]:
 
 
 def busy_between(before: list[Any], after: list[Any]) -> list[float]:
-    """Each processor's busy percent between two `psutil.cpu_times(percpu=True)` readings,
-    as `psutil.cpu_percent` computes it from its own readings."""
+    """Each processor's busy percent between two `psutil.cpu_times(percpu=True)` readings
+    on Windows, as `psutil.cpu_percent` computes it from its own readings: a field that went
+    back counts as zero, the time not idle is divided by all the time, and the percent is
+    rounded to one place."""
     out = []
     for first, second in zip(before, after, strict=True):
         delta = {
             name: max(0.0, getattr(second, name) - getattr(first, name)) for name in second._fields
         }
-        total = sum(delta.values()) - delta.get("guest", 0.0) - delta.get("guest_nice", 0.0)
-        working = total - delta["idle"] - delta.get("iowait", 0.0)
-        out.append(round(100.0 * working / total, 1) if total > 0 else 0.0)
+        total = sum(delta.values())
+        working = total - delta["idle"]
+        out.append(round((working / total) * 100, 1) if total > 0 else 0.0)
     return out
 
 
