@@ -10,9 +10,11 @@ code files it hashes.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import math
+import re
 import statistics
 import subprocess
 from collections import Counter
@@ -42,8 +44,10 @@ FREE_TRANSFER_COUNTS = (1, 2, 3, 4, 5)
 TIMING_CAP_SECONDS = 120
 ADMISSION_LINE_SECONDS = 60.0
 DESCRIPTIVE_LINES_SECONDS = (30.0, 60.0, 120.0)
-# The worker profile: the kernel's slowdown under the cap, against the full rate.
+# The worker profile: the kernel's slowdown under the cap, against the full rate. Every check
+# of the frozen rate needs the band; the opening search accepts a rate only in its centre.
 BAND = (3.90, 4.10)
+SEARCH_BAND = (3.95, 4.05)
 # A probe from here to the band's lower edge has its timers scaled to that edge; a probe
 # below it, or none, makes an attempt that would pass light.
 LIGHT_FLOOR = 3.80
@@ -93,6 +97,9 @@ SERVICE_AGREES = ("equal", "equal primary, ranks no larger", "service primary no
 # as not determined.
 FINAL = {"pass": "pass", "fail": "fail", "unreferenced": "not determined", "pending": "pending"}
 VOID_REASONS = ("void_load", "void_outside", "void_sitting", "void_sleep")
+# Statuses that owe a run one repeat for its profile: a probe below the light floor, or a
+# probe just below the band whose scaled timers reach the line while the measured ones do not.
+REPEATED = ("light", "scaled")
 
 
 # The declared design.
@@ -161,8 +168,8 @@ def population_problems(fingerprint: dict[str, Any]) -> list[str]:
 # The worker profile.
 
 
-def in_band(ratio: float) -> bool:
-    return BAND[0] <= ratio <= BAND[1]
+def in_band(ratio: float, band: tuple[float, float] = BAND) -> bool:
+    return band[0] <= ratio <= band[1]
 
 
 def next_rate(rate: int, ratio: float) -> int:
@@ -179,15 +186,15 @@ Measure = Callable[[int, str, int], dict[str, Any]]
 
 def search(measure: Measure) -> tuple[int | None, list[dict[str, Any]]]:
     """A first sitting's opening: from rate 63, at most six rates. A rate is accepted when
-    its pair and a confirming pair both lie in the band; after a pair outside the band the
-    next rate is scaled by that pair's slowdown."""
+    its pair and a confirming pair both lie in the search band, 3.95 to 4.05; after a pair
+    outside it the next rate is scaled by that pair's slowdown."""
     rate = FIRST_RATE
     for attempt in range(RATE_ATTEMPTS):
         first = measure(rate, "first", attempt)
         ratio = first["ratio"]
-        if in_band(ratio):
+        if in_band(ratio, SEARCH_BAND):
             confirming = measure(rate, "confirming", attempt)
-            if in_band(confirming["ratio"]):
+            if in_band(confirming["ratio"], SEARCH_BAND):
                 return rate, [first, confirming]
             ratio = confirming["ratio"]
         rate = next_rate(rate, ratio)
@@ -210,14 +217,48 @@ def full_rate_ms(pairs: list[dict[str, Any]]) -> float:
 
 
 def slept(row: dict[str, Any]) -> bool:
-    """Whether the System log showed a sleep or a resume in the row's interval."""
+    """Whether the System log showed a sleep or a resume in the row's interval. A check that
+    could not read the log found nothing, so it voids nothing."""
     return bool((row.get("sleep") or {}).get("events"))
+
+
+def loaded(row: dict[str, Any]) -> bool:
+    """Whether the performance cores outside the timed set were busier than the quiet line."""
+    return bool((row.get("load") or {}).get("p_other_busy_pct", 0.0) > QUIET_PCORE_PCT)
 
 
 def pair_void(pair: dict[str, Any]) -> bool:
     """A calibration pair that saw load outside the timed set, or a sleep, and is tried again."""
-    load = (pair.get("load") or {}).get("p_other_busy_pct", 0.0)
-    return bool(load > QUIET_PCORE_PCT or slept(pair))
+    return loaded(pair) or slept(pair)
+
+
+def instant(text: Any) -> datetime.datetime | None:
+    """A time with its zone from a log row or a System-log event, to the microsecond; None
+    for anything else."""
+    if not isinstance(text, str):
+        return None
+    found = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)", text)
+    if found is None:
+        return None
+    whole, fraction, zone = found.groups()
+    stamp = datetime.datetime.fromisoformat(whole + ("+00:00" if zone == "Z" else zone))
+    return stamp.replace(microsecond=int((fraction or "").ljust(6, "0")[:6]))
+
+
+def asleep_before_line(attempt: dict[str, Any]) -> bool:
+    """Whether a check of an attempt with a line row found a sleep or resume event stamped
+    before the line row's own check ended. The report's later check is read too, for an
+    event logged late; an event stamped after that leaves the crossing standing."""
+    line = attempt["line_crossed"]
+    cutoff = instant((line.get("sleep") or {}).get("to"))
+    if cutoff is None:
+        return False
+    for row in (line, attempt["sample"] or {}):
+        for event in (row.get("sleep") or {}).get("events") or []:
+            stamp = instant(event.get("time"))
+            if stamp is not None and stamp < cutoff:
+                return True
+    return False
 
 
 def probe_slowdown(sample: dict[str, Any], full_ms: float | None) -> float | None:
@@ -424,50 +465,61 @@ def sitting_facts(logs: list[list[dict[str, Any]]], provisional_last: bool) -> l
     return facts
 
 
+def wrong_answer(sample: dict[str, Any] | None, references: dict[str, Any]) -> bool:
+    """A complete attempt whose answer fails identity: no sleep, load or profile explains it."""
+    return (
+        sample is not None
+        and complete(sample)
+        and identity(sample, references.get(sample["label"]["cell"])) == "different"
+    )
+
+
 def run_status(attempt: dict[str, Any], fact: dict[str, Any], references: dict[str, Any]) -> str:
-    """Rules 2 to 8 of the decision rule, in their order."""
+    """Rules 2 to 11 of the decision rule, in their order."""
     sample = attempt["sample"]
+    line = attempt.get("line_crossed")
+    if wrong_answer(sample, references):
+        return "fail"
+    if line is not None:
+        # The controller's own clock reached the line: judged there, whatever followed.
+        if asleep_before_line(attempt):
+            return "void_sleep"
+        return "void_load" if loaded(line) else "fail"
     if sample is None:
-        line = attempt.get("line_crossed")
-        if line is not None:
-            # The controller's own clock reached the line: a failure whatever ended it.
-            return "void_sleep" if slept(line) else "fail"
         return "void_outside" if fact["stop"] is None else "fail"
     if slept(sample):
         return "void_sleep"
-    if (sample.get("load") or {}).get("p_other_busy_pct", 0.0) > QUIET_PCORE_PCT:
+    if loaded(sample):
         return "void_load"
-    slowdown = probe_slowdown(sample, fact["full_rate_ms"])
-    if not complete(sample) or not under_line(sample, slowdown):
+    if not complete(sample) or not both_under(sample, ADMISSION_LINE_SECONDS):
         return "fail"
-    verdict = identity(sample, references.get(sample["label"]["cell"]))
-    if verdict == "different":
-        return "fail"
-    if verdict == "unreferenced":
+    if identity(sample, references.get(sample["label"]["cell"])) == "unreferenced":
         return "unreferenced"
+    slowdown = probe_slowdown(sample, fact["full_rate_ms"])
+    if not under_line(sample, slowdown):
+        return "scaled"
     if slowdown is None or slowdown < LIGHT_FLOOR:
         return "light"
     return "pass"
 
 
-def failure_stands(attempt: dict[str, Any], fact: dict[str, Any]) -> bool:
+def failure_stands(
+    attempt: dict[str, Any], fact: dict[str, Any], references: dict[str, Any]
+) -> bool:
     """Whether a recorded failure stands whatever happens to its sitting: every failure but
-    a reported attempt that was slow or not complete while its probe showed a profile
-    heavier than the band. A different answer is a failure on any profile."""
+    a reported attempt that failed on completeness or time while its probe showed a profile
+    heavier than the band. A complete answer that fails identity stands on any profile."""
     sample = attempt["sample"]
-    if sample is None:
+    if sample is None or wrong_answer(sample, references):
         return True
     slowdown = probe_slowdown(sample, fact["full_rate_ms"])
-    heavier = slowdown is not None and slowdown > BAND[1]
-    if not complete(sample) or not under_line(sample, slowdown):
-        return not heavier
-    return True
+    return slowdown is None or slowdown <= BAND[1]
 
 
 def attempt_status(
     attempt: dict[str, Any], fact: dict[str, Any], references: dict[str, Any]
 ) -> str:
-    """One attempt under the declared rules: the sitting (rule 1), then rules 2 to 8."""
+    """One attempt under the declared rules: the sitting (rule 1), then rules 2 to 11."""
     if fact["state"] in ("no opening", "other build"):
         return "void_sitting"
     status = run_status(attempt, fact, references)
@@ -475,7 +527,7 @@ def attempt_status(
         return status
     # A failed closing check, or none yet: a recorded failure stands; the rest is set
     # aside or waits for the closing.
-    if status == "fail" and failure_stands(attempt, fact):
+    if status == "fail" and failure_stands(attempt, fact, references):
         return "fail"
     return "void_sitting" if fact["state"] == "void" else "pending"
 
@@ -489,7 +541,8 @@ def run_verdict(attempts: list[dict[str, Any]]) -> tuple[str, str | None]:
         if status in FINAL:
             return FINAL[status], None
         if index == 1:
-            if judged[0] == status == "void_outside":
+            # The repeat settles the run: scaled again, or a second outside end, fails it.
+            if status == "scaled" or judged[0] == status == "void_outside":
                 return "fail", None
             return "not determined", None
     if len(discarded) >= 2:
@@ -517,11 +570,13 @@ def run_verdicts(
 
 def owed_work(logs: list[list[dict[str, Any]]], references: dict[str, Any]) -> list[dict[str, Any]]:
     """What the current (last) sitting still owes, in the declared order: runs not yet run,
-    then repeats of void runs, then repeats of light runs, each by run number."""
+    then repeats of void runs, then repeats of light and scaled runs, each by run number."""
     verdicts = run_verdicts(logs, references, provisional_last=True)
     if any(state["verdict"] == "pending" for state in verdicts.values()):
         raise ValueError("An earlier sitting has no closing check yet")
-    rank: dict[str | None, int] = {None: 0, "light": 2} | {reason: 1 for reason in VOID_REASONS}
+    rank: dict[str | None, int] = (
+        {None: 0} | {reason: 1 for reason in VOID_REASONS} | {reason: 2 for reason in REPEATED}
+    )
     owed = [
         (rank[state["owed_reason"]], run, state["owed_reason"])
         for run, state in verdicts.items()
@@ -731,26 +786,51 @@ def step0_state(
 # The log directory.
 
 
+def parsed_row(line: bytes) -> dict[str, Any] | None:
+    """One line of a log as a row, or None when it is not a whole row."""
+    try:
+        row = json.loads(line.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return row if isinstance(row, dict) and "event" in row else None
+
+
 def read_log(path: Path) -> tuple[list[dict[str, Any]], int]:
-    """A log's complete rows; a line cut by an outside end is counted, not read."""
-    out, cut = [], 0
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            cut += 1
-            continue
-        if isinstance(row, dict) and "event" in row:
-            out.append(row)
+    """A file's complete rows, and how many of its lines are not rows. In a log, a line that
+    is not a row is accepted only as its last line with no newline after it, where an outside
+    end cuts one; a log with such a line anywhere else is refused."""
+    lines = path.read_bytes().split(b"\n")
+    rows: list[dict[str, Any]] = []
+    others: list[int] = []
+    for index, line in enumerate(lines):
+        if index == len(lines) - 1 and not line:
+            break
+        row = parsed_row(line)
+        if row is None:
+            others.append(index)
         else:
-            cut += 1
-    return out, cut
+            rows.append(row)
+    if rows and any(index != len(lines) - 1 for index in others):
+        raise ValueError(f"{path.name} has a line that is not a row before its end")
+    return rows, len(others)
 
 
 def rowless(path: Path) -> bool:
-    """A file with no complete row: what an outside end leaves as an invocation creates its
-    log. It is listed in the record and is not a sitting."""
-    return path.is_file() and not read_log(path)[0]
+    """What an outside end leaves as an invocation creates its log: an empty file, or the
+    start of its first row (one UTF-8 line with no newline that begins with '{' and is not a
+    whole row). It is listed in the record and is not a sitting; nothing else is rowless."""
+    if not path.is_file():
+        return False
+    data = path.read_bytes()
+    if not data:
+        return True
+    if b"\n" in data or not data.startswith(b"{"):
+        return False
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return not read_log(path)[0]
 
 
 def reading_logs(directory: Path) -> tuple[dict[Path, list[dict[str, Any]]], list[Path]]:
@@ -798,7 +878,7 @@ def log_problems(
 ) -> list[str]:
     """Why the record refuses the reading's logs: more logs than the declaration allows,
     sittings out of order or on another step 0 log, or logs that differ in the text, the
-    code, the build or the load script, or from this builder's own code."""
+    commit, the code, the build or the load script, or from this builder's own code."""
     problems = []
     if sum(any(row["event"] == "step0_finished" for row in log) for log in step0_logs) > 1:
         problems.append("more than one finished step 0 log")
@@ -815,7 +895,7 @@ def log_problems(
         if (protocol_of(log).get("step0_log") or {}).get("sha256") != step0_file_sha256:
             problems.append(f"a {protocol_of(log)['plan']} log ran on another step 0 log")
     protocols = [protocol_of(log) for log in [*step0_logs, *timing, *closes]]
-    for key in ("declaration_sha256", "code_sha256", "build_sha256", "log_directory"):
+    for key in ("declaration_sha256", "head", "code_sha256", "build_sha256", "log_directory"):
         if len({json.dumps(protocol.get(key), sort_keys=True) for protocol in protocols}) > 1:
             problems.append(f"the logs differ in {key}")
     scripts = {(protocol.get("load_rule") or {}).get("script_sha256") for protocol in protocols}
@@ -873,11 +953,20 @@ PAIR_FIELDS = (
 
 
 def decisive(state: dict[str, Any]) -> dict[str, Any] | None:
-    """The reported attempt that settled a run, if one did."""
+    """The attempt that settled a run, if one did: the one with the run's verdict, or the
+    repeat that failed it (scaled again, or a second outside end)."""
     if state["verdict"] not in ("pass", "fail"):
         return None
-    attempts: list[dict[str, Any]] = state["attempts"]
-    return next((a for a in attempts if a["status"] == state["verdict"]), None)
+    judged: list[dict[str, Any]] = [a for a in state["attempts"] if a["status"] != "void_sitting"]
+    found = next((a for a in judged if a["status"] == state["verdict"]), None)
+    if found is None and state["verdict"] == "fail" and len(judged) > 1:
+        return judged[1]
+    return found
+
+
+def line_row(attempt: dict[str, Any]) -> dict[str, Any] | None:
+    line = attempt["line_crossed"]
+    return None if line is None else {k: line.get(k) for k in ("seconds", "load", "sleep", "utc")}
 
 
 def timer_summary(samples: list[dict[str, Any]]) -> dict[str, Any]:
@@ -966,7 +1055,7 @@ def build_record(
                     "reason": attempt["reason"],
                     "status": attempt["status"],
                     "reported": attempt["sample"] is not None,
-                    "line_crossed": attempt["line_crossed"] is not None,
+                    "line_row": line_row(attempt),
                     "timers": timers(sample) if sample else None,
                     "judged_timers": judged_timers(sample, slowdown) if sample else None,
                     "worker_seconds": sample.get("worker_seconds"),
@@ -1072,7 +1161,7 @@ def build_record(
         )
     return {
         "kind": "device_window_admission_w3",
-        "contract_version": 2,
+        "contract_version": 3,
         "declaration": DECLARATION,
         "population": population,
         "step0": {k: v for k, v in step0.items() if k != "references"}
@@ -1117,7 +1206,11 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--ended-early",
-        help="the reason, reported in full, when the reading ended before its rules end it",
+        help="the cause, outside the reading's outcomes, when the reading was abandoned",
+    )
+    parser.add_argument(
+        "--decided-at",
+        help="when the reading was abandoned, a UTC time such as 2026-12-15T18:00:00Z",
     )
     args = parser.parse_args()
     directory = args.step0.resolve().parent
@@ -1137,6 +1230,16 @@ def main() -> None:  # pragma: no cover - opt-in record builder
         refusals.append("--timing must name every timing log in the log directory")
     if closes != by_plan.get("close", []):
         refusals.append("--close must name the closing-only log in the log directory, if any")
+    foreign = [path.name for path in other if not rowless(path)]
+    if foreign:
+        refusals.append(
+            "the log directory holds entries that are not logs of this reading: "
+            + ", ".join(foreign)
+        )
+    if bool(args.ended_early) != bool(args.decided_at):
+        refusals.append("--ended-early gives the cause and --decided-at its time; both or neither")
+    elif args.decided_at and instant(args.decided_at) is None:
+        refusals.append("--decided-at must be a UTC time such as 2026-12-15T18:00:00Z")
     if refusals:
         raise ValueError("The record refuses:\n- " + "\n- ".join(refusals))
     assert read is not None
@@ -1154,6 +1257,8 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     end = reading_end(step0_logs, timing_logs, close_logs)
     if end is None and not args.ended_early:
         refusals.append("the reading still owes work; build the record when it has ended")
+    if end is not None and args.ended_early:
+        refusals.append("the reading has ended under its rules; build it without --ended-early")
     if refusals:
         raise ValueError("The record refuses:\n- " + "\n- ".join(refusals))
     record = build_record(
@@ -1161,12 +1266,25 @@ def main() -> None:  # pragma: no cover - opt-in record builder
     )
     cuts = {path: read_log(path)[1] for path in found}
     record["end"] = end or f"ended early: {args.ended_early}"
+    if args.ended_early:
+        stamps = [
+            (stamp, row["utc"])
+            for rows in found.values()
+            for row in rows
+            for stamp in [instant(row.get("utc"))]
+            if stamp is not None
+        ]
+        record["ended_early"] = {
+            "cause": args.ended_early,
+            "decided_at": args.decided_at,
+            "last_row_utc": max(stamps)[1] if stamps else None,
+        }
     record["builder_code_sha256"] = own
     record["logs"] = {
         "step0": [manifest(path) | {"cut_lines": cuts[path]} for path in step0_paths],
         "timing": [manifest(path) | {"cut_lines": cuts[path]} for path in timing],
         "close": [manifest(path) | {"cut_lines": cuts[path]} for path in closes],
-        "other_entries": [{"name": path.name, "rowless": rowless(path)} for path in other],
+        "other_entries": [manifest(path) for path in other],
     }
     text = committed_text(record)
     args.output.write_text(text + "\n", encoding="utf-8")

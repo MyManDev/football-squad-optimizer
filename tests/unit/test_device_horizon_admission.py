@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import collections
+import datetime
 import json
+import subprocess
+import sys
+import types
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -182,21 +188,25 @@ def test_what_an_earlier_step0_log_found_stops_the_reading() -> None:
     ]
 
 
-def test_a_sitting_runs_only_the_code_step0_ran() -> None:
+def test_a_sitting_runs_only_the_commit_and_code_step0_ran() -> None:
     code = {path: "a" * 64 for path in rules.CODE_FILES}
-    step0 = {"code_sha256": code, "load_rule": {"script_sha256": "s"}}
-    assert driver.code_problems(step0, code, "s") == []
+    step0 = {"head": "h", "code_sha256": code, "load_rule": {"script_sha256": "s"}}
+    assert driver.code_problems(step0, code, "s", "h") == []
+    assert driver.code_problems(step0, code, "s", "g") == [
+        "the checkout is at g, not at step 0's commit h"
+    ]
     changed = code | {rules.CODE_FILES[2]: "b" * 64}
-    assert driver.code_problems(step0, changed, "s") == [
+    assert driver.code_problems(step0, changed, "s", "h") == [
         "the code differs from step 0's: tests/unit/device_horizon_admission.py"
     ]
-    assert driver.code_problems(step0, code, "t") == ["the load script differs from step 0's"]
-    assert driver.code_problems({}, code, "s")
+    assert driver.code_problems(step0, code, "t", "h") == ["the load script differs from step 0's"]
+    assert driver.code_problems({}, code, "s", "h")
     first = step0 | {"declaration_sha256": "d", "population_fingerprint": {"x": 1}}
-    assert driver.same_reading(first, "d", {"x": 1}, code, "s") == []
-    assert driver.same_reading(first, "e", {"x": 2}, changed, "s") == [
+    assert driver.same_reading(first, "d", {"x": 1}, code, "s", "h") == []
+    assert driver.same_reading(first, "e", {"x": 2}, changed, "s", "g") == [
         "the first step 0 ran under another text of the declaration",
         "the first step 0 read another population",
+        "the checkout is at g, not at step 0's commit h",
         "the code differs from step 0's: tests/unit/device_horizon_admission.py",
     ]
 
@@ -250,6 +260,382 @@ def test_the_system_logs_sleep_events_are_read_from_its_xml() -> None:
     assert driver.system_events("\r\n") == []
 
 
+def wevtutil(monkeypatch: pytest.MonkeyPatch, result: Any) -> list[list[str]]:
+    """Replace the System log query: return the result, or raise it."""
+    calls: list[list[str]] = []
+
+    def run(args: list[str], **kwargs: Any) -> Any:
+        calls.append(args)
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return calls
+
+
+SINCE = datetime.datetime(2026, 12, 15, 10, 0, 0, 123456, tzinfo=datetime.UTC)
+
+
+def test_the_system_log_check_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = wevtutil(monkeypatch, types.SimpleNamespace(returncode=0, stdout=EVENTS, stderr=""))
+    found = driver.sleep_check(SINCE)
+    assert found["from"] == "2026-12-15T10:00:00.123Z" and len(found["events"]) == 2
+    assert calls[0][:3] == ["wevtutil", "qe", "System"]
+    assert "TimeCreated[@SystemTime>='2026-12-15T10:00:00.123Z']" in calls[0][3]
+    for result in (
+        subprocess.TimeoutExpired(cmd="wevtutil", timeout=60),
+        FileNotFoundError(2, "wevtutil"),
+        types.SimpleNamespace(returncode=5, stdout="", stderr="Access is denied."),
+        types.SimpleNamespace(returncode=0, stdout="<Event><bad", stderr=""),
+        types.SimpleNamespace(returncode=0, stdout=EVENTS.replace(">42<", ">x<"), stderr=""),
+    ):
+        wevtutil(monkeypatch, result)
+        unread = driver.sleep_check(SINCE)
+        assert unread["events"] is None and unread["error"], result
+        assert rules.instant(unread["to"]) is not None
+
+
+# The attempt and the calibration pair, with the controller, the processor readings and the
+# System log replaced.
+
+
+Times = collections.namedtuple("Times", "user system idle")
+
+
+def processors(monkeypatch: pytest.MonkeyPatch, other_busy: float = 0.0) -> None:
+    """psutil, with the performance cores outside the timed set busy at the given percent
+    from the attempt's start to its next reading of processor times."""
+    readings = [[Times(0.0, 0.0, 0.0)] * 32]
+    later = []
+    for cpu in range(32):
+        if cpu in driver.TIMED_CPUS:
+            later.append(Times(10.0, 0.0, 0.0))
+        elif cpu < 16:
+            later.append(Times(other_busy / 10, 0.0, 10.0 - other_busy / 10))
+        else:
+            later.append(Times(0.0, 0.0, 10.0))
+    readings.append(later)
+    fake = types.ModuleType("psutil")
+    fake.cpu_percent = lambda *args, **kwargs: [0.0] * 32  # type: ignore[attr-defined]
+    fake.cpu_times = lambda *args, **kwargs: readings.pop(0)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "psutil", fake)
+
+
+class Job:
+    def configure(self, rate: int) -> dict[str, Any]:
+        return {"rate": rate}
+
+    def verify(self, cpus: list[int]) -> dict[str, Any]:
+        return {"cpus": cpus}
+
+
+class FakeController:
+    """Answers an admission run with its replies in turn; the report carries the run's label."""
+
+    def __init__(self, *replies: dict[str, Any], broken: bool = False) -> None:
+        self.job = Job()
+        self.replies = list(replies)
+        self.broken = broken
+        self.sent: list[dict[str, Any]] = []
+
+    def send(self, command: dict[str, Any]) -> None:
+        if self.broken:
+            raise BrokenPipeError(32, "The pipe is being closed")
+        self.sent.append(command)
+
+    def receive(self) -> dict[str, Any]:
+        reply = self.replies.pop(0)
+        if reply["event"] == "stage_probe":
+            label = self.sent[-1]["label"]
+            slowdown = 1.0 if label["rate"] == rules.FULL_RATE else 4.3
+            row = {"milliseconds": 1000.0 * slowdown, "checksum": 7}
+            return reply | {"repeats": [row] * 5}
+        return reply | {"label": self.sent[-1]["label"]}
+
+
+def report(**change: Any) -> dict[str, Any]:
+    """The controller's report of run 0 (the driver adds its load and sleep check)."""
+    row = sample(0, **change)
+    for key in ("load", "sleep"):
+        row.pop(key)
+    return row
+
+
+def attempt(controller: Any, rows: list[dict[str, Any]]) -> None:
+    """Run 0's first attempt in sitting 0, its rows written after the sitting's opening."""
+    run = timing_order()[0]
+    label = run | {"class": "ft1-5", "reason": None, "sitting": 0, "rate": 63}
+    driver.admission_run(controller, rows.append, {"document": {}, "entry": {}}, run, label, 63, {})
+
+
+def raising_check(since: datetime.datetime) -> dict[str, Any]:
+    raise subprocess.TimeoutExpired(cmd="wevtutil", timeout=60)
+
+
+def clean_check(since: datetime.datetime) -> dict[str, Any]:
+    return {"from": driver.check_start(since), "to": driver.now().isoformat(), "events": []}
+
+
+def verdict_of(rows: list[dict[str, Any]], closed: bool = True) -> tuple[str, Any]:
+    logs = [[*rows, outcome("closing", "check")]] if closed else [rows, sitting(1, [])]
+    state = rules.run_verdicts(logs, REFERENCES, provisional_last=False)[0]
+    return state["verdict"], state["owed_reason"]
+
+
+def test_a_system_log_check_that_raises_still_writes_the_attempts_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    processors(monkeypatch)
+    monkeypatch.setattr(driver, "sleep_check", raising_check)
+    rows = sitting(0, [], closing=None)
+    with pytest.raises(RuntimeError, match="could not be read: TimeoutExpired"):
+        attempt(FakeController({"event": "stage_sample"} | report()), rows)
+    assert [row["event"] for row in rows[-2:]] == ["run_started", "stage_sample"]
+    assert rows[-1]["sleep"]["events"] is None and "TimeoutExpired" in rows[-1]["sleep"]["error"]
+    # The row voids nothing: the run passes on its timers once its sitting is closed.
+    assert verdict_of(rows) == ("pass", None)
+
+
+def test_unreadable_system_log_output_still_writes_the_attempts_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    processors(monkeypatch)
+    wevtutil(monkeypatch, types.SimpleNamespace(returncode=0, stdout="<Event><bad", stderr=""))
+    rows = sitting(0, [], closing=None)
+    with pytest.raises(RuntimeError, match="could not be read: ParseError"):
+        attempt(FakeController({"event": "stage_sample"} | report()), rows)
+    assert rows[-1]["event"] == "stage_sample" and rows[-1]["sleep"]["events"] is None
+    assert verdict_of(rows) == ("pass", None)
+
+
+def test_a_line_row_carries_the_load_up_to_the_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(driver, "sleep_check", clean_check)
+    slow = report(elapsed_seconds=70.0, outer_elapsed_seconds=70.5)
+    line = {"event": "line_crossed", "seconds": 60.0}
+    for other_busy, settled in ((0.0, ("fail", None)), (50.0, ("owed", "void_load"))):
+        processors(monkeypatch, other_busy)
+        rows = sitting(0, [], closing=None)
+        controller = FakeController(line, {"event": "stage_sample"} | slow)
+        attempt(controller, rows)
+        assert [row["event"] for row in rows[-3:]] == [
+            "run_started",
+            "line_crossed",
+            "stage_sample",
+        ]
+        assert rows[-2]["load"]["p_other_busy_pct"] == other_busy
+        assert rows[-2]["load"]["p_timed_busy_pct"] == 100.0 and rows[-2]["sleep"]["events"] == []
+        assert controller.sent[0]["command"] == "admission-run"
+        assert verdict_of(rows) == settled
+
+
+def test_a_request_that_never_left_the_driver_is_no_attempt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    processors(monkeypatch)
+    broken = FakeController(broken=True)
+    monkeypatch.setattr(driver, "pinned_browser", lambda *args: ControllerBrowser(broken))
+    monkeypatch.setattr(driver, "quiet", lambda *args: {})
+
+    def calibration(controller: Any, emit: Any, *args: Any) -> tuple[bool, int]:
+        emit(outcome("opening", "search"))
+        return True, 63
+
+    monkeypatch.setattr(driver, "calibration", calibration)
+    rows = sitting(0, [], closing=None, opening=None)
+    cells: dict[str, Any] = {cell: {"document": {}, "entry": {}} for cell in cell_order()}
+    with pytest.raises(BrokenPipeError):
+        driver.timed_sitting(
+            rows.append,
+            rows,
+            [],
+            REFERENCES,
+            cells,
+            {},
+            None,
+            tmp_path,
+            tmp_path / "STOP",
+            "timing",
+        )
+    assert [row["event"] for row in rows[2:]] == ["calibration_outcome", "stop"]
+    assert verdict_of(rows, closed=False) == ("owed", None)
+
+
+def test_a_calibration_pair_is_written_before_an_unread_system_log_ends_the_sitting(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    processors(monkeypatch)
+    monkeypatch.setattr(driver, "quiet", lambda *args: {})
+    monkeypatch.setattr(driver, "sleep_check", raising_check)
+    rows = sitting(0, [sample(0)], closing=None)
+    label = {"purpose": "closing", "procedure": "check", "attempt": 0, "role": "first"}
+    controller: Any = FakeController({"event": "stage_probe"}, {"event": "stage_probe"})
+    with pytest.raises(RuntimeError, match="could not be read"):
+        driver.calibration_pair(controller, rows.append, tmp_path, label, 63)
+    assert rows[-1]["event"] == "calibration_pair" and rows[-1]["ratio"] == pytest.approx(4.3)
+    assert rows[-1]["sleep"]["events"] is None
+    # The logged pair outside the band fails the closing it began, so the sitting is void.
+    assert verdict_of(rows, closed=False) == ("owed", "void_sitting")
+
+
+def test_processor_times_give_each_processors_busy_percent() -> None:
+    before = [Times(1.0, 1.0, 8.0), Times(0.0, 0.0, 0.0), Times(5.0, 0.0, 0.0)]
+    after = [Times(2.0, 2.0, 16.0), Times(0.0, 0.0, 0.0), Times(4.0, 0.0, 1.0)]
+    assert driver.busy_between(before, after) == [20.0, 0.0, 0.0]
+
+
+# Step 0's stop file, with the Node and service work replaced.
+
+
+def step0_with_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> tuple[list[dict[str, Any]], list[int]]:
+    stop_file = tmp_path / "STOP"
+    rows: list[dict[str, Any]] = []
+    started: list[int] = []
+
+    def node_worker(tasks: Any, emit: Any, build_name: Any = None, between: Any = None) -> None:
+        for task in tasks:
+            if between is not None:
+                between()
+            started.append(task["task"])
+            emit({"event": "node_stage_sample", "label": {"task": task["task"]}})
+            if len(started) == 2:
+                partial = tmp_path / "STOP.partial"
+                partial.write_text("test", encoding="utf-8")
+                partial.replace(stop_file)
+
+    monkeypatch.setattr(driver, "node_worker", node_worker)
+    monkeypatch.setattr(driver, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(
+        driver, "service_reference", lambda data, name: {"event": "service_reference", "cell": name}
+    )
+    cells: dict[str, Any] = {
+        task["cell"]: {"document": {}, "entry": {}} for task in driver.step0_tasks()
+    }
+    driver.step0_work(tmp_path, cells, rows.append, stop_file, 1, 1)
+    return rows, started
+
+
+def test_a_step0_stop_writes_its_stop_row_and_starts_no_further_task(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    rows, started = step0_with_stop(monkeypatch, tmp_path)
+    stops = [row for row in rows if row["event"] == "stop"]
+    assert [row["cause"] for row in stops] == ["operator"]
+    assert not any(row["event"] == "step0_finished" for row in rows)
+    assert len(started) == 2
+
+
+# The driver's refusals before any work, with every side effect replaced.
+
+
+class Reached(Exception):
+    """A collaborator the test forbids was reached."""
+
+
+def forbid(name: str) -> Any:
+    def call(*args: Any, **kwargs: Any) -> Any:
+        raise Reached(name)
+
+    return call
+
+
+def driver_main(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *argv: str) -> Path:
+    logs = tmp_path / "logs"
+    logs.mkdir(exist_ok=True)
+    script = tmp_path / "pcore-load.ps1"
+    script.write_bytes(b"s")
+    monkeypatch.setitem(sys.modules, "psutil", types.ModuleType("psutil"))
+    bench = types.ModuleType("tests.unit.device_horizon_benchmark")
+    bench.cpu_topology = forbid("cpu_topology")  # type: ignore[attr-defined]
+    bench.wasm_contract = forbid("wasm_contract")  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "tests.unit.device_horizon_benchmark", bench)
+
+    def check_output(args: list[str], **kwargs: Any) -> Any:
+        if "status" in args:
+            return ""
+        if "rev-parse" in args:
+            return "h\n"
+        return b"x"
+
+    monkeypatch.setattr(subprocess, "check_output", check_output)
+    monkeypatch.setattr(subprocess, "run", forbid("build"))
+    monkeypatch.setattr(driver, "LOG_DIR", logs)
+    monkeypatch.setattr(driver, "STOP_FILE", logs / "STOP")
+    monkeypatch.setattr(driver, "population", lambda data: ({}, {"members": []}, {"f": 1}))
+    monkeypatch.setattr(driver, "population_problems", lambda fingerprint: [])
+    monkeypatch.setattr(driver, "keep_awake", forbid("keep_awake"))
+    monkeypatch.setattr(driver, "release_awake", lambda: None)
+    monkeypatch.setattr(driver, "pinned_browser", forbid("pinned_browser"))
+    base = ["--data", str(tmp_path), "--load-script", str(script)]
+    monkeypatch.setattr(sys, "argv", ["driver", *base, *argv])
+    return logs
+
+
+def first_step0(**change: Any) -> dict[str, Any]:
+    """The protocol of a first step 0 that ended from outside, at this test's commit."""
+    x = sha256(b"x")
+    return {
+        "event": "protocol",
+        "plan": "step0",
+        "utc": "2026-12-15T00:00:00+00:00",
+        "head": "h",
+        "declaration": DECLARATION,
+        "declaration_sha256": x,
+        "population_fingerprint": {"f": 1},
+        "code_sha256": {path: x for path in rules.CODE_FILES},
+        "load_rule": {"script_sha256": sha256(b"s")},
+        "build_sha256": {"worker_files": {}, "node_bundle": "other"},
+    } | change
+
+
+def test_the_driver_writes_only_jsonl_logs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    logs = driver_main(monkeypatch, tmp_path, "--plan", "step0")
+    sys.argv += ["--output", str(logs / "step0.txt")]
+    with pytest.raises(ValueError, match=r"are \.jsonl files in"):
+        driver.main()
+
+
+def test_the_driver_refuses_a_foreign_entry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    logs = driver_main(monkeypatch, tmp_path, "--plan", "step0")
+    (logs / "notes.txt").write_text('{"event": "note"}\n', encoding="utf-8")
+    (logs / "cut.jsonl").write_text('{"event": "proto', encoding="utf-8")
+    sys.argv += ["--output", str(logs / "step0.jsonl")]
+    with pytest.raises(ValueError, match=r"not logs of this reading: notes\.txt$"):
+        driver.main()
+
+
+def test_the_driver_refuses_another_commit_before_it_builds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    logs = driver_main(monkeypatch, tmp_path, "--plan", "step0")
+    (logs / "first.jsonl").write_text(json.dumps(first_step0(head="g")) + "\n", encoding="utf-8")
+    sys.argv += ["--output", str(logs / "second.jsonl")]
+    with pytest.raises(ValueError, match="the checkout is at h, not at step 0's commit g"):
+        driver.main()
+
+
+def test_the_driver_refuses_another_build(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    logs = driver_main(monkeypatch, tmp_path, "--plan", "step0")
+    # A first step 0 that ended from outside may run once more, on the same build.
+    (logs / "first.jsonl").write_text(json.dumps(first_step0()) + "\n", encoding="utf-8")
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "stages.worker.js").write_bytes(b"w")
+    bundle = tmp_path / "node.mjs"
+    bundle.write_bytes(b"n")
+    line = json.dumps({"browserDist": str(dist), "nodeBundle": str(bundle)})
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout=line + "\n")
+    )
+    sys.argv += ["--output", str(logs / "second.jsonl")]
+    with pytest.raises(ValueError, match="build differs"):
+        driver.main()
+
+
 # The timed sitting's stop rows and its work, with the browser and the solves replaced.
 
 
@@ -266,6 +652,17 @@ class Browser:
 
     def __exit__(self, *exc: object) -> None:
         return None
+
+
+class ControllerBrowser(Browser):
+    """A pinned browser that hands over the given controller."""
+
+    def __init__(self, controller: object) -> None:
+        super().__init__()
+        self.controller = controller
+
+    def __enter__(self) -> object:
+        return self.controller
 
 
 def sit(

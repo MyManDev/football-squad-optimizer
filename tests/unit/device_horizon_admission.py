@@ -63,6 +63,7 @@ from tests.unit.device_horizon_admission_record import (
     MEMBERS,
     QUIET_PCORE_PCT,
     RATE_ATTEMPTS,
+    SEARCH_BAND,
     SEEDS,
     SLEEP_EVENTS,
     STOP_NAME,
@@ -315,9 +316,14 @@ def step0_problems(
     return list(dict.fromkeys(problems))
 
 
-def code_problems(step0: dict[str, Any], code: dict[str, str], script_sha256: str) -> list[str]:
-    """Why this invocation would run other code than step 0 ran."""
+def code_problems(
+    step0: dict[str, Any], code: dict[str, str], script_sha256: str, head: str
+) -> list[str]:
+    """Why this invocation would run other code than step 0 ran: another commit (which also
+    holds the service planner and src/squadopt), other code files or another load script."""
     problems = []
+    if step0.get("head") != head:
+        problems.append(f"the checkout is at {head}, not at step 0's commit {step0.get('head')}")
     theirs = step0.get("code_sha256") or {}
     changed = [path for path in CODE_FILES if theirs.get(path) != code.get(path)]
     if changed:
@@ -333,14 +339,15 @@ def same_reading(
     fingerprint: dict[str, Any],
     code: dict[str, str],
     script_sha256: str,
+    head: str,
 ) -> list[str]:
-    """Why a second step 0 would not repeat the first one's text, population and code."""
+    """Why a second step 0 would not repeat the first one's text, population, commit and code."""
     problems = []
     if first["declaration_sha256"] != declaration_sha256:
         problems.append("the first step 0 ran under another text of the declaration")
     if first["population_fingerprint"] != fingerprint:
         problems.append("the first step 0 read another population")
-    return problems + code_problems(first, code, script_sha256)
+    return problems + code_problems(first, code, script_sha256, head)
 
 
 def worker_files(directory: Path) -> dict[str, str]:
@@ -403,26 +410,51 @@ def system_events(text: str) -> list[dict[str, Any]]:
     return out
 
 
-def sleep_check(since: datetime.datetime) -> dict[str, Any]:  # pragma: no cover - Windows
-    """Read-only: the System log's sleep and resume events from `since` until now."""
-    start = since.strftime("%Y-%m-%dT%H:%M:%S.") + f"{since.microsecond // 1000:03d}Z"
+def check_start(since: datetime.datetime) -> str:
+    return since.strftime("%Y-%m-%dT%H:%M:%S.") + f"{since.microsecond // 1000:03d}Z"
+
+
+def unread(since: datetime.datetime, error: BaseException) -> dict[str, Any]:
+    """A check that could not read the System log: it found nothing, so it voids nothing."""
+    end = now().isoformat(timespec="milliseconds")
+    return {"from": check_start(since), "to": end, "events": None, "error": repr(error)}
+
+
+def sleep_check(since: datetime.datetime) -> dict[str, Any]:
+    """Read-only: the System log's sleep and resume events from `since` until now. It never
+    raises: a log that cannot be read, or output that cannot be parsed, gives a check with no
+    events and the error."""
+    start = check_start(since)
     providers = " or ".join(
         f"(Provider[@Name='{name}'] and EventID={number})" for name, number in SLEEP_EVENTS
     )
     query = f"*[System[({providers}) and TimeCreated[@SystemTime>='{start}']]]"
-    out = subprocess.run(
-        ["wevtutil", "qe", "System", f"/q:{query}", "/f:xml"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=60,
-        creationflags=subprocess.CREATE_NO_WINDOW,
-    )
-    checked = {"from": start, "to": now().isoformat(timespec="milliseconds")}
-    if out.returncode != 0:
-        return checked | {"events": None, "error": out.stderr.strip()[-500:]}
-    return checked | {"events": system_events(out.stdout)}
+    try:
+        out = subprocess.run(
+            ["wevtutil", "qe", "System", f"/q:{query}", "/f:xml"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if out.returncode != 0:
+            raise OSError(out.stderr.strip()[-500:] or f"wevtutil returned {out.returncode}")
+        events = system_events(out.stdout)
+    except (OSError, subprocess.SubprocessError, ElementTree.ParseError, ValueError) as error:
+        return unread(since, error)
+    return {"from": start, "to": now().isoformat(timespec="milliseconds"), "events": events}
+
+
+def read_sleep(since: datetime.datetime) -> dict[str, Any]:
+    """The check an attempt, a line row or a calibration pair stores. A check that fails in
+    any way is stored as one that read nothing, so the row is written before the invocation
+    ends with the error."""
+    try:
+        return sleep_check(since)
+    except Exception as error:
+        return unread(since, error)
 
 
 # The timed sitting.
@@ -451,6 +483,20 @@ def load_since(per_cpu: list[float], cpus: list[int]) -> dict[str, float]:
         "p_timed_busy_pct": busy(per_cpu, cpus),
         "e_busy_pct": busy(per_cpu, E_CORES),
     }
+
+
+def busy_between(before: list[Any], after: list[Any]) -> list[float]:
+    """Each processor's busy percent between two `psutil.cpu_times(percpu=True)` readings,
+    as `psutil.cpu_percent` computes it from its own readings."""
+    out = []
+    for first, second in zip(before, after, strict=True):
+        delta = {
+            name: max(0.0, getattr(second, name) - getattr(first, name)) for name in second._fields
+        }
+        total = sum(delta.values()) - delta.get("guest", 0.0) - delta.get("guest_nice", 0.0)
+        working = total - delta["idle"] - delta.get("iowait", 0.0)
+        out.append(round(100.0 * working / total, 1) if total > 0 else 0.0)
+    return out
 
 
 def kernel_repeats(
@@ -486,7 +532,7 @@ def calibration_pair(
         controller.job.configure(rate)
         capped = kernel_repeats(controller, label | {"rate": rate})
         load = load_since(psutil.cpu_percent(None, percpu=True), cpus)
-        sleep = sleep_check(started)
+        sleep = read_sleep(started)
         checksums = sorted({row["checksum"] for row in base + capped})
         if len(checksums) != 1:
             raise RuntimeError("The kernel's checksums differ within a calibration pair")
@@ -561,15 +607,23 @@ def admission_run(
     label: dict[str, Any],
     rate: int,
     before: dict[str, Any],
-) -> None:  # pragma: no cover - opt-in Windows reading
-    """One scored request, the first solve of a fresh worker, then the kernel probe. The
-    controller writes a line row when its own outer clock reaches the admission line."""
+) -> None:
+    """One scored request, the first solve of a fresh worker, then the kernel probe.
+
+    The cap is set and read back and the load baselines are taken before the request is
+    sent; run_started is written once it has been sent, as a request that never left the
+    driver is no attempt. The controller writes a line row when its own outer clock reaches
+    the admission line, and the driver adds the load from the attempt's start to that row,
+    from processor times, so the attempt's own load figure is unchanged. Every row is
+    written before a System log that could not be read ends the invocation.
+    """
     import psutil
 
-    started = now()
-    emit({"event": "run_started", **label})
+    cpus = list(TIMED_CPUS)
     readback = controller.job.configure(rate)
     psutil.cpu_percent(None, percpu=True)
+    times = psutil.cpu_times(percpu=True)
+    started = now()
     controller.send(
         {
             "command": "admission-run",
@@ -585,21 +639,23 @@ def admission_run(
             },
         }
     )
+    emit({"event": "run_started", **label})
     checks = []
     result = controller.receive()
     while result.get("event") == "line_crossed":
-        checks.append(sleep_check(started))
-        emit(result | {"sleep": checks[-1]})
+        line_load = load_since(busy_between(times, psutil.cpu_times(percpu=True)), cpus)
+        checks.append(read_sleep(started))
+        emit(result | {"load": line_load, "sleep": checks[-1]})
         result = controller.receive()
-    load = load_since(psutil.cpu_percent(None, percpu=True), list(TIMED_CPUS))
+    load = load_since(psutil.cpu_percent(None, percpu=True), cpus)
     if result.get("event") != "stage_sample":
         raise RuntimeError(f"Unexpected stage reply: {result.get('event')}")
-    checks.append(sleep_check(started))
+    checks.append(read_sleep(started))
     emit(result | {"load": load, "load_before": before, "cpu_rate": readback, "sleep": checks[-1]})
     # A System log that could not be read voids nothing; the sitting ends after the row.
-    unread = [check for check in checks if check["events"] is None]
-    if unread:
-        raise RuntimeError("The System log could not be read: " + unread[0]["error"])
+    failed = [check for check in checks if check["events"] is None]
+    if failed:
+        raise RuntimeError("The System log could not be read: " + failed[0]["error"])
 
 
 def timed_sitting(
@@ -799,7 +855,9 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
         problems += step0_run_problems(step0_logs)
         if step0_logs:
             fixed = protocol_of(step0_logs[0])
-            problems += same_reading(fixed, declaration_sha256, fingerprint, code, script_sha256)
+            problems += same_reading(
+                fixed, declaration_sha256, fingerprint, code, script_sha256, head
+            )
     else:
         if args.step0 is None:
             raise ValueError("Timing and close need the finished step 0 log")
@@ -810,7 +868,7 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
             step0_rows = read
             fixed = protocol_of(read)
             problems += step0_problems(read, declaration_sha256, fingerprint, others)
-            problems += code_problems(fixed, code, script_sha256)
+            problems += code_problems(fixed, code, script_sha256, head)
         timing_found = by_plan.get("timing", {})
         problems += resume_problems(timing_found, args.resume_from, declaration_sha256, fingerprint)
         earlier_paths = [path.resolve() for path in args.resume_from]
@@ -876,6 +934,7 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
             "calibration": {
                 "repeats": CALIBRATION_REPEATS,
                 "band": BAND,
+                "search_band": SEARCH_BAND,
                 "light_floor": LIGHT_FLOOR,
                 "first_rate": FIRST_RATE,
                 "rate_attempts": RATE_ATTEMPTS,

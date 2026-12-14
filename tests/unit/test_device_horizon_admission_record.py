@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import datetime
+import gzip
 import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +23,21 @@ PLAN = [{"squad": [1], "starting_xi": [1], "transfers_in": [], "transfers_out": 
 OTHER_PLAN = [
     {"squad": [2], "starting_xi": [2], "transfers_in": [], "transfers_out": [], "captain": 2}
 ]
-SLEEP = {"events": [{"provider": "Microsoft-Windows-Kernel-Power", "id": 42, "time": "t"}]}
+# A System-log check that found a sleep, stamped after the line row's check below ended.
+LINE_TO = "2026-12-15T10:01:00.500+00:00"
+SLEEP: dict[str, Any] = {
+    "from": "2026-12-15T10:00:00.000Z",
+    "to": "2026-12-15T10:16:00.000+00:00",
+    "events": [
+        {
+            "provider": "Microsoft-Windows-Kernel-Power",
+            "id": 42,
+            "time": "2026-12-15T10:05:00.0000000Z",
+        }
+    ],
+}
+# The same check with its sleep stamped before the line row's check ended.
+EARLY = SLEEP | {"events": [SLEEP["events"][0] | {"time": "2026-12-15T10:00:30.1234567Z"}]}
 
 
 def records(last: str = "Optimal") -> list[dict[str, Any]]:
@@ -71,9 +89,17 @@ def light(run: int, **change: Any) -> dict[str, Any]:
 
 
 def crossed(run: int, **change: Any) -> dict[str, Any]:
-    """The controller's row when its outer clock reached the line."""
+    """The controller's row when its outer clock reached the line, with the driver's load
+    up to it and its System-log check."""
     row = {"event": "line_crossed", "label": {"run": run}, "seconds": 60.0}
-    return row | {"sleep": {"events": []}} | change
+    check = {"from": "2026-12-15T10:00:00.000Z", "to": LINE_TO, "events": []}
+    return row | {"load": {"p_other_busy_pct": 1.0}, "sleep": check} | change
+
+
+def scaled(run: int, **change: Any) -> dict[str, Any]:
+    """An attempt whose probe lies just below the band and whose scaled outer timer reaches
+    the line while the measured one does not: 59.5 x 3.90 / 3.85 = 60.27 s."""
+    return sample(run, probe=probe(3.85), outer_elapsed_seconds=59.5, **change)
 
 
 def outcome(purpose: str, procedure: str, accepted: bool = True) -> dict[str, Any]:
@@ -165,6 +191,7 @@ def test_the_declared_constants_are_pinned() -> None:
     assert rules.MEMBERS == 15
     assert rules.WINDOW == 3
     assert rules.BAND == (3.90, 4.10)
+    assert rules.SEARCH_BAND == (3.95, 4.05)
     assert rules.LIGHT_FLOOR == 3.80
     assert rules.ADMISSION_LINE_SECONDS == 60.0
     assert rules.TIMING_CAP_SECONDS == 120
@@ -220,6 +247,19 @@ def test_a_failed_confirmation_rescales_by_the_confirming_pair() -> None:
     measure, seen = fake({63: [4.0, 4.3], 68: [4.0, 4.0]})
     assert rules.search(measure)[0] == 68
     assert seen == [(63, "first"), (63, "confirming"), (68, "first"), (68, "confirming")]
+
+
+def test_the_search_accepts_a_rate_only_in_the_centre_of_the_band() -> None:
+    assert rules.search(fake({63: [3.95, 4.05]})[0])[0] == 63
+    assert rules.search(fake({63: [4.05, 3.95]})[0])[0] == 63
+    # 63 x 3.949 / 4 = 62.2: a first pair just outside the centre moves the rate.
+    measure, seen = fake({63: [3.949], 62: [4.0, 4.0]})
+    assert rules.search(measure)[0] == 62 and seen[0] == (63, "first")
+    # 63 x 4.051 / 4 = 63.8: so does a confirming pair.
+    measure, seen = fake({63: [4.0, 4.051], 64: [4.0, 4.0]})
+    assert rules.search(measure)[0] == 64 and seen[:2] == [(63, "first"), (63, "confirming")]
+    # The checks of the frozen rate keep the whole band.
+    assert rules.check(fake({63: [3.90, 4.10]})[0], 63)[0]
 
 
 def test_the_search_ends_after_six_rates() -> None:
@@ -334,18 +374,51 @@ def test_a_light_run_that_would_fail_is_a_failure() -> None:
 
 
 def test_a_probe_just_below_the_band_scales_the_timers_to_its_edge() -> None:
-    # 60 x 3.85 / 3.90 = 59.23 s: a larger timer above that fails, one below it passes.
+    # 60 x 3.85 / 3.90 = 59.23 s: a larger timer above that is scaled, one below it passes.
     over = sample(0, probe=probe(3.85), outer_elapsed_seconds=59.3)
-    assert verdict([sitting(0, [over])]) == "fail"
+    assert (0, "scaled") in owed([sitting(0, [over], closing=None)])
     under = sample(0, probe=probe(3.85), outer_elapsed_seconds=59.1)
     assert verdict([sitting(0, [under])]) == "pass"
     assert verdict([sitting(0, [sample(0, probe=probe(3.80))])]) == "pass"
     edge = sample(0, probe=probe(3.90), outer_elapsed_seconds=59.9)
     assert verdict([sitting(0, [edge])]) == "pass"
     assert (0, "light") in owed([sitting(0, [sample(0, probe=probe(3.799))], closing=None)])
-    scaled = rules.judged_timers(sample(0, outer_elapsed_seconds=58.5), 3.85)
-    assert scaled["outer"] == pytest.approx(58.5 * 3.90 / 3.85)
+    judged = rules.judged_timers(sample(0, outer_elapsed_seconds=58.5), 3.85)
+    assert judged["outer"] == pytest.approx(58.5 * 3.90 / 3.85)
     assert rules.judged_timers(sample(0), 3.79) == rules.timers(sample(0))
+    # The convention only raises timers, and only below the band: 58.46 s is its reach.
+    below = rules.judged_timers(sample(0, outer_elapsed_seconds=58.4), 3.80)["outer"]
+    above = rules.judged_timers(sample(0, outer_elapsed_seconds=58.5), 3.80)["outer"]
+    assert below is not None and above is not None and below < 60.0 < above
+
+
+def test_a_scaled_attempt_is_repeated_once_and_a_scaled_repeat_fails() -> None:
+    assert (0, "scaled") in owed([sitting(0, [scaled(0)], closing=None)])
+    assert verdict([sitting(0, [scaled(0)])]) == "owed"
+    assert verdict([sitting(0, [scaled(0), sample(0)])]) == "pass"
+    assert verdict([sitting(0, [scaled(0), scaled(0)])]) == "fail"
+    assert verdict([sitting(0, [light(0), scaled(0)])]) == "fail"
+    assert verdict([sitting(0, [scaled(0), light(0)])]) == "not determined"
+    assert verdict([sitting(0, [scaled(0), sample(0, load={"p_other_busy_pct": 50.0})])]) == (
+        "not determined"
+    )
+    # A probe of 3.799 is light, never scaled; a measured timer at 60 s fails at once.
+    assert (0, "light") in owed([sitting(0, [light(0, outer_elapsed_seconds=59.5)], closing=None)])
+    at_line = sample(0, probe=probe(3.85), outer_elapsed_seconds=60.0)
+    assert verdict([sitting(0, [at_line])]) == "fail"
+    unproved = sample(0, probe=probe(3.85), records=records("Time limit reached"))
+    assert verdict([sitting(0, [unproved])]) == "fail"
+    # A void sitting sets a scaled attempt aside like a light one.
+    assert (0, "void_sitting") in owed([sitting(0, [scaled(0)], closing=False), sitting(1, [])])
+
+
+def test_a_probe_of_exactly_the_light_floor_is_scaled() -> None:
+    # 59.0 x 3.90 / 3.80 = 60.55 s; the probe's slowdown is exactly the floor.
+    assert rules.probe_slowdown({"probe": probe(3.80)}, FULL_MS) == rules.LIGHT_FLOOR
+    edge = sample(0, probe=probe(3.80), outer_elapsed_seconds=59.0)
+    found = states([sitting(0, [edge])])[0]
+    assert (found["verdict"], found["owed_reason"]) == ("owed", "scaled")
+    assert verdict([sitting(0, [edge, edge])]) == "fail"
 
 
 def test_a_run_under_load_is_void_and_owed_once() -> None:
@@ -375,18 +448,78 @@ def test_an_unreported_run_is_a_failure_unless_the_process_ended_from_outside() 
     twice = [sitting(0, [0], closing=None), sitting(1, [0], closing=None), sitting(2, [])]
     assert verdict(twice) == "fail"
     assert verdict([sitting(0, [light(0), 0], closing=None), sitting(1, [])]) == "not determined"
+    # Only a second outside end fails the run; an outside end then any other void or light
+    # repeat leaves it not determined.
+    loaded = sample(0, load={"p_other_busy_pct": 50.0})
+    assert verdict([sitting(0, [0], closing=None), sitting(1, [loaded])]) == "not determined"
+    assert verdict([sitting(0, [0], closing=None), sitting(1, [light(0)])]) == "not determined"
 
 
 def test_an_unreported_run_past_the_line_is_a_failure_whatever_ended_it() -> None:
     past = [sitting(0, [0, crossed(0)], closing=None), sitting(1, [sample(0)])]
     assert verdict(past) == "fail"
-    asleep = [sitting(0, [0, crossed(0, sleep=SLEEP)], closing=None), sitting(1, [sample(0)])]
+    asleep = [sitting(0, [0, crossed(0, sleep=EARLY)], closing=None), sitting(1, [sample(0)])]
     assert verdict(asleep) == "pass"
-    reported = sitting(0, [0, crossed(0)])
-    reported.insert(-1, sample(0))
-    assert verdict([reported]) == "pass"
     other_run = [sitting(0, [0, crossed(1)], closing=None), sitting(1, [sample(0)])]
     assert verdict(other_run) == "pass"
+
+
+def reported(line: dict[str, Any], report: dict[str, Any]) -> list[list[dict[str, Any]]]:
+    """Run 0 with a line row and then its report, and a later sitting where it would pass."""
+    log = sitting(0, [0, line])
+    log.insert(-1, report)
+    return [log, sitting(1, [sample(0)])]
+
+
+def test_a_line_row_settles_its_attempt_whatever_follows() -> None:
+    slow = {"elapsed_seconds": 70.0, "outer_elapsed_seconds": 70.5}
+    assert verdict(reported(crossed(0), sample(0, **slow))) == "fail"
+    # A sleep stamped after the line row's check ended, or load after the line, voids nothing.
+    assert verdict(reported(crossed(0), sample(0, sleep=SLEEP, **slow))) == "fail"
+    loaded = {"p_other_busy_pct": 50.0}
+    assert verdict(reported(crossed(0), sample(0, load=loaded, **slow))) == "fail"
+    # A sleep stamped before it voids the attempt, whichever of its checks found it.
+    assert verdict(reported(crossed(0, sleep=EARLY), sample(0, **slow))) == "pass"
+    assert verdict(reported(crossed(0), sample(0, sleep=EARLY, **slow))) == "pass"
+    # So does load up to the line row.
+    assert verdict(reported(crossed(0, load={"p_other_busy_pct": 10.5}), sample(0, **slow))) == (
+        "pass"
+    )
+    # A report whose check could not be read leaves the line row's own check to judge.
+    unread = {"from": "2026-12-15T10:00:00.000Z", "to": LINE_TO, "events": None, "error": "x"}
+    assert verdict(reported(crossed(0, sleep=EARLY), sample(0, sleep=unread, **slow))) == "pass"
+    assert verdict(reported(crossed(0), sample(0, sleep=unread, **slow))) == "fail"
+    # An event with no time, or a line row whose check has no end, voids nothing.
+    stampless = SLEEP | {"events": [SLEEP["events"][0] | {"time": None}]}
+    assert verdict(reported(crossed(0), sample(0, sleep=stampless, **slow))) == "fail"
+    endless = crossed(0, sleep=EARLY | {"to": None})
+    assert verdict(reported(endless, sample(0, **slow))) == "fail"
+
+
+def test_a_different_complete_answer_fails_whatever_else_it_shows() -> None:
+    wrong = TIERS | {"squad": 5}
+    assert verdict(
+        [sitting(0, [sample(0, tiers=wrong, sleep=SLEEP)]), sitting(1, [sample(0)])]
+    ) == ("fail")
+    loaded = {"p_other_busy_pct": 50.0}
+    assert verdict(
+        [sitting(0, [sample(0, tiers=wrong, load=loaded)]), sitting(1, [sample(0)])]
+    ) == ("fail")
+    assert verdict(reported(crossed(0, sleep=EARLY), sample(0, tiers=wrong))) == "fail"
+    assert verdict([sitting(0, [light(0, tiers=wrong)])]) == "fail"
+
+
+def test_times_are_read_with_their_zone_to_the_microsecond() -> None:
+    utc = datetime.UTC
+    assert rules.instant("2026-12-15T10:00:30.1234567Z") == datetime.datetime(
+        2026, 12, 15, 10, 0, 30, 123456, tzinfo=utc
+    )
+    assert rules.instant(LINE_TO) == datetime.datetime(2026, 12, 15, 10, 1, 0, 500000, tzinfo=utc)
+    assert rules.instant("2026-12-15T13:00:00+03:00") == datetime.datetime(
+        2026, 12, 15, 10, tzinfo=utc
+    )
+    assert rules.instant("2026-12-15T10:00:00") is None
+    assert rules.instant("t") is None and rules.instant(None) is None
 
 
 # Sittings.
@@ -412,8 +545,22 @@ def test_a_failure_measured_on_the_profile_stands_whatever_its_sitting() -> None
     heavier = sample(5, elapsed_seconds=61.0, probe=probe(4.3))
     void = [sitting(0, [heavier], closing=False), sitting(1, [], closing=None)]
     assert (5, "void_sitting") in owed(void)
+    # A probe of exactly 4.10 is not heavier than the band.
+    edge = sample(5, elapsed_seconds=61.0, probe=probe(4.10))
+    assert rules.probe_slowdown(edge, FULL_MS) == rules.BAND[1]
+    assert verdict([sitting(0, [edge], closing=False), sitting(1, [], closing=None)], 5) == "fail"
     wrong = sample(5, tiers=TIERS | {"squad": 5}, probe=probe(4.3))
     assert verdict([sitting(0, [wrong], closing=False)], 5) == "fail"
+    # A wrong answer stands on a heavier profile even when it was slow too.
+    slow_wrong = sample(5, tiers=TIERS | {"squad": 5}, elapsed_seconds=61.0, probe=probe(4.3))
+    assert verdict([sitting(0, [slow_wrong], closing=False), sitting(1, [sample(5)])], 5) == "fail"
+    # A line row's failure is a failure on time: a heavier probe lets a void sitting set it aside.
+    line_heavier = sitting(0, [5, crossed(5)], closing=False)
+    line_heavier.insert(-1, sample(5, elapsed_seconds=70.0, probe=probe(4.3)))
+    assert (5, "void_sitting") in owed([line_heavier, sitting(1, [], closing=None)])
+    assert verdict([sitting(0, [5, crossed(5)], closing=False), sitting(1, [sample(5)])], 5) == (
+        "fail"
+    )
     assert verdict([sitting(0, [light(5, elapsed_seconds=61.0)], closing=False)], 5) == "fail"
     assert verdict([sitting(0, [5], stop="exception", closing=False)], 5) == "fail"
     assert verdict([sitting(0, [sample(5)], closing=False)], 5) == "owed"
@@ -460,6 +607,15 @@ def test_a_check_cut_short_is_judged_on_its_logged_pairs() -> None:
     quiet_cut = [*sitting(0, [sample(0)], closing=None), *void_pairs, stop]
     assert verdict([quiet_cut, sitting(1, [], closing=None)]) == "pass"
     assert verdict([quiet_cut]) == "pending"
+    # A first pair in the band and a confirming pair outside it fail a check cut short.
+    confirming_cut = [
+        *sitting(0, [sample(0)], closing=None),
+        pair("closing", "first", 4.0),
+        pair("closing", "confirming", 4.3),
+        stop,
+    ]
+    found = states([confirming_cut, sitting(1, [], closing=None)])
+    assert (found[0]["verdict"], found[0]["owed_reason"]) == ("owed", "void_sitting")
 
 
 def test_a_sitting_with_other_worker_files_is_set_aside() -> None:
@@ -482,6 +638,15 @@ def test_the_work_runs_new_runs_then_void_repeats_then_light_repeats() -> None:
     work = owed([log])
     assert work[:2] == [(3, None), (4, None)] and len(work) == 89
     assert work[-2:] == [(1, "void_load"), (0, "light")]
+
+
+def test_scaled_repeats_wait_with_the_light_ones_in_run_order() -> None:
+    log = sitting(
+        0, [scaled(0), light(1), sample(2, load={"p_other_busy_pct": 50.0})], closing=None
+    )
+    work = owed([log])
+    assert work[0] == (3, None) and len(work) == 90
+    assert work[-3:] == [(2, "void_load"), (0, "scaled"), (1, "light")]
 
 
 def test_scenario_a_a_light_run_before_the_hour_limit_is_repeated_next_sitting() -> None:
@@ -536,8 +701,11 @@ def test_the_reading_goes_on_while_work_is_owed_or_a_sitting_waits_for_its_closi
     assert rules.next_plan([part, sitting(1, [], closing=None)], [], REFERENCES) == "timing"
     empty = [sitting(k, [], closing=None, opening=False) for k in range(4)]
     assert rules.next_plan(empty, [], REFERENCES) is None
-    # A third sitting left unclosed by a fourth whose opening ended without a decision.
+    # A fourth sitting follows three, refused or stopped.
+    assert rules.next_plan(empty[:3], [], REFERENCES) == "timing"
     third = sitting(2, [sample(run) for run in range(90)], stop="operator", closing=None)
+    assert rules.next_plan([*empty[:2], third], [], REFERENCES) == "timing"
+    # A third sitting left unclosed by a fourth whose opening ended without a decision.
     cut_opening = sitting(3, [], opening=None, closing=None, stop="exception")
     logs = [*empty[:2], third, cut_opening]
     assert rules.next_plan(logs, [], REFERENCES) == "close"
@@ -789,6 +957,8 @@ def test_the_record_refuses_logs_that_differ_or_exceed_the_declaration() -> None
     step0 = [protocol("step0"), {"event": "step0_finished"}]
     timing = [[protocol("timing", k)] for k in range(4)]
     assert rules.log_problems([step0], timing, [], "z", {"c": "1"}) == []
+    # The closing-only log does not count toward the four.
+    assert rules.log_problems([step0], timing, [[protocol("close")]], "z", {"c": "1"}) == []
     assert rules.log_problems([step0], timing, [], "y", None)
     assert rules.log_problems([step0], [*timing, [protocol("timing", 4)]], [], "z", None)
     assert rules.log_problems([step0], timing[1:], [], "z", None)
@@ -798,6 +968,7 @@ def test_the_record_refuses_logs_that_differ_or_exceed_the_declaration() -> None
     ]
     for key, value in (
         ("declaration_sha256", "e"),
+        ("head", "another commit"),
         ("code_sha256", {"c": "2"}),
         ("build_sha256", {"worker_files": {}, "node_bundle": "n"}),
         ("load_rule", {"script_sha256": "t"}),
@@ -820,6 +991,45 @@ def test_every_file_of_the_log_directory_is_read(tmp_path: Path) -> None:
     assert sorted(path.name for path in other) == ["empty.jsonl", "folder", "notes.log"]
     assert list(rules.logs_in(tmp_path, "timing")) == [named.resolve()]
     assert rules.logs_in(tmp_path, "step0") == {}
+
+
+def test_only_what_an_outside_end_leaves_is_rowless(tmp_path: Path) -> None:
+    rows = [protocol("timing", 0), *sitting(0, [sample(5, elapsed_seconds=75.0)])[1:]]
+    text = "".join(json.dumps(row) + "\n" for row in rows)
+    (tmp_path / "utf16.jsonl").write_text(text, encoding="utf-16")
+    (tmp_path / "copy.jsonl.gz").write_bytes(gzip.compress(text.encode()))
+    (tmp_path / "notes.txt").write_text("the owner needed the PC\n", "utf-8")
+    (tmp_path / "zeros.jsonl").write_bytes(b"\x00" * 64)
+    (tmp_path / "cut.jsonl").write_text(json.dumps(protocol("timing", 1))[:40], "utf-8")
+    (tmp_path / "empty.jsonl").write_bytes(b"")
+    names = ("utf16.jsonl", "copy.jsonl.gz", "notes.txt", "zeros.jsonl", "cut.jsonl", "empty.jsonl")
+    assert [rules.rowless(tmp_path / name) for name in names] == [False] * 4 + [True] * 2
+    logs, other = rules.reading_logs(tmp_path)
+    assert logs == {} and sorted(path.name for path in other) == sorted(names)
+    # A whole first row without its newline is a row: its file is a log, not rowless.
+    whole = tmp_path / "whole.jsonl"
+    whole.write_text(json.dumps(protocol("timing", 0)), "utf-8")
+    assert not rules.rowless(whole) and rules.read_log(whole) == ([protocol("timing", 0)], 0)
+
+
+def test_a_log_may_be_cut_only_at_its_end(tmp_path: Path) -> None:
+    rows = [protocol("timing", 0), {"event": "worker_files", "files": FILES}]
+    text = "".join(json.dumps(row) + "\n" for row in rows)
+    cut = tmp_path / "cut.jsonl"
+    cut.write_text(text + '{"event": "run_st', "utf-8")
+    assert rules.read_log(cut) == (rows, 1)
+    crlf = tmp_path / "crlf.jsonl"
+    crlf.write_bytes(text.replace("\n", "\r\n").encode())
+    assert rules.read_log(crlf) == (rows, 0)
+    for name, damaged in (
+        ("early.jsonl", '{"event": "run_st\n' + text),
+        ("ended.jsonl", text + '{"event": "run_st\n'),
+    ):
+        (tmp_path / name).write_text(damaged, "utf-8")
+        with pytest.raises(ValueError, match="not a row before its end"):
+            rules.read_log(tmp_path / name)
+    with pytest.raises(ValueError, match="not a row before its end"):
+        rules.reading_logs(tmp_path)
 
 
 def test_the_reading_ends_only_where_its_rules_end_it() -> None:
@@ -999,3 +1209,114 @@ def test_a_reading_that_ended_at_step0_is_not_determined(monkeypatch: pytest.Mon
     assert [record["classes"][n]["verdict"] for n in rules.CLASS_NAMES] == ["not determined"] * 2
     assert "step 0 did not finish" in record["classes"]["ft0"]["problems"]
     assert record["reading"] == "no pass" and len(record["earlier_step0"]) == 1
+
+
+# The record builder's own refusals, on a log directory.
+
+
+def write_log(path: Path, rows: list[dict[str, Any]]) -> Path:
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), "utf-8")
+    return path
+
+
+def reading_folder(tmp_path: Path, sittings: list[list[dict[str, Any]]]) -> tuple[Path, list[Path]]:
+    """A log directory whose step 0 and sittings agree on every fixed value, with the code
+    hashes the builder computes when every file reads b"x"."""
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    code = {path: hashlib.sha256(b"x").hexdigest() for path in rules.CODE_FILES}
+    step0 = step0_log()
+    shared = {
+        "declaration": rules.DECLARATION,
+        "declaration_sha256": "d",
+        "head": "h",
+        "code_sha256": code,
+        "build_sha256": {"worker_files": FILES, "node_bundle": "n"},
+        "load_rule": {"script_sha256": "s"},
+        "log_directory": str(logs),
+        "population_fingerprint": step0[0]["population_fingerprint"],
+    }
+    step0[0] |= shared | {"utc": "2026-12-15T09:00:00+00:00"}
+    step0_path = write_log(logs / "step0.jsonl", step0)
+    pointer = {"file": "step0.jsonl", "sha256": hashlib.sha256(step0_path.read_bytes()).hexdigest()}
+    timing = []
+    for k, log in enumerate(sittings):
+        log[0] = log[0] | shared | {"step0_log": pointer, "utc": f"2026-12-15T1{k}:00:00+00:00"}
+        timing.append(write_log(logs / f"sitting{k}.jsonl", log))
+    return step0_path, timing
+
+
+def build(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *argv: str) -> dict[str, Any]:
+    def check_output(args: list[str], **kwargs: Any) -> Any:
+        return "" if "status" in args else b"x"
+
+    output = tmp_path / "record.json"
+    monkeypatch.setattr(subprocess, "check_output", check_output)
+    monkeypatch.setattr(sys, "argv", ["record", *argv, "--output", str(output)])
+    rules.main()
+    return dict(json.loads(output.read_text("utf-8")))
+
+
+def stopped_at(utc: str) -> list[dict[str, Any]]:
+    log = sitting(0, [sample(run) for run in range(10)], stop="operator", closing=None)
+    log[-1] = log[-1] | {"utc": utc}
+    return log
+
+
+def test_the_builder_needs_every_timing_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first = sitting(0, [], closing=None, opening=False, stop="calibration")
+    step0, timing = reading_folder(tmp_path, [first, sitting(1, [], closing=None)])
+    with pytest.raises(ValueError, match="--timing must name every timing log"):
+        build(monkeypatch, tmp_path, "--step0", str(step0), "--timing", str(timing[0]))
+
+
+def test_the_builder_waits_for_the_reading_to_end(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    step0, timing = reading_folder(tmp_path, [stopped_at("2026-12-15T11:30:00+00:00")])
+    with pytest.raises(ValueError, match="still owes work"):
+        build(monkeypatch, tmp_path, "--step0", str(step0), "--timing", str(timing[0]))
+    assert not (tmp_path / "record.json").exists()
+
+
+def test_the_builder_refuses_what_the_driver_refuses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    step0, timing = reading_folder(tmp_path, [sitting(0, [sample(run) for run in range(90)])])
+    argv = ("--step0", str(step0), "--timing", str(timing[0]))
+    (step0.parent / "notes.txt").write_text('{"event": "note"}\n', "utf-8")
+    with pytest.raises(ValueError, match=r"not logs of this reading: notes\.txt"):
+        build(monkeypatch, tmp_path, *argv)
+    (step0.parent / "notes.txt").unlink()
+    # The reading has ended under its rules, so it is not built as abandoned.
+    abandoned = ("--ended-early", "x", "--decided-at", "2026-12-15T12:00:00Z")
+    with pytest.raises(ValueError, match="ended under its rules"):
+        build(monkeypatch, tmp_path, *argv, *abandoned)
+    record = build(monkeypatch, tmp_path, *argv)
+    assert record["end"].startswith("nothing is owed") and "ended_early" not in record
+
+
+def test_an_abandoned_reading_records_its_cause_and_both_times(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    step0, timing = reading_folder(tmp_path, [stopped_at("2026-12-15T11:30:00+00:00")])
+    cut = step0.parent / "cut.jsonl"
+    cut.write_text('{"event": "proto', "utf-8")
+    argv = ("--step0", str(step0), "--timing", str(timing[0]), "--ended-early", "the PC")
+    with pytest.raises(ValueError, match="both or neither"):
+        build(monkeypatch, tmp_path, *argv)
+    with pytest.raises(ValueError, match="must be a UTC time"):
+        build(monkeypatch, tmp_path, *argv, "--decided-at", "tomorrow")
+    record = build(monkeypatch, tmp_path, *argv, "--decided-at", "2026-12-15T12:00:00Z")
+    assert record["end"] == "ended early: the PC"
+    assert record["ended_early"] == {
+        "cause": "the PC",
+        "decided_at": "2026-12-15T12:00:00Z",
+        "last_row_utc": "2026-12-15T11:30:00+00:00",
+    }
+    assert record["logs"]["other_entries"] == [
+        {"file": "cut.jsonl", "bytes": 16, "sha256": hashlib.sha256(cut.read_bytes()).hexdigest()}
+    ]
+    assert record["runs"][0]["not_determined_reason"] == "its sitting was never closed"
