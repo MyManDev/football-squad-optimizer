@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 SPEC = importlib.util.spec_from_file_location(
-    "crowd_signal_data_audit", Path(__file__).with_name("crowd_signal_data_audit.py")
+    "crowd_signal_data_audit",
+    Path(__file__).resolve().parents[2] / "experiments" / "crowd_signal_data_audit.py",
 )
 assert SPEC is not None and SPEC.loader is not None
 AUDIT = importlib.util.module_from_spec(SPEC)
