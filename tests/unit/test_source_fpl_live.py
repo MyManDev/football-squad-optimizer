@@ -58,6 +58,18 @@ from squadopt.data.sources.fpl_live import (
     team_names,
 )
 
+
+def test_all_public_captured_readers_and_constants_keep_their_original_import() -> None:
+    from squadopt.data.payloads import fpl_live as documents
+    from squadopt.data.sources import fpl_live as adapter
+
+    for name, value in vars(documents).items():
+        if not name.startswith("_") and (
+            name.isupper() or getattr(value, "__module__", None) == documents.__name__
+        ):
+            assert getattr(adapter, name) is value, name
+
+
 EVENTS: list[dict[str, Any]] = [
     {"id": 1, "deadline_time": "2026-08-21T17:30:00Z", "finished": False, "is_next": True},
     {"id": 2, "deadline_time": "2026-08-28T17:30:00Z", "finished": False, "is_next": False},
@@ -559,7 +571,7 @@ def test_a_season_that_contradicts_the_payload_is_rejected() -> None:
     """A typo would otherwise file a capture under the wrong season."""
 
     with pytest.raises(InvalidValueError, match="earliest deadline falls in 2026"):
-        _build(season="2025-26")
+        _build(season="2024-25")
 
 
 def test_a_fixtures_payload_that_is_not_an_array_is_rejected() -> None:

@@ -34,7 +34,7 @@ from squadopt.application.top100_weight import TOP100_WEIGHTS, Top100Counts, wei
 from squadopt.contracts.league_tree import DEVICE_PLAN_FILE
 from squadopt.contracts.players import sort_players_by_id
 from squadopt.data.errors import DataSourceError
-from squadopt.data.sources.fpl_live import element_prices, player_codes
+from squadopt.data.payloads.fpl_live import element_prices, player_codes
 from squadopt.live.recommendation import Projection, RecommendationInputs
 from squadopt.live.rules import SeasonRules
 from squadopt.live.transfers import (

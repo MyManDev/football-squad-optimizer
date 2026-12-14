@@ -23,7 +23,7 @@ from types import MappingProxyType
 from typing import Final
 
 from squadopt.data.errors import DataSourceError, DuplicateRecordsError, InvalidValueError
-from squadopt.data.sources.fpl_live import LeagueStandingsPage
+from squadopt.data.payloads.fpl_live import LeagueStandingsPage
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 
 CONTRACT_VERSION: Final = "nested_elite_cohorts_v1"

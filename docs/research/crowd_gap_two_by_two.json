@@ -1,0 +1,6828 @@
+{
+  "arms": {
+    "component": {
+      "cell_means": {
+        "lagged": {
+          "crowd_eleven_crowd_captain": 58.04761904761905,
+          "crowd_eleven_system_captain": 58.224489795918366,
+          "system_eleven_crowd_captain": 63.054421768707485,
+          "system_eleven_system_captain": 63.197278911564624
+        },
+        "same_week": {
+          "crowd_eleven_crowd_captain": 60.27210884353742,
+          "crowd_eleven_system_captain": 60.714285714285715,
+          "system_eleven_crowd_captain": 62.61224489795919,
+          "system_eleven_system_captain": 63.197278911564624
+        }
+      },
+      "comparison_with_phase_c_component_evaluation": {
+        "differing_fold_ids": [
+          "2022-23-gw06",
+          "2023-24-gw15",
+          "2024-25-gw05",
+          "2024-25-gw08",
+          "2024-25-gw14"
+        ],
+        "fold_ids_match": true,
+        "folds_compared": 147,
+        "folds_that_differ": 5,
+        "max_absolute_difference": 11.0,
+        "mean_difference_run_minus_record": 0.034013605442176874
+      },
+      "descriptive": {
+        "lagged": {
+          "crowd_captain_in_system_eleven_share": 0.6802721088435374,
+          "crowd_eleven_system_armband_is_crowd_captain_share": 0.7210884353741497,
+          "folds_with_different_captains": 74,
+          "mean_captain_effect_where_captains_differ": -0.31756756756756754,
+          "mean_shared_squad_players": 3.741496598639456,
+          "mean_shared_starters": 2.8843537414965987,
+          "per_cell": {
+            "crowd_eleven_crowd_captain": {
+              "mean_autosub_points": 4.319727891156463,
+              "mean_zero_minute_starters": 1.2653061224489797,
+              "vice_captain_recovery_folds": 10.0
+            },
+            "crowd_eleven_system_captain": {
+              "mean_autosub_points": 4.319727891156463,
+              "mean_zero_minute_starters": 1.2653061224489797,
+              "vice_captain_recovery_folds": 6.0
+            },
+            "system_eleven_crowd_captain": {
+              "mean_autosub_points": 1.510204081632653,
+              "mean_zero_minute_starters": 0.564625850340136,
+              "vice_captain_recovery_folds": 6.0
+            },
+            "system_eleven_system_captain": {
+              "mean_autosub_points": 1.510204081632653,
+              "mean_zero_minute_starters": 0.564625850340136,
+              "vice_captain_recovery_folds": 5.0
+            }
+          },
+          "same_captain_share": 0.4965986394557823,
+          "system_eleven_crowd_armband_is_system_captain_share": 0.5918367346938775
+        },
+        "same_week": {
+          "crowd_captain_in_system_eleven_share": 0.7142857142857143,
+          "crowd_eleven_system_armband_is_crowd_captain_share": 0.6870748299319728,
+          "folds_with_different_captains": 71,
+          "mean_captain_effect_where_captains_differ": -1.0774647887323943,
+          "mean_shared_squad_players": 4.346938775510204,
+          "mean_shared_starters": 3.3333333333333335,
+          "per_cell": {
+            "crowd_eleven_crowd_captain": {
+              "mean_autosub_points": 3.129251700680272,
+              "mean_zero_minute_starters": 0.8435374149659864,
+              "vice_captain_recovery_folds": 7.0
+            },
+            "crowd_eleven_system_captain": {
+              "mean_autosub_points": 3.129251700680272,
+              "mean_zero_minute_starters": 0.8435374149659864,
+              "vice_captain_recovery_folds": 6.0
+            },
+            "system_eleven_crowd_captain": {
+              "mean_autosub_points": 1.510204081632653,
+              "mean_zero_minute_starters": 0.564625850340136,
+              "vice_captain_recovery_folds": 5.0
+            },
+            "system_eleven_system_captain": {
+              "mean_autosub_points": 1.510204081632653,
+              "mean_zero_minute_starters": 0.564625850340136,
+              "vice_captain_recovery_folds": 5.0
+            }
+          },
+          "same_captain_share": 0.5170068027210885,
+          "system_eleven_crowd_armband_is_system_captain_share": 0.6054421768707483
+        }
+      },
+      "estimands": {
+        "lagged": {
+          "captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 0.6955807388726107,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.5884353741496599,
+                0.2585034013605442
+              ],
+              "1": [
+                -0.6156462585034014,
+                0.29608843537414953
+              ],
+              "2": [
+                -0.6122448979591837,
+                0.2653061224489796
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.1598639455782313,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.6891891891891891
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.125
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.13513513513513514
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -0.20270270270270271
+              }
+            },
+            "standard_deviation": 3.0102487009608327
+          },
+          "captain_on_crowd_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 0.8699436194842992,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.6258503401360545,
+                0.2925170068027211
+              ],
+              "1": [
+                -0.6326530612244898,
+                0.3268707482993194
+              ],
+              "2": [
+                -0.6394557823129252,
+                0.31360544217687014
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.17687074829931973,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2023-24"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.21621621621621623
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.0
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": -0.5675675675675675
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.08108108108108109
+              }
+            },
+            "standard_deviation": 3.7648349129192553
+          },
+          "captain_on_system_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.0112006161526708,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.7959183673469388,
+                0.40816326530612246
+              ],
+              "1": [
+                -0.8234693877551023,
+                0.42891156462585
+              ],
+              "2": [
+                -0.8163265306122449,
+                0.40170068027210853
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.14285714285714285,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -1.162162162162162
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.25
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.8378378378378378
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -0.4864864864864865
+              }
+            },
+            "standard_deviation": 4.376149555431904
+          },
+          "eleven": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 3.8397772513464363,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -7.25187074829932,
+                -2.832993197278912
+              ],
+              "1": [
+                -7.466326530612244,
+                -3.0603741496598644
+              ],
+              "2": [
+                -7.255442176870748,
+                -2.8736394557823135
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -4.989795918367347,
+            "median": -2.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -9.04054054054054
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -6.430555555555555
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 2.7837837837837838
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -7.3108108108108105
+              }
+            },
+            "standard_deviation": 16.617315340816866
+          },
+          "eleven_under_crowd_captain": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 3.8212200244233965,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -7.149659863945578,
+                -2.877551020408163
+              ],
+              "1": [
+                -7.306802721088435,
+                -3.1221088435374154
+              ],
+              "2": [
+                -7.2044217687074825,
+                -2.9241496598639465
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -5.006802721088436,
+            "median": -3.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -8.567567567567568
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -6.555555555555555
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 2.081081081081081
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -7.027027027027027
+              }
+            },
+            "standard_deviation": 16.53700565839372
+          },
+          "eleven_under_system_captain": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 3.962034788270882,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -7.394557823129252,
+                -2.6867346938775514
+              ],
+              "1": [
+                -7.578911564625851,
+                -2.931972789115646
+              ],
+              "2": [
+                -7.408163265306122,
+                -2.802721088435374
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -4.9727891156462585,
+            "median": -3.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -9.513513513513514
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -6.305555555555555
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 3.4864864864864864
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -7.594594594594595
+              }
+            },
+            "standard_deviation": 17.14640646013966
+          },
+          "interaction": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.2740984723386573,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.5918367346938775,
+                0.7006802721088435
+              ],
+              "1": [
+                -0.6258503401360545,
+                0.6938775510204082
+              ],
+              "2": [
+                -0.5714285714285714,
+                0.6938775510204082
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.034013605442176874,
+            "median": 0.0,
+            "negative_seasons": [
+              "2022-23",
+              "2023-24"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": 0.9459459459459459
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.25
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": -1.4054054054054055
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.5675675675675675
+              }
+            },
+            "standard_deviation": 5.51388653669439
+          },
+          "total": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 4.039768078811037,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -7.61938775510204,
+                -2.829591836734694
+              ],
+              "1": [
+                -7.857142857142857,
+                -3.006802721088435
+              ],
+              "2": [
+                -7.653401360544217,
+                -2.843197278911565
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -5.149659863945578,
+            "median": -3.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -9.72972972972973
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -6.305555555555555
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 2.918918918918919
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -7.513513513513513
+              }
+            },
+            "standard_deviation": 17.482811026558753
+          }
+        },
+        "same_week": {
+          "captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 0.840887262974068,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -1.000170068027211,
+                0.02057823129251685
+              ],
+              "1": [
+                -0.9863945578231292,
+                0.06802721088435375
+              ],
+              "2": [
+                -0.9797619047619048,
+                0.04421768707482993
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.5136054421768708,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.6756756756756757
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.2222222222222222
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.17567567567567569
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -1.3243243243243243
+              }
+            },
+            "standard_deviation": 3.639088389832167
+          },
+          "captain_on_crowd_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.138816988322162,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.8707482993197279,
+                0.272108843537415
+              ],
+              "1": [
+                -0.8775510204081632,
+                0.29285714285714254
+              ],
+              "2": [
+                -0.8503401360544217,
+                0.2857142857142857
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.4421768707482993,
+            "median": 0.0,
+            "negative_seasons": [
+              "2022-23",
+              "2023-24",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": 0.32432432432432434
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.3611111111111111
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": -0.4864864864864865
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -1.2432432432432432
+              }
+            },
+            "standard_deviation": 4.928431982296084
+          },
+          "captain_on_system_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.0708659260855047,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -1.2857142857142858,
+                0.0
+              ],
+              "1": [
+                -1.2860544217687078,
+                0.013605442176870748
+              ],
+              "2": [
+                -1.3336734693877552,
+                0.013605442176870748
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.5850340136054422,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -1.6756756756756757
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.08333333333333333
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.8378378378378378
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -1.4054054054054055
+              }
+            },
+            "standard_deviation": 4.634361739410495
+          },
+          "eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 3.5362741023269284,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -4.647108843537415,
+                -0.5911564625850346
+              ],
+              "1": [
+                -4.789285714285715,
+                -0.7175170068027212
+              ],
+              "2": [
+                -4.622619047619048,
+                -0.6321428571428577
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -2.4115646258503403,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -5.054054054054054
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -4.138888888888889
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 3.635135135135135
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -4.135135135135135
+              }
+            },
+            "standard_deviation": 15.303851771434138
+          },
+          "eleven_under_crowd_captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 3.515979393065893,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -4.401360544217687,
+                -0.564625850340136
+              ],
+              "1": [
+                -4.51734693877551,
+                -0.6051020408163268
+              ],
+              "2": [
+                -4.34047619047619,
+                -0.5510204081632653
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -2.3401360544217686,
+            "median": -1.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -4.054054054054054
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -4.277777777777778
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 2.972972972972973
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -4.054054054054054
+              }
+            },
+            "standard_deviation": 15.21602282681956
+          },
+          "eleven_under_system_captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 3.6983554652832287,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -4.966326530612244,
+                -0.5639455782312931
+              ],
+              "1": [
+                -5.1367346938775515,
+                -0.7204081632653068
+              ],
+              "2": [
+                -4.959863945578232,
+                -0.6258503401360545
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -2.4829931972789114,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -6.054054054054054
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -4.0
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 4.297297297297297
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -4.216216216216216
+              }
+            },
+            "standard_deviation": 16.005287543045576
+          },
+          "interaction": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.4349043079439727,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.3129251700680272,
+                1.0476190476190477
+              ],
+              "1": [
+                -0.3741496598639456,
+                1.0343537414965984
+              ],
+              "2": [
+                -0.2857142857142857,
+                1.0343537414965984
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.14285714285714285,
+            "median": 0.0,
+            "negative_seasons": [
+              "2022-23",
+              "2023-24"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": 2.0
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.2777777777777778
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": -1.3243243243243243
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.16216216216216217
+              }
+            },
+            "standard_deviation": 6.209802238044014
+          },
+          "total": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 3.7822213570493948,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -5.319727891156463,
+                -0.8632653061224496
+              ],
+              "1": [
+                -5.456462585034014,
+                -0.9863945578231292
+              ],
+              "2": [
+                -5.299319727891157,
+                -0.9659863945578231
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -2.925170068027211,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -5.72972972972973
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -4.361111111111111
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 3.810810810810811
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -5.45945945945946
+              }
+            },
+            "standard_deviation": 16.368232026173736
+          }
+        }
+      },
+      "proved_folds_only": {
+        "estimands": {
+          "lagged": {
+            "captain": {
+              "below_index_detectable_effect": true,
+              "detectable_effect_at_own_spread": 0.7003546079052628,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -0.6301369863013698,
+                  0.29126712328767107
+                ],
+                "1": [
+                  -0.6542808219178082,
+                  0.26386986301369847
+                ],
+                "2": [
+                  -0.6335616438356164,
+                  0.2705479452054795
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -0.16095890410958905,
+              "median": 0.0,
+              "negative_seasons": [
+                "2021-22",
+                "2024-25"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -0.6891891891891891
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": 0.125
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": 0.13513513513513514
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": -0.20833333333333334
+                }
+              },
+              "standard_deviation": 3.020581658707503
+            },
+            "captain_on_crowd_eleven": {
+              "below_index_detectable_effect": true,
+              "detectable_effect_at_own_spread": 0.8759160177387804,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -0.6095890410958904,
+                  0.3287671232876712
+                ],
+                "1": [
+                  -0.6438356164383562,
+                  0.3013698630136986
+                ],
+                "2": [
+                  -0.6506849315068494,
+                  0.3287671232876712
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -0.1780821917808219,
+              "median": 0.0,
+              "negative_seasons": [
+                "2021-22",
+                "2023-24"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -0.21621621621621623
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": 0.0
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": -0.5675675675675675
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": 0.08333333333333333
+                }
+              },
+              "standard_deviation": 3.7777660457797273
+            },
+            "captain_on_system_eleven": {
+              "below_index_detectable_effect": true,
+              "detectable_effect_at_own_spread": 1.0181467891309826,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -0.8287671232876712,
+                  0.4383561643835616
+                ],
+                "1": [
+                  -0.8493150684931506,
+                  0.410958904109589
+                ],
+                "2": [
+                  -0.8424657534246576,
+                  0.4246575342465753
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -0.14383561643835616,
+              "median": 0.0,
+              "negative_seasons": [
+                "2021-22",
+                "2024-25"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -1.162162162162162
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": 0.25
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": 0.8378378378378378
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": -0.5
+                }
+              },
+              "standard_deviation": 4.391197662451865
+            },
+            "eleven": {
+              "below_index_detectable_effect": false,
+              "detectable_effect_at_own_spread": 3.8447978550657402,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -7.267123287671233,
+                  -2.6779109589041097
+                ],
+                "1": [
+                  -7.161986301369863,
+                  -2.708904109589041
+                ],
+                "2": [
+                  -7.1988013698630136,
+                  -2.743150684931507
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -4.845890410958904,
+              "median": -2.0,
+              "negative_seasons": [
+                "2021-22",
+                "2022-23",
+                "2024-25"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -9.04054054054054
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": -6.430555555555555
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": 2.7837837837837838
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": -6.791666666666667
+                }
+              },
+              "standard_deviation": 16.582350928175075
+            },
+            "eleven_under_crowd_captain": {
+              "below_index_detectable_effect": false,
+              "detectable_effect_at_own_spread": 3.8260435726061783,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -7.16472602739726,
+                  -2.7599315068493153
+                ],
+                "1": [
+                  -7.05513698630137,
+                  -2.780479452054795
+                ],
+                "2": [
+                  -7.116438356164384,
+                  -2.780479452054795
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -4.863013698630137,
+              "median": -3.0,
+              "negative_seasons": [
+                "2021-22",
+                "2022-23",
+                "2024-25"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -8.567567567567568
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": -6.555555555555555
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": 2.081081081081081
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": -6.5
+                }
+              },
+              "standard_deviation": 16.501464986995924
+            },
+            "eleven_under_system_captain": {
+              "below_index_detectable_effect": false,
+              "detectable_effect_at_own_spread": 3.968524949383085,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -7.418493150684932,
+                  -2.602397260273973
+                ],
+                "1": [
+                  -7.33595890410959,
+                  -2.6092465753424663
+                ],
+                "2": [
+                  -7.36986301369863,
+                  -2.59554794520548
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -4.828767123287672,
+              "median": -2.5,
+              "negative_seasons": [
+                "2021-22",
+                "2022-23",
+                "2024-25"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -9.513513513513514
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": -6.305555555555555
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": 3.4864864864864864
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": -7.083333333333333
+                }
+              },
+              "standard_deviation": 17.115977447600642
+            },
+            "interaction": {
+              "below_index_detectable_effect": true,
+              "detectable_effect_at_own_spread": 1.2828550976013031,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -0.5962328767123289,
+                  0.6921232876712325
+                ],
+                "1": [
+                  -0.6164383561643836,
+                  0.7191780821917808
+                ],
+                "2": [
+                  -0.5958904109589042,
+                  0.684931506849315
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -0.03424657534246575,
+              "median": 0.0,
+              "negative_seasons": [
+                "2022-23",
+                "2023-24"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": 0.9459459459459459
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": -0.25
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": -1.4054054054054055
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": 0.5833333333333334
+                }
+              },
+              "standard_deviation": 5.532866543398382
+            },
+            "total": {
+              "below_index_detectable_effect": false,
+              "detectable_effect_at_own_spread": 4.047535188090412,
+              "folds": 146,
+              "interval_90_by_seed": {
+                "0": [
+                  -7.68527397260274,
+                  -2.664383561643836
+                ],
+                "1": [
+                  -7.55513698630137,
+                  -2.6301369863013697
+                ],
+                "2": [
+                  -7.623287671232877,
+                  -2.7051369863013703
+                ]
+              },
+              "lower_end_above_zero_at_every_seed": false,
+              "lower_end_above_zero_at_seed_0": false,
+              "mean": -5.006849315068493,
+              "median": -3.0,
+              "negative_seasons": [
+                "2021-22",
+                "2022-23",
+                "2024-25"
+              ],
+              "per_season": {
+                "2021-22": {
+                  "folds": 37,
+                  "mean": -9.72972972972973
+                },
+                "2022-23": {
+                  "folds": 36,
+                  "mean": -6.305555555555555
+                },
+                "2023-24": {
+                  "folds": 37,
+                  "mean": 2.918918918918919
+                },
+                "2024-25": {
+                  "folds": 36,
+                  "mean": -7.0
+                }
+              },
+              "standard_deviation": 17.456743218533838
+            }
+          }
+        },
+        "folds": 146,
+        "note": "descriptive sensitivity; the readings read all folds"
+      },
+      "role": "primary",
+      "selection_optimism": {
+        "mean_captain_forecast_minus_realized": -0.24519962469539783,
+        "mean_forecast_minus_realized_per_starter": -0.0348492226856589
+      },
+      "solver": {
+        "final_status_counts": {
+          "FEASIBLE": 1,
+          "OPTIMAL": 146
+        },
+        "first_step": "default_wall_clock",
+        "first_step_status_counts": {
+          "FEASIBLE": 42,
+          "OPTIMAL": 105
+        },
+        "proved_at_step_counts": {
+          "default_wall_clock": 105,
+          "deterministic_20": 18,
+          "deterministic_320": 8,
+          "deterministic_5": 2,
+          "deterministic_80": 13
+        },
+        "proved_folds": 146,
+        "unproved_folds": [
+          "2024-25-gw05"
+        ]
+      }
+    },
+    "form_window_control": {
+      "cell_means": {
+        "lagged": {
+          "crowd_eleven_crowd_captain": 58.04761904761905,
+          "crowd_eleven_system_captain": 57.7687074829932,
+          "system_eleven_crowd_captain": 56.857142857142854,
+          "system_eleven_system_captain": 56.40136054421769
+        },
+        "same_week": {
+          "crowd_eleven_crowd_captain": 60.27210884353742,
+          "crowd_eleven_system_captain": 59.95238095238095,
+          "system_eleven_crowd_captain": 56.625850340136054,
+          "system_eleven_system_captain": 56.40136054421769
+        }
+      },
+      "descriptive": {
+        "lagged": {
+          "crowd_captain_in_system_eleven_share": 0.48299319727891155,
+          "crowd_eleven_system_armband_is_crowd_captain_share": 0.38095238095238093,
+          "folds_with_different_captains": 113,
+          "mean_captain_effect_where_captains_differ": 0.4469026548672566,
+          "mean_shared_squad_players": 3.4625850340136055,
+          "mean_shared_starters": 2.741496598639456,
+          "per_cell": {
+            "crowd_eleven_crowd_captain": {
+              "mean_autosub_points": 4.319727891156463,
+              "mean_zero_minute_starters": 1.2653061224489797,
+              "vice_captain_recovery_folds": 10.0
+            },
+            "crowd_eleven_system_captain": {
+              "mean_autosub_points": 4.319727891156463,
+              "mean_zero_minute_starters": 1.2653061224489797,
+              "vice_captain_recovery_folds": 8.0
+            },
+            "system_eleven_crowd_captain": {
+              "mean_autosub_points": 2.204081632653061,
+              "mean_zero_minute_starters": 0.7006802721088435,
+              "vice_captain_recovery_folds": 7.0
+            },
+            "system_eleven_system_captain": {
+              "mean_autosub_points": 2.204081632653061,
+              "mean_zero_minute_starters": 0.7006802721088435,
+              "vice_captain_recovery_folds": 6.0
+            }
+          },
+          "same_captain_share": 0.23129251700680273,
+          "system_eleven_crowd_armband_is_system_captain_share": 0.40816326530612246
+        },
+        "same_week": {
+          "crowd_captain_in_system_eleven_share": 0.54421768707483,
+          "crowd_eleven_system_armband_is_crowd_captain_share": 0.3741496598639456,
+          "folds_with_different_captains": 110,
+          "mean_captain_effect_where_captains_differ": 0.32272727272727275,
+          "mean_shared_squad_players": 4.081632653061225,
+          "mean_shared_starters": 3.1564625850340136,
+          "per_cell": {
+            "crowd_eleven_crowd_captain": {
+              "mean_autosub_points": 3.129251700680272,
+              "mean_zero_minute_starters": 0.8435374149659864,
+              "vice_captain_recovery_folds": 7.0
+            },
+            "crowd_eleven_system_captain": {
+              "mean_autosub_points": 3.129251700680272,
+              "mean_zero_minute_starters": 0.8435374149659864,
+              "vice_captain_recovery_folds": 4.0
+            },
+            "system_eleven_crowd_captain": {
+              "mean_autosub_points": 2.204081632653061,
+              "mean_zero_minute_starters": 0.7006802721088435,
+              "vice_captain_recovery_folds": 6.0
+            },
+            "system_eleven_system_captain": {
+              "mean_autosub_points": 2.204081632653061,
+              "mean_zero_minute_starters": 0.7006802721088435,
+              "vice_captain_recovery_folds": 6.0
+            }
+          },
+          "same_captain_share": 0.25170068027210885,
+          "system_eleven_crowd_armband_is_system_captain_share": 0.4217687074829932
+        }
+      },
+      "estimands": {
+        "lagged": {
+          "captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 0.9167674416853593,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.21768707482993196,
+                0.8741496598639455
+              ],
+              "1": [
+                -0.20068027210884354,
+                0.891156462585034
+              ],
+              "2": [
+                -0.2108843537414966,
+                0.891156462585034
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.3673469387755102,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.28378378378378377
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.6111111111111112
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.33783783783783783
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.8108108108108109
+              }
+            },
+            "standard_deviation": 3.9674732869823646
+          },
+          "captain_on_crowd_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.4246172497807306,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.5306122448979592,
+                1.08843537414966
+              ],
+              "1": [
+                -0.5782312925170068,
+                1.0680272108843538
+              ],
+              "2": [
+                -0.5374149659863946,
+                1.1091836734693874
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.2789115646258503,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.4864864864864865
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.3611111111111111
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.5945945945945946
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.6486486486486487
+              }
+            },
+            "standard_deviation": 6.165283173984249
+          },
+          "captain_on_system_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.1516230335321884,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.22448979591836735,
+                1.054421768707483
+              ],
+              "1": [
+                -0.21768707482993196,
+                1.0272108843537415
+              ],
+              "2": [
+                -0.19047619047619047,
+                1.0272108843537415
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.4557823129251701,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.08108108108108109
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.8611111111111112
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.08108108108108109
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.972972972972973
+              }
+            },
+            "standard_deviation": 4.983852408428654
+          },
+          "eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 3.982320755349331,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -1.0408163265306123,
+                2.8102040816326523
+              ],
+              "1": [
+                -1.0137755102040817,
+                2.847108843537415
+              ],
+              "2": [
+                -0.9869047619047622,
+                2.908333333333333
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 1.2789115646258504,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -4.581081081081081
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 3.5
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 5.743243243243243
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.5135135135135135
+              }
+            },
+            "standard_deviation": 17.234197571412537
+          },
+          "eleven_under_crowd_captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 4.194850704091451,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -1.1431972789115648,
+                2.8370748299319724
+              ],
+              "1": [
+                -1.1431972789115648,
+                2.8234693877551016
+              ],
+              "2": [
+                -1.1571428571428575,
+                2.9183673469387754
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 1.1904761904761905,
+            "median": -1.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -4.783783783783784
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 3.25
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 6.0
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.35135135135135137
+              }
+            },
+            "standard_deviation": 18.1539585227482
+          },
+          "eleven_under_system_captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 3.9743967596129166,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.987755102040817,
+                2.9183673469387754
+              ],
+              "1": [
+                -1.000680272108844,
+                2.9659863945578233
+              ],
+              "2": [
+                -0.9319727891156463,
+                2.9459183673469385
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 1.3673469387755102,
+            "median": 1.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -4.378378378378378
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 3.75
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 5.486486486486487
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.6756756756756757
+              }
+            },
+            "standard_deviation": 17.19990507804847
+          },
+          "interaction": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.8302157443678901,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -1.1163265306122452,
+                0.8095238095238095
+              ],
+              "1": [
+                -1.1023809523809525,
+                0.8027210884353742
+              ],
+              "2": [
+                -1.0755102040816331,
+                0.7755102040816326
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": -0.17687074829931973,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2022-23",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.40540540540540543
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.5
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.5135135135135135
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -0.32432432432432434
+              }
+            },
+            "standard_deviation": 7.920582412749215
+          },
+          "total": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 4.357218491382601,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.9387755102040817,
+                3.380952380952381
+              ],
+              "1": [
+                -0.8843537414965986,
+                3.4836734693877545
+              ],
+              "2": [
+                -0.8717687074829937,
+                3.530952380952381
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 1.6462585034013606,
+            "median": -1.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -4.864864864864865
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 4.111111111111111
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 6.081081081081081
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 1.3243243243243243
+              }
+            },
+            "standard_deviation": 18.85663384633933
+          }
+        },
+        "same_week": {
+          "captain": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.0521635401627696,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.3707482993197279,
+                0.9117346938775509
+              ],
+              "1": [
+                -0.3469387755102041,
+                0.9287414965986394
+              ],
+              "2": [
+                -0.34370748299319737,
+                0.9217687074829932
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.272108843537415,
+            "median": 0.0,
+            "negative_seasons": [],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": 0.1891891891891892
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.25
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.5540540540540541
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.0945945945945946
+              }
+            },
+            "standard_deviation": 4.553423855736445
+          },
+          "captain_on_crowd_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.5827530721963368,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.4901360544217689,
+                1.272108843537415
+              ],
+              "1": [
+                -0.4557823129251701,
+                1.272108843537415
+              ],
+              "2": [
+                -0.4221088435374152,
+                1.3068027210884348
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.3197278911564626,
+            "median": 0.0,
+            "negative_seasons": [
+              "2022-23"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": 0.40540540540540543
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.027777777777777776
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.6756756756756757
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.21621621621621623
+              }
+            },
+            "standard_deviation": 6.849643920909893
+          },
+          "captain_on_system_eleven": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.2018350079653803,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.54421768707483,
+                0.8503401360544217
+              ],
+              "1": [
+                -0.5102040816326531,
+                0.8435374149659864
+              ],
+              "2": [
+                -0.5306122448979592,
+                0.8234693877551018
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.22448979591836735,
+            "median": 0.0,
+            "negative_seasons": [
+              "2021-22",
+              "2024-25"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.02702702702702703
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 0.5277777777777778
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.43243243243243246
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": -0.02702702702702703
+              }
+            },
+            "standard_deviation": 5.201153610666049
+          },
+          "eleven": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 3.9344985222767543,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                1.2380952380952381,
+                5.040986394557822
+              ],
+              "1": [
+                1.2403061224489789,
+                5.098809523809523
+              ],
+              "2": [
+                1.2304421768707479,
+                5.126190476190476
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": true,
+            "lower_end_above_zero_at_seed_0": true,
+            "mean": 3.598639455782313,
+            "median": 2.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -1.054054054054054
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 5.805555555555555
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 6.418918918918919
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 3.2837837837837838
+              }
+            },
+            "standard_deviation": 17.02723839767651
+          },
+          "eleven_under_crowd_captain": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 4.11914580827408,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                1.2925170068027212,
+                5.244897959183674
+              ],
+              "1": [
+                1.2989795918367346,
+                5.3061224489795915
+              ],
+              "2": [
+                1.3129251700680271,
+                5.346938775510204
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": true,
+            "lower_end_above_zero_at_seed_0": true,
+            "mean": 3.6462585034013606,
+            "median": 1.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.8378378378378378
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 5.527777777777778
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 6.54054054054054
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 3.4054054054054053
+              }
+            },
+            "standard_deviation": 17.826332193330316
+          },
+          "eleven_under_system_captain": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 3.9659316052090943,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                1.034013605442177,
+                4.95952380952381
+              ],
+              "1": [
+                1.08843537414966,
+                5.054421768707483
+              ],
+              "2": [
+                1.0608843537414965,
+                5.028231292517006
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": true,
+            "lower_end_above_zero_at_seed_0": true,
+            "mean": 3.5510204081632653,
+            "median": 3.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -1.2702702702702702
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 6.083333333333333
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 6.297297297297297
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 3.1621621621621623
+              }
+            },
+            "standard_deviation": 17.16327062481614
+          },
+          "interaction": {
+            "below_index_detectable_effect": true,
+            "detectable_effect_at_own_spread": 1.8630182196760094,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                -0.7074829931972789,
+                1.1360544217687074
+              ],
+              "1": [
+                -0.7142857142857143,
+                1.1496598639455782
+              ],
+              "2": [
+                -0.6397959183673472,
+                1.183673469387755
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": false,
+            "lower_end_above_zero_at_seed_0": false,
+            "mean": 0.09523809523809523,
+            "median": 0.0,
+            "negative_seasons": [
+              "2022-23"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": 0.43243243243243246
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": -0.5555555555555556
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 0.24324324324324326
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 0.24324324324324326
+              }
+            },
+            "standard_deviation": 8.06254092765089
+          },
+          "total": {
+            "below_index_detectable_effect": false,
+            "detectable_effect_at_own_spread": 4.413879384733089,
+            "folds": 147,
+            "interval_90_by_seed": {
+              "0": [
+                1.1221088435374147,
+                5.659863945578231
+              ],
+              "1": [
+                1.1972789115646258,
+                5.728231292517006
+              ],
+              "2": [
+                1.1761904761904758,
+                5.782993197278911
+              ]
+            },
+            "lower_end_above_zero_at_every_seed": true,
+            "lower_end_above_zero_at_seed_0": true,
+            "mean": 3.870748299319728,
+            "median": 2.0,
+            "negative_seasons": [
+              "2021-22"
+            ],
+            "per_season": {
+              "2021-22": {
+                "folds": 37,
+                "mean": -0.8648648648648649
+              },
+              "2022-23": {
+                "folds": 36,
+                "mean": 6.055555555555555
+              },
+              "2023-24": {
+                "folds": 37,
+                "mean": 6.972972972972973
+              },
+              "2024-25": {
+                "folds": 37,
+                "mean": 3.3783783783783785
+              }
+            },
+            "standard_deviation": 19.10184388605382
+          }
+        }
+      },
+      "role": "secondary_descriptive",
+      "selection_optimism": {
+        "mean_captain_forecast_minus_realized": 4.528798185941043,
+        "mean_forecast_minus_realized_per_starter": 3.280395794681509
+      },
+      "solver": {
+        "final_status_counts": {
+          "OPTIMAL": 147
+        },
+        "first_step": "default_wall_clock",
+        "first_step_status_counts": {
+          "OPTIMAL": 147
+        },
+        "proved_at_step_counts": {
+          "default_wall_clock": 147
+        },
+        "proved_folds": 147,
+        "unproved_folds": []
+      }
+    }
+  },
+  "between_timings": {
+    "mean_template_shared_starters": 9.54421768707483,
+    "template_same_captain_share": 0.8775510204081632
+  },
+  "bootstrap": {
+    "base_seeds": [
+      0,
+      1,
+      2
+    ],
+    "candidate_id": "crowd_gap_two_by_two_v1",
+    "confidence_level": 0.9,
+    "method": "squadopt.evaluation.statistics.season_aware_moving_block_interval",
+    "moving_block_length": 4,
+    "resamples": 2000
+  },
+  "contract_version": "crowd_gap_two_by_two_v1",
+  "environment": {
+    "logical_cpu_count": 32,
+    "ortools": "9.15.6755",
+    "pandas": "3.0.5",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "python": "3.13.5"
+  },
+  "finished_at_utc": "2026-11-21T09:54:25Z",
+  "fold_table": {
+    "columns": [
+      "fold_id",
+      "season",
+      "gameweek",
+      "pool_players",
+      "same_week_ownership_missing",
+      "lagged_ownership_missing",
+      "lagged_ownership_older_than_one_round",
+      "timing_loss",
+      "scores.component.same_week.system_eleven_system_captain",
+      "scores.component.same_week.system_eleven_crowd_captain",
+      "scores.component.same_week.crowd_eleven_system_captain",
+      "scores.component.same_week.crowd_eleven_crowd_captain",
+      "scores.component.lagged.system_eleven_system_captain",
+      "scores.component.lagged.system_eleven_crowd_captain",
+      "scores.component.lagged.crowd_eleven_system_captain",
+      "scores.component.lagged.crowd_eleven_crowd_captain",
+      "scores.form_window_control.same_week.system_eleven_system_captain",
+      "scores.form_window_control.same_week.system_eleven_crowd_captain",
+      "scores.form_window_control.same_week.crowd_eleven_system_captain",
+      "scores.form_window_control.same_week.crowd_eleven_crowd_captain",
+      "scores.form_window_control.lagged.system_eleven_system_captain",
+      "scores.form_window_control.lagged.system_eleven_crowd_captain",
+      "scores.form_window_control.lagged.crowd_eleven_system_captain",
+      "scores.form_window_control.lagged.crowd_eleven_crowd_captain",
+      "selection_optimism.component.mean_forecast_minus_realized_per_starter",
+      "selection_optimism.component.captain_forecast_minus_realized",
+      "selection_optimism.form_window_control.mean_forecast_minus_realized_per_starter",
+      "selection_optimism.form_window_control.captain_forecast_minus_realized"
+    ],
+    "rows": [
+      [
+        "2021-22-gw02",
+        "2021-22",
+        2,
+        566,
+        0,
+        12,
+        0,
+        -3.0,
+        66.0,
+        66.0,
+        81.0,
+        81.0,
+        66.0,
+        68.0,
+        81.0,
+        84.0,
+        64.0,
+        64.0,
+        81.0,
+        81.0,
+        64.0,
+        66.0,
+        81.0,
+        84.0,
+        1.5678289819354154,
+        9.499935493776526,
+        8.636363636363637,
+        19.0
+      ],
+      [
+        "2021-22-gw03",
+        "2021-22",
+        3,
+        577,
+        0,
+        11,
+        0,
+        0.0,
+        72.0,
+        72.0,
+        64.0,
+        56.0,
+        72.0,
+        72.0,
+        64.0,
+        56.0,
+        58.0,
+        49.0,
+        65.0,
+        56.0,
+        58.0,
+        49.0,
+        65.0,
+        56.0,
+        0.01643769672727278,
+        -3.000724968,
+        6.045454545454546,
+        3.5000000000000018
+      ],
+      [
+        "2021-22-gw04",
+        "2021-22",
+        4,
+        599,
+        0,
+        22,
+        0,
+        7.0,
+        53.0,
+        44.0,
+        64.0,
+        64.0,
+        53.0,
+        53.0,
+        57.0,
+        57.0,
+        29.0,
+        38.0,
+        55.0,
+        64.0,
+        29.0,
+        38.0,
+        48.0,
+        57.0,
+        1.077192605,
+        -1.2177455039999998,
+        6.03030303030303,
+        14.33333333333333
+      ],
+      [
+        "2021-22-gw05",
+        "2021-22",
+        5,
+        606,
+        0,
+        7,
+        0,
+        14.0,
+        75.0,
+        75.0,
+        76.0,
+        76.0,
+        75.0,
+        75.0,
+        62.0,
+        62.0,
+        65.0,
+        71.0,
+        70.0,
+        76.0,
+        65.0,
+        71.0,
+        62.0,
+        62.0,
+        -0.4150188229090909,
+        -5.098557373,
+        4.295454545454546,
+        6.999999999999998
+      ],
+      [
+        "2021-22-gw06",
+        "2021-22",
+        6,
+        611,
+        0,
+        5,
+        0,
+        -2.0,
+        40.0,
+        47.0,
+        40.0,
+        45.0,
+        40.0,
+        47.0,
+        42.0,
+        47.0,
+        40.0,
+        40.0,
+        45.0,
+        45.0,
+        40.0,
+        40.0,
+        47.0,
+        47.0,
+        1.037661688,
+        6.781543422,
+        4.4363636363636365,
+        3.0
+      ],
+      [
+        "2021-22-gw07",
+        "2021-22",
+        7,
+        613,
+        0,
+        2,
+        0,
+        2.0,
+        48.0,
+        48.0,
+        51.0,
+        51.0,
+        48.0,
+        48.0,
+        49.0,
+        49.0,
+        39.0,
+        52.0,
+        51.0,
+        51.0,
+        39.0,
+        52.0,
+        49.0,
+        49.0,
+        1.186627728090909,
+        -6.74718158,
+        3.690909090909091,
+        8.4
+      ],
+      [
+        "2021-22-gw08",
+        "2021-22",
+        8,
+        617,
+        0,
+        4,
+        0,
+        1.0,
+        62.0,
+        62.0,
+        50.0,
+        50.0,
+        62.0,
+        62.0,
+        49.0,
+        49.0,
+        61.0,
+        61.0,
+        50.0,
+        50.0,
+        61.0,
+        61.0,
+        49.0,
+        49.0,
+        -0.16772785345454544,
+        -6.940838101,
+        2.454545454545455,
+        -3.0
+      ],
+      [
+        "2021-22-gw09",
+        "2021-22",
+        9,
+        618,
+        0,
+        1,
+        0,
+        1.0,
+        81.0,
+        81.0,
+        73.0,
+        73.0,
+        81.0,
+        81.0,
+        72.0,
+        72.0,
+        72.0,
+        72.0,
+        73.0,
+        73.0,
+        72.0,
+        72.0,
+        72.0,
+        72.0,
+        -0.12583786690909113,
+        -17.448193582000002,
+        3.0,
+        -13.4
+      ],
+      [
+        "2021-22-gw10",
+        "2021-22",
+        10,
+        623,
+        0,
+        5,
+        0,
+        -14.0,
+        36.0,
+        36.0,
+        35.0,
+        35.0,
+        36.0,
+        36.0,
+        49.0,
+        49.0,
+        43.0,
+        43.0,
+        35.0,
+        35.0,
+        43.0,
+        43.0,
+        49.0,
+        49.0,
+        2.097912929272727,
+        2.445160239,
+        3.6181818181818177,
+        8.8
+      ],
+      [
+        "2021-22-gw11",
+        "2021-22",
+        11,
+        624,
+        0,
+        1,
+        0,
+        -13.0,
+        40.0,
+        40.0,
+        43.0,
+        43.0,
+        40.0,
+        40.0,
+        56.0,
+        56.0,
+        52.0,
+        52.0,
+        43.0,
+        43.0,
+        52.0,
+        52.0,
+        56.0,
+        56.0,
+        1.0459575267272727,
+        2.005513573,
+        2.872727272727273,
+        7.4
+      ],
+      [
+        "2021-22-gw12",
+        "2021-22",
+        12,
+        631,
+        0,
+        7,
+        0,
+        20.0,
+        50.0,
+        50.0,
+        73.0,
+        73.0,
+        50.0,
+        50.0,
+        53.0,
+        53.0,
+        72.0,
+        72.0,
+        73.0,
+        73.0,
+        72.0,
+        72.0,
+        53.0,
+        53.0,
+        0.3368395065454544,
+        -1.512399137,
+        1.4363636363636363,
+        4.0
+      ],
+      [
+        "2021-22-gw13",
+        "2021-22",
+        13,
+        574,
+        0,
+        2,
+        0,
+        -3.0,
+        35.0,
+        35.0,
+        41.0,
+        41.0,
+        35.0,
+        35.0,
+        44.0,
+        44.0,
+        45.0,
+        45.0,
+        41.0,
+        41.0,
+        45.0,
+        45.0,
+        44.0,
+        44.0,
+        1.7179956827272727,
+        0.1950831580000001,
+        4.345454545454545,
+        5.0
+      ],
+      [
+        "2021-22-gw14",
+        "2021-22",
+        14,
+        636,
+        0,
+        3,
+        59,
+        -1.0,
+        62.0,
+        62.0,
+        61.0,
+        61.0,
+        62.0,
+        62.0,
+        62.0,
+        62.0,
+        68.0,
+        68.0,
+        61.0,
+        61.0,
+        68.0,
+        68.0,
+        62.0,
+        62.0,
+        0.5767869314545454,
+        -8.972326531,
+        2.8545454545454545,
+        10.799999999999999
+      ],
+      [
+        "2021-22-gw15",
+        "2021-22",
+        15,
+        640,
+        0,
+        4,
+        0,
+        1.0,
+        59.0,
+        59.0,
+        41.0,
+        41.0,
+        59.0,
+        59.0,
+        40.0,
+        40.0,
+        30.0,
+        36.0,
+        35.0,
+        41.0,
+        30.0,
+        36.0,
+        34.0,
+        40.0,
+        -0.7197822483636364,
+        -0.08379321999999956,
+        4.090909090909091,
+        8.2
+      ],
+      [
+        "2021-22-gw16",
+        "2021-22",
+        16,
+        583,
+        0,
+        7,
+        0,
+        11.0,
+        87.0,
+        87.0,
+        81.0,
+        81.0,
+        87.0,
+        87.0,
+        70.0,
+        70.0,
+        79.0,
+        78.0,
+        82.0,
+        81.0,
+        79.0,
+        78.0,
+        71.0,
+        70.0,
+        -3.052191797090909,
+        -1.8231058620000002,
+        0.490909090909091,
+        0.40000000000000036
+      ],
+      [
+        "2021-22-gw17",
+        "2021-22",
+        17,
+        460,
+        0,
+        9,
+        34,
+        10.0,
+        49.0,
+        49.0,
+        61.0,
+        61.0,
+        49.0,
+        49.0,
+        51.0,
+        51.0,
+        72.0,
+        69.0,
+        64.0,
+        61.0,
+        72.0,
+        69.0,
+        54.0,
+        51.0,
+        0.6842792688181819,
+        -1.5946102489999996,
+        3.0545454545454547,
+        -2.1999999999999993
+      ],
+      [
+        "2021-22-gw18",
+        "2021-22",
+        18,
+        262,
+        0,
+        5,
+        30,
+        -1.0,
+        58.0,
+        58.0,
+        73.0,
+        73.0,
+        58.0,
+        58.0,
+        74.0,
+        74.0,
+        49.0,
+        49.0,
+        73.0,
+        73.0,
+        49.0,
+        49.0,
+        74.0,
+        74.0,
+        -0.5819610524545454,
+        4.034562801,
+        2.290909090909091,
+        6.6
+      ],
+      [
+        "2021-22-gw19",
+        "2021-22",
+        19,
+        450,
+        0,
+        4,
+        290,
+        -1.0,
+        39.0,
+        39.0,
+        35.0,
+        38.0,
+        39.0,
+        39.0,
+        35.0,
+        39.0,
+        68.0,
+        62.0,
+        36.0,
+        38.0,
+        68.0,
+        62.0,
+        36.0,
+        39.0,
+        0.7727198892727273,
+        4.532070732,
+        1.9636363636363634,
+        -1.1999999999999993
+      ],
+      [
+        "2021-22-gw20",
+        "2021-22",
+        20,
+        461,
+        0,
+        4,
+        107,
+        0.0,
+        39.0,
+        39.0,
+        43.0,
+        43.0,
+        39.0,
+        39.0,
+        43.0,
+        43.0,
+        36.0,
+        35.0,
+        50.0,
+        43.0,
+        36.0,
+        35.0,
+        50.0,
+        43.0,
+        0.9909636947272727,
+        6.051713708,
+        4.763636363636364,
+        7.6
+      ],
+      [
+        "2021-22-gw21",
+        "2021-22",
+        21,
+        618,
+        0,
+        9,
+        180,
+        22.0,
+        59.0,
+        61.0,
+        67.0,
+        67.0,
+        59.0,
+        61.0,
+        45.0,
+        45.0,
+        46.0,
+        46.0,
+        64.0,
+        67.0,
+        46.0,
+        46.0,
+        42.0,
+        45.0,
+        -0.7629973616363636,
+        4.222152977,
+        3.5454545454545454,
+        5.199999999999999
+      ],
+      [
+        "2021-22-gw22",
+        "2021-22",
+        22,
+        623,
+        0,
+        10,
+        60,
+        -1.0,
+        52.0,
+        52.0,
+        54.0,
+        61.0,
+        52.0,
+        52.0,
+        65.0,
+        62.0,
+        63.0,
+        66.0,
+        58.0,
+        61.0,
+        63.0,
+        66.0,
+        65.0,
+        62.0,
+        1.682326405909091,
+        5.987869422,
+        3.6363636363636362,
+        8.799999999999999
+      ],
+      [
+        "2021-22-gw23",
+        "2021-22",
+        23,
+        697,
+        0,
+        9,
+        65,
+        4.0,
+        35.0,
+        35.0,
+        36.0,
+        39.0,
+        35.0,
+        35.0,
+        32.0,
+        35.0,
+        49.0,
+        49.0,
+        39.0,
+        39.0,
+        49.0,
+        49.0,
+        35.0,
+        35.0,
+        1.8747997345454543,
+        3.7721952549999997,
+        3.2181818181818183,
+        7.6
+      ],
+      [
+        "2021-22-gw24",
+        "2021-22",
+        24,
+        635,
+        0,
+        8,
+        0,
+        -2.0,
+        67.0,
+        58.0,
+        73.0,
+        68.0,
+        67.0,
+        58.0,
+        65.0,
+        70.0,
+        73.0,
+        73.0,
+        73.0,
+        68.0,
+        73.0,
+        73.0,
+        75.0,
+        70.0,
+        0.7926693736363638,
+        -5.101709182,
+        1.6,
+        -1.4000000000000004
+      ],
+      [
+        "2021-22-gw25",
+        "2021-22",
+        25,
+        633,
+        0,
+        2,
+        37,
+        -4.0,
+        70.0,
+        71.0,
+        57.0,
+        50.0,
+        70.0,
+        71.0,
+        61.0,
+        54.0,
+        69.0,
+        69.0,
+        57.0,
+        50.0,
+        69.0,
+        69.0,
+        61.0,
+        54.0,
+        0.09212910500000003,
+        -4.131468313,
+        3.4181818181818175,
+        -2.0000000000000018
+      ],
+      [
+        "2021-22-gw26",
+        "2021-22",
+        26,
+        711,
+        0,
+        4,
+        74,
+        47.0,
+        119.0,
+        110.0,
+        82.0,
+        104.0,
+        119.0,
+        110.0,
+        57.0,
+        57.0,
+        76.0,
+        76.0,
+        77.0,
+        104.0,
+        76.0,
+        76.0,
+        52.0,
+        57.0,
+        -3.2695904322727274,
+        -7.833419298,
+        1.1181818181818182,
+        9.8
+      ],
+      [
+        "2021-22-gw27",
+        "2021-22",
+        27,
+        602,
+        0,
+        3,
+        0,
+        7.0,
+        46.0,
+        52.0,
+        57.0,
+        63.0,
+        46.0,
+        52.0,
+        49.0,
+        56.0,
+        47.0,
+        47.0,
+        57.0,
+        63.0,
+        47.0,
+        47.0,
+        50.0,
+        56.0,
+        1.4208431607272727,
+        4.111406023,
+        3.6181818181818177,
+        7.399999999999999
+      ],
+      [
+        "2021-22-gw28",
+        "2021-22",
+        28,
+        714,
+        0,
+        0,
+        112,
+        33.0,
+        85.0,
+        87.0,
+        77.0,
+        77.0,
+        85.0,
+        87.0,
+        44.0,
+        44.0,
+        59.0,
+        65.0,
+        86.0,
+        77.0,
+        59.0,
+        65.0,
+        53.0,
+        44.0,
+        -0.6759404498181818,
+        6.395308983,
+        3.909090909090909,
+        3.799999999999999
+      ],
+      [
+        "2021-22-gw29",
+        "2021-22",
+        29,
+        714,
+        0,
+        0,
+        0,
+        0.0,
+        107.0,
+        98.0,
+        86.0,
+        86.0,
+        107.0,
+        98.0,
+        86.0,
+        86.0,
+        86.0,
+        90.0,
+        78.0,
+        86.0,
+        86.0,
+        87.0,
+        78.0,
+        86.0,
+        -1.5767360909090906,
+        -5.228151264999999,
+        0.47272727272727233,
+        9.599999999999998
+      ],
+      [
+        "2021-22-gw30",
+        "2021-22",
+        30,
+        292,
+        0,
+        0,
+        0,
+        11.0,
+        71.0,
+        69.0,
+        69.0,
+        67.0,
+        71.0,
+        69.0,
+        68.0,
+        56.0,
+        52.0,
+        50.0,
+        69.0,
+        67.0,
+        52.0,
+        50.0,
+        68.0,
+        56.0,
+        -0.3719884110909092,
+        -5.500198276,
+        4.127272727272727,
+        -2.0
+      ],
+      [
+        "2021-22-gw31",
+        "2021-22",
+        31,
+        720,
+        0,
+        6,
+        422,
+        -4.0,
+        72.0,
+        72.0,
+        36.0,
+        36.0,
+        72.0,
+        80.0,
+        40.0,
+        40.0,
+        58.0,
+        56.0,
+        36.0,
+        36.0,
+        58.0,
+        56.0,
+        40.0,
+        40.0,
+        0.4929894429999999,
+        3.914326245,
+        4.4363636363636365,
+        9.2
+      ],
+      [
+        "2021-22-gw32",
+        "2021-22",
+        32,
+        722,
+        0,
+        2,
+        0,
+        2.0,
+        59.0,
+        50.0,
+        45.0,
+        45.0,
+        59.0,
+        50.0,
+        43.0,
+        43.0,
+        68.0,
+        59.0,
+        45.0,
+        45.0,
+        68.0,
+        59.0,
+        43.0,
+        43.0,
+        0.6488703402727273,
+        -2.73406252,
+        3.909090909090909,
+        0.9999999999999982
+      ],
+      [
+        "2021-22-gw33",
+        "2021-22",
+        33,
+        612,
+        0,
+        4,
+        0,
+        3.0,
+        93.0,
+        86.0,
+        83.0,
+        83.0,
+        93.0,
+        86.0,
+        80.0,
+        80.0,
+        52.0,
+        52.0,
+        83.0,
+        83.0,
+        52.0,
+        51.0,
+        80.0,
+        80.0,
+        -0.8361892420909091,
+        -9.755762734000001,
+        4.327272727272727,
+        9.0
+      ],
+      [
+        "2021-22-gw34",
+        "2021-22",
+        34,
+        728,
+        0,
+        2,
+        114,
+        0.0,
+        82.0,
+        69.0,
+        48.0,
+        49.0,
+        82.0,
+        69.0,
+        49.0,
+        49.0,
+        63.0,
+        63.0,
+        48.0,
+        49.0,
+        63.0,
+        63.0,
+        49.0,
+        49.0,
+        -0.36047913045454555,
+        -8.201072567,
+        3.236363636363636,
+        8.199999999999998
+      ],
+      [
+        "2021-22-gw35",
+        "2021-22",
+        35,
+        730,
+        0,
+        2,
+        0,
+        -1.0,
+        74.0,
+        71.0,
+        21.0,
+        21.0,
+        74.0,
+        71.0,
+        22.0,
+        22.0,
+        94.0,
+        79.0,
+        21.0,
+        21.0,
+        94.0,
+        79.0,
+        22.0,
+        22.0,
+        -1.337938965,
+        0.19074548299999972,
+        1.054545454545454,
+        -8.200000000000001
+      ],
+      [
+        "2021-22-gw36",
+        "2021-22",
+        36,
+        734,
+        0,
+        4,
+        0,
+        -4.0,
+        103.0,
+        87.0,
+        78.0,
+        78.0,
+        103.0,
+        87.0,
+        82.0,
+        82.0,
+        81.0,
+        81.0,
+        78.0,
+        78.0,
+        81.0,
+        81.0,
+        82.0,
+        82.0,
+        -0.962387289,
+        -11.341867959,
+        1.9272727272727272,
+        -8.4
+      ],
+      [
+        "2021-22-gw37",
+        "2021-22",
+        37,
+        703,
+        0,
+        2,
+        0,
+        8.0,
+        72.0,
+        72.0,
+        25.0,
+        23.0,
+        72.0,
+        72.0,
+        14.0,
+        15.0,
+        51.0,
+        51.0,
+        25.0,
+        23.0,
+        51.0,
+        51.0,
+        14.0,
+        15.0,
+        -0.11846824154545453,
+        4.179912592,
+        4.181818181818182,
+        10.2
+      ],
+      [
+        "2021-22-gw38",
+        "2021-22",
+        38,
+        737,
+        0,
+        1,
+        33,
+        -2.0,
+        53.0,
+        59.0,
+        66.0,
+        55.0,
+        53.0,
+        59.0,
+        63.0,
+        57.0,
+        61.0,
+        61.0,
+        66.0,
+        55.0,
+        61.0,
+        61.0,
+        63.0,
+        57.0,
+        0.8595887849090911,
+        6.763356452,
+        4.927272727272728,
+        -2.400000000000002
+      ],
+      [
+        "2022-23-gw02",
+        "2022-23",
+        2,
+        581,
+        0,
+        8,
+        0,
+        3.0,
+        41.0,
+        41.0,
+        69.0,
+        86.0,
+        41.0,
+        41.0,
+        66.0,
+        83.0,
+        28.0,
+        27.0,
+        72.0,
+        86.0,
+        28.0,
+        27.0,
+        69.0,
+        83.0,
+        1.705339309090909,
+        5.596766033,
+        9.818181818181818,
+        12.0
+      ],
+      [
+        "2022-23-gw03",
+        "2022-23",
+        3,
+        592,
+        0,
+        11,
+        0,
+        0.0,
+        60.0,
+        59.0,
+        49.0,
+        45.0,
+        60.0,
+        59.0,
+        49.0,
+        45.0,
+        64.0,
+        55.0,
+        45.0,
+        45.0,
+        64.0,
+        55.0,
+        45.0,
+        45.0,
+        -0.4048948762727273,
+        1.4931405030000002,
+        4.499999999999999,
+        -2.0000000000000018
+      ],
+      [
+        "2022-23-gw04",
+        "2022-23",
+        4,
+        601,
+        0,
+        9,
+        0,
+        -12.0,
+        70.0,
+        68.0,
+        57.0,
+        55.0,
+        70.0,
+        68.0,
+        69.0,
+        67.0,
+        58.0,
+        57.0,
+        56.0,
+        55.0,
+        58.0,
+        57.0,
+        67.0,
+        67.0,
+        -1.5140286416363635,
+        3.7218696700000002,
+        2.909090909090909,
+        9.666666666666666
+      ],
+      [
+        "2022-23-gw05",
+        "2022-23",
+        5,
+        608,
+        0,
+        7,
+        0,
+        0.0,
+        66.0,
+        73.0,
+        76.0,
+        72.0,
+        66.0,
+        73.0,
+        76.0,
+        72.0,
+        50.0,
+        50.0,
+        83.0,
+        72.0,
+        50.0,
+        50.0,
+        83.0,
+        72.0,
+        -0.5914798138181818,
+        -3.3148871590000004,
+        4.9772727272727275,
+        -6.750000000000002
+      ],
+      [
+        "2022-23-gw06",
+        "2022-23",
+        6,
+        624,
+        0,
+        16,
+        0,
+        0.0,
+        69.0,
+        75.0,
+        38.0,
+        36.0,
+        69.0,
+        75.0,
+        38.0,
+        36.0,
+        39.0,
+        39.0,
+        44.0,
+        36.0,
+        39.0,
+        39.0,
+        44.0,
+        36.0,
+        -1.6660268344545452,
+        3.4688816210000004,
+        4.381818181818182,
+        2.5999999999999996
+      ],
+      [
+        "2022-23-gw08",
+        "2022-23",
+        8,
+        440,
+        0,
+        7,
+        433,
+        0.0,
+        61.0,
+        61.0,
+        51.0,
+        51.0,
+        61.0,
+        61.0,
+        51.0,
+        51.0,
+        52.0,
+        52.0,
+        51.0,
+        51.0,
+        52.0,
+        52.0,
+        51.0,
+        51.0,
+        -0.7410090209090909,
+        0.2847947480000004,
+        2.7818181818181817,
+        4.800000000000001
+      ],
+      [
+        "2022-23-gw09",
+        "2022-23",
+        9,
+        638,
+        0,
+        7,
+        191,
+        -3.0,
+        79.0,
+        79.0,
+        79.0,
+        79.0,
+        79.0,
+        79.0,
+        82.0,
+        82.0,
+        80.0,
+        80.0,
+        79.0,
+        79.0,
+        80.0,
+        80.0,
+        82.0,
+        82.0,
+        -0.7089757735454545,
+        -16.148776202,
+        1.8000000000000005,
+        -12.0
+      ],
+      [
+        "2022-23-gw10",
+        "2022-23",
+        10,
+        641,
+        0,
+        3,
+        0,
+        4.0,
+        68.0,
+        68.0,
+        70.0,
+        70.0,
+        68.0,
+        68.0,
+        66.0,
+        66.0,
+        64.0,
+        64.0,
+        70.0,
+        70.0,
+        64.0,
+        64.0,
+        66.0,
+        66.0,
+        -0.9539929067272728,
+        1.5246036810000003,
+        2.4181818181818184,
+        8.399999999999997
+      ],
+      [
+        "2022-23-gw11",
+        "2022-23",
+        11,
+        643,
+        0,
+        2,
+        0,
+        5.0,
+        49.0,
+        49.0,
+        44.0,
+        44.0,
+        49.0,
+        49.0,
+        39.0,
+        39.0,
+        48.0,
+        48.0,
+        44.0,
+        44.0,
+        48.0,
+        48.0,
+        39.0,
+        39.0,
+        0.11695487163636363,
+        4.947370824,
+        3.472727272727273,
+        10.199999999999998
+      ],
+      [
+        "2022-23-gw12",
+        "2022-23",
+        12,
+        585,
+        0,
+        2,
+        0,
+        0.0,
+        55.0,
+        61.0,
+        55.0,
+        61.0,
+        55.0,
+        61.0,
+        55.0,
+        61.0,
+        48.0,
+        55.0,
+        54.0,
+        61.0,
+        48.0,
+        55.0,
+        54.0,
+        61.0,
+        -0.3581793928181818,
+        3.4075351420000004,
+        2.436363636363636,
+        6.200000000000001
+      ],
+      [
+        "2022-23-gw13",
+        "2022-23",
+        13,
+        648,
+        0,
+        3,
+        60,
+        3.0,
+        61.0,
+        61.0,
+        63.0,
+        63.0,
+        61.0,
+        61.0,
+        60.0,
+        60.0,
+        75.0,
+        75.0,
+        63.0,
+        63.0,
+        75.0,
+        75.0,
+        60.0,
+        60.0,
+        0.0016453483636362182,
+        -6.324702646,
+        1.7454545454545458,
+        -3.799999999999999
+      ],
+      [
+        "2022-23-gw14",
+        "2022-23",
+        14,
+        656,
+        0,
+        8,
+        0,
+        2.0,
+        67.0,
+        67.0,
+        63.0,
+        65.0,
+        67.0,
+        67.0,
+        63.0,
+        63.0,
+        60.0,
+        59.0,
+        55.0,
+        65.0,
+        60.0,
+        59.0,
+        55.0,
+        63.0,
+        -0.38898040781818194,
+        6.576247422,
+        3.090909090909091,
+        10.0
+      ],
+      [
+        "2022-23-gw15",
+        "2022-23",
+        15,
+        661,
+        0,
+        5,
+        0,
+        12.0,
+        59.0,
+        57.0,
+        62.0,
+        60.0,
+        59.0,
+        57.0,
+        48.0,
+        48.0,
+        55.0,
+        55.0,
+        60.0,
+        60.0,
+        55.0,
+        55.0,
+        48.0,
+        48.0,
+        -0.39943607563636374,
+        -0.5369509639999999,
+        2.4909090909090907,
+        3.8000000000000007
+      ],
+      [
+        "2022-23-gw16",
+        "2022-23",
+        16,
+        667,
+        0,
+        6,
+        0,
+        -7.0,
+        51.0,
+        56.0,
+        47.0,
+        46.0,
+        51.0,
+        56.0,
+        53.0,
+        53.0,
+        50.0,
+        51.0,
+        51.0,
+        46.0,
+        50.0,
+        51.0,
+        58.0,
+        53.0,
+        -0.059433714999999984,
+        4.591186366,
+        2.8545454545454545,
+        2.5999999999999996
+      ],
+      [
+        "2022-23-gw17",
+        "2022-23",
+        17,
+        675,
+        0,
+        8,
+        0,
+        12.0,
+        61.0,
+        71.0,
+        67.0,
+        78.0,
+        61.0,
+        71.0,
+        55.0,
+        66.0,
+        56.0,
+        60.0,
+        73.0,
+        78.0,
+        56.0,
+        60.0,
+        61.0,
+        66.0,
+        -0.9116403775454546,
+        4.073494782,
+        3.0545454545454547,
+        1.1999999999999993
+      ],
+      [
+        "2022-23-gw18",
+        "2022-23",
+        18,
+        678,
+        0,
+        3,
+        0,
+        1.0,
+        44.0,
+        50.0,
+        45.0,
+        50.0,
+        44.0,
+        50.0,
+        44.0,
+        49.0,
+        50.0,
+        48.0,
+        47.0,
+        50.0,
+        50.0,
+        48.0,
+        46.0,
+        49.0,
+        0.623672748909091,
+        4.667254055,
+        3.4181818181818175,
+        0.7999999999999989
+      ],
+      [
+        "2022-23-gw19",
+        "2022-23",
+        19,
+        689,
+        0,
+        11,
+        0,
+        4.0,
+        74.0,
+        80.0,
+        49.0,
+        48.0,
+        74.0,
+        80.0,
+        45.0,
+        44.0,
+        55.0,
+        61.0,
+        54.0,
+        48.0,
+        55.0,
+        61.0,
+        50.0,
+        44.0,
+        -1.2723262279090912,
+        4.471880218,
+        3.3818181818181823,
+        8.600000000000001
+      ],
+      [
+        "2022-23-gw20",
+        "2022-23",
+        20,
+        699,
+        0,
+        10,
+        0,
+        9.0,
+        75.0,
+        76.0,
+        66.0,
+        67.0,
+        75.0,
+        76.0,
+        58.0,
+        58.0,
+        77.0,
+        77.0,
+        68.0,
+        67.0,
+        77.0,
+        77.0,
+        59.0,
+        58.0,
+        -0.0798613541818182,
+        1.3423517139999994,
+        1.5818181818181818,
+        0.40000000000000036
+      ],
+      [
+        "2022-23-gw21",
+        "2022-23",
+        21,
+        707,
+        0,
+        8,
+        0,
+        0.0,
+        77.0,
+        77.0,
+        75.0,
+        75.0,
+        77.0,
+        77.0,
+        75.0,
+        75.0,
+        53.0,
+        56.0,
+        63.0,
+        75.0,
+        53.0,
+        56.0,
+        63.0,
+        75.0,
+        -0.6916159404545454,
+        -10.36695032,
+        3.7636363636363637,
+        5.199999999999999
+      ],
+      [
+        "2022-23-gw22",
+        "2022-23",
+        22,
+        740,
+        0,
+        33,
+        0,
+        0.0,
+        77.0,
+        67.0,
+        68.0,
+        50.0,
+        77.0,
+        67.0,
+        68.0,
+        50.0,
+        71.0,
+        70.0,
+        68.0,
+        50.0,
+        71.0,
+        70.0,
+        68.0,
+        50.0,
+        0.32154866418181816,
+        -3.919121962,
+        1.9636363636363638,
+        6.199999999999999
+      ],
+      [
+        "2022-23-gw23",
+        "2022-23",
+        23,
+        745,
+        0,
+        5,
+        0,
+        0.0,
+        76.0,
+        76.0,
+        78.0,
+        78.0,
+        76.0,
+        76.0,
+        78.0,
+        78.0,
+        66.0,
+        68.0,
+        76.0,
+        78.0,
+        66.0,
+        68.0,
+        76.0,
+        78.0,
+        -0.18910358663636362,
+        -1.640771096,
+        2.8000000000000003,
+        2.4000000000000004
+      ],
+      [
+        "2022-23-gw24",
+        "2022-23",
+        24,
+        746,
+        0,
+        1,
+        0,
+        0.0,
+        59.0,
+        56.0,
+        54.0,
+        51.0,
+        59.0,
+        56.0,
+        54.0,
+        51.0,
+        70.0,
+        57.0,
+        64.0,
+        51.0,
+        70.0,
+        57.0,
+        64.0,
+        51.0,
+        0.1529832716363636,
+        1.480541659,
+        3.145454545454545,
+        -4.0
+      ],
+      [
+        "2022-23-gw25",
+        "2022-23",
+        25,
+        602,
+        0,
+        0,
+        0,
+        15.0,
+        91.0,
+        90.0,
+        100.0,
+        99.0,
+        91.0,
+        90.0,
+        84.0,
+        84.0,
+        55.0,
+        64.0,
+        99.0,
+        99.0,
+        55.0,
+        64.0,
+        84.0,
+        84.0,
+        -1.3803055370000001,
+        -3.079631278,
+        1.781818181818182,
+        7.0
+      ],
+      [
+        "2022-23-gw26",
+        "2022-23",
+        26,
+        747,
+        0,
+        1,
+        144,
+        0.0,
+        71.0,
+        54.0,
+        38.0,
+        38.0,
+        71.0,
+        54.0,
+        38.0,
+        38.0,
+        39.0,
+        41.0,
+        36.0,
+        38.0,
+        39.0,
+        41.0,
+        36.0,
+        38.0,
+        0.5190038563636364,
+        -14.162686319999999,
+        5.0,
+        10.4
+      ],
+      [
+        "2022-23-gw27",
+        "2022-23",
+        27,
+        750,
+        0,
+        3,
+        0,
+        4.0,
+        82.0,
+        85.0,
+        90.0,
+        83.0,
+        82.0,
+        85.0,
+        86.0,
+        79.0,
+        61.0,
+        61.0,
+        80.0,
+        83.0,
+        61.0,
+        61.0,
+        76.0,
+        79.0,
+        -2.045513976090909,
+        7.02811687,
+        2.4727272727272727,
+        7.4
+      ],
+      [
+        "2022-23-gw28",
+        "2022-23",
+        28,
+        539,
+        0,
+        1,
+        0,
+        2.0,
+        56.0,
+        56.0,
+        59.0,
+        55.0,
+        56.0,
+        68.0,
+        57.0,
+        53.0,
+        64.0,
+        63.0,
+        60.0,
+        55.0,
+        64.0,
+        75.0,
+        58.0,
+        53.0,
+        -0.038564131272727196,
+        -0.41595986000000007,
+        1.1454545454545453,
+        2.3999999999999986
+      ],
+      [
+        "2022-23-gw29",
+        "2022-23",
+        29,
+        754,
+        0,
+        3,
+        212,
+        0.0,
+        78.0,
+        83.0,
+        90.0,
+        92.0,
+        78.0,
+        83.0,
+        90.0,
+        92.0,
+        74.0,
+        79.0,
+        83.0,
+        92.0,
+        74.0,
+        79.0,
+        83.0,
+        92.0,
+        0.04314998245454558,
+        1.8526379580000008,
+        1.8727272727272728,
+        2.8000000000000007
+      ],
+      [
+        "2022-23-gw30",
+        "2022-23",
+        30,
+        754,
+        0,
+        0,
+        0,
+        0.0,
+        50.0,
+        51.0,
+        71.0,
+        74.0,
+        50.0,
+        51.0,
+        71.0,
+        74.0,
+        63.0,
+        56.0,
+        75.0,
+        74.0,
+        63.0,
+        56.0,
+        75.0,
+        74.0,
+        0.9629644214545454,
+        2.0439055259999996,
+        3.563636363636363,
+        -3.400000000000002
+      ],
+      [
+        "2022-23-gw31",
+        "2022-23",
+        31,
+        759,
+        0,
+        5,
+        0,
+        3.0,
+        82.0,
+        70.0,
+        42.0,
+        52.0,
+        82.0,
+        70.0,
+        39.0,
+        49.0,
+        70.0,
+        58.0,
+        42.0,
+        52.0,
+        70.0,
+        58.0,
+        39.0,
+        49.0,
+        -1.2843907263636365,
+        -7.304405846,
+        2.672727272727273,
+        -5.199999999999999
+      ],
+      [
+        "2022-23-gw32",
+        "2022-23",
+        32,
+        611,
+        0,
+        1,
+        0,
+        0.0,
+        52.0,
+        47.0,
+        68.0,
+        63.0,
+        52.0,
+        47.0,
+        68.0,
+        63.0,
+        53.0,
+        60.0,
+        68.0,
+        63.0,
+        53.0,
+        60.0,
+        68.0,
+        63.0,
+        0.6411956901818182,
+        -0.027233536999999863,
+        2.690909090909091,
+        8.6
+      ],
+      [
+        "2022-23-gw33",
+        "2022-23",
+        33,
+        761,
+        0,
+        1,
+        149,
+        0.0,
+        64.0,
+        73.0,
+        65.0,
+        65.0,
+        64.0,
+        73.0,
+        65.0,
+        65.0,
+        34.0,
+        33.0,
+        53.0,
+        65.0,
+        34.0,
+        33.0,
+        53.0,
+        65.0,
+        -1.0275309923636362,
+        4.2376909,
+        4.618181818181818,
+        7.4
+      ],
+      [
+        "2022-23-gw34",
+        "2022-23",
+        34,
+        762,
+        0,
+        1,
+        0,
+        0.0,
+        98.0,
+        96.0,
+        86.0,
+        86.0,
+        98.0,
+        96.0,
+        86.0,
+        86.0,
+        82.0,
+        96.0,
+        86.0,
+        86.0,
+        82.0,
+        96.0,
+        86.0,
+        86.0,
+        -0.5554643342727272,
+        -9.118183568,
+        0.6545454545454548,
+        10.0
+      ],
+      [
+        "2022-23-gw35",
+        "2022-23",
+        35,
+        763,
+        0,
+        1,
+        0,
+        0.0,
+        48.0,
+        40.0,
+        44.0,
+        44.0,
+        48.0,
+        40.0,
+        44.0,
+        44.0,
+        23.0,
+        23.0,
+        44.0,
+        44.0,
+        23.0,
+        23.0,
+        44.0,
+        44.0,
+        1.6275466326363635,
+        -2.5513017810000003,
+        5.945454545454546,
+        8.8
+      ],
+      [
+        "2022-23-gw36",
+        "2022-23",
+        36,
+        765,
+        0,
+        2,
+        0,
+        -1.0,
+        117.0,
+        112.0,
+        86.0,
+        86.0,
+        117.0,
+        112.0,
+        87.0,
+        87.0,
+        80.0,
+        80.0,
+        86.0,
+        86.0,
+        80.0,
+        80.0,
+        87.0,
+        87.0,
+        -3.8468422856363635,
+        -4.785830993,
+        1.1272727272727272,
+        4.199999999999999
+      ],
+      [
+        "2022-23-gw37",
+        "2022-23",
+        37,
+        775,
+        0,
+        10,
+        0,
+        0.0,
+        66.0,
+        66.0,
+        65.0,
+        65.0,
+        66.0,
+        66.0,
+        65.0,
+        65.0,
+        49.0,
+        53.0,
+        65.0,
+        65.0,
+        49.0,
+        53.0,
+        65.0,
+        65.0,
+        1.189497094818182,
+        3.214303289,
+        4.418181818181818,
+        9.2
+      ],
+      [
+        "2022-23-gw38",
+        "2022-23",
+        38,
+        778,
+        0,
+        3,
+        0,
+        14.0,
+        74.0,
+        74.0,
+        55.0,
+        39.0,
+        74.0,
+        74.0,
+        29.0,
+        25.0,
+        37.0,
+        41.0,
+        55.0,
+        39.0,
+        37.0,
+        41.0,
+        26.0,
+        25.0,
+        0.8601667023636363,
+        1.9208364429999998,
+        4.872727272727273,
+        9.600000000000001
+      ],
+      [
+        "2023-24-gw02",
+        "2023-24",
+        2,
+        595,
+        0,
+        10,
+        0,
+        -9.0,
+        26.0,
+        26.0,
+        40.0,
+        40.0,
+        26.0,
+        26.0,
+        49.0,
+        49.0,
+        33.0,
+        34.0,
+        40.0,
+        40.0,
+        33.0,
+        34.0,
+        49.0,
+        49.0,
+        2.753111190818182,
+        5.885890101,
+        8.636363636363637,
+        13.0
+      ],
+      [
+        "2023-24-gw03",
+        "2023-24",
+        3,
+        685,
+        0,
+        17,
+        73,
+        5.0,
+        31.0,
+        31.0,
+        36.0,
+        36.0,
+        31.0,
+        31.0,
+        31.0,
+        31.0,
+        33.0,
+        32.0,
+        34.0,
+        36.0,
+        33.0,
+        32.0,
+        28.0,
+        31.0,
+        2.1414022279090905,
+        2.7446962509999997,
+        6.0,
+        10.000000000000002
+      ],
+      [
+        "2023-24-gw04",
+        "2023-24",
+        4,
+        703,
+        0,
+        18,
+        0,
+        2.0,
+        80.0,
+        80.0,
+        74.0,
+        74.0,
+        80.0,
+        80.0,
+        72.0,
+        72.0,
+        38.0,
+        43.0,
+        62.0,
+        74.0,
+        38.0,
+        43.0,
+        60.0,
+        72.0,
+        -0.9867643539090909,
+        -13.022698303,
+        4.333333333333333,
+        5.666666666666666
+      ],
+      [
+        "2023-24-gw05",
+        "2023-24",
+        5,
+        717,
+        0,
+        14,
+        0,
+        -5.0,
+        44.0,
+        44.0,
+        45.0,
+        45.0,
+        44.0,
+        44.0,
+        50.0,
+        50.0,
+        47.0,
+        47.0,
+        45.0,
+        45.0,
+        47.0,
+        47.0,
+        50.0,
+        50.0,
+        0.9226004080909092,
+        1.2000707039999998,
+        3.7803030303030307,
+        3.7500000000000018
+      ],
+      [
+        "2023-24-gw06",
+        "2023-24",
+        6,
+        718,
+        0,
+        1,
+        0,
+        1.0,
+        54.0,
+        54.0,
+        80.0,
+        80.0,
+        54.0,
+        54.0,
+        79.0,
+        79.0,
+        40.0,
+        40.0,
+        80.0,
+        80.0,
+        40.0,
+        40.0,
+        79.0,
+        79.0,
+        0.0765017659999998,
+        1.473539885,
+        3.3318181818181816,
+        2.9999999999999982
+      ],
+      [
+        "2023-24-gw07",
+        "2023-24",
+        7,
+        722,
+        0,
+        4,
+        0,
+        0.0,
+        45.0,
+        45.0,
+        50.0,
+        50.0,
+        45.0,
+        45.0,
+        50.0,
+        50.0,
+        56.0,
+        51.0,
+        50.0,
+        50.0,
+        56.0,
+        51.0,
+        50.0,
+        50.0,
+        1.0298992259090909,
+        4.942340168,
+        2.0545454545454542,
+        1.3999999999999986
+      ],
+      [
+        "2023-24-gw08",
+        "2023-24",
+        8,
+        725,
+        0,
+        3,
+        0,
+        7.0,
+        50.0,
+        50.0,
+        41.0,
+        41.0,
+        50.0,
+        50.0,
+        34.0,
+        34.0,
+        40.0,
+        39.0,
+        42.0,
+        41.0,
+        40.0,
+        39.0,
+        38.0,
+        34.0,
+        0.028203184363636415,
+        4.996556882,
+        4.181818181818182,
+        6.199999999999999
+      ],
+      [
+        "2023-24-gw09",
+        "2023-24",
+        9,
+        730,
+        0,
+        5,
+        0,
+        0.0,
+        81.0,
+        81.0,
+        83.0,
+        83.0,
+        81.0,
+        81.0,
+        83.0,
+        83.0,
+        86.0,
+        82.0,
+        89.0,
+        83.0,
+        86.0,
+        77.0,
+        89.0,
+        83.0,
+        -2.105722479636363,
+        -0.7240979879999996,
+        0.8545454545454544,
+        -4.799999999999999
+      ],
+      [
+        "2023-24-gw10",
+        "2023-24",
+        10,
+        731,
+        0,
+        1,
+        0,
+        0.0,
+        57.0,
+        65.0,
+        78.0,
+        78.0,
+        57.0,
+        65.0,
+        78.0,
+        78.0,
+        44.0,
+        50.0,
+        62.0,
+        78.0,
+        44.0,
+        44.0,
+        62.0,
+        78.0,
+        0.28279664409090916,
+        -0.8488701790000004,
+        3.6545454545454543,
+        10.799999999999999
+      ],
+      [
+        "2023-24-gw11",
+        "2023-24",
+        11,
+        733,
+        0,
+        2,
+        0,
+        1.0,
+        29.0,
+        29.0,
+        35.0,
+        35.0,
+        29.0,
+        29.0,
+        34.0,
+        34.0,
+        43.0,
+        43.0,
+        36.0,
+        35.0,
+        43.0,
+        43.0,
+        35.0,
+        34.0,
+        1.9913236411818183,
+        6.228167286,
+        3.7636363636363637,
+        8.0
+      ],
+      [
+        "2023-24-gw12",
+        "2023-24",
+        12,
+        743,
+        0,
+        10,
+        0,
+        6.0,
+        69.0,
+        69.0,
+        72.0,
+        72.0,
+        69.0,
+        69.0,
+        66.0,
+        66.0,
+        53.0,
+        48.0,
+        62.0,
+        72.0,
+        53.0,
+        48.0,
+        56.0,
+        66.0,
+        -0.36981363990909083,
+        -9.021553955,
+        2.7818181818181817,
+        2.5999999999999996
+      ],
+      [
+        "2023-24-gw13",
+        "2023-24",
+        13,
+        747,
+        0,
+        4,
+        0,
+        6.0,
+        35.0,
+        35.0,
+        48.0,
+        48.0,
+        35.0,
+        35.0,
+        42.0,
+        42.0,
+        45.0,
+        47.0,
+        48.0,
+        48.0,
+        45.0,
+        47.0,
+        42.0,
+        42.0,
+        1.9200504019999998,
+        0.3262072949999997,
+        3.3636363636363638,
+        6.4
+      ],
+      [
+        "2023-24-gw14",
+        "2023-24",
+        14,
+        753,
+        0,
+        6,
+        0,
+        3.0,
+        61.0,
+        61.0,
+        62.0,
+        62.0,
+        61.0,
+        61.0,
+        59.0,
+        59.0,
+        57.0,
+        57.0,
+        62.0,
+        62.0,
+        57.0,
+        57.0,
+        59.0,
+        59.0,
+        -0.21040824245454545,
+        0.5046003309999998,
+        2.7454545454545456,
+        2.6000000000000014
+      ],
+      [
+        "2023-24-gw15",
+        "2023-24",
+        15,
+        757,
+        0,
+        4,
+        0,
+        2.0,
+        29.0,
+        29.0,
+        30.0,
+        30.0,
+        29.0,
+        29.0,
+        28.0,
+        28.0,
+        37.0,
+        37.0,
+        30.0,
+        30.0,
+        37.0,
+        37.0,
+        28.0,
+        28.0,
+        1.9041735207272728,
+        5.190044603,
+        3.6363636363636362,
+        7.4
+      ],
+      [
+        "2023-24-gw16",
+        "2023-24",
+        16,
+        758,
+        0,
+        1,
+        0,
+        2.0,
+        50.0,
+        50.0,
+        21.0,
+        21.0,
+        50.0,
+        50.0,
+        19.0,
+        19.0,
+        43.0,
+        52.0,
+        21.0,
+        21.0,
+        43.0,
+        52.0,
+        19.0,
+        19.0,
+        1.0790299627272726,
+        6.785752293,
+        2.872727272727273,
+        4.4
+      ],
+      [
+        "2023-24-gw17",
+        "2023-24",
+        17,
+        686,
+        0,
+        7,
+        0,
+        1.0,
+        37.0,
+        37.0,
+        57.0,
+        58.0,
+        37.0,
+        37.0,
+        57.0,
+        57.0,
+        37.0,
+        31.0,
+        57.0,
+        58.0,
+        37.0,
+        31.0,
+        60.0,
+        57.0,
+        1.354152474818182,
+        4.018507259,
+        4.2727272727272725,
+        -0.1999999999999993
+      ],
+      [
+        "2023-24-gw18",
+        "2023-24",
+        18,
+        700,
+        0,
+        4,
+        79,
+        -1.0,
+        53.0,
+        53.0,
+        42.0,
+        36.0,
+        53.0,
+        53.0,
+        43.0,
+        37.0,
+        59.0,
+        56.0,
+        42.0,
+        36.0,
+        59.0,
+        56.0,
+        43.0,
+        37.0,
+        0.2772164599090909,
+        -0.33288781200000006,
+        1.8,
+        4.200000000000001
+      ],
+      [
+        "2023-24-gw19",
+        "2023-24",
+        19,
+        771,
+        0,
+        2,
+        69,
+        3.0,
+        41.0,
+        40.0,
+        42.0,
+        41.0,
+        41.0,
+        40.0,
+        41.0,
+        38.0,
+        49.0,
+        44.0,
+        44.0,
+        41.0,
+        49.0,
+        44.0,
+        41.0,
+        38.0,
+        0.9186537136363636,
+        3.3772957760000004,
+        3.036363636363636,
+        0.5999999999999996
+      ],
+      [
+        "2023-24-gw20",
+        "2023-24",
+        20,
+        773,
+        0,
+        2,
+        0,
+        0.0,
+        69.0,
+        69.0,
+        101.0,
+        92.0,
+        69.0,
+        69.0,
+        101.0,
+        92.0,
+        34.0,
+        43.0,
+        94.0,
+        92.0,
+        34.0,
+        43.0,
+        94.0,
+        92.0,
+        -0.20138017890909096,
+        -9.23469762,
+        3.6363636363636362,
+        8.0
+      ],
+      [
+        "2023-24-gw21",
+        "2023-24",
+        21,
+        787,
+        0,
+        14,
+        0,
+        -2.0,
+        38.0,
+        41.0,
+        41.0,
+        41.0,
+        38.0,
+        41.0,
+        40.0,
+        43.0,
+        47.0,
+        42.0,
+        40.0,
+        41.0,
+        47.0,
+        39.0,
+        40.0,
+        43.0,
+        1.5682078322727273,
+        6.799658545,
+        3.7818181818181817,
+        8.4
+      ],
+      [
+        "2023-24-gw22",
+        "2023-24",
+        22,
+        799,
+        0,
+        12,
+        0,
+        -8.0,
+        58.0,
+        61.0,
+        59.0,
+        62.0,
+        58.0,
+        61.0,
+        67.0,
+        70.0,
+        58.0,
+        58.0,
+        54.0,
+        62.0,
+        58.0,
+        59.0,
+        62.0,
+        70.0,
+        0.24469999645454535,
+        6.201291134,
+        2.090909090909091,
+        6.6
+      ],
+      [
+        "2023-24-gw23",
+        "2023-24",
+        23,
+        809,
+        0,
+        10,
+        0,
+        -4.0,
+        69.0,
+        69.0,
+        84.0,
+        80.0,
+        69.0,
+        69.0,
+        84.0,
+        84.0,
+        49.0,
+        49.0,
+        76.0,
+        80.0,
+        49.0,
+        49.0,
+        76.0,
+        84.0,
+        -1.2238404711818183,
+        -4.062051411,
+        3.036363636363636,
+        8.2
+      ],
+      [
+        "2023-24-gw24",
+        "2023-24",
+        24,
+        814,
+        0,
+        5,
+        0,
+        0.0,
+        47.0,
+        58.0,
+        76.0,
+        76.0,
+        47.0,
+        58.0,
+        76.0,
+        76.0,
+        36.0,
+        35.0,
+        66.0,
+        76.0,
+        36.0,
+        35.0,
+        66.0,
+        76.0,
+        0.41295921672727265,
+        1.2437617469999998,
+        4.745454545454545,
+        6.600000000000001
+      ],
+      [
+        "2023-24-gw25",
+        "2023-24",
+        25,
+        823,
+        0,
+        9,
+        0,
+        -2.0,
+        71.0,
+        71.0,
+        79.0,
+        79.0,
+        71.0,
+        71.0,
+        81.0,
+        81.0,
+        61.0,
+        74.0,
+        71.0,
+        79.0,
+        61.0,
+        74.0,
+        73.0,
+        81.0,
+        0.9681411209090908,
+        -1.0112859230000009,
+        2.1818181818181817,
+        7.6
+      ],
+      [
+        "2023-24-gw26",
+        "2023-24",
+        26,
+        649,
+        0,
+        5,
+        0,
+        -1.0,
+        63.0,
+        63.0,
+        49.0,
+        49.0,
+        63.0,
+        63.0,
+        50.0,
+        50.0,
+        68.0,
+        68.0,
+        54.0,
+        49.0,
+        68.0,
+        68.0,
+        55.0,
+        50.0,
+        -0.48420340672727263,
+        2.240521514,
+        2.163636363636364,
+        0.40000000000000213
+      ],
+      [
+        "2023-24-gw27",
+        "2023-24",
+        27,
+        832,
+        0,
+        4,
+        179,
+        0.0,
+        64.0,
+        64.0,
+        82.0,
+        82.0,
+        64.0,
+        64.0,
+        82.0,
+        82.0,
+        86.0,
+        86.0,
+        83.0,
+        82.0,
+        86.0,
+        86.0,
+        83.0,
+        82.0,
+        -0.3587685289090909,
+        1.7021123290000002,
+        1.5636363636363633,
+        4.800000000000001
+      ],
+      [
+        "2023-24-gw28",
+        "2023-24",
+        28,
+        838,
+        0,
+        6,
+        0,
+        6.0,
+        46.0,
+        46.0,
+        42.0,
+        42.0,
+        46.0,
+        46.0,
+        36.0,
+        36.0,
+        34.0,
+        34.0,
+        42.0,
+        42.0,
+        34.0,
+        34.0,
+        36.0,
+        36.0,
+        1.4634946837272726,
+        5.616791981,
+        5.545454545454546,
+        9.2
+      ],
+      [
+        "2023-24-gw29",
+        "2023-24",
+        29,
+        344,
+        0,
+        0,
+        0,
+        1.0,
+        29.0,
+        29.0,
+        20.0,
+        20.0,
+        29.0,
+        29.0,
+        19.0,
+        19.0,
+        28.0,
+        28.0,
+        20.0,
+        20.0,
+        28.0,
+        28.0,
+        19.0,
+        19.0,
+        1.5355909493636366,
+        3.039996288,
+        3.436363636363636,
+        5.800000000000002
+      ],
+      [
+        "2023-24-gw30",
+        "2023-24",
+        30,
+        842,
+        0,
+        4,
+        494,
+        -17.0,
+        46.0,
+        46.0,
+        52.0,
+        52.0,
+        46.0,
+        46.0,
+        76.0,
+        69.0,
+        47.0,
+        46.0,
+        53.0,
+        52.0,
+        47.0,
+        46.0,
+        69.0,
+        69.0,
+        0.8909378759090909,
+        5.608502211,
+        3.8,
+        6.999999999999998
+      ],
+      [
+        "2023-24-gw31",
+        "2023-24",
+        31,
+        844,
+        0,
+        2,
+        0,
+        0.0,
+        66.0,
+        66.0,
+        71.0,
+        71.0,
+        66.0,
+        66.0,
+        71.0,
+        71.0,
+        67.0,
+        82.0,
+        91.0,
+        71.0,
+        67.0,
+        82.0,
+        91.0,
+        71.0,
+        -0.9754352625454547,
+        7.295911143,
+        1.8909090909090907,
+        4.999999999999998
+      ],
+      [
+        "2023-24-gw32",
+        "2023-24",
+        32,
+        846,
+        0,
+        2,
+        0,
+        1.0,
+        60.0,
+        60.0,
+        64.0,
+        64.0,
+        60.0,
+        60.0,
+        63.0,
+        63.0,
+        51.0,
+        51.0,
+        61.0,
+        64.0,
+        51.0,
+        51.0,
+        60.0,
+        63.0,
+        -0.19801635927272712,
+        -2.143155758,
+        3.8545454545454545,
+        6.000000000000002
+      ],
+      [
+        "2023-24-gw33",
+        "2023-24",
+        33,
+        851,
+        0,
+        5,
+        0,
+        -2.0,
+        77.0,
+        85.0,
+        81.0,
+        81.0,
+        77.0,
+        85.0,
+        83.0,
+        83.0,
+        90.0,
+        90.0,
+        97.0,
+        81.0,
+        90.0,
+        90.0,
+        99.0,
+        83.0,
+        -2.2982656911818182,
+        4.414445066,
+        1.5636363636363628,
+        -14.400000000000002
+      ],
+      [
+        "2023-24-gw34",
+        "2023-24",
+        34,
+        815,
+        0,
+        5,
+        0,
+        2.0,
+        119.0,
+        119.0,
+        95.0,
+        96.0,
+        119.0,
+        119.0,
+        93.0,
+        94.0,
+        95.0,
+        79.0,
+        95.0,
+        96.0,
+        95.0,
+        79.0,
+        93.0,
+        94.0,
+        -4.636604538727273,
+        4.995468168,
+        0.672727272727273,
+        15.8
+      ],
+      [
+        "2023-24-gw35",
+        "2023-24",
+        35,
+        859,
+        0,
+        3,
+        41,
+        9.0,
+        66.0,
+        65.0,
+        63.0,
+        60.0,
+        66.0,
+        65.0,
+        54.0,
+        51.0,
+        84.0,
+        84.0,
+        63.0,
+        60.0,
+        84.0,
+        84.0,
+        54.0,
+        51.0,
+        0.32330335427272733,
+        -1.94332803,
+        1.6181818181818186,
+        5.200000000000003
+      ],
+      [
+        "2023-24-gw36",
+        "2023-24",
+        36,
+        859,
+        0,
+        0,
+        0,
+        0.0,
+        91.0,
+        91.0,
+        102.0,
+        102.0,
+        91.0,
+        91.0,
+        102.0,
+        102.0,
+        61.0,
+        61.0,
+        89.0,
+        102.0,
+        61.0,
+        61.0,
+        89.0,
+        102.0,
+        -1.8136199419090908,
+        -6.68759103,
+        3.8909090909090907,
+        3.8000000000000007
+      ],
+      [
+        "2023-24-gw37",
+        "2023-24",
+        37,
+        861,
+        0,
+        2,
+        0,
+        25.0,
+        110.0,
+        110.0,
+        119.0,
+        119.0,
+        110.0,
+        110.0,
+        94.0,
+        94.0,
+        111.0,
+        120.0,
+        118.0,
+        119.0,
+        111.0,
+        120.0,
+        93.0,
+        94.0,
+        -2.1044763533636366,
+        -6.465684550000001,
+        -0.9454545454545453,
+        4.0
+      ],
+      [
+        "2023-24-gw38",
+        "2023-24",
+        38,
+        865,
+        0,
+        4,
+        0,
+        1.0,
+        54.0,
+        54.0,
+        58.0,
+        58.0,
+        54.0,
+        54.0,
+        57.0,
+        57.0,
+        51.0,
+        51.0,
+        58.0,
+        58.0,
+        51.0,
+        51.0,
+        61.0,
+        57.0,
+        1.1336340257272726,
+        6.173396767,
+        4.963636363636364,
+        11.2
+      ],
+      [
+        "2024-25-gw02",
+        "2024-25",
+        2,
+        627,
+        0,
+        11,
+        0,
+        8.0,
+        73.0,
+        80.0,
+        90.0,
+        75.0,
+        73.0,
+        80.0,
+        71.0,
+        67.0,
+        58.0,
+        58.0,
+        79.0,
+        75.0,
+        58.0,
+        54.0,
+        71.0,
+        67.0,
+        -0.5679998211818182,
+        -1.973576134,
+        6.2727272727272725,
+        4.0
+      ],
+      [
+        "2024-25-gw03",
+        "2024-25",
+        3,
+        648,
+        0,
+        21,
+        0,
+        15.0,
+        71.0,
+        71.0,
+        82.0,
+        82.0,
+        71.0,
+        71.0,
+        75.0,
+        67.0,
+        81.0,
+        81.0,
+        82.0,
+        82.0,
+        81.0,
+        81.0,
+        75.0,
+        67.0,
+        -0.05725749727272729,
+        -8.63589079,
+        3.3181818181818183,
+        -5.0
+      ],
+      [
+        "2024-25-gw04",
+        "2024-25",
+        4,
+        659,
+        0,
+        11,
+        0,
+        0.0,
+        51.0,
+        51.0,
+        59.0,
+        59.0,
+        51.0,
+        51.0,
+        59.0,
+        59.0,
+        46.0,
+        57.0,
+        59.0,
+        59.0,
+        46.0,
+        57.0,
+        59.0,
+        59.0,
+        2.1268308854545452,
+        -3.911246621,
+        4.333333333333333,
+        11.666666666666666
+      ],
+      [
+        "2024-25-gw05",
+        "2024-25",
+        5,
+        661,
+        0,
+        2,
+        0,
+        13.0,
+        74.0,
+        74.0,
+        61.0,
+        61.0,
+        74.0,
+        74.0,
+        48.0,
+        48.0,
+        78.0,
+        78.0,
+        61.0,
+        61.0,
+        78.0,
+        78.0,
+        48.0,
+        48.0,
+        -1.102457173909091,
+        0.07994114199999913,
+        1.4090909090909094,
+        4.5
+      ],
+      [
+        "2024-25-gw06",
+        "2024-25",
+        6,
+        664,
+        0,
+        3,
+        0,
+        7.0,
+        49.0,
+        49.0,
+        51.0,
+        51.0,
+        49.0,
+        49.0,
+        44.0,
+        44.0,
+        30.0,
+        30.0,
+        51.0,
+        51.0,
+        30.0,
+        30.0,
+        44.0,
+        44.0,
+        0.3768712036363636,
+        6.631076287999999,
+        5.0,
+        10.6
+      ],
+      [
+        "2024-25-gw07",
+        "2024-25",
+        7,
+        666,
+        0,
+        2,
+        0,
+        0.0,
+        43.0,
+        43.0,
+        38.0,
+        38.0,
+        43.0,
+        43.0,
+        38.0,
+        38.0,
+        43.0,
+        39.0,
+        42.0,
+        38.0,
+        43.0,
+        39.0,
+        42.0,
+        38.0,
+        0.997319413090909,
+        6.801332604000001,
+        4.381818181818182,
+        5.800000000000001
+      ],
+      [
+        "2024-25-gw08",
+        "2024-25",
+        8,
+        667,
+        0,
+        1,
+        0,
+        0.0,
+        40.0,
+        40.0,
+        26.0,
+        26.0,
+        40.0,
+        40.0,
+        26.0,
+        26.0,
+        35.0,
+        35.0,
+        26.0,
+        26.0,
+        35.0,
+        35.0,
+        26.0,
+        26.0,
+        1.0718566597272727,
+        5.977301071,
+        4.054545454545455,
+        7.6
+      ],
+      [
+        "2024-25-gw09",
+        "2024-25",
+        9,
+        670,
+        0,
+        3,
+        0,
+        18.0,
+        67.0,
+        67.0,
+        64.0,
+        64.0,
+        67.0,
+        67.0,
+        46.0,
+        46.0,
+        51.0,
+        51.0,
+        68.0,
+        64.0,
+        51.0,
+        51.0,
+        50.0,
+        46.0,
+        -0.9985208361818181,
+        1.8177571090000004,
+        2.872727272727273,
+        -1.1999999999999993
+      ],
+      [
+        "2024-25-gw10",
+        "2024-25",
+        10,
+        674,
+        0,
+        4,
+        0,
+        5.0,
+        62.0,
+        56.0,
+        46.0,
+        46.0,
+        62.0,
+        56.0,
+        41.0,
+        41.0,
+        51.0,
+        51.0,
+        47.0,
+        46.0,
+        51.0,
+        51.0,
+        42.0,
+        41.0,
+        -0.3382272925454546,
+        -1.9693604599999999,
+        3.2909090909090906,
+        7.1999999999999975
+      ],
+      [
+        "2024-25-gw11",
+        "2024-25",
+        11,
+        678,
+        0,
+        4,
+        0,
+        0.0,
+        54.0,
+        42.0,
+        41.0,
+        41.0,
+        54.0,
+        42.0,
+        41.0,
+        41.0,
+        42.0,
+        42.0,
+        38.0,
+        41.0,
+        42.0,
+        42.0,
+        38.0,
+        41.0,
+        0.9340306222727274,
+        -6.773587489,
+        3.1454545454545455,
+        7.200000000000001
+      ],
+      [
+        "2024-25-gw12",
+        "2024-25",
+        12,
+        684,
+        0,
+        6,
+        0,
+        6.0,
+        62.0,
+        62.0,
+        41.0,
+        41.0,
+        62.0,
+        62.0,
+        35.0,
+        35.0,
+        70.0,
+        70.0,
+        40.0,
+        41.0,
+        70.0,
+        70.0,
+        34.0,
+        35.0,
+        -0.8970430133636366,
+        5.466439362,
+        1.5636363636363635,
+        -3.4000000000000004
+      ],
+      [
+        "2024-25-gw13",
+        "2024-25",
+        13,
+        690,
+        0,
+        6,
+        0,
+        22.0,
+        81.0,
+        81.0,
+        71.0,
+        71.0,
+        81.0,
+        82.0,
+        49.0,
+        49.0,
+        67.0,
+        67.0,
+        71.0,
+        71.0,
+        67.0,
+        67.0,
+        56.0,
+        49.0,
+        -1.4088981637272726,
+        -5.187621921,
+        2.2181818181818183,
+        -1.4000000000000004
+      ],
+      [
+        "2024-25-gw14",
+        "2024-25",
+        14,
+        693,
+        0,
+        3,
+        0,
+        -10.0,
+        83.0,
+        83.0,
+        76.0,
+        76.0,
+        83.0,
+        83.0,
+        86.0,
+        86.0,
+        55.0,
+        55.0,
+        76.0,
+        76.0,
+        55.0,
+        55.0,
+        86.0,
+        86.0,
+        -1.393807865909091,
+        -10.463099895,
+        3.8909090909090907,
+        -6.200000000000003
+      ],
+      [
+        "2024-25-gw15",
+        "2024-25",
+        15,
+        630,
+        0,
+        0,
+        0,
+        3.0,
+        60.0,
+        60.0,
+        57.0,
+        73.0,
+        60.0,
+        60.0,
+        54.0,
+        70.0,
+        49.0,
+        42.0,
+        57.0,
+        73.0,
+        49.0,
+        42.0,
+        54.0,
+        70.0,
+        -0.45248283590909094,
+        -0.02875679100000017,
+        2.8181818181818183,
+        -1.0
+      ],
+      [
+        "2024-25-gw16",
+        "2024-25",
+        16,
+        701,
+        0,
+        8,
+        63,
+        -3.0,
+        60.0,
+        60.0,
+        51.0,
+        51.0,
+        60.0,
+        60.0,
+        54.0,
+        54.0,
+        61.0,
+        61.0,
+        51.0,
+        51.0,
+        61.0,
+        61.0,
+        54.0,
+        54.0,
+        -0.3234770664545454,
+        3.211348589,
+        2.727272727272727,
+        8.399999999999997
+      ],
+      [
+        "2024-25-gw17",
+        "2024-25",
+        17,
+        701,
+        0,
+        0,
+        0,
+        -31.0,
+        97.0,
+        79.0,
+        66.0,
+        48.0,
+        97.0,
+        97.0,
+        79.0,
+        79.0,
+        98.0,
+        80.0,
+        66.0,
+        48.0,
+        98.0,
+        98.0,
+        79.0,
+        79.0,
+        -2.330409653,
+        -13.205171265,
+        0.5999999999999995,
+        -8.400000000000002
+      ],
+      [
+        "2024-25-gw18",
+        "2024-25",
+        18,
+        705,
+        0,
+        4,
+        0,
+        -9.0,
+        75.0,
+        75.0,
+        60.0,
+        60.0,
+        75.0,
+        76.0,
+        68.0,
+        69.0,
+        78.0,
+        78.0,
+        60.0,
+        60.0,
+        78.0,
+        79.0,
+        68.0,
+        69.0,
+        -1.2873637283636363,
+        -0.6061750589999999,
+        2.0909090909090904,
+        5.0
+      ],
+      [
+        "2024-25-gw19",
+        "2024-25",
+        19,
+        709,
+        0,
+        4,
+        0,
+        -15.0,
+        59.0,
+        45.0,
+        86.0,
+        72.0,
+        59.0,
+        59.0,
+        87.0,
+        87.0,
+        57.0,
+        43.0,
+        86.0,
+        72.0,
+        57.0,
+        57.0,
+        87.0,
+        87.0,
+        0.7214135578181818,
+        -8.070388359999999,
+        4.309090909090909,
+        -2.8000000000000025
+      ],
+      [
+        "2024-25-gw20",
+        "2024-25",
+        20,
+        711,
+        0,
+        2,
+        0,
+        7.0,
+        52.0,
+        52.0,
+        76.0,
+        76.0,
+        52.0,
+        52.0,
+        66.0,
+        69.0,
+        83.0,
+        83.0,
+        76.0,
+        76.0,
+        83.0,
+        86.0,
+        66.0,
+        69.0,
+        0.9133790063636362,
+        1.468261492,
+        1.1090909090909093,
+        6.800000000000001
+      ],
+      [
+        "2024-25-gw21",
+        "2024-25",
+        21,
+        724,
+        0,
+        13,
+        0,
+        5.0,
+        54.0,
+        54.0,
+        65.0,
+        65.0,
+        54.0,
+        54.0,
+        60.0,
+        60.0,
+        50.0,
+        50.0,
+        65.0,
+        65.0,
+        50.0,
+        50.0,
+        60.0,
+        60.0,
+        0.021793770636363705,
+        5.786318726,
+        4.0181818181818185,
+        9.6
+      ],
+      [
+        "2024-25-gw22",
+        "2024-25",
+        22,
+        729,
+        0,
+        5,
+        0,
+        0.0,
+        54.0,
+        54.0,
+        43.0,
+        43.0,
+        54.0,
+        54.0,
+        43.0,
+        43.0,
+        51.0,
+        51.0,
+        43.0,
+        43.0,
+        51.0,
+        51.0,
+        43.0,
+        43.0,
+        0.12234208190909096,
+        4.722105097,
+        4.254545454545455,
+        8.0
+      ],
+      [
+        "2024-25-gw23",
+        "2024-25",
+        23,
+        736,
+        0,
+        7,
+        0,
+        -5.0,
+        70.0,
+        66.0,
+        58.0,
+        58.0,
+        70.0,
+        66.0,
+        63.0,
+        63.0,
+        66.0,
+        67.0,
+        52.0,
+        58.0,
+        66.0,
+        67.0,
+        57.0,
+        63.0,
+        -0.6311195062727273,
+        -4.434292207,
+        1.9818181818181815,
+        2.9999999999999982
+      ],
+      [
+        "2024-25-gw24",
+        "2024-25",
+        24,
+        742,
+        0,
+        6,
+        0,
+        0.0,
+        134.0,
+        134.0,
+        102.0,
+        102.0,
+        134.0,
+        134.0,
+        102.0,
+        102.0,
+        50.0,
+        50.0,
+        75.0,
+        102.0,
+        50.0,
+        50.0,
+        75.0,
+        102.0,
+        -3.9010294424545453,
+        -19.909066195,
+        3.4,
+        9.0
+      ],
+      [
+        "2024-25-gw25",
+        "2024-25",
+        25,
+        759,
+        0,
+        17,
+        0,
+        2.0,
+        82.0,
+        82.0,
+        78.0,
+        78.0,
+        82.0,
+        82.0,
+        76.0,
+        76.0,
+        65.0,
+        82.0,
+        78.0,
+        78.0,
+        65.0,
+        82.0,
+        76.0,
+        76.0,
+        0.5023350870000001,
+        -9.750774099,
+        2.6363636363636362,
+        7.199999999999999
+      ],
+      [
+        "2024-25-gw26",
+        "2024-25",
+        26,
+        763,
+        0,
+        4,
+        0,
+        0.0,
+        63.0,
+        63.0,
+        66.0,
+        66.0,
+        63.0,
+        63.0,
+        66.0,
+        66.0,
+        67.0,
+        67.0,
+        66.0,
+        66.0,
+        67.0,
+        67.0,
+        66.0,
+        66.0,
+        0.7131131754545453,
+        -5.262883435000001,
+        3.4,
+        -1.5999999999999996
+      ],
+      [
+        "2024-25-gw27",
+        "2024-25",
+        27,
+        764,
+        0,
+        1,
+        0,
+        -2.0,
+        52.0,
+        52.0,
+        54.0,
+        54.0,
+        52.0,
+        52.0,
+        56.0,
+        56.0,
+        55.0,
+        55.0,
+        54.0,
+        54.0,
+        55.0,
+        55.0,
+        56.0,
+        56.0,
+        0.8102687408181818,
+        3.4497113909999992,
+        3.8909090909090907,
+        8.8
+      ],
+      [
+        "2024-25-gw28",
+        "2024-25",
+        28,
+        769,
+        0,
+        5,
+        0,
+        2.0,
+        70.0,
+        70.0,
+        57.0,
+        57.0,
+        70.0,
+        70.0,
+        55.0,
+        55.0,
+        55.0,
+        55.0,
+        57.0,
+        57.0,
+        55.0,
+        55.0,
+        55.0,
+        55.0,
+        0.22003487836363647,
+        -5.7340954669999995,
+        4.236363636363636,
+        0.40000000000000036
+      ],
+      [
+        "2024-25-gw29",
+        "2024-25",
+        29,
+        623,
+        0,
+        0,
+        0,
+        15.0,
+        60.0,
+        55.0,
+        81.0,
+        66.0,
+        60.0,
+        55.0,
+        56.0,
+        51.0,
+        42.0,
+        42.0,
+        66.0,
+        66.0,
+        42.0,
+        42.0,
+        51.0,
+        51.0,
+        -0.08600923545454534,
+        -0.16333122799999966,
+        2.909090909090909,
+        5.800000000000002
+      ],
+      [
+        "2024-25-gw30",
+        "2024-25",
+        30,
+        771,
+        0,
+        2,
+        146,
+        1.0,
+        54.0,
+        54.0,
+        47.0,
+        47.0,
+        54.0,
+        54.0,
+        46.0,
+        46.0,
+        43.0,
+        43.0,
+        47.0,
+        47.0,
+        43.0,
+        43.0,
+        46.0,
+        46.0,
+        0.4915471505454546,
+        6.234410827,
+        4.709090909090909,
+        13.8
+      ],
+      [
+        "2024-25-gw31",
+        "2024-25",
+        31,
+        772,
+        0,
+        1,
+        0,
+        18.0,
+        31.0,
+        31.0,
+        58.0,
+        58.0,
+        31.0,
+        31.0,
+        40.0,
+        40.0,
+        26.0,
+        26.0,
+        58.0,
+        58.0,
+        26.0,
+        26.0,
+        40.0,
+        40.0,
+        1.9251328277272728,
+        5.94033552,
+        5.127272727272727,
+        9.6
+      ],
+      [
+        "2024-25-gw32",
+        "2024-25",
+        32,
+        778,
+        0,
+        6,
+        0,
+        0.0,
+        93.0,
+        93.0,
+        45.0,
+        45.0,
+        93.0,
+        93.0,
+        45.0,
+        45.0,
+        50.0,
+        54.0,
+        45.0,
+        45.0,
+        50.0,
+        54.0,
+        45.0,
+        45.0,
+        -2.4711996403636363,
+        1.6017167189999997,
+        2.327272727272727,
+        6.200000000000001
+      ],
+      [
+        "2024-25-gw33",
+        "2024-25",
+        33,
+        779,
+        0,
+        1,
+        0,
+        2.0,
+        67.0,
+        67.0,
+        79.0,
+        79.0,
+        67.0,
+        67.0,
+        77.0,
+        77.0,
+        48.0,
+        50.0,
+        83.0,
+        79.0,
+        48.0,
+        50.0,
+        81.0,
+        77.0,
+        0.491665533,
+        3.976273536,
+        3.0545454545454547,
+        4.400000000000002
+      ],
+      [
+        "2024-25-gw34",
+        "2024-25",
+        34,
+        629,
+        0,
+        1,
+        0,
+        17.0,
+        65.0,
+        65.0,
+        70.0,
+        70.0,
+        65.0,
+        65.0,
+        53.0,
+        53.0,
+        66.0,
+        65.0,
+        64.0,
+        70.0,
+        66.0,
+        65.0,
+        51.0,
+        53.0,
+        -0.603959221909091,
+        -0.8010859760000004,
+        1.418181818181818,
+        7.199999999999999
+      ],
+      [
+        "2024-25-gw35",
+        "2024-25",
+        35,
+        781,
+        0,
+        1,
+        151,
+        -1.0,
+        53.0,
+        53.0,
+        37.0,
+        37.0,
+        53.0,
+        53.0,
+        38.0,
+        38.0,
+        29.0,
+        30.0,
+        36.0,
+        37.0,
+        29.0,
+        30.0,
+        39.0,
+        38.0,
+        0.16666934599999994,
+        4.745610865,
+        5.1090909090909085,
+        8.599999999999998
+      ],
+      [
+        "2024-25-gw36",
+        "2024-25",
+        36,
+        781,
+        0,
+        0,
+        0,
+        -14.0,
+        58.0,
+        58.0,
+        38.0,
+        38.0,
+        58.0,
+        58.0,
+        52.0,
+        52.0,
+        64.0,
+        67.0,
+        42.0,
+        38.0,
+        64.0,
+        67.0,
+        55.0,
+        52.0,
+        -0.34065219981818173,
+        5.012577059,
+        1.8,
+        6.0
+      ],
+      [
+        "2024-25-gw37",
+        "2024-25",
+        37,
+        781,
+        0,
+        0,
+        0,
+        0.0,
+        48.0,
+        48.0,
+        47.0,
+        47.0,
+        48.0,
+        48.0,
+        47.0,
+        47.0,
+        46.0,
+        45.0,
+        55.0,
+        47.0,
+        46.0,
+        50.0,
+        55.0,
+        47.0,
+        0.6873539215454546,
+        4.628537229,
+        3.8181818181818183,
+        4.199999999999999
+      ],
+      [
+        "2024-25-gw38",
+        "2024-25",
+        38,
+        784,
+        0,
+        3,
+        0,
+        0.0,
+        56.0,
+        56.0,
+        54.0,
+        54.0,
+        56.0,
+        56.0,
+        54.0,
+        54.0,
+        44.0,
+        49.0,
+        45.0,
+        54.0,
+        44.0,
+        49.0,
+        45.0,
+        54.0,
+        0.22809928100000015,
+        -3.2863034620000002,
+        3.472727272727273,
+        6.6
+      ]
+    ]
+  },
+  "locked_holdout_accessed": false,
+  "measurement_only": true,
+  "population": {
+    "scorer": "official_autosub_captain_v2",
+    "seasons": [
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25"
+    ],
+    "structure": {
+      "cell_sizes_squad_eleven_bench": [
+        [
+          15,
+          11,
+          4
+        ]
+      ],
+      "cells_per_fold": 16,
+      "folds": 147,
+      "folds_per_season": {
+        "2021-22": 37,
+        "2022-23": 36,
+        "2023-24": 37,
+        "2024-25": 37
+      },
+      "folds_with_every_lagged_value_older_than_one_round": [
+        "2022-23-gw08"
+      ],
+      "lagged_ownership_missing_max_in_a_fold": 33,
+      "lagged_ownership_missing_total": 763,
+      "lagged_ownership_older_than_one_round_total": 4101,
+      "per_season": {
+        "2021-22": {
+          "folds": 37,
+          "lagged_ownership_missing": 183,
+          "lagged_ownership_older_than_one_round": 1617,
+          "pool_players": 22676,
+          "same_week_ownership_missing": 0
+        },
+        "2022-23": {
+          "folds": 36,
+          "lagged_ownership_missing": 205,
+          "lagged_ownership_older_than_one_round": 1189,
+          "pool_players": 24384,
+          "same_week_ownership_missing": 0
+        },
+        "2023-24": {
+          "folds": 37,
+          "lagged_ownership_missing": 207,
+          "lagged_ownership_older_than_one_round": 935,
+          "pool_players": 28084,
+          "same_week_ownership_missing": 0
+        },
+        "2024-25": {
+          "folds": 37,
+          "lagged_ownership_missing": 168,
+          "lagged_ownership_older_than_one_round": 360,
+          "pool_players": 26303,
+          "same_week_ownership_missing": 0
+        }
+      },
+      "pool_players_total": 101447,
+      "same_week_ownership_missing_total": 0,
+      "solver": {
+        "component": {
+          "final_status_counts": {
+            "FEASIBLE": 1,
+            "OPTIMAL": 146
+          },
+          "first_step": "default_wall_clock",
+          "first_step_status_counts": {
+            "FEASIBLE": 42,
+            "OPTIMAL": 105
+          },
+          "proved_at_step_counts": {
+            "default_wall_clock": 105,
+            "deterministic_20": 18,
+            "deterministic_320": 8,
+            "deterministic_5": 2,
+            "deterministic_80": 13
+          },
+          "proved_folds": 146,
+          "unproved_folds": [
+            "2024-25-gw05"
+          ]
+        },
+        "form_window_control": {
+          "final_status_counts": {
+            "OPTIMAL": 147
+          },
+          "first_step": "default_wall_clock",
+          "first_step_status_counts": {
+            "OPTIMAL": 147
+          },
+          "proved_at_step_counts": {
+            "default_wall_clock": 147
+          },
+          "proved_folds": 147,
+          "unproved_folds": []
+        }
+      }
+    }
+  },
+  "preconditions": {
+    "benchmark_v2_identity": {
+      "benchmark_record": "docs/benchmark_v2.json",
+      "benchmark_record_repository_commit": "88770710bae153ad593146a53d907a9fde425da3",
+      "benchmark_record_sha256_lf": "33676a68ce0d9506e21ce39c666389a34f90a0cfd05bf71caf45a256760961fe",
+      "crowd_cell_differs": [],
+      "folds_missing_from_run": [],
+      "folds_not_in_record": [],
+      "max_absolute_difference_required": 0.0,
+      "measured_folds": 147,
+      "passed": true,
+      "record_folds": 147,
+      "system_cell_differs": []
+    },
+    "component_handoff": {
+      "component_record": "docs/phase_c_component_evaluation.json",
+      "component_record_sha256_lf": "8e5250c0f1259bd824eea37621ca8a7abd6a5a6001fdfc5b698c7d0560f3e079",
+      "manifest_sha256": "1a06b69abb3d7fe98afde6983885a9a7723463d351a2432dc9e0a11082f5eba8",
+      "matches_record": {
+        "manifest_sha256": true,
+        "roster_sha256": true,
+        "table_sha256": true
+      },
+      "model_version": "phase_c_control_components_v1",
+      "passed": true,
+      "producer_repository_commit": "a43c0ec558f43750cf9311eabd14c216c27a3014",
+      "roster_sha256": "3ef0c5717fa63c3c4772512f019cd750d3fae6cd9a7567d20dd4bfa24003678e",
+      "table_sha256": "b05f10c3fd3ab5058fe1ff720cc6ef0a4b1362a70a19dd979ad0eb0f47d12c01"
+    },
+    "fold_ids_equal_both_records": true,
+    "same_outcomes_in_every_fold": true,
+    "same_pool_in_every_fold": true
+  },
+  "primary_arm": "component",
+  "primary_estimands": [
+    "captain",
+    "eleven"
+  ],
+  "primary_timing": "lagged",
+  "promotes_anything": false,
+  "protocol": "docs/research/crowd_gap_two_by_two_prereg.md",
+  "provenance": {
+    "archive_commit": "8c97b2adb123863c3dd581e730f1360e89815ac2",
+    "archive_manifest_sha256": "c792682c004ab480a902b4ec526b3872928081d169e988e51d0e67eae4df83dd",
+    "archive_repository": "vaastav/Fantasy-Premier-League",
+    "experiment_contract_version": "screening_doe_v1",
+    "feature_generation_contract_version": "form_window_v1",
+    "history_rows": 126737,
+    "history_seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25"
+    ],
+    "repository_commit": "3a69e8298df0c72b84f99ab5ca6f5b2c67a86ffa",
+    "working_tree_dirty": false
+  },
+  "readings": {
+    "arm": "component",
+    "clauses": {
+      "a_captain_rule_protocol_licensed": {
+        "guard_single_contrast_mean_at_least_floor": false,
+        "interval_lower_end_above_zero_at_every_seed": false,
+        "mean_at_least_floor": false,
+        "negative_in_at_most_one_season": false
+      },
+      "b_template_distance_protocol_licensed": {
+        "guard_single_contrast_mean_at_least_floor": false,
+        "interval_lower_end_above_zero_at_every_seed": false,
+        "mean_at_least_floor": false,
+        "negative_in_at_most_one_season": false
+      },
+      "c_no_crowd_edge_line_closed": {
+        "lagged_total_mean_below_floor": true,
+        "neither_licence_holds": true
+      }
+    },
+    "primary_timing": "lagged",
+    "promotes_anything": false,
+    "ranks_and_does_not_certify": [
+      "captain"
+    ],
+    "readings": [
+      "c_no_crowd_edge_line_closed"
+    ],
+    "seed_fragile_intervals": [],
+    "thresholds": {
+      "index_detectable_effect_points": 3.488499,
+      "licence_floor_points": 1.5,
+      "max_negative_seasons": 1
+    }
+  },
+  "repository_commit": "3a69e8298df0c72b84f99ab5ca6f5b2c67a86ffa",
+  "slimmed_from": {
+    "left_out_per_fold": [
+      "estimands",
+      "decision_counts",
+      "cell_diagnostics",
+      "solver",
+      "cell_sizes"
+    ],
+    "note": "The per-fold estimands are recomputed from the kept scores. The decision counts, cell diagnostics and per-fold solver steps are left out; the descriptive and between-timings blocks that read them were reproduced from the full rows before they were left out, and each arm's solver block names its unproved folds.",
+    "sha256_lf": "23fba3961d9e05c60e98a9d92b514e87162c38920cb0bb0b92c17ee384daa414"
+  },
+  "solver": {
+    "component_ladder_deterministic_limits": [
+      5.0,
+      20.0,
+      80.0,
+      320.0
+    ],
+    "first_step": {
+      "applies_to": "both arms and the ownership template",
+      "label": "default_wall_clock",
+      "solver_deterministic_time_limit": null,
+      "solver_time_limit_seconds": 10.0
+    },
+    "ladder_wall_cap_seconds": 3600.0,
+    "workers": 12
+  },
+  "started_at_utc": "2026-11-21T09:37:21Z",
+  "timing_loss": {
+    "below_index_detectable_effect": true,
+    "detectable_effect_at_own_spread": 2.012030435305678,
+    "folds": 147,
+    "interval_90_by_seed": {
+      "0": [
+        0.9588435374149658,
+        3.4285714285714284
+      ],
+      "1": [
+        0.9863945578231292,
+        3.5037414965986393
+      ],
+      "2": [
+        0.9040816326530609,
+        3.469727891156462
+      ]
+    },
+    "lower_end_above_zero_at_every_seed": true,
+    "lower_end_above_zero_at_seed_0": true,
+    "mean": 2.2244897959183674,
+    "median": 0.0,
+    "negative_seasons": [],
+    "per_season": {
+      "2021-22": {
+        "folds": 37,
+        "mean": 4.0
+      },
+      "2022-23": {
+        "folds": 36,
+        "mean": 1.9444444444444444
+      },
+      "2023-24": {
+        "folds": 37,
+        "mean": 0.8918918918918919
+      },
+      "2024-25": {
+        "folds": 37,
+        "mean": 2.054054054054054
+      }
+    },
+    "standard_deviation": 8.707417652175398
+  },
+  "working_tree_dirty": false
+}
