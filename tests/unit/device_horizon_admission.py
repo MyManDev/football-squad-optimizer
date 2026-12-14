@@ -60,6 +60,9 @@ CLASSES = ("ft0", "own")
 # The device's production ceiling for the whole request; the page stops 15 s later.
 TIMING_CAP_SECONDS = 120
 ADMISSION_LINE_SECONDS = 60
+# Reported only, never a gate: 60 x 4 / 5.8, the line a run on a 4-times profile would
+# have to clear to stay under 60 s at the 7 December relation of 5.8 times.
+DESCRIPTIVE_LINE_SECONDS = 41.4
 # The worker calibration: the data-free kernel, accepted within the band and confirmed.
 CALIBRATION = {"count": 1_200_000_000, "warmup": 50_000_000, "repeats": 5}
 BAND = (3.90, 4.10)
@@ -286,6 +289,7 @@ def main() -> None:  # pragma: no cover - opt-in Windows reading
                 "cells": cell_order(),
                 "timing_cap_seconds": TIMING_CAP_SECONDS,
                 "admission_line_seconds": ADMISSION_LINE_SECONDS,
+                "descriptive_line_seconds": DESCRIPTIVE_LINE_SECONDS,
                 "reference_cap_seconds": REFERENCE_CAP_SECONDS,
                 "uniqueness_cap_seconds": UNIQUENESS_CAP_SECONDS,
                 "probe": PROBE,
