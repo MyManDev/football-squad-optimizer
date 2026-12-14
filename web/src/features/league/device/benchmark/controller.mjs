@@ -183,6 +183,8 @@ if (process.argv[2] === "build") {
           command.probe,
         );
         const pageClock = Math.round((command.run.cap_seconds + 15) * 1000);
+        // The outer timer: this process's clock around the page call, beside the page's own.
+        const outerStarted = performance.now();
         const result = await guardedBrowserSolve(
           () =>
             page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
@@ -201,8 +203,23 @@ if (process.argv[2] === "build") {
             elapsed_seconds: warmup.elapsed_seconds,
           },
           probe: kernelProbe,
+          outer_seconds: (performance.now() - outerStarted) / 1000,
           ...result,
         });
+      } else if (command.command === "stage-probe") {
+        // Calibration of the CPU cap: the data-free kernel in a fresh stage worker.
+        if (!page || runtime !== "browser")
+          throw new Error("Stage probes need the dedicated worker context");
+        await page.evaluate(() => window.deviceBenchmark.stagesFresh());
+        const repeats = [];
+        for (let index = 0; index < command.repeats; index += 1)
+          repeats.push(
+            await page.evaluate(
+              ({ count, warmup }) => window.deviceBenchmark.stagesProbe(count, warmup),
+              command,
+            ),
+          );
+        emit({ event: "stage_probe", label: command.label, repeats });
       } else if (command.command === "node-stages") {
         // Untimed Node work for the declaration's step 0: references and uniqueness.
         if (runtime !== "node") throw new Error("Step 0 runs in Node only");

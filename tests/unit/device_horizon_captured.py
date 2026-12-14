@@ -43,6 +43,7 @@ LEAGUE = 352490
 CAPTURES = {
     13: "fpl-live-20261201T020056Z-abde764d066b",
     14: "fpl-live-20261205T030227Z-750d418e1ffd",
+    15: "fpl-live-20261207T091556Z-3878282eeb4f",
 }
 
 

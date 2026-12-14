@@ -174,6 +174,9 @@ def build_arguments(build_name: str | None) -> list[str]:
 class Controller:
     """One benchmark controller process, spoken to by JSON lines."""
 
+    # The owned CPU job while a pinned browser runs, so a reading can set its CPU cap.
+    job: Any = None
+
     def __init__(self, runtime: str, build_name: str | None = None) -> None:
         self.proc = subprocess.Popen(
             ["node", str(CONTROLLER), runtime, *build_arguments(build_name)],
@@ -234,6 +237,7 @@ def pinned_browser(
         if boot != {"event": "boot", "pid": controller.proc.pid, "pool_mode": "reduced"}:
             raise RuntimeError("Own launcher PID handshake mismatch")
         job = OwnedCpuJob(controller.proc)
+        controller.job = job
         emit({"event": "cpu_full_rate", **job.configure(10000)})
         owned = [job.node]
         if not set(cpus).issubset(job.node.cpu_affinity()):
