@@ -280,11 +280,15 @@ centred search, are meant to keep probe noise from making correct runs light or 
 failing the checks; the record reports the spreads of the probes and of the pairs, which
 show whether they did. If every solve were fast and one probe's relative standard
 deviation were 1, 1.5 or 2 percent (assumed: the capped probe's spread is not yet
-measured), the reading would end without a pass in under 0.1, about 0.9 and about 6.5
+measured), the reading would end without a pass in under 0.1, about 0.8 and about 6.4
 percent of readings. These figures come from the record builder's own search, check and
-verdict functions over 40,000 simulated readings per spread, with the full-rate time
-taken as exact and the slowdown taken as proportional to one over the rate and as 3.946
-at rate 63, which an untimed trial of the cap found on 7 December.
+verdict functions over 40,000 simulated readings per spread, from fixed seeds
+(`tests/unit/device_horizon_admission_notpass.py`), with the full-rate time taken as
+exact and the slowdown taken as proportional to one over the rate and assumed to be
+3.946 at rate 63. Over assumed slowdowns at rate 63 from 3.90 to 4.10 in steps of 0.01
+(5,000 readings each at a spread of 1 percent, 10,000 at 1.5 and 2 percent), the largest
+share is 0.1 percent at 1 percent (at 4.08), 1.25 percent at 1.5 percent (at 3.93) and
+7.2 percent at 2 percent (at 3.93).
 
 ## Timed runs
 
@@ -375,16 +379,17 @@ in run order; then the closing check.
 runs from that checkout; the protocol row records the directory's absolute path. The
 directory holds only the reading's logs and the stop file. Every invocation reads every
 file there, whatever its name, and refuses to start while any other entry is there,
-except a rowless file: one that is empty, or that has no line break and holds strict
-UTF-8 text beginning with `{`. That is what an outside end leaves if it comes as an
-invocation writes its log's first row. A rowless file is not a sitting; the record lists
-it with its size and SHA-256. A log may be cut short only in its last line: a log with a
-line that is not a row before its end is refused. The record builder refuses the entries
-the driver refuses, and refuses unless it is given every timing log in the directory, in
-sitting order, and the closing-only log if one ran; it refuses more than four timing
-logs, a log that ran on another step 0 log, and logs that differ in the declaration's
-SHA-256, in the commit, in the log directory or in any hash fixed at step 0. It reports
-step 0's commit and the declaration's SHA-256.
+except a rowless file: one that is empty, or that has no line break, holds strict UTF-8
+text beginning with `{` and is not a whole row. A file whose first row is whole is a log.
+A rowless file is what an outside end leaves if it comes as an invocation writes its
+log's first row. It is not a sitting; the record lists it with its size and SHA-256. A
+log may be cut short only in its last line: a log with a line that is not a row before
+its end is refused. The record builder refuses the entries the driver refuses, and
+refuses unless it is given every timing log in the directory, in sitting order, and the
+closing-only log if one ran; it refuses more than four timing logs, a log that ran on
+another step 0 log, and logs that differ in the declaration's SHA-256, in the commit, in
+the log directory or in any hash fixed at step 0. It reports step 0's commit and the
+declaration's SHA-256.
 
 ## Identity
 
@@ -420,9 +425,9 @@ Each attempt is judged by these rules in order:
    set aside by a second such sitting leave it not determined.
 2. Complete, with identity failed: a recorded failure. A sleep or load cannot turn one
    proved answer into another, so this rule comes before the sleep and load rules.
-3. With a line row: void when asleep before the line or load-void up to it (see
-   [Definitions](#definitions)); otherwise a recorded failure, reported or not, whatever
-   follows the line row.
+3. With a line row: void when asleep before its line row's check ended, or load-void up
+   to the line (see [Definitions](#definitions)); otherwise a recorded failure, reported
+   or not, whatever follows the line row.
 4. Started and not reported, with no line row: a recorded failure when a stop row
    follows it; otherwise void, an outside end.
 5. Asleep: void.
@@ -434,32 +439,36 @@ Each attempt is judged by these rules in order:
 10. Light: light.
 11. Otherwise: a pass.
 
-A recorded failure under rules 2 to 7 **stands** whatever happens to its sitting (a failed
-closing, a stop, no closing yet), except a reported attempt that failed under rule 3 or
-7 while its probe slowdown was above 4.10: it ran on a profile heavier than the band, so
-a void sitting sets it aside like a pass. A failure under rule 2, and a failure of an
-attempt with no report, always stand. In a sitting not yet closed, every other attempt
-waits for the closing. Because rule 7 comes before rules 9 and 10, an attempt whose
-probe is below the band is a failure, never repeated, when it is not complete or a
-measured timer is at or above 60 seconds.
+A recorded failure under rules 2 to 7, a scaled repeat and a second outside end of the
+same run (below) **stand** whatever happens to their sitting (a failed closing, a stop, no
+closing yet), except a reported attempt that failed under rule 3 or 7 while its probe
+slowdown was above 4.10: it ran on a profile heavier than the band, so a void sitting
+sets it aside like a pass. A failure under rule 2, and a failure of an attempt with no
+report, always stand. In a sitting not yet closed, every other attempt waits for the
+closing; a failure that stands settles its run even while the run's earlier attempt
+waits. Because rule 7 comes before rules 9 and 10, an attempt whose probe is below the
+band is a failure, never repeated, when it is not complete or a measured timer is at or
+above 60 seconds.
 
 A run's first attempt that is not set aside settles it, unless that attempt is void,
 light or scaled. A void, light or scaled first attempt is repeated once, and the repeat
 is judged by the same rules: it settles the run, unless it is void or light, which leaves
-the run not determined. A scaled repeat, and a second outside end of the same run, fail
-the run. Neither is a failure under rules 2 to 7, so each waits for its sitting's
-closing, and a void sitting sets it aside.
+the run not determined. A scaled repeat, and a second outside end of the same run, are
+recorded failures that stand whatever happens to their sitting. A repeat is the run's
+attempt after a void, light or scaled first attempt that no earlier void sitting set
+aside; its own sitting's set-aside does not undo it.
 
 Rule 4 departs from the stage-start and budget-row readings, where a run that did not
 report was a recorded failure (`device_window_start_prereg.md`, lines 107-108;
 `device_budget_rows_prereg.md`, lines 140-141): a power cut or the end of a session is
 not the solve's failure. Rule 3 keeps the departure narrow: once the controller's own
-clock has reached 60 seconds, the attempt is judged there, reported or not, and only a
-sleep before the line or load up to it voids it.
+clock has reached 60 seconds, the attempt is judged there, reported or not, and only
+being asleep before its line row's check ended, or load-void up to the line, voids it.
 
 Per class (FT0: 15 cells, 45 runs; FT1 to FT5: 15 cells, 45 runs):
 
-- **Fail**: any run of the class is a recorded failure.
+- **Fail**: any run of the class is a recorded failure, unless a sitting's full-rate time
+  disagrees (see [Definitions](#definitions)).
 - **Pass**: every one of its 45 runs is a pass, step 0 did not leave the class not
   determined, and the population matched the declared one.
 - **Not determined**: anything else. The record reports every run left owed or waiting
