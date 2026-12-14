@@ -119,6 +119,7 @@ do not move.
 
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
+| `measure_forecast_candidate_replay.py` | measurement runner | Replays forecast candidates on the settled GW4 to GW14 league decisions, with transfers and on the fixed fifteen, in four stamped stages (prepare, check, solve, report), and writes `docs/research/forecast_candidate_replay.md` and its JSON record. | 2026-12-08 |
 | `measure_advice_regret_decomposition.py` | measurement runner | Writes `docs/research/advice_regret_decomposition.md` and its JSON record. | 2026-12-06 |
 | `measure_advice_eleven_loss.py` | measurement runner | Reconciles the fixed-squad lineup losses with the decision record and writes the paired-week report. | 2026-12-06 |
 | `analyze_football_components.py` | measurement runner | one `--output` JSON file it refuses to overwrite, summarizing paired factorial losses; its command is in `docs/research/football_component_ablation.md` | 2026-09-22 |
@@ -265,6 +266,15 @@ allowing the web formatter's layout.
 
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
+| `_forecast_replay_weeks.py` | helper | Loads each settled week's decision capture, retained base, today's defensive contribution term, official outcomes and recorded member states, checked against the published tree. | 2026-12-08 |
+| `_forecast_replay_arms.py` | helper | Refits the declared component models and decides each candidate forecast through the live path's availability rule and club return. | 2026-12-08 |
+| `_forecast_replay_defcon.py` | helper | Recomputes the declared defensive contribution term with a prior weight estimated from the season's spread of player award rates, after checking the declared weight gives back the served term. | 2026-12-08 |
+| `_forecast_replay_prepare.py` | helper | Writes every arm's decided market for each week before any solve, including the walk-forward and hindsight arms. | 2026-12-08 |
+| `_forecast_replay_solve.py` | helper | Decides the one-week plan with transfers and the fixed fifteen under the measurement limits and scores both officially. | 2026-12-08 |
+| `_forecast_replay_report.py` | helper | Pairs every arm with the control, resamples whole gameweeks, adds t intervals and conservative power, and builds the record. | 2026-12-08 |
+| `_forecast_replay_checks.py` | helper | Measures for each prepared week what prepare refuses above a tolerance (refit and sharper-term differences, the boosted models' agreement, restored chances) and reads each published suggestion's decision. | 2026-12-08 |
+| `_forecast_replay_provenance.py` | helper | Reads the prepare, check and solve stamps, refuses a work directory whose files they do not name, and digests the week files, models and arm tables. | 2026-12-08 |
+| `_forecast_replay_markdown.py` | helper | Renders the replay record's page, every factual sentence built from the record's fields. | 2026-12-08 |
 | `_advice_regret.py` | helper | Scores observed plans and solves for the hindsight squad and its lineup. | 2026-12-06 |
 | `_advice_eleven_development.py` | helper | Replays the original ordered development squads and verifies their hashes. | 2026-12-06 |
 | `_advice_eleven_live.py` | helper | Joins recorded decisions, outcomes and capture-time availability for each member. | 2026-12-06 |
