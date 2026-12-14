@@ -17,11 +17,13 @@ within 60 seconds at 4.4 and nine of ten at 5.8. That projection decides nothing
 reading measures the same configuration on the calibrated phone profile itself, on
 squads no earlier reading used, against the 60-second line.
 
-The profile is the Windows Job Object CPU cap on the dedicated worker, not Chrome's CPU
-throttling. Chrome's 4x throttling (CDP4) slows the page's main thread 3.6 to 3.7 times
-but a dedicated worker only 0.997 to 0.998 times (the 7 December profile reading), so it
-cannot stand for a phone's worker. The Job Object profile is the one the program's done
-definition names: the worker profile calibrated to 3.90 to 4.10 times.
+The program's plan called this the reading "on CDP4"; it runs on the calibrated Job
+Object profile, the instrument the 7 December reading established after Chrome's 4x
+throttling (CDP4) was measured at 0.997 to 0.998 times on a dedicated worker
+(`benchmark/evidence/pool-reduction-20261128.json`). That profile is a Windows Job Object
+CPU cap on the worker, accepted on 7 December at rate 63 with a kernel slowdown of 3.946
+times: the worker profile calibrated to 3.90 to 4.10 times that the program's done
+definition names.
 
 Stage starts are not part of this configuration: the stage-start reading
 ([record](device_window_start.md)) showed no effect over three weeks.
@@ -171,9 +173,24 @@ class. Three-week plans can move to the device only if both classes pass, becaus
 `admission.ts` admits whole windows.
 
 Reported beside the verdicts, deciding nothing: per class and cell, the median and the
-largest of each timer; the stage split per run; the number of runs within 30, 60 and 120
-seconds; each run's probe and load figures; and the ratio of each cell's profile median to
-its step 0 desktop time.
+largest of each timer; the stage split per run; the number of runs within 30, 41.4 (see
+[What a pass does not decide](#what-a-pass-does-not-decide)), 60 and 120 seconds; each
+run's probe and load figures; and the ratio of each cell's profile median to its step 0
+desktop time.
+
+## What a pass does not decide
+
+The calibration fixes the kernel's slowdown at about 4 times. On 7 December, solves on
+this profile took 4.4 to 5.8 times their unthrottled desktop worker time (the same reduced
+models, against #1529's desktop runs), and no real phone has yet been measured on the
+worker. A 4-times profile therefore sits below the 4.4 and 5.8 relation, and a pass admits
+nothing by itself: three-week plans move to the device only after the real-phone check
+and the owner's yes (below).
+
+Reported as a description and not as a gate: per class, the number of counting runs whose
+two timers are both under 41.4 seconds, that is 60 x 4 / 5.8, the line a run on a 4-times
+profile would have to clear to stay under 60 seconds at the relation of 5.8 times. The
+number is fixed here, before any run.
 
 ## What a pass allows
 
