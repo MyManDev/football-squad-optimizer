@@ -43,7 +43,8 @@ def test_reduced_service_window_retains_proved_plan(
 ) -> None:
     args = _problem(window_world, window)
     full_n = args[-1].table.player_id.nunique()
-    control = solve_window_plan(*args, window=window)
+    with patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", False):
+        control = solve_window_plan(*args, window=window)
     with patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", True):
         reduced = solve_window_plan(*args, window=window)
     assert "pool_before" not in control.diagnostics
@@ -100,7 +101,8 @@ def test_reducer_abstention_keeps_full_service_answer(
     window_world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     args = _problem(window_world, 3)
-    control = solve_window_plan(*args, window=3)
+    with patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", False):
+        control = solve_window_plan(*args, window=3)
     monkeypatch.setattr(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", True)
     monkeypatch.setattr(optimizer, "reduced_player_indices", lambda *_args, **_kwargs: None)
     fallback = solve_window_plan(*args, window=3)
@@ -139,7 +141,8 @@ def test_retained_players_keep_every_full_tie_coefficient(
 
     monkeypatch.setattr(optimizer, "_add_tiebreak", capture)
     args = _problem(window_world, 3)
-    solve_window_plan(*args, window=3)
+    with patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", False):
+        solve_window_plan(*args, window=3)
     with patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", True):
         solve_window_plan(*args, window=3)
     full, reduced = snapshots
@@ -156,7 +159,8 @@ def test_variants_and_one_week_stay_on_original_path(window_world: dict[str, Any
         weighted = solve_window_plan(*args, window=3, weighted_points=True)
         overlapped = solve_window_plan(*args, window=3, first_week_overlap=rival)
         short = solve_window_plan(*args[:3], one_week, window=1)
-    plain = solve_window_plan(*args, window=3)
+    with patch.object(advice, "SERVICE_WINDOW_POOL_REDUCTION_ENABLED", False):
+        plain = solve_window_plan(*args, window=3)
     assert all(
         "pool_before" not in plan.diagnostics for plan in (weighted, overlapped, short, plain)
     )

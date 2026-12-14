@@ -21,13 +21,13 @@ from squadopt.application.commands import (
     settle,
 )
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE
 from squadopt.data.snapshots import (
     CapturedSnapshot,
     SnapshotMetadata,
     list_snapshot_ids,
     read_snapshot,
 )
-from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import LedgerError, infer_season, load_ledger
 from squadopt.live.tick import (

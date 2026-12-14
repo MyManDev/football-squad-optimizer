@@ -23,8 +23,8 @@ from squadopt.application.chip_forecast import (
 from squadopt.application.entries import EntryError, EntryPicks
 from squadopt.application.fixtures_view import FixturesView, fixtures_view
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, team_names
 from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, team_names
 from squadopt.live import Projection, RecommendationInputs, SeasonRules
 
 

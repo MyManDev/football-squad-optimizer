@@ -48,8 +48,7 @@ from squadopt.contracts.league_list import (
     parse_legacy_record_league,
 )
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FPL_LIVE_SOURCE,
     EntryGameweekPoints,
@@ -68,6 +67,7 @@ from squadopt.data.sources.fpl_live import (
     player_codes,
     scored_gameweeks,
 )
+from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 from squadopt.evaluation.live_series import (
     BACKTEST_PRECISION_ARTIFACT,
