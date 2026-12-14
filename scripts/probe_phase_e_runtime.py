@@ -84,7 +84,6 @@ from squadopt.backtest import (
 from squadopt.data import DataError
 from squadopt.data.snapshots import read_snapshot
 from squadopt.data.sources.vaastav import build_panel
-from squadopt.evaluation import read_phase_c_component_handoff
 from squadopt.evaluation.component_handoff import PhaseCComponentHandoff
 from squadopt.features import CrossSeasonConfig
 from squadopt.live.recommendation import project, read_inputs, read_projection_handoff
@@ -97,6 +96,7 @@ from squadopt.optimization import (
     generate_squad_candidates,
     optimize_squad,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction import (
     PredictionProvenance,
     PredictionSnapshot,

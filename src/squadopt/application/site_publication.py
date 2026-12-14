@@ -7,8 +7,8 @@ from pathlib import Path
 from squadopt.application.season import TickRequest, plan_season_tick
 from squadopt.application.site import SiteBuildReport, build_site
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE
 from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.live import infer_season, load_ledger
 from squadopt.live.tick import HeldSnapshot, LedgerState, TickConfig, plan_tick
 

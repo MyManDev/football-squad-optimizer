@@ -25,7 +25,6 @@ from squadopt.data.sources.vaastav import build_panel
 from squadopt.evaluation.component_handoff import (
     HANDOFF_KEY,
     LOCKED_HOLDOUT_SEASON,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.projection_level import (
     BOOTSTRAP_RESAMPLES,
@@ -37,6 +36,7 @@ from squadopt.evaluation.projection_level import (
     sign_agreement,
     summarise_level,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 DEFAULT_JSON_OUTPUT = REPOSITORY_ROOT / "docs" / "projection_level_audit.json"
 DEFAULT_MARKDOWN_OUTPUT = REPOSITORY_ROOT / "docs" / "projection_level_audit.md"

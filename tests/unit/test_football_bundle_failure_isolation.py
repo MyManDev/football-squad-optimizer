@@ -202,11 +202,8 @@ def test_preexisting_partial_stage_evidence_cannot_use_legacy_fallback(case, sta
 
 
 def test_unresolved_league_argument_does_not_disable_legacy_inputs(case):
-    from squadopt.contracts.league_tree import (
-        LeagueDirectoryError,
-        PublishedLeague,
-        write_league_directory,
-    )
+    from squadopt.contracts.league_tree import LeagueDirectoryError, PublishedLeague
+    from squadopt.platform.storage.league_documents import write_league_directory
 
     write_league_directory(
         case["site_data_root"],

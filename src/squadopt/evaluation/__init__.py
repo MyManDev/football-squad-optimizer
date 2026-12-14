@@ -38,7 +38,6 @@ from squadopt.evaluation.component_handoff import (
     ROSTER_ARTIFACT_COLUMNS,
     ROSTER_CONTRACT_VERSION,
     PhaseCComponentHandoff,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.component_metrics import (
     PHASE_C_COMPONENT_METRICS_VERSION,
@@ -124,7 +123,6 @@ __all__ = [
     "evaluate_phase_c_component_decisions",
     "evaluate_prepared_folds",
     "prepare_phase_c_component_folds",
-    "read_phase_c_component_handoff",
     "score_frozen_squad_decision",
     "score_realized_squad_points",
     "select_as_of_top_100",

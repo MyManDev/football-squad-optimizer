@@ -46,7 +46,6 @@ What it deliberately does not do: score anything, compare anything, or read the 
 ledger. It records; a review page is a separate piece of work reading these documents.
 """
 
-import hashlib
 import json
 import re
 import shutil
@@ -59,6 +58,7 @@ from typing import Final
 from squadopt.application.entries import EntryPicks
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import replace_retrying
+from squadopt.data.digests import sha256_of_bytes as _sha256
 from squadopt.data.errors import DataError, RenameRefusedError
 from squadopt.data.source_revision import is_source_revision, source_revision
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
@@ -482,10 +482,6 @@ def scoring_document(
         "scoring_complete": bool(starting_xi and bench and captain is not None),
         "advice_sha256": _sha256(encoded),
     }
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def _players_block(

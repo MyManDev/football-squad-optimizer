@@ -1,4 +1,5 @@
 {
+  "$comment": "Answers for ortak-koru and fark-yarat are read-only history.",
   "$defs": {
     "llmopt_component_payload": {
       "additionalProperties": true,

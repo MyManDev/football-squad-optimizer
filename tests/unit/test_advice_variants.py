@@ -29,9 +29,7 @@ from squadopt.application.advice import (
     window_horizon,
 )
 from squadopt.application.advice_variants import (
-    RIVAL_WINDOW_LIMIT,
     TOP100_WINDOW_LIMIT,
-    advise_rival_window,
     advise_rival_with_top100,
     advise_window_with_top100,
     weighted_horizon,
@@ -242,70 +240,6 @@ def test_a_window_setting_refuses_what_it_is_not(world: dict[str, Any]) -> None:
             )
 
 
-def test_a_rival_strategy_over_a_window_holds_the_band_in_the_first_week(
-    world: dict[str, Any],
-) -> None:
-    control = _window_control(world, 3)
-    for strategy in ("ortak-koru", "fark-yarat"):
-        payload = advise_rival_window(
-            _request(strategy=strategy, window=3, rival_entry_id=RIVAL),
-            weight=0,
-            counts=None,
-            **_common(world),
-            horizon_builder=world["builder"],
-            control_payload=control,
-        ).payload
-        assert (payload["mode"], payload["window"], payload["rival_entry_id"]) == (
-            strategy,
-            3,
-            RIVAL,
-        )
-        # The band counts the rival's eleven inside the member's fifteen.
-        fifteen = {p["player_id"] for p in [*payload["starting_xi"], *payload["bench"]]}
-        overlap = len(fifteen & world["rival_eleven"])
-        assert overlap == payload["overlap_count"]
-        if strategy == "ortak-koru":
-            assert overlap >= payload["overlap_applied"]
-        else:
-            assert overlap <= payload["overlap_applied"]
-        assert payload["transfer_cap"] == 1
-        assert payload["plan_kind"] == "within_free_transfers"
-        assert payload["alternative_plan"] is None
-        assert len(payload["plan_weeks"]) == 3
-        assert all(len(row["transfers_in"]) <= 1 for row in payload["plan_weeks"])
-        assert payload["stated_limits"][-1] == RIVAL_WINDOW_LIMIT
-        assert "top100" not in payload
-        assert {move["reason_code"] for move in payload["moves"]} <= {"mode_tradeoff"}
-        _priced_against(payload, control)
-        _publishable(payload)
-
-
-def test_a_rival_window_under_a_setting_is_the_same_document_on_base_numbers(
-    world: dict[str, Any],
-) -> None:
-    control = _window_control(world, 3)
-    arguments = {**_common(world), "horizon_builder": world["builder"], "control_payload": control}
-    request = _request(strategy="ortak-koru", window=3, rival_entry_id=RIVAL)
-    at_zero = advise_rival_window(request, weight=0, counts=None, **arguments).payload
-    payload = advise_rival_window(
-        request, weight=50, counts=world["counts"], **arguments, reference_payload=at_zero
-    ).payload
-    assert payload["top100"]["weight"] == 50
-    assert payload["optimality_gap"] is None
-    assert payload["stated_limits"][-3:] == [
-        RIVAL_WINDOW_LIMIT,
-        TOP100_LIMIT.format(weight=50),
-        TOP100_WINDOW_LIMIT,
-    ]
-    points = base_points(world["projection"])
-    for player in payload["starting_xi"]:
-        assert player["expected_points"] == points[player["player_id"]]
-    _priced_against(payload, control)
-    _publishable(payload)
-    with pytest.raises(EntryError):
-        advise_rival_window(request, weight=20, counts=None, **arguments)
-
-
 def test_a_one_week_rival_strategy_under_a_setting_that_favours_nobody_is_the_strategy_itself(
     world: dict[str, Any],
 ) -> None:
@@ -508,8 +442,7 @@ def test_the_site_keeps_no_translation_of_the_limit_sentences() -> None:
     """A stated limit is not drawn on a member page, so the page keeps no table of them."""
 
     text = WEB_COPY.read_text(encoding="utf-8")
-    for sentence in (TOP100_WINDOW_LIMIT, RIVAL_WINDOW_LIMIT):
-        assert json.dumps(sentence) not in text, sentence
+    assert json.dumps(TOP100_WINDOW_LIMIT) not in text
 
 
 # -- the review's fixes -------------------------------------------------------------------
@@ -574,15 +507,14 @@ def test_a_member_window_is_solved_at_the_window_linearization_level(
 
 
 def test_a_window_priced_against_an_unproven_control_publishes_no_ceiling(
-    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    world: dict[str, Any],
 ) -> None:
     """A window's price has a ceiling only under the pure-points window's proof.
 
     That window's gap is on its objective over every week at once (a tenth of each week's
     bench, each paid transfer at the caution margin), which bounds no price in base
     points. So a proven control prices with the ceiling equal to the price, and an
-    unproven one with none: on a Top 100 window, on a rival window, and on a rival window
-    restated from a pure-points document that carried a ceiling of its own.
+    unproven one with none.
     """
 
     control = _window_control(world, 3)
@@ -607,66 +539,11 @@ def test_a_window_priced_against_an_unproven_control_publishes_no_ceiling(
         horizon_builder=world["builder"],
         control_payload=unproven,
     ).payload
-    request = _request(strategy="ortak-koru", window=3, rival_entry_id=RIVAL)
-    arguments = {**_common(world), "horizon_builder": world["builder"], "control_payload": unproven}
-    rival = advise_rival_window(request, weight=0, counts=None, **arguments).payload
-
-    def refuse(*_args: Any, **_kwargs: Any) -> Any:
-        raise AssertionError("the window must not be solved again")
-
-    monkeypatch.setattr(variants, "solve_window_plan", refuse)
-    restated = advise_rival_window(
-        request,
-        weight=0,
-        counts=None,
-        **arguments,
-        applied_level=int(str(rival["overlap_applied"])),
-        pure_payload={**control, "expected_points_cost": 0.0, "expected_points_cost_ceiling": 0.0},
-    ).payload
-    for payload in (weighted, rival, restated):
-        assert payload["control_solver_status"] == "FEASIBLE"
-        assert payload["control_optimality_gap"] == 2.0
-        assert float(str(payload["expected_points_cost"])) >= 0
-        assert "expected_points_cost_ceiling" not in payload
-        _publishable(payload)
-
-
-def test_a_window_that_already_holds_the_band_is_the_strategys_window(
-    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    control = _window_control(world, 3)
-    arguments = {**_common(world), "horizon_builder": world["builder"], "control_payload": control}
-    request = _request(strategy="ortak-koru", window=3, rival_entry_id=RIVAL)
-    solved = advise_rival_window(request, weight=0, counts=None, **arguments).payload
-
-    def refuse(*_args: Any, **_kwargs: Any) -> Any:
-        raise AssertionError("the window must not be solved again")
-
-    monkeypatch.setattr(variants, "solve_window_plan", refuse)
-    reused = advise_rival_window(
-        request,
-        weight=0,
-        counts=None,
-        **arguments,
-        applied_level=solved["overlap_applied"],
-        pure_payload=control,
-    ).payload
-    assert reused["mode"] == "ortak-koru"
-    assert control["mode"] == "saf-puan"  # the pure document is untouched
-    assert reused["plan_weeks"] == control["plan_weeks"]
-    assert reused["starting_xi"] == control["starting_xi"]
-    assert reused["expected_points_cost"] == 0.0
-    assert reused["stated_limits"] == [*control["stated_limits"], RIVAL_WINDOW_LIMIT]
-    assert {m["reason_code"] for m in reused["moves"]} <= {"mode_tradeoff"}
-    for key in ("overlap_applied", "overlap_target", "transfer_cap", "plan_kind"):
-        assert reused[key] == solved[key], key
-    assert reused["overlap_count"] >= reused["overlap_applied"]
-    _publishable(reused)
-    # A window that does not hold the level asked for is solved, not reused.
-    with pytest.raises(AssertionError, match="must not be solved again"):
-        advise_rival_window(
-            request, weight=0, counts=None, **arguments, applied_level=12, pure_payload=control
-        )
+    assert weighted["control_solver_status"] == "FEASIBLE"
+    assert weighted["control_optimality_gap"] == 2.0
+    assert float(str(weighted["expected_points_cost"])) >= 0
+    assert "expected_points_cost_ceiling" not in weighted
+    _publishable(weighted)
 
 
 def test_a_later_week_that_differs_only_in_its_total_is_a_changed_plan() -> None:

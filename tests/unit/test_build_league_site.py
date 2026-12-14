@@ -418,7 +418,7 @@ def _by_hand_build(
 
     monkeypatch.setattr(build_league_site, "resolve_live_snapshot_id", lambda *_: "named-capture")
     monkeypatch.setattr(build_league_site, "prepare_league_publication", lambda _: prepared)
-    monkeypatch.setattr(build_league_site, "leagues_beside", lambda *_: ())
+    monkeypatch.setattr(build_league_site, "leagues_beside", lambda *_, **__: ())
     monkeypatch.setattr(build_league_site, "league_mapper", mapper)
     monkeypatch.setattr(build_league_site, "publish_prepared_league", lambda *_, **__: built)
     monkeypatch.setattr(

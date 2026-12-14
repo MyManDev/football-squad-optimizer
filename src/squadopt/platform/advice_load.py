@@ -64,22 +64,15 @@ def run_burst(
         raise ValueError("Durations must be positive and finite.")
     required = {"league_id", "entry_id", "strategy", "window"}
     for coordinates in requests:
-        if (
-            not isinstance(coordinates, Mapping)
-            or not required.issubset(coordinates)
-            or set(coordinates) - required - {"rival_entry_id"}
-        ):
+        if not isinstance(coordinates, Mapping) or set(coordinates) != required:
             raise ValueError(
                 "Request coordinates must contain league, entry, strategy and window only."
             )
         for name in ("league_id", "entry_id"):
             if type(coordinates[name]) is not int or coordinates[name] < 1:
                 raise ValueError("Request identities must be positive integers.")
-        rival = coordinates.get("rival_entry_id")
-        if rival is not None and (type(rival) is not int or rival < 1):
-            raise ValueError("Rival identity must be a positive integer or null.")
-        if not isinstance(coordinates["strategy"], str) or type(coordinates["window"]) is not int:
-            raise ValueError("Invalid strategy or window.")
+        if coordinates["strategy"] != "saf-puan" or type(coordinates["window"]) is not int:
+            raise ValueError("Capacity requests require strategy saf-puan and an integer window.")
     if scenario == "distinct":
         selected = list(requests[:users])
         if (
@@ -118,18 +111,11 @@ def run_burst(
         barrier.wait(timeout=min(30, deadline_seconds))
         begin = time.monotonic()
         row: dict[str, object] = {"entry_id": coordinates["entry_id"]}
-        body = {
-            key: coordinates[key]
-            for key in ("strategy", "window", "rival_entry_id")
-            if key in coordinates
-        }
+        body = {"strategy": coordinates["strategy"], "window": coordinates["window"]}
         path = (
             f"/api/v1/leagues/{coordinates['league_id']}/entries/{coordinates['entry_id']}/advice"
         )
-        query = {"strategy": body["strategy"], "window": body["window"]}
-        if body.get("rival_entry_id") is not None:
-            query["rival"] = body["rival_entry_id"]
-        url = origin.rstrip("/") + path + "?" + urlencode(query)
+        url = origin.rstrip("/") + path + "?" + urlencode(body)
 
         def call(target: str, payload: Mapping[str, object] | None = None) -> tuple[int, bytes]:
             remaining = deadline - time.monotonic()
@@ -161,7 +147,7 @@ def run_burst(
             if (
                 any(payload[key] != coordinates[key] for key in ("league_id", "entry_id", "window"))
                 or payload["mode"] != coordinates["strategy"]
-                or payload.get("rival_entry_id") != coordinates.get("rival_entry_id")
+                or payload.get("rival_entry_id") is not None
             ):
                 raise ValueError("Advice identity differs from the submitted request.")
             row.update(outcome="completed", response_sha256=hashlib.sha256(raw).hexdigest())

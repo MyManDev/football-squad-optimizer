@@ -8,6 +8,7 @@ from squadopt.application.advice_capabilities import TOP100_WEIGHTS
 from squadopt.application.mode_selection import MODE_SLUGS
 from squadopt.application.strategies import STRATEGY_CATALOG
 from squadopt.application.weekly_suggestion_eval import CONTRACT_VERSION
+from squadopt.contracts.schema_paths import contract_schema_path
 from squadopt.live.rules import CHIP_NAMES
 
 
@@ -89,7 +90,10 @@ def history_schema() -> dict[str, Any]:
     }
     plan = {
         "published_path": {"type": "string", "pattern": "^advice/[1-9][0-9]*/"},
-        "strategy": {"enum": [*STRATEGY_CATALOG, *MODE_SLUGS.values()]},
+        "strategy": {
+            "enum": [*STRATEGY_CATALOG, *MODE_SLUGS.values()],
+            "$comment": "The rival strategies ortak-koru and fark-yarat are read-only history.",
+        },
         "window": {"const": 1},
         "rival_entry_id": {"type": ["integer", "null"], "minimum": 1},
         "chip": chip,
@@ -215,7 +219,7 @@ def history_schema() -> dict[str, Any]:
 
 
 def write_history_schema() -> Path:
-    path = Path("docs/contracts/weekly_suggestion_history_v1.schema.json")
+    path = contract_schema_path(CONTRACT_VERSION)
     path.write_text(
         json.dumps(history_schema(), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

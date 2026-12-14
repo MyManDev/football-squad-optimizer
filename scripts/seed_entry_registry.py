@@ -39,7 +39,7 @@ from pathlib import Path
 from scripts._provenance import REPOSITORY_ROOT, write_json
 
 from squadopt.application.entries import ENTRY_REGISTRY_CONTRACT_VERSION, EntryRegistry
-from squadopt.contracts.league_list import LEAGUE_LIST_FILE, LeagueListError, read_league_list
+from squadopt.contracts.league_list import LEAGUE_LIST_FILE, LeagueListError
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
 from squadopt.data.sources import FPL_LIVE_SOURCE
@@ -48,6 +48,7 @@ from squadopt.data.sources.fpl_live import (
     fpl_captured_league_standings,
     league_standings_payload,
 )
+from squadopt.platform.storage.league_documents import read_league_list
 
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
 REGISTRY_PATH = REPOSITORY_ROOT / "data" / "entries" / "registry.json"
