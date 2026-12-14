@@ -264,14 +264,38 @@ def _ordered_positions(counts: dict[str, int]) -> str:
     )
 
 
+def capture_gameweek(bootstrap: bytes, *, as_of_utc: str) -> int:
+    """The gameweek a capture taken at ``as_of_utc`` is open for; one past the season's
+    last once every deadline has closed.
+
+    A capture after the last deadline is the season-end capture. It reads every played
+    week's live document, the last week's included, so the forecast record can take the
+    season's last outcome from it once the game has checked it; no other capture holds that
+    document. Its picks are those of the last gameweek. A payload that states no deadline
+    at all is still refused.
+    """
+
+    deadlines = gameweek_deadlines(bootstrap)
+    try:
+        return next_open_deadline(deadlines, as_of_utc=as_of_utc).gameweek
+    except DataSourceError:
+        if not deadlines:
+            raise
+        return max(deadline.gameweek for deadline in deadlines) + 1
+
+
 def summarise(payloads: dict[str, bytes], captured_at: str, *, archive_root: Path | None) -> None:
     """Report enough of a capture for an operator to judge it before trusting it."""
 
     bootstrap = payloads[BOOTSTRAP_PAYLOAD]
-    target = next_open_deadline(gameweek_deadlines(bootstrap), as_of_utc=captured_at)
+    target = capture_gameweek(bootstrap, as_of_utc=captured_at)
+    deadline = {item.gameweek: item.deadline_utc for item in gameweek_deadlines(bootstrap)}
     players = player_snapshot(bootstrap)
     print(f"  captured at      {captured_at}")
-    print(f"  next open        gameweek {target.gameweek} at {target.deadline_utc}")
+    if target in deadline:
+        print(f"  next open        gameweek {target} at {deadline[target]}")
+    else:
+        print("  next open        none: every deadline has closed (season-end capture)")
     print(f"  players          {len(players)}")
     print(f"  teams            {players['team_id'].nunique()}")
     counts = {str(key): int(value) for key, value in players["position"].value_counts().items()}
@@ -313,7 +337,7 @@ def registered_endpoints(
         paths.update(league_standings_endpoint_path(league_id))
     if entry_registry is not None:
         identifiers = registered_entry_ids(entry_registry)
-        target = next_open_deadline(gameweek_deadlines(bootstrap), as_of_utc=as_of_utc).gameweek
+        target = capture_gameweek(bootstrap, as_of_utc=as_of_utc)
         if identifiers and target > 1:
             paths.update(entry_endpoint_paths(identifiers, gameweek=target - 1))
     return {name: f"{BASE_URL}/{path}" for name, path in sorted(paths.items())}
@@ -327,10 +351,11 @@ def live_history_endpoints(bootstrap: bytes, *, as_of_utc: str) -> Mapping[str, 
     by name itself, so a longer history changes nothing it computes. The football history
     reads every played week from gameweek 1 and refuses a capture that lacks one. The
     capture keeps the union of the two, which is every played week: one request per week,
-    37 at most in a 38-week season.
+    37 at most before the last deadline of a 38-week season, and all 38 in the season-end
+    capture (``capture_gameweek``).
     """
 
-    target = next_open_deadline(gameweek_deadlines(bootstrap), as_of_utc=as_of_utc).gameweek
+    target = capture_gameweek(bootstrap, as_of_utc=as_of_utc)
     component = range(max(1, target - COMPONENT_HISTORY_WINDOW), target)
     paths: dict[str, str] = {}
     for gameweek in sorted({*component, *captured_history_weeks(target)}):
