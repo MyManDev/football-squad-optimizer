@@ -57,6 +57,7 @@ names (`tests/architecture/test_storage_imports.py`).
 | `schema.py` | The canonical player-gameweek schema: column names, controlled vocabularies, price factors and grouping and sorting keys, which no other data, feature or prediction module may hard-code. |
 | `errors.py` | The data layer's exception hierarchy and error formatting, kept apart from the optimizer's errors. |
 | `timestamps.py` | One canonical spelling for the instants this project compares, capture times and deadlines; a naive or local-time timestamp is refused. |
+| `digests.py` | Computes the SHA-256 digest of bytes held in memory. |
 | `identity.py` | Reconciles a live capture's player identities against known history by the persistent player code. |
 | `claim_identity.py` | Resolves a claim that names a player in text to the persistent code it means. |
 | `validation.py` | Integrity validation of the cleaned canonical dataset; it judges and never repairs. |
