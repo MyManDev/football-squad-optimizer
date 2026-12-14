@@ -12,9 +12,10 @@ from scripts.evaluate_phase_c_components import load_card_participation
 
 from squadopt.backtest import build_walk_forward_folds, make_ridge_projection_builder
 from squadopt.data.sources.vaastav import build_panel
-from squadopt.evaluation import prepare_phase_c_component_folds, read_phase_c_component_handoff
+from squadopt.evaluation import prepare_phase_c_component_folds
 from squadopt.experiments.component_chain import HANDOFF_MANIFEST, HANDOFF_ROSTER, HANDOFF_TABLE
 from squadopt.features import CrossSeasonConfig
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 SEASONS = ("2021-22", "2022-23", "2023-24", "2024-25")
 

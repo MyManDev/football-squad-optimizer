@@ -12,8 +12,7 @@ domain records import no process, thread, event-loop or command-line module" in
 `source_revision()` in `squadopt.data.source_revision`, which runs `git`; ARCHITECTURE.md lists
 it as a known violation.
 
-Its 63 Python files, 58 at the top level, four in the `strategies/` subpackage and the package
-file of `ports/`, are placed by this page: every one of them is in exactly one family. Review:
+The tables cover the top-level modules and the `strategies/` and `ports/` subpackages. Review:
 the owner ([ownership](../../../docs/architecture/ownership.md)).
 
 ## Member advice
@@ -149,11 +148,12 @@ no barrel, so the pull requests that land different groups never edit the same f
 package is a source of the contract "The decision core imports no storage or source module",
 so it imports nothing from the storage half of `data`; its file adapters are the singletons of
 `squadopt.platform.storage`, and `tests/architecture/test_storage_ports.py` holds each adapter
-to its port. It holds no port yet: each group lands in its own pull request.
+to its port. The first port is `LeagueDocuments`.
 
 | Module | What it does |
 | --- | --- |
-| `ports/__init__.py` | The package file, a docstring that names the port groups: `archive`, `publication`, `artifacts`, `club_news`, `rotation_evidence`, `advice_records` and `revision`. |
+| `ports/__init__.py` | Names the storage ports specified in ADR 0011. |
+| `ports/league_documents.py` | `LeagueDocuments` supplies the published directory, tree lookup, legacy member identity and device table digest to publication and settlement. |
 
 ## Package surface
 
@@ -167,8 +167,7 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
 
 - **Storage imports.** Modules here import the storage half of `squadopt.data` (captures,
   atomic writes, loaders) directly. The remedy is storage ports declared in `ports/`, with
-  file adapters in `squadopt.platform.storage` (ADR 0011, decision 1; both homes exist, and `storage` holds the shared durable-state
-  modules but no adapter yet). Until then the contract "Use cases, domain records and features
+  file adapters in `squadopt.platform.storage` (ADR 0011, decision 1). The contract "Use cases, domain records and features
   import no storage or source module" holds them to today's imports: 89 edges from 30 modules,
   each an `ignore_imports` entry that may only go.
 - **File access.** 24 modules here read or write files themselves, among them
@@ -177,8 +176,8 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
   The remedy is the same storage ports (Phase 3). Until then
   `tests/architecture/test_use_case_file_io.py` allowlists the 24, and fails on any other
   module here that reads or writes a file.
-- **Ports.** Three typed ports are declared here: `DecisionVerifier` in `commands.py`,
-  `EntryPicksProvider` in `entries.py` and `TickObserver` in `season.py`.
+- **Ports.** Publication and settlement receive `LeagueDocuments` from their callers. Other
+  protocols here include `DecisionVerifier`, `EntryPicksProvider`, `NamedLineup` and `TickObserver`.
 - **Paths to `docs/contracts`.** Closed here under ADR 0011 (decision 6): `contract.py` takes
   the default target of `write_ui_view_schema`, and `chip_forecast.py` the constant the tests
   read, from `contract_schema_path` in `squadopt.contracts.schema_paths`, the same relative

@@ -31,7 +31,6 @@ from squadopt.evaluation import (
     EvaluationConfig,
     ScoringPolicy,
     evaluate_phase_c_component_decisions,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.appearance_recalibration import (
     CONTRACT_VERSION,
@@ -47,6 +46,7 @@ from squadopt.evaluation.promotion import PromotionPolicy
 from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.features import CrossSeasonConfig
 from squadopt.optimization import wall_clock_stopped_the_search
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 PREREG = "docs/appearance_recalibration_prereg.md"
 GATE_FINGERPRINT = "798c82f567e97874b98055277ae5ced42b1916c2a568258b59553ad2cb613f11"

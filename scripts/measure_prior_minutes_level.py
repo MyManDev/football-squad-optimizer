@@ -36,7 +36,6 @@ from squadopt.evaluation import (
     EvaluationConfig,
     ScoringPolicy,
     evaluate_phase_c_component_decisions,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.component_decisions import prepare_phase_c_component_folds
 from squadopt.evaluation.component_handoff import LOCKED_HOLDOUT_SEASON
@@ -54,6 +53,7 @@ from squadopt.evaluation.promotion import PromotionPolicy
 from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.features import CrossSeasonConfig
 from squadopt.optimization.models import SolverStatus
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 DEFAULT_JSON_OUTPUT = REPOSITORY_ROOT / "docs" / "prior_minutes_level.json"
 DEFAULT_MARKDOWN_OUTPUT = REPOSITORY_ROOT / "docs" / "prior_minutes_level.md"

@@ -17,7 +17,6 @@ from scripts._phase_e_live import live_component_decision
 from scripts.run_phase_e_shadow import PhaseERuntimeEvidence, load_phase_e_runtime
 
 from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.evaluation import read_phase_c_component_handoff
 from squadopt.experiments.phase_e_shadow import (
     PHASE_E_SHADOW_CONTRACT,
     PhaseEShadowCandidate,
@@ -26,6 +25,7 @@ from squadopt.experiments.phase_e_shadow import (
     evaluate_phase_e_shadow,
 )
 from squadopt.live import Projection, read_projection_handoff
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 
 def load_shadow_eligibility(

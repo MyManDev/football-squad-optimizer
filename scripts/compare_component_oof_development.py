@@ -32,11 +32,11 @@ from squadopt.evaluation import (
     PhaseCComponentEvaluation,
     PhaseCComponentHandoff,
     evaluate_component_oof,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.promotion import PromotionPolicy
 from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.experiments.phase_c_reporting import phase_c_component_evaluation_to_dict
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_dataset import (
     FEATURE_CONTRACT_VERSION,
     FEATURE_CONTRACT_VERSION_V2,

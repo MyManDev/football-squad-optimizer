@@ -344,6 +344,7 @@ def backend_jobs_schema(version: str = BACKEND_JOBS_CONTRACT_VERSION) -> dict[st
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": f"https://squadopt.dev/contracts/{version}.schema.json",
+        "$comment": "Jobs for retired rival selections are read-only history.",
         "title": "SquadOpt advice job record",
         "type": "object",
         "properties": {
