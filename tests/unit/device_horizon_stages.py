@@ -28,15 +28,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-import psutil  # type: ignore[import-untyped]
-from tests.unit.device_horizon_benchmark import (
-    CONTROLLER,
-    ROOT,
-    OwnedCpuJob,
-    cpu_topology,
-    live_problem,
-    wasm_contract,
-)
+# psutil and the benchmark helpers (which import psutil) load inside the functions that
+# measure, so the order and resume helpers import where psutil is not installed.
+ROOT = Path(__file__).resolve().parents[2]
+CONTROLLER = ROOT / "web/src/features/league/device/benchmark/controller.mjs"
 
 ARMS = ("A", "B0", "B")
 # Each arm takes each position equally often across a block of three cells.
@@ -220,6 +215,9 @@ class Controller:
 @contextmanager
 def pinned_browser(cpus: list[int], emit: Callable[[Any], None]) -> Iterator[Controller]:
     """The unthrottled dedicated-worker runtime inside an owned job on the declared CPUs."""
+    import psutil  # type: ignore[import-untyped]
+    from tests.unit.device_horizon_benchmark import OwnedCpuJob
+
     controller = Controller("browser")
     job = None
     owned: list[psutil.Process] = []
@@ -326,6 +324,7 @@ def service_reference(
     bootstrap: str, member: dict[str, Any], window: int
 ) -> dict[str, Any]:  # pragma: no cover - opt-in Windows reading
     """The unchanged service planner's answer for one cell, in its own process."""
+    from tests.unit.device_horizon_benchmark import live_problem
     from tests.unit.device_horizon_pool_parity import rank_sums
     from tests.unit.device_horizon_reference import solve_reference
 
@@ -389,6 +388,9 @@ def busy(per_cpu: list[float], cpus: Iterator[int] | tuple[int, ...] | list[int]
 
 
 def main() -> None:  # pragma: no cover - opt-in Windows reading
+    import psutil
+    from tests.unit.device_horizon_benchmark import cpu_topology, live_problem, wasm_contract
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", choices=["smoke", "step0", "timing", "order"], required=True)
     parser.add_argument("--rule-bootstrap", type=Path)
