@@ -1,0 +1,73 @@
+% What does the fantasy crowd add to an exact squad planner? Anonymised manuscript.
+% Build: after the tables step, pdflatex three times from this directory with -output-directory ../../artifacts/paper_crowd.
+\documentclass[12pt,a4paper]{article}
+% No build date, file identifier or engine banner in the PDF, so the file names no machine or
+% time. These primitives exist in pdfTeX only; another engine builds with a warning.
+\ifdefined\pdfinfoomitdate
+  \pdfinfoomitdate=1
+  \pdftrailerid{}
+  \pdfsuppressptexinfo=-1
+\else
+  \GenericWarning{}{Build this file with pdflatex: another engine keeps the build date and file identifier}
+\fi
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{flafter}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage[authoryear,round]{natbib}
+\usepackage{pgfplots}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{
+  discard if not/.style 2 args={
+    x filter/.append code={
+      \edef\tempa{\thisrow{#1}}
+      \edef\tempb{#2}
+      \ifx\tempa\tempb
+      \else
+        \def\pgfmathresult{inf}
+      \fi
+    }
+  }
+}
+\captionsetup{font={small,stretch=1.0},labelfont=bf}
+\emergencystretch=2em
+\newcommand{\pending}[1]{\textcolor{gray}{[#1]}}
+% The 2026--27 reading as the abstract and the conclusion name it: pending until the one
+% reading after gameweek 38, then that reading's words.
+\newcommand{\seasonReading}{pending}
+\newcommand{\datadir}{../../artifacts/paper_crowd}
+% A table body is read with the primitive input, which a tabular accepts before a rule.
+\makeatletter\newcommand{\tablebody}[1]{\@@input \datadir/#1 }\makeatother
+\input{\datadir/numbers.tex}
+
+\title{What Does the Fantasy Crowd Add to an Exact Squad Planner?}
+\date{}
+
+\begin{document}
+\maketitle
+\doublespacing
+
+\begin{abstract}
+\input{abstract}
+\end{abstract}
+
+\noindent\textbf{Keywords:} fantasy sport; crowd wisdom; optimizer's curse; integer programming; forecast combination; pre-registration
+
+\input{front}
+\input{results}
+
+\section*{Data Availability Statement}
+The development data are a public archive of Fantasy Premier League player statistics \citep{anand2022}, read at a fixed revision. The 2026--27 data are captures of the game's public player lists taken before each deadline; the game's terms permit private use only, so the captures cannot be shared. The component forecasts are published before each deadline in a public record whose location is withheld for review; the season test uses them as published from gameweek 15 and rebuilds those of gameweeks 6 to 14, published without the defensive-contribution term, from the same captures. The supplementary package contains the per-gameweek values behind every table and figure, the code that computes them from those values, the formulation of the planner, the full protocol of the season test and checksums of every input.
+
+\singlespacing
+\input{references}
+
+\end{document}

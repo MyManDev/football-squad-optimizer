@@ -50,15 +50,15 @@ from squadopt.contracts.league_publication_identity import IDENTITY_FILE
 from squadopt.contracts.league_tree import LEAGUE_DIRECTORY_FILE
 from squadopt.data.atomic import replace_retrying
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
     EntryGameweekPoints,
     fpl_captured_league_standings,
     fpl_entry_history_points,
     scored_gameweeks,
 )
+from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.live import infer_season, load_ledger
 from squadopt.live.tick import HeldSnapshot, LedgerState, plan_tick
 
