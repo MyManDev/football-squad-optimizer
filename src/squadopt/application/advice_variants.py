@@ -1,12 +1,4 @@
-"""The member menu beyond the one-week pure-points plan: windows and rival strategies, each
-with the Top 100 influence.
-
-Three kinds of document. The batch publishes them against the default rival only; a
-request reaches each of them, against any rival, through ``advice_menu.advise_menu_entry``:
-
-- a **pure-points window** (three or five weeks) chosen on Top 100 weighted points;
-- a **rival strategy at one week** chosen on Top 100 weighted points;
-- a **rival strategy over a window**, at setting 0 or chosen on weighted points.
+"""Weighted pure-points windows and the one-week rival device fixture producer.
 
 The rules are the ones the one-week menu already keeps (``advise_with_top100``). The
 setting moves the points a plan is *chosen* on and nothing else; every number published is
@@ -21,13 +13,8 @@ The Top 100 counts are the previous gameweek's. A window repeats them over its l
 exactly as it repeats the first week's projection, and says so; they are read again when
 the next gameweek's selections are in.
 
-A rival band is a first-week constraint in a window too: the decided week is held to the
-band, at the strictest level one transfer reaches (a window plans one transfer a week),
-and the later weeks are planned for points alone, because nothing about the rival's later
-squads is known.
 """
 
-import copy
 import math
 from collections.abc import Mapping
 from dataclasses import replace
@@ -44,14 +31,12 @@ from squadopt.application.advice import (
     _advise_against_rival,
     _requested_picks,
     _setting_rows,
-    _solve_within_free_transfers,
     publish_price_ceiling,
     solve_window_plan,
     window_horizon,
     window_payload,
-    window_stated_limits,
 )
-from squadopt.application.entries import EntryError, EntryPicksProvider, held_squad_from_picks
+from squadopt.application.entries import EntryError, EntryPicksProvider
 from squadopt.application.lineup_publication import expected_week_points
 from squadopt.application.strategies import STRATEGY_CATALOG
 from squadopt.application.top100_weight import (
@@ -64,7 +49,6 @@ from squadopt.application.top100_weight import (
 )
 from squadopt.live import Projection, RecommendationInputs, SeasonRules
 from squadopt.planning import (
-    FirstWeekOverlap,
     PlanningWeekResult,
     ProjectionHorizon,
     TransferPlanResult,
@@ -75,13 +59,6 @@ from squadopt.prediction.elite_evidence import ELITE_COHORT_SIZE
 TOP100_WINDOW_LIMIT: Final = (
     "The Top 100 counts are the previous gameweek's and are repeated over every week of "
     "the window; they are read again when the next gameweek's selections are in."
-)
-
-#: What a rival strategy over a window holds to the band, and what it does not.
-RIVAL_WINDOW_LIMIT: Final = (
-    "The band against the rival, the overlap and the expected gap are the first week's, "
-    "reached with one transfer; the later weeks are planned for points alone, because the "
-    "rival's later squads are not known."
 )
 
 
@@ -107,11 +84,6 @@ def weighted_horizon(
             1.0 + weight / 100.0 * support
         )
     return replace(horizon, table=table)
-
-
-def _players(payload: Mapping[str, object], key: str) -> list[Mapping[str, object]]:
-    rows = payload.get(key)
-    return [row for row in rows if isinstance(row, Mapping)] if isinstance(rows, list) else []
 
 
 def _points_by_week(horizon: ProjectionHorizon) -> dict[int, dict[int, float]]:
@@ -380,196 +352,3 @@ def advise_rival_with_top100(
         weight, _signature(payload) != _signature(reference_payload), counts
     )
     return Top100Advice(weight, payload)
-
-
-def band_level_with_one_transfer(
-    request: AdviseEntryRequest,
-    *,
-    provider: EntryPicksProvider,
-    inputs: RecommendationInputs,
-    projection: Projection,
-    rules: SeasonRules,
-) -> int:
-    """The strictest level of the strategy's band one transfer reaches against the rival.
-
-    The band constrains which fifteen is held and carries no points, so the level depends
-    on the member, the rival and the strategy only: not on the window, and not on a Top 100
-    setting. A caller rendering a member's whole menu finds it once.
-    """
-
-    floor, ceiling, rival = _band(request)
-    picks = _requested_picks(request, request.entry_id, provider=provider, inputs=inputs)
-    rival_picks = _requested_picks(request, rival, provider=provider, inputs=inputs)
-    prices = {
-        int(str(row["player_id"])): int(str(row["price_tenths"]))
-        for _, row in inputs.players.iterrows()
-    }
-    # A window plans one transfer a week, the first week included, so the band is relaxed
-    # to what one transfer reaches. The decided week's feasible set is the same in the
-    # one-week problem, which answers in seconds what a window solve answers in minutes.
-    reached = _solve_within_free_transfers(
-        inputs,
-        projection,
-        held_squad_from_picks(picks, current_prices=prices),
-        rules,
-        rival_eleven=frozenset(int(value) for value in rival_picks.starting_xi),
-        floor=floor,
-        ceiling=ceiling,
-        transfer_cap=1,
-    )
-    if reached is None:
-        raise EntryError(
-            f"The {request.strategy!r} band cannot be reached with one transfer against "
-            f"entry {rival}; a window plans one transfer a week."
-        )
-    return reached[2]
-
-
-def _fifteen(payload: Mapping[str, object]) -> set[int]:
-    return {
-        int(str(player["player_id"]))
-        for key in ("starting_xi", "bench")
-        for player in _players(payload, key)
-    }
-
-
-def advise_rival_window(
-    request: AdviseEntryRequest,
-    *,
-    weight: int,
-    counts: Top100Counts | None,
-    provider: EntryPicksProvider,
-    inputs: RecommendationInputs,
-    projection: Projection,
-    rules: SeasonRules,
-    horizon_builder: HorizonBuilder | None,
-    control_payload: Mapping[str, object],
-    reference_payload: Mapping[str, object] | None = None,
-    applied_level: int | None = None,
-    pure_payload: Mapping[str, object] | None = None,
-) -> Top100Advice:
-    """A rival strategy over a three- or five-week window, at setting 0 or under a setting.
-
-    The band holds the decided week only, at the strictest level one transfer reaches
-    (``band_level_with_one_transfer``; ``applied_level`` hands in one already found). The
-    price is against the member's pure-points window at setting 0 (``control_payload``).
-    Under a setting, ``reference_payload`` is this same document at 0.
-
-    ``pure_payload`` is the pure-points window at this same setting. When its first week
-    already holds the band it is the banded plan too, exactly as the manager's word reads
-    whether it binds off the control: the best plan without the band, holding the band, is
-    a best plan with it. It is then restated as the strategy's document and no window is
-    solved again. It is used only when it holds the band; otherwise the window is solved.
-    """
-
-    if request.window == COMPUTED_WINDOW:
-        raise EntryError("This path is the rival strategy over a multi-week window.")
-    weight = validate_top100_weight(weight)
-    if weight and counts is None:
-        raise EntryError("A Top 100 setting needs the week's counts.")
-    floor, ceiling, rival = _band(request)
-    picks = _requested_picks(request, request.entry_id, provider=provider, inputs=inputs)
-    rival_picks = _requested_picks(request, rival, provider=provider, inputs=inputs)
-    rival_eleven = frozenset(int(value) for value in rival_picks.starting_xi)
-    rival_captain = int(rival_picks.captain)
-    expected = base_points(projection)
-    missing = sorted({*rival_eleven, rival_captain} - set(expected))
-    if rival_captain not in rival_eleven or missing:
-        raise EntryError(
-            f"Rival entry {rival} cannot be scored from this projection "
-            f"(captain outside the eleven, or players missing: {missing[:5]!r})."
-        )
-    applied = (
-        applied_level
-        if applied_level is not None
-        else band_level_with_one_transfer(
-            request, provider=provider, inputs=inputs, projection=projection, rules=rules
-        )
-    )
-    base = window_horizon(inputs, request.window, horizon_builder)
-    holds = pure_payload is not None and (
-        len(_fifteen(pure_payload) & rival_eleven) >= applied
-        if floor is not None
-        else len(_fifteen(pure_payload) & rival_eleven) <= applied
-    )
-    if pure_payload is not None and holds:
-        payload = copy.deepcopy(dict(pure_payload))
-        payload["mode"] = request.strategy
-        moves = payload.get("moves")
-        for move in moves if isinstance(moves, list) else []:
-            if move.get("reason_code") == "window_value":
-                move["reason_code"] = "mode_tradeoff"
-        # The selected plan holds this rival band, but the pure-points alternatives
-        # were not solved under it. Do not publish those as rival-feasible choices.
-        payload.pop("information_review", None)
-        payload["stated_limits"] = window_stated_limits(projection)
-        payload.pop("top100", None)
-        rows = payload.get("plan_weeks")
-        selected_total = math.fsum(
-            float(str(row["expected_points"])) - float(str(row["transfer_hit_points"]))
-            for row in (rows if isinstance(rows, list) else [])
-        )
-    else:
-        chosen_on = (
-            projection
-            if not weight or counts is None
-            else weighted_projection(projection, counts.counts, weight)
-        )
-        band = FirstWeekOverlap(
-            player_ids=rival_eleven,
-            minimum=applied if floor is not None else None,
-            maximum=applied if floor is None else None,
-        )
-        horizon = (
-            base if not weight or counts is None else weighted_horizon(base, counts.counts, weight)
-        )
-        plan = solve_window_plan(
-            picks, inputs, rules, horizon, window=request.window, first_week_overlap=band
-        )
-        weeks = _rebased_weeks(plan, base) if weight else tuple(plan.weeks)
-        payload = window_payload(
-            picks,
-            projection,
-            plan,
-            league_id=request.league_id,
-            window=request.window,
-            mode=request.strategy,
-            weeks=weeks if weight else None,
-            optimality_gap_published=not weight,
-            choice_points=base_points(chosen_on) if weight else None,
-        )
-        selected_total = _window_total(weeks)
-    _limits(payload, RIVAL_WINDOW_LIMIT)
-    note = _price(payload, control_payload=control_payload, selected_total=selected_total)
-    eleven = sorted(int(str(player["player_id"])) for player in _players(payload, "starting_xi"))
-    captain_row = payload.get("captain")
-    if len(eleven) != 11 or not isinstance(captain_row, Mapping):
-        raise EntryError("The window's first week publishes no eleven to compare with the rival.")
-    captain = int(str(captain_row["player_id"]))
-    mine = math.fsum(expected[player] for player in eleven) + expected[captain]
-    theirs = (
-        math.fsum(expected[player] for player in sorted(rival_eleven)) + expected[rival_captain]
-    )
-    payload["rival_label"] = f"entry-{rival}"
-    payload["rival_entry_id"] = rival
-    payload["overlap_count"] = len(_fifteen(payload) & rival_eleven)
-    payload["transfer_cap"] = 1
-    payload["overlap_target"] = floor if floor is not None else ceiling
-    payload["overlap_applied"] = applied
-    payload["plan_kind"] = "within_free_transfers"
-    payload["alternative_plan"] = None
-    payload["expected_gap_vs_rival"] = (
-        mine - float(str(payload.get("transfer_hit_points", 0.0)))
-    ) - theirs
-    payload["captain_agreement"] = captain == rival_captain
-    label = f"{request.strategy} vs {rival}, {request.window} weeks, Top 100 influence {weight}"
-    notes = [f"{label}: {note}"] if note else []
-    if weight and counts is not None:
-        _limits(payload, TOP100_LIMIT.format(weight=weight), TOP100_WINDOW_LIMIT)
-        _relabel_moves(payload, reference_payload, kept="mode_tradeoff")
-        payload["top100"] = _top100_block(
-            weight,
-            reference_payload is None or _signature(payload) != _signature(reference_payload),
-            counts,
-        )
-    return Top100Advice(weight, payload, notes=tuple(notes))

@@ -19,6 +19,7 @@ from squadopt.application.weekly_suggestion_eval import (
     week_document,
 )
 from squadopt.platform.history_documents import history_schema
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,7 +30,7 @@ def test_real_publication_carries_recorded_chip_moves_into_unsettled_history(
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
     with patch.object(review, "load_member_advice_record", wraps=load_member_advice_record) as read:
-        publish_league(request)
+        publish_league(request, league_documents=LEAGUE_DOCUMENTS)
     member_reads = [call for call in read.call_args_list if call.args[3] == 101]
     assert len(member_reads) == 1
     history = json.loads(

@@ -480,6 +480,7 @@
                       ]
                     },
                     "strategy": {
+                      "$comment": "The rival strategies ortak-koru and fark-yarat are read-only history.",
                       "enum": [
                         "saf-puan",
                         "ortak-koru",

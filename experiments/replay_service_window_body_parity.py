@@ -310,7 +310,8 @@ def worker_arm(instrument, context, member, window, seed, enabled, expected):
     store = SimpleNamespace(get=lambda address: spec if address == key else None)
     compute = build_advice_compute(contexts, store)
     original = advice.solve_window_plan
-    require(advice.SERVICE_WINDOW_POOL_REDUCTION_ENABLED is False, "Service default changed.")
+    switch = advice.SERVICE_WINDOW_POOL_REDUCTION_ENABLED
+    require(isinstance(switch, bool), "Service switch missing.")
     checked = []
 
     def observe(picks, inputs, rules, horizon, **options):

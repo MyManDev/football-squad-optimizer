@@ -14,10 +14,13 @@ from squadopt.contracts.league_tree import (
     PublishedLeague,
     device_plan_capture,
     device_plan_path,
-    device_plan_sha256,
-    find_league_tree,
     league_tree,
     league_tree_dir,
+)
+from squadopt.platform.storage.league_documents import (
+    LEAGUE_DOCUMENTS,
+    device_plan_sha256,
+    find_league_tree,
     legacy_tree_league_id,
     published_league_trees,
     read_league_directory,
@@ -122,29 +125,35 @@ def test_a_directory_says_which_leagues_the_site_publishes(tmp_path: Path) -> No
 def test_the_legacy_tree_is_adopted_once_and_refused_when_it_is_not_the_leagues(
     tmp_path: Path,
 ) -> None:
-    assert adopt_legacy_tree(tmp_path, 352490) is None
+    assert adopt_legacy_tree(tmp_path, 352490, league_documents=LEAGUE_DOCUMENTS) is None
     legacy = _legacy(tmp_path, 352490)
     (legacy / "history").mkdir()
     (legacy / "history" / "101.json").write_text("{}", encoding="utf-8")
-    assert adopt_legacy_tree(tmp_path, 352490) == ("adopted", tmp_path / "leagues" / "352490")
+    assert adopt_legacy_tree(tmp_path, 352490, league_documents=LEAGUE_DOCUMENTS) == (
+        "adopted",
+        tmp_path / "leagues" / "352490",
+    )
     assert not legacy.exists()
     assert (tmp_path / "leagues" / "352490" / "history" / "101.json").is_file()
-    assert adopt_legacy_tree(tmp_path, 352490) is None
+    assert adopt_legacy_tree(tmp_path, 352490, league_documents=LEAGUE_DOCUMENTS) is None
 
     # Another league's tree, or one that names no league, cannot be adopted.
     other = tmp_path / "other"
     _legacy(other, 7)
     with pytest.raises(LeagueDirectoryError, match="names league 7, not league 352490"):
-        adopt_legacy_tree(other, 352490)
+        adopt_legacy_tree(other, 352490, league_documents=LEAGUE_DOCUMENTS)
     unnamed = tmp_path / "unnamed"
     _legacy(unnamed, None)
     with pytest.raises(LeagueDirectoryError, match="names league None"):
-        adopt_legacy_tree(unnamed, 352490)
+        adopt_legacy_tree(unnamed, 352490, league_documents=LEAGUE_DOCUMENTS)
 
     # Beside a directory, a legacy tree is a leftover nothing lists.
     write_league_directory(tmp_path, [_league(352490)], generated_at_utc="x")
     leftover = _legacy(tmp_path, 352490)
-    assert adopt_legacy_tree(tmp_path, 352490) == ("removed", leftover)
+    assert adopt_legacy_tree(tmp_path, 352490, league_documents=LEAGUE_DOCUMENTS) == (
+        "removed",
+        leftover,
+    )
     assert not leftover.exists()
 
 

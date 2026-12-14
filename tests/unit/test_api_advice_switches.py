@@ -426,15 +426,11 @@ def test_the_word_outside_the_one_week_pure_points_plan_is_unsupported(
     assert world["queue"].jobs() == ()
 
 
-def test_the_menu_reaches_rival_windows_and_settings_on_every_strategy(tmp_path: Path) -> None:
+def test_the_menu_reaches_the_longest_weighted_window(tmp_path: Path) -> None:
     world = _world(tmp_path)
-    for body in (
-        {"strategy": "fark-yarat", "window": 3, "rival_entry_id": 2199732},
-        {"strategy": "ortak-koru", "window": 5, "rival_entry_id": 2199732, "top100_weight": 10},
-        {"strategy": "saf-puan", "window": 5, "top100_weight": 50},
-    ):
-        assert world["client"].post(ADVICE_URL, json=body).status_code == 202, body
-    assert len(world["queue"].jobs()) == 3
+    body = {"strategy": "saf-puan", "window": 5, "top100_weight": 50}
+    assert world["client"].post(ADVICE_URL, json=body).status_code == 202
+    assert len(world["queue"].jobs()) == 1
 
 
 @pytest.mark.parametrize(
@@ -482,8 +478,6 @@ def test_capabilities_say_what_may_be_asked_right_now(tmp_path: Path) -> None:
         "season": "2026-27",
         "gameweek": 3,
         "strategies": {
-            "fark-yarat": {"windows": [1, 3, 5], "requires_rival": True},
-            "ortak-koru": {"windows": [1, 3, 5], "requires_rival": True},
             "saf-puan": {"windows": [1, 3, 5], "requires_rival": False},
         },
         "top100": {"available": True, "weights": list(TOP100_WEIGHTS)},
@@ -516,7 +510,6 @@ def test_a_reader_wired_as_before_offers_no_switch(tmp_path: Path) -> None:
     )
     document = reader.league_capabilities(LEAGUE_ID)
     assert document["strategies"] == {
-        "fark-yarat": {"windows": [1], "requires_rival": True},
         "saf-puan": {"windows": [1, 3, 5], "requires_rival": False},
     }
     assert document["top100"] == {"available": False, "weights": [0]}

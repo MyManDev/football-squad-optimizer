@@ -60,7 +60,6 @@ from squadopt.evaluation import (
     ScoringPolicy,
     evaluate_prepared_folds,
     prepare_phase_c_component_folds,
-    read_phase_c_component_handoff,
 )
 from squadopt.evaluation.component_handoff import LOCKED_HOLDOUT_SEASON
 from squadopt.evaluation.participation_composition import (
@@ -78,6 +77,7 @@ from squadopt.evaluation.statistics import season_aware_moving_block_interval
 from squadopt.features import CrossSeasonConfig
 from squadopt.features.component_targets import START_TARGET_SUPPORTED_SEASONS
 from squadopt.optimization.models import SolverStatus
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction.component_dataset import (
     COMPONENT_FEATURE_CONFIG,
     build_component_modelling_frame,

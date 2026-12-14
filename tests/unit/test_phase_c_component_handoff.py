@@ -1,5 +1,6 @@
 """Tests for the Phase C OOF table/roster consumer boundary."""
 
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -8,12 +9,13 @@ import pandas as pd
 import pytest
 
 from squadopt.evaluation import (
+    DEVELOPMENT_OOF_CONTRACT_VERSION,
     OOF_ARTIFACT_COLUMNS,
     ROSTER_ARTIFACT_COLUMNS,
     EvaluationValidationError,
     evaluate_component_oof,
-    read_phase_c_component_handoff,
 )
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 
 
 def _artifacts(directory: Path) -> tuple[Path, Path, Path]:
@@ -187,3 +189,51 @@ def test_refuses_any_claim_that_the_locked_holdout_was_read(tmp_path: Path) -> N
 
     with pytest.raises(EvaluationValidationError, match="locked-holdout"):
         read_phase_c_component_handoff(table_path, roster_path, manifest_path)
+
+
+@pytest.mark.parametrize("development", [False, True])
+def test_compressed_table_is_parsed_from_its_verified_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, development: bool
+) -> None:
+    table, roster, manifest = _artifacts(tmp_path)
+    doc = _document(manifest)
+    raw = table.read_bytes()
+    contract = None
+    if development:
+        contract = DEVELOPMENT_OOF_CONTRACT_VERSION
+        doc.update(
+            contract_version=contract,
+            development_only=True,
+            weighting={"label": "equal", "model_version": doc["model_version"]},
+        )
+        raw = raw.replace(b"phase_c_component_oof_v1", contract.encode())
+    table = table.with_suffix(".csv.gz")
+    compressed = gzip.compress(raw)
+    table.write_bytes(compressed)
+    doc.update(table_file=table.name, table_sha256=hashlib.sha256(compressed).hexdigest())
+    _write_document(manifest, doc)
+
+    original = Path.read_bytes
+
+    def read_and_replace(path: Path) -> bytes:
+        contents = original(path)
+        if path == table:
+            # A replacement after the checksum read cannot change the returned rows.
+            path.write_bytes(b"replacement")
+        return contents
+
+    monkeypatch.setattr(Path, "read_bytes", read_and_replace)
+    handoff = read_phase_c_component_handoff(table, roster, manifest, development_contract=contract)
+    assert handoff.rows["season"].tolist() == ["2022-23"]
+    assert handoff.table_sha256 == doc["table_sha256"]
+    assert handoff.development_contract == contract
+
+
+def test_both_checksums_precede_table_schema_validation(tmp_path: Path) -> None:
+    table, roster, manifest = _artifacts(tmp_path)
+    doc = _document(manifest)
+    doc["table_column_dtypes"] = {}
+    _write_document(manifest, doc)
+    roster.write_bytes(roster.read_bytes() + b"\n")
+    with pytest.raises(EvaluationValidationError, match="Phase C roster checksum"):
+        read_phase_c_component_handoff(table, roster, manifest)
