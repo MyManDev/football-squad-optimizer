@@ -183,8 +183,6 @@ if (process.argv[2] === "build") {
           command.probe,
         );
         const pageClock = Math.round((command.run.cap_seconds + 15) * 1000);
-        // The outer timer: this process's clock around the page call, beside the page's own.
-        const outerStarted = performance.now();
         const result = await guardedBrowserSolve(
           () =>
             page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
@@ -203,7 +201,37 @@ if (process.argv[2] === "build") {
             elapsed_seconds: warmup.elapsed_seconds,
           },
           probe: kernelProbe,
-          outer_seconds: (performance.now() - outerStarted) / 1000,
+          ...result,
+        });
+      } else if (command.command === "admission-run") {
+        // One declared admission run: the scored request is the first solve of a new stage
+        // worker, with the page's clock at the cap and the outer clock just outside it; the
+        // kernel probe follows in the same worker, under the same cap.
+        if (!page || runtime !== "browser")
+          throw new Error("Admission runs need the dedicated worker context");
+        const solverVersion = await page.evaluate(() => window.deviceBenchmark.stagesFresh());
+        const pageClock = Math.round((command.run.cap_seconds + 15) * 1000);
+        const result = await guardedBrowserSolve(
+          () =>
+            page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
+              value: command.run,
+              ms: pageClock,
+            }),
+          replaceOwnContext,
+          pageClock + 15_000,
+        );
+        // A probe that cannot run leaves the run without one, which the reading treats as light.
+        const kernelProbe = await page
+          .evaluate(
+            ({ count, warmup }) => window.deviceBenchmark.stagesProbe(count, warmup),
+            command.probe,
+          )
+          .catch((error) => ({ milliseconds: null, error: String(error) }));
+        emit({
+          event: "stage_sample",
+          label: command.label,
+          solver_version: solverVersion,
+          probe: kernelProbe,
           ...result,
         });
       } else if (command.command === "stage-probe") {
