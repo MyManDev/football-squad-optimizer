@@ -736,7 +736,21 @@ it has no option to pass its refusal between two seasons. For this host the orde
    sudo systemctl enable --now weekly-schedule.timer
    ```
 
-The gate then starts gameweek 2's runs by itself, the first once gameweek 1 is over.
+The gate then starts gameweek 2's runs by itself, the first once gameweek 1 is over. Two things
+they use do not come with the pull, so see to both before that:
+
+- **The entry registry for the new season's leagues.** The leagues are listed in
+  `config/leagues.json`, which is tracked, so a change to the list comes with a pull. The
+  registry, `data/entries/registry.json`, is this host's own: until it is seeded from every
+  listed league, a run stops at its capture stage, and its refusal names the seed command
+  ([the weekly runbook](../../docs/weekly_runbook.md)).
+- **Gameweek 1's capture**, if it was taken on the PC. Send it here the way step 6 of the setup
+  sends the stores. The nightly backup then holds it, and the runs can settle gameweek 1's
+  outcomes, for which they need a capture from before its deadline:
+
+  ```sh
+  tar -czf - data/snapshots/<id> | ssh root@<ip> /usr/local/sbin/squadopt-receive
+  ```
 
 ## Stop it
 
@@ -763,5 +777,5 @@ The gate then starts gameweek 2's runs by itself, the first once gameweek 1 is o
   step), and a final run the gate reports missed (an alarm on #1093, exit 3).
 - **The season's end and the next one's start**: stopping the timer after the last deadline,
   the season-end capture and its copies, the forecast record's last settle and its release, the
-  next season's first gameweek, and starting the timer again once that gameweek's deadline has
-  passed ("The season's end").
+  next season's first gameweek and its leagues, and starting the timer again once that
+  gameweek's deadline has passed ("The season's end").
