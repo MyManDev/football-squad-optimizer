@@ -8,15 +8,17 @@ checks, each named by the key its alert carries:
 - ``disk``: the root file system is more than 80 % full;
 - ``backup``: the newest successful backup is older than 36 hours, or none has succeeded;
 - ``run``: the newest weekly run, by the gate's measurements, ended with a non-zero exit;
-- ``timer``: the gate's timer has not been active for 3 hours;
+- ``timer``: the gate's timer has not been active for 3 hours. Between seasons, while no cached
+  deadline lies ahead, it is meant to be off: the alert says so, at default priority;
 - ``capture``: a gameweek's deadline is 3 hours away and no capture was taken since the deadline
   before it. That is the one failure nothing can repair later.
 
-A check alerts when it turns bad, again once a day while it stays bad, and once when it is good
-again. Its state is kept in /var/lib/squadopt/watch/state.json. Each pass ends with a ping to
-healthchecks.io, so a host that cannot send anything is noticed from outside. The topic and the
-ping address come from /etc/squadopt/alert.env (README, "Backups and alerts"); this command prints
-neither. #1294 asked for it.
+A check alerts when it turns bad, again once a day while it stays bad (the timer between seasons
+once a week), and once when it is good again. Its state is kept in
+/var/lib/squadopt/watch/state.json. Each pass ends with a ping to healthchecks.io, so a host that
+cannot send anything is noticed from outside. The topic and the ping address come from
+/etc/squadopt/alert.env (README, "Backups and alerts"); this command prints neither. #1294 asked
+for it.
 """
 
 from __future__ import annotations
@@ -51,6 +53,7 @@ BACKUP_LIMIT = timedelta(hours=36)
 TIMER_GRACE = timedelta(hours=3)
 CAPTURE_LEAD = timedelta(hours=3)
 REPEAT = timedelta(hours=24)
+OFF_SEASON_REPEAT = timedelta(days=7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,8 +65,11 @@ class Reading:
     text: str
     #: For a check that is bad only once it has stayed bad this long.
     grace: timedelta = timedelta(0)
-    #: An alert is repeated for the same identity once a day, and a new identity alerts at once.
+    #: An alert is repeated for the same identity every `repeat`, and a new identity alerts at
+    #: once.
     identity: str = ""
+    repeat: timedelta = REPEAT
+    priority: str = "high"
 
 
 def _instant(text: str) -> datetime:
@@ -140,16 +146,6 @@ def read_run(lines: Iterable[str]) -> Reading:
     )
 
 
-def read_timer(active: bool) -> Reading:
-    return Reading(
-        "timer",
-        not active,
-        "The weekly schedule's timer has been off for 3 hours or more, so no run can start. "
-        "systemctl start weekly-schedule.timer, once nothing is being released by hand.",
-        grace=TIMER_GRACE,
-    )
-
-
 def next_deadlines(
     bootstrap: Mapping[str, Any], now: datetime
 ) -> tuple[datetime | None, datetime | None]:
@@ -162,6 +158,38 @@ def next_deadlines(
     before = [moment for moment in deadlines if moment <= now]
     after = [moment for moment in deadlines if moment > now]
     return (before[-1] if before else None, after[0] if after else None)
+
+
+def between_seasons(bootstrap: Mapping[str, Any], now: datetime) -> bool:
+    """Whether every cached deadline has passed; deadlines that cannot be read do not say so."""
+
+    try:
+        _, upcoming = next_deadlines(bootstrap, now)
+    except (KeyError, TypeError, ValueError):
+        return False
+    return upcoming is None
+
+
+def read_timer(active: bool, bootstrap: Mapping[str, Any], now: datetime) -> Reading:
+    if between_seasons(bootstrap, now):
+        return Reading(
+            "timer",
+            not active,
+            "The weekly schedule's timer is off, and no cached deadline lies ahead: the season is "
+            'over. Leave it off until a person starts the next season, as "The season\'s end" in '
+            "deploy/weekly-schedule/README.md says. This reminder comes once a week.",
+            grace=TIMER_GRACE,
+            identity="between_seasons",
+            repeat=OFF_SEASON_REPEAT,
+            priority="default",
+        )
+    return Reading(
+        "timer",
+        not active,
+        "The weekly schedule's timer has been off for 3 hours or more, so no run can start. "
+        "systemctl start weekly-schedule.timer, once nothing is being released by hand.",
+        grace=TIMER_GRACE,
+    )
 
 
 def newest_capture(snapshots: Path) -> datetime | None:
@@ -234,8 +262,9 @@ def decide(readings: Iterable[Reading], state: dict[str, Any], now: datetime) ->
             continue
         last = _instant(entry["alerted_at"]) if entry.get("alerted_at") else None
         fresh = entry.get("identity", "") != reading.identity
-        if last is None or fresh or now - last >= REPEAT:
-            alerts.append(Alert(reading.key, "high", f"SquadOpt {reading.key}", reading.text))
+        if last is None or fresh or now - last >= reading.repeat:
+            title = f"SquadOpt {reading.key}"
+            alerts.append(Alert(reading.key, reading.priority, title, reading.text))
             entry.update(alerted_at=_utc(now), identity=reading.identity)
     return alerts
 
@@ -335,7 +364,7 @@ def readings(now: datetime) -> list[Reading]:
         read_disk(shutil.disk_usage),
         read_backup(BACKUP_STAMP, now),
         read_run(lines),
-        read_timer(timer_active()),
+        read_timer(timer_active(), bootstrap, now),
         read_gate(),
         read_capture(bootstrap, newest_capture(SNAPSHOTS), now),
     ]
