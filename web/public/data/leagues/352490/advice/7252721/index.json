@@ -1,11 +1,11 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-12T05:36:43Z",
+  "generated_at_utc": "2026-12-15T11:49:37Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
     "season": "2026-27",
-    "gameweek": 15,
+    "gameweek": 16,
     "entry_id": 7252721,
     "window": 1,
     "windows": {
@@ -15,17 +15,17 @@
       "saf-puan"
     ],
     "rival_entry_ids": [
-      6654210
+      5349883
     ],
-    "default_rival_entry_id": 6654210,
+    "default_rival_entry_id": 5349883,
     "suggested_strategy": null,
     "computed": [],
     "unavailable": [],
     "menu": "device",
-    "source_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
+    "source_snapshot_id": "fpl-live-20261215T114556Z-066957a71e63",
     "chip_states": {
       "known": true,
-      "gameweek": 15,
+      "gameweek": 16,
       "states": {
         "wildcard": {
           "first_half": {
