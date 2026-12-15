@@ -5,6 +5,8 @@ import { row, term, type LpProblem, type LpTerm } from "./problem";
 import { reduceHorizonPool } from "./reduce";
 
 export type HorizonPoolMode = "reduced" | "full";
+/** "transport" adds the budget rows of `transportBudget`; "plain" is the product's model. */
+export type HorizonBudget = "plain" | "transport";
 
 export interface HorizonProblem extends LpProblem {
   /** Full-document indices: neither variable ids nor lexicographic ranks are compacted. */
@@ -139,6 +141,7 @@ export function horizonProblem(
   entry: DevicePlanEntry,
   window: 3 | 5,
   poolMode: HorizonPoolMode = "reduced",
+  budget: HorizonBudget = "plain",
 ): HorizonProblem {
   const inputs = horizonInputs(document, window);
   const { players, rules } = document;
@@ -289,5 +292,85 @@ export function horizonProblem(
       rules.max_free_transfers - bound,
     );
   }
+  if (budget === "transport") transportBudget(document, entry, window, problem);
   return problem;
+}
+
+/**
+ * Valid budget rows that keep every plan and tighten the relaxation.
+ *
+ * A week makes at most one move: a buy k paid for by a sale q of the same position, which
+ * needs (p_k - v_q)^+ <= b_(w-1), where an original lot sells at its captured basis and
+ * any other lot at the frozen price. For a position, let B(s) be the buy mass priced above
+ * s and S(s) the sale mass valued above s. At every plan the week's move gives
+ * sum over consecutive breakpoints s < s' of (s' - s) * max(0, B(s) - S(s)) = (p_k - v_q)^+,
+ * so that sum, taken over positions, is at most b_(w-1); a binary t_w_position_m stands
+ * above each B(s) - S(s). In the first week the bank is a constant, so no buy priced above
+ * s + bank can stay without a sale valued above s. The rows remove no plan: the optimum,
+ * every tie-break and the plan are the plain model's. They only remove fractional moves
+ * that the plain relaxation pays for in part.
+ */
+function transportBudget(
+  document: DevicePlanDocument,
+  entry: DevicePlanEntry,
+  window: number,
+  problem: HorizonProblem,
+): void {
+  const { players } = document;
+  const held = new Set(entry.held);
+  const basis = (i: number) => entry.sell_tenths[String(players[i]!.id)]!;
+  // Market sales count above the frozen price; an original lot's sale counts above its basis.
+  const sales = (w: number, i: number, s: number): LpTerm[] => {
+    const market = players[i]!.buy_tenths > s ? 1 : 0;
+    const terms = market ? [term(-1, horizonVariable("o", w, i))] : [];
+    const original = held.has(players[i]!.id) ? (basis(i) > s ? 1 : 0) : market;
+    if (original !== market) terms.push(term(market - original, horizonVariable("a", w, i)));
+    return terms;
+  };
+  const positions = [...new Set(problem.playerIndices.map((i) => players[i]!.position))];
+  for (let w = 0; w < window; w += 1) {
+    const budget: LpTerm[] = [];
+    for (const position of positions) {
+      const pool = problem.playerIndices.filter((i) => players[i]!.position === position);
+      const breaks = [
+        ...new Set(
+          pool.flatMap((i) =>
+            held.has(players[i]!.id)
+              ? [players[i]!.buy_tenths, basis(i)]
+              : [players[i]!.buy_tenths],
+          ),
+        ),
+      ].sort((a, b) => a - b);
+      for (let m = 0; m + 1 < breaks.length; m += 1) {
+        const s = breaks[m]!;
+        const t = `t${w}_${position}${m}`;
+        problem.binaries.push(t);
+        const terms = [term(1, t)];
+        for (const i of pool) {
+          if (players[i]!.buy_tenths > s) terms.push(term(-1, horizonVariable("i", w, i)));
+          terms.push(...sales(w, i, s).map((x) => term(-x.coefficient, x.variable)));
+        }
+        problem.rows.push(row(`transport${w}_${position}${m}`, terms, ">=", 0));
+        budget.push(term(breaks[m + 1]! - s, t));
+      }
+      if (w > 0) continue;
+      for (const s of breaks) {
+        const buys = pool.filter((i) => players[i]!.buy_tenths > s + entry.bank_tenths);
+        if (!buys.length) continue;
+        problem.rows.push(
+          row(
+            `first_pair_${position}${s}`,
+            [
+              ...buys.map((i) => term(1, horizonVariable("i", 0, i))),
+              ...pool.flatMap((i) => sales(0, i, s)),
+            ],
+            "<=",
+            0,
+          ),
+        );
+      }
+    }
+    if (w > 0) budget.push(term(-1, horizonVariable("b", w - 1)));
+    problem.rows.push(row(`transport_budget${w}`, budget, "<=", w === 0 ? entry.bank_tenths : 0));
+  }
 }

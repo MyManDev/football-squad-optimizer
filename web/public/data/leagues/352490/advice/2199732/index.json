@@ -1,11 +1,11 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-11T02:04:54Z",
+  "generated_at_utc": "2026-12-15T11:49:37Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
     "season": "2026-27",
-    "gameweek": 15,
+    "gameweek": 16,
     "entry_id": 2199732,
     "window": 1,
     "windows": {
@@ -22,10 +22,10 @@
     "computed": [],
     "unavailable": [],
     "menu": "device",
-    "source_snapshot_id": "fpl-live-20261211T020107Z-e3b0bf2f2e2e",
+    "source_snapshot_id": "fpl-live-20261215T114556Z-066957a71e63",
     "chip_states": {
       "known": true,
-      "gameweek": 15,
+      "gameweek": 16,
       "states": {
         "wildcard": {
           "first_half": {
@@ -43,8 +43,8 @@
         },
         "freehit": {
           "first_half": {
-            "state": "available",
-            "gameweek": null,
+            "state": "used",
+            "gameweek": 15,
             "start_event": 2,
             "stop_event": 19
           },
