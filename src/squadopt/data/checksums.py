@@ -5,16 +5,10 @@ settled-outcomes table all record the SHA-256 of the exact bytes on disk, and th
 agree on what that means so a manifest written by one module can be checked by another.
 """
 
-import hashlib
 from pathlib import Path
 
+from squadopt.data.digests import sha256_of_bytes as sha256_of_bytes
 from squadopt.data.errors import DataSourceError
-
-
-def sha256_of_bytes(content: bytes) -> str:
-    """Return the lowercase hex SHA-256 digest of raw bytes."""
-
-    return hashlib.sha256(content).hexdigest()
 
 
 def compute_table_sha256(path: Path) -> str:

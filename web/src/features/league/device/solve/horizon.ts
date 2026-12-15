@@ -4,6 +4,7 @@ import {
   horizonProblem,
   horizonRanks,
   horizonVariable,
+  type HorizonBudget,
   type HorizonPoolMode,
 } from "../lp/horizon";
 import { chosenIds, EXACT, lpText, row, type LpSolver, type Solution } from "../lp/problem";
@@ -52,13 +53,14 @@ export function solveHorizon(
   window: 3 | 5,
   now: () => number = () => performance.now(),
   poolMode: HorizonPoolMode = "reduced",
+  budget: HorizonBudget = "plain",
 ): DeviceHorizonAnswer {
   const started = now();
   const document = inSolverOrder(published);
   const inputs = horizonInputs(document, window);
   // Only the horizon LP is reduced. Reporting, hold value and attributed moves
   // continue to use the complete solver-order document below.
-  const problem = horizonProblem(document, entry, window, poolMode);
+  const problem = horizonProblem(document, entry, window, poolMode, budget);
   let solution = proved(solver, problem, "plan");
   const primary = valueOf(problem.objective, solution.Columns);
   const fixed = [row("primary_optimum", problem.objective, "=", primary)];

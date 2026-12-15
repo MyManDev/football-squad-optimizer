@@ -7,9 +7,8 @@ from typing import Literal
 
 from squadopt.application.entries import EntryRegistry
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE, gameweek_deadlines, next_open_deadline
 from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import gameweek_deadlines, next_open_deadline
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 from squadopt.features.rotation_evidence import (
     CONTRACT_VERSION as ROTATION_EVIDENCE_CONTRACT_VERSION,

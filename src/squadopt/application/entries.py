@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Protocol
 
-from squadopt.data.sources.fpl_live import fpl_captured_league_standings
+from squadopt.data.payloads.fpl_live import fpl_captured_league_standings
 from squadopt.live.free_hit import FREE_HIT_CHIP, played_free_hit_last_week
 from squadopt.live.rules import CHIP_NAMES, SeasonRules
 from squadopt.live.transfers import HeldSquad

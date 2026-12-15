@@ -1,0 +1,176 @@
+% Supplementary material for "What Does the Fantasy Crowd Add to an Exact Squad Planner?"
+% Build: after the tables step, pdflatex three times from this directory with -output-directory ../../artifacts/paper_crowd.
+\documentclass[11pt,a4paper]{article}
+% No build date, file identifier or engine banner in the PDF, so the file names no machine or
+% time. These primitives exist in pdfTeX only; another engine builds with a warning.
+\ifdefined\pdfinfoomitdate
+  \pdfinfoomitdate=1
+  \pdftrailerid{}
+  \pdfsuppressptexinfo=-1
+\else
+  \GenericWarning{}{Build this file with pdflatex: another engine keeps the build date and file identifier}
+\fi
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{placeins}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\pending}[1]{\textcolor{gray}{[#1]}}
+\newcommand{\datadir}{../../artifacts/paper_crowd}
+% A table body is read with the primitive input, which a tabular accepts before a rule.
+\makeatletter\newcommand{\tablebody}[1]{\@@input \datadir/#1 }\makeatother
+\input{\datadir/numbers.tex}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\emergencystretch=2em
+
+\title{Supplementary Material: What Does the Fantasy Crowd Add to an Exact Squad Planner?}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{The Planner's Programme}
+\label{sec:formulation}
+
+Let $N$ be the players of a gameweek, each with a position $g(i)\in\{\mathrm{GK},\mathrm{DEF},\mathrm{MID},\mathrm{FWD}\}$, a club $k(i)$, a price $p_i$ in tenths of a million and a forecast $m_i\ge 0$ of expected points. The forecast is scaled to an integer, $\hat m_i=\lfloor 1000\,m_i+\tfrac12\rfloor$. Three binary variables describe a decision: $x_i$ (in the squad), $y_i$ (starts) and $c_i$ (captain). The planner solves
+\begin{align}
+\max_{x,y,c}\quad & \sum_{i\in N}\hat m_i\,\bigl(y_i+c_i\bigr)+\tfrac{1}{10}\sum_{i\in N}\hat m_i\,\bigl(x_i-y_i\bigr) \label{eq:objective}\\
+\text{subject to}\quad & \sum_{i\in N}x_i=15,\qquad \sum_{i:\,g(i)=g}x_i=n_g\quad\text{for each position } g, \\
+& \sum_{i:\,k(i)=k}x_i\le 3\quad\text{for each club } k,\qquad \sum_{i\in N}p_i\,x_i\le 1000,\\
+& \sum_{i\in N}y_i=11,\qquad \ell_g\le\sum_{i:\,g(i)=g}y_i\le u_g\quad\text{for each position } g,\\
+& \sum_{i\in N}c_i=1,\qquad c_i\le y_i\le x_i\quad\text{for each } i,\\
+& x_i,y_i,c_i\in\{0,1\},
+\end{align}
+with squad counts $n=(2,5,5,3)$ and starting bounds $\ell=(1,3,2,1)$ and $u=(1,5,5,3)$ for goalkeepers, defenders, midfielders and forwards. The captain's forecast enters the objective a second time through $c_i$, and the bench enters at a tenth of its forecast. Among optimal solutions a second solve with the objective fixed at its optimum chooses lexicographically by a fixed player order: the captain first, then the starters, then the squad, so equal objectives never leave the choice to the solver. The vice-captain is the starter with the second-highest forecast, and the bench is ordered with the goalkeeper first and the outfield players by forecast.
+
+The programme is solved by CP-SAT, the constraint programming solver of OR-Tools 9.15, with one search worker at seed 0. Its budget is a ladder of limits on the solver's deterministic time, 5, 20, 80 and 320 units, climbed until a rung proves the optimum. Deterministic time counts the solver's work in units the solver scales to approximate seconds; because it counts work rather than time, which decisions are proved does not depend on the machine or its load. A wall-clock guard of 3,600 seconds a rung exists only to stop a runaway solve, and a decision any of whose rungs reached it would count as unproved; on the development gameweeks the longest single solve took \devLongestSolve\ seconds. Of \devSolves\ development solves, \devSolvesProved\ were proved; the per-gameweek values in the supplementary package name the others.
+
+\paragraph{The Crowd's Squad:} The template maximizes the total holding share of fifteen legal players under the same squad, club and budget rules, then the total share of a legal eleven within them, each as a proved optimum under the ladder's top work limit, with the same lexicographic tie-break. Its captain and vice-captain are its two most-held starters.
+
+\paragraph{The Crossed Squads:} The two crossed squads of Section~5 keep a squad, an eleven and a bench and re-choose only the captain and vice-captain. The planner's eleven under the crowd's rule takes its two most-held starters; the crowd's eleven under the planner's rule takes the two starters the planner's forecast rates highest. Ties go to the lower player identifier.
+
+\section{The Component Forecast}
+\label{sec:component}
+
+The component forecast is built from three regularized linear models of player-gameweeks: a logistic regression for the probability that a player appears, and ridge regressions for his minutes and his points if he appears, fitted on the rows in which he appeared. The forecast is the appearance probability times the points if he appears, so the minutes model does not enter it, and a player whose club has no fixture in the gameweek gets zero. Every model reads the same features, standardized on its training rows: the player's mean minutes, mean points and share of gameweeks with an appearance over his last three and his last five gameweeks of the season, each from gameweeks before the one forecast; his price; and the number of his club's fixtures in the gameweek and how many of them are at home. Position is not a feature. The logistic regression has an inverse penalty of 1 and each ridge regression a penalty of 1, and nothing was tuned.
+
+The development forecasts are out of fold. For each decision gameweek the three models are fitted on every row of 2021--22 to 2024--25 strictly before it, and they forecast that gameweek's rows, so no row is forecast by a model that saw it. A row without features, such as a player's first gameweek of the season, has no component forecast, and neither has any row of a gameweek whose earlier rows are too few to fit the models; such rows take the ridge forecast of the main text. Of the \compRows\ player-gameweeks of the \devFolds\ decision gameweeks, \compFallbackRows, or \compFallbackPercent\%, did so. The forecasts were frozen with their evaluation of \compEvaluatedOn, which recorded their checksum, and this study reads them by that checksum.
+
+For 2026--27 the published forecast, the season forecast of the main text, differs from these forecasts in three ways. First, it adds a defensive-contribution term to the same models, fitted once on earlier seasons. For each of a player's fixtures the term is his appearance probability times the points the rules award for a defensive contribution times his rate of earning them per appearance in the season's settled fixtures, shrunk towards his position's rate with the weight of 20 appearances. Second, it applies the availability news of the capture it is built from: a stated chance of playing or, failing one, a flag such as injured or suspended multiplies the player's appearance probability and his forecast, and within each club the appearances so removed are returned to the fit players, goalkeepers and outfield players apart, by one shared step on the log-odds scale of their appearance probabilities. Third, a player the models do not cover takes, in place of the ridge forecast, a blend of his season-to-date record with his earlier seasons', minutes and scoring rate blended separately with declared weights. Its selection optimism is reported with the season reading.
+
+\section{The Registered Season Test}
+\label{sec:protocol}
+
+\paragraph{Question:} For single-gameweek squads chosen afresh from the opening budget by the exact planner, does adding the share of managers holding each player and the week's net transfers into him raise realized official points by at least 1.5 points a gameweek?
+
+\paragraph{Population:} Season 2026--27, gameweeks 15 to 38. The recalibrations for gameweek $t$ use every earlier non-void gameweek from gameweek 6, so gameweek 15 trains on nine gameweeks and gameweek 38 on up to thirty-two. The outcome of a scored gameweek reaches its own decisions in no way.
+
+\paragraph{Inputs:} The authors publish the component forecast before every deadline in a public record, withheld for review, which names for each gameweek the capture of the game's public player list that its last forecast before the deadline was built from. Each gameweek is bound to that capture and to the stored forecast for it that reproduces every published value; the capture must precede the publication and both the deadline, and exactly one stored forecast must reproduce the published values. A gameweek published under the registered forecast, the season forecast of the main text, is used as published. One published under its base, the same forecast without the defensive-contribution term, is rebuilt as the season forecast from the same capture: the term is added, as the published forecast itself does from gameweek 15, and the availability news and the return of removed appearances are applied to the result. A gameweek whose published forecast came from another model is bound through the registered forecast or, failing that, its base, stored for the same capture, and through gameweek 38 the authors store one of the two for every capture from which a gameweek's last forecast before its deadline is built. A gameweek that cannot be bound in one of these ways, or whose captured points differ from the record's, is void: it neither trains nor scores, and is listed with its reason. A capture or stored forecast the record points at that is missing or fails its checks, or a scored gameweek whose outcome is not yet checked, stops the reading instead. The crowd's terms come from the capture's public player list: the holding share, the transfers in and out since the previous deadline and the number of managers. Official points are the game's settled points as checked in the same public record, and every captured point total must equal the record's.
+
+\paragraph{Forecasts, Solver and Reading:} The three forecasts, the ladder and the three-outcome reading are those of Sections~3 and~5. The registered reading uses every scored gameweek and stands only if the gameweeks whose three forecasts were all proved read the same; otherwise, and with fewer than 16 scored gameweeks, it is undetermined. It is read once, after gameweek 38 is settled and checked, and every number for one quantity comes from that one run. Reported beside it, without bearing on the reading: crowd-calibrated minus base, calibrated minus base and the template minus base, each with the same intervals; each forecast's selection optimism; how many starters and captains the crowd's terms changed; the two recalibrations' coefficients each gameweek; and each gameweek's capture time before the deadline.
+
+\paragraph{Prior Evidence:} Before the protocol was fixed, no point total had been computed, on any gameweek, development or live, for a forecast that adds the crowd's terms. Three earlier measurements bear on the expected answer: an earlier run of the split of the crowd's gap into the eleven and the captain, in which the component planner showed no selection optimism and the crowd's squad was behind it; a scan of forecast residuals in which the lagged holding share explained little of an older forecast's error; and an audit that found no development gameweek whose crowd fields can be dated before its deadline. On this evidence the protocol states the expected reading as \emph{less than the margin} or \emph{undetermined}.
+
+\paragraph{Publication:} The protocol, its code and its power statement were first placed in a public repository, withheld for review, on \pubTime, \pubLeadHours\ hours before the deadline of gameweek 15. The SHA-256 checksum of the declaration as first made public, with LF line endings, is
+\begin{center}\footnotesize\texttt{\pubSha}\end{center}
+Four amendments followed, all after the development outcomes had been seen. The first, on \amendOneTime, \amendOneLeadHours\ hours before that deadline, lists the failures that void a gameweek, adds the duty to store the registered forecast or its base for every capture from which a gameweek's last forecast before its deadline is built, and fixes the code that takes the reading by the checksums of its three files. It also lists the two changes made to that code since the first publication, a check that recomputes a run's summaries from its stored rows and a move of the code that reads the frozen forecasts, neither of which changed a rule. The second, on \amendTwoTime, \amendTwoLeadHours\ hours before the deadline, restores two stops that the first had turned into an undetermined reading: the reading stops before anything is written when no gameweek can be scored, or when the stored forecasts of one model reproduce the published values in none of its gameweeks, since either points to a wrong data path or changed code. It also gives each check a gameweek can fail its own reason, lists the void gameweeks in the reading's report, makes the reading name the version of the code it runs at and every change since the first amendment to the code it uses, and gives the new checksum of the script that takes the reading, the only one of the three files it changed. The third, on \amendThreeTime, \amendThreeLeadHours\ hours before the deadline, stops the reading before its first solve, instead of voiding gameweeks, when a file the public record points at is missing or broken, when a scored gameweek's outcome is not yet checked, or when a gameweek the dry run built no longer gives the forecasts it gave then; narrows the stop on replay to a gameweek whose stored forecasts are all of one model, so that a forecast built and never published cannot stop the reading; refuses code it cannot name; says how the last gameweek's outcome is checked; and gives the new checksum of the same script, the other two files again keeping theirs. The fourth, on \amendFourTime, \amendFourLeadHours\ hours before the deadline, changes no code. It replaces the third's provision that a later amendment could name a file lost for good and void its gameweek: before the reading, a missing or broken file is searched for in three named copies, one that passes its check is copied in unchanged, and a file found intact in none of them stops the reading, so that no reading is made and no gameweek is voided by amendment. It also reports that gameweeks 6 to 14 were bound and their outcomes settled on a copy of the data, with no void gameweek and no difference from the dry run, and that no contrast was computed. No amendment changes the question, the forecasts, the crowd's terms, the population, the ladder, the margin or the rule. The declaration in its final form, with its amendments and their receipts, was registered with the Open Science Framework on 10 December 2026, embargoed and withheld for review, before the deadline of gameweek 15. Its checksum, with LF line endings, is
+\begin{center}\footnotesize\texttt{\protocolSha}\end{center}
+
+\section{Power Without Scoring Any Decision}
+\label{sec:power}
+
+The dry run fitted each gameweek's recalibrations on earlier realized points, as the test does, and decided every gameweek without scoring any decision. Table~\ref{tab:dry} gives its counts: for each population the gameweeks decided, those in which the crowd's terms changed at least one starter and the captain, the mean number of starters changed, the null spread and the power of the reading at 24 scored gameweeks when the crowd adds nothing, and the gameweeks that would give the reading a power of 0.80.
+
+\begin{table}[h]
+\centering
+\caption{The dry run, which decided every gameweek without scoring any.}
+\label{tab:dry}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Population & Weeks & Starter & Captain & Starters & Spread & Power & For 0.80 \\
+\midrule
+\tablebody{tableS1.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Intervals at Three Seeds}
+\label{sec:seeds}
+
+Each interval is drawn from a resampling stream keyed by the seed and by this study's name, so a study of the same gameweek values under another name prints other intervals at the same seed; every interval here and in the main text is drawn under this study's name.
+
+\begin{table}[h]
+\centering
+\caption{Every interval of Tables~1 to~3 of the main text, and of the two derived gaps, at bootstrap seeds 0, 1 and 2.}
+\label{tab:seeds}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Quantity & Seed 0 & Seed 1 & Seed 2 \\
+\midrule
+\tablebody{tableS2.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Circular Blocks}
+\label{sec:circular}
+
+The moving-block bootstrap of the main text never lets a block cross a season's end, so a season's first and last gameweeks fall in fewer blocks than its middle ones. In a season of 24 scored gameweeks, as in the season test, the first and last enter the resamples at an expected weight of \blockEdgeWeight\ against \blockMiddleWeight\ for a middle gameweek, and the resampled means can then sit off the sample mean: for the crowd's squad minus the ridge planner with the previous round's holdings they average \devRidgeLagTotalResampleMean, against a sample mean of \devRidgeLagTotal, and for the ridge forecast's squad-scale optimism, which averaged \optRidgeSquadEdgeMean\ points a gameweek in the seasons' first and last gameweeks against \optRidgeSquadMiddleMean\ in the others, they average \optRidgeSquadResampleMean, against \optRidgeSquad. Circular blocks wrap around a season's end and so weigh every gameweek alike. Table~\ref{tab:circular} repeats Table~1 of the main text with circular blocks at seed 0, and Table~\ref{tab:circularopt} the squad-scale optimism of Table~2 at the three seeds, both under the same stream. \circularSentence\ The registered reading keeps its declared method.
+
+\begin{table}[h]
+\centering
+\caption{Table~1 of the main text with circular blocks: the crowd's squad minus each planner's, points a gameweek, 90\% intervals at seed 0.}
+\label{tab:circular}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Planner & Round & Total & Eleven & Captain \\
+\midrule
+\tablebody{tableS3.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{The squad-scale selection optimism of Table~2 of the main text with circular blocks: each forecast's mean, points a gameweek, and its 90\% intervals at bootstrap seeds 0, 1 and 2.}
+\label{tab:circularopt}
+\small
+\begin{tabular}{@{}lrccc@{}}
+\toprule
+Forecast & Mean & Seed 0 & Seed 1 & Seed 2 \\
+\midrule
+\tablebody{tableS4.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Seasons}
+\label{sec:seasons}
+
+\begin{table}[h]
+\centering
+\caption{Season means, points a gameweek, with the number of gameweeks in brackets: the crowd's squad minus the form-window and component planners with the previous round's holdings, and the primary contrast of the transfer test.}
+\label{tab:seasons}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Season & Crowd $-$ form window & Crowd $-$ component & Crowd-calibrated $-$ calibrated \\
+\midrule
+\tablebody{tableS5.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

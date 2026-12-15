@@ -51,7 +51,6 @@ would bless them.
 """
 
 import contextlib
-import hashlib
 import json
 import logging
 import math
@@ -68,9 +67,10 @@ import pandas as pd
 
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import replace_retrying
+from squadopt.data.digests import sha256_of_bytes as _digest
 from squadopt.data.errors import DataError, RenameRefusedError
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, live_event_outcomes, live_payload
 from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_event_outcomes, live_payload
 from squadopt.evaluation.models import EvaluationValidationError, ScoringBasis
 from squadopt.evaluation.scoring import complete_optimization_decision
 from squadopt.live.errors import LedgerError as LedgerError
@@ -101,10 +101,6 @@ STALE_STAGING_SECONDS: Final = 3600.0
 """A staging directory older than this belongs to a writer that died; it is pruned."""
 STALE_LOCK_SECONDS: Final = 900.0
 """A lock older than this belongs to a writer that died; it is broken, once."""
-
-
-def _digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def _replace_retrying(source: Path, destination: Path) -> None:

@@ -6,6 +6,8 @@ whether the result is positive or not. Its code is the laboratory side tree of t
 [architecture overview](../../ARCHITECTURE.md#3-the-research-arm-and-the-three-tiers)), its
 runners live in `scripts/`, and its records are committed under `docs/`.
 
+The [service window pool confirmation](service_window_pool_confirm_prereg.md) declares the second independent timing and plan comparison.
+
 ## Programmes
 
 | Programme | Entry point |
@@ -87,6 +89,7 @@ reaches, and a backticked name is not a link.
 | [Single sequential seed](single_seed_lookahead_protocol.md) | Recorded in [results of 2026-10-01](single_seed_lookahead_results_2026-10-01.md) |
 | [Three-week repair](triple_repair_protocol.md) | Recorded in [triple refinement measurement](triple_refinement_measurement.md) |
 | [Planner policy chain](planner_policy_chain_prereg.md) | Read after GW20 (interim) and GW38 (final); no record yet |
+| [Crowd choices and an exact planner, GW15 to GW38](crowd_transfer_prereg.md) | Read once after GW38; no record yet. Outcome-free [dry run](crowd_transfer_dry_run.md); exploratory [development reading](crowd_transfer_development.md) with its [note](crowd_transfer_development_note.md) |
 | [Published fixture difficulty, live](published_difficulty_live_prereg.md) | Runner described in [the live runner](published_difficulty_live_runner.md); no record yet |
 | [Available attacking shares](football_available_shares_prereg.md) | No record names it yet |
 | [Mean-reversion discount for later plan weeks](mean_reversion_discount_prereg.md) | Recorded in [mean-reversion discount](mean_reversion_discount.md): measured, not certified |
@@ -95,10 +98,13 @@ reaches, and a backticked name is not a link.
 | [A held free transfer's value computed each week](component_computed_banked_value_prereg.md) | Recorded in [computed banked value](component_computed_banked_value.md) |
 | [A carried free transfer valued by a Bellman model](component_banked_value_model_prereg.md) | Recorded in [Bellman model](component_banked_value_model.md): not separable from 1.12, the owner chooses |
 | [HiGHS on the current window model](window_solver_highs_current_prereg.md) | Recorded in [HiGHS on the current window model at GW7](window_solver_highs_current.md): a switch is supported on the server, device verdict carried from #1083 |
+| [Stage starts for the device window plans](device_window_start_prereg.md) | Recorded in [stage starts](device_window_start.md): help over five weeks at FT1, no effect over three weeks |
+| [Budget rows for the device window plans](device_budget_rows_prereg.md) | Recorded in [budget rows](device_budget_rows.md): help over five weeks, no effect shown over three weeks, same answer in all 20 cells |
 | [Team-match block resampler for component scenarios](team_match_block_sampler_prereg.md) | Recorded in [the calibration reading](team_match_block_sampler.md) and [the fidelity diagnostic](team_match_block_sampler_fidelity.md) |
 | [Rank-conditional shrinkage of expected points](rank_conditional_shrinkage_prereg.md) | Recorded in [rank-conditional shrinkage](rank_conditional_shrinkage.md): measured, not certified |
 | [Joint team-match sampler, zero atom and club block in one draw](moe_sampler_prereg.md) | Recorded in [the calibration reading](moe_sampler.md) and [the fidelity diagnostic](moe_sampler_fidelity.md): `candidate_within_gates` at the frozen seed 0, measured, not certified; not robust across seeds (added after the result, 2026-10-18, at `d3b9dab1`) and not a basis for a pin |
 | [Club-news join counts of the GW8 decision run](club_news_join_counts_gw8_prereg.md) | Recorded in [the GW8 reading](club_news_join_counts_gw8.md): 5 unique joins, no unmatched or ambiguous identities; 3 unapplied statements, routing #1006 items 3, 7, 4 and 10 |
+| [Crowd gap two by two: eleven or captain, same-week or lagged ownership](crowd_gap_two_by_two_prereg.md) | Recorded in [the two-by-two reading](crowd_gap_two_by_two.md): reading (c), no crowd edge over the component base |
 
 ## Reproducing a record
 

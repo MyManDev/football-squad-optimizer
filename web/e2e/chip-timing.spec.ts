@@ -31,6 +31,8 @@ const COPY = MESSAGES.tr.leagueMembers;
  * CHIP_TIMING_ALL_MEMBERS=1.
  */
 const ALL_MEMBERS = process.env.CHIP_TIMING_ALL_MEMBERS === "1";
+/** Late in a half of the season there may be no chip left, so no card to draw. */
+const ALL_PLAYED = "every member has played every chip open this gameweek";
 const read = <T>(path: string): T => JSON.parse(readFileSync(path, "utf-8")) as T;
 
 interface Published {
@@ -228,11 +230,13 @@ test("shipped members' chip timing is read on the device, beside the chip contro
 }) => {
   test.setTimeout(ALL_MEMBERS ? 600_000 : 120_000);
   const { tree, members: shipped } = shippedMembers();
+  const holders = shipped.filter((member) => member.held > 0).length;
+  test.skip(holders === 0, ALL_PLAYED);
   const members = walked(shipped);
   const claim = shippedClaim();
   const gameweek = read<{ payload: { gameweek: number } }>(join(tree.root, "members.json")).payload
     .gameweek;
-  expect(members.length).toBe(ALL_MEMBERS ? shipped.length : 2);
+  expect(members.length).toBe(ALL_MEMBERS ? shipped.length : Math.min(2, holders));
   await openPage(page, claim, gameweek);
   const timings: ({ entry: number; chips: number } & Omit<Run, "requested" | "gains">)[] = [];
   let scanned = false;
@@ -322,7 +326,7 @@ test("a league tree with no advice index shows the card from the device alone", 
     (a, b) =>
       (shownChips(b.published).length || b.held) - (shownChips(a.published).length || a.held),
   )[0]!;
-  expect(chosen.held).toBeGreaterThan(0);
+  test.skip(chosen.held === 0, ALL_PLAYED);
   const person = roster.members.find((member) => member.entry_id === chosen.entryId)!;
   await openPage(
     page,
