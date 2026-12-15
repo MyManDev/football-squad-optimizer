@@ -20,7 +20,9 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -48,8 +50,17 @@ START_THE_TIMER = (
 )
 LEAVE_THE_TIMER = (
     "The weekly schedule's timer is off, and no cached deadline lies ahead: the season is over. "
-    'Leave it off until a person starts the next season, as "The season\'s end" in '
-    "deploy/weekly-schedule/README.md says. This reminder comes once a week."
+    "Leave it off until the next season's gameweek 1 is published by hand and its deadline has "
+    'passed, then start it: "The season\'s end" in deploy/weekly-schedule/README.md says how. '
+    "This reminder comes once a week."
+)
+#: The newest line of the gate's measurements, for a run that failed.
+FAILED_RUN = json.dumps(
+    {
+        "run_id": "2026-27-gw38-tuesday-20270529T0200Z",
+        "exit_code": 1,
+        "stage": "weekly run: league",
+    }
 )
 BASH = shutil.which("bash")
 needs_bash = pytest.mark.skipif(
@@ -195,6 +206,7 @@ def test_a_new_failed_run_alerts_at_once_and_the_same_one_only_daily(watch: Modu
     assert watch.decide([failed], state, NOW + timedelta(hours=1)) == []
     second = watch.read_run([line("2026-27-gw11-tuesday-20261114T0200Z", 1, "weekly run: league")])
     assert len(watch.decide([second], state, NOW + timedelta(hours=2))) == 1
+    assert len(watch.decide([second], state, NOW + timedelta(hours=26))) == 1
     assert not watch.read_run([]).bad
 
 
@@ -265,25 +277,31 @@ def test_no_capture_since_the_last_deadline_alerts_three_hours_before_the_next(
 
 def test_the_timer_and_the_disk_use_their_limits(watch: ModuleType) -> None:
     state: dict[str, object] = {}
-    off = watch.read_timer(False, SEASON, NOW)
+    off = watch.read_timer(False)
     assert watch.decide([off], state, NOW) == []
     assert watch.decide([off], state, NOW + timedelta(hours=2, minutes=59)) == []
     assert len(watch.decide([off], state, NOW + timedelta(hours=3))) == 1
-    assert not watch.read_timer(True, SEASON, NOW).bad
+    assert len(watch.decide([off], state, NOW + timedelta(hours=27))) == 1
+    assert not watch.read_timer(True).bad
     assert watch.read_disk(lambda path: (100, 80, 20)).bad is False
     assert watch.read_disk(lambda path: (100, 81, 19)).bad is True
 
 
 def _alerts_over(
-    watch: ModuleType, bootstrap: dict[str, Any], start: datetime, days: int
+    watch: ModuleType,
+    check: Callable[..., Any],
+    bootstrap: dict[str, Any],
+    start: datetime,
+    days: int,
 ) -> list[tuple[timedelta, str, str]]:
-    """Each alert of a timer that is off from `start`, over every five-minute pass of `days`."""
+    """Each alert of one check over every five-minute pass of `days` from `start`."""
 
     state: dict[str, object] = {}
     sent = []
     for step in range(days * 24 * 12 + 1):
         now = start + timedelta(minutes=5 * step)
-        for alert in watch.decide([watch.read_timer(False, bootstrap, now)], state, now):
+        reading = check(off_season=watch.between_seasons(bootstrap, now))
+        for alert in watch.decide([reading], state, now):
             sent.append((now - start, alert.priority, alert.text))
     return sent
 
@@ -291,30 +309,44 @@ def _alerts_over(
 def test_a_timer_that_is_off_while_a_deadline_lies_ahead_alerts_high_and_daily(
     watch: ModuleType,
 ) -> None:
-    sent = _alerts_over(watch, SEASON, NOW, 3)
+    sent = _alerts_over(watch, partial(watch.read_timer, False), SEASON, NOW, 3)
     assert [(after, priority) for after, priority, _ in sent] == [
         (timedelta(days=day, hours=3), "high") for day in range(3)
     ]
     assert {text for _, _, text in sent} == {START_THE_TIMER}
 
 
-def test_between_seasons_the_timer_s_alert_says_it_stays_off_and_comes_weekly(
+def test_between_seasons_the_timer_s_alert_says_when_to_start_it_and_comes_weekly(
     watch: ModuleType,
 ) -> None:
-    sent = _alerts_over(watch, SEASON, LAST_DEADLINE, 22)
+    sent = _alerts_over(watch, partial(watch.read_timer, False), SEASON, LAST_DEADLINE, 22)
     assert [(after, priority) for after, priority, _ in sent] == [
         (timedelta(days=day, hours=3), "default") for day in (0, 7, 14, 21)
     ]
     assert {text for _, _, text in sent} == {LEAVE_THE_TIMER}
-    assert not watch.read_timer(True, SEASON, LAST_DEADLINE).bad
+    assert not watch.read_timer(True, off_season=True).bad
+
+
+def test_a_run_that_failed_before_the_last_deadline_alerts_weekly_once_it_has_passed(
+    watch: ModuleType,
+) -> None:
+    failed = LAST_DEADLINE - timedelta(hours=20)
+    sent = _alerts_over(watch, partial(watch.read_run, [FAILED_RUN]), SEASON, failed, 15)
+    # The deadline passing sends nothing by itself: the week counts from the alert before it.
+    assert [(after, priority) for after, priority, _ in sent] == [
+        (timedelta(days=0), "high"),
+        (timedelta(days=7), "default"),
+        (timedelta(days=14), "default"),
+    ]
+    assert len({text for _, _, text in sent}) == 1
 
 
 def test_the_timer_s_alert_changes_at_once_at_either_end_of_a_season(watch: ModuleType) -> None:
     state: dict[str, object] = {}
 
     def alerts(bootstrap: dict[str, Any], now: datetime) -> list[tuple[str, str]]:
-        sent = watch.decide([watch.read_timer(False, bootstrap, now)], state, now)
-        return [(alert.priority, alert.text) for alert in sent]
+        off = watch.read_timer(False, off_season=watch.between_seasons(bootstrap, now))
+        return [(alert.priority, alert.text) for alert in watch.decide([off], state, now)]
 
     # Off since the day before the last deadline, so at that deadline the advice turns round.
     assert alerts(SEASON, LAST_DEADLINE - timedelta(hours=20)) == []
@@ -327,13 +359,14 @@ def test_the_timer_s_alert_changes_at_once_at_either_end_of_a_season(watch: Modu
     assert alerts(following, opened) == [("high", START_THE_TIMER)]
 
 
-def test_the_watch_reads_the_timer_with_the_gate_s_cached_deadlines(
+def test_the_watch_reads_the_run_and_the_timer_with_the_gate_s_cached_deadlines(
     watch: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache = tmp_path / "bootstrap.json"
+    cache, measurements = tmp_path / "bootstrap.json", tmp_path / "measurements.jsonl"
+    measurements.write_text(FAILED_RUN + "\n", encoding="utf-8")
     for name, value in (
         ("BOOTSTRAP", cache),
-        ("MEASUREMENTS", tmp_path / "none"),
+        ("MEASUREMENTS", measurements),
         ("BACKUP_STAMP", tmp_path / "none"),
         ("SNAPSHOTS", tmp_path / "none"),
         ("fetch_status", lambda url: 200),
@@ -342,15 +375,20 @@ def test_the_watch_reads_the_timer_with_the_gate_s_cached_deadlines(
     ):
         monkeypatch.setattr(watch, name, value)
 
-    def timer(now: datetime) -> Any:
-        (reading,) = [reading for reading in watch.readings(now) if reading.key == "timer"]
-        return reading
+    def both(now: datetime) -> tuple[str, set[tuple[timedelta, str]]]:
+        """What the timer's alert says, and how it and the failed run's alert come."""
 
-    # With no deadlines to read, the timer is missed as it is while one lies ahead.
-    assert timer(LAST_DEADLINE).text == START_THE_TIMER
+        read = {reading.key: reading for reading in watch.readings(now)}
+        run, timer = read["run"], read["timer"]
+        assert run.bad and timer.bad
+        return timer.text, {(run.repeat, run.priority), (timer.repeat, timer.priority)}
+
+    daily, weekly = (timedelta(days=1), "high"), (timedelta(days=7), "default")
+    # With no deadlines to read, both alert as they do while a deadline lies ahead.
+    assert both(LAST_DEADLINE) == (START_THE_TIMER, {daily})
     cache.write_text(json.dumps(SEASON), encoding="utf-8")
-    assert timer(LAST_DEADLINE - timedelta(minutes=5)).text == START_THE_TIMER
-    assert timer(LAST_DEADLINE).text == LEAVE_THE_TIMER
+    assert both(LAST_DEADLINE - timedelta(minutes=5)) == (START_THE_TIMER, {daily})
+    assert both(LAST_DEADLINE) == (LEAVE_THE_TIMER, {weekly})
 
 
 UNREADABLE = [
@@ -376,8 +414,12 @@ def test_unavailable_deadlines_do_not_report_capture_health(
 def test_unavailable_deadlines_are_not_taken_for_the_time_between_seasons(
     watch: ModuleType, bootstrap: dict[str, Any]
 ) -> None:
-    (first, *_) = _alerts_over(watch, bootstrap, NOW, 1)
-    assert first == (timedelta(hours=3), "high", START_THE_TIMER)
+    off = _alerts_over(watch, partial(watch.read_timer, False), bootstrap, NOW, 1)
+    assert off == [(timedelta(hours=3), "high", START_THE_TIMER)]
+    failed = _alerts_over(watch, partial(watch.read_run, [FAILED_RUN]), bootstrap, NOW, 2)
+    assert [(after, priority) for after, priority, _ in failed] == [
+        (timedelta(days=day), "high") for day in range(3)
+    ]
 
 
 def test_a_finished_season_is_distinct_from_unavailable_deadlines(watch: ModuleType) -> None:

@@ -506,8 +506,8 @@ FPL serves only the present, so a lost capture cannot be taken again.
     and reads a fifth of the data back on Sundays.
   - A success writes `/var/lib/squadopt/backup/last-success`. A failure sends an alert.
 - **The watch** (`squadopt-watch`, every five minutes) sends an ntfy alert when a check turns
-  bad, again once a day while it stays bad (the `timer` alert between seasons once a week), and
-  once when it is good again:
+  bad, again once a day while it stays bad (between seasons the `run` and `timer` alerts once a
+  week), and once when it is good again:
 
   A failed delivery is retried on the next pass, including a recovery notice. Only a successful
   delivery starts the repeat interval. A pass with a failed delivery exits non-zero and sends no
@@ -518,8 +518,8 @@ FPL serves only the present, so a lost capture cannot be taken again.
   | `backend` | `/ready` has not answered 200 for 5 minutes. Read `docker ps` and `docker logs squadopt-api-1`. |
   | `disk` | The root file system is over 80 % full. Read `du -sh /root/squadopt/* /srv/squadopt/weekly/data/*`. |
   | `backup` | No backup in 36 hours, or none yet. Read `journalctl -u squadopt-backup`. |
-  | `run` | The newest weekly run ended with a non-zero exit; the alarm on #1093 names its stage. Read its log. |
-  | `timer` | `weekly-schedule.timer` has been off for 3 hours, so no run can start. Start it once no release by hand is running. While no cached deadline lies ahead, the alert says instead that the season is over, at default priority and once a week: leave the timer off until a person starts the next season ("The season's end"). |
+  | `run` | The newest weekly run ended with a non-zero exit; the alarm on #1093 names its stage. Read its log. While no cached deadline lies ahead, no later run can replace it, so the alert comes at default priority and once a week. |
+  | `timer` | `weekly-schedule.timer` has been off for 3 hours, so no run can start. Start it once no release by hand is running. While no cached deadline lies ahead, the alert says instead that the season is over, at default priority and once a week: leave the timer off until the next season's gameweek 1 is published by hand and its deadline has passed ("The season's end"). |
   | `gate` | `weekly-schedule.service` failed, or its state could not be read: a refused tick, a failed pre-run hook or a failed run. Read `journalctl -u weekly-schedule`. After the season's last deadline every tick refuses: stop the timer ("The season's end"). |
   | `capture` | A deadline is 3 hours away and nothing was captured since the deadline before, or the cached deadlines cannot be read. Check the gate's journal and bootstrap cache now: a missing capture cannot be taken after the deadline. |
 
@@ -600,9 +600,10 @@ timer, takes the season-end capture and settles the forecast record from it, in 
 
    The watch then sends one `SquadOpt gate: resolved` notice if a `gate` alert was out. For the
    stopped timer it sends only the `timer` alert, after 3 hours and again once a week, at
-   default priority: the season is over and the timer stays off. If the season's last weekly
-   run ended with a non-zero exit, its `run` alert goes on once a day as well, since no later
-   run replaces it. #1093 gets no more refused alarms.
+   default priority: the season is over, and the timer stays off until the next season's
+   gameweek 1 is published by hand and its deadline has passed. If the season's last weekly run
+   ended with a non-zero exit, its `run` alert goes on as well, also once a week and at default
+   priority, since no later run replaces it. #1093 gets no more refused alarms.
 
    Leave the timer stopped until a person starts the next season, as the end of this section
    says. Started earlier, it starts no run: once the next season's deadlines are in the
@@ -610,8 +611,9 @@ timer, takes the season-end capture and settles the forecast record from it, in 
    season, and it names both. A run of `provision.sh` (a move to a larger host, the live
    browser) turns the timer on again; between seasons, run the three commands above right after
    it. If a tick ran after the game opened the next season, that season's deadlines are in the
-   gate's cached bootstrap, and the `timer` alert asks for the timer every day again, at high
-   priority. Until the next season's start below, leave the timer off all the same.
+   gate's cached bootstrap, and both alerts come as they do in a season: every day, at high
+   priority, the `timer` alert asking for the timer. Until the next season's start below, leave
+   the timer off all the same.
 2. **Wait for the check, and no longer.** The game checks the last gameweek many hours after
    its last match ("What a tick does"), when the bootstrap's `finished` and `data_checked`
    flags for it turn true
@@ -735,6 +737,9 @@ it has no option to pass its refusal between two seasons. For this host the orde
    ```sh
    sudo systemctl enable --now weekly-schedule.timer
    ```
+
+   If the old season's last weekly run failed, its `run` alert then comes every day at high
+   priority again, until gameweek 2's first run replaces it.
 
 The gate then starts gameweek 2's runs by itself, the first once gameweek 1 is over. Two things
 they use do not come with the pull, so see to both before that:
