@@ -5,9 +5,10 @@ reconstructed calendar, synthetic squads at the frozen price) to the weeks whose
 and projection handoff are on this machine: the document and member entries are the ones
 the weekly publication builds with the device horizon on, from the server's own
 `device_plan_table`, `device_plan_horizon` and `device_plan_entry`. The members are the
-ordinary league's first five in ascending entry order, with their own held squads, banks,
-free transfers and sale prices, so sale prices below the buy price occur as they do in
-the league. Entry ids stay in this process; members are named by ordinal.
+ordinary league's first `members` (five by default) in ascending entry order, with their
+own held squads, banks, free transfers and sale prices, so sale prices below the buy price
+occur as they do in the league. Entry ids stay in this process; members are named by
+ordinal.
 
 Reads only the main checkout's `data/` by absolute path. A member's season history is
 reduced to its current-season arrays before any parser sees it, as the service speed
@@ -43,6 +44,7 @@ LEAGUE = 352490
 CAPTURES = {
     13: "fpl-live-20261201T020056Z-abde764d066b",
     14: "fpl-live-20261205T030227Z-750d418e1ffd",
+    15: "fpl-live-20261207T091556Z-3878282eeb4f",
 }
 
 
