@@ -50,9 +50,9 @@ async function main() {
   let hidden = false;
   let lock: WakeLockSentinel | null = null;
 
+  /** Where the browser allows it; a screen that goes dark anyway voids one attempt. */
   async function keepScreenOn() {
     lock = (await navigator.wakeLock?.request("screen").catch(() => null)) ?? null;
-    view("screen").hidden = lock !== null;
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") hidden = true;
@@ -172,22 +172,31 @@ async function main() {
       });
   });
 
-  // The phone's own description, and a check that the solver and the store both work here.
-  (await freshWorker()).worker.terminate();
+  // The phone's own description, and a check that the store and the solver both work here.
+  const opened_at = new Date().toISOString();
+  const describe = (error: string | null) =>
+    saved(() =>
+      store.describe(phone, {
+        user_agent: navigator.userAgent,
+        processors: navigator.hardwareConcurrency ?? null,
+        memory_gb: (navigator as { deviceMemory?: number }).deviceMemory ?? null,
+        screen: [screen.width, screen.height, devicePixelRatio],
+        opened_at,
+        head: cells.head,
+        error,
+      }),
+    );
   attempts = await store.attempts(phone);
-  await saved(() =>
-    store.describe(phone, {
-      user_agent: navigator.userAgent,
-      processors: navigator.hardwareConcurrency ?? null,
-      memory_gb: (navigator as { deviceMemory?: number }).deviceMemory ?? null,
-      screen: [screen.width, screen.height, devicePixelRatio],
-      opened_at: new Date().toISOString(),
-      head: cells.head,
-    }),
-  );
+  await describe(null);
+  try {
+    (await freshWorker()).worker.terminate();
+  } catch (error) {
+    await describe(String(error));
+    throw error;
+  }
   show();
   button.disabled = false;
   say(attempts.length ? resting() : "Hazır");
 }
 
-main().catch(() => say("Sayfa yüklenemedi, yeniden aç"));
+main().catch((error: unknown) => say(`Sayfa yüklenemedi, yeniden aç. ${String(error)}`));
