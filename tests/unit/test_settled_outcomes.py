@@ -35,6 +35,7 @@ from squadopt.features.settled_outcomes import (
     build_settled_outcomes,
     read_settled_outcomes_artifact,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SEASON = "2026-27"
 GAMEWEEK = 4
@@ -75,12 +76,14 @@ def test_weekly_export_respects_capture_cutoff_and_never_exports_target_week(
         selected,
         before_gameweek=GAMEWEEK,
     )
-    same_week = export_settled_outcomes(request)
+    same_week = export_settled_outcomes(request, capture_reader=FILE_CAPTURE_READER)
     assert same_week.gameweeks_exported == ()
     assert same_week.skipped and not (tmp_path / "exports").exists()
     from dataclasses import replace
 
-    next_week = export_settled_outcomes(replace(request, before_gameweek=GAMEWEEK + 1))
+    next_week = export_settled_outcomes(
+        replace(request, before_gameweek=GAMEWEEK + 1), capture_reader=FILE_CAPTURE_READER
+    )
     assert next_week.gameweeks_exported == (() if anchor == "pre" else (GAMEWEEK,))
     assert all(path.is_file() for path in next_week.output_paths)
 
@@ -266,7 +269,7 @@ def test_a_stats_section_that_is_not_an_object_is_refused() -> None:
 
 
 def _built(root: Path) -> pd.DataFrame:
-    (pair,) = pair_captures(_captures(root))[0]
+    (pair,) = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))[0]
     availability = availability_snapshot(pair.pre_deadline.bootstrap)
     outcomes = live_event_outcomes(
         pair.settled.payloads[live_payload(pair.gameweek)],
@@ -361,7 +364,7 @@ def test_an_empty_outcome_is_refused_rather_than_written_as_zero_rows() -> None:
 
 
 def test_a_settled_gameweek_pairs_with_the_last_capture_before_its_deadline(root: Path) -> None:
-    pairs, skipped = pair_captures(_captures(root))
+    pairs, skipped = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))
 
     # The previous gameweek is settled too -- a real bootstrap says so -- and is skipped
     # because no capture here carries its live document. Named, never silent.
@@ -392,7 +395,7 @@ def test_an_unsettled_gameweek_is_not_exported(tmp_path: Path) -> None:
         },
     )
 
-    pairs, skipped = pair_captures(_captures(root))
+    pairs, skipped = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))
 
     # Gameweek 4 is finished-but-unchecked here, which is where bonus has not landed yet, so
     # it is not among the pairs at all -- not even as a skip, because it is not settled.
@@ -415,7 +418,7 @@ def test_a_settled_week_with_no_live_document_is_skipped_with_its_reason(tmp_pat
         payloads={BOOTSTRAP_PAYLOAD: _bootstrap(ROSTER, settled=True)},
     )
 
-    pairs, skipped = pair_captures(_captures(root))
+    pairs, skipped = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))
 
     assert pairs == ()
     assert any("event-gw04-live.json" in reason for reason in skipped)
@@ -435,7 +438,7 @@ def test_a_settled_week_captured_only_after_its_deadline_is_skipped(tmp_path: Pa
         },
     )
 
-    pairs, skipped = pair_captures(_captures(root))
+    pairs, skipped = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))
 
     assert pairs == ()
     assert any("before its deadline" in reason for reason in skipped)
@@ -449,14 +452,14 @@ def test_a_capture_with_no_bootstrap_is_skipped_not_fatal(root: Path) -> None:
         payloads={"fixtures.json": b"{}"},
     )
 
-    assert len(_captures(root)) == 2
+    assert len(_captures(root, capture_reader=FILE_CAPTURE_READER)) == 2
 
 
 # --- the artifact -----------------------------------------------------------
 
 
 def _write(root: Path, output: Path) -> tuple[Path, Path, dict[str, object]]:
-    (pair,) = pair_captures(_captures(root))[0]
+    (pair,) = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))[0]
     table = _built(root)
     name = table_name(SEASON, pair)
     manifest = write_artifact(
@@ -525,7 +528,7 @@ def test_a_replay_at_another_commit_is_accepted_and_the_first_manifest_stands(
     output = tmp_path / "out"
     table_path, manifest_path, first = _write(root, output)
     before = table_path.read_bytes()
-    (pair,) = pair_captures(_captures(root))[0]
+    (pair,) = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))[0]
 
     second = write_artifact(
         _built(root),
@@ -583,7 +586,7 @@ def test_a_file_that_lands_after_the_check_is_kept_byte_for_byte(
     """
 
     output = tmp_path / "out"
-    (pair,) = pair_captures(_captures(root))[0]
+    (pair,) = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))[0]
     occupant = output / f"{table_name(SEASON, pair)}.{suffix}"
     if suffix == "csv":
         output.mkdir()
@@ -699,7 +702,7 @@ def test_a_rearranged_table_is_refused(root: Path, tmp_path: Path) -> None:
 def test_the_artifact_name_carries_the_settled_capture_it_was_built_from(root: Path) -> None:
     """A week re-read from a later capture is a different artifact, not an overwrite."""
 
-    (pair,) = pair_captures(_captures(root))[0]
+    (pair,) = pair_captures(_captures(root, capture_reader=FILE_CAPTURE_READER))[0]
 
     name = table_name(SEASON, pair)
 

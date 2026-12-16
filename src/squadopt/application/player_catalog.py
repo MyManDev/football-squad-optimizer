@@ -5,9 +5,9 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.timestamps import normalize_utc_timestamp
 from squadopt.live import infer_season
 

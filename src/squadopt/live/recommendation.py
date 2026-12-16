@@ -27,6 +27,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataSourceError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -36,7 +37,6 @@ from squadopt.data.payloads.fpl_live import (
     next_open_deadline,
     player_snapshot,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.sources.fpl_information import FplInformation, captured_fpl_information
 from squadopt.data.timestamps import as_instant
 from squadopt.features.cross_season import CrossSeasonConfig

@@ -13,9 +13,9 @@ import pandas as pd
 
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import write_document_once
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.claim_identity import normalise_claim_name
 from squadopt.data.errors import DataError, InvalidValueError
-from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.data.sources.club_news import (
     ClubNewsError,
     FixtureClubNewsProvider,
@@ -71,9 +71,12 @@ class RotationExportRequest:
 
 
 def export_rotation_evidence(
-    request: RotationExportRequest, *, repository_commit: str
+    request: RotationExportRequest,
+    *,
+    repository_commit: str,
+    capture_reader: CaptureReader,
 ) -> Mapping[str, object]:
-    return _export(request, repository_commit=repository_commit)
+    return _export(request, repository_commit=repository_commit, capture_reader=capture_reader)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +100,9 @@ class _ClubNewsInputs:
     refused_responses: tuple[tuple[tuple[str, ...], str], ...] = ()
 
 
-def _club_news_inputs(request: RotationExportRequest) -> _ClubNewsInputs:
+def _club_news_inputs(
+    request: RotationExportRequest, *, capture_reader: CaptureReader
+) -> _ClubNewsInputs:
     """Read the documents, claims and model provenance from whichever source was named.
 
     **The one construction site**, and now with two sources behind it rather than one. Both
@@ -113,7 +118,7 @@ def _club_news_inputs(request: RotationExportRequest) -> _ClubNewsInputs:
 
     if request.club_news_snapshot is not None:
         return _inputs_from_capture(
-            read_snapshot(request.snapshot_root, request.club_news_snapshot)
+            capture_reader.read_snapshot(request.snapshot_root, request.club_news_snapshot)
         )
     if request.club_news_fixture is None:  # pragma: no cover - __post_init__ refuses this
         raise InvalidValueError("No club-news source was named.")
@@ -450,13 +455,19 @@ def _manifest(
     }
 
 
-def _decision_snapshot(root: Path, snapshot_id: str) -> CapturedSnapshot:
-    return read_snapshot(root, snapshot_id)
+def _decision_snapshot(
+    root: Path, snapshot_id: str, *, capture_reader: CaptureReader
+) -> CapturedSnapshot:
+    return capture_reader.read_snapshot(root, snapshot_id)
 
 
-def _export(arguments: RotationExportRequest, *, repository_commit: str) -> Mapping[str, object]:
-    decision = _decision_snapshot(arguments.snapshot_root, arguments.snapshot)
-    club_news = _club_news_inputs(arguments)
+def _export(
+    arguments: RotationExportRequest, *, repository_commit: str, capture_reader: CaptureReader
+) -> Mapping[str, object]:
+    decision = _decision_snapshot(
+        arguments.snapshot_root, arguments.snapshot, capture_reader=capture_reader
+    )
+    club_news = _club_news_inputs(arguments, capture_reader=capture_reader)
     if club_news.capture_id is not None and (
         club_news.captured_at_utc is None
         or as_instant(club_news.captured_at_utc) >= as_instant(decision.metadata.captured_at_utc)

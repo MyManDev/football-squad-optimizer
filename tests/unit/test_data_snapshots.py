@@ -527,3 +527,19 @@ def test_a_source_filter_is_held_to_the_same_shape_a_capture_is_written_with(
 
     with pytest.raises(DataSourceError):
         list_snapshot_ids(tmp_path, source="Not A Source")
+
+
+def test_capture_records_and_identity_helpers_keep_their_storage_imports() -> None:
+    from squadopt.data import capture, snapshots
+
+    for name in (
+        "CapturedSnapshot",
+        "SnapshotMetadata",
+        "SNAPSHOT_SCHEMA_VERSION",
+        "build_snapshot_id",
+        "normalize_captured_at",
+        "payload_checksum",
+        "snapshot_fingerprint",
+        "snapshot_id_second",
+    ):
+        assert getattr(snapshots, name) is getattr(capture, name)
