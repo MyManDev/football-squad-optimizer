@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-15T11:49:37Z",
+  "generated_at_utc": "2026-12-16T02:04:51Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -45,8 +45,8 @@
         "gameweek_points": 100,
         "transfer_cost": 0,
         "total_points": 925,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 2,
         "data_quality": "complete"
       },
       {
@@ -58,8 +58,8 @@
         "gameweek_points": 69,
         "transfer_cost": 0,
         "total_points": 905,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -71,8 +71,8 @@
         "gameweek_points": 81,
         "transfer_cost": 0,
         "total_points": 885,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 2,
         "data_quality": "complete"
       },
       {
@@ -84,8 +84,8 @@
         "gameweek_points": 48,
         "transfer_cost": 0,
         "total_points": 877,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 2,
         "data_quality": "partial"
       },
       {
@@ -97,8 +97,8 @@
         "gameweek_points": 56,
         "transfer_cost": 0,
         "total_points": 862,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -162,8 +162,8 @@
         "gameweek_points": 74,
         "transfer_cost": 0,
         "total_points": 831,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 2,
         "data_quality": "complete"
       },
       {
@@ -188,8 +188,8 @@
         "gameweek_points": 35,
         "transfer_cost": 0,
         "total_points": 798,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 2,
         "data_quality": "complete"
       },
       {
