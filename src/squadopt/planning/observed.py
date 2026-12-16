@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pandas as pd
 
+from squadopt.contracts.advice_versions import OBSERVED_WINDOW_VERSION as OBSERVED_WINDOW_VERSION
 from squadopt.contracts.preferences import DecisionPreferences
 from squadopt.optimization import (
     OptimizationConfig,
@@ -43,7 +44,6 @@ from squadopt.planning.policy_seed import forecast_policy_seed
 from squadopt.planning.recourse import ObservationNode
 from squadopt.planning.recourse_chips import net_week_points, restrict_first_chip
 
-OBSERVED_WINDOW_VERSION = "expected_lineup_observed_window_v4"
 OBSERVED_WINDOW_LIMIT = (
     "This experimental plan compares today's actions under two possible updates before "
     "the next deadline. Later transfers are conditional plans, not certain moves. "

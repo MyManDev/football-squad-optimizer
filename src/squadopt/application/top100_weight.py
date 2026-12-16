@@ -36,6 +36,7 @@ import pandas as pd
 
 from squadopt.application.advice_capabilities import TOP100_WEIGHTS as _CAPABILITY_WEIGHTS
 from squadopt.application.entries import EntryError
+from squadopt.contracts.advice_versions import TOP100_PRICE_BASIS as TOP100_PRICE_BASIS
 from squadopt.data.errors import DataError
 from squadopt.features.evidence_artifact import read_player_evidence_artifact
 from squadopt.live import Projection, RecommendationInputs
@@ -52,7 +53,6 @@ TOP100_WEIGHTS: Final[tuple[int, ...]] = _CAPABILITY_WEIGHTS
 #: How a weighted document's price is measured: base-model expected points of the eleven
 #: with the captain doubled, net of the game's hit charge, against the member's own
 #: pure-points plan at weight zero.
-TOP100_PRICE_BASIS: Final = "base_model_pure_points_v1"
 
 #: The index reasons the page translates.
 NO_TOP100_THIS_RUN: Final = "no_top100_this_run"

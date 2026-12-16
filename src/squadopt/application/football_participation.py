@@ -22,6 +22,9 @@ from squadopt.application.manager_words import (
     ManagerWord,
     ManagerWords,
 )
+from squadopt.contracts.advice_versions import (
+    FOOTBALL_PARTICIPATION_VERSION as FOOTBALL_PARTICIPATION_VERSION,
+)
 from squadopt.live import RecommendationInputs
 from squadopt.live.football_artifact import FootballForecast
 from squadopt.live.minute_evidence import (
@@ -37,7 +40,6 @@ from squadopt.prediction.participation_updates import (
     apply_participation_updates,
 )
 
-FOOTBALL_PARTICIPATION_VERSION = "football_participation_evidence_v3"
 PUBLIC_PARTICIPATION_VERSION = "football_participation_evidence_v1"
 INHERITED_ZERO_LIMIT = (
     "Earlier football forecasts may already carry an absence into later weeks. "
