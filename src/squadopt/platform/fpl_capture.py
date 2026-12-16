@@ -268,11 +268,11 @@ def capture_gameweek(bootstrap: bytes, *, as_of_utc: str) -> int:
     """The gameweek a capture taken at ``as_of_utc`` is open for; one past the season's
     last once every deadline has closed.
 
-    A capture after the last deadline is the season-end capture. It reads every played
-    week's live document, the last week's included, so the forecast record can take the
-    season's last outcome from it once the game has checked it; no other capture holds that
-    document. Its picks are those of the last gameweek. A payload that states no deadline
-    at all is still refused.
+    A capture after the last deadline reads every played week's live document, the last
+    week's included. Taken once the game has checked that week, and read back whole, it is
+    the season-end capture, from which the forecast record takes the season's last outcome;
+    no other capture holds that document. Its picks are those of the last gameweek. A
+    payload that states no deadline at all is still refused.
     """
 
     deadlines = gameweek_deadlines(bootstrap)
@@ -295,7 +295,7 @@ def summarise(payloads: dict[str, bytes], captured_at: str, *, archive_root: Pat
     if target in deadline:
         print(f"  next open        gameweek {target} at {deadline[target]}")
     else:
-        print("  next open        none: every deadline has closed (season-end capture)")
+        print("  next open        none: every deadline has closed")
     print(f"  players          {len(players)}")
     print(f"  teams            {players['team_id'].nunique()}")
     counts = {str(key): int(value) for key, value in players["position"].value_counts().items()}

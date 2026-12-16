@@ -169,7 +169,9 @@ const fullMenu = trees
   .filter((tree) => tree.members.length > 0);
 
 it("the site publishes member inputs for the device to compute chip timing", () => {
-  expect(trees.flatMap((tree) => tree.members).length).toBeGreaterThan(0);
+  const all = trees.flatMap((tree) => tree.members);
+  expect(all.length).toBeGreaterThan(0);
+  expect(all.some(({ squad }) => squad.chips?.known === true)).toBe(true);
 });
 
 it("a full-menu tree whose member index carries no chip_forecast fails, not skips", () => {
@@ -204,18 +206,28 @@ for (const { path, root, members: shipped } of fullMenu) {
 }
 
 /**
- * The member the device solves end to end: one with a chip to play now, if any has one.
- * One member is enough here: `planModel.chips.shipped.test.ts` already holds every chip
- * gain of the tree to its published document, and each solve costs seconds.
+ * The member the device solves end to end: one who holds a chip in the table's gameweek,
+ * with a chip to play now if any has one. Members play their chips as the season goes on,
+ * so any one of them may hold none; once all have played theirs there is no gain to solve,
+ * and no member. One member is enough here: `planModel.chips.shipped.test.ts` already holds
+ * every chip gain of the tree to its published document, and each solve costs seconds.
  */
-function solvedMember(): { root: string; member: Member } | undefined {
-  const all = trees.flatMap(({ root, members: shipped }) =>
-    shipped.map((member) => ({ root, member })),
-  );
-  const playNow = all.find(({ member }) =>
+function solvedMember():
+  { table: DevicePlanDocument; member: Member; chips: ChipName[] } | undefined {
+  const holding = trees.flatMap(({ root, members: shipped }) => {
+    if (shipped.length === 0) return [];
+    const table = read<LeagueViewEnvelope<DevicePlanDocument>>(
+      join(root, "device-plan.json"),
+    ).payload;
+    return shipped.flatMap((member) => {
+      const chips = heldChips(member.squad.chips, table.gameweek) ?? [];
+      return chips.length > 0 ? [{ table, member, chips }] : [];
+    });
+  });
+  const playNow = holding.find(({ member }) =>
     JSON.stringify(member.published?.forecast ?? null).includes('"play_now"'),
   );
-  return playNow ?? all[0];
+  return playNow ?? holding[0];
 }
 
 describe("the device's own chip gains", () => {
@@ -226,14 +238,11 @@ describe("the device's own chip gains", () => {
     solver = (await load({ wasmBinary: wasm })) as unknown as LpSolver;
   }, 60_000);
 
-  it("compute the member's chip timing through the worker's 1 + n request", () => {
-    const { root, member } = solvedMember()!;
+  it("compute the member's chip timing through the worker's 1 + n request", ({ skip }) => {
+    const chosen = solvedMember();
+    if (chosen === undefined) return skip("every member has played every chip open this gameweek");
+    const { table, member, chips } = chosen;
     const { squad, published, gains } = member;
-    const table = read<LeagueViewEnvelope<DevicePlanDocument>>(
-      join(root, "device-plan.json"),
-    ).payload;
-    const chips = heldChips(squad.chips, table.gameweek)!;
-    expect(chips.length).toBeGreaterThan(0);
     const answer = solveRequest(solver, {
       document: table,
       entry: squad.device_plan!,
