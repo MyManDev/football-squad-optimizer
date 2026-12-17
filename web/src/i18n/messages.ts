@@ -87,7 +87,7 @@ const en = {
     xray: "League X-Ray",
     llmopt: "DecisionOPT",
     duel: "Head to Head",
-    chips: "Chips and Transfers",
+    chips: "Chip Calendar",
     history: "Weekly History",
     fixtures: "Fixtures",
     contribute: "Contribute",
@@ -260,6 +260,8 @@ const en = {
     title: "Where is my FPL ID?",
     league:
       "Sign in on the FPL site and open your league under Leagues & Cups. Your league ID is the number after /leagues/ in the address:",
+    entry:
+      "Sign in on the FPL site and open Points. Your team's number is the one after /entry/ in the address:",
     newTab: "opens in a new tab",
   },
   reminder: {
@@ -294,17 +296,6 @@ const en = {
     noMatch: "No Matching Member",
     otherLeague: "Enter a Different League Number",
     empty: "This league's member list is empty.",
-  },
-  memberResources: {
-    transfersTitle: "Free Transfers",
-    chipsTitle: "Chips",
-    halves: { first_half: "First half", second_half: "Second half" },
-    states: {
-      available: "Available",
-      used: "Used",
-      expired: "Expired",
-      not_yet: "Not Open Yet",
-    },
   },
   leagueMembers: {
     loading: "Loading league members…",
@@ -513,7 +504,6 @@ const en = {
     captainMark: "C",
     viceMark: "V",
     advancedSettings: "Advanced Settings",
-    chipsAndTransfers: "Chips and Free Transfers",
     // The squad the plan fields, drawn on the pitch, and the fixture rail beside it.
     squadAfterTitle: "Squad After the Transfers",
     squadOwnPoints: (points: string) => `${points} xP`,
@@ -543,13 +533,6 @@ const en = {
     railPlayer: "Player",
     railLoading: "Reading the fixture calendar.",
     // Direction D's league table page: the viewer's chips and chaser.
-    chipsHalfNote: "Second-half chips are not open yet.",
-    chipLine: {
-      available: "ready",
-      used: (gameweek: number) => `used · gameweek ${gameweek}`,
-      expired: "expired",
-      not_yet: "not open yet",
-    },
     followerLabel: "Chasing you:",
     followerBehind: (points: string) => `${points} point${points === "1" ? "" : "s"} behind.`,
     followerLevel: "level on points.",
@@ -665,7 +648,7 @@ const tr: MessageSchema<typeof en> = {
     xray: "Lig Röntgeni",
     llmopt: "DecisionOPT",
     duel: "Rakiple yan yana",
-    chips: "Çipler ve transferler",
+    chips: "Çip takvimi",
     history: "Haftalık geçmiş",
     fixtures: "Fikstür",
     contribute: "Katkıda bulun",
@@ -821,6 +804,8 @@ const tr: MessageSchema<typeof en> = {
     title: "FPL ID'm nerede?",
     league:
       "FPL sitesine giriş yap ve Leagues & Cups bölümünden ligini aç. Lig numaran, adreste /leagues/ kısmından sonraki sayıdır:",
+    entry:
+      "FPL sitesine giriş yap ve Points sayfasını aç. Takım numaran, adreste /entry/ kısmından sonraki sayıdır:",
     newTab: "yeni sekmede açılır",
   },
   reminder: {
@@ -855,17 +840,6 @@ const tr: MessageSchema<typeof en> = {
     noMatch: "Eşleşen üye yok",
     otherLeague: "Başka bir lig numarası gir",
     empty: "Bu ligin üye listesi boş.",
-  },
-  memberResources: {
-    transfersTitle: "Ücretsiz transfer hakkı",
-    chipsTitle: "Çipler",
-    halves: { first_half: "İlk yarı", second_half: "İkinci yarı" },
-    states: {
-      available: "Hazır",
-      used: "Kullanıldı",
-      expired: "Süresi doldu",
-      not_yet: "Açılmadı",
-    },
   },
   leagueMembers: {
     deviceButton: "Bu cihazda hesapla",
@@ -1054,7 +1028,6 @@ const tr: MessageSchema<typeof en> = {
     captainMark: "C",
     viceMark: "V",
     advancedSettings: "Gelişmiş ayarlar",
-    chipsAndTransfers: "Çipler ve transfer hakkı",
     squadAfterTitle: "Kadro, transferlerden sonra",
     squadOwnPoints: (pointsValue) => `${pointsValue} beklenen puan`,
     pointsUnitAbbreviation: "xP",
@@ -1076,13 +1049,6 @@ const tr: MessageSchema<typeof en> = {
     railWeekColumn: (gameweek) => `${gameweek}. hafta`,
     railPlayer: "Oyuncu",
     railLoading: "Fikstür takvimi okunuyor.",
-    chipsHalfNote: "İkinci yarı çipleri henüz açılmadı.",
-    chipLine: {
-      available: "hazır",
-      used: (gameweek) => `kullanıldı · ${gameweek}. hafta`,
-      expired: "süresi doldu",
-      not_yet: "henüz açılmadı",
-    },
     followerLabel: "Takipçin:",
     followerBehind: (points) => `${points} puan geride.`,
     followerLevel: "aynı puanda.",

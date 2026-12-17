@@ -19,7 +19,7 @@ import {
   mockEntrySquadEnvelopes,
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries } from "../../../testSupport/league";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { ForwarderClient } from "../forwarder/client";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
@@ -68,7 +68,7 @@ function renderPage(props: Partial<LeagueMemberViewProps>) {
   return render(
     <LanguageProvider initialLanguage="tr">
       <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}`]}>
-        {withLeague(
+        {withLeagueQueries(
           <LeagueMemberView
             index={mockEntryAdviceIndex(ENTRY).payload}
             squad={SQUAD}

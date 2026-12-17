@@ -251,7 +251,6 @@ do not move.
 
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
-| `export_chip_forecast_fixture.py` | fixture generator | `web/src/fixtures/chip-forecast/cases.json`; #1003 | 2026-10-11 |
 | `export_device_plan_fixture.py` | fixture generator | `web/src/fixtures/device-plan/instances.json`: synthetic instances with the server planner's answers, which the device solver's web test must reproduce; `docs/contracts/league_device_plan_v1.md` | 2026-10-11 |
 | `export_official_scoring_vectors.py` | fixture generator | `web/src/features/liveScore/officialScoring.vectors.json`; synthetic official finished-week scores for #1008 | 2026-10-11 |
 | `export_entry_state_vectors.py` | fixture generator | `web/src/features/league/entryState/vectors.json`; synthetic picks, banking, Free Hit, chip-state and deadline answers for the offline device entry readers (#983) | 2026-10-21 |

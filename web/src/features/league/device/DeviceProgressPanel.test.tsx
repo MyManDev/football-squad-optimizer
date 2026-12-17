@@ -26,14 +26,14 @@ function show(state: DevicePlanPhase, language: "tr" | "en" = "tr") {
 const DONE = {
   phase: "done",
   envelope: {} as never,
-  chipTiming: null,
+  calendar: null,
 } as const satisfies DevicePlanPhase;
 
 describe("the share of a device run", () => {
   it("is nothing before the inputs say how much there is, then the stages done of all", () => {
     expect(progressShare({ step: "inputs", done: 0, total: null })).toBe(0);
     expect(progressShare({ step: "plan", done: 2, total: 7 })).toBeCloseTo(2 / 7);
-    expect(progressShare({ step: "chips", done: 7, total: 7 })).toBe(1);
+    expect(progressShare({ step: "calendar", done: 7, total: 7 })).toBe(1);
   });
 });
 
@@ -55,7 +55,7 @@ describe("the progress card", () => {
   });
 
   it("keeps counting after the plan is shown", () => {
-    show({ ...DONE, progress: { step: "chips", done: 5, total: 7 } }, "en");
+    show({ ...DONE, progress: { step: "calendar", done: 5, total: 7 } }, "en");
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "71");
     expect(document.body.textContent).not.toMatch(AS_A_CHANCE);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuetext")).not.toMatch(AS_A_CHANCE);

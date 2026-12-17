@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
 import { expect, test, type Page } from "@playwright/test";
+import { CHIP_CALENDAR_COPY } from "../src/features/league/chips/chipCalendarCopy";
 import { MESSAGES } from "../src/i18n/messages";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
@@ -112,7 +113,7 @@ for (const language of ["tr", "en"] as const) {
 
     // The advanced settings wait closed, on a phone as on a desktop, and do not widen the
     // page when opened. The tools are pages of their own.
-    for (const title of [members.memberSquad, members.chipsAndTransfers]) {
+    for (const title of [members.memberSquad, CHIP_CALENDAR_COPY[language].title]) {
       await expect(page.locator("main summary", { hasText: title })).toHaveCount(0);
     }
     const advanced = page
@@ -188,7 +189,7 @@ for (const language of ["tr", "en"] as const) {
     const members = MESSAGES[language].leagueMembers;
     const titles = {
       duel: members.duelTitle,
-      chips: members.chipsAndTransfers,
+      chips: CHIP_CALENDAR_COPY[language].title,
     };
     for (const [tool, title] of Object.entries(titles)) {
       await page.goto(`/league/352490/members/35249001/${tool}?mode=saf-puan&window=1`);

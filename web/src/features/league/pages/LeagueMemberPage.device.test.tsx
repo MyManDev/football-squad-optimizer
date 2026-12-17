@@ -8,7 +8,7 @@
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useSearchParams } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import fixture from "../../../fixtures/device-plan/instances.json";
 import {
@@ -32,7 +32,8 @@ import type { DeviceSolver } from "../device/useDevicePlan";
 import type { EntryAdviceIndex, EntrySquad, LeagueViewEnvelope } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
-import { exampleTree, withLeague } from "../../../testSupport/league";
+import { exampleCalendar } from "../../../fixtures/forwarder";
+import { exampleTree, withLeague, withLeagueQueries } from "../../../testSupport/league";
 import type { RequestOptions } from "../../../data/request";
 import { StaticOnlyAdviceClient } from "../advice/adviceClient";
 
@@ -298,6 +299,62 @@ describe("the device solve on the member page", () => {
     expect(deviceDone(container)).toBeNull();
     expect(screen.queryByText(PLAN_SHOWN)).toBeNull();
     expect(deviceButton()).not.toBeNull();
+  });
+
+  it.each([
+    ["its own address", ""],
+    ["a page whose address names a chip", "?chip=3xc"],
+  ])("runs once for the chips page, which starts it as it opens from %s", async (_, search) => {
+    const base = squadWith(entryBlock);
+    const { gameweek, season, chips } = base.payload;
+    const weeks = [gameweek, gameweek + 1];
+    const read = vi.fn(deviceDocument);
+    const page = (tool?: "chips") => (
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}${search}`]}>
+          {withLeagueQueries(
+            <LeagueMemberView
+              squad={{
+                ...base,
+                payload: {
+                  ...base.payload,
+                  chips: {
+                    ...chips!,
+                    states: Object.fromEntries(
+                      Object.entries(chips!.states).map(([name, halves]) => [
+                        name,
+                        {
+                          ...halves,
+                          first_half: { ...halves!.first_half!, stop_event: weeks[1]! },
+                        },
+                      ]),
+                    ),
+                  },
+                },
+              }}
+              advice={null}
+              members={MEMBERS}
+              index={INDEX}
+              tool={tool}
+              fixtures={{
+                ...exampleCalendar({ season, gameweek, deadline: "2099-01-01T00:00:00Z" }),
+                gameweeks: weeks.flatMap(
+                  (week) =>
+                    exampleCalendar({ season, gameweek: week, deadline: "2099-01-01T00:00:00Z" })
+                      .gameweeks,
+                ),
+              }}
+              deviceDependencies={{ loadDocument: read, createSolver: () => new CannedSolver() }}
+            />,
+          )}
+        </MemoryRouter>
+      </LanguageProvider>
+    );
+    const { rerender } = render(page(search === "" ? "chips" : undefined));
+    rerender(page("chips"));
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await act(async () => {});
+    expect(read).toHaveBeenCalledOnce();
   });
 
   it("gives way to the service's answer, and takes the page back when asked again", async () => {

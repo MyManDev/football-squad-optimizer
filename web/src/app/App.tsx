@@ -12,7 +12,7 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 import { LeagueGate } from "../features/league/pages/LeagueGate";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
+import { CHIP_FINDER_ADDRESS, formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
@@ -84,7 +84,8 @@ function LivePage() {
  * A member page's code starts loading as its address arrives, in the same turn as the gate's,
  * instead of after the gate has read the directory: on a phone that was one round trip of
  * the five the page used to pay before anything of it was drawn. The member list is the
- * step before a member page, so its address starts the same code.
+ * step before a member page, so its address starts the same code, and so does the chip
+ * calendar's own address, where a team number is typed.
  */
 const MEMBER_PAGE_ADDRESS = /^\/league(?:\/\d+)?\/members(?:\/|$)/;
 /** A LIVE address starts LIVE's code instead, under a league or for one team on its own. */
@@ -94,9 +95,10 @@ function RoutePreload() {
   useEffect(() => {
     if (LIVE_ADDRESS.test(pathname)) void loadLivePage();
     else if (
-      MEMBER_PAGE_ADDRESS.test(pathname) &&
-      !isLLMOptAddress(pathname) &&
-      formerRulesAddress(pathname) === null
+      pathname === CHIP_FINDER_ADDRESS ||
+      (MEMBER_PAGE_ADDRESS.test(pathname) &&
+        !isLLMOptAddress(pathname) &&
+        formerRulesAddress(pathname) === null)
     )
       void loadLeagueMemberPage();
   }, [pathname]);
@@ -136,6 +138,9 @@ const LLMOptPage = lazy(() =>
 
 const ReminderPage = lazy(() =>
   import("../features/reminder/ReminderPage").then((m) => ({ default: m.ReminderPage })),
+);
+const ChipFinderPage = lazy(() =>
+  import("../features/league/chips/ChipFinderPage").then((m) => ({ default: m.ChipFinderPage })),
 );
 const FixturesPage = lazy(() =>
   import("../features/league/pages/FixtureCalendarPage").then((m) => ({
@@ -335,10 +340,13 @@ function LocalizedApp({ basename }: { basename: string }) {
                   path="/league/:leagueId/members/:entryId/reminder"
                   element={<ReminderPage />}
                 />
+                {/* The chip calendar for anyone: a team number, and that team's calendar. */}
+                <Route path={CHIP_FINDER_ADDRESS} element={<ChipFinderPage />} />
                 {/* One FPL team on its own, from the forwarder's bundle: no league, so no
-                    gate and no member step. */}
+                    gate and no member step. Its chip calendar is the same route, so a plan
+                    computed on either page is there on the other. */}
                 <Route
-                  path="/entry/:entryId"
+                  path="/entry/:entryId/:tool?"
                   element={
                     <ForwardedMemberGate standalone>
                       <LeagueMemberPage />

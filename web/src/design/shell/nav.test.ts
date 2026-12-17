@@ -194,11 +194,18 @@ describe("the sidebar's navigation with the member claimed", () => {
     expect(memberAt(at(`${OWN}/decisionopt`, "?window=3"))?.search).toBeNull();
   });
 
-  it("leads with LIVE and LLMOPT for a standalone team", () => {
-    for (const pathname of ["/entry/12", "/entry/12/live", "/entry/12/decisionopt/"]) {
+  it("lists a standalone team's own pages", () => {
+    for (const pathname of [
+      "/entry/12",
+      "/entry/12/live",
+      "/entry/12/decisionopt/",
+      "/entry/12/chips",
+    ]) {
       expect(hrefs(at(pathname), NO_IDENTITY)).toEqual([
         ["live", "/entry/12/live", pathname === "/entry/12/live"],
         ["llmopt", "/entry/12/decisionopt", pathname === "/entry/12/decisionopt/"],
+        ["thisWeek", "/entry/12", pathname === "/entry/12"],
+        ["chips", "/entry/12/chips", pathname === "/entry/12/chips"],
         ["findLeague", "/", false],
         ["fixtures", "/fixtures", false],
         ["contribute", "/contribute", false],
