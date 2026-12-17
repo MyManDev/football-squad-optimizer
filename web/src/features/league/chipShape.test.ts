@@ -59,10 +59,32 @@ describe("the chips a member holds", () => {
   });
 
   it("change with the half, at the week its windows open", () => {
-    const opened: ChipWindowState = { ...SECOND, state: "available" };
-    const { chips } = squad({ bboost: { first_half: FIRST, second_half: opened } });
-    expect(names(chips, 19)).toEqual(["wildcard", "freehit", "bboost", "3xc"]);
-    expect(names(chips, 20)).toEqual(["bboost"]);
+    const { chips } = squad({
+      bboost: { first_half: { ...FIRST, state: "used", gameweek: 3 }, second_half: SECOND },
+    });
+    expect(names(chips, 19)).toEqual(["wildcard", "freehit", "3xc"]);
+    expect(heldChips(chips, 20)).toEqual(CHIP_NAMES.map((name) => ({ name, lastGameweek: 38 })));
+  });
+
+  it("have a Free Hit wait a week where the one before was played the week before", () => {
+    const ready: ChipWindowState = { ...SECOND, state: "available" };
+    const gone: ChipWindowState = { ...FIRST, state: "expired" };
+    const { chips } = squad(
+      {
+        wildcard: { first_half: gone, second_half: { ...SECOND, state: "used", gameweek: 20 } },
+        freehit: { first_half: { ...FIRST, state: "used", gameweek: 19 }, second_half: SECOND },
+        bboost: { first_half: gone, second_half: ready },
+        "3xc": { first_half: gone, second_half: ready },
+      },
+      20,
+    );
+    expect(heldChips(chips, 20)).toEqual([
+      { name: "freehit", lastGameweek: 38, opens: 21 },
+      { name: "bboost", lastGameweek: 38 },
+      { name: "3xc", lastGameweek: 38 },
+    ]);
+    // A week later it waits for nothing.
+    expect(heldChips(chips, 21)?.[0]).toEqual({ name: "freehit", lastGameweek: 38 });
   });
 
   it("are not known while one window is not", () => {

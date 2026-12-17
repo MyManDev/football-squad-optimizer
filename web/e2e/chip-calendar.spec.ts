@@ -61,8 +61,11 @@ for (const width of [390, 1280]) {
   }) => {
     test.setTimeout(120_000);
     test.skip(squad === undefined, NOTHING_TO_PLACE);
-    const { weeks } = calendarQuery(squad!, fixtures)!;
-    const held = heldChips(squad!.chips, squad!.gameweek)!.map((chip) => chip.name);
+    const chips = heldChips(squad!.chips, squad!.gameweek)!;
+    const held = chips.map((chip) => chip.name);
+    // Early in a second half a chip can be kept for a week past the ones the device solves.
+    const until = Math.min(...chips.map((chip) => chip.lastGameweek));
+    const weeks = until - squad!.gameweek + 1;
     await page.setViewportSize({ width, height: 900 });
     await whileOpen(page, squad!.gameweek);
     // Nothing is asked of the service but what it can do, which every page of a build that has
@@ -85,12 +88,12 @@ for (const width of [390, 1280]) {
     const suggested = await placed(page);
     expect(suggested.map(([chip]) => chip)).toEqual(held);
     const taken = suggested.flatMap(([, week]) => (week === null ? [] : [Number(week)]));
-    expect(taken).toHaveLength(Math.min(held.length, weeks.length));
+    expect(taken).toHaveLength(Math.min(held.length, weeks));
     expect(new Set(taken).size).toBe(taken.length);
-    expect(taken.every((week) => weeks.includes(week))).toBe(true);
+    expect(taken.every((week) => week >= squad!.gameweek && week <= until)).toBe(true);
     await expect(page.getByRole("button", { name: COPY.backToBest })).toHaveCount(0);
 
-    if (weeks.length > 1) {
+    if (weeks > 1) {
       // Every arrow names the week it leads to; the first one open moves its chip there.
       const arrow = page.locator("[data-chip-calendar] button:enabled").first();
       const label = (await arrow.getAttribute("aria-label"))!;

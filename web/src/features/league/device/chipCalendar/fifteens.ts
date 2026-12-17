@@ -37,6 +37,8 @@ export interface CalendarQuery {
    * plays as many in every one of them.
    */
   shares?: Record<string, number[]>;
+  /** The gameweek a chip opens in, where it has to wait for it. */
+  opens?: Partial<Record<ChipName, number>>;
 }
 
 /** A fifteen the member can hold in a week without a Free Hit or a Wildcard. */

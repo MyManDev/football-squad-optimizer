@@ -1,4 +1,17 @@
 import type { Language } from "../../../i18n/messages";
+import type { ChipName } from "../chipShape";
+import type { CalendarWeek } from "../device/chipCalendar/member";
+
+/** The letters the game's players call the chips by, in either language. */
+export const CHIP_LETTERS: Readonly<Record<ChipName, string>> = {
+  wildcard: "WC",
+  freehit: "FH",
+  bboost: "BB",
+  "3xc": "TC",
+};
+
+/** What is special about a week: shown by the fixture list, or what the cups will make of it. */
+type Special = Pick<CalendarWeek, "twice" | "blank" | "expected">;
 
 /** The chip calendar's words, on its own page and in its line on the decision page. */
 export interface ChipCalendarCopy {
@@ -11,6 +24,12 @@ export interface ChipCalendarCopy {
   noWeek: string;
   behind: (points: string) => string;
   backToBest: string;
+  /** Under a chip: some clubs play twice in its week, or not at all; null where every club plays once. */
+  special: (week: Special) => string | null;
+  /** The same in a narrow place. */
+  specialShort: (week: Special) => string | null;
+  weeks: string;
+  laterWeeks: string;
   working: string;
   failed: string;
   retry: string;
@@ -33,6 +52,16 @@ export interface ChipCalendarCopy {
   next: (chip: string, gameweek: number) => string;
 }
 
+/** What to call a week, by what the list shows of it or, before that, by what may come. */
+const called =
+  (names: Record<"double" | "blank" | "both" | "mayDouble" | "willBlank", string>) =>
+  ({ twice, blank, expected }: Special): string | null => {
+    if (expected === "double") return names.mayDouble;
+    if (expected === "blank") return names.willBlank;
+    if (twice > 0) return blank > 0 ? names.both : names.double;
+    return blank > 0 ? names.blank : null;
+  };
+
 const tr: ChipCalendarCopy = {
   title: "Çip takvimi",
   orElse: (gameweek, difference) =>
@@ -41,6 +70,22 @@ const tr: ChipCalendarCopy = {
   noWeek: "hafta kalmadı",
   behind: (points) => `Öneriden ${points} puan geride`,
   backToBest: "Önerilene dön",
+  special: called({
+    double: "çift hafta",
+    blank: "boş hafta",
+    both: "çift ve boş hafta",
+    mayDouble: "çift hafta olabilir",
+    willBlank: "boş hafta bekleniyor",
+  }),
+  specialShort: called({
+    double: "çift",
+    blank: "boş",
+    both: "çift ve boş",
+    mayDouble: "çift olabilir",
+    willBlank: "boş",
+  }),
+  weeks: "Önümüzdeki haftalar",
+  laterWeeks: "Sonraki haftalar",
   working: "Çip takvimi hesaplanıyor",
   failed: "Çip takvimi hesaplanamadı.",
   retry: "Yeniden dene",
@@ -67,6 +112,22 @@ const en: ChipCalendarCopy = {
   noWeek: "no week left",
   behind: (points) => `${points} points behind the suggestion`,
   backToBest: "Back to the suggestion",
+  special: called({
+    double: "double gameweek",
+    blank: "blank gameweek",
+    both: "double and blank gameweek",
+    mayDouble: "may be a double gameweek",
+    willBlank: "blank gameweek expected",
+  }),
+  specialShort: called({
+    double: "double",
+    blank: "blank",
+    both: "double and blank",
+    mayDouble: "may be double",
+    willBlank: "blank",
+  }),
+  weeks: "The weeks ahead",
+  laterWeeks: "Later weeks",
   working: "Working out the chip calendar",
   failed: "The chip calendar could not be worked out.",
   retry: "Try again",
