@@ -111,6 +111,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `live_price_honesty.py` | Stated price against realized cost, from recorded advice; solves nothing. |
 | `weekly_suggestion_eval.py` | Read-only, settled evaluation of recorded member advice; never invokes a solver. |
 | `settled_member.py` | Reads official captain and transfer contributions from settled captured picks, checked against the member's gross score. |
+| `half_time_report.py` | A league's half-time report: each member's first half in a few figures and the league's awards, from the game's own settled documents. Built once a season by `scripts/build_half_time_report.py`. |
 
 ## Evidence exports and handoffs
 
