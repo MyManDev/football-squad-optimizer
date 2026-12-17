@@ -129,6 +129,27 @@
   --color-bronze: #d89a5b;
   --color-podium-text: #10261a;
 
+  /* The half-time posters, which keep their colours at night: their image is sent around.
+     On each ground its ink, and the shade a player behind the figures is drawn in. */
+  --poster-ink: #10261a;
+  --poster-board: #10261a;
+  --poster-board-text: #ffffff;
+  --poster-board-muted: #cfe0d4;
+  --poster-board-line: #335a42;
+  --poster-board-player: #1f402c;
+  --poster-board-loss: #ff9a90;
+  --poster-lime: #c6ff3d;
+  --poster-lime-player: #b2ec2c;
+  --poster-gold: #f2c230;
+  --poster-gold-player: #e6b11c;
+  --poster-paper: #fff3dc;
+  --poster-paper-line: #ecd9b2;
+  --poster-paper-player: #ffe3b8;
+  --poster-white: #ffffff;
+  --poster-bought: #1e7b45;
+  --poster-bought-player: #23864d;
+  --poster-sold: #c62828;
+
   /* Inside a board (board.css): the panel's own surfaces and inks, dark in both palettes. */
   --board-surface: #183524;
   --board-surface-2: #1f402c;
