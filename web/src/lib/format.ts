@@ -126,6 +126,12 @@ export function dayShort(iso: string, locale = "en-GB", timeZone?: string): stri
     : `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
+/** The same day without its weekday, for a narrower place still: '10 Eki', '10 Oct'. */
+export function dateShort(iso: string, locale = "en-GB", timeZone?: string): string {
+  const parts = deadlineParts(iso, locale, "short", timeZone);
+  return parts === null ? iso : `${parts.day} ${parts.month}`;
+}
+
 /**
  * The same deadline for a narrow line: '10 Eki Cmt 13:00' in Turkish, 'Sat 10 Oct 13:00'
  * in English.

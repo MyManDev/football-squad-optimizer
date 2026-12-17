@@ -7,8 +7,9 @@
  * that week: its best eleven with the captain doubled, the captain once more under a Triple
  * Captain, the bench under a Bench Boost. Plans end with unlike numbers of free transfers, so
  * the ones each has left count for what the week's plan prices them at. The game allows one
- * chip a gameweek, and a chip not played by the last week is lost, so a plan names a week for
- * every chip while there are weeks enough.
+ * chip a gameweek. A chip that cannot be played after these weeks is lost with the last of
+ * them, so a plan names one of them for it while there are weeks enough; one the season still
+ * has time for may be kept instead, for one of the weeks after them and what it is worth there.
  *
  * The eleven and the captain are chosen on the forecast the rest of the site shows, and the
  * week is counted in what those players are worth against its opponents. Choosing them on the
@@ -51,10 +52,20 @@ export interface FreeTransfers {
   worth(left: number): number;
 }
 
+/** A gameweek past the calendar's that a chip can be kept for, and what it is worth there. */
+export interface Kept {
+  gameweek: number;
+  worth: number;
+}
+
 export interface CalendarInputs {
-  /** The gameweeks left to play a chip in, in order, from the one being decided. */
+  /** The gameweeks the plan is made for, in order, from the one being decided. */
   weeks: readonly number[];
   chips: readonly ChipName[];
+  /** For each chip that can also be played after them, the weeks worth waiting for, in order. */
+  kept?: Partial<Record<ChipName, readonly Kept[]>>;
+  /** The first gameweek a chip can be played in, where that is not the first of them. */
+  opens?: Partial<Record<ChipName, number>>;
   positions: ReadonlyMap<number, Position>;
   /** The forecast of a week: it says who starts and who is captain. */
   forecast: PointsIn;
@@ -119,18 +130,56 @@ export function fifteenWorth(
   };
 }
 
+/** Each fifteen's worth by week, once for one calendar: its plans share most of theirs. */
+const weighed = new WeakMap<CalendarInputs, Map<readonly number[], Map<number, FifteenWorth>>>();
+
+function worthIn(inputs: CalendarInputs, fifteen: readonly number[], week: number): FifteenWorth {
+  const { positions, forecast, points } = inputs;
+  let fifteens = weighed.get(inputs);
+  if (fifteens === undefined) weighed.set(inputs, (fifteens = new Map()));
+  let weeks = fifteens.get(fifteen);
+  if (weeks === undefined) fifteens.set(fifteen, (weeks = new Map()));
+  let worth = weeks.get(week);
+  if (worth === undefined) {
+    worth = fifteenWorth(
+      fifteen,
+      positions,
+      (player) => forecast(player, week),
+      (player) => points(player, week),
+    );
+    weeks.set(week, worth);
+  }
+  return worth;
+}
+
 /** The sum of a plan's weeks, with the better of the fifteens its Wildcard can build. */
 export function planWorth(inputs: CalendarInputs, plan: ChipPlan): number {
-  const { weeks, positions, forecast, points, fifteens, transfers } = inputs;
-  const { wildcard, freehit = null, bboost = null } = plan;
-  const worth = (kept: readonly number[] | null) => {
+  const { weeks, fifteens, transfers, kept = {} } = inputs;
+  const last = weeks.at(-1)!;
+  /** The week of a chip played in these weeks; one kept for a later week changes none of them. */
+  const played = (chip: ChipName) => {
+    const week = plan[chip];
+    return week === undefined || week > last ? null : week;
+  };
+  const [wildcard, freehit, bboost, captain] = [
+    played("wildcard"),
+    played("freehit"),
+    played("bboost"),
+    played("3xc"),
+  ];
+  const later = sum(
+    (Object.keys(plan) as ChipName[]).map(
+      (chip) => kept[chip]?.find(({ gameweek }) => gameweek === plan[chip])?.worth ?? 0,
+    ),
+  );
+  const worth = (rebuilt: readonly number[] | null) => {
     let [paid, left] = [0, transfers.now];
     const held = (week: number): readonly number[] | undefined => {
       // The game saves no transfer in the week of either chip that rebuilds the squad.
       if (week === freehit) return fifteens.freehit(week);
-      if (kept !== null && week >= wildcard!) {
+      if (rebuilt !== null && week >= wildcard!) {
         if (week > wildcard!) left = Math.min(transfers.most, left + 1);
-        return kept;
+        return rebuilt;
       }
       const own = fifteens.held(week, freehit, bboost);
       if (own) ({ paid, left } = own);
@@ -139,17 +188,14 @@ export function planWorth(inputs: CalendarInputs, plan: ChipPlan): number {
     const each = weeks.map((week) => {
       const fifteen = held(week);
       if (!fifteen) throw new RangeError(`Gameweek ${week} has no fifteen to read.`);
-      const { eleven, captain, bench } = fifteenWorth(
-        fifteen,
-        positions,
-        (player) => forecast(player, week),
-        (player) => points(player, week),
+      const own = worthIn(inputs, fifteen, week);
+      return (
+        own.eleven + own.captain * (week === captain ? 2 : 1) + (week === bboost ? own.bench : 0)
       );
-      return eleven + captain * (week === plan["3xc"] ? 2 : 1) + (week === bboost ? bench : 0);
     });
-    return sum(each) - paid + transfers.worth(left);
+    return sum(each) - paid + transfers.worth(left) + later;
   };
-  if (wildcard === undefined) return worth(null);
+  if (wildcard === null) return worth(null);
   const built = fifteens.rebuilt(wildcard, bboost !== null && bboost >= wildcard ? bboost : null);
   if (built.length === 0) throw new RangeError(`Gameweek ${wildcard} has no Wildcard to read.`);
   return Math.max(...built.map(worth));
@@ -162,63 +208,69 @@ export function planWorth(inputs: CalendarInputs, plan: ChipPlan): number {
  */
 const PLACING: readonly ChipName[] = ["freehit", "wildcard", "bboost", "3xc"];
 
-/** Every way to give the chips weeks of their own, as many chips as the weeks allow. */
-export function* plansOf(
-  chips: readonly ChipName[],
-  weeks: readonly number[],
-): Generator<ChipPlan> {
-  function* place(
-    index: number,
-    plan: ChipPlan,
-    left: readonly number[],
-    skips: number,
-  ): Generator<ChipPlan> {
+/** What says which gameweeks a chip can be given. */
+type Choices = Pick<CalendarInputs, "weeks" | "kept" | "opens">;
+
+/** The gameweeks a chip can be given: the calendar's it is open in, and its later ones. */
+export function weeksFor({ weeks, kept = {}, opens = {} }: Choices, chip: ChipName): number[] {
+  return [
+    ...weeks.filter((week) => week >= (opens[chip] ?? week)),
+    ...(kept[chip] ?? []).map(({ gameweek }) => gameweek),
+  ];
+}
+
+/**
+ * Every way to give the chips weeks of their own. One that can be kept is never left out; of
+ * the others as many are played as the weeks allow.
+ */
+export function* plansOf(inputs: Choices & Pick<CalendarInputs, "chips">): Generator<ChipPlan> {
+  const { chips, weeks, kept = {} } = inputs;
+  function* place(index: number, plan: ChipPlan, skips: number): Generator<ChipPlan> {
     const chip = chips[index];
     if (chip === undefined) {
       yield plan;
       return;
     }
-    for (const week of left) {
-      yield* place(
-        index + 1,
-        { ...plan, [chip]: week },
-        left.filter((other) => other !== week),
-        skips,
-      );
+    const taken = Object.values(plan);
+    for (const week of weeksFor(inputs, chip)) {
+      if (!taken.includes(week)) yield* place(index + 1, { ...plan, [chip]: week }, skips);
     }
-    if (skips > 0) yield* place(index + 1, plan, left, skips - 1);
+    if (!kept[chip] && skips > 0) yield* place(index + 1, plan, skips - 1);
   }
-  yield* place(0, {}, weeks, Math.max(0, chips.length - weeks.length));
+  yield* place(0, {}, Math.max(0, chips.filter((chip) => !kept[chip]).length - weeks.length));
 }
 
 /** Two plans whose worth differs by less than this are the same; sums differ in the last digits. */
 const SAME = 1e-6;
 
-/** The plan worth most; of equals the first, so the order of chips and weeks decides a tie. */
-export function bestPlan(inputs: CalendarInputs): { plan: ChipPlan; worth: number } {
-  let best: { plan: ChipPlan; worth: number } | null = null;
+export interface RatedPlan {
+  plan: ChipPlan;
+  worth: number;
+}
+
+/** Every plan, the one worth most first; of equals the order of chips and weeks decides. */
+export function ratedPlans(inputs: CalendarInputs): RatedPlan[] {
   const chips = PLACING.filter((chip) => inputs.chips.includes(chip));
-  for (const plan of plansOf(chips, inputs.weeks)) {
-    const worth = planWorth(inputs, plan);
-    if (best === null || worth > best.worth + SAME) best = { plan, worth };
-  }
-  return best ?? { plan: {}, worth: planWorth(inputs, {}) };
+  const rank = ({ worth }: RatedPlan) => Math.round(worth / SAME);
+  return [...plansOf({ ...inputs, chips })]
+    .map((plan) => ({ plan, worth: planWorth(inputs, plan) }))
+    .sort((a, b) => rank(b) - rank(a));
+}
+
+/** The best of the rated plans with some chips in the weeks chosen for them. */
+export function bestWith(plans: readonly RatedPlan[], chosen: ChipPlan): RatedPlan | undefined {
+  const chips = Object.keys(chosen) as ChipName[];
+  return plans.find(({ plan }) => chips.every((chip) => plan[chip] === chosen[chip]));
+}
+
+/** The choices with one more chip's week; a chip chosen for that week before is let go. */
+export function choose(chosen: ChipPlan, chip: ChipName, week: number): ChipPlan {
+  const others = Object.entries(chosen).filter(([other, at]) => other !== chip && at !== week);
+  return { ...Object.fromEntries(others), [chip]: week };
 }
 
 /** What a chip adds to a plan: the plan's worth less the same plan without it. */
 export function chipGain(inputs: CalendarInputs, plan: ChipPlan, chip: ChipName): number {
   const { [chip]: _, ...without } = plan;
   return planWorth(inputs, plan) - planWorth(inputs, without);
-}
-
-/** The plan with one chip moved to a week; a chip already there takes the week it left. */
-export function moveChip(plan: ChipPlan, chip: ChipName, week: number): ChipPlan {
-  const there = (Object.keys(plan) as ChipName[]).find((name) => plan[name] === week);
-  if (there === chip) return plan;
-  const moved: ChipPlan = { ...plan, [chip]: week };
-  if (there !== undefined) {
-    if (plan[chip] === undefined) delete moved[there];
-    else moved[there] = plan[chip];
-  }
-  return moved;
 }

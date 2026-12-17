@@ -139,19 +139,29 @@ const done = (calendar: SolvedCalendar | null): DevicePlanPhase => ({
 function show(
   own: EntrySquad,
   plan: DevicePlan,
-  { language = "tr", closed = false }: { language?: Language; closed?: boolean } = {},
+  {
+    language = "tr",
+    closed = false,
+    list = fixtures,
+  }: { language?: Language; closed?: boolean; list?: FixturesPayload } = {},
 ) {
-  return render(page(own, plan, language, closed));
+  return render(page(own, plan, language, closed, list));
 }
 
-const page = (own: EntrySquad, plan: DevicePlan, language: Language = "tr", closed = false) => (
+const page = (
+  own: EntrySquad,
+  plan: DevicePlan,
+  language: Language = "tr",
+  closed = false,
+  list = fixtures,
+) => (
   <QueryClientProvider client={new QueryClient()}>
     <LanguageProvider initialLanguage={language}>
       <ChipCalendarPage
         squad={own}
         device={plan}
         table={undefined}
-        fixtures={fixtures}
+        fixtures={list}
         closed={closed}
       />
     </LanguageProvider>
@@ -203,12 +213,19 @@ describe("the chip calendar page", () => {
     expect(screen.queryByText(/puan geride/)).toBeNull();
   });
 
-  it("gives a chip's week to the one moved onto it", () => {
+  it("gives a chip's week to the one moved onto it, and back once that one has gone on", () => {
     show(squad({ bboost: "held", "3xc": "held" }), device(done(solved(["bboost", "3xc"]))));
     move("Bench Boost", 17);
     move("Bench Boost", 18);
     expect(reads("bboost").week).toBe("18");
-    expect(reads("3xc").week).toBe("17");
+    // The best week left to the captain: they are all the same but the one he lost.
+    expect(reads("3xc").week).toBe("16");
+    move("Bench Boost", 19);
+    expect([reads("bboost").week, reads("3xc").week]).toEqual(["19", "18"]);
+    // A chip put somewhere by hand stays there while another is moved.
+    move("Triple Captain", 17);
+    move("Bench Boost", 18);
+    expect([reads("bboost").week, reads("3xc").week]).toEqual(["18", "17"]);
   });
 
   it("keeps the arrows inside the weeks there are", () => {
@@ -283,14 +300,17 @@ describe("the chip calendar page", () => {
   });
 
   it("promises no calendar for a week it will not have one in", () => {
-    // After gameweek 19 the first set of chips is gone, and the second has all season left.
     const own = { ...squad({ bboost: "held" }), gameweek: 19 };
-    show({ ...own, chips: { ...own.chips!, gameweek: 19 } }, device({ phase: "idle" }), {
-      closed: true,
-    });
+    const after = { ...own, chips: { ...own.chips!, gameweek: 19 } };
+    // The fixture list ends with gameweek 19 here, so nothing can be placed after it.
+    show(after, device({ phase: "idle" }), { closed: true });
     expect(screen.queryByText(copy.closed(20))).toBeNull();
     // What is left is the second set, whole: the Bench Boost not played by then is lost.
     expect(left()).toEqual(["Wildcard", "Free Hit", "Bench Boost", "Triple Captain"]);
+    cleanup();
+    // With the second half's weeks in it, their calendar comes with the half.
+    show(after, device({ phase: "idle" }), { closed: true, list: spring });
+    expect(screen.getByText(copy.closed(20))).toBeInTheDocument();
   });
 
   it("lists the chips the half still holds, whether or not one can be played this week", () => {
@@ -337,6 +357,120 @@ describe("the chip calendar page", () => {
     const early = { ...own, gameweek: 14, chips: { ...own.chips!, gameweek: 14 } };
     show(early, device({ phase: "idle" }));
     expect(left()).toEqual(["Bench Boost", "Triple Captain"]);
+  });
+});
+
+/** Gameweeks 20 to 38, one match a club: the cups' weeks are not in the list yet. */
+const spring: FixturesPayload = {
+  ...fixtures,
+  gameweeks: Array.from({ length: 19 }, (_, index) => ({
+    gameweek: 20 + index,
+    deadline_utc: new Date(Date.UTC(2027, 0, 5 + 7 * index, 18)).toISOString(),
+    fixtures: [
+      match(2000 + 10 * index, 1, 2),
+      match(2001 + 10 * index, 3, 4),
+      match(2002 + 10 * index, 5, 6),
+    ],
+  })),
+};
+
+describe("the chip calendar of a season's second half", () => {
+  const NEXT = [20, 21, 22, 23, 24];
+  const second = (): EntrySquad => {
+    const own = squad({});
+    const states = Object.fromEntries(
+      CHIP_NAMES.map((name) => [
+        name,
+        {
+          ...own.chips!.states[name],
+          second_half: { state: "available", gameweek: null, start_event: 20, stop_event: 38 },
+        },
+      ]),
+    );
+    return { ...own, gameweek: 20, chips: { known: true, gameweek: 20, states } } as EntrySquad;
+  };
+  const open = (chips: ChipName[], language: Language = "tr", list = spring) => {
+    const { table: own, query, fifteens } = solved(chips, NEXT);
+    const calendar = { table: { ...own, gameweek: 20 }, query: { ...query, shares: {} }, fifteens };
+    return show(second(), device(done(calendar)), { language, list });
+  };
+  const weeks = () =>
+    within(screen.getByRole("list", { name: copy.weeks })).getAllByRole("listitem");
+
+  it("keeps each chip for the week it waits for, and says what that week is", () => {
+    open([...CHIP_NAMES]);
+    // Every week is worth the same to the captain here, so he takes the first one after these.
+    expect(CHIP_NAMES.map((chip) => reads(chip).week)).toEqual(["34", "33", "36", "25"]);
+    // A round number: what a chip brings in a week that far is not known to a tenth.
+    expect(line("bboost")).toHaveTextContent("+20");
+    expect(line("bboost")).not.toHaveTextContent("+20,0");
+    expect(line("bboost")).toHaveTextContent("çift hafta olabilir");
+    expect(line("freehit")).toHaveTextContent("boş hafta bekleniyor");
+    expect(line("3xc")).toHaveTextContent("+14");
+  });
+
+  it("moves a kept chip into the next five weeks and back with the same arrows", () => {
+    open(["bboost"]);
+    move("Bench Boost", 24);
+    expect(reads("bboost").week).toBe("24");
+    expect(line("bboost")).toHaveTextContent("+10,0");
+    expect(screen.getByRole("status")).toHaveTextContent(copy.behind("10,0"));
+    move("Bench Boost", 36);
+    expect(screen.queryByText(/puan geride/)).toBeNull();
+  });
+
+  it("walks a chip over another's later week, which that one has back", () => {
+    // Club 1, the captain's, plays twice in 36 and 37: one for him, one for the bench.
+    const list: FixturesPayload = {
+      ...spring,
+      gameweeks: spring.gameweeks.map((week) =>
+        week.gameweek === 36 || week.gameweek === 37
+          ? { ...week, fixtures: [...week.fixtures, match(week.gameweek, 1, 4)] }
+          : week,
+      ),
+    };
+    open(["bboost", "3xc"], "tr", list);
+    const places = () => [reads("3xc").week, reads("bboost").week];
+    expect(places()).toEqual(["37", "36"]);
+    move("Triple Captain", 36);
+    expect(places()).toEqual(["36", "20"]);
+    move("Triple Captain", 27);
+    expect(places()).toEqual(["27", "36"]);
+  });
+
+  it("shows the next five weeks, and the rest of the season on a tap", () => {
+    open(["bboost"]);
+    expect(weeks().map((week) => week.dataset.gameweek)).toEqual(NEXT.map(String));
+    const more = screen.getByRole("button", { name: copy.laterWeeks });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(weeks()).toHaveLength(19);
+    const at = (gameweek: number) =>
+      weeks().find((week) => week.dataset.gameweek === String(gameweek))!;
+    expect(at(36)).toHaveTextContent("BB");
+    expect(at(36)).toHaveTextContent("çift olabilir");
+    expect(at(30)).toHaveTextContent("boş");
+    expect([30, 31].map((gameweek) => at(gameweek).dataset.special)).toEqual([
+      "expected",
+      undefined,
+    ]);
+    fireEvent.click(more);
+    expect(weeks()).toHaveLength(5);
+  });
+
+  it("stays the lines alone in the first half, whose weeks are few", () => {
+    show(squad({ bboost: "held" }), device(done(solved(["bboost"]))));
+    expect(screen.queryByRole("list", { name: copy.weeks })).toBeNull();
+    // Club 1 plays twice in 18, and only a second half's calendar speaks of it.
+    move("Bench Boost", 17);
+    move("Bench Boost", 18);
+    expect(line("bboost")).not.toHaveTextContent("çift");
+  });
+
+  it("speaks English too", () => {
+    open(["bboost"], "en");
+    expect(line("bboost")).toHaveTextContent("may be a double gameweek");
   });
 });
 

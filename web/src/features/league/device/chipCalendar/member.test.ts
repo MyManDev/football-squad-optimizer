@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Fixture, FixturesPayload } from "../../../fixtures/types";
 import type { ChipWindowState, EntrySquad } from "../../types";
 import type { DevicePlanDocument } from "../types";
-import { wayTo, type CalendarQuery } from "./fifteens";
+import { calendarSolves, wayTo, type CalendarQuery } from "./fifteens";
 import { calendarQuery, memberChipCalendar, type SolvedCalendar } from "./member";
 
 const CLUBS = ["Alpha", "Beta", "Gamma", "Delta"];
@@ -168,7 +168,13 @@ const solved: SolvedCalendar = {
 describe("a member's calendar", () => {
   it("reads a later week by the matches each club plays in it", () => {
     const { inputs, weeks, best } = memberChipCalendar(solved, fixtures())!;
-    expect(weeks[2]).toEqual({ gameweek: 18, deadline: "2026-12-21T11:00:00Z" });
+    expect(weeks[2]).toEqual({
+      gameweek: 18,
+      deadline: "2026-12-21T11:00:00Z",
+      twice: 1,
+      blank: 1,
+      expected: null,
+    });
     const captain = 109;
     expect([16, 17, 18, 19].map((week) => inputs.points(captain, week))).toEqual([6, 6, 12, 6]);
     const gamma = FIFTEEN.find((_, index) => index !== 8 && index % 3 === 1)!;
@@ -260,5 +266,162 @@ describe("a member's calendar", () => {
     expect(memberChipCalendar(solved, short)).toBeNull();
     expect(memberChipCalendar(solved, { ...fixtures(), season: "2025-26" })).toBeNull();
     expect(memberChipCalendar(solved, null)).toBeNull();
+  });
+});
+
+/** Gameweeks 19 to 38, one match a club but in the weeks `odd` names. */
+function spring(odd: Record<number, Fixture[]> = {}): FixturesPayload {
+  return {
+    ...fixtures(),
+    unscheduled_count: 0,
+    gameweeks: Array.from({ length: 20 }, (_, index) => {
+      const gameweek = 19 + index;
+      return {
+        gameweek,
+        deadline_utc: new Date(Date.UTC(2027, 0, 1 + 7 * index)).toISOString(),
+        fixtures: odd[gameweek] ?? [match(gameweek * 10, 0, 1), match(gameweek * 10 + 1, 2, 3)],
+      };
+    }),
+  };
+}
+const BLANK = [match(1, 0, 1)];
+const DOUBLE = [match(2, 0, 1), match(3, 2, 3), match(4, 0, 2)];
+/** The second half's chips as they stand in `gameweek`. */
+function second(
+  gameweek: number,
+  changed: Partial<Record<string, Partial<ChipWindowState>>> = {},
+): Pick<EntrySquad, "chips" | "gameweek" | "season"> {
+  const states = Object.fromEntries(
+    ["wildcard", "freehit", "bboost", "3xc"].map((name) => [
+      name,
+      {
+        first_half: { ...open(19), state: "expired" },
+        second_half: { ...later, state: "available", ...changed[name] },
+      },
+    ]),
+  );
+  return { season: "2026-27", gameweek, chips: { known: true, gameweek, states } } as ReturnType<
+    typeof second
+  >;
+}
+
+describe("a second half's calendar", () => {
+  const weeks = (gameweek: number, odd: Record<number, Fixture[]> = {}) =>
+    calendarQuery(second(gameweek), spring(odd))?.weeks;
+  const span = (first: number, last: number) =>
+    Array.from({ length: last - first + 1 }, (_, index) => first + index);
+
+  it("looks at the next five weeks from the half's first one", () => {
+    expect(weeks(20)).toEqual(span(20, 24));
+    expect(weeks(25)).toEqual(span(25, 29));
+    expect(weeks(34)).toEqual(span(34, 38));
+    expect(weeks(37)).toEqual(span(37, 38));
+  });
+
+  it("stops before a week the cups may change, until the fixture list shows it", () => {
+    expect(weeks(27)).toEqual(span(27, 29));
+    expect(weeks(27, { 30: BLANK })).toEqual(span(27, 31));
+    // 32 has a free midweek for the matches of 30 and 33, so it may become a double one.
+    expect(weeks(29, { 30: BLANK })).toEqual(span(29, 31));
+    expect(weeks(31)).toEqual([31]);
+    // Every weekend shown and every match dated: nothing is left to stop for.
+    expect(weeks(31, { 30: BLANK, 33: BLANK })).toEqual(span(31, 34));
+  });
+
+  it("never ends between the Wildcard's week and the double one that week is for", () => {
+    const shown = { 33: BLANK, 35: DOUBLE };
+    // Five weeks take too many solves here, and four would weigh a Wildcard by its first one.
+    expect(weeks(31, shown)).toEqual(span(31, 33));
+    expect(weeks(32, shown)).toEqual(span(32, 35));
+  });
+
+  it("looks at fewer weeks where each of them needs solves of its own", () => {
+    const solves = (gameweek: number, odd: Record<number, Fixture[]>) =>
+      calendarSolves(calendarQuery(second(gameweek), spring(odd))!);
+    const odd = { 30: BLANK, 33: BLANK };
+    expect(weeks(29, odd)).toEqual(span(29, 32));
+    expect(solves(29, odd)).toBeLessThanOrEqual(44);
+    // At the season's end every chip needs a week, so four are the fewest four chips get.
+    expect(weeks(34, { 36: DOUBLE, 37: BLANK })).toEqual(span(34, 37));
+    const two = second(34, {
+      wildcard: { state: "used", gameweek: 30 },
+      freehit: { state: "used", gameweek: 33 },
+    });
+    expect(calendarQuery(two, spring({ 36: DOUBLE, 37: BLANK }))?.weeks).toEqual(span(34, 38));
+  });
+
+  it("is nothing in a season whose cup weeks are not known, but for its last weeks", () => {
+    const another = (gameweek: number) =>
+      calendarQuery({ ...second(gameweek), season: "2027-28" }, { ...spring(), season: "2027-28" });
+    expect(another(22)).toBeNull();
+    expect(another(34)?.weeks).toEqual(span(34, 38));
+  });
+
+  it("gives a Free Hit that has to wait no week before it opens", () => {
+    const query = calendarQuery(second(20, { freehit: { state: "not_yet" } }), spring())!;
+    expect(query.chips).toEqual(["wildcard", "freehit", "bboost", "3xc"]);
+    expect(query.opens).toEqual({ freehit: 21 });
+  });
+
+  const own = { chips: ["bboost", "3xc"], weeks: span(20, 24) } as CalendarQuery;
+  /** What the device solved over 20 to 24, with the fifteen each week ends with. */
+  const solvedFor = (fifteen: (week: number) => number[] = () => FIFTEEN): SolvedCalendar => ({
+    table: {
+      ...table,
+      gameweek: 20,
+      players: [
+        ...table.players,
+        { ...table.players[0]!, id: 116, team: "Delta", position: "FWD", expected_points: 1 },
+      ],
+    },
+    query: own,
+    fifteens: {
+      free: 1,
+      held: own.weeks.flatMap((week) =>
+        [null, ...own.weeks].map((bboost) => ({
+          way: wayTo(own)(week, null, bboost),
+          fifteen: fifteen(week),
+          paid: 0,
+          left: 1,
+        })),
+      ),
+      freehit: [],
+      wildcard: [],
+      wildcardBoost: [],
+    },
+  });
+
+  it("keeps a chip for a later week and says what is special about the weeks", () => {
+    // Alpha plays twice in 27, and the captain is his.
+    const calendar = memberChipCalendar(solvedFor(), spring({ 22: BLANK, 27: DOUBLE }))!;
+    expect(calendar.second).toBe(true);
+    expect(calendar.weeks.map(({ gameweek }) => gameweek)).toEqual(span(20, 38));
+    const special = calendar.weeks.filter((week) => week.twice || week.blank || week.expected);
+    expect(
+      special.map(({ gameweek, twice, blank, expected }) => [gameweek, twice, blank, expected]),
+    ).toEqual([
+      [22, 0, 2, null],
+      [27, 2, 0, null],
+      [30, 0, 0, "blank"],
+      [32, 0, 0, "double"],
+      [33, 0, 0, "blank"],
+      [35, 0, 0, "double"],
+      [36, 0, 0, "double"],
+    ]);
+    // His club plays twice in 27: that is the captain's best week left.
+    expect(calendar.inputs.kept?.bboost).toEqual([{ gameweek: 36, worth: 20 }]);
+    expect(calendar.inputs.kept?.["3xc"]).toContainEqual({ gameweek: 27, worth: 14 });
+    expect(calendar.best).toEqual({ bboost: 36, "3xc": 27 });
+  });
+
+  it("still counts on a captain the weeks on the way would sell", () => {
+    // Sold for 24, where his club has no match, and back in every week after it.
+    const sold = solvedFor((week) => FIFTEEN.map((id) => (id === 109 && week === 24 ? 116 : id)));
+    const later = memberChipCalendar(sold, spring({ 24: BLANK, 27: DOUBLE }))!.inputs.kept!["3xc"]!;
+    expect(later.map(({ gameweek }) => gameweek)).toContain(27);
+    expect(Math.max(...later.map(({ worth }) => worth))).toBe(14);
+    // Twelve points in 27 against six in any other week, the same hope added to each.
+    const [best, other] = [27, 25].map((week) => later.find((one) => one.gameweek === week)!.worth);
+    expect(best! - other!).toBe(6);
   });
 });

@@ -17,7 +17,6 @@ from tests.unit import test_publication_services as worlds
 
 from squadopt.application import league_publication
 from squadopt.application.club_weeks import (
-    CLUB_WEEKS_REACH,
     FIRST_GAMEWEEK,
     MATCH_FLOOR,
     MATCH_SLOPES,
@@ -105,11 +104,12 @@ def test_every_week_is_weighed_against_an_average_match_this_one_too() -> None:
     document = club_weeks(_calendar(), gameweek=8)
     shares = _shares(document)
     assert document is not None
+    # To the last week of the list.
     assert document["gameweeks"] == [8, 9, 10, 11, 12]
     assert set(shares) == {club.name for club in CLUBS.values()}
     assert all(set(club) == set(MATCH_SLOPES) for club in shares.values())
     every = [values for club in shares.values() for values in club.values()]
-    assert all(len(values) == CLUB_WEEKS_REACH for values in every)
+    assert all(len(values) == 5 for values in every)
     # Club 1 meets the weakest side at home now, its best match of the season, and club 3 away
     # a week later.
     assert all(values[0] > 1.0 and values[0] > values[1] for values in shares["Club 1"].values())
@@ -182,7 +182,7 @@ def test_a_club_without_a_match_now_has_nothing_to_carry_on() -> None:
         ),
     )
     shares = _shares(club_weeks(blank, gameweek=8))
-    assert all(values == [0.0] * CLUB_WEEKS_REACH for values in shares["Club 3"].values())
+    assert all(values == [0.0] * 5 for values in shares["Club 3"].values())
 
 
 def test_the_weeks_are_the_measured_rule_s() -> None:

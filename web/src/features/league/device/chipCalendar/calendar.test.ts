@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { ChipName } from "../../chipShape";
 import {
-  bestPlan,
+  bestWith,
   chipGain,
+  choose,
   fifteenWorth,
-  moveChip,
   planWorth,
   plansOf,
+  ratedPlans,
+  weeksFor,
   type CalendarInputs,
   type Held,
   type Position,
@@ -222,19 +224,84 @@ describe("a plan's worth", () => {
   });
 });
 
+const bestPlan = (of: CalendarInputs) => ratedPlans(of)[0]!;
+
 describe("the plans of a set of chips", () => {
   it("give every chip a week of its own while there are weeks enough", () => {
-    const plans = [...plansOf(ALL, WEEKS)];
+    const plans = [...plansOf({ chips: ALL, weeks: WEEKS })];
     expect(plans).toHaveLength(24);
     for (const plan of plans) expect(new Set(Object.values(plan)).size).toBe(4);
-    expect([...plansOf(["3xc"], WEEKS)]).toHaveLength(4);
+    expect([...plansOf({ chips: ["3xc"], weeks: WEEKS })]).toHaveLength(4);
   });
 
   it("leave a chip out only where the weeks run short", () => {
-    const plans = [...plansOf(ALL, [18, 19])];
+    const plans = [...plansOf({ chips: ALL, weeks: [18, 19] })];
     // Two of the four chips, in either order.
     expect(plans).toHaveLength(12);
     for (const plan of plans) expect(Object.keys(plan)).toHaveLength(2);
+  });
+
+  it("may keep a chip for a later week, and never leave it out", () => {
+    const kept = { bboost: [{ gameweek: 36, worth: 20 }] };
+    const plans = [...plansOf({ chips: ["bboost", "3xc"], weeks: [18, 19], kept })];
+    expect(plans).toEqual([
+      { bboost: 18, "3xc": 19 },
+      { bboost: 19, "3xc": 18 },
+      { bboost: 36, "3xc": 18 },
+      { bboost: 36, "3xc": 19 },
+    ]);
+    // Three chips for one week: the one that can wait always has one, the others take turns.
+    for (const plan of plansOf({ chips: ["bboost", "3xc", "freehit"], weeks: [19], kept })) {
+      expect(plan.bboost).toBeDefined();
+      expect(Object.keys(plan)).toHaveLength(2);
+    }
+  });
+
+  it("give a chip no week before the one it opens in", () => {
+    const choices = { chips: ALL, weeks: WEEKS, opens: { freehit: 18 } };
+    expect([...plansOf(choices)].every(({ freehit }) => freehit! >= 18)).toBe(true);
+    expect(weeksFor(choices, "freehit")).toEqual([18, 19]);
+    expect(
+      weeksFor(
+        { ...choices, kept: { freehit: [33, 35].map((gameweek) => ({ gameweek, worth: 15 })) } },
+        "freehit",
+      ),
+    ).toEqual([18, 19, 33, 35]);
+  });
+});
+
+describe("a chip kept for a later week", () => {
+  const kept = {
+    bboost: [{ gameweek: 36, worth: 20 }],
+    "3xc": [
+      { gameweek: 31, worth: 5.5 },
+      { gameweek: 36, worth: 5.8 },
+    ],
+  };
+  const waiting = (weeks = WEEKS) => ({ ...inputs(["bboost", "3xc"], flat, weeks), kept });
+
+  it("leaves the calendar's weeks as they are and adds what it is worth there", () => {
+    const plain = planWorth(waiting(), {});
+    expect(planWorth(waiting(), { bboost: 36 })).toBe(plain + 20);
+    expect(chipGain(waiting(), { bboost: 36, "3xc": 17 }, "bboost")).toBe(20);
+    expect(planWorth(waiting(), { bboost: 36, "3xc": 17 })).toBe(plain + 20 + 6);
+  });
+
+  it("is played sooner only where that is worth more", () => {
+    // The bench brings 4 in any of these weeks and the captain 6.
+    expect(bestPlan(waiting()).plan).toEqual({ bboost: 36, "3xc": 16 });
+    // Two chips cannot wait for the same week: the one it is worth more to has it.
+    const better = {
+      ...waiting(),
+      kept: {
+        ...kept,
+        "3xc": [
+          { gameweek: 31, worth: 6.5 },
+          { gameweek: 36, worth: 7 },
+        ],
+      },
+    };
+    expect(bestPlan(better).plan).toEqual({ bboost: 36, "3xc": 31 });
   });
 });
 
@@ -284,22 +351,60 @@ describe("the best plan", () => {
   });
 });
 
-describe("a moved chip", () => {
-  const plan = { wildcard: 16, bboost: 18, "3xc": 19 };
+describe("a plan with a chip somebody moved", () => {
+  const chosen = (of: CalendarInputs, choices: Parameters<typeof bestWith>[1]) =>
+    bestWith(ratedPlans(of), choices)?.plan;
 
-  it("takes a free week and leaves its own", () => {
-    expect(moveChip(plan, "bboost", 17)).toEqual({ wildcard: 16, bboost: 17, "3xc": 19 });
+  it("keeps the chip where it was put and the others in the best weeks left", () => {
+    // The captain has a double gameweek in 18, the bench one in 19.
+    const points: CalendarInputs["points"] = (id, week) =>
+      flat(id) * ((id === 108 && week === 18) || (id % 100 > 10 && week === 19) ? 2 : 1);
+    const both = inputs(["bboost", "3xc"], points);
+    expect(chosen(both, {})).toEqual({ "3xc": 18, bboost: 19 });
+    // On the other's week: that one takes its next best, and comes back once the week is free.
+    expect(chosen(both, { bboost: 18 })).toEqual({ bboost: 18, "3xc": 16 });
+    expect(chosen(both, { bboost: 17 })).toEqual({ bboost: 17, "3xc": 18 });
   });
 
-  it("changes places with the chip already there", () => {
-    expect(moveChip(plan, "bboost", 19)).toEqual({ wildcard: 16, bboost: 19, "3xc": 18 });
+  it("lets go of the chip that was put in the same week before", () => {
+    expect(choose({}, "bboost", 17)).toEqual({ bboost: 17 });
+    expect(choose({ bboost: 17 }, "3xc", 18)).toEqual({ bboost: 17, "3xc": 18 });
+    expect(choose({ bboost: 17, "3xc": 18 }, "bboost", 18)).toEqual({ bboost: 18 });
+    expect(choose({ bboost: 17 }, "bboost", 19)).toEqual({ bboost: 19 });
   });
 
-  it("takes the week of another when it had none", () => {
-    expect(moveChip(plan, "freehit", 16)).toEqual({ freehit: 16, bboost: 18, "3xc": 19 });
+  it("leaves the chip worth least without a week only where the weeks run short", () => {
+    const short = inputs(["bboost", "3xc"], flat, [19]);
+    expect(chosen(short, {})).toEqual({ "3xc": 19 });
+    expect(chosen(short, { bboost: 19 })).toEqual({ bboost: 19 });
   });
 
-  it("stays where it is when it is moved to its own week", () => {
-    expect(moveChip(plan, "wildcard", 16)).toBe(plan);
+  it("walks a kept chip past the others' later weeks without moving them for good", () => {
+    const later = (...weeks: [number, number][]) =>
+      weeks.map(([gameweek, worth]) => ({ gameweek, worth }));
+    const waiting: CalendarInputs = {
+      ...inputs(["freehit", "bboost", "3xc"]),
+      kept: {
+        freehit: later([33, 15]),
+        bboost: later([36, 20]),
+        "3xc": later([32, 14], [33, 13], [36, 13.5], [37, 12]),
+      },
+    };
+    const best = { freehit: 33, bboost: 36, "3xc": 32 };
+    expect(chosen(waiting, {})).toEqual(best);
+    // On the Free Hit's week and on the Bench Boost's they step aside, and only then.
+    expect(chosen(waiting, { "3xc": 33 })).toMatchObject({ bboost: 36, freehit: 16 });
+    expect(chosen(waiting, { "3xc": 36 })).toMatchObject({ freehit: 33, bboost: 16 });
+    expect(chosen(waiting, { "3xc": 37 })).toEqual({ ...best, "3xc": 37 });
+    expect(chosen(waiting, { "3xc": 32 })).toEqual(best);
+    // No chip that can wait is ever left without a week.
+    for (const { plan } of ratedPlans(waiting)) expect(Object.keys(plan)).toHaveLength(3);
+  });
+
+  it("is none where the choices leave another chip no week", () => {
+    const kept = { "3xc": [{ gameweek: 31, worth: 14 }] };
+    const tight = { ...inputs(["freehit", "bboost", "3xc"], flat, [18, 19]), kept };
+    expect(chosen(tight, { "3xc": 18 })).toBeUndefined();
+    expect(chosen(tight, { "3xc": 31 })).toBeDefined();
   });
 });

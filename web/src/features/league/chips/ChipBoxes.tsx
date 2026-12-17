@@ -1,15 +1,7 @@
 import { useLanguage } from "../../../i18n/context";
 import { CHIP_NAMES, type ChipName } from "../chipShape";
-import { CHIP_CALENDAR_COPY } from "./chipCalendarCopy";
+import { CHIP_CALENDAR_COPY, CHIP_LETTERS } from "./chipCalendarCopy";
 import styles from "./ChipBoxes.module.css";
-
-/** The letters the game's players call the chips by. */
-const LETTERS: Record<ChipName, string> = {
-  wildcard: "WC",
-  freehit: "FH",
-  bboost: "BB",
-  "3xc": "TC",
-};
 
 /**
  * The chips a team has left, as small plates in the game's order. In a column of their own a
@@ -35,7 +27,7 @@ export function ChipBoxes({
           data-left={left.includes(chip) || undefined}
           aria-hidden="true"
         >
-          {left.includes(chip) ? LETTERS[chip] : null}
+          {left.includes(chip) ? CHIP_LETTERS[chip] : null}
         </span>
       ))}
       <span className="visually-hidden">

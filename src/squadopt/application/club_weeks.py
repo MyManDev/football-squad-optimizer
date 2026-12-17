@@ -38,8 +38,6 @@ from squadopt.prediction.team_rating import TeamRating, fit_dixon_coles
 
 _LOG: Final = logging.getLogger(__name__)
 
-#: The weeks one document covers, this week included: the longest window the site plans for.
-CLUB_WEEKS_REACH: Final = 5
 #: The first gameweek the rule was measured on.
 FIRST_GAMEWEEK: Final = 8
 #: How far a player's points move with his match, per position: the slope on the club's
@@ -99,17 +97,16 @@ def club_weeks(fixtures: FixturesView | None, *, gameweek: int) -> dict[str, obj
     for a club that plays once now and of a half for one that plays twice. A blank week is zero,
     and so is every week of a club that is blank now: its forecast has no match to carry on.
 
+    The weeks run to the season's last one: in its second half the calendar keeps a chip for a
+    week past the ones it solves, and that week has its opponents too.
+
     The page compares weeks by match count where this is absent, so a season too young for a
     rating, or a rating that cannot be fitted, leaves it out and never stops a publication.
     """
 
     if fixtures is None or gameweek < FIRST_GAMEWEEK:
         return None
-    weeks = [
-        week
-        for week in fixtures.gameweeks
-        if gameweek <= week.gameweek < gameweek + CLUB_WEEKS_REACH
-    ]
+    weeks = [week for week in fixtures.gameweeks if week.gameweek >= gameweek]
     kickoffs = [
         match.kickoff_utc
         for week in weeks
@@ -186,7 +183,6 @@ def _club_shares(
 
 
 __all__ = [
-    "CLUB_WEEKS_REACH",
     "FIRST_GAMEWEEK",
     "MATCH_FLOOR",
     "MATCH_SLOPES",
