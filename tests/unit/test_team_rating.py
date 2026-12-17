@@ -10,10 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from squadopt.evaluation.promotion import (
-    ExperimentConfigurationError,
-    ExperimentExecutionError,
-)
+from squadopt.evaluation.promotion import ExperimentConfigurationError
 from squadopt.experiments.team_rating import (
     MAXIMUM_GOALS,
     DixonColesConfig,
@@ -27,6 +24,7 @@ from squadopt.experiments.team_rating import (
     rating_gate_verdict,
     walk_forward_log_likelihood,
 )
+from squadopt.prediction import PredictionConfigurationError, PredictionError
 
 STRENGTHS = {1: 0.6, 2: 0.3, 3: 0.0, 4: -0.3, 5: -0.6, 6: -0.9}
 
@@ -82,11 +80,11 @@ def test_the_locked_holdout_is_refused_by_configuration() -> None:
 
 
 def test_a_nonsense_decay_or_ridge_is_refused() -> None:
-    with pytest.raises(ExperimentConfigurationError, match="half_life_days"):
+    with pytest.raises(PredictionConfigurationError, match="half_life_days"):
         DixonColesConfig(half_life_days=0.0)
-    with pytest.raises(ExperimentConfigurationError, match="ridge"):
+    with pytest.raises(PredictionConfigurationError, match="ridge"):
         DixonColesConfig(ridge=-1.0)
-    with pytest.raises(ExperimentConfigurationError, match="rho_grid"):
+    with pytest.raises(PredictionConfigurationError, match="rho_grid"):
         DixonColesConfig(rho_grid=())
 
 
@@ -118,7 +116,7 @@ def test_the_fit_reads_nothing_after_its_as_of() -> None:
 
 def test_a_fit_with_no_history_is_refused() -> None:
     matches = _matches()
-    with pytest.raises(ExperimentExecutionError, match="kicked off before"):
+    with pytest.raises(PredictionError, match="kicked off before"):
         fit_dixon_coles(matches, as_of=pd.Timestamp("2000-01-01", tz="UTC"))
 
 

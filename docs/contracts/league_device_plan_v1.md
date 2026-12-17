@@ -59,6 +59,7 @@ served from the site's own assets) in a Web Worker:
 | `rules.strategies` | Each rival strategy's overlap band on the decided week, by slug: `overlap_floor` or `overlap_ceiling` (the other null), from the strategy catalogue. Absent on documents from before the field; a device then uses the catalogue's values as it knows them (`ortak-koru` a floor of nine, `fark-yarat` a ceiling of five). |
 | `rules.top100` | Present where the week has Top 100 counts: the non-zero `weights` the menu offers, the `cohort_size` the counts are out of, and the counts' source record (`cohort_snapshot_id`, `picks_snapshot_id`, `table_sha256`, `picks_gameweek`). Absent where the week has none; a device then solves no weight. |
 | `players[]` | The table in solver order: `id`, `name`, `short_name`, `team`, `position`, `buy_tenths`, `expected_points`, and `coefficients` as `[squad, starter, captain]`, the server's exact integers. With `rules.top100`: `top100_count`, how many of the cohort started him, and `top100_scaled`, his weighted points on the integer scale by weight (as text keys), scaled exactly as the server scales them; the device derives the bench coefficient from the integer by the server's rounding rule. |
+| `club_weeks` | What each club's coming gameweeks are worth to its players, for the chip calendar alone; no plan is chosen on it. `gameweeks` lists up to five weeks from the one being decided, and `clubs` gives by club name (the `team` of a player row) and position (`GK`, `DEF`, `MID`, `FWD`) one share per week: 1 is an average match of the club's own, a blank week 0. A player's points in a later week are his `expected_points` times the share. Absent before gameweek 8 and where the season's results rate no club; a device then counts each club's matches in the fixture list instead. |
 
 `players` is sorted by id, the order the planner sorts its own table into before it
 solves. The order is part of the contract: the server breaks ties between equal plans by
@@ -79,6 +80,16 @@ in id order and any leftover paired in id order at the end; each row's gain is w
 value of the fifteen moves by when that swap is applied after the rows above it, so the
 rows add up to the gain against holding, and every row, with the gain against holding, is
 null where the chain does not end at the plan's own points.
+
+The shares come from `squadopt.application.club_weeks`. A rating fitted on the season's own
+finished results as of the week's first kickoff gives each club's expected goals and clean
+sheet chance in a match. Set against the club's own average over every opponent at both
+venues, the first moves midfielders and forwards and the second goalkeepers and defenders,
+each by the slope [`chip_week_choice`](../research/chip_week_choice.md) measured; no match is
+worth less than a quarter of an average one. A week is the sum of its matches over the number
+of matches the club plays in the week being decided, which is what the forecast counts; that
+week is weighed by its opponent too. The eleven and the captain of a week stay the forecast's:
+the shares only say what that eleven is worth in it.
 
 Three things the device model takes as given:
 
