@@ -36,7 +36,6 @@ function renderPanel(
     state?: ComputePhase;
     service?: ComputeService;
     computable?: boolean;
-    published?: boolean;
     chipChosen?: boolean;
     pending?: boolean;
     selectionAvailable?: boolean;
@@ -55,14 +54,14 @@ function renderPanel(
         selectionAvailable={props.selectionAvailable}
         service={props.service}
         computable={props.computable}
-        published={props.published}
         chipChosen={props.chipChosen}
         pending={props.pending}
         device={props.device}
       />
     </LanguageProvider>,
   );
-  return { ...view, compute, button: screen.getByRole("button", { name: /^(Hesapla|Compute)$/ }) };
+  const name = MESSAGES[language].leagueMembers.computeButton;
+  return { ...view, compute, button: screen.getByRole("button", { name }) };
 }
 
 const device = (state: DevicePlan["state"]): DevicePlan => ({
@@ -88,7 +87,7 @@ describe("with a solve on the member's device", () => {
 
   it("gives focus back to its button when the cover goes, and the button says how it ended", () => {
     const view = render(panel({ phase: "idle" }));
-    const button = screen.getByRole("button", { name: messages.deviceButton });
+    const button = screen.getByRole("button", { name: messages.computeButton });
     expect(button).not.toHaveAttribute("aria-describedby");
 
     view.rerender(panel({ phase: "loading", progress: { step: "inputs", done: 0, total: null } }));
@@ -98,6 +97,48 @@ describe("with a solve on the member's device", () => {
     expect(button).toHaveFocus();
     expect(screen.getByRole("status")).toHaveTextContent(messages.deviceFailed);
     expect(button).toHaveAccessibleDescription(messages.deviceFailed);
+  });
+
+  it("solves here where the device can, and asks the service only after a run without a plan", () => {
+    const here = device({ phase: "idle" });
+    const { button, compute } = renderPanel({ service: "ready", computable: true, device: here });
+    button.click();
+    expect(here.run).toHaveBeenCalledOnce();
+    expect(compute).not.toHaveBeenCalled();
+    cleanup();
+
+    const ended = device({ phase: "failed" });
+    const again = renderPanel({ service: "ready", computable: true, device: ended });
+    again.button.click();
+    expect(ended.run).not.toHaveBeenCalled();
+    expect(again.compute).toHaveBeenCalledExactlyOnceWith(REQUEST);
+    cleanup();
+
+    // With no service to turn to, the device may be tried again.
+    const alone = device({ phase: "failed" });
+    renderPanel({
+      service: "unreachable",
+      selectionAvailable: false,
+      device: alone,
+    }).button.click();
+    expect(alone.run).toHaveBeenCalledOnce();
+  });
+
+  it("only says where the request stands while the decision holds the button", () => {
+    const { container } = render(
+      <LanguageProvider initialLanguage="tr">
+        <AdviceRequestPanel
+          request={REQUEST}
+          job={{ state: { phase: "failed", request: REQUEST }, compute: vi.fn(), reset: vi.fn() }}
+          service="ready"
+          computable
+          button={false}
+        />
+      </LanguageProvider>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(container).toHaveTextContent(messages.computeFailed);
   });
 });
 
@@ -264,9 +305,7 @@ describe("with no compute service", () => {
     const { container, button } = renderPanel({ selectionAvailable: false });
     expect(button).toBeDisabled(); // a selection nobody published, as before
     expect(screen.queryByRole("note")).toBeNull();
-    for (const text of [tr.notPrecomputed, tr.leaveOpen]) {
-      expect(container).not.toHaveTextContent(text);
-    }
+    expect(container).not.toHaveTextContent(tr.leaveOpen);
     expect(container).not.toHaveTextContent(TIME_WORDS);
   });
 
@@ -382,62 +421,13 @@ describe("with the service answering", () => {
     const { container, button, compute } = renderPanel({
       service: "ready",
       computable: true,
-      published: false,
     });
     expect(button).toBeEnabled();
-    expect(screen.getByRole("note")).toHaveTextContent(new RegExp(`^${tr.notPrecomputed}$`));
+    expect(screen.queryByRole("note")).toBeNull();
     expect(container).not.toHaveTextContent(TIME_WORDS);
     button.click();
     expect(compute).toHaveBeenCalledWith(REQUEST);
   });
-
-  it("invites a press only while one can still be made", () => {
-    const envelope = mockEntryAdviceEnvelope(REQUEST.entryId, REQUEST.strategy, REQUEST.window);
-    const invites = (state: ComputePhase) => {
-      const { container } = renderPanel({
-        service: "ready",
-        computable: true,
-        published: false,
-        state,
-      });
-      const shown = container.textContent?.includes(tr.notPrecomputed);
-      cleanup();
-      return shown;
-    };
-    expect(invites({ phase: "idle" })).toBe(true);
-    expect(invites({ phase: "failed", request: REQUEST, reason: "NOT_READY" })).toBe(true);
-    expect(invites({ phase: "requesting", request: REQUEST })).toBe(false);
-    expect(
-      invites({ phase: "waiting", request: REQUEST, jobId: "j", status: "queued", fallback: null }),
-    ).toBe(false);
-    expect(
-      invites({
-        phase: "waiting",
-        request: REQUEST,
-        jobId: "j",
-        status: "running",
-        fallback: null,
-      }),
-    ).toBe(false);
-    expect(invites({ phase: "done", request: REQUEST, envelope, source: "api-cache" })).toBe(false);
-    expect(invites({ phase: "unavailable", request: REQUEST, reason: "NOT_READY" })).toBe(false);
-  });
-
-  it.each([1, 3, 5] as const)(
-    "names no duration for a published %i-week plan, and does not call it new",
-    (window) => {
-      for (const language of ["tr", "en"] as const) {
-        const { container } = renderPanel(
-          { service: "ready", computable: true, published: true, request: { ...REQUEST, window } },
-          language,
-        );
-        expect(screen.queryByRole("note")).toBeNull();
-        expect(container).not.toHaveTextContent(TIME_WORDS);
-        expect(container).not.toHaveTextContent(COMPUTE_COPY[language].notPrecomputed);
-        cleanup();
-      }
-    },
-  );
 
   it("is off, and says which way out, for what the service does not compute", () => {
     const plain = renderPanel({ service: "ready", computable: false });
@@ -520,31 +510,12 @@ describe.each([
 });
 
 describe("with a service that cannot help right now", () => {
-  it.each(["tr", "en"] as const)("says nothing about what was published in %s", (language) => {
-    for (const published of [true, false, undefined]) {
-      renderPanel({ service: "unreachable", published }, language);
-      expect(screen.queryByRole("note")).toBeNull();
-      cleanup();
-    }
-  });
-
-  it("offers the device while it can still answer a selection nobody published", () => {
-    const note = () => screen.queryByRole("note");
-    renderPanel({ service: "unreachable", published: false, device: device({ phase: "idle" }) });
-    expect(note()).toHaveTextContent(tr.serviceUnreachableDevice);
-    cleanup();
-    renderPanel({ service: "unreachable", published: true, device: device({ phase: "idle" }) });
-    expect(note()).toBeNull();
-    cleanup();
-    renderPanel({ service: "unreachable", published: false, device: device({ phase: "failed" }) });
-    expect(note()).toBeNull();
-  });
-
-  it("says nothing, and calls nothing new, while the publication is unconfirmed", () => {
-    const { container } = renderPanel({ service: "ready", computable: true });
+  it.each(["tr", "en"] as const)("says nothing about the service being down in %s", (language) => {
+    renderPanel({ service: "unreachable" }, language);
     expect(screen.queryByRole("note")).toBeNull();
-    expect(container).not.toHaveTextContent(tr.notPrecomputed);
-    expect(container).not.toHaveTextContent(TIME_WORDS);
+    cleanup();
+    renderPanel({ service: "unreachable", device: device({ phase: "idle" }) }, language);
+    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("keeps the static rule, and raises no alert, when it is down", () => {

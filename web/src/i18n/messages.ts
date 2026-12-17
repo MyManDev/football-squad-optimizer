@@ -299,11 +299,10 @@ const en = {
   },
   leagueMembers: {
     loading: "Loading league members…",
-    deviceButton: "Compute on This Device",
     deviceSolving: "Computing on this device…",
     deviceRefused: "This device found no plan for this selection.",
     deviceFailed: "The computation on this device did not run.",
-    computeButton: "Compute",
+    computeButton: "Compute this week's plan",
     computeRequesting: "Sending the request…",
     computeQueued: "Queued",
     computeRunning: "Computing",
@@ -312,7 +311,7 @@ const en = {
     computeFailed: "The computation did not finish.",
     adviceBaselineWhileComputing:
       "This is the published pure-points, one-week plan; the requested combination is not ready yet.",
-    adviceRequestHint: "You can ask for it with Compute in the plan.",
+    adviceRequestHint: "You can ask for it from the plan settings.",
     viewerYouBadge: "you",
     strategies: {
       "saf-puan": {
@@ -381,7 +380,6 @@ const en = {
     backToMembers: "← League members",
     memberSquad: "Your Current Squad",
     toolEmpty: "Nothing here for this week.",
-    decisionCompute: "Compute this week's plan",
     bench: "Bench",
     emptySquad: "No squad is available for this member.",
     noMove: "This plan recommends no transfers.",
@@ -842,11 +840,10 @@ const tr: MessageSchema<typeof en> = {
     empty: "Bu ligin üye listesi boş.",
   },
   leagueMembers: {
-    deviceButton: "Bu cihazda hesapla",
     deviceSolving: "Bu cihazda hesaplanıyor…",
     deviceRefused: "Bu cihaz bu seçim için plan bulamadı.",
     deviceFailed: "Bu cihazdaki hesap çalışmadı.",
-    computeButton: "Hesapla",
+    computeButton: "Haftanın planını çıkar",
     computeRequesting: "İstek gönderiliyor…",
     computeQueued: "Kuyrukta",
     computeRunning: "Hesaplanıyor",
@@ -855,7 +852,7 @@ const tr: MessageSchema<typeof en> = {
     computeFailed: "Hesap tamamlanamadı.",
     adviceBaselineWhileComputing:
       "Bu, yayınlanmış saf puan / 1 hafta planı; istenen kombinasyon henüz hazır değil.",
-    adviceRequestHint: "Plandaki Hesapla ile isteyebilirsin.",
+    adviceRequestHint: "Plan ayarlarından isteyebilirsin.",
     viewerYouBadge: "sen",
     strategies: {
       "saf-puan": {
@@ -924,7 +921,6 @@ const tr: MessageSchema<typeof en> = {
     backToMembers: "← Lig üyeleri",
     memberSquad: "Şu anki kadron",
     toolEmpty: "Bu hafta için burada bir şey yok.",
-    decisionCompute: "Haftanın planını çıkar",
     bench: "Yedekler",
     emptySquad: "Bu üye için kadro bulunmuyor.",
     noMove: "Bu plan transfer önermiyor.",

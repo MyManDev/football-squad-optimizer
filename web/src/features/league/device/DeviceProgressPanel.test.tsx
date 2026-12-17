@@ -69,6 +69,28 @@ describe("the progress card", () => {
     expect(document.querySelector("[data-device-progress]")?.textContent).not.toMatch(/\d+\/\d+/);
   });
 
+  it("gives focus back where the run began, whatever the page names while it counts", () => {
+    const [heading, button] = ["h2", "button"].map((tag) => {
+      const control = document.body.appendChild(document.createElement(tag));
+      control.tabIndex = -1;
+      return control;
+    }) as [HTMLElement, HTMLElement];
+    const card = (state: DevicePlanPhase, control: HTMLElement) => (
+      <LanguageProvider initialLanguage="tr">
+        <DeviceProgressPanel state={state} returnFocus={{ current: control }} />
+      </LanguageProvider>
+    );
+    const { rerender } = render(
+      card({ phase: "solving", progress: { step: "plan", done: 2, total: 7 } }, heading),
+    );
+    // The plan is drawn and the page's button has moved; the calendar is still counted.
+    rerender(card({ ...DONE, progress: { step: "calendar", done: 5, total: 7 } }, button));
+    rerender(card(DONE, button));
+    expect(heading).toHaveFocus();
+    heading.remove();
+    button.remove();
+  });
+
   it("makes the page behind inert with focus on the card, and gives both back when it goes", () => {
     const copy = MESSAGES.tr.leagueMembers;
     const button = document.body.appendChild(document.createElement("button"));

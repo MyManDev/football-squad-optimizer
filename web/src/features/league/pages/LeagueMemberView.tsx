@@ -78,13 +78,15 @@ export function LeagueMemberView(props: LeagueMemberViewProps) {
   return <LeagueMemberContent key={contextKey} {...props} />;
 }
 
-/** The decision's own Compute, where nothing published answers the selection yet. */
+/** The page's compute button on the decision, while the decision has no plan to show. */
 function DecisionCompute({
   label,
+  onDevice,
   busy,
   onPress,
 }: {
   label: string;
+  onDevice: boolean;
   busy: boolean;
   onPress: () => void;
 }) {
@@ -93,6 +95,7 @@ function DecisionCompute({
       <button
         type="button"
         className={`${styles.applyLink} ${styles.decisionComputeButton}`}
+        data-device-compute={onDevice || undefined}
         disabled={busy}
         onClick={onPress}
       >
@@ -199,7 +202,6 @@ function LeagueMemberContent({
   const {
     entryId,
     selection,
-    indexReadable,
     selectionAvailable,
     computeAvailable,
     job,
@@ -334,9 +336,17 @@ function LeagueMemberContent({
     selection.status === "not-listed" &&
     !closed &&
     ((computeAvailable && selection.computable !== undefined) || deviceComputes);
-  // Where the decision's own press sends the selection: the member's device when it solves
-  // it, as the settings' device button does, otherwise the service.
-  const computeHere: "device" | "service" = deviceComputes ? "device" : "service";
+  // The page has one compute button. It stands in the decision while that has no plan to
+  // show, and in the settings otherwise; a member who has just changed a setting finds it
+  // there, under what they changed, until the plan they ask for is drawn. A change keeps the
+  // address of the plan it was made over: the new address comes a moment later, and until
+  // then that plan is still the one on the page.
+  const address = searchParams.toString();
+  const [changed, setChanged] = useState<{ over: string | null } | null>(null);
+  if (changed !== null && shown && changed.over !== address) setChanged(null);
+  const decisionComputes = computeOnly && !rejectedContext && !adviceLoading && !shown;
+  const pressAtDecision = decisionComputes && changed === null;
+  const decisionTitle = useRef<HTMLHeadingElement>(null);
   // The duel (#1133): the other human members, and the one `?duel=` names among them.
   const duelCandidates = rivalCandidates(members, view.entry.entry_id);
   const duelId = duelRivalId(searchParams, members, view.entry.entry_id);
@@ -495,6 +505,7 @@ function LeagueMemberContent({
       className={styles.planSettings}
       // The decision's "change settings" link lands here; focus follows it.
       tabIndex={-1}
+      onChange={() => setChanged({ over: shown ? address : null })}
     >
       {/* The plan is the most points; the member chooses how many weeks it looks ahead. */}
       <MemberDecisionControls
@@ -537,6 +548,8 @@ function LeagueMemberContent({
         request={request}
         job={job}
         device={device}
+        button={!pressAtDecision}
+        returnFocus={decisionTitle}
         canStart={canStart}
         selectionAvailable={
           selectionAvailable &&
@@ -549,19 +562,6 @@ function LeagueMemberContent({
         }
         computable={computeAvailable}
         pending={computePending}
-        published={
-          adviceLoading || !indexReadable
-            ? undefined
-            : selection.status === "not-listed" || selection.status === "declared-unavailable"
-              ? false
-              : selectionAvailable &&
-                  advice &&
-                  !adviceIssue &&
-                  !rejectedContext &&
-                  !rejectedUnreadable
-                ? true
-                : undefined
-        }
         chipChosen={selection.chip.chip !== null}
       />
     </section>
@@ -696,9 +696,11 @@ function LeagueMemberContent({
                     is played, as LIVE's own light is; between matches, before the first and
                     after the last it names the week. */}
                   <h2
+                    ref={decisionTitle}
                     className={styles.decisionTitle}
                     id="entry-advice-title"
                     data-live={matchOn || undefined}
+                    tabIndex={-1}
                   >
                     {matchOn ? <span className={styles.liveLight} aria-hidden="true" /> : null}
                     {closedHeading ?? copy.decisionTitle}
@@ -732,24 +734,27 @@ function LeagueMemberContent({
                 closed ? null : (
                   <AdviceDecision shown={shown} squad={squad} fixtures={fixtures} />
                 )
-              ) : computeOnly && !rejectedContext ? (
+              ) : decisionComputes ? (
                 // Nothing published answers this selection, and the member's device or the
-                // service computes it: the decision offers that press itself, rather than
-                // standing empty above the settings that hold the button.
-                <DecisionCompute
-                  label={copy.decisionCompute}
-                  busy={
-                    device.state.phase === "loading" ||
-                    device.state.phase === "solving" ||
-                    job.state.phase === "requesting" ||
-                    job.state.phase === "waiting"
-                  }
-                  onPress={() => {
-                    if (!canStart()) return;
-                    if (computeHere === "device") device.run();
-                    else job.compute(request);
-                  }}
-                />
+                // service computes it: the decision holds the button rather than standing
+                // empty above the settings, and no card says a plan is missing.
+                pressAtDecision ? (
+                  <DecisionCompute
+                    label={copy.computeButton}
+                    onDevice={deviceComputes}
+                    busy={
+                      device.state.phase === "loading" ||
+                      device.state.phase === "solving" ||
+                      job.state.phase === "requesting" ||
+                      job.state.phase === "waiting"
+                    }
+                    onPress={() => {
+                      if (!canStart()) return;
+                      if (deviceComputes) device.run();
+                      else job.compute(request);
+                    }}
+                  />
+                ) : null
               ) : closed ? null : (
                 // Under LIVE WEEK no plan is drawn, so no card says one is missing or points at one.
                 <MissingAdviceCard
@@ -801,7 +806,7 @@ function LeagueMemberContent({
             ) : null}
             {!adviceLoading && shown && !closed ? (
               <>
-                {/* It sends the member to Hesapla, which a closed week does not have. */}
+                {/* It names the compute button, which a closed week does not have. */}
                 <NewInformationNotice
                   view={shown.envelope.payload}
                   latest={closed ? undefined : capabilities?.decisionInformation}

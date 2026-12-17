@@ -88,9 +88,9 @@ function squadWith(block: DevicePlanEntry | null): LeagueViewEnvelope<EntrySquad
 /** The real model, answered in process without a worker thread. */
 class CannedSolver implements DeviceSolver {
   onmessage: ((event: MessageEvent<DevicePlanReply>) => void) | null = null;
-  /** Holding the fifteen instead: a plan that makes no transfer. */
-  private readonly hold: boolean;
-  constructor(hold = false) {
+  /** Holding the fifteen instead: a plan that makes no transfer. Or no plan at all. */
+  private readonly hold: boolean | "fail";
+  constructor(hold: boolean | "fail" = false) {
     this.hold = hold;
   }
   terminate(): void {}
@@ -121,7 +121,9 @@ class CannedSolver implements DeviceSolver {
       this.onmessage?.({
         data: { id: request.id, kind: "ready" },
       } as MessageEvent<DevicePlanReply>);
-      this.onmessage?.({ data: reply } as MessageEvent<DevicePlanReply>);
+      this.onmessage?.({
+        data: this.hold === "fail" ? { id: request.id, kind: "failed" } : reply,
+      } as MessageEvent<DevicePlanReply>);
     });
   }
 }
@@ -210,7 +212,7 @@ async function deviceDocument(): Promise<LeagueViewEnvelope<DevicePlanDocument>>
 function renderView(
   squad: LeagueViewEnvelope<EntrySquad>,
   search = "mode=saf-puan&window=1",
-  hold = false,
+  hold: boolean | "fail" = false,
   index: EntryAdviceIndex = INDEX,
 ) {
   return render(
@@ -238,7 +240,11 @@ function renderView(
   );
 }
 
-const deviceButton = () => screen.queryByRole("button", { name: copy.deviceButton });
+/** The page's compute button where a press solves on the device; null where it would not. */
+const deviceButton = () =>
+  globalThis.document.querySelector<HTMLButtonElement>("button[data-device-compute]");
+/** Every compute button on the page: there is one, wherever it stands. */
+const computeButtons = () => screen.queryAllByRole("button", { name: copy.computeButton });
 /** The panel's line for a run that finished; it holds the plan's ready mark. */
 const deviceDone = (container: HTMLElement) =>
   container.querySelector("[data-device-state='done']");
@@ -301,6 +307,24 @@ describe("the device solve on the member page", () => {
     expect(deviceButton()).not.toBeNull();
   });
 
+  it("asks the service with the same button once the device has ended without a plan", async () => {
+    const { container } = renderView(squadWith(entryBlock), undefined, "fail");
+    await act(async () => deviceButton()!.click());
+    await waitFor(() =>
+      expect(container.querySelector("[data-device-state='failed']")).not.toBeNull(),
+    );
+    expect(deviceButton()).toBeNull();
+    const [button, ...others] = computeButtons();
+    expect(others).toEqual([]);
+    await act(async () => button!.click());
+    await waitFor(() =>
+      expect(container).toHaveTextContent(copy.computeEcho(copy.computeEchoStates.done)),
+    );
+    // The service's plan is on the page, and it makes none of the device's transfers.
+    expect(screen.getByText(PLAN_SHOWN)).toBeVisible();
+    for (const name of TRANSFERS_IN) expect(container).not.toHaveTextContent(name);
+  });
+
   it.each([
     ["its own address", ""],
     ["a page whose address names a chip", "?chip=3xc"],
@@ -357,25 +381,42 @@ describe("the device solve on the member page", () => {
     expect(read).toHaveBeenCalledOnce();
   });
 
-  it("gives way to the service's answer, and takes the page back when asked again", async () => {
-    const { container } = renderView(squadWith(entryBlock));
+  it("is one button: on the decision first, under the settings once one is changed", async () => {
+    const { container } = renderView(squadWith(entryBlock), undefined, false, {
+      ...DEVICE_INDEX,
+      evidence: WORD_INDEX.evidence,
+    });
+    const inDecision = () => container.querySelector("[data-decision-compute] button");
+    const inSettings = () => container.querySelector("[data-compute-dock] button");
+    expect(computeButtons()).toEqual([inDecision()]);
+    expect(inSettings()).toBeNull();
+
+    // The manager's word changes no plan made here, but the member is in the settings now.
+    const word = container.querySelector<HTMLInputElement>(
+      '#plan-settings input[type="checkbox"]',
+    )!;
+    await act(async () => word.click());
+    expect(computeButtons()).toEqual([inSettings()]);
+    expect(inDecision()).toBeNull();
+
+    // It stays with the settings while the decision shows the plan it was pressed for.
     await act(async () => deviceButton()!.click());
     await waitFor(() => expect(deviceDone(container)).not.toBeNull());
+    expect(computeButtons()).toEqual([inSettings()]);
+    // The next empty decision has it again, whatever was changed before the plan.
+    await act(async () => screen.getByText("to-3").click());
+    await act(async () => screen.getByText("to-1").click());
+    expect(computeButtons()).toEqual([inDecision()]);
+  });
 
-    await act(async () => screen.getByRole("button", { name: "Hesapla" }).click());
-    await waitFor(() =>
-      expect(container).toHaveTextContent(copy.computeEcho(copy.computeEchoStates.done)),
-    );
-    expect(container).toHaveTextContent(copy.computeDone);
+  it("moves under the settings when one of them is changed over a drawn plan", async () => {
+    const { container } = renderView(squadWith(entryBlock), undefined, false, DEVICE_INDEX);
+    await act(async () => deviceButton()!.click());
+    await waitFor(() => expect(deviceDone(container)).not.toBeNull());
+    const chip = container.querySelector<HTMLInputElement>('#plan-settings input[value="3xc"]')!;
+    await act(async () => chip.click());
     expect(deviceDone(container)).toBeNull();
-    // The service's plan is on the page, and it makes none of the device's transfers.
-    expect(screen.getByText(PLAN_SHOWN)).toBeVisible();
-    for (const name of TRANSFERS_IN) expect(container).not.toHaveTextContent(name);
-
-    await act(async () => deviceButton()!.click());
-    await waitFor(() => expect(deviceDone(container)).not.toBeNull());
-    expect(container).not.toHaveTextContent(copy.computeEcho(copy.computeEchoStates.done));
-    for (const name of TRANSFERS_IN) expect(container).toHaveTextContent(name);
+    expect(computeButtons()).toEqual([container.querySelector("[data-compute-dock] button")]);
   });
 
   it("offers its press in the decision itself, which stands empty no longer", async () => {
@@ -387,12 +428,14 @@ describe("the device solve on the member page", () => {
     );
     const decision = screen.getByRole("region", { name: copy.decisionTitle });
     const press = () => decision.querySelector<HTMLButtonElement>("[data-decision-compute] button");
-    expect(press()).toHaveTextContent(copy.decisionCompute);
+    expect(press()).toHaveTextContent(copy.computeButton);
     await act(async () => press()!.click());
     await waitFor(() => expect(deviceDone(container)).not.toBeNull());
     expect(screen.getByText(PLAN_SHOWN)).toBeVisible();
     for (const name of TRANSFERS_IN) expect(container).toHaveTextContent(name);
     expect(press()).toBeNull();
+    // The button it began with is gone, so focus goes to the heading over the plan.
+    expect(screen.getByRole("heading", { name: copy.decisionTitle })).toHaveFocus();
   });
 
   it("does not offer the decision's press where the device has nothing to solve", () => {

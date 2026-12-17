@@ -521,7 +521,7 @@ describe("the decision heading", () => {
       .parentElement!.querySelector("[aria-live]")!;
     expect(echo).toBeEmptyDOMElement();
     await act(async () => {
-      screen.getByRole("button", { name: "Hesapla" }).click();
+      screen.getByRole("button", { name: "Haftanın planını çıkar" }).click();
       await Promise.resolve();
     });
     await waitFor(() => expect(echo).toHaveTextContent("Hesap: kuyrukta"));
@@ -556,7 +556,7 @@ describe("honesty and the tools", () => {
     expect(
       top100.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(within(settings).getByRole("button", { name: "Hesapla" })).toBeVisible();
+    expect(within(settings).getByRole("button", { name: "Haftanın planını çıkar" })).toBeVisible();
     expect(settings).toContainElement(advanced);
     // The plan's own inputs and the Top 100 influence are not in the advanced section, and
     // each is on the page once. The plan is the most points: there is no strategy to choose.
@@ -564,7 +564,7 @@ describe("honesty and the tools", () => {
     expect(container.querySelectorAll('input[name="strategy"]')).toHaveLength(0);
     expect(container.querySelectorAll('input[name="window"]')).toHaveLength(3);
     expect(container.querySelectorAll('input[name="top100"]')).toHaveLength(7);
-    expect(screen.getAllByRole("button", { name: "Hesapla" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Haftanın planını çıkar" })).toHaveLength(1);
   });
 
   it("draws a tool the address names as its own page, open, in place of the decision", () => {
