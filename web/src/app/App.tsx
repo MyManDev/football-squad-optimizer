@@ -12,7 +12,12 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 import { LeagueGate } from "../features/league/pages/LeagueGate";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { CHIP_FINDER_ADDRESS, formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
+import {
+  CHIP_FINDER_ADDRESS,
+  formerRulesAddress,
+  HALF_TIME_ADDRESS,
+  isLLMOptAddress,
+} from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
@@ -141,6 +146,9 @@ const ReminderPage = lazy(() =>
 );
 const ChipFinderPage = lazy(() =>
   import("../features/league/chips/ChipFinderPage").then((m) => ({ default: m.ChipFinderPage })),
+);
+const HalfTimePage = lazy(() =>
+  import("../features/league/halfTime/HalfTimePage").then((m) => ({ default: m.HalfTimePage })),
 );
 const FixturesPage = lazy(() =>
   import("../features/league/pages/FixtureCalendarPage").then((m) => ({
@@ -342,6 +350,9 @@ function LocalizedApp({ basename }: { basename: string }) {
                 />
                 {/* The chip calendar for anyone: a team number, and that team's calendar. */}
                 <Route path={CHIP_FINDER_ADDRESS} element={<ChipFinderPage />} />
+                {/* The half-time report: no gate and no member step, since the link is given to
+                    the league's own group and anybody there may open anybody's. */}
+                <Route path={`${HALF_TIME_ADDRESS}/:entryId?`} element={<HalfTimePage />} />
                 {/* One FPL team on its own, from the forwarder's bundle: no league, so no
                     gate and no member step. Its chip calendar is the same route, so a plan
                     computed on either page is there on the other. */}

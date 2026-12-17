@@ -8,6 +8,14 @@ export const LEAGUE_ROOT = "/league";
 /** The chip calendar's own address, where anyone types their team number. */
 export const CHIP_FINDER_ADDRESS = "/cip";
 
+/** The half-time report's own address, which no page links: the league is given it. */
+export const HALF_TIME_ADDRESS = "/devre-arasi";
+
+/** One member's half, which anybody may open. */
+export function halfTimeAddress(entryId: number): string {
+  return `${HALF_TIME_ADDRESS}/${entryId}`;
+}
+
 export function leagueAddress(leagueId: number): string {
   return `${LEAGUE_ROOT}/${leagueId}`;
 }

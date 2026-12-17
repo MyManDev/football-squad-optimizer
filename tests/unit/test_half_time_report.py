@@ -23,6 +23,7 @@ from squadopt.data.payloads.fpl_live import (
 )
 
 LEAGUE = 77
+EXAMPLE = Path(__file__).parents[2] / "web" / "src" / "fixtures" / "half-time.json"
 #: Element ids by position. The fifteen every member starts with is 1 to 15; 21 to 24 can be
 #: bought. A player is named P and his element id, and his persistent code is 1000 above it.
 POSITION = {
@@ -73,7 +74,7 @@ def _document(value: object) -> bytes:
     return json.dumps(value).encode()
 
 
-def league(world: World, *members: Sequence[Week]) -> dict[str, bytes]:
+def league(world: World, *members: Sequence[Week], league_id: int = LEAGUE) -> dict[str, bytes]:
     """The payloads of a capture: what the game would answer about these members."""
 
     weeks = range(1, len(members[0]) + 1)
@@ -95,9 +96,9 @@ def league(world: World, *members: Sequence[Week]) -> dict[str, bytes]:
                 ],
             }
         ),
-        league_standings_payload(LEAGUE): _document(
+        league_standings_payload(league_id): _document(
             {
-                "league": {"id": LEAGUE, "name": "Test League"},
+                "league": {"id": league_id, "name": "Test League"},
                 "standings": {
                     "has_next": False,
                     "results": [
@@ -378,6 +379,43 @@ def test_picks_that_do_not_add_up_are_refused() -> None:
             last_gameweek=4,
             generated_at_utc="2027-01-04T08:00:00Z",
         )
+
+
+def example() -> dict[str, object]:
+    """The league the page's own tests draw: a leader, a climber, a faller and one who never
+    touched the squad."""
+
+    world = World(
+        points={(13, 1): 13, (9, 2): 16, (22, 2): 9, (22, 3): 11, (6, 4): 8, (8, 3): 10},
+        absent={(5, 3)},
+    )
+    boosted = swapped(Week(captain=9), 3, 22)
+    return half_time_report(
+        league(
+            world,
+            (Week(chip="3xc"), Week(captain=9), Week(subs=((6, 5),)), Week(chip="bboost")),
+            (Week(), swapped(Week(captain=9), 3, 22, moves=((3, 22),)), boosted, boosted),
+            (Week(captain=8), Week(cost=4), Week(chip="freehit"), Week(chip="wildcard")),
+            (Week(captain=14),) * 4,
+            league_id=352490,
+        ),
+        league_id=352490,
+        season="2026-27",
+        last_gameweek=4,
+        generated_at_utc="2027-01-04T08:00:00Z",
+    )
+
+
+def test_the_page_draws_this_modules_own_report() -> None:
+    """``web/src/fixtures/half-time.json`` is ``example()``. After a change here write it again:
+    ``python -c "from tests.unit import test_half_time_report as t; t.write_example()"``."""
+
+    assert json.loads(EXAMPLE.read_text(encoding="utf-8")) == example()
+
+
+def write_example() -> None:
+    text = json.dumps(example(), ensure_ascii=False, indent=2) + "\n"
+    EXAMPLE.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _served(payloads: Mapping[str, bytes]) -> dict[str, bytes]:
