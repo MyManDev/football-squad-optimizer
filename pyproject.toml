@@ -43,7 +43,9 @@ dev = [
     "fastapi>=0.141,<1",
     "httpx2>=2.12,<3",
     "import-linter>=2.0,<3",
-    "mypy>=1.14,<3",
+    # 2.5.0 (16 Dec 2026) reports 28 errors that 2.4.1 did not, at seven calls in src. Lift the
+    # bound once those calls are typed.
+    "mypy>=1.14,<2.5",
     "pandas-stubs>=2.2.3,<3.1",
     "pytest>=8.3,<10",
     "pytest-xdist>=3.6,<4",
