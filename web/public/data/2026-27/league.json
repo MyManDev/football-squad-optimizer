@@ -1,8 +1,8 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-12-16T02:10:40Z",
+  "generated_at_utc": "2026-12-17T02:10:59Z",
   "payload": {
-    "captured_at_utc": "2026-12-16T02:01:03.434518Z",
+    "captured_at_utc": "2026-12-17T02:01:06.816149Z",
     "league_total_average_score": 167.0,
     "our_total_realized_net_score": 168.0,
     "ownership": {
@@ -13,7 +13,7 @@
         437730,
         503139
       ],
-      "effective_ownership": 327.4,
+      "effective_ownership": 327.5,
       "gameweek": 5,
       "least_owned_starter": 503139,
       "mean_starter_ownership": 22.672727272727272,
@@ -21,19 +21,19 @@
       "ownership_percent": {
         "204936": 6.4,
         "216616": 2.4,
-        "219168": 26.6,
-        "223094": 78.0,
-        "226182": 11.8,
+        "219168": 26.4,
+        "223094": 78.1,
+        "226182": 11.9,
         "244723": 3.0,
-        "244850": 41.1,
+        "244850": 41.2,
         "437730": 5.3,
-        "446008": 12.3,
+        "446008": 12.2,
         "490145": 0.7,
         "494521": 3.4,
         "503139": 2.1,
-        "60307": 48.6,
+        "60307": 48.7,
         "67089": 13.0,
-        "97032": 13.8
+        "97032": 13.7
       },
       "squad": [
         {
@@ -235,7 +235,7 @@
     },
     "scored_gameweeks": 3,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261216T020103Z-26a8af265e25",
+    "source_snapshot_id": "fpl-live-20261217T020106Z-207d38360009",
     "total_difference_to_average": 1.0,
     "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 23% ownership.",
     "verdict_code": "standing",
