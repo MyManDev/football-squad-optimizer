@@ -6,9 +6,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
+import { claimIn, forgetIdentity, withLeague } from "../../../testSupport/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { Language } from "../../../i18n/messages";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
@@ -21,6 +22,7 @@ import type { DevicePlanDocument } from "../device/types";
 import type { ChipWindowState, EntrySquad } from "../types";
 import { ChipCalendarPage } from "./ChipCalendarPage";
 import { CHIP_CALENDAR_COPY } from "./chipCalendarCopy";
+import { reminderStore, sharedPageBrowser } from "../../reminder/reminderStore";
 import { WeekChipLine } from "./WeekChipLine";
 
 afterEach(cleanup);
@@ -157,13 +159,15 @@ const page = (
 ) => (
   <QueryClientProvider client={new QueryClient()}>
     <LanguageProvider initialLanguage={language}>
-      <ChipCalendarPage
-        squad={own}
-        device={plan}
-        table={undefined}
-        fixtures={list}
-        closed={closed}
-      />
+      {withLeague(
+        <ChipCalendarPage
+          squad={own}
+          device={plan}
+          table={undefined}
+          fixtures={list}
+          closed={closed}
+        />,
+      )}
     </LanguageProvider>
   </QueryClientProvider>
 );
@@ -479,11 +483,14 @@ describe("the chip line on the decision page", () => {
     return render(
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter initialEntries={["/league/1/members/2"]}>
-          <WeekChipLine
-            solved={calendar}
-            fixtures={fixtures}
-            calendarAddress="/league/1/members/2/chips"
-          />
+          {withLeague(
+            <WeekChipLine
+              entryId={35249001}
+              solved={calendar}
+              fixtures={fixtures}
+              calendarAddress="/league/1/members/2/chips"
+            />,
+          )}
         </MemoryRouter>
       </LanguageProvider>,
     );
@@ -515,5 +522,45 @@ describe("the chip line on the decision page", () => {
 
   it("draws nothing without a calendar", () => {
     expect(showLine(null).container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the chip the reminder names", () => {
+  const tell = vi.spyOn(reminderStore(sharedPageBrowser()), "tell");
+  beforeEach(() => {
+    forgetIdentity();
+    tell.mockClear();
+  });
+  const open = (entryId: number, calendar: SolvedCalendar) =>
+    render(
+      <LanguageProvider initialLanguage="tr">
+        <MemoryRouter>
+          {withLeague(
+            <WeekChipLine
+              entryId={entryId}
+              solved={calendar}
+              fixtures={fixtures}
+              calendarAddress="/chips"
+            />,
+          )}
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+
+  it("is the one the visitor's own calendar plays this week, or none", () => {
+    claimIn(35249001);
+    open(35249001, solved(["bboost", "3xc"]));
+    const target = { leagueId: 352490, entryId: 35249001, language: "tr" };
+    expect(tell).toHaveBeenCalledExactlyOnceWith(target, { gameweek: 16, name: "bboost" });
+    cleanup();
+    // Its week is 18, where the captain plays twice.
+    open(35249001, solved(["3xc"]));
+    expect(tell).toHaveBeenLastCalledWith(target, null);
+  });
+
+  it("is never somebody else's", () => {
+    claimIn(35249002);
+    open(35249001, solved(["bboost"]));
+    expect(tell).not.toHaveBeenCalled();
   });
 });

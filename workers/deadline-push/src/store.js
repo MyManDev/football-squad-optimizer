@@ -2,8 +2,9 @@
 // the same four operations, so worker.js never speaks SQL and the tests never need D1.
 //
 // A row is one browser's push subscription: its endpoint and the two keys the Push API gives,
-// the language and the page to open, and the last gameweek it was reminded of. Nothing else
-// about the visitor is kept (docs/architecture/decisions/0013-deadline-reminders.md).
+// the language and the page to open, the chip the member's calendar plays and its gameweek, and
+// the last gameweek it was reminded of. Nothing else about the visitor is kept
+// (docs/architecture/decisions/0013-deadline-reminders.md).
 
 /** The row's id: the endpoint's SHA-256 as hex, so one endpoint is one row however often it is sent. */
 export async function subscriptionId(endpoint) {
@@ -18,11 +19,13 @@ export function d1Store(db) {
       const id = await subscriptionId(subscription.endpoint);
       await db
         .prepare(
-          `INSERT INTO subscriptions (id, endpoint, p256dh, auth, language, league_id, entry_id, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+          `INSERT INTO subscriptions (id, endpoint, p256dh, auth, language, league_id, entry_id,
+             chip_gameweek, chip_name, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
            ON CONFLICT(id) DO UPDATE SET
              p256dh = excluded.p256dh, auth = excluded.auth, language = excluded.language,
-             league_id = excluded.league_id, entry_id = excluded.entry_id`,
+             league_id = excluded.league_id, entry_id = excluded.entry_id,
+             chip_gameweek = excluded.chip_gameweek, chip_name = excluded.chip_name`,
         )
         .bind(
           id,
@@ -32,6 +35,8 @@ export function d1Store(db) {
           subscription.language,
           subscription.league_id,
           subscription.entry_id,
+          subscription.chip_gameweek,
+          subscription.chip_name,
           nowIso,
         )
         .run();
@@ -45,7 +50,7 @@ export function d1Store(db) {
     async due(gameweek, limit) {
       const { results } = await db
         .prepare(
-          `SELECT id, endpoint, p256dh, auth, language, league_id, entry_id
+          `SELECT id, endpoint, p256dh, auth, language, league_id, entry_id, chip_gameweek, chip_name
            FROM subscriptions
            WHERE last_sent_gameweek IS NULL OR last_sent_gameweek < ?1
            ORDER BY created_at

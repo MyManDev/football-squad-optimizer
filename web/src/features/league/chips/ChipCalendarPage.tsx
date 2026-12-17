@@ -19,6 +19,7 @@ import { ChipCalendarBoard } from "./ChipCalendarBoard";
 import { CHIP_CALENDAR_COPY } from "./chipCalendarCopy";
 import { playedChips } from "./chipPoints";
 import { PlayedChips } from "./PlayedChips";
+import { useReminderChip } from "./useReminderChip";
 import styles from "./ChipCalendar.module.css";
 
 export function ChipCalendarPage({
@@ -51,6 +52,7 @@ export function ChipCalendarPage({
     () => (solved ? memberChipCalendar(solved, fixtures) : null),
     [solved, fixtures],
   );
+  useReminderChip(squad.entry.entry_id, calendar);
   const progress = countingProgress(state);
   // The chips alone, while there is no week to give them: the ones the half still holds, for
   // the next week once this one's deadline has passed.
