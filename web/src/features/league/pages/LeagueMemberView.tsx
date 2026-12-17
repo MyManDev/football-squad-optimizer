@@ -790,6 +790,7 @@ function LeagueMemberContent({
             </div>
             {closed ? null : (
               <WeekChipLine
+                entryId={entryId}
                 solved={device.state.phase === "done" ? device.state.calendar : null}
                 fixtures={fixtures}
                 calendarAddress={memberToolAddress(leagueId, entryId, "chips")}

@@ -34,7 +34,7 @@ export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
       },
       {
         title: "Deadline reminder",
-        body: "Turning the reminder on stores your browser's notification subscription, the language and the page to open. Turning it off deletes them.",
+        body: "Turning the reminder on stores your browser's notification subscription, the language, the page to open and the chip your calendar plays that week. Turning it off deletes them.",
       },
       {
         title: "Usage",
@@ -63,7 +63,7 @@ export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
       },
       {
         title: "Deadline hatırlatıcısı",
-        body: "Hatırlatıcıyı açarsan tarayıcının bildirim aboneliği, dil ve açılacak sayfa saklanır. Kapatınca silinir.",
+        body: "Hatırlatıcıyı açarsan tarayıcının bildirim aboneliği, dil, açılacak sayfa ve takviminin o hafta oynattığı çip saklanır. Kapatınca silinir.",
       },
       {
         title: "Kullanım",

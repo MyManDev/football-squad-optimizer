@@ -124,3 +124,52 @@ describe("a change", () => {
     expect(browser.requests).toEqual([]);
   });
 });
+
+describe("the chip of the week", () => {
+  const chip = { gameweek: 17, name: "freehit" as const };
+  const chips = (browser: ReturnType<typeof fakeBrowser>) =>
+    browser.bodies.map((body) => (body as { chip?: unknown }).chip ?? null);
+
+  it("is told once while the reminder is on, and again when it changes", async () => {
+    const browser = fakeBrowser({ held: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.tell(TARGET, chip);
+    store.tell(TARGET, { ...chip });
+    await settled();
+    expect(chips(browser)).toEqual([chip]);
+    expect(browser.bodies[0]).toMatchObject({ league_id: 352490, entry_id: 35249001 });
+    // The calendar plays nothing this week after all.
+    store.tell(TARGET, null);
+    await settled();
+    expect(chips(browser)).toEqual([chip, null]);
+  });
+
+  it("stays on the page with the reminder off, and goes with it once it is on", async () => {
+    const browser = fakeBrowser();
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.tell(TARGET, chip);
+    await settled();
+    expect(browser.requests).toEqual([]);
+    store.enable(TARGET);
+    await settled();
+    expect(chips(browser)).toEqual([null, chip]);
+  });
+
+  it("is told again after an answer that did not keep it", async () => {
+    const browser = fakeBrowser({ held: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    vi.mocked(browser.fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+    store.tell(TARGET, chip);
+    await settled();
+    expect(browser.bodies).toEqual([]);
+    store.tell(TARGET, chip);
+    await settled();
+    expect(chips(browser)).toEqual([chip]);
+  });
+});

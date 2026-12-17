@@ -15,13 +15,16 @@ import type { ChipName } from "../chipShape";
 import { chipGain } from "../device/chipCalendar/calendar";
 import { memberChipCalendar, type SolvedCalendar } from "../device/chipCalendar/member";
 import { CHIP_CALENDAR_COPY } from "./chipCalendarCopy";
+import { useReminderChip } from "./useReminderChip";
 import styles from "./ChipCalendar.module.css";
 
 export function WeekChipLine({
+  entryId,
   solved,
   fixtures,
   calendarAddress,
 }: {
+  entryId: number;
   solved: SolvedCalendar | null | undefined;
   fixtures: FixturesPayload | null | undefined;
   calendarAddress: string;
@@ -32,6 +35,7 @@ export function WeekChipLine({
     () => (solved ? memberChipCalendar(solved, fixtures) : null),
     [solved, fixtures],
   );
+  useReminderChip(entryId, calendar);
   if (calendar === null) return null;
   const { best, inputs } = calendar;
   const [first] = (Object.entries(best) as [ChipName, number][]).sort(([, a], [, b]) => a - b);
