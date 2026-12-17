@@ -1,5 +1,9 @@
-import { memberHistoryAddress, type MemberTool } from "../../../lib/leagueAddresses";
-import { useLeagueId } from "../useLeague";
+import {
+  memberHistoryAddress,
+  memberToolAddress,
+  type MemberTool,
+} from "../../../lib/leagueAddresses";
+import { useLeague } from "../useLeague";
 import { NewInformationNotice } from "../advice/OfficialInformationCard";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -14,7 +18,6 @@ import { useShell } from "../../../design/shell/ShellContext";
 import { useLanguage } from "../../../i18n/context";
 import { clubCodesFromFixtures } from "../../../lib/clubs";
 import { AdviceRequestPanel } from "../advice/AdviceRequestPanel";
-import { ChipTimingCard } from "../advice/ChipTimingCard";
 import { COMPUTE_COPY, jobStanding, type ComputeCopy } from "../advice/computeCopy";
 import { gameweekDeadline } from "../advice/deadline";
 import { MemberDecisionControls } from "../advice/MemberDecisionControls";
@@ -39,7 +42,8 @@ import { DecisionPreferencesPanel } from "../advice/DecisionPreferencesPanel";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { coachAbsences } from "../advice/coachAbsences";
 import type { AdviceJob } from "../advice/useAdviceJob";
-import { MemberResourceCards } from "../components/MemberResourceCards";
+import { ChipCalendarPage } from "../chips/ChipCalendarPage";
+import { WeekChipLine } from "../chips/WeekChipLine";
 import { MemberFixtureRail, type RailPlacement } from "../components/MemberFixtureRail";
 import { DisclosureIcon } from "../components/memberIcons";
 import { AdviceDecision, AdviceDetails, MissingAdviceCard, PlanLineup } from "./MemberAdviceCard";
@@ -137,6 +141,9 @@ const TOOL_ZONES: Record<MemberTool, UsageZone> = {
   chips: "resources",
 };
 
+/** An address that names no setting: the plain plan for the week. */
+const PLAIN_PLAN = new URLSearchParams();
+
 /** A closed section of the page's secondary tools, read one click away. */
 function Tool({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -182,7 +189,7 @@ function LeagueMemberContent({
 }: LeagueMemberViewProps) {
   useEffect(() => recordUsage({ step: "tool" }), [tool]);
   const { language, messages } = useLanguage();
-  const leagueId = useLeagueId();
+  const { leagueId, devicePlan } = useLeague().league;
   const copy = messages.leagueMembers;
   const layout = useShellLayout();
   const shell = useShell();
@@ -213,8 +220,10 @@ function LeagueMemberContent({
       capabilities,
       computeService,
       deviceDependencies,
+      fixtures,
     },
-    searchParams,
+    // The chip calendar comes with the plain plan, whatever plan the address carries.
+    tool === "chips" ? PLAIN_PLAN : searchParams,
   );
   // Past its deadline the week is closed: nothing is computed for it and none of its plans
   // can be applied, so the page leaves out what only changes or recomputes the plan.
@@ -521,12 +530,6 @@ function LeagueMemberContent({
           onDevice={onDevice}
           part="advanced"
         />
-        {/* Beside the chip control: the chip timing the device read with the plain plan. */}
-        <ChipTimingCard
-          squad={view}
-          timing={device.state.phase === "done" ? device.state.chipTiming : null}
-          fixtures={fixtures}
-        />
         <DecisionPreferencesPanel squad={view} available={capabilities?.preferences === true} />
       </Tool>
       <AdviceRequestPanel
@@ -565,12 +568,18 @@ function LeagueMemberContent({
   );
 
   // The member's tools, each its own page that the sidebar links (lib/leagueAddresses.ts);
-  // a tool this member's week has nothing for is null and its page says so.
-  const tools: Record<MemberTool, { title: string; body: ReactNode | null }> = {
-    duel: {
-      title: copy.duelTitle,
-      body:
-        canDuel(squad) && duelCandidates.length > 0 ? (
+  // a duel this member's league has no rival for is null and its page says so.
+  const tools: Record<MemberTool, ReactNode> = {
+    duel: (
+      <section
+        aria-labelledby="member-tool-title"
+        className={styles.toolBody}
+        data-zone={TOOL_ZONES.duel}
+      >
+        <h2 className={styles.decisionTitle} id="member-tool-title">
+          {copy.duelTitle}
+        </h2>
+        {canDuel(squad) && duelCandidates.length > 0 ? (
           <RivalDuel
             squad={duelSides.squad}
             candidates={duelCandidates}
@@ -588,13 +597,25 @@ function LeagueMemberContent({
               )
             }
           />
-        ) : null,
-    },
-    chips: { title: copy.chipsAndTransfers, body: <MemberResourceCards squad={chipsSquad} /> },
+        ) : (
+          <EmptyState title={copy.toolEmpty} />
+        )}
+      </section>
+    ),
+    chips: (
+      <section aria-labelledby="chip-calendar-title" data-zone={TOOL_ZONES.chips}>
+        <ChipCalendarPage
+          squad={chipsSquad}
+          device={device}
+          table={devicePlan}
+          fixtures={fixtures}
+          closed={closed}
+        />
+      </section>
+    ),
   };
 
   if (tool !== undefined) {
-    const page = tools[tool];
     return (
       <>
         {goalMoments}
@@ -610,16 +631,7 @@ function LeagueMemberContent({
               deadlinePassed={deadlinePassed}
               now={now}
             />
-            <section
-              aria-labelledby="member-tool-title"
-              className={styles.toolBody}
-              data-zone={TOOL_ZONES[tool]}
-            >
-              <h2 className={styles.decisionTitle} id="member-tool-title">
-                {page.title}
-              </h2>
-              {page.body ?? <EmptyState title={copy.toolEmpty} />}
-            </section>
+            {tools[tool]}
           </div>
         </div>
       </>
@@ -771,6 +783,13 @@ function LeagueMemberContent({
               )}
               {layout === "phone" ? apply : null}
             </div>
+            {closed ? null : (
+              <WeekChipLine
+                solved={device.state.phase === "done" ? device.state.calendar : null}
+                fixtures={fixtures}
+                calendarAddress={memberToolAddress(leagueId, entryId, "chips")}
+              />
+            )}
             {squadArea}
             {/* One team on its own (league 0) has no league address for its history. */}
             {view.league_id === leagueId && leagueId > 0 ? (

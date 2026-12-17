@@ -102,6 +102,13 @@ export interface DevicePlanDocument {
   policy_id: string;
   rules: DevicePlanRules;
   players: DevicePlanPlayer[];
+  /**
+   * What each club's coming gameweeks are worth to its players by position, in shares of their
+   * forecast: one is an average match of the club's own, a blank week zero. Only the chip
+   * calendar reads it. Absent where the season is too young to rate its clubs, and on documents
+   * from before the field.
+   */
+  club_weeks?: { gameweeks: number[]; clubs: Record<string, Record<string, number[]>> };
 }
 
 /** What a Top 100 weight publishes beyond the plan: the price on base points and each row's reason. */
@@ -193,11 +200,8 @@ export interface DevicePlanAnswer {
    * net of its hits. Absent without a chip.
    */
   gain_vs_no_chip?: number;
-  /**
-   * With chip gains asked for: each held chip's gain this week against this plain plan,
-   * null where its solve was refused. Absent otherwise.
-   */
-  chip_gains?: Partial<Record<DeviceChip, number | null>>;
+  /** With a chip calendar asked for: the fifteens it weighs. Absent otherwise. */
+  fifteens?: import("./chipCalendar/fifteens").CalendarFifteens;
   /** With a Top 100 weight: its account. */
   top100?: DeviceTop100Fields;
   seconds: number;

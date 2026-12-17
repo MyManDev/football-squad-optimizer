@@ -310,7 +310,8 @@ test("a moment already played does not play again after a tool and back", async 
   await expect(board).toHaveCount(0);
   for (const tool of ["chips", "duel"]) {
     await moveTo(page, `/league/352490/members/${ENTRY}/${tool}`);
-    await expect(page.locator("#member-tool-title")).toBeVisible();
+    const title = tool === "chips" ? "#chip-calendar-title" : "#member-tool-title";
+    await expect(page.locator(title)).toBeVisible();
     await moveTo(page, `/league/352490/members/${ENTRY}`);
     await expect(card).toBeVisible();
     await nothingPlays(page);

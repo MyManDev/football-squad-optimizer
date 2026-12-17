@@ -1,8 +1,8 @@
 /**
- * What the worker posts for a request: one answer, as before, for every request but chip
- * gains; for chip gains the plain plan first, with its own solving time, a count as each
- * chip is tried, and the gains after it from the same run. A plain plan that is refused sends no gains, and a failure
- * after the plan loses the gains, never the plan.
+ * What the worker posts for a request: one answer for every request but a chip calendar; for
+ * a calendar the plain plan first, with its own solving time, a count as each of its fifteens
+ * is solved, and the calendar after them from the same run. A plain plan that is refused sends
+ * no calendar, and a failure after the plan loses the calendar, never the plan.
  */
 
 import { readFileSync } from "node:fs";
@@ -17,7 +17,8 @@ import { replyTo, type DevicePlanReply } from "./replies";
 import type { DevicePlanRequest } from "./requests";
 import { solvePlan } from "./solve/week";
 import { withinCeiling } from "./solve/ceiling";
-import type { DeviceChip, DevicePlanDocument, DevicePlanEntry } from "./types";
+import { calendarSolves, type CalendarQuery } from "./chipCalendar/fifteens";
+import type { DevicePlanDocument, DevicePlanEntry } from "./types";
 
 const require = createRequire(import.meta.url);
 let highs: LpSolver;
@@ -31,9 +32,13 @@ beforeAll(async () => {
 
 const document = fixture.document as unknown as DevicePlanDocument;
 const entry = fixture.members[1]!.entry as unknown as DevicePlanEntry;
-const CHIPS: DeviceChip[] = ["wildcard", "freehit", "bboost", "3xc"];
+const QUERY: CalendarQuery = {
+  chips: ["wildcard", "freehit", "bboost", "3xc"],
+  weeks: [16, 17, 18, 19],
+};
+const FIFTEENS = calendarSolves(QUERY);
 const PLAIN: DevicePlanRequest = { id: 7, document, entry };
-const GAINS: DevicePlanRequest = { ...PLAIN, chipGains: CHIPS };
+const CALENDAR: DevicePlanRequest = { ...PLAIN, calendar: QUERY };
 
 /**
  * HiGHS on a clock that moves one second for each solve, so a reply's seconds count the
@@ -104,81 +109,75 @@ describe("the worker's replies", () => {
       ]);
     },
   );
-  it("answer a request without chip gains once, as before", () => {
+  it("answer a request without a calendar once", () => {
     const posted = replies(PLAIN);
     expect(posted.map((reply) => reply.kind)).toEqual(["answer"]);
   });
 
-  it("post the plain plan, then a count for each chip, then the gains; the plan is the plain plan alone", () => {
+  it("post the plain plan, then a count for each fifteen, then the calendar; the plan is the plain plan alone", () => {
     const setup = clocked();
     const posted: DevicePlanReply[] = [];
     const solvesAtPost: number[] = [];
     replyTo(
       setup.solver,
-      GAINS,
+      CALENDAR,
       (reply) => {
         posted.push(reply);
         solvesAtPost.push(setup.calls());
       },
       setup.now,
     );
-    // The plan is posted as soon as the plain plan is solved, before any chip's solve.
+    // The plan is posted as soon as the plain plan is solved, before any of the fifteens.
     expect(solvesAtPost[0]).toBe(plainSolves());
-    expect(posted.map((reply) => [reply.id, reply.kind])).toEqual([
-      [7, "plan"],
-      [7, "chip"],
-      [7, "chip"],
-      [7, "chip"],
-      [7, "chip"],
-      [7, "gains"],
+    expect(posted.map((reply) => reply.kind)).toEqual([
+      "plan",
+      ...Array.from({ length: FIFTEENS }, () => "fifteen"),
+      "calendar",
     ]);
-    // Each chip is counted as it is tried, after its own solve.
+    expect(new Set(posted.map((reply) => reply.id))).toEqual(new Set([7]));
+    // Each is one solve, counted as it ends.
     expect(posted.slice(1, -1)).toEqual(
-      CHIPS.map((_, index) => ({ id: 7, kind: "chip", done: index + 1, total: CHIPS.length })),
+      Array.from({ length: FIFTEENS }, (_, index) => ({ id: 7, kind: "fifteen", done: index + 1 })),
     );
-    expect(
-      solvesAtPost
-        .slice(1, -1)
-        .every((count, index, all) => index === 0 || count > all[index - 1]!),
-    ).toBe(true);
+    expect(solvesAtPost.slice(1, -1)).toEqual(
+      Array.from({ length: FIFTEENS }, (_, index) => plainSolves() + index + 1),
+    );
     const plan = posted[0];
-    const gains = posted.at(-1);
+    const calendar = posted.at(-1);
     const [alone] = replies(PLAIN);
-    if (plan?.kind !== "plan" || gains?.kind !== "gains" || alone?.kind !== "answer") {
-      throw new Error("The replies are not a plan, its gains and a plain answer.");
+    if (plan?.kind !== "plan" || calendar?.kind !== "calendar" || alone?.kind !== "answer") {
+      throw new Error("The replies are not a plan, its calendar and a plain answer.");
     }
     // The plan carries the plain plan's own solving time, as the plain request's answer
-    // does; the gains carry the whole run's.
+    // does; the calendar carries the whole run's.
     expect(plan.answer).toEqual(alone.answer);
     expect(plan.answer.seconds).toBe(plainSolves());
-    expect(gains.seconds).toBeGreaterThan(plan.answer.seconds);
-    expect(Object.keys(gains.gains!)).toEqual(CHIPS);
-  });
+    expect(calendar.seconds).toBeGreaterThan(plan.answer.seconds);
+    // Its first week is the plan itself.
+    expect(calendar.fifteens!.held[0]!.fifteen).toEqual(plan.answer.squad);
+  }, 60_000);
 
-  it("send no gains when the plain plan is refused", () => {
-    const posted = replies(GAINS, clocked({ stopped: () => true }));
+  it("send no calendar when the plain plan is refused", () => {
+    const posted = replies(CALENDAR, clocked({ stopped: () => true }));
     expect(posted.map((reply) => reply.kind)).toEqual(["refused"]);
   });
 
-  it("send no gains when the plain plan fails", () => {
-    const posted = replies(GAINS, clocked({ broken: () => true }));
+  it("send no calendar when the plain plan fails", () => {
+    const posted = replies(CALENDAR, clocked({ broken: () => true }));
     expect(posted.map((reply) => reply.kind)).toEqual(["failed"]);
   });
 
-  it("read a chip the ceiling stops as unknown, never zero, and still count it", () => {
+  it("keep the plan and send an empty calendar when the ceiling stops one of its solves", () => {
     const plain = plainSolves();
-    const posted = replies(GAINS, clocked({ stopped: (call) => call >= plain }));
-    expect(posted.filter((reply) => reply.kind === "chip")).toHaveLength(CHIPS.length);
-    expect(posted.at(-1)).toMatchObject({
-      kind: "gains",
-      gains: { wildcard: null, freehit: null, bboost: null, "3xc": null },
-    });
+    const posted = replies(CALENDAR, clocked({ stopped: (call) => call >= plain }));
+    expect(posted.map((reply) => reply.kind)).toEqual(["plan", "calendar"]);
+    expect(posted.at(-1)).toMatchObject({ kind: "calendar", fifteens: null });
   });
 
-  it("keep the plan when a chip solve breaks, and send no gains for it", () => {
+  it("keep the plan and send an empty calendar when one of its solves breaks", () => {
     const plain = plainSolves();
-    const posted = replies(GAINS, clocked({ broken: (call) => call === plain }));
-    expect(posted.map((reply) => reply.kind)).toEqual(["plan", "gains"]);
-    expect(posted[1]).toMatchObject({ kind: "gains", gains: null });
+    const posted = replies(CALENDAR, clocked({ broken: (call) => call === plain + 1 }));
+    expect(posted.map((reply) => reply.kind)).toEqual(["plan", "fifteen", "calendar"]);
+    expect(posted.at(-1)).toMatchObject({ kind: "calendar", fifteens: null });
   });
 });

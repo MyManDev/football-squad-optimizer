@@ -7,6 +7,7 @@ import type {
 
 export const CHIP_NAMES = ["wildcard", "freehit", "bboost", "3xc"] as const;
 export const CHIP_HALVES = ["first_half", "second_half"] as const;
+export type ChipName = (typeof CHIP_NAMES)[number];
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -55,16 +56,26 @@ export function isEntryChips(value: unknown, gameweek: number): value is EntryCh
 }
 
 /**
- * The half of the season the member's chips are read in: the first half while the week the
- * chips were read for is inside any first-half window, the second half after that.
+ * The chips the member can play in `gameweek`, in the game's order, each with the last gameweek
+ * it can be played in; null where the history is not known.
  */
-export function currentChipHalf(chips: EntryChipAvailability): (typeof CHIP_HALVES)[number] {
-  const firstStops = Object.values(chips.states)
-    .map((halves) => halves.first_half?.stop_event)
-    .filter((stop): stop is number => typeof stop === "number");
-  return firstStops.length === 0 || chips.gameweek <= Math.max(...firstStops)
-    ? "first_half"
-    : "second_half";
+export function heldChips(
+  chips: EntrySquad["chips"],
+  gameweek: number,
+): { name: ChipName; lastGameweek: number }[] | null {
+  if (chips === undefined || !chips.known) return null;
+  const windows = CHIP_NAMES.flatMap((name) =>
+    CHIP_HALVES.flatMap((half) => {
+      const window = chips.states[name]?.[half];
+      return window ? [{ name, window }] : [];
+    }),
+  );
+  if (windows.some(({ window }) => window.state === "unknown")) return null;
+  return windows.flatMap(({ name, window }) =>
+    window.state === "available" && window.start_event <= gameweek && gameweek <= window.stop_event
+      ? [{ name, lastGameweek: window.stop_event }]
+      : [],
+  );
 }
 
 /** A published window a page can state: the document knows which state it is in. */
@@ -85,39 +96,25 @@ export function knownChips(
   return isEntryChips(squad.chips, squad.gameweek) && squad.chips.known ? squad.chips : null;
 }
 
-/** The order D-Lig lists the chips in: the two squad chips, then the two points chips. */
-const VIEWER_ORDER = [
-  "wildcard",
-  "freehit",
-  "3xc",
-  "bboost",
-] as const satisfies readonly (typeof CHIP_NAMES)[number][];
-
-/** The viewer's chips as the league table states them beside it. */
-export interface ViewerChipLines {
-  half: (typeof CHIP_HALVES)[number];
-  lines: { chip: (typeof VIEWER_ORDER)[number]; window: KnownChipWindow }[];
-  /** The first half is being played and no chip's second-half window has opened. */
-  secondHalfClosed: boolean;
-}
+/** The gameweek a season's second set of chips opens in, by season: the game's own rule. */
+export const SECOND_CHIPS_FROM: Readonly<Record<string, number>> = { "2026-27": 20 };
+const LAST_GAMEWEEK = 38;
 
 /**
- * The viewer's chips for the half being played, one line a chip with a known window there,
- * in D-Lig's order. Null when there is no line to state.
+ * The chips a team has left for `gameweek`, in the game's order, from the ones it has played
+ * this season: the set of the half that gameweek is in, less those played in it. Null for a
+ * season whose halves are not known here.
  */
-export function viewerChipLines(
-  squad: Pick<EntrySquad, "chips" | "gameweek">,
-): ViewerChipLines | null {
-  const chips = knownChips(squad);
-  if (chips === null) return null;
-  const half = currentChipHalf(chips);
-  const lines = VIEWER_ORDER.flatMap((chip) => {
-    const window = chips.states[chip]?.[half];
-    return isKnownWindow(window) ? [{ chip, window }] : [];
-  });
-  if (lines.length === 0) return null;
-  const secondHalfClosed =
-    half === "first_half" &&
-    CHIP_NAMES.every((chip) => chips.states[chip]?.second_half?.state === "not_yet");
-  return { half, lines, secondHalfClosed };
+export function chipsLeft(
+  season: string,
+  gameweek: number,
+  played: readonly { name: string; event: number }[],
+): ChipName[] | null {
+  const second = SECOND_CHIPS_FROM[season];
+  if (second === undefined) return null;
+  if (gameweek > LAST_GAMEWEEK) return [];
+  const late = gameweek >= second;
+  return CHIP_NAMES.filter(
+    (name) => !played.some((chip) => chip.name === name && chip.event >= second === late),
+  );
 }

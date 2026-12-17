@@ -9,7 +9,7 @@ import { solvePreferenceBundle } from "./preferenceBundle";
 import type { DevicePriorityReference } from "./priorityWitness";
 import { solveAlternatives, transferDecisionId, type DeviceAlternative } from "./alternatives";
 import { orderedBench, viceCaptain } from "./publication/rows";
-import { solveChipGains } from "./chipForecast/gains";
+import { solveFifteens, type CalendarQuery } from "./chipCalendar/fifteens";
 import type { LpSolver } from "./lp/problem";
 import { DevicePlanRefused, solvePlan } from "./solve/week";
 import { gainVsNoChip, weekPoints } from "./strategies/chips";
@@ -30,20 +30,19 @@ export interface DevicePlanRequest {
   /** A Top 100 weight the plan is chosen on; 0 or absent for the base points. */
   top100Weight?: number;
   /**
-   * The held chips whose gain this week the chip timing reads: the plain plan, then each
-   * chip solved once beside it. Empty or absent asks for none.
+   * The chips and weeks of the member's chip calendar: the plain plan, then the fifteens the
+   * calendar weighs. Absent asks for none.
    */
-  chipGains?: DeviceChip[];
+  calendar?: CalendarQuery;
 }
 
 /**
  * The plan asked for. With a chip: the chip week and, beside it, the member's own no-chip
  * plan the chip is measured against, exactly as the server measures `gain_vs_no_chip`.
  * With a Top 100 weight: the plan chosen on the weighted points, with its price; a chip does
- * not combine with it. With chip gains: the plain plan, and each held chip's gain
- * against it, or null where its solve was refused; they combine with nothing. The
- * plain plan is handed to `onPlan` as soon as it is solved, before any chip, and each chip
- * tried after it to `onChip`.
+ * not combine with it. With a chip calendar: the plain plan, and the fifteens the calendar
+ * weighs; it combines with nothing. The plain plan is handed to `onPlan` as soon as it is
+ * solved, before any of them, and the count of those solved after it to `onFifteen`.
  */
 export function solveRequest(
   solver: LpSolver,
@@ -52,7 +51,7 @@ export function solveRequest(
     entry,
     chip = null,
     top100Weight = 0,
-    chipGains = [],
+    calendar,
     preferences,
     alternatives = false,
     preferenceBundle,
@@ -61,13 +60,13 @@ export function solveRequest(
   }: Omit<DevicePlanRequest, "id">,
   now: () => number = () => performance.now(),
   onPlan?: (plan: DevicePlanAnswer) => void,
-  onChip?: (done: number, total: number) => void,
+  onFifteen?: (done: number) => void,
 ): DevicePlanAnswer {
   if (preferenceBundle) {
     if (
       alternatives ||
       top100Weight ||
-      chipGains.length ||
+      calendar ||
       (priorityMain && (!preferenceBundle.program || priorityReference || chip !== null))
     )
       throw new DevicePlanRefused("unsupported preference execution combination", "plan");
@@ -90,13 +89,13 @@ export function solveRequest(
     priorityMain &&
     !alternatives &&
     !top100Weight &&
-    !chipGains.length &&
+    !calendar &&
     chip === null &&
     preferences?.net_points_priority
   )
     return solvePlan(solver, document, entry, now, null, { preferences }, "main");
   if (alternatives) {
-    if (chip !== null || top100Weight || chipGains.length || !preferences?.net_points_priority)
+    if (chip !== null || top100Weight || calendar || !preferences?.net_points_priority)
       throw new DevicePlanRefused("unsupported alternative combination", "plan");
     const baseline = solvePlan(solver, document, entry, now, null, { preferences });
     let published: DevicePlanAnswer = { ...baseline, alternatives: [] };
@@ -170,13 +169,17 @@ export function solveRequest(
     }
     return published;
   }
-  if (preferences && (chipGains.length || top100Weight))
+  if (preferences && (calendar || top100Weight))
     throw new DevicePlanRefused("unsupported preference combination", "plan");
-  if (chipGains.length > 0) {
+  if (calendar) {
     if (chip !== null || top100Weight !== 0) {
-      throw new DevicePlanRefused("chip gains with a chip or a weight", "plan");
+      throw new DevicePlanRefused("a chip calendar with a chip or a weight", "plan");
     }
-    return solveChipGains(solver, document, entry, chipGains, now, onPlan, onChip);
+    const started = now();
+    const plan = solvePlan(solver, document, entry, now);
+    onPlan?.(plan);
+    const fifteens = solveFifteens(solver, document, entry, calendar, plan, onFifteen);
+    return { ...plan, fifteens, seconds: (now() - started) / 1000 };
   }
   if (top100Weight !== 0) {
     if (chip !== null) throw new DevicePlanRefused("a weight with a chip", "plan");

@@ -32,6 +32,7 @@ served from the site's own assets) in a Web Worker:
 | `solve/week.ts` | The primary solve, the three tie-break solves and the value of a fifteen. |
 | `publication/rows.ts` | The server's publication rules: the move rows and their gains, the vice-captain, the bench order. |
 | `strategies/chips.ts` | A chip's effect on the objective and on what the week scores, and its gain against the no-chip plan. |
+| `chipCalendar/` | The chip calendar beside the plain plan: the fifteens of the coming weeks (`fifteens.ts`), a gameweek for every chip still held (`calendar.ts`), read from the table and the fixture list (`member.ts`). |
 | `strategies/rival.ts` | A rival strategy: `advice._advise_against_rival` restated. |
 | `strategies/top100.ts` | A Top 100 weight: `advice.advise_with_top100` and `advice_variants.advise_rival_with_top100` restated. |
 | `deviceAdvice.ts` | The answer as the advice document the page already reads. |

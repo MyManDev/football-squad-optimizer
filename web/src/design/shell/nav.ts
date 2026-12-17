@@ -16,6 +16,7 @@
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
 import {
+  entryAddress,
   entryLiveAddress,
   FIND_YOURSELF,
   isMemberTool,
@@ -156,9 +157,13 @@ export function navItems(
     if (entryId !== undefined) {
       const live = entryLiveAddress(entryId);
       const llmopt = llmoptAddress(0, entryId);
+      const week = entryAddress(entryId);
+      const chips = memberToolAddress(0, entryId, "chips");
       items.push(
         { key: "live", to: live, active: pathname === live },
         { key: "llmopt", to: llmopt, active: pathname === llmopt },
+        { key: "thisWeek", to: week, active: pathname === week },
+        { key: TOOL_NAV.chips, to: chips, active: pathname === chips },
       );
     }
     items.push({ key: "findLeague", to: "/", active: pathname === "/" });
