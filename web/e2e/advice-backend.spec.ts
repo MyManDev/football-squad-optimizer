@@ -5,7 +5,6 @@ import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
 
 import type { EntryAdvice, LeagueViewEnvelope } from "../src/features/league/types";
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { MESSAGES } from "../src/i18n/messages";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import { pickMember, publishedMember } from "./identity";
@@ -134,6 +133,15 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   );
   expect(await absent.text()).not.toContain('"contract_version"');
 
+  // The page asks the service for what the member's own device cannot solve, so here the
+  // member's document comes without the inputs a device solves from.
+  await page.route(`**/data/league/entries/${context.entryId}.json*`, async (read) => {
+    const response = await read.fetch();
+    const squad = await response.json();
+    squad.payload.device_plan = null;
+    await read.fulfill({ response, json: squad });
+  });
+
   const leagueRequests: string[] = [];
   page.on("request", (request) => {
     // The shell reads the fixture list on every page, whenever its chunk lands; it is not
@@ -204,7 +212,7 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Browser smoke team");
   await expect(page.getByRole("list", { name: "Pozisyona göre ilk on bir" })).toBeVisible();
   await expect(page.getByText("Bu öneri bulunamadı.")).toBeVisible();
-  const compute = page.getByRole("button", { name: "Hesapla", exact: true });
+  const compute = page.getByRole("button", { name: "Haftanın planını çıkar", exact: true });
   const accepted = page.waitForResponse(
     (response) => response.url().startsWith(route) && response.request().method() === "POST",
   );
@@ -382,7 +390,7 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   await expect(decision).toContainText(baseline.payload.captain.short_name);
   await expect(page.getByText("Plan hazır", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.getByRole("button", { name: "Hesapla", exact: true }).click();
+  await page.getByRole("button", { name: "Haftanın planını çıkar", exact: true }).click();
   await expect(
     page.getByText(MESSAGES.tr.leagueMembers.computeStaticFallback, { exact: false }),
   ).toBeVisible();
@@ -398,6 +406,4 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   await expect(advice).toContainText(baseline.payload.captain.name);
   await expect(decision).toContainText(baseline.payload.captain.short_name);
   await expect(page.getByText("Plan hazır", { exact: true })).toHaveCount(0);
-  // The published plan answers, so nothing sends the member to this device instead.
-  await expect(page.getByText(COMPUTE_COPY.tr.serviceUnreachableDevice)).toHaveCount(0);
 });

@@ -319,7 +319,7 @@ for (const width of [390, 1440]) {
       }),
     );
     await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
-    const button = page.getByRole("button", { name: COPY.deviceButton });
+    const button = page.getByRole("button", { name: COPY.computeButton });
     await button.focus();
     await page.keyboard.press("Enter");
 

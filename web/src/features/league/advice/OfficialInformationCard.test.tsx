@@ -225,6 +225,6 @@ it("says the same sentence for a plan that carries no information revision", () 
     </LanguageProvider>,
   );
   expect(screen.getByRole("status")).toHaveTextContent(
-    /^Yeni bilgilerle hesaplamak için Hesapla düğmesini kullanabilirsin\.$/,
+    /^Yeni bilgilerle hesaplamak için “Haftanın planını çıkar” düğmesini kullanabilirsin\.$/,
   );
 });

@@ -114,6 +114,14 @@ export interface DevicePlan {
   reset: () => void;
 }
 
+/**
+ * Whether a press on the page's button solves the selection here: where the device can, but
+ * not once a run on it has ended without a plan that the service could still give.
+ */
+export function computesOnDevice(device: DevicePlan | undefined, service: boolean): boolean {
+  return device?.available === true && !(service && deviceEndedWithoutPlan(device.state));
+}
+
 /** A worker-shaped solver: the real worker, or a test double answering in process. */
 export interface DeviceSolver {
   postMessage(request: DevicePlanRequest): void;

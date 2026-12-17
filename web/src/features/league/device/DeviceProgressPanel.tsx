@@ -33,10 +33,16 @@ export function DeviceProgressPanel({
   const counting = progress !== null;
   const panel = useRef<HTMLElement>(null);
 
+  // Focus goes back where the run began: the page may name another control while it counts,
+  // once its plan is drawn and the chip calendar is still on its way.
+  const named = useRef(returnFocus);
+  useEffect(() => {
+    named.current = returnFocus;
+  });
   // A cover hides the page, not its controls: everything else in the body goes inert with it.
   useEffect(() => {
     if (!counting) return;
-    const control = returnFocus?.current;
+    const control = named.current?.current;
     const behind = [...document.body.children].filter(
       (element) => !element.contains(panel.current) && !element.hasAttribute("inert"),
     );
@@ -46,7 +52,7 @@ export function DeviceProgressPanel({
       for (const element of behind) element.removeAttribute("inert");
       control?.focus();
     };
-  }, [counting, returnFocus]);
+  }, [counting]);
 
   if (progress === null || typeof document === "undefined") return null;
 

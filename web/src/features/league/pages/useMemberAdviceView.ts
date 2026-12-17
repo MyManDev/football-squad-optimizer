@@ -255,7 +255,6 @@ export function useMemberAdviceView(
   return {
     entryId,
     selection,
-    indexReadable,
     selectionAvailable,
     computeAvailable,
     job: jobForPanel,
