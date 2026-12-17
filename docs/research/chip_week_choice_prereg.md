@@ -75,19 +75,28 @@ venues, all under the rating of gameweek g.
 
 ## Arms
 
-With n(t) the club's matches in week t and N = max(n(g), 1):
+With n(t) the club's matches in week t, D = max(n(g), 1), and M(t) the sum over the week's
+matches of max(0.25, 1 + beta * signal):
 
 | Arm | Value of player i in week t | Standing |
 | --- | --- | --- |
-| B, served | e_i * n(t) / N | comparator |
-| O, opponent | e_i * sum over the week's matches of max(0, 1 + beta * signal) / N | candidate |
+| B, served | e_i * n(t) / D | comparator |
+| O, opponent | e_i in week g, e_i * M(t) / M(g) in a later week | candidate, gated |
+| N, neutral | e_i * M(t) / D in every week, week g included | reported |
 | V, venue only | as O, with every club's attack and defence set to the clubs' mean | reported |
 
-A club without a match in week g projects zero there and stays at zero, as in the served
-rule. The coefficient beta is one number per position. It is the least squares slope through
-the origin of (realized points - B) on e_i * (sum of the week's signals) / N, over every
-player, fold and week of the other three seasons. A judged season never enters its own
-coefficient. Arm V has its own four coefficients, fitted the same way.
+O is the rule the site would run. The site shows this week's forecast in many places and its
+later weeks are already relative to the decision week, so a chip's number for this week has
+to be the number the member already sees. For a single player the weeks come in the same
+order on both scales, since O and N differ only by the factor M(g) / D. They can differ for
+a bench or for two elevens, where several factors meet. A club without a match in week g
+projects zero there and stays at zero in every arm, as in the served rule.
+
+The coefficient beta is one number per position. It is the least squares slope through the
+origin of (realized points - B) on e_i * (sum of the week's signals) / D, over every player,
+fold and week of the four-week windows of the other three seasons. A judged season never
+enters its own coefficient. O and N share their coefficients. Arm V has its own four, fitted
+the same way.
 
 ## Squads and chips
 
@@ -98,7 +107,7 @@ coefficient. Arm V has its own four coefficients, fitted the same way.
   kept and counted.
 - In every week the eleven is the legal one with the largest base value, its captain is the
   starter with the largest base value, and the bench is the other four. Ties go to the lower
-  player id.
+  player id, and between two elevens of equal value to the lower sorted ids.
 - The free hit squad of a week is the optimum of `optimize_squad` on the base values of that
   week, under the same budget of 100.0 as the squads.
 - Chip values in a week under an arm: **Triple Captain** is the captain's value, **Bench
@@ -142,9 +151,9 @@ detectable effect beside the mean.
 ## Also reported, never gated
 
 Each chip alone in its arm's best week; the windows in which every club has one match in each
-week; arm V against B; five-week windows; the coefficients of every left-out season and of
-the four seasons together; and the gain O's values promised next to the gain that was
-realized.
+week; arms N and V against B; five-week windows with the coefficients of the four-week fits;
+the coefficients of every left-out season and of the four seasons together; and the gain O's
+values promised next to the gain that was realized.
 
 ## Order of work
 
@@ -157,6 +166,16 @@ realized.
 
 A fault found before step 4 is corrected here, under a dated heading, with its reason.
 Nothing changes after step 4.
+
+## Changed on 2026-12-17, before any outcome was read
+
+- **The gated opponent arm is the relative rule.** The first version valued every week by its
+  opponent, the decision week included, which would give a chip a number for this week that
+  differs from the one shown everywhere else. That version stays, as the reported arm N.
+- **The floor of a match's multiplier is 0.25 instead of 0.** M(g) is now a divisor and
+  cannot be zero for a club that plays.
+- Stated in full, without a change of rule: the weeks the coefficients are fitted on, the
+  order of two elevens of equal value, and the coefficients the five-week windows use.
 
 ## Limits known in advance
 
