@@ -29,6 +29,7 @@ from squadopt.application.advice_record import (
 )
 from squadopt.application.capture_entries import CapturePicksProvider, early_member_weeks
 from squadopt.application.chip_forecast_publication import forecast_source
+from squadopt.application.club_weeks import club_weeks
 from squadopt.application.device_plan import (
     PUBLISH_DEVICE_HORIZON,
     device_plan_capture_table,
@@ -957,6 +958,9 @@ def publish_prepared_league(
         if PUBLISH_DEVICE_HORIZON
         else None
     )
+    # What each club's coming weeks are worth against this one, for the page's chip calendar.
+    calendar_source = forecast_source(snapshot)
+    coming_weeks = club_weeks(calendar_source.calendar, gameweek=int(inputs.deadline.gameweek))
     table_payload = with_game_short_names(
         device_plan_capture_table(
             inputs,
@@ -965,6 +969,7 @@ def publish_prepared_league(
             bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
             top100=top100_counts,
             horizon=device_horizon,
+            club_weeks=coming_weeks,
         ),
         short_names,
     )
@@ -997,11 +1002,12 @@ def publish_prepared_league(
         manager_words=manager_words,
         top100_counts=top100_counts,
         top100_unavailable_reason=top100_reason,
-        chip_forecast_source=forecast_source(snapshot),
+        chip_forecast_source=calendar_source,
         controls=baselines.controls if baselines is not None else None,
         device_only=request.menu == "device",
         short_names=short_names,
         device_horizon=device_horizon,
+        club_weeks=coming_weeks,
     )
     if on_stage is not None:
         on_stage("members")

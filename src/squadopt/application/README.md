@@ -55,6 +55,7 @@ word.
 | Module | What it does |
 | --- | --- |
 | `device_plan.py` | What a member's one-week plan needs, published so the member's own browser can solve it ([`league_device_plan_v1`](../../../docs/contracts/league_device_plan_v1.md)). |
+| `club_weeks.py` | What each club's coming gameweeks are worth to its players against this week's, by position, for the page's chip calendar: the opponent and the venue from a rating of this season's goals, under the rule [`chip_week_choice`](../../../docs/research/chip_week_choice.md) measured. |
 
 ## Weekly and multi-week planning
 
