@@ -32,6 +32,7 @@ The [service window pool confirmation](service_window_pool_confirm_prereg.md) de
 | The game's forecast as a who-plays input on live weeks (#1004 step 1) | [Appearance game forecast pre-registration](../appearance_game_forecast_prereg.md) |
 | Price changes at later deadlines (#1013 step 1a) | [Price change pre-registration](../price_change_prereg.md) |
 | Multi-week planning and lookahead | [Planner state and learning](planner_state_and_learning.md), [explicit lookahead measurement](explicit_lookahead_measurement.md), [observed rollout](observed_rollout.md), [temporal refinement](temporal_refinement.md), [incumbent protection](incumbent_protection_design.md), [purchase basis](acquisition_accounting.md) |
+| Choosing a chip's week by opponent and venue | [Chip week choice declaration](chip_week_choice_prereg.md) |
 | Human decisions over computed alternatives | [Human decision board](human_decision_board.md) |
 | October 2026 forecast literature review | [Methods, source feasibility, existing verdicts and ranked research choices](literature_forecast_accuracy_2026_10.md) |
 
