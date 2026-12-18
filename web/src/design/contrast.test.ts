@@ -80,6 +80,8 @@ const READABLE: readonly (readonly [string, string])[] = [
     ),
   ),
   ["--color-chip-text", "--color-chip"],
+  ["--color-flag-doubt-text", "--color-flag-doubt"],
+  ["--color-flag-out-text", "--color-flag-out"],
   ["--color-chip-muted", "--color-chip"],
   ["--color-board-text", "--color-out-panel"],
   ["--color-board-text", "--color-in-panel"],

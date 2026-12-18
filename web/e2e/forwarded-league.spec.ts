@@ -332,13 +332,15 @@ test("with the forwarder down a typed league is not opened, and the listed leagu
   await expect(page).toHaveURL(`/league/${PUBLISHED.league_id}`);
   await expect(page.getByText(copy.leagueEntry.cannotOpen(LEAGUE))).toHaveCount(0);
 
-  // The published member page reads the published tree, and asks the forwarder nothing more
-  // than it asked before (its live week only once a deadline has passed).
+  // The published member page reads the published tree, and asks the forwarder only for each
+  // player's newest flag and price, once (its live week only once a deadline has passed). The
+  // forwarder being down, that read gives nothing and the page is the published tree's.
   const before = asked.length;
   const human = PUBLISHED.members.find((row) => row.member_kind === "human")!;
   await page.goto(`/league/${PUBLISHED.league_id}/members/${human.entry_id}`);
   await expect(page.getByRole("heading", { level: 1, name: human.team_name! })).toBeVisible();
-  expect(asked.slice(before)).toEqual([]);
+  await expect.poll(() => asked.slice(before)).toEqual(["/api/v1/fpl/players"]);
+  await expect(page.locator("[data-player-flag]")).toHaveCount(0);
 });
 
 test("/entry/<id> opens one team on its own with a device plan", async ({ page }) => {
@@ -346,7 +348,11 @@ test("/entry/<id> opens one team on its own with a device plan", async ({ page }
   await page.goto(`/entry/${ENTRY}`);
   await expect(page.getByRole("heading", { level: 1, name: BUNDLE.entry.name })).toBeVisible();
   await expectDevicePlan(page);
-  expect(asked).toEqual([`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`]);
+  // The team's own documents, and each player's newest flag and price, read once: the plan
+  // takes the read the page made, which this forwarder answers with nothing.
+  expect([...asked].sort()).toEqual(
+    [`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`, "/api/v1/fpl/players"].sort(),
+  );
   await expect(page.getByRole("link", { name: copy.forwarded.backToLeague })).toHaveCount(0);
 });
 

@@ -129,6 +129,11 @@ export interface DevicePlanEntry {
   free_transfers: number;
   /** Sale price of each held player, keyed by player id as text. */
   sell_tenths: Record<string, number>;
+  /**
+   * What was paid for each held player, keyed as `sell_tenths`, where the purchase prices were
+   * rebuilt: a newer price gets the game's selling rule on it. Absent otherwise.
+   */
+  purchase_tenths?: Record<string, number>;
   /** The Top 100 weights the shared document carries; absent where the week has none. */
   top100_weights?: number[];
   /** The longer windows whose inputs were published for this entry. */
@@ -319,6 +324,7 @@ export function isDevicePlanEntry(value: unknown): value is DevicePlanEntry {
     finite(value.bank_tenths) &&
     finite(value.free_transfers) &&
     numberMap(value.sell_tenths) &&
+    (value.purchase_tenths === undefined || numberMap(value.purchase_tenths)) &&
     (value.top100_weights === undefined ||
       (Array.isArray(value.top100_weights) && value.top100_weights.every(finite)))
   );
