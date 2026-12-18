@@ -19,6 +19,19 @@ import type { LpSolver } from "../lp/problem";
 export const DEVICE_SOLVE_CEILING_SECONDS = 120;
 export const DEVICE_ALTERNATIVE_SECONDS = 15;
 
+/**
+ * The ceiling of a three- or five-week plan, the owner's of 18 December 2026: past it the
+ * device stops and the service's plan is asked for instead, so a slow phone waits no longer.
+ */
+export const DEVICE_WINDOW_CEILING_SECONDS: Readonly<Record<3 | 5, number>> = { 3: 60, 5: 90 };
+
+/** The ceiling of one request: its window's for a longer window, the week's otherwise. */
+export function deviceCeilingSeconds(window?: number | null): number {
+  return window === 3 || window === 5
+    ? DEVICE_WINDOW_CEILING_SECONDS[window]
+    : DEVICE_SOLVE_CEILING_SECONDS;
+}
+
 /** How long the page waits for the solver to load before the ceiling starts. */
 export const DEVICE_LOAD_ALLOWANCE_SECONDS = 60;
 

@@ -75,10 +75,12 @@ const tr = COMPUTE_COPY.tr;
 const messages = MESSAGES.tr.leagueMembers;
 
 describe("with a solve on the member's device", () => {
+  // The week's plan: a run that ends without one waits for the member's next press.
+  const WEEK: AdviceRequest = { ...REQUEST, window: 1 };
   const panel = (state: DevicePlan["state"]) => (
     <LanguageProvider initialLanguage="tr">
       <AdviceRequestPanel
-        request={REQUEST}
+        request={WEEK}
         job={{ state: { phase: "idle" }, compute: vi.fn(), reset: vi.fn() }}
         device={{ available: true, state, run: vi.fn(), reset: vi.fn() }}
       />
@@ -101,17 +103,23 @@ describe("with a solve on the member's device", () => {
 
   it("solves here where the device can, and asks the service only after a run without a plan", () => {
     const here = device({ phase: "idle" });
-    const { button, compute } = renderPanel({ service: "ready", computable: true, device: here });
+    const { button, compute } = renderPanel({
+      service: "ready",
+      computable: true,
+      device: here,
+      request: WEEK,
+    });
     button.click();
     expect(here.run).toHaveBeenCalledOnce();
     expect(compute).not.toHaveBeenCalled();
     cleanup();
 
     const ended = device({ phase: "failed" });
-    const again = renderPanel({ service: "ready", computable: true, device: ended });
+    const again = renderPanel({ service: "ready", computable: true, device: ended, request: WEEK });
+    expect(again.compute).not.toHaveBeenCalled();
     again.button.click();
     expect(ended.run).not.toHaveBeenCalled();
-    expect(again.compute).toHaveBeenCalledExactlyOnceWith(REQUEST);
+    expect(again.compute).toHaveBeenCalledExactlyOnceWith(WEEK);
     cleanup();
 
     // With no service to turn to, the device may be tried again.
@@ -122,6 +130,49 @@ describe("with a solve on the member's device", () => {
       device: alone,
     }).button.click();
     expect(alone.run).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["failed", { phase: "failed" }],
+    ["refused", { phase: "refused", status: "Time limit reached" }],
+    ["unpublished", { phase: "unpublished" }],
+  ] as const)(
+    "asks the service at once for a longer window the device ended without (%s), and says so",
+    (_, state) => {
+      const ended = device(state);
+      const { compute, rerender } = renderPanel({
+        service: "ready",
+        computable: true,
+        device: ended,
+      });
+      expect(compute).toHaveBeenCalledExactlyOnceWith(REQUEST);
+      expect(ended.run).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toHaveTextContent(messages.deviceHandedOver);
+      // The same ended run is handed over once, whatever renders after it.
+      rerender(
+        <LanguageProvider initialLanguage="tr">
+          <AdviceRequestPanel
+            request={REQUEST}
+            job={{ state: { phase: "idle" }, compute, reset: vi.fn() }}
+            service="ready"
+            computable
+            device={ended}
+          />
+        </LanguageProvider>,
+      );
+      expect(compute).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("hands nothing over without a service that computes the longer window", () => {
+    const ended = device({ phase: "failed" });
+    const { compute } = renderPanel({
+      service: "unreachable",
+      selectionAvailable: false,
+      device: ended,
+    });
+    expect(compute).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(messages.deviceFailed);
   });
 
   it("only says where the request stands while the decision holds the button", () => {

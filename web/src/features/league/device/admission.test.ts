@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { admittedHorizonWindows } from "./admission";
 import { deviceHorizonWindows, type DevicePlanEntry } from "./types";
 
-it("recognizes published windows in canonical order and keeps both outside admission", () => {
+it("recognizes published windows in canonical order and admits both", () => {
   const entry: DevicePlanEntry = {
     held: [],
     bank_tenths: 0,
@@ -11,7 +11,9 @@ it("recognizes published windows in canonical order and keeps both outside admis
     horizon: { windows: [5, 1, 3, 5] },
   };
   expect(deviceHorizonWindows(entry)).toEqual([3, 5]);
-  expect(admittedHorizonWindows(entry)).toEqual([]);
+  expect(admittedHorizonWindows(entry)).toEqual([3, 5]);
+  expect(admittedHorizonWindows({ ...entry, horizon: { windows: [3] } })).toEqual([3]);
+  expect(admittedHorizonWindows({ ...entry, horizon: undefined })).toEqual([]);
 });
 
 it("tolerates absent or malformed window data from a capture", () => {

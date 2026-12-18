@@ -27,14 +27,14 @@
  * (`data-compute-dock`), the notes a second one after it.
  */
 
-import { useId, useRef, type RefObject } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 
 import { Badge } from "../../../design/components/Badge";
 import { useLanguage } from "../../../i18n/context";
 import type { AdviceRequest } from "./adviceClient";
 import { COMPUTE_COPY, failureSentence, jobStanding, jobWorkersLine } from "./computeCopy";
 import { DeviceProgressPanel } from "../device/DeviceProgressPanel";
-import { computesOnDevice, type DevicePlan } from "../device/useDevicePlan";
+import { computesOnDevice, deviceEndedWithoutPlan, type DevicePlan } from "../device/useDevicePlan";
 import type { AdviceJob, WaitingPhase } from "./useAdviceJob";
 import styles from "./AdviceRequestPanel.module.css";
 
@@ -112,8 +112,19 @@ function JobState({ state }: { state: WaitingPhase }) {
   );
 }
 
-/** Where the device solve stands; nothing while nothing was asked of it. */
-function DeviceState({ id, state }: { id: string; state: DevicePlan["state"] }) {
+/**
+ * Where the device solve stands; nothing while nothing was asked of it. A run the service
+ * took over says so rather than that the device failed.
+ */
+function DeviceState({
+  id,
+  state,
+  handedOver,
+}: {
+  id: string;
+  state: DevicePlan["state"];
+  handedOver: boolean;
+}) {
   const copy = useLanguage().messages.leagueMembers;
   if (state.phase === "idle") return null;
   return (
@@ -122,6 +133,8 @@ function DeviceState({ id, state }: { id: string; state: DevicePlan["state"] }) 
         copy.deviceSolving
       ) : state.phase === "done" ? (
         <Badge tone="good">{copy.computeDone}</Badge>
+      ) : handedOver ? (
+        copy.deviceHandedOver
       ) : state.phase === "refused" ? (
         copy.deviceRefused
       ) : (
@@ -182,6 +195,19 @@ export function AdviceRequestPanel({
   const supported =
     service === "ready" ? computable : service !== "other-capture" && selectionAvailable;
   const onDevice = computesOnDevice(device, supported);
+  // A three- or five-week plan the device ended without (past its ceiling, or with no weeks
+  // to read) is asked of the service at once, so one press still brings the plan. Each ended
+  // run hands over once, and only while the service has not been asked for this selection.
+  const longWindow = request.window === 3 || request.window === 5;
+  const ended = device !== undefined && deviceEndedWithoutPlan(device.state);
+  const handedOver = useRef<DevicePlan["state"] | null>(null);
+  useEffect(() => {
+    if (!longWindow || !ended || device === undefined) return;
+    if (handedOver.current === device.state) return;
+    handedOver.current = device.state;
+    if (supported && !disabled && state.phase === "idle") compute(request);
+  }, [longWindow, ended, device, supported, disabled, state.phase, compute, request]);
+  const handingOver = longWindow && ended && supported && !disabled;
   // A selection neither the service nor the device computes: the member has to change it.
   const note =
     button && service === "ready" && !supported && !pending && !device?.available && !chipChosen
@@ -226,7 +252,7 @@ export function AdviceRequestPanel({
           </button>
         ) : null}
         {device?.available && !disabled ? (
-          <DeviceState id={deviceStateId} state={device.state} />
+          <DeviceState id={deviceStateId} state={device.state} handedOver={handingOver} />
         ) : null}
         {device?.available && !disabled ? (
           <DeviceProgressPanel state={device.state} returnFocus={button ? own : returnFocus} />
