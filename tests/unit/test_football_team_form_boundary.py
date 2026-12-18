@@ -173,6 +173,7 @@ def test_form_artifact_survives_worker_document_validation(publication_case, mon
         rules=None,
         top100_counts=None,
         manager_words=None,
+        short_names={},
     )
     contexts = SimpleNamespace(capture=lambda value: capture if value == context else None)
     specs = SimpleNamespace(get=lambda key: spec if key == "d" * 64 else None)
