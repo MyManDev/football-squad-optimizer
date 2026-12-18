@@ -112,4 +112,9 @@ test("asks the service at once where the capture published no weeks", async ({ p
   expect(posted[0]).toMatchObject({ strategy: "saf-puan", window: 3 });
   await expect(page.getByRole("region", { name: "3 haftalık pencere", exact: true })).toBeVisible();
   expect(posted).toHaveLength(1);
+  // A further press stays with the service: the device, which ended without a plan, is not
+  // tried again for this selection.
+  await page.getByRole("button", { name: copy.computeButton, exact: true }).click();
+  await expect.poll(() => posted.length).toBe(2);
+  expect(asked).toHaveLength(1);
 });
