@@ -179,6 +179,8 @@ for (const language of ["en", "tr"] as const) {
     // Those words scroll with the table; nothing else on the page crosses the screen's edge.
     await expectNoSidewaysOverflow(page);
     // Scrolled to its end, the region shows the last column and the page stays where it was.
+    // The scoreboard closes the League page, so the page first brings it into view.
+    await region.scrollIntoViewIfNeeded();
     await region.evaluate((node) => {
       node.scrollLeft = node.scrollWidth;
     });
