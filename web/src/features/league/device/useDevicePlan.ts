@@ -437,10 +437,16 @@ export function useDevicePlan(
       // FPL's newest word on each player since the capture: a newer status under the
       // capture's own availability rule, a newer price. Without it the table is solved as
       // published.
-      const latest = withLivePlayers(document, entry, await live);
+      const word = await live;
       if (!alive()) return;
-      document = latest.document;
-      const solved = latest.entry;
+      let solved = entry;
+      try {
+        const latest = withLivePlayers(document, entry, word);
+        document = latest.document;
+        solved = latest.entry;
+      } catch {
+        // A word this page cannot apply leaves the published table as it is.
+      }
       const chip = selection.kind === "chip" ? selection.chip : null;
       // The plain one-week plan also solves what the chip calendar weighs, in the one
       // request and under its one ceiling.

@@ -98,6 +98,10 @@ export function deviceAdviceClient(
     block.bank_tenths === squad.bank_tenths &&
     (!squad.free_transfers_known || block.free_transfers === squad.free_transfers);
   let sequence = 0;
+  // FPL's newest word, read once for this client: a repair or a second read of the inputs
+  // solves on the same word, so the inputs' fingerprint stays the client's.
+  let word: Promise<FplPlayers | null> | undefined;
+  const latestWord = () => (word ??= readLivePlayers().catch(() => null));
   let published:
     | Promise<{ document: DevicePlanDocument; entry: DevicePlanEntry; fingerprint: string }>
     | undefined;
@@ -116,7 +120,15 @@ export function deviceAdviceClient(
         throw new Error("A held player is missing from the device projections.");
       // A newer status or price since the capture; the very same table and block otherwise, so
       // their fingerprint, and every plan kept under it, is the published one's.
-      const latest = withLivePlayers(document, block, await readLivePlayers().catch(() => null));
+      let latest: { document: DevicePlanDocument; entry: DevicePlanEntry } = {
+        document,
+        entry: block,
+      };
+      try {
+        latest = withLivePlayers(document, block, await latestWord());
+      } catch {
+        // A word this client cannot apply leaves the published table as it is.
+      }
       const fingerprint = await sha256(
         JSON.stringify({ document: latest.document, entry: latest.entry }),
       );

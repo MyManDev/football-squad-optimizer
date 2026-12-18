@@ -17,8 +17,9 @@ import { PlayerDetails } from "../components/PlayerDetails";
 import { weekOpponents } from "../components/plateFacts";
 import { modelChangeOf, popChanged, releasePop } from "../advice/modelSwitch";
 import { isDevicePlanEntry } from "../device/types";
-import { sellPriceTenths } from "../entryState/prices";
 import type { FplPlayers } from "../forwarder/documents";
+import { newerThanCapture } from "../livePlayers/capture";
+import { saleAt } from "../livePlayers/liveTable";
 import { playerFlag } from "../livePlayers/playerFlags";
 import type { EntryAdvice, EntrySquad } from "../types";
 import { finite, type SquadOnPitch } from "./squadOnPitch";
@@ -107,10 +108,13 @@ export function MemberSquad({
       if (unfinished.length > 0) releasePop(changeKey);
     };
   }, [changeKey]);
-  const liveRows = useMemo(
-    () => (live === null ? null : new Map(live.players.map((row) => [row.code, row]))),
-    [live],
-  );
+  // Only a word read after the capture the page shows: an older copy would put back what the
+  // capture had already moved past.
+  const capture = (held ?? plan)?.source_snapshot_id ?? null;
+  const liveRows = useMemo(() => {
+    const word = newerThanCapture(live, capture);
+    return word === null ? null : new Map(word.players.map((row) => [row.code, row]));
+  }, [live, capture]);
   if (onPitch.source === null) {
     return (
       <section id="kadro" className={styles.squad} aria-labelledby={titleId} data-zone="squad">
@@ -137,10 +141,10 @@ export function MemberSquad({
   const block = isDevicePlanEntry(held?.device_plan) ? held.device_plan : null;
   const saleOf = (id: number): number | null => {
     if (!deciding || !block || !block.held.includes(id)) return null;
-    const paid = block.purchase_tenths?.[String(id)];
+    const published = block.sell_tenths[String(id)];
     const now = latest(id)?.now_cost;
-    if (paid !== undefined && now !== undefined) return sellPriceTenths(now, paid);
-    return block.sell_tenths[String(id)] ?? null;
+    if (now === undefined) return published ?? null;
+    return saleAt(now, block.purchase_tenths?.[String(id)], published) ?? null;
   };
   // Each plate's third line: the week's opponent from the basis's own calendar.
   const opponentOf = weekOpponents(fixtures, basis, codes, {

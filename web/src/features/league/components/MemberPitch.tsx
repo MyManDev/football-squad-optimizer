@@ -400,9 +400,11 @@ export function MemberBench({
                       className={styles.benchFlag}
                       data-level={player.flag.level}
                       data-player-flag=""
-                      aria-label={flagLabel(player.flag)}
                     >
-                      <span aria-hidden="true">{player.flag.word}</span>
+                      {player.flag.word}
+                      {player.flag.reason ? (
+                        <span className="visually-hidden">: {player.flag.reason}</span>
+                      ) : null}
                     </span>
                   ) : null}
                   <ClubShirt

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FplPlayers } from "../forwarder/documents";
 import {
   LIVE_PLAYERS_FRESH_MS,
+  LIVE_PLAYERS_RETRY_MS,
   forgetLivePlayers,
   livePlayers,
   livePlayersWithin,
@@ -32,15 +33,25 @@ describe("the players document the whole site shares", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps no failed read, so the next asks again", async () => {
-    const read = vi.fn<() => Promise<FplPlayers | null>>(async () => null);
-    expect(await livePlayers(read)).toBeNull();
+  it("lets a read that gave nothing stand a minute, then asks again", async () => {
+    let now = 1_000;
+    const empty = vi.fn<() => Promise<FplPlayers | null>>(async () => null);
+    expect(await livePlayers(empty, () => now)).toBeNull();
+    now += LIVE_PLAYERS_RETRY_MS - 1;
+    expect(await livePlayers(empty, () => now)).toBeNull();
+    expect(empty).toHaveBeenCalledTimes(1);
+    now += 1;
     const failing = vi.fn<() => Promise<FplPlayers | null>>(async () => {
       throw new Error("network");
     });
-    expect(await livePlayers(failing)).toBeNull();
+    expect(await livePlayers(failing, () => now)).toBeNull();
+    expect(failing).toHaveBeenCalledTimes(1);
+    now += LIVE_PLAYERS_RETRY_MS;
     const working = vi.fn(async () => WORD);
-    expect(await livePlayers(working)).toBe(WORD);
+    expect(await livePlayers(working, () => now)).toBe(WORD);
+    // A good read stands the full ten minutes.
+    now += LIVE_PLAYERS_RETRY_MS;
+    expect(await livePlayers(working, () => now)).toBe(WORD);
     expect(working).toHaveBeenCalledTimes(1);
   });
 

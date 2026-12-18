@@ -402,13 +402,15 @@ describe("FPL's newest word on a player", () => {
   it("marks the plate and the bench, and opens the status, the price and the sale price", () => {
     const { container } = render(page());
     const marks = [...container.querySelectorAll("[data-player-flag]")];
-    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
-      "Şüpheli: Darbe",
-      "Sakat: Baldır sakatlığı",
-    ]);
+    expect(marks).toHaveLength(2);
+    // The plate's mark is a picture named in words; the bench says the word, and the reason
+    // to a screen reader.
+    expect(marks[0]).toHaveAttribute("role", "img");
+    expect(marks[0]).toHaveAttribute("aria-label", "Şüpheli: Darbe");
     expect(marks[0]).toHaveAttribute("data-level", "doubt");
+    expect(marks[1]).not.toHaveAttribute("aria-label");
+    expect(marks[1]).toHaveTextContent("Sakat: Baldır sakatlığı");
     expect(marks[1]).toHaveAttribute("data-level", "out");
-    expect(marks[1]).toHaveTextContent("Sakat");
     fireEvent.click(screen.getByRole("button", { name: `${starter.name}: Oyuncu ayrıntıları` }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Durum" })).toBeVisible();
@@ -431,6 +433,23 @@ describe("FPL's newest word on a player", () => {
     expect(dialog.querySelector("[data-player-status]")).toBeNull();
     expect(dialog.querySelector("[data-player-price]")).toBeNull();
     expect(dialog.querySelector("[data-player-sale]")).toBeNull();
+  });
+
+  it("draws nothing from a word read before the capture the page shows", () => {
+    const captured = { ...squad, source_snapshot_id: "fpl-live-20261023T020000Z-abc" };
+    const { container } = render(
+      <LanguageProvider initialLanguage="tr">
+        <MemberSquad
+          onPitch={squadOnPitch(null, captured)}
+          plan={null}
+          held={captured}
+          codes={new Map()}
+          list={null}
+          live={{ ...latest, source_time: "2026-10-22T23:00:00Z" }}
+        />
+      </LanguageProvider>,
+    );
+    expect(container.querySelectorAll("[data-player-flag]")).toHaveLength(0);
   });
 
   it("draws nothing new without a players document", () => {

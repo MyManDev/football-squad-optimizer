@@ -792,6 +792,7 @@ describe("FPL's newest word on the players", () => {
         contract_version: "captured_availability_rule_v1",
         gameweek: document.gameweek,
         multiplier_floor: 0,
+        appearance_return: false,
         players: {},
       },
     } as DevicePlanDocument;
