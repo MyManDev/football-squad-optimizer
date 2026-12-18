@@ -114,7 +114,7 @@ for (const [window, top100, width] of [
     );
     const facts = page.getByTestId("official-information");
     await facts.locator(":scope > summary").click();
-    await expect(facts).toContainText("75/100");
+    await expect(facts).toContainText("FPL oynama yüzdesi: %75");
     await expect(facts.locator("time")).toHaveCount(1);
     expect(submitted).toBe(0);
     await page.getByRole("button", { name: "Haftanın planını çıkar", exact: true }).click();
@@ -123,7 +123,7 @@ for (const [window, top100, width] of [
     await expect(
       page.getByRole("region", { name: `${window} haftalık pencere`, exact: true }),
     ).toBeVisible();
-    await expect(facts).toContainText("75/100");
+    await expect(facts).toContainText("FPL oynama yüzdesi: %75");
     await expectNoSidewaysOverflow(page);
   });
 }

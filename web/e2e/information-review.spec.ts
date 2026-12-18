@@ -271,7 +271,7 @@ for (const [window, width, modelVersion] of [
     const comparison = selected.getByTestId("policy-comparison");
     const format = (value: number) => value.toFixed(1).replace(".", ",");
     const expectedComparison = answer.payload.information_review!.comparison!.candidates[0]!;
-    await expect(region).toContainText("FPL oynama değeri: 50/100");
+    await expect(region).toContainText("FPL oynama yüzdesi: %50");
     await expect(comparison).toHaveText(
       `Bu ilk hamleden sonra: ${expectedComparison.first_state.free_transfers} ücretsiz transfer sonraki haftaya · banka: ${format(expectedComparison.first_state.bank_tenths / 10)}`,
     );
