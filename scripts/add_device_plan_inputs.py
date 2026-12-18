@@ -182,9 +182,7 @@ def add_device_plan_inputs(
         rules,
         bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
         club_weeks=coming_weeks,
-        availability=captured_availability(
-            inputs, projection, stated_points=handoff.expected_points
-        ),
+        availability=captured_availability(inputs, projection, handoff=handoff),
     )
     remedy = _table_remedy(site_data_root, snapshot_id)
     check_device_plan_table(site_data_root, snapshot_id, table_document, remedy=remedy)

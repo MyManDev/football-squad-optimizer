@@ -38,9 +38,14 @@ from squadopt.application.strategies.catalog import STRATEGY_CATALOG
 from squadopt.application.top100_weight import TOP100_WEIGHTS, Top100Counts, weighted_projection
 from squadopt.contracts.league_tree import DEVICE_PLAN_FILE
 from squadopt.contracts.players import sort_players_by_id
+from squadopt.data.capture_inputs import InSeasonProjection
 from squadopt.data.errors import DataSourceError
 from squadopt.data.payloads.fpl_live import element_prices, player_codes
-from squadopt.live.recommendation import Projection, RecommendationInputs
+from squadopt.live.recommendation import (
+    APPEARANCE_RETURN_MODEL_VERSIONS,
+    Projection,
+    RecommendationInputs,
+)
 from squadopt.live.rules import SeasonRules
 from squadopt.live.transfers import (
     MEMBER_PLANNING_POLICY_ID,
@@ -201,24 +206,32 @@ def captured_availability(
     inputs: RecommendationInputs,
     projection: Projection,
     *,
-    stated_points: Mapping[int, float] | None = None,
+    handoff: InSeasonProjection | None = None,
 ) -> dict[str, object]:
-    """Each player the capture's availability rule reduced: by how much, and from what.
+    """Whom the capture's availability rule reduced, and the numbers to apply it again.
 
-    The table's expected points are the projection after the rule
+    The table's expected points are the projection after the availability rule
     (``prediction.availability``): a stated chance of playing scales a player's points, and
-    with none his status keeps all of them, half or none. A page that reads a newer status
-    applies the same rule again before it solves, and for a player the capture reduced it
-    needs the rule's multiplier and his points before it: a player the capture ruled out
-    carries 0, which no multiplier raises again.
+    with none his status keeps all of them, half or none. For a handoff whose model returns
+    removed appearances (``APPEARANCE_RETURN_MODEL_VERSIONS``) they are also after the return
+    (``prediction.appearance_return``): a club's goalkeepers and its outfield players are two
+    groups, and within a group the fit players are given, by one shared step of their
+    appearance chances, what its flagged players lost. A page that reads a newer status
+    applies both steps again to each group the newer status changes, and to do that it needs
+    every player's numbers from before them: a player the capture ruled out carries 0, which
+    no multiplier raises again, and a club mate the return lifted carries a lift that is no
+    longer his once the flagged player is fit.
 
-    Only players the rule reduced are listed; a player absent from ``players`` kept all his
-    points. ``stated_points`` are the points before the rule by player code, the in-season
-    handoff's: the rule multiplies them and nothing else moves a reduced player's points, so
-    the table's number is his stated one times the multiplier. Without them (the opening
-    week) a reduced player's points are recovered by division, and a ruled-out player's are
-    left out, which the page reads as points it cannot raise. The rule is the default
-    configuration's, the one the publication's projection applies.
+    - ``players``: the multiplier of each player the rule reduced; a player not listed kept
+      all his points.
+    - ``stated``: with a handoff, every player's points and appearance chance as the producer
+      stated them, the chance null where it modelled none.
+    - ``appearance_return``: whether the table's points include the return, exactly when the
+      live path applied it.
+
+    Without a handoff (the opening week) there is no ``stated``: a page scales a reduced
+    player's points by the ratio of the two multipliers and cannot raise a ruled-out one. The
+    rule is the default configuration's, the one the publication's projection applies.
     """
 
     table = projection.table
@@ -226,24 +239,33 @@ def captured_availability(
     settings = AvailabilityRuleConfig()
     ones = pd.DataFrame({"player_id": pd.Series(codes, dtype="int64"), "expected_points": 1.0})
     shares = apply_availability(ones, inputs.availability, config=settings).multiplier
-    published = [float(str(points)) for points in table["expected_points"].tolist()]
-    players: dict[str, dict[str, float]] = {}
-    for code, share, points in zip(codes, shares.tolist(), published, strict=True):
-        multiplier = float(share)
-        if multiplier >= 1.0:
-            continue
-        row: dict[str, float] = {"multiplier": multiplier}
-        if stated_points is not None and code in stated_points:
-            row["expected_points"] = float(stated_points[code])
-        elif multiplier > 0.0:
-            row["expected_points"] = points / multiplier
-        players[str(code)] = row
-    return {
+    players = {
+        str(code): float(share)
+        for code, share in zip(codes, shares.tolist(), strict=True)
+        if float(share) < 1.0
+    }
+    returned = (
+        handoff is not None
+        and handoff.model_version in APPEARANCE_RETURN_MODEL_VERSIONS
+        and handoff.appearance_probability is not None
+    )
+    block: dict[str, object] = {
         "contract_version": AVAILABILITY_RULE_CONTRACT_VERSION,
         "gameweek": int(inputs.deadline.gameweek),
         "multiplier_floor": float(settings.doubtful_multiplier_floor),
+        "appearance_return": returned,
         "players": players,
     }
+    if handoff is not None:
+        chances = handoff.appearance_probability
+        block["stated"] = {
+            str(code): [
+                float(handoff.expected_points[code]),
+                None if chances is None or code not in chances else float(chances[code]),
+            ]
+            for code in codes
+        }
+    return block
 
 
 def device_plan_horizon(

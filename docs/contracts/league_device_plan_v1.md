@@ -61,7 +61,7 @@ served from the site's own assets) in a Web Worker:
 | `rules.top100` | Present where the week has Top 100 counts: the non-zero `weights` the menu offers, the `cohort_size` the counts are out of, and the counts' source record (`cohort_snapshot_id`, `picks_snapshot_id`, `table_sha256`, `picks_gameweek`). Absent where the week has none; a device then solves no weight. |
 | `players[]` | The table in solver order: `id`, `name`, `short_name`, `team`, `position`, `buy_tenths`, `expected_points`, and `coefficients` as `[squad, starter, captain]`, the server's exact integers. With `rules.top100`: `top100_count`, how many of the cohort started him, and `top100_scaled`, his weighted points on the integer scale by weight (as text keys), scaled exactly as the server scales them; the device derives the bench coefficient from the integer by the server's rounding rule. |
 | `club_weeks` | What each club's coming gameweeks are worth to its players, for the chip calendar alone; no plan is chosen on it. `gameweeks` lists the season's weeks from the one being decided to its last, and `clubs` gives by club name (the `team` of a player row) and position (`GK`, `DEF`, `MID`, `FWD`) one share per week: 1 is an average match of the club's own, a blank week 0. A player's points in a later week are his `expected_points` times the share. Absent before gameweek 8 and where the season's results rate no club; a device then counts each club's matches in the fixture list instead. |
-| `availability` | Whom the capture's availability rule reduced, so a page that reads a newer status applies the same rule again before it solves (per-capture table only). `contract_version` is the rule's, `captured_availability_rule_v1`; `gameweek` is the week being decided, the only one the rule touches; `multiplier_floor` is the rule's floor (0). `players` gives, by player id as text, each reduced player's `multiplier` (a stated chance of playing as a share, else 0.5 for a doubtful status and 0 for an injured, suspended, unavailable or ineligible one) and his `expected_points` before the rule, so his row's `expected_points` is the one times the other. A player not listed kept all his points. In the opening week, which has no handoff, a reduced player's points before the rule are the row's divided by the multiplier, and a ruled-out player has none. Absent from documents from before the field; a page then applies no newer status. |
+| `availability` | Whom the capture's availability rule reduced, and the numbers to apply it again, so a page that reads a newer status applies the capture's own steps to it before it solves (per-capture table only). `contract_version` is the rule's, `captured_availability_rule_v1`; `gameweek` is the week being decided, the only one the rule touches; `multiplier_floor` is the rule's floor (0). `players` gives, by player id as text, each reduced player's multiplier: a stated chance of playing as a share, else 0.5 for a doubtful status and 0 for an injured, suspended, unavailable or ineligible one; a player not listed kept all his points. `stated` gives, by player id, every player's points and appearance chance as the producer stated them, before the rule (`[points, chance]`, the chance null where none was modelled); a reduced player's row `expected_points` is his stated points times his multiplier. `appearance_return` says whether the table's points are also after the club appearance return (`prediction.appearance_return`): a club's goalkeepers and its outfield players are two groups, and within a group the fit players were given, by one shared step of their appearance chances, what its flagged players lost. In the opening week, which has no handoff, there is no `stated`. Absent from documents from before the field; a page then applies no newer status. |
 
 `players` is sorted by id, the order the planner sorts its own table into before it
 solves. The order is part of the contract: the server breaks ties between equal plans by
@@ -278,18 +278,20 @@ FPL's flags and prices move between two weekly runs, and the FPL forwarder's pla
 (`fpl_players_v1`, ADR 0012's amendment of 2026-12-18) carries them. Before a page solves the week it reads
 that document and changes the shared table in two ways, and nothing else:
 
-- For a player whose newer status gives a different multiplier under the capture's rule, his
-  `expected_points` become his points before the rule (from `availability`, or the row's own
-  for a player not listed) times the newer multiplier, and his `coefficients` and
-  `top100_scaled` are derived from them by the server's rounding rule. A player the capture
-  ruled out with no points before the rule stays at 0. The points the rule took from a
-  newly ruled-out player are not handed to his club's fit players, as the weekly run's
-  projection does; the next run does that.
+- In each group (a club's goalkeepers, or its outfield players) where a player's newer status
+  gives another multiplier than the capture's, every player's points are taken again from
+  `stated` through the capture's own two steps with the newer multipliers: the rule, and,
+  where `appearance_return` is true, the return of what the flagged players lose to the
+  group's fit players. A group no newer status changes keeps its published points. Each
+  changed player's `coefficients` and `top100_scaled` are derived from his new points by the
+  server's scaling and rounding. Without `stated` (the opening week) a changed player's
+  points are scaled by the ratio of the two multipliers, and a player the capture ruled out
+  stays at 0.
 - A player's `buy_tenths` becomes his newer price, and a held player's sale price is the
   game's selling rule on `purchase_tenths` at that price where the block carries them.
 
-A table no newer document changes is solved exactly as published, so every parity test
-above holds for it.
+A players document older than the capture is not applied, and a table no newer document
+changes is solved exactly as published, so every parity test above holds for it.
 
 ## The member block
 

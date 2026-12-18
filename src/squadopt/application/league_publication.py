@@ -976,7 +976,7 @@ def publish_prepared_league(
             availability=captured_availability(
                 inputs,
                 projection,
-                stated_points=None if in_season is None else in_season.expected_points,
+                handoff=in_season,
             ),
         ),
         short_names,
