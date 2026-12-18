@@ -103,6 +103,12 @@
   --color-chart-rival: #9b2c7a;
   --color-warn: #8a5a00;
   --color-focus: #10261a;
+  /* A player FPL flags (livePlayers/playerFlags.ts): amber while some of his points stand,
+     red when none do, each with its own text colour. */
+  --color-flag-doubt: #f6c445;
+  --color-flag-doubt-text: #3a2700;
+  --color-flag-out: #b3261e;
+  --color-flag-out-text: #ffffff;
 
   --color-pitch: #3f8f58;
   --color-pitch-2: #48995f;
@@ -203,6 +209,10 @@
     --color-chart-rival: #e48bd9;
     --color-warn: #e9b04f;
     --color-focus: #f2c230;
+    --color-flag-doubt: #e9b04f;
+    --color-flag-doubt-text: #1b1300;
+    --color-flag-out: #ff7a6e;
+    --color-flag-out-text: #2a0805;
 
     --color-pitch: #1d5a39;
     --color-pitch-2: #226441;
@@ -264,6 +274,10 @@
   --color-chart-rival: #e48bd9;
   --color-warn: #e9b04f;
   --color-focus: #f2c230;
+  --color-flag-doubt: #e9b04f;
+  --color-flag-doubt-text: #1b1300;
+  --color-flag-out: #ff7a6e;
+  --color-flag-out-text: #2a0805;
 
   --color-pitch: #1d5a39;
   --color-pitch-2: #226441;

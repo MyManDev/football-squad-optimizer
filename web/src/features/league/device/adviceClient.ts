@@ -15,7 +15,15 @@ import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { deviceAdviceEnvelope } from "./deviceAdvice";
 import { DEVICE_ENVELOPE_PREFIX, retainDeviceEnvelope } from "./envelopeCache";
 import { deviceSelection } from "./selection";
-import { isDevicePlanDocument, isDevicePlanEntry, type DevicePlanDocument } from "./types";
+import {
+  isDevicePlanDocument,
+  isDevicePlanEntry,
+  type DevicePlanDocument,
+  type DevicePlanEntry,
+} from "./types";
+import type { FplPlayers } from "../forwarder/documents";
+import { livePlayersWithin } from "../livePlayers/livePlayers";
+import { withLivePlayers } from "../livePlayers/liveTable";
 import type { DeviceSolver } from "./useDevicePlan";
 import {
   reserveDeviceWork,
@@ -67,6 +75,11 @@ export function deviceAdviceClient(
     new Worker(new URL("./deviceSolver.worker.ts", import.meta.url), {
       type: "module",
     }) as unknown as DeviceSolver,
+  /**
+   * FPL's newest word on every player, applied to the table and the member's block before a
+   * solve (`livePlayers/liveTable.ts`); null solves them as published.
+   */
+  readLivePlayers: () => Promise<FplPlayers | null> = () => livePlayersWithin(),
 ): AdviceClient {
   const memory = new Map<string, AdviceReadResult>();
   const failures = new Map<string, string>();
@@ -85,7 +98,9 @@ export function deviceAdviceClient(
     block.bank_tenths === squad.bank_tenths &&
     (!squad.free_transfers_known || block.free_transfers === squad.free_transfers);
   let sequence = 0;
-  let published: Promise<{ document: DevicePlanDocument; fingerprint: string }> | undefined;
+  let published:
+    | Promise<{ document: DevicePlanDocument; entry: DevicePlanEntry; fingerprint: string }>
+    | undefined;
   const verified = () =>
     (published ??= (async () => {
       const document = (await load()).payload;
@@ -99,8 +114,13 @@ export function deviceAdviceClient(
       const roster = new Set(document.players.map(({ id }) => id));
       if (!block || !block.held.every((id) => roster.has(id)))
         throw new Error("A held player is missing from the device projections.");
-      const fingerprint = await sha256(JSON.stringify({ document, entry: squad.device_plan }));
-      return { document, fingerprint };
+      // A newer status or price since the capture; the very same table and block otherwise, so
+      // their fingerprint, and every plan kept under it, is the published one's.
+      const latest = withLivePlayers(document, block, await readLivePlayers().catch(() => null));
+      const fingerprint = await sha256(
+        JSON.stringify({ document: latest.document, entry: latest.entry }),
+      );
+      return { document: latest.document, entry: latest.entry, fingerprint };
     })().catch((error) => {
       published = undefined;
       throw error;
@@ -583,7 +603,7 @@ export function deviceAdviceClient(
               id,
               document,
               ...(!repair && request.deviceAlternatives ? { alternatives: true } : {}),
-              entry: squad.device_plan!,
+              entry: inputs.entry,
               ...(request.preferences ? { preferences: request.preferences } : {}),
               ...(request.preferenceBundle ? { preferenceBundle: request.preferenceBundle } : {}),
             });

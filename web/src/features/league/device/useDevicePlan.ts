@@ -27,6 +27,9 @@ import type { AdviceRequest } from "../advice/adviceClient";
 import { preferencesKey } from "../advice/decisionPreferences";
 import type { FixturesPayload } from "../../fixtures/types";
 import { LeagueDataMissing } from "../dataErrors";
+import type { FplPlayers } from "../forwarder/documents";
+import { livePlayersWithin } from "../livePlayers/livePlayers";
+import { withLivePlayers } from "../livePlayers/liveTable";
 import { deviceAdviceEnvelope } from "./deviceAdvice";
 import {
   DEVICE_LOAD_ALLOWANCE_SECONDS,
@@ -133,6 +136,12 @@ export interface DeviceSolver {
 
 export interface DevicePlanDependencies {
   loadDocument?: () => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
+  /**
+   * FPL's newest word on every player, applied to the table before it is solved
+   * (`livePlayers/liveTable.ts`); null solves the published table as it is. The forwarder's,
+   * waited for a few seconds at most, unless a test gives its own.
+   */
+  readLivePlayers?: () => Promise<FplPlayers | null>;
   createSolver?: () => DeviceSolver;
   now?: () => Date;
   /** Timers, for tests; the page's own otherwise. */
@@ -288,6 +297,7 @@ export function useDevicePlan(
   const { tree } = useLeague();
   const {
     loadDocument = () => tree.devicePlan(squad.source_snapshot_id),
+    readLivePlayers = () => livePlayersWithin(),
     createSolver = createWorker,
     now = () => new Date(),
     setTimer = startTimer,
@@ -405,6 +415,8 @@ export function useDevicePlan(
     setState({ phase: "loading", progress: { step: "inputs", done: 0, total: null } });
     void (async () => {
       let document: DevicePlanDocument;
+      // Read beside the table, so waiting for it adds nothing when the table takes as long.
+      const live = readLivePlayers().catch(() => null);
       try {
         const envelope = await loadDocument();
         document = envelope.payload;
@@ -422,6 +434,13 @@ export function useDevicePlan(
         setState({ phase: "other-capture" });
         return;
       }
+      // FPL's newest word on each player since the capture: a newer status under the
+      // capture's own availability rule, a newer price. Without it the table is solved as
+      // published.
+      const latest = withLivePlayers(document, entry, await live);
+      if (!alive()) return;
+      document = latest.document;
+      const solved = latest.entry;
       const chip = selection.kind === "chip" ? selection.chip : null;
       // The plain one-week plan also solves what the chip calendar weighs, in the one
       // request and under its one ceiling.
@@ -518,7 +537,7 @@ export function useDevicePlan(
           worker.postMessage({
             id: run,
             document,
-            entry,
+            entry: solved,
             ...(request.preferences ? { preferences: request.preferences } : {}),
             chip,
             top100Weight: selection.kind === "top100" ? selection.weight : 0,
@@ -573,6 +592,7 @@ export function useDevicePlan(
     entry,
     selection,
     loadDocument,
+    readLivePlayers,
     createSolver,
     now,
     setState,

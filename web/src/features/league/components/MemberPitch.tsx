@@ -5,6 +5,7 @@ import { clubCode, type ClubCodes } from "../../../lib/clubs";
 import { figure } from "../../../lib/format";
 import type { CoachAbsence } from "../advice/coachAbsences";
 import type { ModelChange } from "../advice/modelSwitch";
+import type { PlayerFlag } from "../livePlayers/playerFlags";
 import { ClubShirt } from "./ClubShirt";
 import { CoachNewsMark } from "./CoachNews";
 import styles from "./MemberPitch.module.css";
@@ -34,6 +35,8 @@ export interface PitchPlayer {
   priceTenths?: number | null;
   /** This week's opponent as the plate prints it (plateFacts.ts), or null where unknown. */
   opponent?: string | null;
+  /** FPL's flag on him, where its newest word takes points away (livePlayers/playerFlags.ts). */
+  flag?: PlayerFlag | null;
 }
 
 const LINES = ["GK", "DEF", "MID", "FWD"] as const;
@@ -120,6 +123,17 @@ function Plate({
             onSelectPlayer(player.playerId);
           }}
         />
+      ) : null}
+      {player.flag ? (
+        <span
+          className={styles.flag}
+          data-level={player.flag.level}
+          data-player-flag=""
+          role="img"
+          aria-label={flagLabel(player.flag)}
+        >
+          !
+        </span>
       ) : null}
       <span className={styles.name} title={player.name}>
         <ClubShirt
@@ -318,6 +332,13 @@ export interface BenchPlayer {
   order: number | null;
   priceTenths?: number | null;
   opponent?: string | null;
+  /** FPL's flag on him, where its newest word takes points away. */
+  flag?: PlayerFlag | null;
+}
+
+/** FPL's flag as words a screen reader says: 'Şüpheli: Darbe'. */
+function flagLabel(flag: PlayerFlag): string {
+  return flag.reason ? `${flag.word}: ${flag.reason}` : flag.word;
 }
 
 /**
@@ -374,6 +395,16 @@ export function MemberBench({
                   ) : null}
                 </strong>
                 <span className={styles.benchMeta}>
+                  {player.flag ? (
+                    <span
+                      className={styles.benchFlag}
+                      data-level={player.flag.level}
+                      data-player-flag=""
+                      aria-label={flagLabel(player.flag)}
+                    >
+                      <span aria-hidden="true">{player.flag.word}</span>
+                    </span>
+                  ) : null}
                   <ClubShirt
                     code={code}
                     name={player.name}

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
@@ -8,6 +8,7 @@ import type { FixturesPayload } from "../../fixtures/types";
 import { MemberSquad } from "../pages/MemberSquad";
 import { squadOnPitch } from "../pages/squadOnPitch";
 import type { CoachAbsence } from "../advice/coachAbsences";
+import type { FplPlayer, FplPlayers } from "../forwarder/documents";
 import type { EntryAdvice } from "../types";
 
 const ENTRY = 35249001;
@@ -333,4 +334,119 @@ it("keeps the news source independent from the player button and shows its exact
     "href",
     news.get(player.player_id)!.sourceUrl,
   );
+});
+
+describe("FPL's newest word on a player", () => {
+  const starter = held.starting_xi[0]!;
+  const benched = held.bench[0]!;
+  const word = (rows: Array<{ code: number } & Partial<FplPlayer>>): FplPlayers => ({
+    contract_version: "fpl_players_v1",
+    source_time: "2026-10-23T12:00:00Z",
+    players: rows.map((row, index) => ({
+      id: index + 1,
+      status: "a",
+      chance_of_playing_next_round: null,
+      news: "",
+      news_added: null,
+      now_cost: 50,
+      cost_change_event: 0,
+      ...row,
+    })),
+  });
+  const latest = word([
+    {
+      code: starter.player_id,
+      status: "d",
+      chance_of_playing_next_round: 75,
+      news: "Knock - 75% chance of playing",
+      news_added: "2026-10-23T15:30:00Z",
+      now_cost: 64,
+      cost_change_event: 1,
+    },
+    {
+      code: benched.player_id,
+      status: "i",
+      chance_of_playing_next_round: 0,
+      news: "Calf injury - Expected back 26 Oct",
+      news_added: "2026-10-22T20:00:00Z",
+      now_cost: 45,
+      cost_change_event: -1,
+    },
+  ]);
+  const squad = {
+    ...held,
+    device_plan: {
+      held: [...held.starting_xi, ...held.bench].map((row) => row.player_id),
+      bank_tenths: held.bank_tenths,
+      free_transfers: 1,
+      sell_tenths: Object.fromEntries(
+        [...held.starting_xi, ...held.bench].map((row) => [String(row.player_id), 50]),
+      ),
+      purchase_tenths: { [String(starter.player_id)]: 60 },
+    },
+  };
+  const page = (pointsKind: "expected" | "actual" = "expected") => (
+    <LanguageProvider initialLanguage="tr">
+      <MemberSquad
+        onPitch={squadOnPitch(null, squad)}
+        plan={null}
+        held={squad}
+        codes={new Map()}
+        list={null}
+        live={latest}
+        pointsKind={pointsKind}
+      />
+    </LanguageProvider>
+  );
+
+  it("marks the plate and the bench, and opens the status, the price and the sale price", () => {
+    const { container } = render(page());
+    const marks = [...container.querySelectorAll("[data-player-flag]")];
+    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
+      "Şüpheli: Darbe",
+      "Sakat: Baldır sakatlığı",
+    ]);
+    expect(marks[0]).toHaveAttribute("data-level", "doubt");
+    expect(marks[1]).toHaveAttribute("data-level", "out");
+    expect(marks[1]).toHaveTextContent("Sakat");
+    fireEvent.click(screen.getByRole("button", { name: `${starter.name}: Oyuncu ayrıntıları` }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Durum" })).toBeVisible();
+    expect(within(dialog).getByText("Darbe. Büyük ihtimalle oynar.")).toBeVisible();
+    expect(dialog.querySelector("[data-player-status] time")).toHaveAttribute(
+      "datetime",
+      "2026-10-23T15:30:00Z",
+    );
+    expect(dialog.querySelector("[data-player-price] dd")).toHaveTextContent("£6,4▲ 0,1 bu hafta");
+    // What was paid, 6.0, at 6.4 now: the game keeps half the rise, rounded down.
+    expect(dialog.querySelector("[data-player-sale] dd")).toHaveTextContent("£6,2");
+    expect(dialog.textContent).not.toMatch(/%/);
+  });
+
+  it("shows a played week as it was published: no flag, no price lines", () => {
+    const { container } = render(page("actual"));
+    expect(container.querySelectorAll("[data-player-flag]")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: `${starter.name}: Oyuncu ayrıntıları` }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("[data-player-status]")).toBeNull();
+    expect(dialog.querySelector("[data-player-price]")).toBeNull();
+    expect(dialog.querySelector("[data-player-sale]")).toBeNull();
+  });
+
+  it("draws nothing new without a players document", () => {
+    const { container } = render(
+      <LanguageProvider initialLanguage="tr">
+        <MemberSquad
+          onPitch={squadOnPitch(null, squad)}
+          plan={null}
+          held={squad}
+          codes={new Map()}
+          list={null}
+        />
+      </LanguageProvider>,
+    );
+    expect(container.querySelectorAll("[data-player-flag]")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: `${starter.name}: Oyuncu ayrıntıları` }));
+    expect(screen.getByRole("dialog").querySelector("[data-player-status]")).toBeNull();
+  });
 });

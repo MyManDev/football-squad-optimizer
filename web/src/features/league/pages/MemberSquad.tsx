@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import type { FixturesPayload } from "../../fixtures/types";
@@ -16,6 +16,9 @@ import {
 import { PlayerDetails } from "../components/PlayerDetails";
 import { weekOpponents } from "../components/plateFacts";
 import { modelChangeOf, popChanged, releasePop } from "../advice/modelSwitch";
+import { sellPriceTenths } from "../entryState/prices";
+import type { FplPlayers } from "../forwarder/documents";
+import { playerFlag } from "../livePlayers/playerFlags";
 import type { EntryAdvice, EntrySquad } from "../types";
 import { finite, type SquadOnPitch } from "./squadOnPitch";
 import { usePitchMovement } from "./usePitchMovement";
@@ -41,6 +44,7 @@ export function MemberSquad({
   held,
   fixtures,
   pointsKind = "expected",
+  live = null,
 }: {
   onPitch: SquadOnPitch;
   plan: EntryAdvice | null;
@@ -51,8 +55,13 @@ export function MemberSquad({
   held?: EntrySquad;
   fixtures?: FixturesPayload | null;
   pointsKind?: PitchPointsKind;
+  /**
+   * FPL's newest word on every player (`fpl_players_v1`): his flag and his price now, drawn
+   * while the week is being decided. A played week shows what was published.
+   */
+  live?: FplPlayers | null;
 }) {
-  const { locale, messages } = useLanguage();
+  const { language, locale, messages } = useLanguage();
   const copy = messages.leagueMembers;
   const titleId = useId();
   const [view, setView] = useState<"pitch" | "list">("pitch");
@@ -97,6 +106,10 @@ export function MemberSquad({
       if (unfinished.length > 0) releasePop(changeKey);
     };
   }, [changeKey]);
+  const liveRows = useMemo(
+    () => (live === null ? null : new Map(live.players.map((row) => [row.code, row]))),
+    [live],
+  );
   if (onPitch.source === null) {
     return (
       <section id="kadro" className={styles.squad} aria-labelledby={titleId} data-zone="squad">
@@ -108,13 +121,37 @@ export function MemberSquad({
     );
   }
   const hasList = planned && list != null;
+  // FPL's newest word, for the week still being decided only.
+  const deciding = pointsKind === "expected";
+  const rows = deciding ? liveRows : null;
+  const latest = (id: number) => rows?.get(id) ?? null;
+  const withLatest = <T extends { playerId: number; priceTenths?: number | null }>(player: T) => {
+    const row = latest(player.playerId);
+    return row === null
+      ? player
+      : { ...player, priceTenths: row.now_cost, flag: playerFlag(row, language) };
+  };
+  // What selling a held player raises now: the game's rule on what was paid, at his price now,
+  // where the block carries what was paid; the published sale price otherwise.
+  const block = held?.device_plan;
+  const saleOf = (id: number): number | null => {
+    if (!deciding || !block || !block.held.includes(id)) return null;
+    const paid = block.purchase_tenths?.[String(id)];
+    const now = latest(id)?.now_cost;
+    if (paid !== undefined && now !== undefined) return sellPriceTenths(now, paid);
+    return block.sell_tenths[String(id)] ?? null;
+  };
   // Each plate's third line: the week's opponent from the basis's own calendar.
   const opponentOf = weekOpponents(fixtures, basis, codes, {
     home: copy.fixtureHome,
     away: copy.fixtureAway,
   });
-  const eleven = onPitch.eleven.map((player) => ({ ...player, opponent: opponentOf(player.team) }));
-  const bench = onPitch.bench.map((player) => ({ ...player, opponent: opponentOf(player.team) }));
+  const eleven = onPitch.eleven.map((player) =>
+    withLatest({ ...player, opponent: opponentOf(player.team) }),
+  );
+  const bench = onPitch.bench.map((player) =>
+    withLatest({ ...player, opponent: opponentOf(player.team) }),
+  );
   const own = planned && finite(plan?.expected_own_points) ? plan.expected_own_points : null;
   const newsPlayers = new Map(
     [...onPitch.eleven, ...onPitch.bench].map((player) => [player.playerId, player.name]),
@@ -191,6 +228,8 @@ export function MemberSquad({
           codes={codes}
           news={news}
           onClose={() => setSelection(null)}
+          live={latest(selected.playerId)}
+          sale={saleOf(selected.playerId)}
         />
       ) : null}
     </section>
