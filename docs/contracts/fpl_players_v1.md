@@ -35,7 +35,7 @@ Each player keeps eight of FPL's fields under FPL's names:
 | `status` | `a` available, `d` doubtful, `i` injured, `s` suspended, `u` unavailable (left the club or on loan), `n` not eligible to play. Any other value makes FPL's answer unreadable, as it stops the weekly run. |
 | `chance_of_playing_next_round` | The chance FPL states, a whole percentage in steps of 25, or `null` where FPL states none. |
 | `news` | FPL's news line as FPL writes it, empty when there is none. |
-| `news_added` | When FPL wrote the news line (UTC), or `null` for a player never flagged. |
+| `news_added` | When FPL wrote the news line (UTC, ISO 8601, ending in `Z`), or `null` for a player never flagged. A time FPL writes in another form is restated in this one, and one that reads as no time is `null`: the field is only shown, so it never makes FPL's answer unreadable. |
 | `now_cost` | The price in tenths of a million. |
 | `cost_change_event` | How far the price moved since the start of the current gameweek, in tenths, negative for a fall. |
 

@@ -847,6 +847,22 @@ function chance(value, field) {
   return read;
 }
 
+/** A UTC time as the contracts write it: '2026-12-17T15:30:05.764040Z'. */
+const CONTRACT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+/**
+ * When FPL wrote a news line, in the contracts' form. The time is only ever shown, so one FPL
+ * writes in another form is restated in that form where it reads as a time, and dropped where it
+ * does not; it never makes the whole document unreadable.
+ */
+function newsTime(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") return null;
+  if (CONTRACT_TIME.test(value) && Number.isFinite(Date.parse(value))) return value;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
 /**
  * bootstrap-static/ trimmed to fpl_players_v1: for every player FPL lists, his status, the
  * chance of playing FPL states for the next round, FPL's news line and when it was written, his
@@ -872,7 +888,7 @@ export function playersDocument(raw, { sourceTime }) {
           "element.chance_of_playing_next_round",
         ),
         news: text(row.news, "element.news"),
-        news_added: row.news_added == null ? null : utcTime(row.news_added, "element.news_added"),
+        news_added: newsTime(row.news_added),
         now_cost: integer(row.now_cost, "element.now_cost", 0),
         cost_change_event: integer(row.cost_change_event, "element.cost_change_event"),
       };

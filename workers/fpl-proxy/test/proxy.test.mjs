@@ -690,6 +690,20 @@ describe("the players route", () => {
     assert.ok(!JSON.stringify(document).includes(MARKER));
   });
 
+  it("writes a news time in the contracts' form, and drops one that is no time at all", () => {
+    const timed = (value) => {
+      const raw = bootstrapAnswer();
+      raw.elements[0].news_added = value;
+      return playersDocument(raw, { sourceTime: SOURCE_TIME }).players.find((row) => row.id === 2)
+        .news_added;
+    };
+    assert.equal(timed("2026-12-17T15:30:05.764040Z"), "2026-12-17T15:30:05.764040Z");
+    assert.equal(timed("2026-12-17T15:30:05+00:00"), "2026-12-17T15:30:05.000Z");
+    assert.equal(timed("yesterday"), null);
+    assert.equal(timed(17), null);
+    assert.equal(timed(null), null);
+  });
+
   it("refuses a status FPL has not used, a chance above 100, and a player listed twice", () => {
     const damaged = (change) => {
       const raw = bootstrapAnswer();
@@ -702,7 +716,6 @@ describe("the players route", () => {
     assert.throws(damaged((rows) => (rows[1].id = 2)), /appears twice/);
     assert.throws(damaged((rows) => (rows[1].code = 200002)), /appears twice/);
     assert.throws(damaged((rows) => (rows[0].now_cost = -1)), /now_cost/);
-    assert.throws(damaged((rows) => (rows[0].news_added = "yesterday")), /news_added/);
     assert.throws(damaged((rows) => delete rows[0].news), /news/);
     assert.throws(() => playersDocument({ events: [] }, { sourceTime: SOURCE_TIME }), /elements/);
   });
