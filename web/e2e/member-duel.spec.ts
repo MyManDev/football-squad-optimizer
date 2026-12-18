@@ -20,7 +20,9 @@ for (const language of ["tr", "en"] as const) {
       const members = MESSAGES[language].leagueMembers;
       await page.goto("/league/352490/members/35249001/duel");
       await expect(page.getByRole("heading", { level: 2, name: members.duelTitle })).toBeVisible();
-      await page.getByRole("group", { name: members.duelPick }).getByRole("button").first().click();
+      const picker = page.getByRole("combobox", { name: members.duelPick });
+      const first = await picker.locator("option:not([disabled])").first().getAttribute("value");
+      await picker.selectOption(first!);
       const rows = page.locator("[data-duel] li");
       await expect(rows).toHaveCount(22);
       const overlaps = await rows.evaluateAll((items) =>

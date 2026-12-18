@@ -132,10 +132,10 @@ test("the sidebar opens the page on the ownership list of the latest gameweek", 
   await expect(list.getByRole("heading", { name: copy.holders })).toBeVisible();
   await expect(list.getByRole("heading", { name: copy.notHolding })).toBeVisible();
 
-  // The capture's player figures: season points and the share of the game's teams.
-  await expect(list.getByRole("columnheader", { name: copy.season })).toBeVisible();
+  // The capture's player figures: the share of the game's teams. A player's points are not
+  // listed here (the owner's choice of 2026-12-18), only his price and that share.
+  await expect(list.getByRole("columnheader", { name: copy.season })).toHaveCount(0);
   await expect(list.getByRole("columnheader", { name: copy.gameOwnership })).toBeVisible();
-  await expect(found).toContainText("152");
   await expect(found).toContainText("%11,2");
 
   await chooseTab(page, copy.favourites);
