@@ -25,6 +25,7 @@ from squadopt.application.device_plan import (
     DEVICE_PLAN_CONTRACT_VERSION,
     DEVICE_PLAN_DOCUMENT,
     DEVICE_PLAN_TABLE_CONTRACT_VERSION,
+    captured_availability,
     device_plan_capture_table,
     device_plan_entry,
     device_plan_table,
@@ -34,6 +35,7 @@ from squadopt.application.league_views import build_league_views
 from squadopt.data.errors import DataSourceError
 from squadopt.data.snapshots import read_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, element_prices, player_codes
+from squadopt.live.recommendation import project, read_projection_handoff
 from squadopt.live.rules import rules_to_dict
 from squadopt.live.transfers import MEMBER_PLANNING_POLICY, member_planning_inputs
 from squadopt.optimization import OptimizationConfig
@@ -427,3 +429,122 @@ def test_the_per_capture_table_refuses_a_player_the_bootstrap_does_not_name(
         device_plan_capture_table(
             inputs, projection, rules, bootstrap=json.dumps(document).encode("utf-8")
         )
+
+
+def test_a_member_with_rebuilt_purchase_prices_publishes_them_for_a_newer_price(
+    world: dict[str, Any], tmp_path: Path
+) -> None:
+    """Where what was paid is known the block carries it, so a page that reads a newer
+    price applies the game's selling rule to it; at the capture's price that rule gives
+    exactly the published sale prices."""
+
+    _, projection, _ = _world_context(world)
+    prices = _prices(projection)
+    picks = _rebuilt_picks(world)
+    _, entry, _ = _build(world, tmp_path / "league", picks)
+    block = entry["payload"]["device_plan"]
+    assert block["purchase_tenths"] == {str(p): picks.purchase_prices[p] for p in picks.squad}
+    for player in picks.squad:
+        paid = block["purchase_tenths"][str(player)]
+        assert block["sell_tenths"][str(player)] == sell_price_tenths(prices[player], paid)
+
+
+def test_a_member_whose_purchase_prices_are_current_prices_publishes_none(
+    world: dict[str, Any],
+) -> None:
+    """Without rebuilt purchase prices the held squad carries current prices, which no
+    selling rule may be applied to: the block leaves them out."""
+
+    inputs, projection, rules = _world_context(world)
+    picks = _member_picks(world, 101, _legal_squad(world))
+    assert not picks.purchase_prices_known
+    held = held_squad_from_picks(picks, current_prices=_prices(projection))
+    block = device_plan_entry(inputs, projection, held, rules)
+    assert block is not None
+    assert "purchase_tenths" not in block
+
+
+def _flagged_inputs(inputs: Any, statuses: dict[int, tuple[str, int | None]]) -> Any:
+    """The world's inputs with some players' status and stated chance changed."""
+
+    availability = inputs.availability.copy(deep=True)
+    for code, (status, chance) in statuses.items():
+        row = availability["player_id"].eq(code)
+        assert row.sum() == 1, code
+        availability.loc[row, "status"] = status
+        availability.loc[row, "chance_of_playing"] = pd.NA if chance is None else chance
+    return replace(inputs, availability=availability)
+
+
+def test_the_capture_s_availability_lists_whom_the_rule_reduced_and_from_what(
+    world: dict[str, Any],
+) -> None:
+    """Each reduced player with the rule's multiplier and his points before it; a player
+    the rule left whole is not listed. The live path's own projection is the stated points
+    times the multiplier for every listed player, so the block and the table agree."""
+
+    inputs, _, _ = _world_context(world)
+    handoff = read_projection_handoff(world_module._handoff(world))
+    flagged = _flagged_inputs(
+        inputs, {1012: ("d", 75), 1013: ("d", None), 1014: ("s", None), 1015: ("a", 50)}
+    )
+    projection = project(flagged, in_season=handoff)
+    block = captured_availability(flagged, projection, stated_points=handoff.expected_points)
+    assert block["contract_version"] == "captured_availability_rule_v1"
+    assert block["gameweek"] == flagged.deadline.gameweek
+    assert block["multiplier_floor"] == 0.0
+    listed = {int(code): row for code, row in block["players"].items()}
+    assert listed[1012]["multiplier"] == 0.75
+    assert listed[1013]["multiplier"] == 0.5
+    assert listed[1014]["multiplier"] == 0.0
+    # A stated chance takes precedence over the status.
+    assert listed[1015]["multiplier"] == 0.5
+    # The world's injured defender is ruled out by the capture itself.
+    assert listed[1005]["multiplier"] == 0.0
+    published = dict(
+        zip(
+            (int(code) for code in projection.table["player_id"]),
+            (float(points) for points in projection.table["expected_points"]),
+            strict=True,
+        )
+    )
+    for code, row in listed.items():
+        assert row["expected_points"] == float(handoff.expected_points[code])
+        assert published[code] == pytest.approx(row["expected_points"] * row["multiplier"])
+    assert set(listed) == {code for code in published if code in listed}
+    assert 1001 not in listed and 1020 not in listed
+
+
+def test_without_stated_points_the_reduced_points_are_recovered_and_a_ruled_out_player_s_left_out(
+    world: dict[str, Any],
+) -> None:
+    inputs, _, _ = _world_context(world)
+    handoff = read_projection_handoff(world_module._handoff(world))
+    flagged = _flagged_inputs(inputs, {1012: ("d", 75)})
+    projection = project(flagged, in_season=handoff)
+    block = captured_availability(flagged, projection)
+    published = dict(
+        zip(
+            (str(int(code)) for code in projection.table["player_id"]),
+            (float(points) for points in projection.table["expected_points"]),
+            strict=True,
+        )
+    )
+    assert block["players"]["1012"] == {
+        "multiplier": 0.75,
+        "expected_points": pytest.approx(published["1012"] / 0.75),
+    }
+    assert block["players"]["1005"] == {"multiplier": 0.0}
+
+
+def test_the_per_capture_table_carries_the_capture_s_availability(world: dict[str, Any]) -> None:
+    inputs, projection, rules = _world_context(world)
+    bootstrap = _bootstrap_bytes(world)
+    block = captured_availability(inputs, projection)
+    table = device_plan_capture_table(
+        inputs, projection, rules, bootstrap=bootstrap, availability=block
+    )
+    assert table["availability"] == block
+    plain = device_plan_capture_table(inputs, projection, rules, bootstrap=bootstrap)
+    assert "availability" not in plain
+    assert {k: v for k, v in table.items() if k != "availability"} == plain

@@ -348,6 +348,9 @@ def test_with_top100_counts_the_capture_table_is_the_tree_copy_plus_its_own_fiel
     for player in shared["players"]:
         del player["element_id"], player["start_tenths"]
     del shared["rules"]["chips"], shared["rules"]["transfers_cap"], shared["contract_version"]
+    # The capture's availability is the shared table's alone: a page reads it with the
+    # newest status before it solves, and the tree's copy is read by pages from before it.
+    assert shared.pop("availability")["contract_version"] == "captured_availability_rule_v1"
     del copy["contract_version"], copy["league_id"]
     assert shared == copy
 

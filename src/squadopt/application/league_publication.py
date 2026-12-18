@@ -32,6 +32,7 @@ from squadopt.application.chip_forecast_publication import forecast_source
 from squadopt.application.club_weeks import club_weeks
 from squadopt.application.device_plan import (
     PUBLISH_DEVICE_HORIZON,
+    captured_availability,
     device_plan_capture_table,
     device_plan_horizon,
 )
@@ -970,6 +971,13 @@ def publish_prepared_league(
             top100=top100_counts,
             horizon=device_horizon,
             club_weeks=coming_weeks,
+            # Whom the capture's availability rule reduced and from what, so a page that
+            # reads a newer status applies the same rule again before it solves.
+            availability=captured_availability(
+                inputs,
+                projection,
+                stated_points=None if in_season is None else in_season.expected_points,
+            ),
         ),
         short_names,
     )

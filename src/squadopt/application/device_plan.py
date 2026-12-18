@@ -14,8 +14,11 @@ on the member's device can state the same problem and return the same answer:
   under ``data/device/<capture>/`` so every league of a run shares it. A republish of the
   capture replaces it, so the directory line names it with the sha256 of its bytes.
 - ``device_plan_entry``: one member's fifteen, the bank after the spending-power rule, the
-  free transfers under the cap, and the sale price of each held player. One block per
-  entry document, or ``None`` when the live path would refuse to plan for that member.
+  free transfers under the cap, and the sale price of each held player, with each one's
+  purchase price where those were rebuilt. One block per entry document, or ``None`` when
+  the live path would refuse to plan for that member.
+- ``captured_availability``: whom the capture's availability rule reduced, by how much, and
+  his points before it, so a page that reads a newer status applies the same rule again.
 
 Nothing here solves anything. The solve on the device restates the one-week model and is
 held to the server's answer by a parity test; the numbers published here are the numbers
@@ -28,6 +31,8 @@ import logging
 from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Any, Final
+
+import pandas as pd
 
 from squadopt.application.strategies.catalog import STRATEGY_CATALOG
 from squadopt.application.top100_weight import TOP100_WEIGHTS, Top100Counts, weighted_projection
@@ -52,6 +57,11 @@ from squadopt.optimization.coefficients import (
     scale_expected_points,
 )
 from squadopt.planning import ProjectionHorizon, TransferPlanningValidationError
+from squadopt.prediction.availability import (
+    AVAILABILITY_RULE_CONTRACT_VERSION,
+    AvailabilityRuleConfig,
+    apply_availability,
+)
 from squadopt.prediction.elite_evidence import ELITE_COHORT_SIZE
 
 DEVICE_PLAN_CONTRACT_VERSION: Final = "league_device_plan_v1"
@@ -117,6 +127,7 @@ def device_plan_capture_table(
     top100: Top100Counts | None = None,
     horizon: Mapping[str, object] | None = None,
     club_weeks: Mapping[str, object] | None = None,
+    availability: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """The capture's table once for every league of the run (contract v2).
 
@@ -129,6 +140,10 @@ def device_plan_capture_table(
     ``rules`` also carries ``chips``, the season's chip windows as the rules state them,
     and ``transfers_cap``, the game's cap on transfers in one week (null where it states
     none), beside the policy's cap on banked free transfers.
+
+    With ``availability`` (``captured_availability``), the players the capture's
+    availability rule reduced: a page that reads a newer status than the capture's applies
+    the same rule to it before it solves.
     """
 
     body = _table_body(inputs, projection, rules, optimization=optimization, top100=top100)
@@ -177,7 +192,57 @@ def device_plan_capture_table(
         "rules": body_rules,
         "players": players,
         **({"club_weeks": dict(club_weeks)} if club_weeks is not None else {}),
+        **({"availability": dict(availability)} if availability is not None else {}),
         **({"horizon": dict(horizon)} if horizon is not None else {}),
+    }
+
+
+def captured_availability(
+    inputs: RecommendationInputs,
+    projection: Projection,
+    *,
+    stated_points: Mapping[int, float] | None = None,
+) -> dict[str, object]:
+    """Each player the capture's availability rule reduced: by how much, and from what.
+
+    The table's expected points are the projection after the rule
+    (``prediction.availability``): a stated chance of playing scales a player's points, and
+    with none his status keeps all of them, half or none. A page that reads a newer status
+    applies the same rule again before it solves, and for a player the capture reduced it
+    needs the rule's multiplier and his points before it: a player the capture ruled out
+    carries 0, which no multiplier raises again.
+
+    Only players the rule reduced are listed; a player absent from ``players`` kept all his
+    points. ``stated_points`` are the points before the rule by player code, the in-season
+    handoff's: the rule multiplies them and nothing else moves a reduced player's points, so
+    the table's number is his stated one times the multiplier. Without them (the opening
+    week) a reduced player's points are recovered by division, and a ruled-out player's are
+    left out, which the page reads as points it cannot raise. The rule is the default
+    configuration's, the one the publication's projection applies.
+    """
+
+    table = projection.table
+    codes = [int(str(player)) for player in table["player_id"].tolist()]
+    settings = AvailabilityRuleConfig()
+    ones = pd.DataFrame({"player_id": pd.Series(codes, dtype="int64"), "expected_points": 1.0})
+    shares = apply_availability(ones, inputs.availability, config=settings).multiplier
+    published = [float(str(points)) for points in table["expected_points"].tolist()]
+    players: dict[str, dict[str, float]] = {}
+    for code, share, points in zip(codes, shares.tolist(), published, strict=True):
+        multiplier = float(share)
+        if multiplier >= 1.0:
+            continue
+        row: dict[str, float] = {"multiplier": multiplier}
+        if stated_points is not None and code in stated_points:
+            row["expected_points"] = float(stated_points[code])
+        elif multiplier > 0.0:
+            row["expected_points"] = points / multiplier
+        players[str(code)] = row
+    return {
+        "contract_version": AVAILABILITY_RULE_CONTRACT_VERSION,
+        "gameweek": int(inputs.deadline.gameweek),
+        "multiplier_floor": float(settings.doubtful_multiplier_floor),
+        "players": players,
     }
 
 
@@ -422,6 +487,10 @@ def device_plan_entry(
     except DataSourceError:
         return None
     sell: Mapping[int, int] = prepared.sell_prices_tenths
+    # The purchase prices are exact only where they were rebuilt: then no squad sale value
+    # caps the sale (``HeldSquad.squad_sell_value_tenths``), and a page can apply the game's
+    # selling rule to a newer price. Otherwise they are current prices and are not published.
+    rebuilt = held.squad_sell_value_tenths is None
     weights = [weight for weight in TOP100_WEIGHTS if weight != 0]
     windows = None if horizon is None else horizon.get("windows")
     return {
@@ -439,4 +508,14 @@ def device_plan_entry(
         "sell_tenths": {
             str(int(player)): int(sell[int(player)]) for player in held.squad_player_ids
         },
+        **(
+            {
+                "purchase_tenths": {
+                    str(int(player)): int(held.purchase_prices[int(player)])
+                    for player in held.squad_player_ids
+                }
+            }
+            if rebuilt
+            else {}
+        ),
     }

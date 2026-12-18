@@ -61,6 +61,7 @@ served from the site's own assets) in a Web Worker:
 | `rules.top100` | Present where the week has Top 100 counts: the non-zero `weights` the menu offers, the `cohort_size` the counts are out of, and the counts' source record (`cohort_snapshot_id`, `picks_snapshot_id`, `table_sha256`, `picks_gameweek`). Absent where the week has none; a device then solves no weight. |
 | `players[]` | The table in solver order: `id`, `name`, `short_name`, `team`, `position`, `buy_tenths`, `expected_points`, and `coefficients` as `[squad, starter, captain]`, the server's exact integers. With `rules.top100`: `top100_count`, how many of the cohort started him, and `top100_scaled`, his weighted points on the integer scale by weight (as text keys), scaled exactly as the server scales them; the device derives the bench coefficient from the integer by the server's rounding rule. |
 | `club_weeks` | What each club's coming gameweeks are worth to its players, for the chip calendar alone; no plan is chosen on it. `gameweeks` lists the season's weeks from the one being decided to its last, and `clubs` gives by club name (the `team` of a player row) and position (`GK`, `DEF`, `MID`, `FWD`) one share per week: 1 is an average match of the club's own, a blank week 0. A player's points in a later week are his `expected_points` times the share. Absent before gameweek 8 and where the season's results rate no club; a device then counts each club's matches in the fixture list instead. |
+| `availability` | Whom the capture's availability rule reduced, so a page that reads a newer status applies the same rule again before it solves (per-capture table only). `contract_version` is the rule's, `captured_availability_rule_v1`; `gameweek` is the week being decided, the only one the rule touches; `multiplier_floor` is the rule's floor (0). `players` gives, by player id as text, each reduced player's `multiplier` (a stated chance of playing as a share, else 0.5 for a doubtful status and 0 for an injured, suspended, unavailable or ineligible one) and his `expected_points` before the rule, so his row's `expected_points` is the one times the other. A player not listed kept all his points. In the opening week, which has no handoff, a reduced player's points before the rule are the row's divided by the multiplier, and a ruled-out player has none. Absent from documents from before the field; a page then applies no newer status. |
 
 `players` is sorted by id, the order the planner sorts its own table into before it
 solves. The order is part of the contract: the server breaks ties between equal plans by
@@ -271,6 +272,25 @@ captain. It fails where the shared document is not the expected shape or the riv
 document cannot be read. The manager's word, preferences, the football model, the windows beyond one week,
 the multi-week model and the lineup expectation step stay with the service.
 
+## A newer status and a newer price
+
+FPL's flags and prices move between two weekly runs, and the FPL forwarder's players route
+(`fpl_players_v1`, ADR 0012's amendment of 2026-12-18) carries them. Before a page solves the week it reads
+that document and changes the shared table in two ways, and nothing else:
+
+- For a player whose newer status gives a different multiplier under the capture's rule, his
+  `expected_points` become his points before the rule (from `availability`, or the row's own
+  for a player not listed) times the newer multiplier, and his `coefficients` and
+  `top100_scaled` are derived from them by the server's rounding rule. A player the capture
+  ruled out with no points before the rule stays at 0. The points the rule took from a
+  newly ruled-out player are not handed to his club's fit players, as the weekly run's
+  projection does; the next run does that.
+- A player's `buy_tenths` becomes his newer price, and a held player's sale price is the
+  game's selling rule on `purchase_tenths` at that price where the block carries them.
+
+A table no newer document changes is solved exactly as published, so every parity test
+above holds for it.
+
 ## The member block
 
 | Field | Meaning |
@@ -279,6 +299,7 @@ the multi-week model and the lineup expectation step stay with the service.
 | `bank_tenths` | The bank the live path plans with. Where the member's purchase prices were rebuilt from the transfers list (`purchase_prices_known` on the entry), the raw bank; otherwise the spending power computed from the stated squad sale value, the bank less any shortfall it covers. |
 | `free_transfers` | The free transfers under the cap. |
 | `sell_tenths` | Each held player's sale price in tenths, keyed by player id as text. Where the purchase prices were rebuilt, the game's selling rule on each player's purchase price at the capture's price; otherwise the current price less any per-player deduction the spending power takes. |
+| `purchase_tenths` | Present only where the purchase prices were rebuilt: what was paid for each held player, in tenths, keyed by player id as text. A page that reads a newer price applies the game's selling rule to it; at the capture's price the rule gives `sell_tenths`. Absent where the prices paid are not known, so no rule is applied to a fallback. |
 | `top100_weights` | Present where the shared document carries `rules.top100`: the weights it carries, so a page can offer them before it reads the document. |
 
 ## What holds the two solvers together
