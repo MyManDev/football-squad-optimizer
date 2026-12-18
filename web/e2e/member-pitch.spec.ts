@@ -417,10 +417,6 @@ test("the plan link reveals the decision and the pitch together on a laptop", as
   expect(await bottom(decision)).toBeLessThanOrEqual(640);
   for (const mark of ["pitch", "bench"])
     expect(await bottom(page.locator(`[data-mark="${mark}"]`)), mark).toBeLessThanOrEqual(900);
-  expect(
-    await bottom(page.getByRole("link", { name: copy.suggestionHistory.title, exact: true })),
-    "history link",
-  ).toBeLessThanOrEqual(900);
   // The fixtures are a column of their own at the window's right edge, as tall as it.
   const column = page.getByRole("complementary", { name: copy.shell.fixtures });
   const rail = (await column.boundingBox())!;
@@ -488,9 +484,6 @@ test("the plan link reveals a compact phone decision with the transfer facts und
   // draws them.
   const [factsBox, captainBox] = await Promise.all([box(facts), box(captain)]);
   expect(factsBox.y).toBeGreaterThan(captainBox.y + captainBox.height);
-  // The link to the weekly history follows the squad and its bench.
-  const history = page.getByRole("link", { name: copy.suggestionHistory.title, exact: true });
-  expect((await box(history)).y).toBeGreaterThan(await bottom(page.locator('[data-mark="bench"]')));
   await expectNoSidewaysOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("member-390.png") });
 });

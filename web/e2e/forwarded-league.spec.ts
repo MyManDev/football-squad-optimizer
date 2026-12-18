@@ -266,9 +266,11 @@ test("a typed unlisted league opens from the forwarder, and a member opens with 
   ).toBeVisible();
   await expectDevicePlan(page);
   expect(asked).toContain(`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`);
-  // The member page is the same one a published league draws: its history has an address,
-  // while the forwarded league's history itself is not published yet.
-  await expect(page.getByRole("link", { name: copy.suggestionHistory.title })).toHaveCount(1);
+  // The member page is the same one a published league draws: its history has an address in
+  // the menu, while the forwarded league's history itself is not published yet.
+  await expect(
+    page.locator("#sidebar nav").getByRole("link", { name: copy.shell.history, exact: true }),
+  ).toHaveAttribute("href", `/league/${LEAGUE}/members/${ENTRY}/history`);
 });
 
 test("forwarded history recovers through Retry after a transient season failure", async ({
@@ -298,7 +300,10 @@ test("forwarded history recovers through Retry after a transient season failure"
   await typeLeague(page, LEAGUE);
   await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
   await sayWhoYouAre(page);
-  await page.getByRole("link", { name: copy.suggestionHistory.title }).click();
+  await page
+    .locator("#sidebar nav")
+    .getByRole("link", { name: copy.shell.history, exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: copy.suggestionHistory.unreadable }),
   ).toBeVisible();

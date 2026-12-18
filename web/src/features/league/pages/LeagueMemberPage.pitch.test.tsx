@@ -508,28 +508,25 @@ describe("the reading order around the squad", () => {
     return {
       decision: document.querySelector('[data-mark="decision"]')!,
       toggle: screen.getByRole("button", { name: copy.leagueMembers.viewPitch }),
-      history: screen.getByRole("link", { name: copy.suggestionHistory.title }),
     };
   };
 
-  it("reads the decision, then the squad, then the way to the history on a phone", () => {
+  it("reads the decision, then the squad, on a phone", () => {
     phone();
     show("tr");
-    const { decision, toggle, history } = parts();
+    const { decision, toggle } = parts();
     expect(before(decision, toggle)).toBe(true);
-    expect(before(toggle, history)).toBe(true);
   });
 
-  it("reads the decision, then the squad, then the way to the history on a wider screen", () => {
+  it("reads the decision, then the squad, on a wider screen", () => {
     show("tr");
-    const { decision, toggle, history } = parts();
+    const { decision, toggle } = parts();
     expect(before(decision, toggle)).toBe(true);
-    expect(before(toggle, history)).toBe(true);
   });
 
-  it("makes the way to the history a link with the shared tap target", () => {
+  it("offers no link to the history under the squad: the menu has it", () => {
     show("tr");
-    expect(parts().history).toHaveClass("tap-target");
+    expect(screen.queryByRole("link", { name: MESSAGES.tr.suggestionHistory.title })).toBeNull();
   });
 });
 

@@ -108,7 +108,12 @@ test("member can open recorded history and inspect the Python-scored result on m
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/league/352490/members/35249001");
-  await page.getByRole("link", { name: "Haftalık öneri geçmişi" }).click();
+  // The history is in the menu.
+  await page.getByRole("button", { name: "Menüyü aç" }).click();
+  await page
+    .getByRole("dialog", { name: "Menü" })
+    .getByRole("link", { name: "Haftalık geçmiş", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/35249001\/history$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Haftalık öneri geçmişi");
   await page.getByRole("combobox", { name: "Hafta" }).selectOption("4");
