@@ -294,6 +294,7 @@ def test_match_context_artifact_survives_real_worker_and_document_schema(
         rules=None,
         top100_counts=None,
         manager_words=None,
+        short_names={},
     )
     contexts = SimpleNamespace(capture=lambda value: capture if value == context else None)
     specs = SimpleNamespace(get=lambda key: spec if key == "d" * 64 else None)
