@@ -1,10 +1,11 @@
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { useLeague, useLeagueId } from "../useLeague";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type Ref } from "react";
 import { Link, useParams } from "react-router";
 
 import { recordUsage } from "../../../data/usage";
 import { Card } from "../../../design/components/Card";
+import { ClosedSection } from "../../../design/components/ClosedSection";
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useShellLayout } from "../../../design/shell/layout";
 import { useLanguage } from "../../../i18n/context";
@@ -75,9 +76,15 @@ export function LeagueMemberHistoryView({
   const weeks = played
     ? [...published.filter((week) => week.gameweek !== played.gameweek), played]
     : published;
-  const [selected, setSelected] = useState<number | null>(null);
-  const ordered = [...weeks].sort((a, b) => b.gameweek - a.gameweek);
-  const week = ordered.find((item) => item.gameweek === selected);
+  // The week a row of the table opened. Every tap is a new choice, the open week's own row
+  // too, so focus follows each one to the week's name, which brings the week into view under
+  // the table; a new document for the same choice moves nothing.
+  const [chosen, setChosen] = useState<{ gameweek: number } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (chosen !== null) heading.current?.focus();
+  }, [chosen]);
+  const week = weeks.find((item) => item.gameweek === chosen?.gameweek);
   const checked = settledHistoryWeeks(weeks);
   return (
     <div className={styles.page}>
@@ -95,31 +102,22 @@ export function LeagueMemberHistoryView({
         </EmptyState>
       ) : (
         <>
-          <label className={styles.selector} data-zone="history-picker">
-            {copy.week}
-            <select
-              value={week?.gameweek ?? "overview"}
-              onChange={(event) =>
-                setSelected(event.target.value === "overview" ? null : Number(event.target.value))
-              }
-            >
-              <option value="overview">{copy.overview}</option>
-              {ordered.map((item) => (
-                <option key={item.gameweek} value={item.gameweek}>
-                  {copy.gameweek(item.gameweek)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <HistoryOverview
+            weeks={weeks}
+            liveWeek={played?.gameweek}
+            chosen={week?.gameweek}
+            onSelect={(gameweek) => setChosen({ gameweek })}
+          />
+          {/* Each week opens with its closed parts closed. */}
           {week ? (
             <WeekResult
+              key={week.gameweek}
               week={week}
               settled={checked.includes(week.gameweek)}
               live={week === played}
+              headingRef={heading}
             />
-          ) : (
-            <HistoryOverview weeks={weeks} liveWeek={played?.gameweek} onSelect={setSelected} />
-          )}
+          ) : null}
         </>
       )}
     </div>
@@ -127,6 +125,10 @@ export function LeagueMemberHistoryView({
 }
 
 /**
+ * The page's one way to a week: a tap anywhere on a week's row opens it under the table. The
+ * week's button in the row does the same for a keyboard and a screen reader, and stands
+ * pressed while its week is open.
+ *
  * On a phone the table keeps the week and the two net scores on the screen, with no sideways
  * scroll; each week's two differences fold out under its row, and the footer carries the
  * season's difference under its label.
@@ -134,10 +136,12 @@ export function LeagueMemberHistoryView({
 function HistoryOverview({
   weeks,
   liveWeek,
+  chosen,
   onSelect,
 }: {
   weeks: WeekReview[];
   liveWeek?: number;
+  chosen?: number;
   onSelect: (week: number) => void;
 }) {
   const { messages, locale } = useLanguage();
@@ -175,13 +179,26 @@ function HistoryOverview({
               const open = phone && fold.isOpen(week.gameweek);
               const detailsId = `history-week-${week.gameweek}-details`;
               const difference = signed(scored ? week.net_difference : null);
+              const pressed = week.gameweek === chosen;
+              // A tap on the row, or on the figures folded out under it, opens the week. The
+              // row's own buttons answer for themselves: the week's, and the chevron that folds
+              // the figures out.
+              const openWeek = (event: MouseEvent<HTMLTableRowElement>) => {
+                if (event.target instanceof Element && event.target.closest("button")) return;
+                onSelect(week.gameweek);
+              };
               return (
                 <Fragment key={week.gameweek}>
-                  <tr>
+                  <tr
+                    className={styles.weekRow}
+                    data-chosen={pressed || undefined}
+                    onClick={openWeek}
+                  >
                     <th scope="row">
                       <button
                         type="button"
                         className={styles.weekLink}
+                        aria-pressed={pressed}
                         onClick={() => onSelect(week.gameweek)}
                         aria-label={`${messages.common.gameweekShort(week.gameweek)}, ${copy.gameweek(week.gameweek)}`}
                       >
@@ -217,7 +234,12 @@ function HistoryOverview({
                     )}
                   </tr>
                   {open ? (
-                    <tr id={detailsId} className={styles.detailRow}>
+                    <tr
+                      id={detailsId}
+                      className={`${styles.weekRow} ${styles.detailRow}`}
+                      data-chosen={pressed || undefined}
+                      onClick={openWeek}
+                    >
                       <td colSpan={4}>
                         <RowDetailsFigures
                           figures={[
@@ -260,28 +282,34 @@ function HistoryOverview({
   );
 }
 
+/**
+ * A week opened from the table: the two net scores and their difference, then the suggested
+ * move and the suggested players, each closed until a tap opens it. `headingRef` is the week's
+ * name, where focus lands when a row opens the week.
+ */
 function WeekResult({
   week,
   settled,
   live,
+  headingRef,
 }: {
   week: WeekReview;
   settled: boolean;
   live: boolean;
+  headingRef: Ref<HTMLHeadingElement>;
 }) {
   const { messages, locale } = useLanguage();
   const copy = messages.suggestionHistory;
   const format = (value: number | null | undefined) =>
     value == null ? "—" : points(value, 1, locale);
   const { suggested, actual } = week;
-  const chip =
-    suggested?.chip === "3xc" ? copy.triple : suggested?.chip ? copy[suggested.chip] : copy.noChip;
   return (
     <>
       <Card
         title={copy.gameweek(week.gameweek)}
         aside={live && <PlayedWeekMark />}
         zone="history-week"
+        headingRef={headingRef}
       >
         {week.advice_source === "requested_server" && (
           <span className={styles.rowStatus}>{copy.requested}</span>
@@ -309,16 +337,6 @@ function WeekResult({
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row">{copy.gross}</th>
-                    <td>{format(suggested.gross_points)}</td>
-                    <td>{format(actual?.gross_points)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{copy.hits}</th>
-                    <td>{format(suggested.transfer_hit_points)}</td>
-                    <td>{format(actual?.transfer_hit_points)}</td>
-                  </tr>
-                  <tr>
                     <th scope="row">{copy.net}</th>
                     <td>
                       <strong>{format(suggested.net_points)}</strong>
@@ -336,26 +354,12 @@ function WeekResult({
                 {week.net_difference === null ? "—" : signedPoints(week.net_difference, 1, locale)}
               </strong>
             </p>
-            <dl className={styles.facts}>
-              <div>
-                <dt>{copy.captainBonus}</dt>
-                <dd>{format(suggested.captain_bonus_points)}</dd>
-              </div>
-              <div>
-                <dt>{copy.autosubs}</dt>
-                <dd>{format(suggested.autosub_points)}</dd>
-              </div>
-              <div>
-                <dt>{copy.chip}</dt>
-                <dd>{chip}</dd>
-              </div>
-            </dl>
           </>
         )}
       </Card>
       <SuggestedMove week={week} />
       {settled && week.players.length > 0 && (
-        <Card title={copy.players}>
+        <ClosedSection title={copy.players}>
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.players}>
             <table className={styles.players}>
               <thead>
@@ -391,7 +395,7 @@ function WeekResult({
               </tbody>
             </table>
           </div>
-        </Card>
+        </ClosedSection>
       )}
     </>
   );
@@ -412,8 +416,7 @@ function SuggestedMove({ week }: { week: WeekReview }) {
   if (!plan) return null;
   const moves = plan.moves.filter((move) => move.player_out !== null && move.player_in !== null);
   return (
-    <details className={styles.plan}>
-      <summary>{copy.recordedPlans}</summary>
+    <ClosedSection title={copy.recordedPlans}>
       <p>
         <strong>
           {messages.leagueMembers.strategies["saf-puan"].name},{" "}
@@ -436,6 +439,6 @@ function SuggestedMove({ week }: { week: WeekReview }) {
           ))}
         </ul>
       )}
-    </details>
+    </ClosedSection>
   );
 }
