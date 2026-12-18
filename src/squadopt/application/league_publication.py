@@ -67,6 +67,7 @@ from squadopt.contracts.league_tree import (
     LEGACY_TREE,
     LeagueDirectoryError,
     PublishedLeague,
+    device_horizon_path,
     device_plan_capture,
     device_plan_path,
     league_tree,
@@ -816,6 +817,42 @@ def write_player_figures(
     return target
 
 
+def write_device_horizon(
+    site_data_root: Path,
+    snapshot_id: str,
+    horizon: Mapping[str, object],
+    *,
+    generated_at_utc: str,
+) -> Path:
+    """Write the capture's longer windows beside its table, under ``data/device/<capture>/``.
+
+    The payload is ``device_plan_horizon``'s block with the capture it was built from, so a
+    page can refuse a file that is not its capture's. Like the player figures, every league
+    of a run writes the same payload: one already on disk with it is left as it is, one with
+    another payload, from a build by older code, is replaced, and no directory line names
+    the file, so replacing it moves no digest.
+    """
+
+    payload = {**dict(horizon), "source_snapshot_id": snapshot_id}
+    target = Path(site_data_root) / Path(*device_horizon_path(snapshot_id).parts)
+    if target.is_file():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except ValueError:
+            existing = None
+        if isinstance(existing, dict) and existing.get("payload") == payload:
+            return target
+    envelope = {
+        "contract_version": LEAGUE_VIEW_CONTRACT_VERSION,
+        "generated_at_utc": generated_at_utc,
+        "source_kind": "live",
+        "payload": payload,
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(envelope, separators=(",", ":")), encoding="utf-8", newline="\n")
+    return target
+
+
 def league_tree_capture(tree: Path) -> str | None:
     """The capture a published tree was rendered from: its first human entry's
     ``source_snapshot_id``; None when the tree names no member or cannot be read."""
@@ -969,7 +1006,6 @@ def publish_prepared_league(
             read_season_rules(snapshot, season=season),
             bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
             top100=top100_counts,
-            horizon=device_horizon,
             club_weeks=coming_weeks,
             # Whom the capture's availability rule reduced and from what, so a page that
             # reads a newer status applies the same rule again before it solves.
@@ -1051,6 +1087,17 @@ def publish_prepared_league(
                 site_data,
                 request.snapshot_id,
                 figures,
+                generated_at_utc=report.generated_at_utc,
+            )
+        )
+    # The longer windows a member may ask the device for, in their own file: the members'
+    # inputs name the windows (``device_plan_entry``), and only such a request reads them.
+    if device_horizon is not None:
+        outputs.append(
+            write_device_horizon(
+                site_data,
+                request.snapshot_id,
+                device_horizon,
                 generated_at_utc=report.generated_at_utc,
             )
         )
