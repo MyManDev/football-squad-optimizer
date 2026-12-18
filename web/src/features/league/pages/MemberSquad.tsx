@@ -16,6 +16,7 @@ import {
 import { PlayerDetails } from "../components/PlayerDetails";
 import { weekOpponents } from "../components/plateFacts";
 import { modelChangeOf, popChanged, releasePop } from "../advice/modelSwitch";
+import { isDevicePlanEntry } from "../device/types";
 import { sellPriceTenths } from "../entryState/prices";
 import type { FplPlayers } from "../forwarder/documents";
 import { playerFlag } from "../livePlayers/playerFlags";
@@ -133,7 +134,7 @@ export function MemberSquad({
   };
   // What selling a held player raises now: the game's rule on what was paid, at his price now,
   // where the block carries what was paid; the published sale price otherwise.
-  const block = held?.device_plan;
+  const block = isDevicePlanEntry(held?.device_plan) ? held.device_plan : null;
   const saleOf = (id: number): number | null => {
     if (!deciding || !block || !block.held.includes(id)) return null;
     const paid = block.purchase_tenths?.[String(id)];
