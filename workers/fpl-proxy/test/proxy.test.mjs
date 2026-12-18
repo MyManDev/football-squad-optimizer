@@ -31,6 +31,7 @@ import {
   liveWeekAllowed,
   memberWeekFrom,
   picksPart,
+  playersDocument,
   routeFor,
   scheduleFrom,
   seasonDocument,
@@ -634,6 +635,76 @@ describe("the season and events routes", () => {
     const twice = bootstrapAnswer({ weeks: 2 });
     twice.events[1].id = 1;
     assert.throws(() => eventsDocument(twice, { sourceTime: SOURCE_TIME }), /appears twice/);
+  });
+});
+
+describe("the players route", () => {
+  it("reads its path, takes no query, and has cache keys of its own", () => {
+    assert.deepEqual(route("/api/v1/fpl/players"), { kind: "players" });
+    for (const path of ["/api/v1/fpl/players?gw=16", "/api/v1/fpl/players/", "/api/v1/fpl/players/1"]) {
+      assert.equal(route(path).status, 404, path);
+    }
+    assert.equal(route("/api/v1/fpl/players", "POST").status, 405);
+    assert.deepEqual(cacheKeys({ kind: "players" }), {
+      fresh: `${SITE}${CACHE_PREFIX}fresh/players`,
+      lastGood: `${SITE}${CACHE_PREFIX}last-good/players`,
+    });
+  });
+
+  it("keeps each player's status, stated chance, news and price, sorted by id, and nothing else", () => {
+    const document = playersDocument(bootstrapAnswer(), { sourceTime: SOURCE_TIME });
+    assert.equal(document.contract_version, "fpl_players_v1");
+    assert.equal(document.source_time, SOURCE_TIME);
+    assert.deepEqual(document.players, [
+      {
+        id: 1,
+        code: 100001,
+        status: "a",
+        chance_of_playing_next_round: null,
+        news: "",
+        news_added: null,
+        now_cost: 158,
+        cost_change_event: 0,
+      },
+      {
+        id: 2,
+        code: 200002,
+        status: "d",
+        chance_of_playing_next_round: 75,
+        news: "Knock - 75% chance of playing",
+        news_added: "2026-10-18T15:30:05.764040Z",
+        now_cost: 64,
+        cost_change_event: 1,
+      },
+      {
+        id: 3,
+        code: 300003,
+        status: "i",
+        chance_of_playing_next_round: 0,
+        news: "Calf injury - Expected back 26 Oct",
+        news_added: "2026-10-17T22:00:06.258956Z",
+        now_cost: 45,
+        cost_change_event: -1,
+      },
+    ]);
+    assert.ok(!JSON.stringify(document).includes(MARKER));
+  });
+
+  it("refuses a status FPL has not used, a chance above 100, and a player listed twice", () => {
+    const damaged = (change) => {
+      const raw = bootstrapAnswer();
+      change(raw.elements);
+      return () => playersDocument(raw, { sourceTime: SOURCE_TIME });
+    };
+    assert.throws(damaged((rows) => (rows[0].status = "x")), /is not one FPL uses/);
+    assert.throws(damaged((rows) => (rows[0].chance_of_playing_next_round = 125)), /more than 100/);
+    assert.throws(damaged((rows) => (rows[0].chance_of_playing_next_round = "75")), /integer/);
+    assert.throws(damaged((rows) => (rows[1].id = 2)), /appears twice/);
+    assert.throws(damaged((rows) => (rows[1].code = 200002)), /appears twice/);
+    assert.throws(damaged((rows) => (rows[0].now_cost = -1)), /now_cost/);
+    assert.throws(damaged((rows) => (rows[0].news_added = "yesterday")), /news_added/);
+    assert.throws(damaged((rows) => delete rows[0].news), /news/);
+    assert.throws(() => playersDocument({ events: [] }, { sourceTime: SOURCE_TIME }), /elements/);
   });
 });
 
