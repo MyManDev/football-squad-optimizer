@@ -27,7 +27,7 @@
  * (`data-compute-dock`), the notes a second one after it.
  */
 
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 
 import { Badge } from "../../../design/components/Badge";
 import { useLanguage } from "../../../i18n/context";
@@ -206,20 +206,17 @@ export function AdviceRequestPanel({
   const longWindow = request.window === 3 || request.window === 5;
   const ended = device !== undefined && deviceEndedWithoutPlan(device.state);
   const handing = useRef<DevicePlan["state"] | null>(null);
-  const [handedOver, setHandedOver] = useState<DevicePlan["state"] | null>(null);
   useEffect(() => {
     if (!longWindow || !ended || device === undefined) return;
     if (handing.current === device.state) return;
     if (!supported || disabled || state.phase !== "idle" || !(canStart?.() ?? true)) return;
     handing.current = device.state;
-    setHandedOver(device.state);
     compute(request);
   }, [longWindow, ended, device, supported, disabled, state.phase, canStart, compute, request]);
   const serviceAsked = state.phase !== "idle";
+  // The device ended without the plan and the service is working on it: it comes from there.
   const handingOver =
-    device !== undefined &&
-    handedOver === device.state &&
-    (state.phase === "requesting" || state.phase === "waiting");
+    longWindow && ended && (state.phase === "requesting" || state.phase === "waiting");
   // A selection neither the service nor the device computes: the member has to change it.
   const note =
     button && service === "ready" && !supported && !pending && !device?.available && !chipChosen
