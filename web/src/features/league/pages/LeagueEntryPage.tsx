@@ -235,7 +235,7 @@ export function LeagueEntryPage({
               <ul>
                 {others.map((league) => (
                   <li key={league.leagueId}>
-                    <Link to={leagueAddress(league.leagueId)}>{league.leagueName}</Link>
+                    <Link to={membersAddress(league.leagueId)}>{league.leagueName}</Link>
                   </li>
                 ))}
               </ul>

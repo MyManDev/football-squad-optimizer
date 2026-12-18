@@ -16,10 +16,15 @@ export function halfTimeAddress(entryId: number): string {
   return `${HALF_TIME_ADDRESS}/${entryId}`;
 }
 
+/**
+ * A league's own address: a league the site publishes opens its League page from here
+ * (`membersAddress`), and one it does not is read from the FPL forwarder here, as its table.
+ */
 export function leagueAddress(leagueId: number): string {
   return `${LEAGUE_ROOT}/${leagueId}`;
 }
 
+/** The League page: the league's table, its race and its weekly scoreboard. */
 export function membersAddress(leagueId: number): string {
   return `${leagueAddress(leagueId)}/members`;
 }
@@ -165,12 +170,13 @@ export function leagueIdInAddress(pathname: string): number | null {
 
 /**
  * Where an address from before the league number lived: `/league/members/...` becomes the
- * same page under the given league. Null for an address that already names a league or is
- * not a league page.
+ * same page under the given league. `/league` was the weekly scoreboard's page, and the
+ * scoreboard now stands on the League page, so it becomes that league's League page. Null for
+ * an address that already names a league or is not a league page.
  */
 export function legacyLeagueAddress(pathname: string, leagueId: number): string | null {
   if (leagueIdInAddress(pathname) !== null) return null;
-  if (pathname === LEAGUE_ROOT || pathname === `${LEAGUE_ROOT}/`) return leagueAddress(leagueId);
+  if (pathname === LEAGUE_ROOT || pathname === `${LEAGUE_ROOT}/`) return membersAddress(leagueId);
   const rest = /^\/league\/(members(?:\/.*)?)$/.exec(pathname);
   return rest ? `${leagueAddress(leagueId)}/${rest[1]}` : null;
 }

@@ -76,20 +76,29 @@ function weeklyScoreboard() {
   };
 }
 
-/** The league page in `language`, its table drawn from `weeklyScoreboard()`. */
+/** The League page in `language`, its weekly scoreboard drawn from `weeklyScoreboard()`. */
 async function openScoreboard(page: Page, language: Language) {
   await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
   await installLeagueMocks(page);
   await page.route("**/data/league/scoreboard.json", (route) =>
     route.fulfill({ json: weeklyScoreboard() }),
   );
-  await page.goto("/league/352490");
+  await page.goto("/league/352490/members");
 }
 
 /** The table is named by the four figures it shows. */
 function tableName(language: Language) {
   const { caption, figures } = MESSAGES[language].leagueScoreboard;
   return caption([figures.members, figures.top100, figures.average, figures.highest]);
+}
+
+/**
+ * What axe finds in the scoreboard's region, named `name`. The scoreboard stands at the bottom
+ * of the League page, whose other parts have their own specs.
+ */
+async function scoreboardViolations(page: Page, name: string) {
+  const region = `[role="region"][aria-label="${name}"]`;
+  return (await new AxeBuilder({ page }).include(region).analyze()).violations;
 }
 
 for (const language of ["en", "tr"] as const) {
@@ -124,7 +133,7 @@ for (const language of ["en", "tr"] as const) {
       copy.leagueScoreboard.noFigure,
     );
     await atRest(page);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(await scoreboardViolations(page, name)).toEqual([]);
     await page.setViewportSize({ width: 390, height: 844 });
     const scrollRegion = page.getByRole("region", { name });
     // Resizing returns before the responsive layout and focus scrolling settle.
@@ -135,7 +144,7 @@ for (const language of ["en", "tr"] as const) {
       .toBe(0);
     await expect(scoreboard.getByRole("columnheader").last()).toBeInViewport();
     await atRest(page);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(await scoreboardViolations(page, name)).toEqual([]);
     await expectNoSidewaysOverflow(page);
   });
 

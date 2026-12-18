@@ -191,8 +191,7 @@ test.describe("a return visit", () => {
 
       await page.goto("/league/members");
       await expect(page).toHaveURL(`/league/${LEAGUE}/members`);
-      // The members list's own link: the sidebar names the member too once claimed, and
-      // the league race names every member.
+      // The members list's own link: the sidebar names the member too once claimed.
       await expect(
         page.getByRole("main").getByRole("link", { name: member.manager_name!, exact: true }),
       ).toBeVisible();

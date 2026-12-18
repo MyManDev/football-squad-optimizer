@@ -64,7 +64,6 @@ async function expectPageDrawn(page: Page, path: string) {
 const PAGES = [
   "/",
   "/fixtures",
-  league,
   `${league}/members`,
   `${league}/members/${member.entry_id}`,
   `${league}/members/${member.entry_id}/history`,

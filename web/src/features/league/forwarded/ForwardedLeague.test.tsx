@@ -16,7 +16,7 @@ import { STANDINGS_EXAMPLES } from "../../../fixtures/forwarder";
 import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
-import { memberAddress } from "../../../lib/leagueAddresses";
+import { memberAddress, membersAddress } from "../../../lib/leagueAddresses";
 import { jsonResponse, stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import { claimIn, forgetIdentity } from "../../../testSupport/league";
 import { MAX_STANDINGS_PAGE, type FplLeagueStandings } from "../forwarder/documents";
@@ -253,9 +253,10 @@ describe.each(["tr", "en"] as const)("the league gate with the forwarder in %s",
       open(language, `/league/${FORWARDED}`);
       expect(await screen.findByText(copy.cannotOpen(FORWARDED))).toBeInTheDocument();
       const listed = screen.getByRole("navigation", { name: copy.listedLeagues });
+      // A listed league opens at its League page.
       expect(
         within(listed).getByRole("link", { name: published.payload.league_name }),
-      ).toHaveAttribute("href", `/league/${LISTED}`);
+      ).toHaveAttribute("href", membersAddress(LISTED));
       // Read again on request, once the forwarder answers.
       down = false;
       await userEvent.setup().click(screen.getByRole("button", { name: copy.retry }));
