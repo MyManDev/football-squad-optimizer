@@ -1,0 +1,38 @@
+{
+  "three_players": {
+    "contract_version": "fpl_players_v1",
+    "source_time": "2026-10-19T17:30:00.000Z",
+    "players": [
+      {
+        "id": 1,
+        "code": 100001,
+        "status": "a",
+        "chance_of_playing_next_round": null,
+        "news": "",
+        "news_added": null,
+        "now_cost": 158,
+        "cost_change_event": 0
+      },
+      {
+        "id": 2,
+        "code": 200002,
+        "status": "d",
+        "chance_of_playing_next_round": 75,
+        "news": "Knock - 75% chance of playing",
+        "news_added": "2026-10-18T15:30:05.764040Z",
+        "now_cost": 64,
+        "cost_change_event": 1
+      },
+      {
+        "id": 3,
+        "code": 300003,
+        "status": "i",
+        "chance_of_playing_next_round": 0,
+        "news": "Calf injury - Expected back 26 Oct",
+        "news_added": "2026-10-17T22:00:06.258956Z",
+        "now_cost": 45,
+        "cost_change_event": -1
+      }
+    ]
+  }
+}

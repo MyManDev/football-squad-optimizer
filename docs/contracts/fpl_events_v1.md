@@ -7,9 +7,9 @@ Refs #983 and the any-league parity program. Contract: `fpl_events_v1`. The sche
 The FPL forwarder ([ADR 0012](../architecture/decisions/0012-fpl-forwarder.md)) answers
 `GET /api/v1/fpl/events` with this document: each gameweek's state and the game's average and
 highest score, read from FPL's `bootstrap-static/` on the visitor's request and trimmed to the
-fields below. It is the one document the forwarder reads from the bootstrap, and nothing else of
-the bootstrap (players, clubs, prices, fixtures) leaves the Worker: the weekly run publishes what
-the device needs of those. The site reads it for a league its directory does not list, for the
+fields below. Since 2026-12-18 the players route reads the same bootstrap for each player's
+availability, news and price ([`fpl_players_v1`](fpl_players_v1.md)); nothing else of the
+bootstrap (names, clubs, fixtures, points) leaves the Worker. The site reads it for a league its directory does not list, for the
 game average and the highest score its scoreboard shows beside the members' own.
 
 ## Fields
