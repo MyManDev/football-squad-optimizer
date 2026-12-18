@@ -256,6 +256,32 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     expect(within(captainRow).getByRole("cell")).toHaveTextContent(String(captain.counted_points));
   });
 
+  it("shows no figure for a move whose player shares his name with another of the plan's", async () => {
+    const base = history();
+    const [four, ...rest] = base.payload.weeks;
+    // The game names two of the plan's players "Player 8": the move cannot tell which came in.
+    const twin = four!.players.find((player) => player.name !== "Player 8" && !player.captain)!;
+    const document: SuggestionHistory = {
+      ...base,
+      payload: {
+        ...base.payload,
+        weeks: [
+          {
+            ...four!,
+            players: four!.players.map((player) =>
+              player === twin ? { ...player, name: "Player 8" } : player,
+            ),
+          },
+          ...rest,
+        ],
+      },
+    };
+    open(language, document);
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
+    const said = within(screen.getByRole("heading", { name: copy.said }).closest("section")!);
+    const move = said.getAllByText(/Player 20 →/)[0]!.closest("li")!;
+    expect(move).toHaveTextContent(copy.pointsOf("—"));
+  });
   it("names a chip or a transfer penalty only on the side that had one", async () => {
     open(language, history());
     await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
