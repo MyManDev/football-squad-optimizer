@@ -26,14 +26,14 @@ function show(state: DevicePlanPhase, language: "tr" | "en" = "tr") {
 const DONE = {
   phase: "done",
   envelope: {} as never,
-  chipTiming: null,
+  calendar: null,
 } as const satisfies DevicePlanPhase;
 
 describe("the share of a device run", () => {
   it("is nothing before the inputs say how much there is, then the stages done of all", () => {
     expect(progressShare({ step: "inputs", done: 0, total: null })).toBe(0);
     expect(progressShare({ step: "plan", done: 2, total: 7 })).toBeCloseTo(2 / 7);
-    expect(progressShare({ step: "chips", done: 7, total: 7 })).toBe(1);
+    expect(progressShare({ step: "calendar", done: 7, total: 7 })).toBe(1);
   });
 });
 
@@ -55,7 +55,7 @@ describe("the progress card", () => {
   });
 
   it("keeps counting after the plan is shown", () => {
-    show({ ...DONE, progress: { step: "chips", done: 5, total: 7 } }, "en");
+    show({ ...DONE, progress: { step: "calendar", done: 5, total: 7 } }, "en");
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "71");
     expect(document.body.textContent).not.toMatch(AS_A_CHANCE);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuetext")).not.toMatch(AS_A_CHANCE);
@@ -67,6 +67,28 @@ describe("the progress card", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "0");
     expect(bar.getAttribute("aria-valuetext")).toBeNull();
     expect(document.querySelector("[data-device-progress]")?.textContent).not.toMatch(/\d+\/\d+/);
+  });
+
+  it("gives focus back where the run began, whatever the page names while it counts", () => {
+    const [heading, button] = ["h2", "button"].map((tag) => {
+      const control = document.body.appendChild(document.createElement(tag));
+      control.tabIndex = -1;
+      return control;
+    }) as [HTMLElement, HTMLElement];
+    const card = (state: DevicePlanPhase, control: HTMLElement) => (
+      <LanguageProvider initialLanguage="tr">
+        <DeviceProgressPanel state={state} returnFocus={{ current: control }} />
+      </LanguageProvider>
+    );
+    const { rerender } = render(
+      card({ phase: "solving", progress: { step: "plan", done: 2, total: 7 } }, heading),
+    );
+    // The plan is drawn and the page's button has moved; the calendar is still counted.
+    rerender(card({ ...DONE, progress: { step: "calendar", done: 5, total: 7 } }, button));
+    rerender(card(DONE, button));
+    expect(heading).toHaveFocus();
+    heading.remove();
+    button.remove();
   });
 
   it("makes the page behind inert with focus on the card, and gives both back when it goes", () => {

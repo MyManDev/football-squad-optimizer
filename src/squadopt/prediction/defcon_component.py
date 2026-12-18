@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from squadopt.contracts.handoff_versions import DEFCON_SERVED_VERSIONS as DEFCON_SERVED_VERSIONS
 from squadopt.data.timestamps import as_instant
 
 DEFCON_COMPONENT_CONTRACT_VERSION = "defcon_augmentation_2026_v1"
@@ -30,14 +31,6 @@ DEFCON_CANDIDATE_VERSIONS = MappingProxyType(
 # purpose: a served handoff counts only the weeks this capture has settled and is decided
 # with the club appearance return, and the declared reading must stay able to build and
 # decide its own candidate exactly as it was declared.
-DEFCON_SERVED_VERSIONS = MappingProxyType(
-    {
-        "phase_c_control_components_v1": "phase_c_control_components_defcon_return_2026_v1",
-        "phase-c-component-elite-top100-v1": (
-            "phase-c-component-elite-top100-defcon-return-2026-v1"
-        ),
-    }
-)
 POSITIONS = frozenset(("GK", "DEF", "MID", "FWD"))
 
 

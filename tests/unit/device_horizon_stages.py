@@ -174,6 +174,9 @@ def build_arguments(build_name: str | None) -> list[str]:
 class Controller:
     """One benchmark controller process, spoken to by JSON lines."""
 
+    # The owned CPU job while a pinned browser runs, so a reading can set its CPU cap.
+    job: Any = None
+
     def __init__(self, runtime: str, build_name: str | None = None) -> None:
         self.proc = subprocess.Popen(
             ["node", str(CONTROLLER), runtime, *build_arguments(build_name)],
@@ -234,6 +237,7 @@ def pinned_browser(
         if boot != {"event": "boot", "pid": controller.proc.pid, "pool_mode": "reduced"}:
             raise RuntimeError("Own launcher PID handshake mismatch")
         job = OwnedCpuJob(controller.proc)
+        controller.job = job
         emit({"event": "cpu_full_rate", **job.configure(10000)})
         owned = [job.node]
         if not set(cpus).issubset(job.node.cpu_affinity()):
@@ -303,16 +307,22 @@ def started_node(build_name: str | None = None) -> Controller:
 
 
 def node_worker(
-    tasks: list[dict[str, Any]], emit: Callable[[Any], None], build_name: str | None = None
+    tasks: list[dict[str, Any]],
+    emit: Callable[[Any], None],
+    build_name: str | None = None,
+    between: Callable[[], None] | None = None,
 ) -> None:
     """One untimed Node controller working through its share of step 0, in order.
 
     A solver abort leaves that wasm instance unusable, so the process is replaced and
-    the task is tried once more; every attempt is recorded.
+    the task is tried once more; every attempt is recorded. ``between`` runs before each
+    task and may raise to end the share there.
     """
     controller = started_node(build_name)
     try:
         for task in tasks:
+            if between is not None:
+                between()
             for attempt in (0, 1):
                 controller.send(task["command"])
                 result = controller.receive()

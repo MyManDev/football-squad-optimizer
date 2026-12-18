@@ -159,7 +159,7 @@ function renderView({
 
 async function compute(): Promise<void> {
   await act(async () => {
-    screen.getByRole("button", { name: "Hesapla" }).click();
+    screen.getByRole("button", { name: "Haftanın planını çıkar" }).click();
     await Promise.resolve();
   });
 }
@@ -199,9 +199,9 @@ describe("league member advice flow", () => {
       computeService: "ready",
     });
 
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeInTheDocument();
     expect(screen.getByText("Bu kombinasyon bu yayın için hesaplanmadı.")).toBeInTheDocument();
-    expect(screen.getByText("Plandaki Hesapla ile isteyebilirsin.")).toBeInTheDocument();
+    expect(screen.getByText("Plan ayarlarından isteyebilirsin.")).toBeInTheDocument();
   });
 
   it.each(["not-computed", "published-missing", "unavailable"] as const)(
@@ -213,8 +213,8 @@ describe("league member advice flow", () => {
         client: new FakeClient(async () => ({ kind: "unavailable" })),
       });
 
-      expect(screen.getByRole("button", { name: "Hesapla" })).toBeInTheDocument();
-      expect(screen.queryByText("Plandaki Hesapla ile isteyebilirsin.")).toBeNull();
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeInTheDocument();
+      expect(screen.queryByText("Plan ayarlarından isteyebilirsin.")).toBeNull();
     },
   );
 
@@ -279,7 +279,7 @@ describe("league member advice flow", () => {
 
     expect(screen.queryByText("Computed Striker")).toBeNull();
     expect(screen.queryByText("Plan hazır")).toBeNull();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeDisabled();
   });
 
   it.each([3, 5] as const)(
@@ -295,7 +295,7 @@ describe("league member advice flow", () => {
           return { kind: "unavailable" };
         }),
       });
-      expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeDisabled();
       expect(screen.getByText("Bu seçim için plan yok.")).toBeInTheDocument();
       await compute();
       expect(requests).toEqual([]);
@@ -362,8 +362,8 @@ describe("league member advice flow", () => {
     });
 
     expect(screen.getByRole("radio", { name: new RegExp(`${window} hafta`) })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    expect(screen.getByText("Plandaki Hesapla ile isteyebilirsin.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
+    expect(screen.getByText("Plan ayarlarından isteyebilirsin.")).toBeInTheDocument();
     await compute();
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ strategy: "saf-puan", window, rivalEntryId: null });
@@ -401,7 +401,7 @@ describe("league member advice flow", () => {
       client: new FakeClient(async () => ({ kind: "unavailable" })),
     });
     expect(screen.getByText("There is no plan for this selection.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Compute" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Compute this week's plan" })).toBeDisabled();
     expect(screen.queryByText(/not computed over a longer window/)).toBeNull();
     expect(screen.queryByText("You can ask for it with Compute above.")).toBeNull();
     expect(screen.queryByText("You can ask for it with Compute in the plan.")).toBeNull();
@@ -490,7 +490,7 @@ describe("league member advice flow", () => {
 
       expect(screen.queryByText("Computed Striker")).toBeNull();
       expect(screen.getByText("Dönen öneri bu görünümle eşleşmiyor.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
     },
   );
 
@@ -514,7 +514,7 @@ describe("league member advice flow", () => {
 
     expect(screen.queryByText("Computed Striker")).toBeNull();
     expect(screen.queryByText("Plan hazır")).toBeNull();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
   });
 
   it("ignores an old in-flight result after the published squad is refreshed", async () => {
@@ -529,7 +529,7 @@ describe("league member advice flow", () => {
       ),
     });
     await compute();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeDisabled();
 
     const squad = mockEntrySquadEnvelopes[ENTRY]!;
     view.updateSquad({ ...squad, generated_at_utc: "2026-09-07T10:00:00Z" });
@@ -540,6 +540,6 @@ describe("league member advice flow", () => {
 
     expect(screen.queryByText("Computed Striker")).toBeNull();
     expect(screen.queryByText("Plan hazır")).toBeNull();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
   });
 });

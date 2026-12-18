@@ -287,7 +287,7 @@ async function expectMemberDrawn(entryId: number, language: Language) {
     expect(selection.status).toBe("not-listed");
     expect(index.computed).toEqual([]);
     await waitFor(
-      () => expect(screen.getByRole("button", { name: copy.deviceButton })).toBeEnabled(),
+      () => expect(screen.getByRole("button", { name: copy.computeButton })).toBeEnabled(),
       WAIT,
     );
     expect(within(decision).queryByText(copy.noMove)).toBeNull();
@@ -352,9 +352,7 @@ async function expectBreakageNoticed(entryId: number) {
     openMemberPage(entryId, "en");
     await screen.findByRole("heading", { level: 1, name: squad.payload.entry.team_name! }, WAIT);
     await waitFor(() => expect(clients.at(-1)!.isFetching()).toBe(0), WAIT);
-    expect(
-      screen.queryByRole("button", { name: MESSAGES.en.leagueMembers.deviceButton }),
-    ).toBeNull();
+    expect(document.querySelector("[data-device-compute]")).toBeNull();
     cleanup();
   } else {
     expect(selection.status).toBe("ready");

@@ -55,6 +55,7 @@ word.
 | Module | What it does |
 | --- | --- |
 | `device_plan.py` | What a member's one-week plan needs, published so the member's own browser can solve it ([`league_device_plan_v1`](../../../docs/contracts/league_device_plan_v1.md)). |
+| `club_weeks.py` | What each club's coming gameweeks are worth to its players against this week's, by position, for the page's chip calendar: the opponent and the venue from a rating of this season's goals, under the rule [`chip_week_choice`](../../../docs/research/chip_week_choice.md) measured. |
 
 ## Weekly and multi-week planning
 
@@ -110,6 +111,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `live_price_honesty.py` | Stated price against realized cost, from recorded advice; solves nothing. |
 | `weekly_suggestion_eval.py` | Read-only, settled evaluation of recorded member advice; never invokes a solver. |
 | `settled_member.py` | Reads official captain and transfer contributions from settled captured picks, checked against the member's gross score. |
+| `half_time_report.py` | A league's half-time report: each member's first half in a few figures and the league's awards, from the game's own settled documents. Built once a season by `scripts/build_half_time_report.py`. |
 
 ## Evidence exports and handoffs
 

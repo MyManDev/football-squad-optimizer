@@ -1,9 +1,9 @@
 /*
  * The league table in direction D (D-Lig): the top bar, then the league's name and the
- * table as the page's one focal point, with the viewer's chips and their chaser in a
- * quieter column beside it where the page is wide enough, under it where it is not. The
- * table never scrolls sideways: on a phone the week's net and the gap to the leader fold out
- * under their row from a chevron at its end, and the columns that stay keep their figures.
+ * table as the page's one focal point, with the viewer's chaser under it. The table never
+ * scrolls sideways: on a phone the week's net and the gap to the leader fold out under their
+ * row from a chevron at its end, the chips left stand beside the manager's name, and the
+ * columns that stay keep their figures.
  */
 
 /* The page uses the whole main column from 1180 px, as D-Lig does. */
@@ -28,20 +28,13 @@
   align-items: start;
 }
 
-/* The column beside the table stands when the viewer has something to put in it, or may have
-   once their squad is read. */
-@container league-page (min-width: 940px) {
-  .columns:has(> .side) {
-    grid-template-columns: minmax(0, 1fr) clamp(280px, 50cqw - 180px, 440px);
-    column-gap: var(--space-7);
-  }
-}
-
+/* As wide as the eye follows a row across, from the team's name to its gap. */
 .tableColumn {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+  max-width: 900px;
 }
 
 /* ---- The league's name ---- */
@@ -207,6 +200,10 @@ th.move {
   width: 56px;
 }
 
+th.chips {
+  width: 128px;
+}
+
 th.week {
   width: 88px;
 }
@@ -348,14 +345,7 @@ td.total {
   color: var(--color-mark-text);
 }
 
-/* ---- Beside the table ---- */
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-}
+/* ---- Under the table ---- */
 
 .chaser {
   margin: 0;
@@ -373,6 +363,34 @@ td.total {
 @media (max-width: 1179.98px) {
   .table tbody td {
     height: 52px;
+  }
+}
+
+/* ---- A tablet's column: the figures close up, so a team's name keeps its words whole ---- */
+
+@container league-page (max-width: 759.98px) {
+  th.rank {
+    width: 40px;
+  }
+
+  th.move {
+    width: 44px;
+  }
+
+  th.chips {
+    width: 124px;
+  }
+
+  th.week {
+    width: 72px;
+  }
+
+  th.total {
+    width: 64px;
+  }
+
+  th.gap {
+    width: 88px;
   }
 }
 
@@ -457,8 +475,25 @@ th.details {
     position: relative;
   }
 
+  /* The chips left stand after the manager's name, or under it where the two do not fit. */
   .teamCell {
     position: static;
+  }
+
+  .teamCell:has(.phoneChips) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-2);
+  }
+
+  .teamName {
+    flex-basis: 100%;
+  }
+
+  .phoneChips {
+    display: inline-flex;
+    color: var(--color-text-muted);
+    font-size: var(--step--2);
   }
 
   .memberLink::after {
@@ -521,8 +556,7 @@ th.details {
   }
 }
 
-/* The league race, across both columns under the table. */
+/* The league race, as wide as the page under the table. */
 .race {
-  grid-column: 1 / -1;
   min-width: 0;
 }

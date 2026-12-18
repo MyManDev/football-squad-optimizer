@@ -20,6 +20,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
+import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
 import { MESSAGES, type Language } from "../../../i18n/messages";
 import { withLeague } from "../../../testSupport/league";
 import { LeagueMemberView } from "./LeagueMemberPage";
@@ -182,7 +183,7 @@ describe.each(["tr", "en"] as const)("the phone's section strip (%s)", (language
     expect(move).toBe(screen.getByRole("heading", { name: copy.decisionTitle, level: 2 }));
     expect(squad).toBe(screen.getByRole("region", { name: copy.squadAfterTitle }));
     // The tools are pages of their own, not at the foot of this one.
-    expect(screen.queryByText(copy.chipsAndTransfers)).toBeNull();
+    expect(screen.queryByText(CHIP_CALENDAR_COPY.tr.title)).toBeNull();
     // In the order the page reads: the strip, the decision, the squad.
     const order = [strip(language), move, squad];
     for (let index = 1; index < order.length; index += 1)

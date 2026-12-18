@@ -15,7 +15,7 @@ import type { FixturesPayload } from "../../fixtures/types";
 import { MATCH_WINDOW_MS } from "../../liveScore/liveWindow";
 import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { WeekLive } from "../../liveScore/weekLive";
-import { forecastSource } from "../device/chipForecast/member";
+import { clubIdsByName } from "../clubIds";
 import type { DevicePlanDocument } from "../device/types";
 
 /** Where a match stands at the read's source time. */
@@ -60,7 +60,7 @@ export function matchPhaseReader({
   for (const row of activity?.appearances ?? []) if (row.minutes > 0) playedIn.add(row.fixture_id);
   const clubsPlayed = new Set<number>();
   if (activity === null) {
-    const clubIds = forecastSource(fixtures)?.club_ids_by_name;
+    const clubIds = clubIdsByName(fixtures);
     const players = new Map(table.players.map((player) => [player.element_id, player]));
     for (const element of live.elements) {
       const team = element.minutes > 0 ? players.get(element.element_id)?.team : undefined;

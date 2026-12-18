@@ -535,7 +535,7 @@ def test_week_weighting_cannot_be_replaced_with_player_pooling() -> None:
 
 
 def test_elite_base_keeps_its_evidence_identity(tmp_path: Path) -> None:
-    from squadopt.live.recommendation import COMPONENT_ELITE_FEATURE_CONTRACT_VERSION
+    from squadopt.contracts.handoff_versions import COMPONENT_ELITE_FEATURE_CONTRACT_VERSION
 
     snapshot = capture(tmp_path)
     original = replace(

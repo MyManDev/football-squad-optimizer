@@ -27,6 +27,17 @@ export const PUSH_TTL_SECONDS = 3 * 60 * 60;
 
 export const LANGUAGES = new Set(["tr", "en"]);
 
+/** The chips a request may name, with the words the game calls them by in either language. */
+export const CHIPS = {
+  wildcard: "Wildcard",
+  freehit: "Free Hit",
+  bboost: "Bench Boost",
+  "3xc": "Triple Captain",
+};
+
+/** The season's last gameweek. */
+const LAST_GAMEWEEK = 38;
+
 export class RefusedError extends Error {
   constructor(reason) {
     super(reason);
@@ -40,10 +51,26 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 /** base64url text, as the Push API encodes a subscription's keys. */
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
+/** The chip a request names and the gameweek it is played in; null where it names none. */
+function chipFrom(value) {
+  if (value === undefined || value === null) return null;
+  if (
+    !isObject(value) ||
+    !Object.hasOwn(CHIPS, value.name) ||
+    !Number.isSafeInteger(value.gameweek) ||
+    value.gameweek < 1 ||
+    value.gameweek > LAST_GAMEWEEK
+  ) {
+    throw new RefusedError("chip_refused");
+  }
+  return { gameweek: value.gameweek, name: value.name };
+}
+
 /**
  * The subscription a request carries, or a refusal naming the first thing wrong with it. The
  * endpoint must be an https address; the keys are the Push API's two base64url strings; the
- * language is one the site speaks; the league is 0 (a team on its own) or an FPL league id.
+ * language is one the site speaks; the league is 0 (a team on its own) or an FPL league id; a
+ * chip, where the member's calendar plays one, is one of the game's four in one gameweek.
  */
 export function subscriptionFrom(body) {
   if (!isObject(body)) throw new RefusedError("body_not_object");
@@ -70,6 +97,7 @@ export function subscriptionFrom(body) {
     if (!Number.isSafeInteger(value) || value < 0) throw new RefusedError(`${name}_refused`);
   }
   if (body.entry_id === 0) throw new RefusedError("entry_id_refused");
+  const chip = chipFrom(body.chip);
   return {
     endpoint,
     p256dh: keys.p256dh,
@@ -77,6 +105,8 @@ export function subscriptionFrom(body) {
     language: body.language,
     league_id: body.league_id,
     entry_id: body.entry_id,
+    chip_gameweek: chip?.gameweek ?? null,
+    chip_name: chip?.name ?? null,
   };
 }
 
@@ -123,11 +153,14 @@ export function windowGameweek(deadlines, nowMs) {
   return due ?? null;
 }
 
-/** What the notification says, in the subscriber's language. */
-export function message(gameweek, language) {
-  return language === "tr"
-    ? { title: `GW${gameweek}: son 3 saat`, body: "Planın hazır." }
-    : { title: `GW${gameweek}: 3 hours left`, body: "Your plan is ready." };
+/** What the notification says, in the subscriber's language: the week's chip first, if any. */
+export function message(gameweek, language, chip = null) {
+  const name = chip === null ? undefined : CHIPS[chip];
+  const [title, play, plan] =
+    language === "tr"
+      ? [`GW${gameweek}: son 3 saat`, `Bu hafta ${name} oyna. `, "Planın hazır."]
+      : [`GW${gameweek}: 3 hours left`, `Play your ${name} this week. `, "Your plan is ready."];
+  return { title, body: `${name === undefined ? "" : play}${plan}` };
 }
 
 /** Where a tap on the notification opens: the member's own page, or the team's on its own. */
@@ -139,7 +172,9 @@ export function targetPath(subscription) {
 
 /** The notification's payload, as sw.js reads it. */
 export function payloadFor(gameweek, subscription) {
-  const words = message(gameweek, subscription.language);
+  // A chip of an earlier week is an old answer: the member has not looked since.
+  const chip = subscription.chip_gameweek === gameweek ? subscription.chip_name : null;
+  const words = message(gameweek, subscription.language, chip);
   return { ...words, url: `${SITE_ORIGIN}${targetPath(subscription)}`, gameweek };
 }
 

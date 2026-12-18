@@ -16,6 +16,7 @@ import { recordUsage } from "../../../data/usage";
 import fixture from "../../../fixtures/device-plan/instances.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { stubTree, withLeague } from "../../../testSupport/league";
+import type { FixturesPayload } from "../../fixtures/types";
 import { isAdvicePayload } from "../advice/adviceShape";
 import type { AdviceRequest } from "../advice/adviceClient";
 import type { LeagueTree } from "../data";
@@ -30,6 +31,7 @@ import {
 } from "./solve/ceiling";
 import { replyTo } from "./replies";
 import { solvePlan } from "./solve/week";
+import { calendarSolves, type CalendarFifteens } from "./chipCalendar/fifteens";
 import type { DevicePlanDocument, DevicePlanEntry } from "./types";
 import { deviceChip } from "./selection";
 import {
@@ -242,6 +244,7 @@ function Harness({
   loadDocument,
   solver,
   onState,
+  fixtures,
   createSolver,
   timers,
   inlineTimers = false,
@@ -255,6 +258,7 @@ function Harness({
   loadDocument?: () => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
   solver: DeviceSolver;
   onState: (state: DevicePlanPhase) => void;
+  fixtures?: FixturesPayload;
   createSolver?: () => DeviceSolver;
   timers?: HandTimers;
   /** Pass the timers as new functions on every render, as a caller writing them inline does. */
@@ -274,15 +278,20 @@ function Harness({
           clearTimer: (handle: unknown) => timers.clear(handle),
         }
       : { setTimer: timers.set, clearTimer: timers.clear };
-  const device = useDevicePlan(squad, request, {
-    ...(loadDocument ? { loadDocument } : {}),
-    createSolver: createSolver ?? (() => solver),
-    now: () => new Date("2026-10-03T01:02:03Z"),
-    ...timerDependencies,
-    timeline,
-    visibility,
-    clock,
-  });
+  const device = useDevicePlan(
+    squad,
+    request,
+    {
+      ...(loadDocument ? { loadDocument } : {}),
+      createSolver: createSolver ?? (() => solver),
+      now: () => new Date("2026-10-03T01:02:03Z"),
+      ...timerDependencies,
+      timeline,
+      visibility,
+      clock,
+    },
+    fixtures,
+  );
   onState(device.state);
   return (
     <div>
@@ -1611,7 +1620,55 @@ describe("the marks a run leaves", () => {
   });
 });
 
-describe("the chip timing's gains", () => {
+describe("the chip calendar of the plain plan's run", () => {
+  const WEEKS = [0, 1, 2, 3].map((later) => document.gameweek + later);
+  /** One match a club in each of those weeks. */
+  const FIXTURES: FixturesPayload = {
+    season: squadWith(entry).season,
+    source_snapshot_id: "synthetic-calendar",
+    captured_at_utc: "2026-10-01T02:00:00Z",
+    current_gameweek: document.gameweek,
+    unscheduled_count: 0,
+    gameweeks: WEEKS.map((gameweek) => ({
+      gameweek,
+      deadline_utc: "2026-10-03T10:00:00Z",
+      fixtures: [
+        {
+          fixture_id: gameweek,
+          kickoff_utc: null,
+          home: { team_id: 1, name: "Alpha", short_name: "ALP" },
+          away: { team_id: 2, name: "Beta", short_name: "BET" },
+          finished: false,
+          home_score: null,
+          away_score: null,
+        },
+      ],
+    })),
+  };
+  /** The example member with all four chips and four weeks left to play them in. */
+  function holder(): EntrySquad {
+    const base = squadWith(entry);
+    const last = document.gameweek + 3;
+    return {
+      ...base,
+      chips: {
+        ...base.chips!,
+        states: Object.fromEntries(
+          Object.entries(base.chips!.states).map(([name, halves]) => [
+            name,
+            { ...halves, first_half: { ...halves!.first_half!, stop_event: last } },
+          ]),
+        ),
+      },
+    };
+  }
+  const FIFTEENS: CalendarFifteens = {
+    free: 1,
+    held: [{ way: "0", fifteen: entry.held, paid: 0, left: 1 }],
+    freehit: [],
+    wildcard: [],
+    wildcardBoost: [],
+  };
   /** The worker, answered in process through its own replies, keeping each request. */
   class ReplyingSolver implements DeviceSolver {
     onmessage: ((event: MessageEvent<DevicePlanReply>) => void) | null = null;
@@ -1634,10 +1691,10 @@ describe("the chip timing's gains", () => {
   }
 
   /**
-   * A worker that posts ready and the plain plan at once, and the gains only when the test
-   * releases them, as many times as it likes and for whichever run.
+   * A worker that posts ready and the plain plan at once, and the calendar only when the test
+   * releases it, as many times as it likes and for whichever run.
    */
-  class HeldGainsSolver implements DeviceSolver {
+  class HeldCalendarSolver implements DeviceSolver {
     onmessage: ((event: MessageEvent<DevicePlanReply>) => void) | null = null;
     readonly posted: DevicePlanRequest[] = [];
     terminated = false;
@@ -1663,16 +1720,16 @@ describe("the chip timing's gains", () => {
         data: { id: request.id, kind: "plan", answer: plan },
       } as MessageEvent<DevicePlanReply>);
     }
-    /** A chip of the request posted `index`th tried: `done` of `total`. */
-    count(index: number, done: number, total: number): void {
+    /** How many fifteens of the request posted `index`th are solved. */
+    count(index: number, done: number): void {
       this.onmessage?.({
-        data: { id: this.posted[index]!.id, kind: "chip", done, total },
+        data: { id: this.posted[index]!.id, kind: "fifteen", done },
       } as MessageEvent<DevicePlanReply>);
     }
-    /** The gains of the request posted `index`th, or a run that failed after its plan. */
-    release(index: number, gains: Record<string, number | null> | null = { wildcard: 9 }): void {
+    /** The calendar of the request posted `index`th, or a run that failed after its plan. */
+    release(index: number, fifteens: CalendarFifteens | null = FIFTEENS): void {
       this.onmessage?.({
-        data: { id: this.posted[index]!.id, kind: "gains", gains, seconds: 3.2 },
+        data: { id: this.posted[index]!.id, kind: "calendar", fifteens, seconds: 3.2 },
       } as MessageEvent<DevicePlanReply>);
     }
   }
@@ -1692,6 +1749,7 @@ describe("the chip timing's gains", () => {
           loadDocument={async () => envelope(document)}
           solver={solver}
           timers={timers}
+          fixtures={FIXTURES}
           onState={(s) => {
             seen.latest = s;
           }}
@@ -1708,51 +1766,46 @@ describe("the chip timing's gains", () => {
     return seen;
   }
 
-  it("are asked with the plain plan, each held chip once, and the run keeps them with its table", async () => {
+  it("is asked for with the plain plan, every held chip over the weeks left, and kept with its table", async () => {
     const solver = new ReplyingSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
-    // The example member holds all four chips in the first half, so all four are solved.
-    expect(solver.posted.map((request) => request.chipGains)).toEqual([
-      ["wildcard", "freehit", "bboost", "3xc"],
-    ]);
-    await waitFor(() =>
-      expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeTruthy(),
-    );
+    const seen = await runOnce(holder(), REQUEST, solver);
+    const query = { chips: ["wildcard", "freehit", "bboost", "3xc"], weeks: WEEKS };
+    expect(solver.posted.map((request) => request.calendar)).toEqual([query]);
+    await waitFor(() => expect(seen.latest.phase === "done" && seen.latest.calendar).toBeTruthy());
     const latest = seen.latest;
     if (latest.phase !== "done") throw new Error("The run did not finish.");
-    expect(latest.chipTiming?.table).toBe(document);
-    expect(Object.keys(latest.chipTiming?.gains ?? {})).toEqual([
-      "wildcard",
-      "freehit",
-      "bboost",
-      "3xc",
-    ]);
+    expect(latest.calendar?.table).toBe(document);
+    expect(latest.calendar?.query).toEqual(query);
+    // This week's own fifteen, then one for every way the chips can be played.
+    const { held } = latest.calendar!.fifteens;
+    expect(held[0]!.way).toBe("0");
+    expect(held.length).toBeGreaterThan(WEEKS.length);
     // The plan shown is still the plain plan.
     expect(latest.envelope.payload.chip ?? null).toBeNull();
   });
 
-  it("follow the plan: it is shown first, and the gains do not change it", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
+  it("follows the plan: it is shown first, and the calendar does not change it", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
     const first = seen.latest;
     if (first.phase !== "done") throw new Error("The plan was not shown.");
-    expect(first.chipTiming).toBeNull();
+    expect(first.calendar).toBeNull();
     await act(async () => solver.release(0));
     const after = seen.latest;
     if (after.phase !== "done") throw new Error("The plan was lost.");
-    expect(after.chipTiming?.gains).toEqual({ wildcard: 9 });
+    expect(after.calendar?.fifteens).toBe(FIFTEENS);
     expect(after.envelope).toBe(first.envelope);
   });
 
-  it("are dropped for a run a reset or a new selection ended", async () => {
-    const solver = new HeldGainsSolver();
-    const { seen, rerender } = mount(squadWith(entry), REQUEST, solver);
+  it("is dropped for a run a reset or a new selection ended", async () => {
+    const solver = new HeldCalendarSolver();
+    const { seen, rerender } = mount(holder(), REQUEST, solver);
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
     await act(async () => screen.getByText("reset").click());
     await act(async () => solver.release(0));
     expect(seen.latest).toEqual({ phase: "idle" });
-    // Again, and this time the member moves to a three-week window before the gains come.
+    // Again, and this time the member moves to a three-week window before the calendar comes.
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
     expect(solver.terminated).toBe(true);
@@ -1760,15 +1813,15 @@ describe("the chip timing's gains", () => {
     await act(async () => solver.release(1));
     expect(seen.latest).toEqual({ phase: "idle" });
     // And back: the hook still holds that run's plan for this selection (the page resets
-    // it on a new selection), but the gains that run never received do not surface.
+    // it on a new selection), but the calendar that run never received does not surface.
     rerender(REQUEST);
     await act(async () => solver.release(1));
-    expect(seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    expect(seen.latest).toMatchObject({ phase: "done", calendar: null });
   });
 
-  it("are never another run's: an ended run's plan and gains reach no later run", async () => {
-    const solver = new HeldGainsSolver();
-    const { seen } = mount(squadWith(entry), REQUEST, solver);
+  it("is never another run's: an ended run's plan and calendar reach no later run", async () => {
+    const solver = new HeldCalendarSolver();
+    const { seen } = mount(holder(), REQUEST, solver);
     solver.holdPlan = true;
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("solving"));
@@ -1779,41 +1832,41 @@ describe("the chip timing's gains", () => {
     solver.holdPlan = false;
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
-    // The first run's gains reach the same worker's next run, which does not take them.
-    await act(async () => solver.release(0, { wildcard: 99 }));
-    expect(seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    // The first run's calendar reaches the same worker's next run, which does not take it.
+    await act(async () => solver.release(0));
+    expect(seen.latest).toMatchObject({ phase: "done", calendar: null });
     await act(async () => solver.release(1));
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming?.gains).toEqual({ wildcard: 9 });
+    expect(seen.latest.phase === "done" && seen.latest.calendar?.fifteens).toBe(FIFTEENS);
   });
 
-  it("keep the plan, with no chip timing, when the run fails or is stopped after it", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
+  it("leaves the plan standing, without it, when the run fails or is stopped after the plan", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
     await act(async () => solver.release(0, null));
-    expect(seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    expect(seen.latest).toMatchObject({ phase: "done", calendar: null });
     cleanup();
     const timers = new HandTimers();
-    const held = new HeldGainsSolver();
-    const stopped = mount(squadWith(entry), REQUEST, held, timers);
+    const held = new HeldCalendarSolver();
+    const stopped = mount(holder(), REQUEST, held, timers);
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
-    // The solve's watchdog ends the worker before the gains arrive.
+    // The solve's watchdog ends the worker before the calendar arrives.
     await act(async () => timers.fireAll());
     expect(held.terminated).toBe(true);
     await act(async () => held.release(0));
-    expect(stopped.seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    expect(stopped.seen.latest).toMatchObject({ phase: "done", calendar: null });
   });
 
-  it("are not asked with a chip, and that run carries none", async () => {
+  it("is not asked for with a chip, and that run carries none", async () => {
     const solver = new ReplyingSolver();
     const seen = await runOnce(squadWith(entry), { ...REQUEST, chip: "3xc" }, solver);
     expect(solver.posted).toHaveLength(1);
-    expect(solver.posted[0]!.chipGains).toBeUndefined();
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeNull();
+    expect(solver.posted[0]!.calendar).toBeUndefined();
+    expect(seen.latest.phase === "done" && seen.latest.calendar).toBeNull();
   });
 
-  it("are not asked where the member holds no chip or the history is unknown", async () => {
-    const base = squadWith(entry);
+  it("is not asked for with no chip held, no history known, or a season still to play them in", async () => {
+    const base = holder();
     const spent = {
       ...base,
       chips: {
@@ -1826,54 +1879,57 @@ describe("the chip timing's gains", () => {
         ),
       },
     };
-    for (const squad of [spent, { ...base, chips: { ...base.chips!, known: false } }]) {
+    const unknown = { ...base, chips: { ...base.chips!, known: false } };
+    for (const squad of [spent, unknown, squadWith(entry)]) {
       const solver = new ReplyingSolver();
       const seen = await runOnce(squad, REQUEST, solver);
-      expect(solver.posted[0]!.chipGains).toBeUndefined();
-      expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeNull();
+      expect(solver.posted[0]!.calendar).toBeUndefined();
+      expect(seen.latest.phase === "done" && seen.latest.calendar).toBeNull();
       cleanup();
     }
   });
 
+  // Inputs, solver and plan, then the calendar's own solves.
+  const TOTAL =
+    3 + calendarSolves({ chips: ["wildcard", "freehit", "bboost", "3xc"], weeks: WEEKS });
   const progressOf = (state: DevicePlanPhase) =>
     "progress" in state ? (state.progress ?? null) : null;
 
-  it("count the run's stages: inputs, solver and plan, then each chip, never elapsed time", async () => {
+  it("counts the run's stages: inputs, solver and plan, then each fifteen, never elapsed time", async () => {
     const timers = new HandTimers();
     const solver = new SilentSolver();
-    const { seen } = mount(squadWith(entry), REQUEST, solver, timers);
+    const { seen } = mount(holder(), REQUEST, solver, timers);
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("solving"));
-    // The member holds all four chips: three stages before them, then one for each.
-    expect(progressOf(seen.latest)).toEqual({ step: "plan", done: 2, total: 7 });
+    expect(progressOf(seen.latest)).toEqual({ step: "plan", done: 2, total: TOTAL });
   });
 
-  it("count each chip after the plan is shown, and stop counting when the gains arrive", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
-    expect(progressOf(seen.latest)).toEqual({ step: "chips", done: 3, total: 7 });
-    act(() => solver.count(0, 1, 4));
-    expect(progressOf(seen.latest)).toEqual({ step: "chips", done: 4, total: 7 });
-    // The plan shown does not change while the chips are counted.
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeNull();
+  it("counts each fifteen after the plan is shown, and stops counting when the calendar arrives", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
+    expect(progressOf(seen.latest)).toEqual({ step: "calendar", done: 3, total: TOTAL });
+    act(() => solver.count(0, 1));
+    expect(progressOf(seen.latest)).toEqual({ step: "calendar", done: 4, total: TOTAL });
+    // The plan shown does not change while the fifteens are counted.
+    expect(seen.latest.phase === "done" && seen.latest.calendar).toBeNull();
     await act(async () => solver.release(0));
     await waitFor(() => expect(progressOf(seen.latest)).toBeNull());
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeTruthy();
+    expect(seen.latest.phase === "done" && seen.latest.calendar).toBeTruthy();
   });
 
-  it("stop counting when the run fails after its plan, and keep the plan", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
+  it("stops counting when the run fails after its plan, and keeps the plan", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
     await act(async () => solver.release(0, null));
     await waitFor(() => expect(progressOf(seen.latest)).toBeNull());
     expect(seen.latest.phase).toBe("done");
   });
 
-  it("stop counting when the member leaves the selection while its chips are tried", async () => {
-    const solver = new HeldGainsSolver();
-    const { seen, rerender } = mount(squadWith(entry), REQUEST, solver);
+  it("stops counting when the member leaves the selection while its calendar is solved", async () => {
+    const solver = new HeldCalendarSolver();
+    const { seen, rerender } = mount(holder(), REQUEST, solver);
     await act(async () => screen.getByText("run").click());
-    await waitFor(() => expect(progressOf(seen.latest)?.step).toBe("chips"));
+    await waitFor(() => expect(progressOf(seen.latest)?.step).toBe("calendar"));
     rerender({ ...REQUEST, strategy: "saf-puan", window: 3 });
     rerender(REQUEST);
     expect(progressOf(seen.latest)).toBeNull();

@@ -32,6 +32,7 @@ The [service window pool confirmation](service_window_pool_confirm_prereg.md) de
 | The game's forecast as a who-plays input on live weeks (#1004 step 1) | [Appearance game forecast pre-registration](../appearance_game_forecast_prereg.md) |
 | Price changes at later deadlines (#1013 step 1a) | [Price change pre-registration](../price_change_prereg.md) |
 | Multi-week planning and lookahead | [Planner state and learning](planner_state_and_learning.md), [explicit lookahead measurement](explicit_lookahead_measurement.md), [observed rollout](observed_rollout.md), [temporal refinement](temporal_refinement.md), [incumbent protection](incumbent_protection_design.md), [purchase basis](acquisition_accounting.md) |
+| Choosing a chip's week by opponent and venue | [Chip week choice declaration](chip_week_choice_prereg.md) |
 | Human decisions over computed alternatives | [Human decision board](human_decision_board.md) |
 | October 2026 forecast literature review | [Methods, source feasibility, existing verdicts and ranked research choices](literature_forecast_accuracy_2026_10.md) |
 
@@ -100,6 +101,7 @@ reaches, and a backticked name is not a link.
 | [HiGHS on the current window model](window_solver_highs_current_prereg.md) | Recorded in [HiGHS on the current window model at GW7](window_solver_highs_current.md): a switch is supported on the server, device verdict carried from #1083 |
 | [Stage starts for the device window plans](device_window_start_prereg.md) | Recorded in [stage starts](device_window_start.md): help over five weeks at FT1, no effect over three weeks |
 | [Budget rows for the device window plans](device_budget_rows_prereg.md) | Recorded in [budget rows](device_budget_rows.md): help over five weeks, no effect shown over three weeks, same answer in all 20 cells |
+| [Three-week device plans with the budget rows on the 4-times worker profile](device_window_admission_w3_prereg.md) | Recorded in [three-week admission](device_window_admission_w3.md): both free-transfer classes pass, 45 of 45 runs each, the slowest at 58.95 s against the 60 s line; nothing admitted |
 | [Team-match block resampler for component scenarios](team_match_block_sampler_prereg.md) | Recorded in [the calibration reading](team_match_block_sampler.md) and [the fidelity diagnostic](team_match_block_sampler_fidelity.md) |
 | [Rank-conditional shrinkage of expected points](rank_conditional_shrinkage_prereg.md) | Recorded in [rank-conditional shrinkage](rank_conditional_shrinkage.md): measured, not certified |
 | [Joint team-match sampler, zero atom and club block in one draw](moe_sampler_prereg.md) | Recorded in [the calibration reading](moe_sampler.md) and [the fidelity diagnostic](moe_sampler_fidelity.md): `candidate_within_gates` at the frozen seed 0, measured, not certified; not robust across seeds (added after the result, 2026-10-18, at `d3b9dab1`) and not a basis for a pin |

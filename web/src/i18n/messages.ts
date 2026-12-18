@@ -87,7 +87,7 @@ const en = {
     xray: "League X-Ray",
     llmopt: "DecisionOPT",
     duel: "Head to Head",
-    chips: "Chips and Transfers",
+    chips: "Chip Calendar",
     history: "Weekly History",
     fixtures: "Fixtures",
     contribute: "Contribute",
@@ -260,6 +260,8 @@ const en = {
     title: "Where is my FPL ID?",
     league:
       "Sign in on the FPL site and open your league under Leagues & Cups. Your league ID is the number after /leagues/ in the address:",
+    entry:
+      "Sign in on the FPL site and open Points. Your team's number is the one after /entry/ in the address:",
     newTab: "opens in a new tab",
   },
   reminder: {
@@ -295,24 +297,12 @@ const en = {
     otherLeague: "Enter a Different League Number",
     empty: "This league's member list is empty.",
   },
-  memberResources: {
-    transfersTitle: "Free Transfers",
-    chipsTitle: "Chips",
-    halves: { first_half: "First half", second_half: "Second half" },
-    states: {
-      available: "Available",
-      used: "Used",
-      expired: "Expired",
-      not_yet: "Not Open Yet",
-    },
-  },
   leagueMembers: {
     loading: "Loading league members…",
-    deviceButton: "Compute on This Device",
     deviceSolving: "Computing on this device…",
     deviceRefused: "This device found no plan for this selection.",
     deviceFailed: "The computation on this device did not run.",
-    computeButton: "Compute",
+    computeButton: "Compute this week's plan",
     computeRequesting: "Sending the request…",
     computeQueued: "Queued",
     computeRunning: "Computing",
@@ -321,7 +311,7 @@ const en = {
     computeFailed: "The computation did not finish.",
     adviceBaselineWhileComputing:
       "This is the published pure-points, one-week plan; the requested combination is not ready yet.",
-    adviceRequestHint: "You can ask for it with Compute in the plan.",
+    adviceRequestHint: "You can ask for it from the plan settings.",
     viewerYouBadge: "you",
     strategies: {
       "saf-puan": {
@@ -390,7 +380,6 @@ const en = {
     backToMembers: "← League members",
     memberSquad: "Your Current Squad",
     toolEmpty: "Nothing here for this week.",
-    decisionCompute: "Compute this week's plan",
     bench: "Bench",
     emptySquad: "No squad is available for this member.",
     noMove: "This plan recommends no transfers.",
@@ -513,7 +502,6 @@ const en = {
     captainMark: "C",
     viceMark: "V",
     advancedSettings: "Advanced Settings",
-    chipsAndTransfers: "Chips and Free Transfers",
     // The squad the plan fields, drawn on the pitch, and the fixture rail beside it.
     squadAfterTitle: "Squad After the Transfers",
     squadOwnPoints: (points: string) => `${points} xP`,
@@ -543,13 +531,6 @@ const en = {
     railPlayer: "Player",
     railLoading: "Reading the fixture calendar.",
     // Direction D's league table page: the viewer's chips and chaser.
-    chipsHalfNote: "Second-half chips are not open yet.",
-    chipLine: {
-      available: "ready",
-      used: (gameweek: number) => `used · gameweek ${gameweek}`,
-      expired: "expired",
-      not_yet: "not open yet",
-    },
     followerLabel: "Chasing you:",
     followerBehind: (points: string) => `${points} point${points === "1" ? "" : "s"} behind.`,
     followerLevel: "level on points.",
@@ -665,7 +646,7 @@ const tr: MessageSchema<typeof en> = {
     xray: "Lig Röntgeni",
     llmopt: "DecisionOPT",
     duel: "Rakiple yan yana",
-    chips: "Çipler ve transferler",
+    chips: "Çip takvimi",
     history: "Haftalık geçmiş",
     fixtures: "Fikstür",
     contribute: "Katkıda bulun",
@@ -821,6 +802,8 @@ const tr: MessageSchema<typeof en> = {
     title: "FPL ID'm nerede?",
     league:
       "FPL sitesine giriş yap ve Leagues & Cups bölümünden ligini aç. Lig numaran, adreste /leagues/ kısmından sonraki sayıdır:",
+    entry:
+      "FPL sitesine giriş yap ve Points sayfasını aç. Takım numaran, adreste /entry/ kısmından sonraki sayıdır:",
     newTab: "yeni sekmede açılır",
   },
   reminder: {
@@ -856,23 +839,11 @@ const tr: MessageSchema<typeof en> = {
     otherLeague: "Başka bir lig numarası gir",
     empty: "Bu ligin üye listesi boş.",
   },
-  memberResources: {
-    transfersTitle: "Ücretsiz transfer hakkı",
-    chipsTitle: "Çipler",
-    halves: { first_half: "İlk yarı", second_half: "İkinci yarı" },
-    states: {
-      available: "Hazır",
-      used: "Kullanıldı",
-      expired: "Süresi doldu",
-      not_yet: "Açılmadı",
-    },
-  },
   leagueMembers: {
-    deviceButton: "Bu cihazda hesapla",
     deviceSolving: "Bu cihazda hesaplanıyor…",
     deviceRefused: "Bu cihaz bu seçim için plan bulamadı.",
     deviceFailed: "Bu cihazdaki hesap çalışmadı.",
-    computeButton: "Hesapla",
+    computeButton: "Haftanın planını çıkar",
     computeRequesting: "İstek gönderiliyor…",
     computeQueued: "Kuyrukta",
     computeRunning: "Hesaplanıyor",
@@ -881,7 +852,7 @@ const tr: MessageSchema<typeof en> = {
     computeFailed: "Hesap tamamlanamadı.",
     adviceBaselineWhileComputing:
       "Bu, yayınlanmış saf puan / 1 hafta planı; istenen kombinasyon henüz hazır değil.",
-    adviceRequestHint: "Plandaki Hesapla ile isteyebilirsin.",
+    adviceRequestHint: "Plan ayarlarından isteyebilirsin.",
     viewerYouBadge: "sen",
     strategies: {
       "saf-puan": {
@@ -950,7 +921,6 @@ const tr: MessageSchema<typeof en> = {
     backToMembers: "← Lig üyeleri",
     memberSquad: "Şu anki kadron",
     toolEmpty: "Bu hafta için burada bir şey yok.",
-    decisionCompute: "Haftanın planını çıkar",
     bench: "Yedekler",
     emptySquad: "Bu üye için kadro bulunmuyor.",
     noMove: "Bu plan transfer önermiyor.",
@@ -1054,7 +1024,6 @@ const tr: MessageSchema<typeof en> = {
     captainMark: "C",
     viceMark: "V",
     advancedSettings: "Gelişmiş ayarlar",
-    chipsAndTransfers: "Çipler ve transfer hakkı",
     squadAfterTitle: "Kadro, transferlerden sonra",
     squadOwnPoints: (pointsValue) => `${pointsValue} beklenen puan`,
     pointsUnitAbbreviation: "xP",
@@ -1076,13 +1045,6 @@ const tr: MessageSchema<typeof en> = {
     railWeekColumn: (gameweek) => `${gameweek}. hafta`,
     railPlayer: "Oyuncu",
     railLoading: "Fikstür takvimi okunuyor.",
-    chipsHalfNote: "İkinci yarı çipleri henüz açılmadı.",
-    chipLine: {
-      available: "hazır",
-      used: (gameweek) => `kullanıldı · ${gameweek}. hafta`,
-      expired: "süresi doldu",
-      not_yet: "henüz açılmadı",
-    },
     followerLabel: "Takipçin:",
     followerBehind: (points) => `${points} puan geride.`,
     followerLevel: "aynı puanda.",

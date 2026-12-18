@@ -1,0 +1,38 @@
+/* The chips a team has left: small plates in the board's colours, an outline for a played one. */
+
+.boxes {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  /* The poster face sits high in its line. */
+  padding-top: 1px;
+  font: 400 14px / 1 var(--font-poster);
+}
+
+.box[data-left] {
+  border-color: var(--color-board);
+  background: var(--color-board);
+  color: var(--color-mark);
+}
+
+@media (max-width: 599.98px) {
+  .boxes {
+    gap: 3px;
+  }
+
+  .box {
+    width: 22px;
+    height: 18px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+}

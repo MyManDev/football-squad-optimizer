@@ -73,6 +73,7 @@ def device_plan_table(
     optimization: OptimizationConfig | None = None,
     top100: Top100Counts | None = None,
     horizon: Mapping[str, object] | None = None,
+    club_weeks: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """The capture's table and rules, as the member path's solver receives them.
 
@@ -87,6 +88,10 @@ def device_plan_table(
     it solves: the server breaks ties between equal plans by rank in that order, and a
     device that reorders the table would resolve the same tie differently.
 
+    With ``club_weeks``, what each club's coming gameweeks are worth to its players against
+    this week (``application.club_weeks``). No plan is chosen on it: the page's chip calendar
+    compares weeks with it.
+
     A sale price is published for the held fifteen only; the planner fills a non-held
     player's with the buy price, which the one-week answer never uses since a player not
     held cannot be sold. No per-week transfer cap applies under the member policy.
@@ -97,6 +102,7 @@ def device_plan_table(
         "contract_version": DEVICE_PLAN_CONTRACT_VERSION,
         "league_id": int(league_id),
         **body,
+        **({"club_weeks": dict(club_weeks)} if club_weeks is not None else {}),
         **({"horizon": dict(horizon)} if horizon is not None else {}),
     }
 
@@ -110,6 +116,7 @@ def device_plan_capture_table(
     optimization: OptimizationConfig | None = None,
     top100: Top100Counts | None = None,
     horizon: Mapping[str, object] | None = None,
+    club_weeks: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """The capture's table once for every league of the run (contract v2).
 
@@ -169,6 +176,7 @@ def device_plan_capture_table(
         **{key: value for key, value in body.items() if key not in ("rules", "players")},
         "rules": body_rules,
         "players": players,
+        **({"club_weeks": dict(club_weeks)} if club_weeks is not None else {}),
         **({"horizon": dict(horizon)} if horizon is not None else {}),
     }
 

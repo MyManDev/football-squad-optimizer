@@ -33,6 +33,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from squadopt.application.chip_forecast_publication import forecast_source
+from squadopt.application.club_weeks import club_weeks
 from squadopt.application.device_plan import (
     DEVICE_PLAN_DOCUMENT,
     device_plan_capture_table,
@@ -172,8 +174,13 @@ def add_device_plan_inputs(
         for _, row in inputs.players.iterrows()
     }
 
+    coming_weeks = club_weeks(forecast_source(snapshot).calendar, gameweek=gameweek)
     table_document = device_plan_capture_table(
-        inputs, projection, rules, bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD]
+        inputs,
+        projection,
+        rules,
+        bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
+        club_weeks=coming_weeks,
     )
     remedy = _table_remedy(site_data_root, snapshot_id)
     check_device_plan_table(site_data_root, snapshot_id, table_document, remedy=remedy)
@@ -204,7 +211,9 @@ def add_device_plan_inputs(
             file=out,
         )
 
-    document = device_plan_table(inputs, projection, rules, league_id=league_id)
+    document = device_plan_table(
+        inputs, projection, rules, league_id=league_id, club_weeks=coming_weeks
+    )
     _write(
         league_dir / DEVICE_PLAN_DOCUMENT,
         {

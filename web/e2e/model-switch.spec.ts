@@ -80,7 +80,7 @@ async function switchModel(browser: Browser, reducedMotion: "reduce" | "no-prefe
   await page.locator("main details summary", { hasText: COPY.advancedSettings }).click();
   await page.getByRole("radio", { name: COPY.modelNames.football }).click();
   await expect(page).toHaveURL(/model=football/);
-  await page.getByRole("button", { name: "Hesapla", exact: true }).click();
+  await page.getByRole("button", { name: "Haftanın planını çıkar", exact: true }).click();
   const line = page.locator("[data-model-change]");
   await expect(line).toBeVisible();
   await atRest(page);

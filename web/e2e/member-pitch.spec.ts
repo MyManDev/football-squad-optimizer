@@ -520,7 +520,9 @@ for (const [width, height] of [
   [1366, 768],
   [1280, 720],
 ] as const)
-  test(`the settings keep Hesapla unobscured at ${width}x${height}`, async ({ page }) => {
+  test(`the settings keep the compute button unobscured at ${width}x${height}`, async ({
+    page,
+  }) => {
     await open(page, width, height, twoMoves());
     const compute = page
       .locator("#plan-settings")

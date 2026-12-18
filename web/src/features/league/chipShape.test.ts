@@ -1,33 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { CHIP_NAMES, currentChipHalf, knownChips, viewerChipLines } from "./chipShape";
+import { CHIP_NAMES, chipsLeft, heldChips, knownChips, SECOND_CHIPS_FROM } from "./chipShape";
+import { shippedDevicePlanLines } from "../../testSupport/shippedDevicePlanTables";
+import { PUBLIC_ROOT } from "../../testSupport/shippedTrees";
 import type { ChipWindowState, EntryChipAvailability, EntrySquad } from "./types";
-
-function chips(gameweek: number): EntryChipAvailability {
-  return {
-    known: true,
-    gameweek,
-    states: {
-      wildcard: {
-        first_half: { state: "available", gameweek: null, start_event: 2, stop_event: 19 },
-        second_half: { state: "not_yet", gameweek: null, start_event: 20, stop_event: 38 },
-      },
-      "3xc": {
-        first_half: { state: "used", gameweek: 4, start_event: 1, stop_event: 19 },
-        second_half: null,
-      },
-    },
-  };
-}
-
-describe("the half of the season the chips are read in", () => {
-  it("is the first half through the last first-half window, the second after it", () => {
-    expect(currentChipHalf(chips(1))).toBe("first_half");
-    expect(currentChipHalf(chips(6))).toBe("first_half");
-    expect(currentChipHalf(chips(19))).toBe("first_half");
-    expect(currentChipHalf(chips(20))).toBe("second_half");
-  });
-});
 
 const FIRST: ChipWindowState = {
   state: "available",
@@ -58,53 +37,97 @@ describe("the chips a page can state", () => {
     const unknowing = squad();
     unknowing.chips!.known = false;
     expect(knownChips(unknowing)).toBeNull();
-    expect(viewerChipLines(unknowing)).toBeNull();
+    expect(heldChips(unknowing.chips, 6)).toBeNull();
     expect(knownChips({ gameweek: 6 })).toBeNull();
-    expect(viewerChipLines({ gameweek: 6 })).toBeNull();
+    expect(heldChips(undefined, 6)).toBeNull();
+  });
+});
+
+describe("the chips a member holds", () => {
+  const names = (chips: EntrySquad["chips"], gameweek = 6) =>
+    heldChips(chips, gameweek)?.map((chip) => chip.name);
+
+  it("are the ones ready in this gameweek, each with the last week it can be played in", () => {
+    const { chips } = squad({
+      wildcard: { first_half: { ...FIRST, state: "used", gameweek: 3 }, second_half: SECOND },
+    });
+    expect(heldChips(chips, 6)).toEqual([
+      { name: "freehit", lastGameweek: 19 },
+      { name: "bboost", lastGameweek: 19 },
+      { name: "3xc", lastGameweek: 19 },
+    ]);
   });
 
-  it("lists the viewer's chips for the half being played, in the table's order", () => {
-    const shown = viewerChipLines(squad())!;
-    expect(shown.half).toBe("first_half");
-    expect(shown.lines.map((line) => line.chip)).toEqual(["wildcard", "freehit", "3xc", "bboost"]);
-    expect(shown.lines.every((line) => line.window === FIRST)).toBe(true);
+  it("change with the half, at the week its windows open", () => {
+    const { chips } = squad({
+      bboost: { first_half: { ...FIRST, state: "used", gameweek: 3 }, second_half: SECOND },
+    });
+    expect(names(chips, 19)).toEqual(["wildcard", "freehit", "3xc"]);
+    expect(heldChips(chips, 20)).toEqual(CHIP_NAMES.map((name) => ({ name, lastGameweek: 38 })));
   });
 
-  it("leaves out a chip with no window in the half, or one the document does not know", () => {
-    const shown = viewerChipLines(
-      squad({
-        freehit: { first_half: null, second_half: SECOND },
-        "3xc": { first_half: { ...FIRST, state: "unknown" }, second_half: SECOND },
-      }),
-    )!;
-    expect(shown.lines.map((line) => line.chip)).toEqual(["wildcard", "bboost"]);
+  it("have a Free Hit wait a week where the one before was played the week before", () => {
+    const ready: ChipWindowState = { ...SECOND, state: "available" };
+    const gone: ChipWindowState = { ...FIRST, state: "expired" };
+    const { chips } = squad(
+      {
+        wildcard: { first_half: gone, second_half: { ...SECOND, state: "used", gameweek: 20 } },
+        freehit: { first_half: { ...FIRST, state: "used", gameweek: 19 }, second_half: SECOND },
+        bboost: { first_half: gone, second_half: ready },
+        "3xc": { first_half: gone, second_half: ready },
+      },
+      20,
+    );
+    expect(heldChips(chips, 20)).toEqual([
+      { name: "freehit", lastGameweek: 38, opens: 21 },
+      { name: "bboost", lastGameweek: 38 },
+      { name: "3xc", lastGameweek: 38 },
+    ]);
+    // A week later it waits for nothing.
+    expect(heldChips(chips, 21)?.[0]).toEqual({ name: "freehit", lastGameweek: 38 });
   });
 
-  it("has no lines at all when no chip has a known window in the half", () => {
-    const none = { first_half: null, second_half: SECOND };
-    expect(
-      viewerChipLines(squad({ wildcard: none, freehit: none, bboost: none, "3xc": none })),
-    ).toBeNull();
+  it("are not known while one window is not", () => {
+    const { chips } = squad({
+      "3xc": { first_half: { ...FIRST, state: "unknown" }, second_half: SECOND },
+    });
+    expect(heldChips(chips, 6)).toBeNull();
+  });
+});
+
+describe("the chips a team has left", () => {
+  const played = [
+    { name: "bboost", event: 4 },
+    { name: "wildcard", event: 11 },
+  ];
+
+  it("are the half's own set, less the ones played in it", () => {
+    expect(chipsLeft("2026-27", 16, [])).toEqual([...CHIP_NAMES]);
+    expect(chipsLeft("2026-27", 16, played)).toEqual(["freehit", "3xc"]);
+    expect(chipsLeft("2026-27", 19, played)).toEqual(["freehit", "3xc"]);
+    // The second set opens whole, and a chip of it is spent on its own.
+    expect(chipsLeft("2026-27", 20, played)).toEqual([...CHIP_NAMES]);
+    expect(chipsLeft("2026-27", 26, [...played, { name: "bboost", event: 25 }])).toEqual([
+      "wildcard",
+      "freehit",
+      "3xc",
+    ]);
   });
 
-  it("says the second half is closed only in the first half, and only of every chip", () => {
-    expect(viewerChipLines(squad())!.secondHalfClosed).toBe(true);
-    expect(
-      viewerChipLines(squad({ wildcard: { first_half: FIRST, second_half: null } }))!
-        .secondHalfClosed,
-    ).toBe(false);
-    const second = viewerChipLines(
-      squad(
-        {
-          wildcard: {
-            first_half: FIRST,
-            second_half: { ...SECOND, state: "available" },
-          },
-        },
-        20,
-      ),
-    )!;
-    expect(second.half).toBe("second_half");
-    expect(second.secondHalfClosed).toBe(false);
+  it("are none once the last deadline has passed, and not known for another season", () => {
+    expect(chipsLeft("2026-27", 39, [])).toEqual([]);
+    expect(chipsLeft("2031-32", 16, [])).toBeNull();
+  });
+
+  it("change sets at the gameweek the shipped table's own rules name", () => {
+    for (const { devicePlan } of shippedDevicePlanLines()) {
+      const table = JSON.parse(readFileSync(join(PUBLIC_ROOT, "data", String(devicePlan)), "utf-8"))
+        .payload as { season: string; rules: { chips: { name: string; start_event: number }[] } };
+      const starts = table.rules.chips
+        .filter((chip) => CHIP_NAMES.some((name) => name === chip.name))
+        .map((chip) => chip.start_event)
+        .filter((start) => start > 2);
+      expect(new Set(starts)).toEqual(new Set([SECOND_CHIPS_FROM[table.season]]));
+    }
   });
 });

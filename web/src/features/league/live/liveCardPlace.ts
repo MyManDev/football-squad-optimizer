@@ -30,7 +30,7 @@ import { weekState } from "../../../lib/weekState";
 import type { FixturesPayload } from "../../fixtures/types";
 import { MATCH_WINDOW_MS } from "../../liveScore/liveWindow";
 import type { MemberWeek } from "../../liveScore/weekLive";
-import { forecastSource } from "../device/chipForecast/member";
+import { clubIdsByName } from "../clubIds";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
 import type { BundleReason, ForwarderResult } from "../forwarder/client";
 import type { FplEntryBundle } from "../forwarder/documents";
@@ -78,15 +78,11 @@ function scorable(
   if (table.contract_version !== DEVICE_PLAN_TABLE_CONTRACT_VERSION) return false;
   const players = new Map(table.players.map((player) => [player.element_id, player]));
   if (players.size !== table.players.length) return false;
-  const calendar = forecastSource(fixtures);
-  if (calendar === null || calendar.unavailable_reason !== null) return false;
+  const clubIds = clubIdsByName(fixtures);
+  if (clubIds === null) return false;
   return member.pick_order.every((elementId) => {
     const player = players.get(elementId);
-    return (
-      player !== undefined &&
-      POSITIONS.includes(player.position) &&
-      calendar.club_ids_by_name.has(player.team)
-    );
+    return player !== undefined && POSITIONS.includes(player.position) && clubIds.has(player.team);
   });
 }
 

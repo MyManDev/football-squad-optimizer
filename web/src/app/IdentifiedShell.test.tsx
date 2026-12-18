@@ -62,11 +62,18 @@ function open(path: string) {
 const sidebar = () => within(screen.getByRole("complementary", { name: TR.sidebar }));
 
 describe("the identified shell", () => {
-  it("opens LLMOPT for the standalone team alongside the find-league link", () => {
+  it("opens the standalone team's own pages alongside the find-league link", () => {
     claimIn();
     open("/entry/123");
     expect(sidebar().queryByText("Deniz Aral")).toBeNull();
-    expect(sidebar().queryByRole("link", { name: TR.thisWeek })).toBeNull();
+    expect(sidebar().getByRole("link", { name: TR.thisWeek })).toHaveAttribute(
+      "href",
+      "/entry/123",
+    );
+    expect(sidebar().getByRole("link", { name: TR.chips })).toHaveAttribute(
+      "href",
+      "/entry/123/chips",
+    );
     expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute("href", "/");
     expect(sidebar().getByRole("link", { name: TR.llmopt })).toHaveAttribute(
       "href",

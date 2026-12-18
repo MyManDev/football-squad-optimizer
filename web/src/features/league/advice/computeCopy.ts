@@ -9,7 +9,7 @@ import type { WaitingPhase } from "./useAdviceJob";
  * loads with the member page and not with every first visit. The honesty sweep
  * (`i18n/messagesNoProbability.test.ts`) walks it entry by entry, functions called.
  *
- * What it may say: that a selection can be computed now, that the page can be left open,
+ * What it may say: that a selection has to be changed first, that the page can be left open,
  * where a waiting job stands, and, when something fails, what happened in a sentence the
  * member can act on. A job's progress is the share of its stages solved, never a guess from
  * the clock. A failure is said from the service's stable code, or in the general sentence
@@ -17,10 +17,8 @@ import type { WaitingPhase } from "./useAdviceJob";
  * never shown.
  */
 export interface ComputeCopy {
-  serverButton: string;
   /** How these words write a number. */
   locale: string;
-  notPrecomputed: string;
   notComputable: string;
   leaveOpen: string;
   /** A queued job's place in line, said after the word for queued. */
@@ -28,23 +26,18 @@ export interface ComputeCopy {
   queueAhead: (count: number) => string;
   /** The workers at work out of those alive. */
   workersBusy: (busy: number, total: number) => string;
-  /** The service is down and nothing is published here, but the member's device solves it. */
-  serviceUnreachableDevice: string;
   rateLimitedFor: (seconds: number) => string;
   failures: Record<string, string> & { unknown: string };
 }
 
 const en: ComputeCopy = {
-  serverButton: "Compute on server",
   locale: "en-GB",
-  notPrecomputed: "You can compute it now.",
-  notComputable: "Change the selection to use Compute.",
+  notComputable: "Choose other settings to compute a plan.",
   leaveOpen: "You can leave this page open; the plan appears here when the computation finishes.",
   queueNext: "yours is next",
   queueAhead: (count) =>
     count === 1 ? "1 computation ahead of yours" : `${count} computations ahead of yours`,
   workersBusy: (busy, total) => `Workers busy: ${busy}/${total}`,
-  serviceUnreachableDevice: "This selection can be computed on this device.",
   rateLimitedFor: (seconds) =>
     `Too many requests arrived in a short time. Try again in about ${seconds} seconds.`,
   failures: {
@@ -58,11 +51,10 @@ const en: ComputeCopy = {
       "This member cannot play the chosen chip this gameweek. Choose another chip or no chip.",
     UNKNOWN_ENTRY: "The service could not find this member in the league.",
     UNKNOWN_STRATEGY: "The service does not compute this plan.",
-    NOT_COMPUTED:
-      "The computation finished but its result was not found. You can press Compute again.",
-    NOT_FOUND: "The service no longer knows this computation. You can press Compute again.",
-    IDEMPOTENCY_CONFLICT: "The request collided with another one. You can press Compute again.",
-    REQUEST_CONFLICT: "The request collided with another one. You can press Compute again.",
+    NOT_COMPUTED: "The computation finished but its result was not found. You can try again.",
+    NOT_FOUND: "The service no longer knows this computation. You can try again.",
+    IDEMPOTENCY_CONFLICT: "The request collided with another one. You can try again.",
+    REQUEST_CONFLICT: "The request collided with another one. You can try again.",
     RATE_LIMITED: "Too many requests arrived in a short time. Wait a little and try again.",
     OPEN_JOB_LIMITED:
       "This connection already has several computations open. Wait for one to finish, then try again.",
@@ -76,25 +68,22 @@ const en: ComputeCopy = {
     ENTRY_NOT_IN_CAPTURE: "No squad for this member.",
     PLAN_NOT_FOUND: "The service found no plan for this selection.",
     SWITCH_INPUTS_CHANGED:
-      "The Top 100 selections or the club news were refreshed while this was computing. Press Compute again.",
-    REQUEST_UNREADABLE: "The service could not read the request. You can press Compute again.",
+      "The Top 100 selections or the club news were refreshed while this was computing. Try again.",
+    REQUEST_UNREADABLE: "The service could not read the request. You can try again.",
     PATIENCE_EXHAUSTED:
-      "The computation took longer than this page waits. If the service has finished since, pressing Compute again brings the result at once.",
+      "The computation took longer than this page waits. If the service has finished since, trying again brings the result at once.",
     ANSWER_OTHER_CAPTURE: "Reload the page and try again.",
     unknown: "The computation did not complete.",
   },
 };
 
 const tr: ComputeCopy = {
-  serverButton: "Sunucuda hesapla",
   locale: "tr-TR",
-  notPrecomputed: "Şimdi hesaplatabilirsin.",
-  notComputable: "Hesapla için seçimi değiştir.",
+  notComputable: "Plan çıkarmak için başka ayar seç.",
   leaveOpen: "Sayfayı açık bırakabilirsin; hesap bitince plan burada görünür.",
   queueNext: "sıradaki hesap senin",
   queueAhead: (count) => `önünde ${count} hesap var`,
   workersBusy: (busy, total) => `Çalışan işçi: ${busy}/${total}`,
-  serviceUnreachableDevice: "Bu seçim bu cihazda hesaplanabilir.",
   rateLimitedFor: (seconds) =>
     `Kısa sürede çok fazla istek geldi. Yaklaşık ${seconds} saniye sonra yeniden dene.`,
   failures: {
@@ -107,10 +96,10 @@ const tr: ComputeCopy = {
     CHIP_NOT_HELD: "Bu üye seçilen çipi bu hafta oynayamıyor. Başka bir çip seç ya da çipi kapat.",
     UNKNOWN_ENTRY: "Servis bu üyeyi ligde bulamadı.",
     UNKNOWN_STRATEGY: "Servis bu planı hesaplamıyor.",
-    NOT_COMPUTED: "Hesap bitti ama sonucu bulunamadı. Yeniden Hesapla'ya basabilirsin.",
-    NOT_FOUND: "Servis bu hesabı artık tanımıyor. Yeniden Hesapla'ya basabilirsin.",
-    IDEMPOTENCY_CONFLICT: "İstek başka bir istekle çakıştı. Yeniden Hesapla'ya basabilirsin.",
-    REQUEST_CONFLICT: "İstek başka bir istekle çakıştı. Yeniden Hesapla'ya basabilirsin.",
+    NOT_COMPUTED: "Hesap bitti ama sonucu bulunamadı. Yeniden deneyebilirsin.",
+    NOT_FOUND: "Servis bu hesabı artık tanımıyor. Yeniden deneyebilirsin.",
+    IDEMPOTENCY_CONFLICT: "İstek başka bir istekle çakıştı. Yeniden deneyebilirsin.",
+    REQUEST_CONFLICT: "İstek başka bir istekle çakıştı. Yeniden deneyebilirsin.",
     RATE_LIMITED: "Kısa sürede çok fazla istek geldi. Biraz bekleyip yeniden dene.",
     OPEN_JOB_LIMITED:
       "Bu bağlantıda zaten birkaç hesaplama açık. Birinin bitmesini bekleyip yeniden dene.",
@@ -123,10 +112,10 @@ const tr: ComputeCopy = {
     ENTRY_NOT_IN_CAPTURE: "Bu üyenin kadrosu yok.",
     PLAN_NOT_FOUND: "Servis bu seçim için plan bulamadı.",
     SWITCH_INPUTS_CHANGED:
-      "Hesap sürerken Top 100 seçimleri ya da kulüp haberleri yenilendi. Yeniden Hesapla'ya bas.",
-    REQUEST_UNREADABLE: "Servis isteği okuyamadı. Yeniden Hesapla'ya basabilirsin.",
+      "Hesap sürerken Top 100 seçimleri ya da kulüp haberleri yenilendi. Yeniden dene.",
+    REQUEST_UNREADABLE: "Servis isteği okuyamadı. Yeniden deneyebilirsin.",
     PATIENCE_EXHAUSTED:
-      "Hesap bu sayfanın beklediğinden uzun sürdü. Servis o arada bitirdiyse, yeniden Hesapla'ya basınca sonuç hemen gelir.",
+      "Hesap bu sayfanın beklediğinden uzun sürdü. Servis o arada bitirdiyse, yeniden deneyince sonuç hemen gelir.",
     ANSWER_OTHER_CAPTURE: "Sayfayı yenileyip yeniden dene.",
     unknown: "Hesap tamamlanamadı.",
   },

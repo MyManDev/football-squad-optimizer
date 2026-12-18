@@ -34,6 +34,7 @@ export function useMemberAdviceView(
     capabilities = null,
     computeService = "static",
     deviceDependencies,
+    fixtures = null,
   }: LeagueMemberViewProps,
   searchParams: URLSearchParams,
 ) {
@@ -88,7 +89,7 @@ export function useMemberAdviceView(
   const job = useAdviceJob(adviceClient, baselineAvailable, view.source_snapshot_id);
   // The chip the page shows is the selection's; without the service's capabilities the
   // request carries none, so the device is asked for the selection, chip included.
-  const deviceJob = useDevicePlan(view, deviceRequestFor(selection), deviceDependencies);
+  const deviceJob = useDevicePlan(view, deviceRequestFor(selection), deviceDependencies, fixtures);
   // What the member asked for, chip and Top 100 weight included.
   const selectionKey = [
     adviceRequestKey(request),
@@ -114,13 +115,12 @@ export function useMemberAdviceView(
     reset();
     if (computeAvailable) resume?.(resumable.current);
   }, [requestKey, computeAvailable, reset, resume]);
-  // A run on the device, solving or finished, ends with a new selection here and when the
-  // member asks the service (below); a late index or advice read, or a baseline the service
-  // may now offer, leaves it as it is. The reset is read through a ref, so a caller's timers
-  // passed inline do not end it either.
-  useEffect(() => {
-    endDeviceRun.current();
-  }, [selectionKey]);
+  // A run on the device, solving or finished, ends with the selection it was made for, and when
+  // the member asks the service (below); a late index or advice read, or a baseline the service
+  // may now offer, leaves it as it is. It ends as the selection is left, before anything of the
+  // next one starts, so a page that starts a run of its own as it opens keeps it. The reset is
+  // read through a ref, so a caller's timers passed inline do not end it either.
+  useEffect(() => () => endDeviceRun.current(), [selectionKey]);
   useEffect(() => {
     if (readOnOpen) readCached?.(resumable.current);
   }, [requestKey, readOnOpen, readCached]);
@@ -255,7 +255,6 @@ export function useMemberAdviceView(
   return {
     entryId,
     selection,
-    indexReadable,
     selectionAvailable,
     computeAvailable,
     job: jobForPanel,

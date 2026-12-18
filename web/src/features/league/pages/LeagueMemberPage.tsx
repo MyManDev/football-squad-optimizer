@@ -40,7 +40,9 @@ export function LeagueMemberPage() {
   const params = useParams();
   const entryParam = params.entryId;
   const toolParam = params.tool;
-  const tool = isMemberTool(toolParam) ? toolParam : undefined;
+  // A team opened on its own has no rival to stand beside, so only its chips page.
+  const tool =
+    isMemberTool(toolParam) && (leagueId > 0 || toolParam === "chips") ? toolParam : undefined;
   const [searchParams] = useSearchParams();
   const { search } = useLocation();
   const {

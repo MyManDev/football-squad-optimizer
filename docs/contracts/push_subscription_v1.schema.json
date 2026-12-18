@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "push_subscription_v1",
-  "description": "A browser's request to be reminded before each deadline: the Push API subscription it holds, the language the notification speaks, and the page a tap on it opens. Sent with PUT to /api/v1/push/subscriptions on the site's host; nothing else about the visitor travels with it.",
+  "description": "A browser's request to be reminded before each deadline: the Push API subscription it holds, the language the notification speaks, the page a tap on it opens, and the chip it names. Sent with PUT to /api/v1/push/subscriptions on the site's host; nothing else about the visitor travels with it.",
   "type": "object",
   "additionalProperties": false,
   "required": ["contract_version", "endpoint", "keys", "language", "league_id", "entry_id"],
@@ -36,6 +36,16 @@
       "minimum": 0,
       "description": "The league the member's page is under; 0 for a team opened on its own."
     },
-    "entry_id": { "type": "integer", "minimum": 1, "description": "The member's FPL team number." }
+    "entry_id": { "type": "integer", "minimum": 1, "description": "The member's FPL team number." },
+    "chip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gameweek", "name"],
+      "description": "The chip the member's calendar plays and the gameweek it plays it in. Absent where it plays none this week, or has not been opened.",
+      "properties": {
+        "gameweek": { "type": "integer", "minimum": 1, "maximum": 38 },
+        "name": { "enum": ["wildcard", "freehit", "bboost", "3xc"] }
+      }
+    }
   }
 }

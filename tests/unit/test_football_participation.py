@@ -261,7 +261,7 @@ def test_decision_information_revision_follows_the_news_rule_only_where_news_is_
 ):
     """A plan shown under the old rule must be told it is stale by the information revision."""
 
-    from squadopt.platform import advice_switches
+    from squadopt.platform.backend import switch_identity as identity
 
     forecast, _, words = _world()
     bound = AdviceSwitchInputs(football=forecast, manager_words=words, rotation_table_sha256="a")
@@ -269,7 +269,7 @@ def test_decision_information_revision_follows_the_news_rule_only_where_news_is_
     before_bound = bound.decision_information("snap")["revision"]
     before_unbound = unbound.decision_information("snap")["revision"]
 
-    monkeypatch.setattr(advice_switches, "MANAGERS_WORD_RULE_VERSION", "managers_word_rule_v99")
+    monkeypatch.setattr(identity, "MANAGERS_WORD_RULE_VERSION", "managers_word_rule_v99")
 
     assert bound.decision_information("snap")["revision"] != before_bound
     assert unbound.decision_information("snap")["revision"] == before_unbound

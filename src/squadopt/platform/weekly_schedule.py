@@ -37,6 +37,14 @@ always is, first acquires the week's club news in this process and passes it to 
 manager's word; a morning run is a Tuesday-kind run with no club news (D3 on #1243) and no
 manager's word, so its pages offer none.
 
+A run takes its gameweek from the bootstrap and its season from the site data in the checkout.
+Once the game opens its next season the two are for different seasons, and the gate refuses,
+naming both: a run would put the new season's week under the old season's name. No option
+passes this. The weekly command serves gameweeks 2 to 38, so a person decides and publishes a
+new season's first gameweek by hand (``docs/opening_week_runbook.md``) and then pulls the
+checkout, which the gate itself pulls only at the start of a run. From then on the two agree
+and the gate starts the season's runs.
+
 A final run that club news refuses leaves a second marker,
 ``started/final-<season>-gw<NN>-news-refused-<stamp>.json``, and starts once more at the first
 tick `NEWS_AGAIN_MINUTES` after the refusal while a run still fits before the deadline, under
@@ -99,6 +107,7 @@ from squadopt.data.sources.fpl_live import (
     scored_gameweeks,
 )
 from squadopt.data.timestamps import as_instant
+from squadopt.live.recommendation import season_from_bootstrap
 from squadopt.platform import club_news_acquire, weekly_release
 from squadopt.platform.fpl_capture import ENDPOINTS, fetch
 from squadopt.platform.weekly_journal import WeeklyJournalError, inspect_run
@@ -449,6 +458,23 @@ def published_season(workspace: Path) -> str:
     if not isinstance(season, str):
         raise ScheduleError(f"{workspace / FIXTURES} names no payload.season.")
     return season
+
+
+def check_season(published: str, bootstrap: bytes) -> None:
+    """Refuse a bootstrap of another season than `published`, the one the site data is for.
+
+    Refusing changes nothing, so the checkout is not pulled here: a run started by hand may be
+    using it. The message says what a person does instead.
+    """
+
+    served = season_from_bootstrap(bootstrap)
+    if served != published:
+        raise ScheduleError(
+            f"The bootstrap is for season {served} and the site data in the gate's checkout for "
+            f"season {published}. The gate starts runs once both are for the same season. A new "
+            "season's first gameweek is decided and published by hand, and the checkout is "
+            "pulled after it."
+        )
 
 
 def fpl_bootstrap() -> bytes:
@@ -1137,6 +1163,7 @@ def main(
             bootstrap = read_bootstrap()  # held in memory: a dry run writes nothing
         else:
             bootstrap = cached_bootstrap(state / "bootstrap.json", now, read_bootstrap)
+        check_season(season, bootstrap)
         events = schedule_events(bootstrap)
         markers = started_markers(state / "started")
         settled = scored_gameweeks(bootstrap)
