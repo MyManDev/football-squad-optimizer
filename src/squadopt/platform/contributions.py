@@ -11,6 +11,8 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+from squadopt.data.player_catalog import validate_catalog as validate_catalog
+
 
 class ContributionsLimitedError(Exception):
     """The bounded community inbox cannot accept another observation yet."""

@@ -112,9 +112,6 @@ STORAGE_PORT_EDGES: tuple[str, ...] = (
     "squadopt.live.ledger -> squadopt.data._long_paths",
     "squadopt.live.ledger -> squadopt.data.atomic",
     "squadopt.live.ledger -> squadopt.data.snapshots",
-    "squadopt.live.recommendation -> squadopt.data.snapshots",
-    "squadopt.live.recommendation -> squadopt.data.sources.fpl_information",
-    "squadopt.live.rules -> squadopt.data.snapshots",
     "squadopt.live.tick -> squadopt.data.snapshots",
     "squadopt.features.evidence -> squadopt.data.snapshots",
     "squadopt.features.football_phase_inputs -> squadopt.data.snapshots",
@@ -140,7 +137,7 @@ BASELINE: dict[str, str] = {
 
 #: The size of `BASELINE` by source package. Lower a count when an entry leaves; raising one
 #: is the growth the ratchet refuses, so it cannot happen by adding an entry to both lists.
-BASELINE_SIZE = {"application": 59, "live": 9, "features": 13}
+BASELINE_SIZE = {"application": 59, "live": 6, "features": 13}
 
 
 def _contract(name: str) -> dict[str, Any]:

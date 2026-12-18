@@ -5,6 +5,17 @@
 
 export const LEAGUE_ROOT = "/league";
 
+/** The chip calendar's own address, where anyone types their team number. */
+export const CHIP_FINDER_ADDRESS = "/cip";
+
+/** The half-time report's own address, which no page links: the league is given it. */
+export const HALF_TIME_ADDRESS = "/devre-arasi";
+
+/** One member's half, which anybody may open. */
+export function halfTimeAddress(entryId: number): string {
+  return `${HALF_TIME_ADDRESS}/${entryId}`;
+}
+
 export function leagueAddress(leagueId: number): string {
   return `${LEAGUE_ROOT}/${leagueId}`;
 }
@@ -130,14 +141,18 @@ export function retiredMemberToolAddress(
   return leagueId > 0 ? memberAddress(leagueId, entryId, search) : entryAddress(entryId);
 }
 
-/** A member's tool page; `search` carries the plan, as on the decision page. */
+/**
+ * A member's tool page; `search` carries the plan, as on the decision page. A team opened on
+ * its own, league 0, has the chips page under its own address; the duel needs a league.
+ */
 export function memberToolAddress(
   leagueId: number,
   entryId: number | string,
   tool: MemberTool,
   search = "",
 ): string {
-  return `${memberAddress(leagueId, entryId)}/${tool}${search}`;
+  const team = leagueId > 0 ? memberAddress(leagueId, entryId) : entryAddress(entryId);
+  return `${team}/${tool}${search}`;
 }
 
 /** The league number an address under /league names, or null where it names none. */

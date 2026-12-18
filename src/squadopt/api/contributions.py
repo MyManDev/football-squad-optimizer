@@ -12,9 +12,12 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from jsonschema import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from squadopt.application.player_catalog import validate_catalog
 from squadopt.platform.advice_submit import client_address_bucket
-from squadopt.platform.contributions import ContributionsLimitedError, ContributionStore
+from squadopt.platform.contributions import (
+    ContributionsLimitedError,
+    ContributionStore,
+    validate_catalog,
+)
 
 
 class ContributionError(HTTPException):

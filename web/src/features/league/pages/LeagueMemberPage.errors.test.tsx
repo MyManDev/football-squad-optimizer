@@ -12,8 +12,6 @@ import {
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
-import { COMPUTE_COPY } from "../advice/computeCopy";
-import devicePlan from "../../../fixtures/device-plan/instances.json";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "../../../testSupport/league";
 import { memberAddress, membersAddress } from "../../../lib/leagueAddresses";
 import * as data from "../data";
@@ -180,79 +178,10 @@ describe.each(["tr", "en"] as const)("honest publication states in %s", (languag
         </MemoryRouter>
       </LanguageProvider>,
     );
-    // The panel stands in every state; a service that is down is mentioned only where the
-    // member's device can compute instead, and the example squad has no device plan.
+    // The button stands in every state, and a service that is down is not mentioned.
     expect(screen.getByRole("button", { name: copy.computeButton })).toBeInTheDocument();
-    expect(
-      screen.queryByText(COMPUTE_COPY[language].serviceUnreachableDevice),
-    ).not.toBeInTheDocument();
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
-
-  it.each([
-    ["published", false],
-    ["not-listed", true],
-    ["declared-unavailable", true],
-    ["index-missing", false],
-    ["index-error", false],
-    ["invalid-index", false],
-    ["loading", false],
-    ["published-missing", false],
-    ["unavailable", false],
-    ["rejected-context", false],
-    ["rejected-unreadable", false],
-  ] as const)(
-    "offers the device with the service down only where nothing is published: %s",
-    (kind, offered) => {
-      const base = mockEntrySquadEnvelopes[ENTRY]!;
-      const props: LeagueMemberViewProps = {
-        squad: {
-          ...base,
-          payload: {
-            ...base.payload,
-            device_plan: devicePlan.members[2]!.entry as never,
-          },
-        },
-        advice: structuredClone(mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1)),
-        index: structuredClone(mockEntryAdviceIndex(ENTRY).payload),
-        members: mockLeagueMembersEnvelope.payload.members,
-        computeService: "unreachable",
-      };
-      if (kind === "index-missing") {
-        props.index = null;
-        props.adviceIssue = kind;
-      }
-      if (kind === "index-error") props.adviceIssue = kind;
-      if (kind === "invalid-index") props.index!.gameweek += 1;
-      if (kind === "not-listed") props.index!.windows = { "saf-puan": [3] };
-      if (kind === "loading") props.adviceLoading = true;
-      if (kind === "published-missing" || kind === "unavailable") {
-        props.advice = null;
-        props.adviceIssue = kind;
-      }
-      if (kind === "rejected-context")
-        props.advice!.payload.source_snapshot_id = "different-capture";
-      if (kind === "rejected-unreadable")
-        props.advice!.payload.moves = null as unknown as EntryAdvice["moves"];
-      if (kind === "declared-unavailable")
-        props.index!.unavailable.push({
-          strategy: "saf-puan",
-          window: 1,
-          rival_entry_id: null,
-          reason: "not-computed",
-        });
-      render(
-        <LanguageProvider initialLanguage={language}>
-          <MemoryRouter initialEntries={[memberAddress(LEAGUE, ENTRY, "?mode=saf-puan&window=1")]}>
-            {withLeague(<LeagueMemberView {...props} />)}
-          </MemoryRouter>
-        </LanguageProvider>,
-      );
-      const note = screen.queryByRole("note");
-      if (offered) expect(note).toHaveTextContent(COMPUTE_COPY[language].serviceUnreachableDevice);
-      else expect(note).toBeNull();
-    },
-  );
 
   it.each(["plan", "control", "both", "neither"] as const)(
     "shows no proof caveat when %s proof is unfinished",

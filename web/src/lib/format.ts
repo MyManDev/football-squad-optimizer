@@ -117,6 +117,21 @@ export function deadlineLong(iso: string, locale = "en-GB", timeZone?: string): 
   return `${date} · ${parts.time}`;
 }
 
+/** The day a deadline falls on, for a plate: '10 Eki Cmt' in Turkish, 'Sat 10 Oct' in English. */
+export function dayShort(iso: string, locale = "en-GB", timeZone?: string): string {
+  const parts = deadlineParts(iso, locale, "short", timeZone);
+  if (parts === null) return iso;
+  return isTurkish(locale)
+    ? `${parts.day} ${parts.month} ${parts.weekday}`
+    : `${parts.weekday} ${parts.day} ${parts.month}`;
+}
+
+/** The same day without its weekday, for a narrower place still: '10 Eki', '10 Oct'. */
+export function dateShort(iso: string, locale = "en-GB", timeZone?: string): string {
+  const parts = deadlineParts(iso, locale, "short", timeZone);
+  return parts === null ? iso : `${parts.day} ${parts.month}`;
+}
+
 /**
  * The same deadline for a narrow line: '10 Eki Cmt 13:00' in Turkish, 'Sat 10 Oct 13:00'
  * in English.

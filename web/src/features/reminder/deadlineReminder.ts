@@ -19,6 +19,12 @@ export interface ReminderTarget {
   language: "tr" | "en";
 }
 
+/** The chip the member's own calendar plays, and the gameweek it plays it in. */
+export interface ReminderChip {
+  gameweek: number;
+  name: "wildcard" | "freehit" | "bboost" | "3xc";
+}
+
 /** What the page needs from the browser; a test hands in its own. */
 export interface ReminderBrowser {
   serviceWorker: Pick<ServiceWorkerContainer, "register" | "getRegistration"> | undefined;
@@ -65,7 +71,11 @@ function toBase64Url(buffer: ArrayBuffer | null): string {
 }
 
 /** The request body the Worker reads, from a subscription and the page it is for. */
-export function subscriptionBody(subscription: PushSubscription, target: ReminderTarget) {
+export function subscriptionBody(
+  subscription: PushSubscription,
+  target: ReminderTarget,
+  chip: ReminderChip | null = null,
+) {
   return {
     contract_version: SUBSCRIPTION_CONTRACT,
     endpoint: subscription.endpoint,
@@ -76,7 +86,21 @@ export function subscriptionBody(subscription: PushSubscription, target: Reminde
     language: target.language,
     league_id: target.leagueId,
     entry_id: target.entryId,
+    ...(chip === null ? {} : { chip }),
   };
+}
+
+function keep(
+  browser: ReminderBrowser,
+  subscription: PushSubscription,
+  target: ReminderTarget,
+  chip: ReminderChip | null = null,
+): Promise<Response> {
+  return browser.fetch(SUBSCRIPTIONS_PATH, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(subscriptionBody(subscription, target, chip)),
+  });
 }
 
 /** The subscription this browser holds for the site, if the service worker is registered. */
@@ -112,16 +136,22 @@ export async function enableReminder(
       userVisibleOnly: true,
       applicationServerKey: keyBytes(publicKey) as BufferSource,
     }));
-  const kept = await browser.fetch(SUBSCRIPTIONS_PATH, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(subscriptionBody(subscription, target)),
-  });
+  const kept = await keep(browser, subscription, target);
   if (!kept.ok) {
     await subscription.unsubscribe().catch(() => false);
     throw new Error(`subscribe ${kept.status}`);
   }
   return subscription;
+}
+
+/** Tells the Worker the chip this week's notification names, or that it names none. */
+export async function nameChip(
+  browser: ReminderBrowser,
+  target: ReminderTarget,
+  chip: ReminderChip | null,
+): Promise<boolean> {
+  const subscription = await currentSubscription(browser);
+  return subscription !== null && (await keep(browser, subscription, target, chip)).ok;
 }
 
 /** Turns the reminder off: the row at the Worker first, then the browser's subscription. */

@@ -11,7 +11,7 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from squadopt.application.capture_entries import CapturePicksProvider
+from squadopt.data.member_inputs import CapturePicksProvider
 from squadopt.platform.advice_cache import AdviceCacheConflictError, AdviceCacheRepository
 from squadopt.platform.advice_read import AdviceBackendNotReadyError, AdviceRequestContext
 

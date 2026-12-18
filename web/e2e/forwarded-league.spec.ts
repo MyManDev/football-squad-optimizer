@@ -6,7 +6,6 @@ import fixture from "../src/fixtures/device-plan/instances.json" with { type: "j
 import { bundleHolding, fixtureCaptureTable, STANDINGS_EXAMPLES } from "../src/fixtures/forwarder";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { installLeagueMocks } from "./leagueMocks";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
@@ -186,7 +185,9 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole("heading", { name: copy.leagueMembers.memberSquad })).toBeVisible();
     await expect(page.locator("#kadro [data-player-motion]")).toHaveCount(15);
     // A closed week has no calculation to ask for, as on a published league's page.
-    await expect(page.getByRole("button", { name: COMPUTE_COPY.tr.serverButton })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: copy.leagueMembers.computeButton })).toHaveCount(
+      0,
+    );
     await expect(page.locator("[data-device-compute]")).toHaveCount(0);
     await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
     await expectNoSidewaysOverflow(page);

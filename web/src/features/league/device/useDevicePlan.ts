@@ -5,9 +5,10 @@
  * member's plain pure-points plan over one week, from the fifteen the page shows, with a
  * chip the member still holds played that week, or at a Top 100 weight the member block
  * names. The shared document is read when the member asks, the solve runs in a worker,
- * and the answer is shown as the advice document the page already reads. The plain plan's run also solves each chip the member
- * holds once against that plan, for the chip timing card: the plan is shown as soon as the
- * worker posts it, and the gains join it when they arrive. A new selection starts clean,
+ * and the answer is shown as the advice document the page already reads. The plain plan's run
+ * also solves what the chip calendar weighs while the member holds a chip to place: the plan
+ * is shown as soon as the worker posts it, and the calendar joins it when it arrives. A new
+ * selection starts clean,
  * and a reset or a new selection stops a solve still running: its worker is ended, not
  * left computing an answer nobody will read. A worker that does not answer within the
  * solve's ceiling, and a grace beyond it, is ended too and the run fails. That watchdog counts only the time the
@@ -24,6 +25,7 @@ import { useLeague } from "../useLeague";
 import type { EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
 import type { AdviceRequest } from "../advice/adviceClient";
 import { preferencesKey } from "../advice/decisionPreferences";
+import type { FixturesPayload } from "../../fixtures/types";
 import { LeagueDataMissing } from "../dataErrors";
 import { deviceAdviceEnvelope } from "./deviceAdvice";
 import {
@@ -33,10 +35,10 @@ import {
 } from "./solve/ceiling";
 import type { DevicePlanReply, DevicePlanRequest } from "./deviceSolver.worker";
 import { deviceSelection } from "./selection";
-import { heldChips } from "./chipForecast/member";
+import { calendarSolves } from "./chipCalendar/fifteens";
+import { calendarQuery, type SolvedCalendar } from "./chipCalendar/member";
 import {
   isDevicePlanEntry,
-  type DeviceChip,
   type DevicePlanAnswer,
   type DevicePlanDocument,
   type DevicePlanEntry,
@@ -44,19 +46,19 @@ import {
 
 /**
  * How far a run has come, in the stages it passes: its inputs read, the solver loaded, the
- * plan solved, then each held chip tried. `total` is null until the inputs say how many
- * chips there are, so the share never goes back when they do.
+ * plan solved, then each fifteen of the chip calendar. `total` is null until the inputs say
+ * how many there are, so the share never goes back when they do.
  */
 export interface DeviceProgress {
   /** The stage under way. */
-  step: "inputs" | "solver" | "plan" | "chips";
+  step: "inputs" | "solver" | "plan" | "calendar";
   /** Stages finished, of `total`. */
   done: number;
   total: number | null;
 }
 
-/** The stages before the chips: inputs, solver and plan. */
-const STAGES_BEFORE_CHIPS = 3;
+/** The stages before the calendar: inputs, solver and plan. */
+const STAGES_BEFORE_CALENDAR = 3;
 
 export type DevicePlanPhase =
   | { phase: "idle" }
@@ -66,11 +68,11 @@ export type DevicePlanPhase =
       phase: "done";
       envelope: LeagueViewEnvelope<EntryAdvice>;
       /**
-       * With the plain plan: what the chip timing reads, solved in the same run after the
-       * plan. Null until the gains arrive, and where none were asked for or none came.
+       * With the plain plan: what the chip calendar weighs, solved in the same run after the
+       * plan. Null until it arrives, and where none was asked for or none came.
        */
-      chipTiming?: DeviceChipTiming | null;
-      /** While the plan is shown and its chips are still being tried. */
+      calendar?: SolvedCalendar | null;
+      /** While the plan is shown and its calendar is still being solved. */
       progress?: DeviceProgress;
     }
   | { phase: "refused"; status: string }
@@ -85,18 +87,8 @@ function withoutProgress(state: DevicePlanDone): DevicePlanDone {
   return {
     phase: "done",
     envelope: state.envelope,
-    ...(state.chipTiming !== undefined ? { chipTiming: state.chipTiming } : {}),
+    ...(state.calendar !== undefined ? { calendar: state.calendar } : {}),
   };
-}
-
-/**
- * The table the plain plan was solved from and each held chip's gain this week against
- * that plan, null where its solve was refused. The chip timing card reads its reading from
- * these and the page's own squad and calendar.
- */
-export interface DeviceChipTiming {
-  table: DevicePlanDocument;
-  gains: Partial<Record<DeviceChip, number | null>>;
 }
 
 /**
@@ -120,6 +112,14 @@ export interface DevicePlan {
   /** Starts a run; while this selection's run is loading or solving, it starts nothing. */
   run: () => void;
   reset: () => void;
+}
+
+/**
+ * Whether a press on the page's button solves the selection here: where the device can, but
+ * not once a run on it has ended without a plan that the service could still give.
+ */
+export function computesOnDevice(device: DevicePlan | undefined, service: boolean): boolean {
+  return device?.available === true && !(service && deviceEndedWithoutPlan(device.state));
 }
 
 /** A worker-shaped solver: the real worker, or a test double answering in process. */
@@ -282,6 +282,8 @@ export function useDevicePlan(
   squad: EntrySquad,
   request: AdviceRequest,
   dependencies: DevicePlanDependencies = {},
+  /** The season's fixture list, which says what the weeks of a chip calendar hold. */
+  fixtures: FixturesPayload | null = null,
 ): DevicePlan {
   const { tree } = useLeague();
   const {
@@ -421,13 +423,13 @@ export function useDevicePlan(
         return;
       }
       const chip = selection.kind === "chip" ? selection.chip : null;
-      // The plain one-week plan also solves each chip the member holds once beside it, for
-      // the chip timing (#1003): 1 + n solves in the one request, under its one ceiling.
-      const chipGains =
+      // The plain one-week plan also solves what the chip calendar weighs, in the one
+      // request and under its one ceiling.
+      const query =
         selection.kind === "plain" && !request.preferences
-          ? (heldChips(squad.chips, document.gameweek) ?? [])
-          : [];
-      const total = STAGES_BEFORE_CHIPS + chipGains.length;
+          ? calendarQuery({ ...squad, gameweek: document.gameweek }, fixtures)
+          : null;
+      const total = STAGES_BEFORE_CALENDAR + (query === null ? 0 : calendarSolves(query));
       setState({ phase: "loading", progress: { step: "solver", done: 1, total } });
       // A worker that cannot be created, load or evaluate answers as a failure, and the
       // next press creates a fresh one rather than reusing a dead worker.
@@ -444,9 +446,9 @@ export function useDevicePlan(
       const planDone = (answer: DevicePlanAnswer): DevicePlanDone => ({
         phase: "done",
         envelope: deviceAdviceEnvelope(document, squad, answer, now(), tree.league.leagueId),
-        chipTiming: null,
+        calendar: null,
       });
-      // With chip gains asked for, the plain plan the worker posts first, shown at once.
+      // With a chip calendar asked for, the plain plan the worker posts first, shown at once.
       const early: { shown: DevicePlanDone | null } = { shown: null };
       const reply = await new Promise<DevicePlanReply | null>((resolve) => {
         // A worker that never answers is ended: the load gets its allowance, and the
@@ -481,24 +483,24 @@ export function useDevicePlan(
             return;
           }
           if (event.data.kind === "plan") {
-            // The plan is on the page from here; the run goes on until its gains arrive.
+            // The plan is on the page from here; the run goes on until its calendar arrives.
             timing.mark("answer");
             if (ready) timing.measure("solve", "ready", "answer");
             early.shown = planDone(event.data.answer);
             if (alive()) {
               setState({
                 ...early.shown,
-                progress: { step: "chips", done: STAGES_BEFORE_CHIPS, total },
+                progress: { step: "calendar", done: STAGES_BEFORE_CALENDAR, total },
               });
             }
             return;
           }
-          if (event.data.kind === "chip") {
+          if (event.data.kind === "fifteen") {
             const { done } = event.data;
             if (alive() && early.shown !== null) {
               setState({
                 ...early.shown,
-                progress: { step: "chips", done: STAGES_BEFORE_CHIPS + done, total },
+                progress: { step: "calendar", done: STAGES_BEFORE_CALENDAR + done, total },
               });
             }
             return;
@@ -520,7 +522,7 @@ export function useDevicePlan(
             ...(request.preferences ? { preferences: request.preferences } : {}),
             chip,
             top100Weight: selection.kind === "top100" ? selection.weight : 0,
-            ...(chipGains.length > 0 ? { chipGains } : {}),
+            ...(query !== null ? { calendar: query } : {}),
           });
         } catch {
           settle(null);
@@ -529,18 +531,19 @@ export function useDevicePlan(
       if (!alive()) return;
       const shown = early.shown;
       if (shown !== null) {
-        // The plan stands whatever follows it. The gains come with this run's own id, so a
-        // run a reset or a new selection ended never shows them; a run that fails or is
-        // stopped after its plan keeps the plan and has no chip timing.
-        if (reply?.kind === "gains") {
-          timing.mark("gains");
-          timing.measure("gains", "answer", "gains");
-          if (reply.gains !== null) {
-            setState({ ...shown, chipTiming: { table: document, gains: reply.gains } });
+        // The plan stands whatever follows it. The calendar comes with this run's own id, so
+        // a run a reset or a new selection ended never shows it; a run that fails or is
+        // stopped after its plan keeps the plan and has no calendar.
+        if (reply?.kind === "calendar") {
+          timing.mark("calendar");
+          timing.measure("calendar", "answer", "calendar");
+          if (reply.fifteens !== null && query !== null) {
+            const calendar = { table: document, query, fifteens: reply.fifteens };
+            setState({ ...shown, calendar });
             return;
           }
         }
-        // The run ended without its gains: the plan stays, and nothing is still counting.
+        // The run ended without its calendar: the plan stays, and nothing is still counting.
         setState(shown);
         return;
       }
@@ -548,8 +551,8 @@ export function useDevicePlan(
         reply === null ||
         reply.kind === "ready" ||
         reply.kind === "plan" ||
-        reply.kind === "chip" ||
-        reply.kind === "gains"
+        reply.kind === "fifteen" ||
+        reply.kind === "calendar"
           ? "failed"
           : reply.kind;
       timing.mark(ending);
@@ -574,6 +577,7 @@ export function useDevicePlan(
     now,
     setState,
     squad,
+    fixtures,
     setTimer,
     clearTimer,
     timeline,

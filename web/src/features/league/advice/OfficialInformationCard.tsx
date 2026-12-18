@@ -18,7 +18,7 @@ const COPY = {
       n: "Kadro dışı",
     },
     noFlags: "Bu plandaki oyuncular için gösterilecek FPL uyarısı yok.",
-    changed: "Yeni bilgilerle hesaplamak için Hesapla düğmesini kullanabilirsin.",
+    changed: "Yeni bilgilerle hesaplamak için “Haftanın planını çıkar” düğmesini kullanabilirsin.",
   },
   en: {
     title: "FPL Information and This Plan",
@@ -33,7 +33,7 @@ const COPY = {
       n: "Not in Squad",
     },
     noFlags: "No FPL alerts to show for the players in this plan.",
-    changed: "Use Compute to request a result with the new information.",
+    changed: "Use “Compute this week's plan” for a result with the new information.",
   },
 };
 

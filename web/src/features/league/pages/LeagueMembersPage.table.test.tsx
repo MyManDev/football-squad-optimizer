@@ -1,13 +1,15 @@
 /**
- * The league table as direction D draws it (D-Lig): the column order, the gap to the
- * leader, the viewer's lime row, the score bug and the viewer's chips and chaser, which
- * exist only once the visitor has said who they are. No row carries a control to say so.
+ * The league table as direction D draws it (D-Lig): the column order, the chips each team
+ * has left, the gap to the leader, the viewer's lime row, the score bug and the viewer's
+ * chaser, which exist only once the visitor has said who they are. No row carries a control
+ * to say so.
  */
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { PHONE_QUERY } from "../../../design/shell/layout";
 import { exampleCalendar } from "../../../fixtures/forwarder";
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
@@ -15,10 +17,14 @@ import { MESSAGES, type Language } from "../../../i18n/messages";
 import { deadlineLong } from "../../../lib/format";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import { livePhase, liveWindow } from "../../liveScore/liveWindow";
+import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
 import { LeagueMembersView } from "./LeagueMembersPage";
 import { claimIn, forgetIdentity, withLeague } from "../../../testSupport/league";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete (window as { matchMedia?: unknown }).matchMedia;
+});
 beforeEach(() => forgetIdentity());
 
 const humans = mockLeagueMembersEnvelope.payload.members.filter(
@@ -104,13 +110,10 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(new Set(gaps)).toEqual(new Set(["—"]));
   });
 
-  it("gives no row a lime fill, a score bug or chips before the visitor says who they are", () => {
+  it("gives no row a lime fill and no score bug before the visitor says who they are", () => {
     show({}, language);
     expect(document.querySelector('tr[aria-current="true"]')).toBeNull();
     expect(scoreBug()).toBeNull();
-    expect(
-      screen.queryByRole("heading", { name: MESSAGES[language].memberResources.chipsTitle }),
-    ).toBeNull();
     expect(screen.queryByText(copy.followerLabel)).toBeNull();
   });
 
@@ -151,39 +154,58 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     ]);
   });
 
-  it("states a chip played at the passed deadline as used, from the viewer's played week", () => {
-    claimIn(leader.entry_id);
-    const squad = mockEntrySquadEnvelopes[leader.entry_id!]!;
-    const week = squad.payload.gameweek;
-    const resources = MESSAGES[language].memberResources;
-    const card = () =>
-      screen.getByRole("heading", { name: resources.chipsTitle }).closest("section")!;
-    // As published, before the deadline: the wildcard is there to play.
-    show({ viewerSquad: squad }, language);
-    expect(card()).toHaveTextContent(copy.chipLine.available);
-    const before = card().textContent;
-    cleanup();
+  it("draws the chips each team has left, with an empty place for one already played", () => {
+    const chips = CHIP_CALENDAR_COPY[language];
+    const [first, , third] = humans;
     show(
       {
-        viewerSquad: squad,
-        deadlinePassed: true,
-        viewerPlayedWeek: { active_chip: "wildcard", gameweek: week },
+        chipsLeft: new Map([
+          [first!.entry_id!, ["freehit", "3xc"] as const],
+          [second.entry_id!, []],
+          [third!.entry_id!, null],
+        ]),
       },
       language,
     );
-    expect(card().textContent).not.toBe(before);
-    expect(card()).toHaveTextContent(copy.chipLine.used(week));
-    // A week with no chip leaves the card as published.
-    cleanup();
+    expect(screen.getAllByRole("columnheader")[3]).toHaveTextContent(chips.left);
+    const cell = (index: number) =>
+      within(screen.getAllByRole("row")[index + 1]!).getAllByRole("cell")[3]!;
+    const places = (index: number) =>
+      [...cell(index).querySelectorAll('[aria-hidden="true"]')].map((place) => place.textContent);
+    expect(places(0)).toEqual(["", "FH", "", "TC"]);
+    expect(cell(0)).toHaveTextContent("Free Hit, Triple Captain");
+    expect(places(1)).toEqual(["", "", "", ""]);
+    expect(cell(1)).toHaveTextContent(chips.noneLeft);
+    // A season that cannot be read is an unknown figure; one still being read says nothing.
+    expect(cell(2).textContent).toBe("—");
+    if (humans.length > 3) expect(cell(3)).toBeEmptyDOMElement();
+  });
+
+  it("says on a phone too that a team's chips are not known", () => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === PHONE_QUERY,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    const chips = CHIP_CALENDAR_COPY[language];
+    const [first, , third] = humans;
     show(
       {
-        viewerSquad: squad,
-        deadlinePassed: true,
-        viewerPlayedWeek: { active_chip: null, gameweek: week },
+        chipsLeft: new Map([
+          [first!.entry_id!, ["freehit"] as const],
+          [second.entry_id!, []],
+          [third!.entry_id!, null],
+        ]),
       },
       language,
     );
-    expect(card().textContent).toBe(before);
+    expect(rowOf(first!.manager_name!)).toHaveTextContent("Free Hit");
+    // None left draws nothing; a season that cannot be read says so.
+    expect(rowOf(second.manager_name!)).not.toHaveTextContent(chips.left);
+    expect(rowOf(third!.manager_name!)).toHaveTextContent(`${chips.left} —`);
   });
 
   it("leaves the bank out of the bug once the week's deadline has passed", () => {
@@ -197,20 +219,14 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(scoreBug()).not.toHaveTextContent(copy.freeTransfersLabel);
   });
 
-  it("adds the viewer's chips, bank and chaser once their squad document is read", () => {
+  it("adds the bank and the chaser once the viewer's squad document is read", () => {
     claimIn(leader.entry_id);
     const squad = mockEntrySquadEnvelopes[leader.entry_id!]!;
     show({ viewerSquad: squad }, language);
-    const resources = MESSAGES[language].memberResources;
-    const chips = screen.getByRole("heading", { name: resources.chipsTitle }).closest("section")!;
-    expect(chips).toHaveTextContent(resources.halves.first_half);
-    expect(chips).toHaveTextContent(copy.chipNames.wildcard);
-    expect(chips).toHaveTextContent(copy.chipLine.available);
     expect(scoreBug()).toHaveTextContent(copy.bankLabel);
     // This document does not know the free transfers, so the bug has no cell for them.
     expect(squad.payload.free_transfers_known).toBe(false);
     expect(scoreBug()).not.toHaveTextContent(copy.freeTransfersLabel);
-    expect(chips).toHaveTextContent(copy.chipsHalfNote);
     const chaser = screen.getByText(copy.followerLabel, { exact: false });
     expect(chaser).toHaveTextContent(second.manager_name!);
     expect(chaser).toHaveTextContent(
@@ -241,33 +257,15 @@ describe.each(["tr", "en"] as const)("the league table in %s", (language) => {
     expect(screen.queryByText(`#${second.entry_id}`, { exact: false })).toBeNull();
   });
 
-  it("draws no chips and nothing beside the table when the document does not know the chips", () => {
-    const last = humans.at(-1)!;
-    claimIn(last.entry_id);
-    const squad = structuredClone(mockEntrySquadEnvelopes[leader.entry_id!]!);
-    squad.payload.entry = { ...squad.payload.entry, entry_id: last.entry_id! };
-    squad.payload.chips!.known = false;
-    show({ viewerSquad: squad }, language);
-    const resources = MESSAGES[language].memberResources;
-    expect(screen.queryByRole("heading", { name: resources.chipsTitle })).toBeNull();
-    expect(screen.queryByText(copy.chipsHalfNote)).toBeNull();
-    // The last member has no chaser, so the column has nothing to hold and is not drawn.
-    expect(screen.queryByText(copy.followerLabel)).toBeNull();
-    expect(screen.getByRole("table").closest("section")!.nextElementSibling).toBeNull();
-  });
-
-  it("holds the column beside the table, empty, while the last member's squad is read", () => {
+  it("names no chaser for the last member", () => {
     claimIn(humans.at(-1)!.entry_id);
-    show({ viewerSquadPending: true }, language);
-    expect(screen.getByRole("table").closest("section")!.nextElementSibling).toBeEmptyDOMElement();
+    show({}, language);
+    expect(screen.queryByText(copy.followerLabel)).toBeNull();
   });
 
   it("ignores a squad document that belongs to someone else", () => {
     claimIn(leader.entry_id);
     show({ viewerSquad: mockEntrySquadEnvelopes[second.entry_id!]! }, language);
-    expect(
-      screen.queryByRole("heading", { name: MESSAGES[language].memberResources.chipsTitle }),
-    ).toBeNull();
     expect(scoreBug()).not.toHaveTextContent(copy.bankLabel);
   });
 });

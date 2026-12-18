@@ -150,7 +150,12 @@ function narrowestNames() {
 function drawnNames(table: HTMLTableElement) {
   const glyphs = (root: Node) => {
     const found: { character: string; box: DOMRect | undefined }[] = [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    // The chips a team has left are read out in words that are never drawn.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (node) =>
+      node.parentElement?.closest(".visually-hidden")
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+    );
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       const text = node.textContent ?? "";
       for (let index = 0; index < text.length; index += 1) {
@@ -186,7 +191,8 @@ function drawnNames(table: HTMLTableElement) {
     const team = manager.previousElementSibling!;
     for (const [name, column] of [
       [team, team],
-      [link, manager],
+      // Beside the chips the name's own box is as wide as the name; its room is the cell.
+      [link, manager.parentElement!],
     ] as const) {
       const width = column.getBoundingClientRect().width;
       const words: { word: string; lines: Set<number> }[] = [];
@@ -300,7 +306,7 @@ test.describe("the member list at 320 px", () => {
         probe.remove();
         return found;
       };
-      const column = manager.getBoundingClientRect().width;
+      const column = manager.parentElement!.getBoundingClientRect().width;
       for (let length = 1; length <= letters.length; length += 1) {
         const word = letters.slice(0, length);
         if (width(`${word}${mark}`) > column) return width(word) <= column ? word : null;

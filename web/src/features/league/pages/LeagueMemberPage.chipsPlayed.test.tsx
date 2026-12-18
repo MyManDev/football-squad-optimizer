@@ -12,8 +12,9 @@ import { exampleBundle, exampleMember, exampleTable } from "../../../fixtures/fo
 import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
-import { withLeague } from "../../../testSupport/league";
+import { withLeagueQueries } from "../../../testSupport/league";
 import type { MemberWeek } from "../../liveScore/weekLive";
+import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
 import type { ForwarderClient } from "../forwarder/client";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
 import { LeagueMemberView } from "./LeagueMemberPage";
@@ -57,7 +58,7 @@ function renderChips(props: Partial<LeagueMemberViewProps>) {
   return render(
     <LanguageProvider initialLanguage="tr">
       <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}/chips`]}>
-        {withLeague(
+        {withLeagueQueries(
           <LeagueMemberView
             squad={OWN}
             advice={null}
@@ -71,25 +72,27 @@ function renderChips(props: Partial<LeagueMemberViewProps>) {
   );
 }
 
-/** The first half's cell of one chip's column in the chip table. */
-function firstHalf(chip: keyof typeof COPY.chipNames): HTMLElement {
-  const table = screen.getByRole("table");
-  const column = within(table)
-    .getAllByRole("columnheader")
-    .findIndex((header) => header.textContent === COPY.chipNames[chip]);
-  expect(column).toBeGreaterThanOrEqual(0);
-  // The header row opens with an empty cell, the body rows with their row header.
-  const row = within(table).getAllByRole("row")[1]!;
-  return within(row).getAllByRole("cell")[column]!;
+/** The chips the page lists as played, each with its week. */
+function played(): string[] {
+  const list = screen.queryByRole("region", { name: CHIP_CALENDAR_COPY.tr.playedTitle });
+  return list === null
+    ? []
+    : within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.firstChild?.textContent ?? "");
 }
+const playedNow = (chip: keyof typeof COPY.chipNames) =>
+  CHIP_CALENDAR_COPY.tr.played(COPY.chipNames[chip]!, gameweek);
 
 describe("the chips page after the deadline", () => {
   it("writes in the chip played at the deadline", async () => {
     const live = dependencies({ ...exampleMember(ENTRY, gameweek), active_chip: "bboost" });
     renderChips({ deadlinePassed: DEADLINE, liveDependencies: live });
-    await waitFor(() => expect(firstHalf("bboost")).toHaveAttribute("data-state", "used"));
-    expect(firstHalf("bboost")).toHaveTextContent(COPY.weekLabel(gameweek));
-    expect(firstHalf("wildcard")).toHaveAttribute("data-state", "available");
+    await waitFor(() => expect(played()).toEqual([playedNow("bboost")]));
+    // The closed week's chips can no longer be changed, so nothing is placed; and no calendar
+    // is promised for the next week, whose chips have most of the half left.
+    expect(document.querySelector("[data-chip-calendar]")).toBeNull();
+    expect(screen.queryByText(CHIP_CALENDAR_COPY.tr.closed(gameweek + 1))).toBeNull();
     expect(live.forwarder.entryBundle).toHaveBeenCalledExactlyOnceWith(
       ENTRY,
       gameweek,
@@ -101,29 +104,27 @@ describe("the chips page after the deadline", () => {
   it("writes the chip in when the capture's table cannot be read", async () => {
     const live = dependencies({ ...exampleMember(ENTRY, gameweek), active_chip: "3xc" }, false);
     renderChips({ deadlinePassed: DEADLINE, liveDependencies: live });
-    await waitFor(() => expect(firstHalf("3xc")).toHaveAttribute("data-state", "used"));
+    await waitFor(() => expect(played()).toEqual([playedNow("3xc")]));
   });
 
   it("keeps the published record when no chip was played", async () => {
     const live = dependencies(exampleMember(ENTRY, gameweek));
     renderChips({ deadlinePassed: DEADLINE, liveDependencies: live });
     await waitFor(() => expect(live.forwarder.entryBundle).toHaveBeenCalledOnce());
-    for (const chip of ["wildcard", "freehit", "bboost", "3xc"] as const) {
-      expect(firstHalf(chip)).toHaveAttribute("data-state", "available");
-    }
+    expect(played()).toEqual([]);
   });
 
   it("does not take a chip from a bundle that names another week", async () => {
     const live = dependencies({ ...exampleMember(ENTRY, gameweek - 1), active_chip: "bboost" });
     renderChips({ deadlinePassed: DEADLINE, liveDependencies: live });
     await waitFor(() => expect(live.forwarder.entryBundle).toHaveBeenCalledOnce());
-    expect(firstHalf("bboost")).toHaveAttribute("data-state", "available");
+    expect(played()).toEqual([]);
   });
 
   it("reads nothing while the week is open", async () => {
     const live = dependencies({ ...exampleMember(ENTRY, gameweek), active_chip: "bboost" });
     renderChips({ deadlinePassed: null, liveDependencies: live });
-    expect(firstHalf("bboost")).toHaveAttribute("data-state", "available");
+    expect(played()).toEqual([]);
     await waitFor(() => expect(live.forwarder.entryBundle).not.toHaveBeenCalled());
   });
 });
