@@ -302,12 +302,15 @@ for (const [window, width, modelVersion] of [
         await page.keyboard.press("Enter");
       } else await summary.click();
       await expect(detail).toHaveAttribute("open", "");
+      // Each player by the name the game gives him, as the pitch names him.
       await expect(detail).toContainText(
-        week.lineup!.starting_xi.map((player) => player.name).join(", "),
+        week.lineup!.starting_xi.map((player) => player.short_name).join(", "),
       );
-      await expect(detail).toContainText(`Yardımcı kaptan: ${week.lineup!.vice_captain.name}`);
       await expect(detail).toContainText(
-        week.lineup!.bench.map((player) => player.name).join(" → "),
+        `Yardımcı kaptan: ${week.lineup!.vice_captain.short_name}`,
+      );
+      await expect(detail).toContainText(
+        week.lineup!.bench.map((player) => player.short_name).join(" → "),
       );
     }
     const candidate = answer.payload.information_review!.candidates[0]!;
