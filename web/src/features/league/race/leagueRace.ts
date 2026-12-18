@@ -12,8 +12,11 @@ export interface RaceLine {
 /** The race shows this many of the latest settled gameweeks, and none before them. */
 export const RACE_WEEKS = 8;
 
-/** Every gameweek has a column at least this wide; weeks that do not fit scroll in the chart. */
-export const RACE_COLUMN = 48;
+/**
+ * Every gameweek has a column at least this wide; weeks that do not fit scroll in the chart.
+ * At this width the eight weeks fit a 360 px phone and wider ones; a 320 px phone scrolls.
+ */
+export const RACE_COLUMN = 36;
 /** A wide page stretches the columns to its width, up to this much per gameweek. */
 export const RACE_COLUMN_MAX = 96;
 /** The chart's margins beside the first and the last gameweek: the place labels, the end mark. */

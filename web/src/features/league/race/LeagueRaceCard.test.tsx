@@ -232,8 +232,13 @@ describe("a chart as wide as its page", () => {
     };
   }
 
-  it("keeps the narrowest column where the weeks do not fit, so a phone scrolls as before", () => {
-    expect(raceColumn(RACE_WEEKS, 358)).toBe(RACE_COLUMN);
+  it("fits the eight weeks on a 360 px phone and wider, and keeps the narrowest column below", () => {
+    // The chart's region on a 390, a 375 and a 360 px phone: the eight weeks fit.
+    expect(raceColumn(RACE_WEEKS, 358)).toBe(44);
+    expect(raceColumn(RACE_WEEKS, 343)).toBe(41);
+    expect(raceColumn(RACE_WEEKS, 328)).toBe(39);
+    // On a 320 px phone they do not, and the chart scrolls.
+    expect(raceColumn(RACE_WEEKS, 288)).toBe(RACE_COLUMN);
     expect(raceColumn(RACE_WEEKS, null)).toBe(RACE_COLUMN);
     expect(raceColumn(1, 1100)).toBe(RACE_COLUMN);
   });
