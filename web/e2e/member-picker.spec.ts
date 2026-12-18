@@ -99,15 +99,16 @@ test.describe("the sidebar before and after the two steps", () => {
     await installLeagueMocks(page);
     await page.goto("/fixtures");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // 'Bu hafta' leads and DecisionOPT follows it (the owner's order of 2026-12-18).
     expect(await sidebarLinks(page)).toEqual([
-      `${own(EXAMPLE_CLAIM.entryId)}/decisionopt`,
-      `${own(EXAMPLE_CLAIM.entryId)}/vs`,
       own(EXAMPLE_CLAIM.entryId),
+      `${own(EXAMPLE_CLAIM.entryId)}/decisionopt`,
       MEMBERS,
-      `/league/${LEAGUE}/xray`,
-      `${own(EXAMPLE_CLAIM.entryId)}/duel`,
-      `${own(EXAMPLE_CLAIM.entryId)}/chips`,
+      `${own(EXAMPLE_CLAIM.entryId)}/vs`,
       `${own(EXAMPLE_CLAIM.entryId)}/history`,
+      `${own(EXAMPLE_CLAIM.entryId)}/duel`,
+      `/league/${LEAGUE}/xray`,
+      `${own(EXAMPLE_CLAIM.entryId)}/chips`,
       "/fixtures",
       ...CONTRIBUTE,
     ]);
