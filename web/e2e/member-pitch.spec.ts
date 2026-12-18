@@ -129,8 +129,16 @@ async function open(
     page.getByRole("heading", { name: copy.leagueMembers.squadAfterTitle }),
   ).toBeVisible();
   // Measure once the calendar has arrived (the plates' codes and the rail come from it)
-  // and the fonts have loaded, so nothing moves between two readings.
-  await expect(page.locator('[data-mark="rail-xi"]')).toBeAttached();
+  // and the fonts have loaded, so nothing moves between two readings. A phone has no rail:
+  // there a plate's club code, which the calendar names, says the calendar is in.
+  if (width >= 600) await expect(page.locator('[data-mark="rail-xi"]')).toBeAttached();
+  else
+    await expect(
+      page
+        .locator('[data-mark="pitch"] [data-plate] [class*="codeText"]')
+        .filter({ hasText: /^[A-Z]{3}$/ })
+        .first(),
+    ).toBeAttached();
   // Ask for every face the stylesheet declares rather than only those already requested:
   // on a slow runner `fonts.ready` can settle before a face starts loading, and a reading
   // taken in the fallback face moves text by a line. The site serves these files itself, so
@@ -323,12 +331,11 @@ const rgb = (hex: string) => {
   return `rgb(${r}, ${g}, ${b})`;
 };
 
-// Column beside the page, beside the squad on a tablet, and the phone's sheet.
+// Column beside the page, and beside the squad on a tablet (a phone has no rail).
 for (const [width, height] of [
   [1440, 900],
   [1180, 900],
   [820, 1180],
-  [390, 844],
 ] as const) {
   test(`the rail's week cells hold each opponent's two colours, code and venue at ${width}x${height}`, async ({
     page,

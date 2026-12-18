@@ -138,7 +138,7 @@ for (const width of [1280, 1600])
     await expect(page.getByRole("main")).not.toContainText(/Son tarih|tarihli kayda göre/);
   });
 
-test("a phone reaches the fixture list from its bar and never scrolls sideways", async ({
+test("a phone reaches the fixture list from its menu and never scrolls sideways", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 400, height: 800 });
@@ -152,9 +152,14 @@ test("a phone reaches the fixture list from its bar and never scrolls sideways",
   const bar = page.getByRole("banner");
   await expect(bar).toBeVisible();
   expect((await bar.boundingBox())!.height).toBe(56);
-  // No page offers a fixture sheet here, so the bar's 'Fikstür' is a link to the list.
+  // The phone bar has no 'Fikstür': the menu opens the list.
   await dismissOpening(page);
-  await bar.getByRole("link", { name: "Fikstür", exact: true }).click();
+  await expect(bar.getByRole("link", { name: "Fikstür", exact: true })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Menüyü aç" }).click();
+  await page
+    .getByRole("dialog", { name: "Menü" })
+    .getByRole("link", { name: "Fikstür", exact: true })
+    .click();
   await expect(page).toHaveURL("/fixtures");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fikstür");
   test.skip(run.length === 0, "The shipped season is over: the page lists no week.");

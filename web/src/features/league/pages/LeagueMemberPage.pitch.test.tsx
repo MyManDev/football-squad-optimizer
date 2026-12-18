@@ -6,14 +6,12 @@
  * the eleven read from the published calendar.
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PageShell } from "../../../design/components/PageShell";
 import { DESKTOP_QUERY, PHONE_QUERY } from "../../../design/shell/layout";
-import { FIXTURE_SHEET_ID } from "../../../design/shell/ShellContext";
 import {
   mockEntryAdviceEnvelope,
   mockEntryAdviceIndex,
@@ -462,7 +460,7 @@ describe("the fixture rail", () => {
   });
 });
 
-/** The shell's phone layout: the rail becomes the phone bar's fixture sheet. */
+/** The shell's phone layout. */
 function phone() {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -476,10 +474,9 @@ function phone() {
   });
 }
 
-describe("the fixture sheet on a phone", () => {
-  it("opens from the phone bar as a modal sheet outside the page, and closes", async () => {
+describe("a phone", () => {
+  it("draws no fixture rail, and its bar has no Fikstür button: Fikstür is in the menu", () => {
     phone();
-    const user = userEvent.setup();
     render(
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}`]}>
@@ -488,42 +485,17 @@ describe("the fixture sheet on a phone", () => {
       </LanguageProvider>,
     );
     const shell = MESSAGES.tr.shell;
-    // The phone bar's 'Fikstür', a button now that the page offers its sheet.
-    const open = screen.getByRole("button", { name: shell.fixtures });
-    expect(open).toHaveAttribute("aria-controls", FIXTURE_SHEET_ID);
-    expect(open).toHaveAttribute("aria-expanded", "false");
-    const sheet = document.getElementById(FIXTURE_SHEET_ID)!;
-    // One rail, rendered outside the page's main so the page can be made inert under it.
-    expect(sheet.closest("main")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: shell.fixtures })).toBeNull();
-
-    await user.click(open);
-    const dialog = screen.getByRole("dialog", { name: shell.fixtures });
-    expect(dialog).toBe(sheet);
-    expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(open).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("main", { hidden: true })).toHaveAttribute("inert");
-    const close = within(dialog).getByRole("button", { name: shell.closeFixtures });
-    await waitFor(() => expect(close).toHaveFocus());
-
-    await user.click(close);
-    expect(screen.queryByRole("dialog", { name: shell.fixtures })).toBeNull();
-    expect(screen.getByRole("main")).not.toHaveAttribute("inert");
-    // Focus goes back to the button that opened it.
-    expect(open).toHaveFocus();
-  });
-
-  it("offers no sheet from the phone bar without the calendar", () => {
-    phone();
-    render(
-      <LanguageProvider initialLanguage="tr">
-        <MemoryRouter initialEntries={[`/league/352490/members/${ENTRY}`]}>
-          <PageShell>{withLeague(<LeagueMemberView {...view({ fixtures: null })} />)}</PageShell>
-        </MemoryRouter>
-      </LanguageProvider>,
+    expect(screen.queryByRole("complementary", { name: shell.fixtures })).toBeNull();
+    expect(document.querySelector('[data-mark="rail"]')).toBeNull();
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    expect(within(bar).queryByRole("button", { name: shell.fixtures })).toBeNull();
+    expect(within(bar).queryByRole("link", { name: shell.fixtures })).toBeNull();
+    // The menu, a drawer on a phone, still lists the fixtures page.
+    const nav = screen.getByRole("navigation", { name: shell.primary, hidden: true });
+    expect(within(nav).getByRole("link", { name: shell.fixtures, hidden: true })).toHaveAttribute(
+      "href",
+      "/fixtures",
     );
-    expect(screen.queryByRole("button", { name: MESSAGES.tr.shell.fixtures })).toBeNull();
-    expect(document.getElementById(FIXTURE_SHEET_ID)).toBeNull();
   });
 });
 
@@ -600,10 +572,10 @@ describe("the page across the phone breakpoint", () => {
     );
     const copy = MESSAGES.tr.leagueMembers;
     const expectLayout = (width: number) => {
-      expect(document.querySelector("[data-rail]")).toHaveAttribute(
-        "data-rail",
-        width < 600 ? "sheet" : "flow",
-      );
+      // A phone has no rail; a tablet has it beside the squad.
+      const rail = document.querySelector("[data-rail]");
+      if (width < 600) expect(rail).toBeNull();
+      else expect(rail).toHaveAttribute("data-rail", "flow");
       const apply = screen.getByRole("link", { name: copy.applyOnFpl });
       const board = screen.getAllByRole("article")[0]!;
       expect(Boolean(apply.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(

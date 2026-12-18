@@ -127,7 +127,9 @@ for (const language of ["tr", "en"] as const) {
         const line = page.locator('[data-mark="decision"] p[class*="_captain_"]');
         await expect(line).toBeVisible();
         // The club codes come from the calendar, and the widths from the page's own faces:
-        // measure once both have arrived, so nothing moves between two readings.
+        // measure once both have arrived, so nothing moves between two readings. The rail,
+        // drawn from the calendar, stands beside the page from 1180 px (a phone has none).
+        await page.setViewportSize({ width: 1180, height: 800 });
         await expect(page.locator('[data-mark="rail-xi"]')).toBeAttached();
         await page.evaluate(async () => {
           await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
