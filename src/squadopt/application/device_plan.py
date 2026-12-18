@@ -39,7 +39,7 @@ from squadopt.application.top100_weight import TOP100_WEIGHTS, Top100Counts, wei
 from squadopt.contracts.league_tree import DEVICE_PLAN_FILE
 from squadopt.contracts.players import sort_players_by_id
 from squadopt.data.capture_inputs import InSeasonProjection
-from squadopt.data.errors import DataSourceError
+from squadopt.data.errors import DataError, DataSourceError
 from squadopt.data.payloads.fpl_live import element_prices, player_codes
 from squadopt.live.recommendation import (
     APPEARANCE_RETURN_MODEL_VERSIONS,
@@ -61,7 +61,11 @@ from squadopt.optimization.coefficients import (
     round_half_up,
     scale_expected_points,
 )
-from squadopt.planning import ProjectionHorizon, TransferPlanningValidationError
+from squadopt.planning import (
+    ProjectionHorizon,
+    TransferPlanningError,
+    TransferPlanningValidationError,
+)
 from squadopt.prediction.availability import (
     AVAILABILITY_RULE_CONTRACT_VERSION,
     AvailabilityRuleConfig,
@@ -285,8 +289,28 @@ def device_plan_horizon(
     Reuse the server's captured-calendar builder, never extrapolate from the device's
     one-week points. A capture without a valid future calendar retains its one-week
     inputs. The longest complete supported window carries all shorter windows too.
+
+    The weeks are optional, and the weekly publication builds them for every league it
+    writes: a calendar, a window policy or a table the builder refuses (any data or
+    planning error, or a malformed row) publishes the one-week inputs without them and
+    never fails the week's publication, as the service's own window path refuses one plan.
     """
 
+    try:
+        return _device_plan_horizon(inputs, projection, rules, builder, optimization=optimization)
+    except (DataError, TransferPlanningError, KeyError, ValueError) as error:
+        _log_unavailable_horizon(f"it could not be built ({type(error).__name__}: {error})")
+        return None
+
+
+def _device_plan_horizon(
+    inputs: RecommendationInputs,
+    projection: Projection,
+    rules: SeasonRules,
+    builder: Callable[[tuple[int, ...]], ProjectionHorizon] | None,
+    *,
+    optimization: OptimizationConfig | None,
+) -> dict[str, object] | None:
     if builder is None:
         return None
     first = int(inputs.deadline.gameweek)
