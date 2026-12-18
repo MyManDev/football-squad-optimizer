@@ -44,6 +44,17 @@ export function signedPoints(value: number, digits = 1, locale = "en-GB"): strin
  * figures add up to the plan's gain the way the producer's rows do (2,36 + 0,65 = 3,01),
  * which one decimal cannot promise; the trailing zero goes, the first decimal stays.
  */
+/**
+ * A whole percentage the game itself states, written the reader's way: '%75' in Turkish, '75%'
+ * in English. Only for the game's own figures (a stated chance of playing), never for one of
+ * ours (docs/decisions.md, 2026-12-18).
+ */
+export function gamePercent(value: number, locale = "en-GB"): string {
+  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(
+    value / 100,
+  );
+}
+
 export function figure(value: number, locale = "en-GB"): string {
   return value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 }
