@@ -37,6 +37,7 @@ from squadopt.application.chip_forecast_publication import forecast_source
 from squadopt.application.club_weeks import club_weeks
 from squadopt.application.device_plan import (
     DEVICE_PLAN_DOCUMENT,
+    captured_availability,
     device_plan_capture_table,
     device_plan_entry,
     device_plan_table,
@@ -181,6 +182,7 @@ def add_device_plan_inputs(
         rules,
         bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
         club_weeks=coming_weeks,
+        availability=captured_availability(inputs, projection, handoff=handoff),
     )
     remedy = _table_remedy(site_data_root, snapshot_id)
     check_device_plan_table(site_data_root, snapshot_id, table_document, remedy=remedy)
