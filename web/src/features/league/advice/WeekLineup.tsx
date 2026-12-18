@@ -28,8 +28,9 @@ export function WeekLineup({
 }) {
   const { language, messages } = useLanguage();
   const copy = COPY[language];
+  // Each player by the name the game gives him, as the pitch and the moves name him.
   const name = (player: AdvicePlayer | string) =>
-    typeof player === "string" ? player : player.name;
+    typeof player === "string" ? player : player.short_name.trim() || player.name;
   return (
     <details className={styles.muted} data-testid={`week-lineup-${gameweek}`}>
       <summary>
