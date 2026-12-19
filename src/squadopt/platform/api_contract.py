@@ -19,6 +19,15 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final, Literal, Protocol, TypeAlias
 
+from squadopt.contracts.advice_options import (
+    MEMBER_WINDOWS as MEMBER_WINDOWS,
+)
+from squadopt.contracts.advice_options import (
+    PREDICTION_MODELS as PREDICTION_MODELS,
+)
+from squadopt.contracts.llmopt_run import (
+    RunReference as RunReference,
+)
 from squadopt.contracts.llmopt_run import run_reference_schema
 from squadopt.contracts.preference_bundle import PreferenceBundle as PreferenceBundle
 from squadopt.contracts.preference_bundle import preference_bundle_schema
@@ -54,20 +63,6 @@ _SHA256_PATTERN: Final = re.compile(r"^[0-9a-f]{64}$")
 
 class BackendApiContractError(ValueError):
     """A value cannot be represented by ``backend_api_v1``."""
-
-
-def _member_menu() -> tuple[tuple[int, ...], tuple[str, ...]]:
-    """The windows and the prediction models ``league.advise`` accepts: the application's.
-
-    Imported when asked, not with this module: ``squadopt.platform`` imports this module on
-    every platform import, and the application package loads the solver, so a top-level
-    import would load it for all of them (measured 2026-09-26: ``import squadopt.platform``
-    went from 12 squadopt modules to 126, with ortools and sklearn).
-    """
-
-    from squadopt.application.advice_capabilities import MEMBER_WINDOWS, PREDICTION_MODELS
-
-    return MEMBER_WINDOWS, PREDICTION_MODELS
 
 
 def _require_pattern(value: object, *, label: str, pattern: re.Pattern[str]) -> str:
@@ -184,7 +179,7 @@ class ApiCommandRequest:
     contract_version: str = BACKEND_API_CONTRACT_VERSION
 
     def __post_init__(self) -> None:
-        windows, models = _member_menu()
+        windows, models = MEMBER_WINDOWS, PREDICTION_MODELS
         if not isinstance(self.preferences, DecisionPreferences):
             raise BackendApiContractError("Invalid preferences.")
         if self.preferences.active and self.operation != "league.advise":
@@ -730,7 +725,7 @@ def _object(properties: dict[str, Any], *, required: list[str] | None = None) ->
 def backend_api_schema() -> dict[str, Any]:
     """Return the strict JSON Schema for ``backend_api_v1`` wire documents."""
 
-    windows, models = _member_menu()
+    windows, models = MEMBER_WINDOWS, PREDICTION_MODELS
     identifier = {"type": "string", "pattern": _IDENTIFIER_PATTERN.pattern}
     nullable_identifier = _nullable(identifier)
     season = {"type": "string", "pattern": _SEASON_PATTERN.pattern}

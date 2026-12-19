@@ -25,7 +25,7 @@ export function horizonReply(
       (window !== 3 && window !== 5) ||
       request.chip != null ||
       (request.top100Weight ?? 0) !== 0 ||
-      request.chipGains?.length ||
+      request.calendar ||
       request.preferences ||
       request.preferenceBundle ||
       request.alternatives ||

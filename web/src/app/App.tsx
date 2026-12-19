@@ -12,8 +12,14 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 import { LeagueGate } from "../features/league/pages/LeagueGate";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
+import {
+  CHIP_FINDER_ADDRESS,
+  formerRulesAddress,
+  HALF_TIME_ADDRESS,
+  isLLMOptAddress,
+} from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
+import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
@@ -22,9 +28,6 @@ import { UsagePageOpen } from "./UsagePageOpen";
 
 const LeagueEntryPage = lazy(() =>
   import("../features/league/pages/LeagueEntryPage").then((m) => ({ default: m.LeagueEntryPage })),
-);
-const LeaguePage = lazy(() =>
-  import("../features/league/pages/LeaguePage").then((m) => ({ default: m.LeaguePage })),
 );
 const LeagueMembersPage = lazy(() =>
   import("../features/league/pages/LeagueMembersPage").then((m) => ({
@@ -84,7 +87,8 @@ function LivePage() {
  * A member page's code starts loading as its address arrives, in the same turn as the gate's,
  * instead of after the gate has read the directory: on a phone that was one round trip of
  * the five the page used to pay before anything of it was drawn. The member list is the
- * step before a member page, so its address starts the same code.
+ * step before a member page, so its address starts the same code, and so does the chip
+ * calendar's own address, where a team number is typed.
  */
 const MEMBER_PAGE_ADDRESS = /^\/league(?:\/\d+)?\/members(?:\/|$)/;
 /** A LIVE address starts LIVE's code instead, under a league or for one team on its own. */
@@ -94,9 +98,10 @@ function RoutePreload() {
   useEffect(() => {
     if (LIVE_ADDRESS.test(pathname)) void loadLivePage();
     else if (
-      MEMBER_PAGE_ADDRESS.test(pathname) &&
-      !isLLMOptAddress(pathname) &&
-      formerRulesAddress(pathname) === null
+      pathname === CHIP_FINDER_ADDRESS ||
+      (MEMBER_PAGE_ADDRESS.test(pathname) &&
+        !isLLMOptAddress(pathname) &&
+        formerRulesAddress(pathname) === null)
     )
       void loadLeagueMemberPage();
   }, [pathname]);
@@ -136,6 +141,12 @@ const LLMOptPage = lazy(() =>
 
 const ReminderPage = lazy(() =>
   import("../features/reminder/ReminderPage").then((m) => ({ default: m.ReminderPage })),
+);
+const ChipFinderPage = lazy(() =>
+  import("../features/league/chips/ChipFinderPage").then((m) => ({ default: m.ChipFinderPage })),
+);
+const HalfTimePage = lazy(() =>
+  import("../features/league/halfTime/HalfTimePage").then((m) => ({ default: m.HalfTimePage })),
 );
 const FixturesPage = lazy(() =>
   import("../features/league/pages/FixtureCalendarPage").then((m) => ({
@@ -186,18 +197,7 @@ function LocalizedApp({ basename }: { basename: string }) {
                     The gate then asks who the visitor is before the page is drawn. A
                     classic league the site does not publish opens from the FPL forwarder
                     instead, as its standings (#983 step 4). */}
-                {["/league", "/league/:leagueId"].map((root) => (
-                  <Route
-                    key={root}
-                    path={root}
-                    element={
-                      <LeagueGate forwarded={<ForwardedLeaguePage />}>
-                        <LeaguePage />
-                      </LeagueGate>
-                    }
-                  />
-                ))}
-                {["/league/members", "/league/:leagueId/members"].map((root) => (
+                {["/league", "/league/members", "/league/:leagueId/members"].map((root) => (
                   <Route
                     key={root}
                     path={root}
@@ -208,6 +208,17 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
+                {/* A league's own address: a published league's was its League Analysis page
+                    and now opens the League page, which holds that page's weekly scoreboard;
+                    an unpublished league's is its standings from the forwarder. */}
+                <Route
+                  path="/league/:leagueId"
+                  element={
+                    <LeagueGate forwarded={<ForwardedLeaguePage />}>
+                      <FormerAnalysisAddress />
+                    </LeagueGate>
+                  }
+                />
                 {/* A member's page and each of their tools: one route with the tool as an
                     optional last segment, so moving between them keeps the page mounted and
                     a plan the device computed stays. The history's own address ranks above
@@ -335,10 +346,16 @@ function LocalizedApp({ basename }: { basename: string }) {
                   path="/league/:leagueId/members/:entryId/reminder"
                   element={<ReminderPage />}
                 />
+                {/* The chip calendar for anyone: a team number, and that team's calendar. */}
+                <Route path={CHIP_FINDER_ADDRESS} element={<ChipFinderPage />} />
+                {/* The half-time report: no gate and no member step, since the link is given to
+                    the league's own group and anybody there may open anybody's. */}
+                <Route path={`${HALF_TIME_ADDRESS}/:entryId?`} element={<HalfTimePage />} />
                 {/* One FPL team on its own, from the forwarder's bundle: no league, so no
-                    gate and no member step. */}
+                    gate and no member step. Its chip calendar is the same route, so a plan
+                    computed on either page is there on the other. */}
                 <Route
-                  path="/entry/:entryId"
+                  path="/entry/:entryId/:tool?"
                   element={
                     <ForwardedMemberGate standalone>
                       <LeagueMemberPage />

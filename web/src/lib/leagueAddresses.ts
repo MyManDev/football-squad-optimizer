@@ -5,10 +5,26 @@
 
 export const LEAGUE_ROOT = "/league";
 
+/** The chip calendar's own address, where anyone types their team number. */
+export const CHIP_FINDER_ADDRESS = "/cip";
+
+/** The half-time report's own address, which no page links: the league is given it. */
+export const HALF_TIME_ADDRESS = "/devre-arasi";
+
+/** One member's half, which anybody may open. */
+export function halfTimeAddress(entryId: number): string {
+  return `${HALF_TIME_ADDRESS}/${entryId}`;
+}
+
+/**
+ * A league's own address: a league the site publishes opens its League page from here
+ * (`membersAddress`), and one it does not is read from the FPL forwarder here, as its table.
+ */
 export function leagueAddress(leagueId: number): string {
   return `${LEAGUE_ROOT}/${leagueId}`;
 }
 
+/** The League page: the league's table, its race and its weekly scoreboard. */
 export function membersAddress(leagueId: number): string {
   return `${leagueAddress(leagueId)}/members`;
 }
@@ -130,14 +146,18 @@ export function retiredMemberToolAddress(
   return leagueId > 0 ? memberAddress(leagueId, entryId, search) : entryAddress(entryId);
 }
 
-/** A member's tool page; `search` carries the plan, as on the decision page. */
+/**
+ * A member's tool page; `search` carries the plan, as on the decision page. A team opened on
+ * its own, league 0, has the chips page under its own address; the duel needs a league.
+ */
 export function memberToolAddress(
   leagueId: number,
   entryId: number | string,
   tool: MemberTool,
   search = "",
 ): string {
-  return `${memberAddress(leagueId, entryId)}/${tool}${search}`;
+  const team = leagueId > 0 ? memberAddress(leagueId, entryId) : entryAddress(entryId);
+  return `${team}/${tool}${search}`;
 }
 
 /** The league number an address under /league names, or null where it names none. */
@@ -150,12 +170,13 @@ export function leagueIdInAddress(pathname: string): number | null {
 
 /**
  * Where an address from before the league number lived: `/league/members/...` becomes the
- * same page under the given league. Null for an address that already names a league or is
- * not a league page.
+ * same page under the given league. `/league` was the weekly scoreboard's page, and the
+ * scoreboard now stands on the League page, so it becomes that league's League page. Null for
+ * an address that already names a league or is not a league page.
  */
 export function legacyLeagueAddress(pathname: string, leagueId: number): string | null {
   if (leagueIdInAddress(pathname) !== null) return null;
-  if (pathname === LEAGUE_ROOT || pathname === `${LEAGUE_ROOT}/`) return leagueAddress(leagueId);
+  if (pathname === LEAGUE_ROOT || pathname === `${LEAGUE_ROOT}/`) return membersAddress(leagueId);
   const rest = /^\/league\/(members(?:\/.*)?)$/.exec(pathname);
   return rest ? `${leagueAddress(leagueId)}/${rest[1]}` : null;
 }

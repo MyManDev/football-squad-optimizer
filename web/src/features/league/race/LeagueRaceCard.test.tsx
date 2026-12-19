@@ -1,8 +1,9 @@
 /**
- * The league race card (#1135): one timeline with a rank change, the line brought forward
- * by a tap or by the member list with its gained and lost weeks marked, the gameweeks
- * stepped through with whose place changed, no list of point gaps under the table, fifty members on fixed rows that never meet, and the
- * stylesheet's motion tokens and thumb-sized controls.
+ * The league race card (#1135): the viewer's line brought forward with its gained and lost
+ * weeks marked, the leader's where the page knows no viewer, and nothing to choose or step
+ * through: no member list, no week arrows, no list of the places that changed and no table
+ * of one member's weeks. Fifty members on fixed rows that never meet over the latest eight
+ * weeks, a chart as wide as its page, and the race on the league table page.
  */
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
-import { forgetIdentity, stubTree, withLeague } from "../../../testSupport/league";
+import { claimIn, forgetIdentity, stubTree, withLeague } from "../../../testSupport/league";
 import {
   RACE_SYSTEM,
   raceMember,
@@ -31,6 +32,7 @@ import {
   RACE_COLUMN_MAX,
   RACE_LEFT,
   RACE_RIGHT,
+  RACE_WEEKS,
   raceColumn,
 } from "./leagueRace";
 import { LeagueRaceCard, RACE_ROW } from "./LeagueRaceCard";
@@ -50,10 +52,14 @@ const RACE = leagueRace(
   MEMBERS,
 )!;
 
-function show(initialEntry: number | null = null, language: Language = "tr") {
+function show(
+  viewerEntry: number | null = null,
+  language: Language = "tr",
+  members: readonly EntryView[] = MEMBERS,
+) {
   return render(
     <LanguageProvider initialLanguage={language}>
-      <LeagueRaceCard race={RACE} members={MEMBERS} initialEntry={initialEntry} />
+      <LeagueRaceCard race={RACE} members={members} viewerEntry={viewerEntry} />
     </LanguageProvider>,
   );
 }
@@ -66,36 +72,22 @@ const highlightedEntry = (container: HTMLElement) =>
   Number(container.querySelector("[data-highlighted]")!.getAttribute("data-entry"));
 const marks = (container: HTMLElement) =>
   [...container.querySelectorAll("circle")].map((mark) => mark.getAttribute("data-move"));
-const step = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-/** The selected week's band, the one rect the weeks' drawing holds. */
-const bandOf = (container: HTMLElement) =>
-  container.querySelector("svg[role='img'] > rect") as SVGRectElement;
+/** The x of each gameweek's label, left to right. */
+const weekLabels = (container: HTMLElement) =>
+  [...container.querySelectorAll("text:not([data-place])")].map((label) =>
+    Number(label.getAttribute("x")),
+  );
 
-describe("one timeline with a rank change", () => {
-  it("keeps the current timeline endpoint when a new checked week has no member rows", () => {
-    const board = raceScoreboard([
-      raceWeek(1, { 11: 70, 22: 60 }),
-      raceWeek(2, { 11: 120, 22: 125 }),
-      raceWeek(3, {}),
-    ]);
-    const race = leagueRace(board, MEMBERS)!;
-    render(
-      <LanguageProvider initialLanguage="tr">
-        <LeagueRaceCard race={race} members={MEMBERS} />
-      </LanguageProvider>,
-    );
-    expect(screen.getByText(COPY.raceWeek(2))).toBeInTheDocument();
-    expect(screen.queryByText(COPY.raceWeek(3))).toBeNull();
-    expect(screen.getByRole("button", { name: COPY.raceNext })).toBeDisabled();
-  });
-
+describe("the line brought forward", () => {
   it.each(["tr", "en"] as const)(
-    "brings the viewer's line forward with the week the place was gained marked (%s)",
+    "is the viewer's, on top, with the week the place was gained marked (%s)",
     (language) => {
       const copy = MESSAGES[language].leagueMembers;
       const { container } = show(22, language);
       expect(highlightedEntry(container)).toBe(22);
       expect(chart()).toHaveAccessibleName(copy.raceChart("M22"));
+      // Drawn last, so it runs over every other line.
+      expect([...container.querySelectorAll("path")].at(-1)).toHaveAttribute("data-entry", "22");
       // Second in week 1, first from week 2.
       expect(marks(container)).toEqual([null, "gained", null]);
       expect(container.textContent).not.toMatch(AS_A_CHANCE);
@@ -103,40 +95,50 @@ describe("one timeline with a rank change", () => {
     },
   );
 
-  it("lists whose place changed in the week stepped to, and has no such list for the first week", () => {
-    const { container } = show(22);
-    expect(screen.getByText(COPY.raceWeek(3))).toBeInTheDocument();
-    expect(screen.getByText(COPY.raceNoMoves)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: COPY.raceNext })).toBeDisabled();
-    step(COPY.racePrevious);
-    expect(screen.getByText(COPY.raceWeek(2))).toBeInTheDocument();
-    // The list is headed by the week stepped to, never by "this week".
-    expect(screen.getByRole("heading", { name: COPY.raceMoved(2) })).toBeInTheDocument();
-    const moved = [...container.querySelectorAll("li[data-move]")].map((row) => [
-      row.getAttribute("data-move"),
-      row.textContent,
-    ]);
-    expect(moved).toEqual([
-      ["gained", `${COPY.raceMove("M22", 2, 1)}+1`],
-      ["lost", `${COPY.raceMove("M11", 1, 2)}−1`],
-    ]);
-    step(COPY.racePrevious);
-    expect(screen.getByText(COPY.raceWeek(1))).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: COPY.raceMoved(1) })).toBeNull();
-    expect(screen.queryByText(COPY.raceNoMoves)).toBeNull();
-    expect(screen.getByRole("button", { name: COPY.racePrevious })).toBeDisabled();
+  it("marks the week the viewer lost a place", () => {
+    const { container } = show(11);
+    expect(highlightedEntry(container)).toBe(11);
+    expect(marks(container)).toEqual([null, "lost", null]);
   });
 
-  it("moves the week's band to the gameweek stepped to", () => {
+  it("is the leader's where the page knows no viewer, and a tap on another line keeps it", () => {
     const { container } = show();
-    const band = () => bandOf(container).style.transform;
-    const last = band();
-    step(COPY.racePrevious);
-    expect(band()).not.toBe(last);
-    expect(band()).toBe(`translateX(${32 + RACE_COLUMN}px)`);
+    expect(highlightedEntry(container)).toBe(22);
+    fireEvent.click(container.querySelector('[data-entry="11"]')!);
+    expect(highlightedEntry(container)).toBe(22);
+    expect(container.querySelectorAll("[data-highlighted]")).toHaveLength(1);
   });
 
-  it("names what scrolls sideways and lets the keyboard reach it: the chart and its table", () => {
+  it("calls a member with neither a manager nor a team an unknown member, never a number", () => {
+    const members = MEMBERS.map((member) =>
+      member.entry_id === 33 ? { ...member, manager_name: null, team_name: null } : member,
+    );
+    show(33, "tr", members);
+    expect(chart()).toHaveAccessibleName(COPY.raceChart(COPY.unknownMember));
+    expect(screen.queryByText("33", { exact: false })).toBeNull();
+  });
+});
+
+describe("the card", () => {
+  it.each(["tr", "en"] as const)(
+    "has no member list, no week arrows, no list of changed places and no member's table (%s)",
+    (language) => {
+      const { container } = show(22, language);
+      expect(screen.queryByRole("combobox")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("list")).toBeNull();
+      expect(screen.queryByRole("table")).toBeNull();
+      // Its one heading is its own; no week heads a list under it.
+      expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+        MESSAGES[language].leagueMembers.raceTitle,
+      ]);
+      // No band marks a chosen week, and no point gaps are listed.
+      expect(container.querySelector("rect")).toBeNull();
+      expect(container.querySelector("[data-gap]")).toBeNull();
+    },
+  );
+
+  it("names what scrolls sideways and lets the keyboard reach it", () => {
     const { container } = show(22);
     const scrolling = screen.getByRole("region", { name: COPY.raceChart("M22") });
     expect(scrolling).toContainElement(chart());
@@ -145,67 +147,6 @@ describe("one timeline with a rank change", () => {
     expect(scrolling).not.toContainElement(
       container.querySelector<SVGTextElement>("text[data-place]"),
     );
-    const table = screen.getByRole("region", { name: "M22" });
-    expect(table).toContainElement(screen.getByRole("table", { name: "M22" }));
-    expect(table).toHaveAttribute("tabindex", "0");
-  });
-});
-
-describe("bringing a line forward", () => {
-  it("takes the line tapped, its marks and its row of places", () => {
-    const { container } = show(22);
-    fireEvent.click(container.querySelector('[data-entry="11"]')!);
-    expect(highlightedEntry(container)).toBe(11);
-    expect(marks(container)).toEqual([null, "lost", null]);
-    const table = screen.getByRole("table", { name: "M11" });
-    expect(
-      within(table)
-        .getAllByRole("rowheader")
-        .map((cell) => cell.textContent),
-    ).toEqual([COPY.raceGameweek, COPY.racePlaces, COPY.racePoints]);
-    expect(
-      within(table)
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent),
-    ).toEqual(["1", "2", "2", "70", "120", "180"]);
-  });
-
-  it("calls a member with neither a manager nor a team an unknown member, never a number", () => {
-    const members = MEMBERS.map((member) =>
-      member.entry_id === 33 ? { ...member, manager_name: null, team_name: null } : member,
-    );
-    render(
-      <LanguageProvider initialLanguage="tr">
-        <LeagueRaceCard race={RACE} members={members} />
-      </LanguageProvider>,
-    );
-    const list = screen.getByLabelText(COPY.raceMember);
-    expect(within(list).getByRole("option", { name: COPY.unknownMember })).toHaveValue("33");
-    expect(screen.queryByText("#33", { exact: false })).toBeNull();
-  });
-
-  it("takes the member chosen from the list, and opens on the first place without one", () => {
-    const { container } = show();
-    expect(highlightedEntry(container)).toBe(22);
-    fireEvent.change(screen.getByLabelText(COPY.raceMember), { target: { value: "33" } });
-    expect(highlightedEntry(container)).toBe(33);
-    expect(container.querySelector("svg g:last-of-type")).toHaveAttribute("data-entry", "33");
-  });
-});
-
-describe("under the rank table", () => {
-  it.each(["tr", "en"] as const)("lists no point gaps to the neighbours (%s)", (language) => {
-    const { container } = render(
-      <LanguageProvider initialLanguage={language}>
-        <LeagueRaceCard race={RACE} members={MEMBERS} initialEntry={11} />
-      </LanguageProvider>,
-    );
-    expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(container.querySelector("[data-gap]")).toBeNull();
-    expect(container.querySelector("ol")).toBeNull();
-    expect(container.textContent).not.toMatch(/puan farkları|Öndekine|Arkadakine|Point gaps/);
-    expect(document.body.textContent).not.toMatch(AS_A_CHANCE);
-    expect(document.body.textContent).not.toMatch(AS_A_CAVEAT);
   });
 });
 
@@ -224,12 +165,16 @@ describe("a league of fifty over a season", () => {
   );
   const race = leagueRace(raceScoreboard(weeks), members)!;
 
-  it("gives every place its own row and every week its own column, unscaled", () => {
+  it("draws the latest eight weeks, every place on its own row and every week in its own column, unscaled", () => {
     const { container } = render(
       <LanguageProvider initialLanguage="tr">
         <LeagueRaceCard race={race} members={members} />
       </LanguageProvider>,
     );
+    expect(race.gameweeks).toEqual(Array.from({ length: RACE_WEEKS }, (_, index) => 31 + index));
+    expect(
+      [...container.querySelectorAll("text:not([data-place])")].map((label) => label.textContent),
+    ).toEqual(race.gameweeks.map(String));
     // The place numbers and the weeks beside them, each drawn one to one, the weeks from
     // where the numbers end.
     const places = placesOf(container);
@@ -247,8 +192,12 @@ describe("a league of fifty over a season", () => {
     const gaps = rows.slice(1).map((value, index) => value - rows[index]!);
     expect(new Set(gaps)).toEqual(new Set([RACE_ROW]));
     expect(Number(places.getAttribute("width")) + Number(svg.getAttribute("width"))).toBe(
-      32 + 37 * RACE_COLUMN + 18,
+      RACE_LEFT + (RACE_WEEKS - 1) * RACE_COLUMN + RACE_RIGHT,
     );
+    // One line for each member, through each of the eight weeks.
+    const lines = [...container.querySelectorAll("path")];
+    expect(lines).toHaveLength(members.length);
+    for (const line of lines) expect(line.getAttribute("d")!.match(/[ML]/g)).toHaveLength(8);
   });
 });
 
@@ -283,19 +232,26 @@ describe("a chart as wide as its page", () => {
     };
   }
 
-  it("keeps the narrowest column where the weeks do not fit, so a phone scrolls as before", () => {
-    expect(raceColumn(12, 358)).toBe(RACE_COLUMN);
-    expect(raceColumn(12, null)).toBe(RACE_COLUMN);
+  it("fits the eight weeks on a 360 px phone and wider, and keeps the narrowest column below", () => {
+    // The chart's region on a 390, a 375 and a 360 px phone: the eight weeks fit.
+    expect(raceColumn(RACE_WEEKS, 358)).toBe(44);
+    expect(raceColumn(RACE_WEEKS, 343)).toBe(41);
+    expect(raceColumn(RACE_WEEKS, 328)).toBe(39);
+    // On a 320 px phone they do not, and the chart scrolls.
+    expect(raceColumn(RACE_WEEKS, 288)).toBe(RACE_COLUMN);
+    expect(raceColumn(RACE_WEEKS, null)).toBe(RACE_COLUMN);
     expect(raceColumn(1, 1100)).toBe(RACE_COLUMN);
   });
 
-  it("stretches the weeks to fill a wide page, up to the widest column", () => {
-    // Twelve weeks across the members page's 1100 px content column at 1440 px.
-    expect(raceColumn(12, 1100)).toBe(95);
+  it("stretches the weeks to fill a wider page, up to the widest column", () => {
+    // Eight weeks across a 600 px column, and across the members page's 1100 px content
+    // column at 1440 px.
+    expect(raceColumn(RACE_WEEKS, 600)).toBe(78);
+    expect(raceColumn(RACE_WEEKS, 1100)).toBe(RACE_COLUMN_MAX);
     expect(raceColumn(3, 1100)).toBe(RACE_COLUMN_MAX);
   });
 
-  it("draws every row, line, mark and the week's band on the stretched column, unscaled", () => {
+  it("draws every row, line and mark on the stretched column, unscaled", () => {
     laidOut(1100);
     const { container } = show();
     const places = placesOf(container);
@@ -310,18 +266,18 @@ describe("a chart as wide as its page", () => {
     expect(svg.getAttribute("viewBox")).toBe(
       `${places.getAttribute("width")} 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`,
     );
+    const [start] = svg.getAttribute("viewBox")!.split(" ").map(Number);
+    const placesEnd = Number(container.querySelector("text[data-place]")!.getAttribute("x"));
+    expect(start!).toBeGreaterThan(placesEnd);
     // Each week's label, each of the brought-forward line's marks and every point of every
     // line stand on the stretched column.
-    const labels = [...container.querySelectorAll("text:not([data-place])")].map((label) =>
-      Number(label.getAttribute("x")),
-    );
-    expect(labels).toEqual(weeks);
+    expect(weekLabels(container)).toEqual(weeks);
     const marks = [...container.querySelectorAll("circle")].map((mark) =>
       Number(mark.getAttribute("cx")),
     );
     expect(marks).toEqual(weeks);
     const lines = [...container.querySelectorAll("path")];
-    expect(lines).toHaveLength(6);
+    expect(lines).toHaveLength(3);
     for (const line of lines) {
       const points = [...line.getAttribute("d")!.matchAll(/[ML](\S+) /g)].map((point) =>
         Number(point[1]),
@@ -333,33 +289,18 @@ describe("a chart as wide as its page", () => {
       Number(label.getAttribute("y")),
     );
     expect(rows.slice(1).map((value, index) => value - rows[index]!)).toEqual([RACE_ROW, RACE_ROW]);
-    // The band keeps the narrowest column's width, centred on the last week, in the weeks'
-    // drawing, which starts right of the place numbers and ends with the chart.
-    const band = bandOf(container);
-    expect(band.getAttribute("width")).toBe(String(RACE_COLUMN));
-    expect(Number(band.getAttribute("x"))).toBe(-RACE_COLUMN / 2);
-    expect(band.style.transform).toBe(`translateX(${weeks[2]}px)`);
-    const [start, , drawn] = band.ownerSVGElement!.getAttribute("viewBox")!.split(" ").map(Number);
-    const placesEnd = Number(container.querySelector("text[data-place]")!.getAttribute("x"));
-    expect(start!).toBeGreaterThan(placesEnd);
-    expect(start! + drawn!).toBe(weeks[2]! + RACE_RIGHT);
   });
 
-  it("draws a new band for a new column width, and slides the same band through the weeks", () => {
+  it("draws the weeks again on the new column when the page is resized", () => {
     const resize = laidOut(1100);
     const { container } = show();
-    const wide = bandOf(container);
-    // A resize redraws the band where it belongs; nothing slides without a step.
+    expect(weekLabels(container)).toEqual(
+      [0, 1, 2].map((index) => RACE_LEFT + index * raceColumn(3, 1100)),
+    );
     resize(200);
     const column = raceColumn(3, 200);
     expect(column).not.toBe(raceColumn(3, 1100));
-    const narrow = bandOf(container);
-    expect(narrow).not.toBe(wide);
-    expect(narrow.style.transform).toBe(`translateX(${RACE_LEFT + 2 * column}px)`);
-    // A step moves the same band, so the browser slides it to the week stepped to.
-    step(COPY.racePrevious);
-    expect(bandOf(container)).toBe(narrow);
-    expect(narrow.style.transform).toBe(`translateX(${RACE_LEFT + column}px)`);
+    expect(weekLabels(container)).toEqual([0, 1, 2].map((index) => RACE_LEFT + index * column));
   });
 });
 
@@ -370,17 +311,14 @@ describe("the card's stylesheet", () => {
       new RegExp(`(?:^|\\n)${selector.replace(/[.[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
     )?.[1] ?? "";
 
-  it("moves the week's band in the data time and a line's state in the card time", () => {
-    expect(rule(".guide")).toMatch(
-      /transition: transform var\(--motion-data\) var\(--motion-ease\)/,
-    );
-    expect(rule(".line")).toMatch(/transition: stroke var\(--motion-ui\) var\(--motion-ease\)/);
+  it("scrolls the chart inside itself, never the page", () => {
+    expect(rule(".race")).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    expect(rule(".chart")).toMatch(/overflow-x: auto/);
   });
 
-  it("scrolls the chart inside itself, never the page, with thumb-sized controls", () => {
-    expect(rule(".chart")).toMatch(/overflow-x: auto/);
-    expect(rule(".step")).toMatch(/height: 44px/);
-    expect(rule(".memberPick select")).toMatch(/min-height: 44px/);
+  it("draws the line brought forward in the primary ink, over the others' hairlines", () => {
+    expect(rule(".line")).toMatch(/stroke: var\(--color-line\)/);
+    expect(rule(".line[data-highlighted]")).toMatch(/stroke: var\(--color-primary\)/);
   });
 });
 
@@ -408,6 +346,16 @@ describe("on the league table page", () => {
     view(board);
     const race = screen.getByRole("region", { name: COPY.raceTitle });
     expect(within(race).getByRole("img")).toBeInTheDocument();
+  });
+
+  it("brings the viewer's own line forward, and the leader's for a visitor not yet known", () => {
+    const viewer = humans[2]!;
+    claimIn(viewer.entry_id);
+    const { container, unmount } = view(board);
+    expect(highlightedEntry(container)).toBe(viewer.entry_id);
+    unmount();
+    forgetIdentity();
+    expect(highlightedEntry(view(board).container)).toBe(humans[0]!.entry_id);
   });
 
   it("draws nothing without a scoreboard", () => {

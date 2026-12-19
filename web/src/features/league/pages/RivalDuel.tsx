@@ -75,8 +75,9 @@ function Side({
  * The member's eleven beside one rival's (#1133), both from this capture's entry documents:
  * the players both start are dimmed, the ones only one side starts stand out, and the strip
  * between them gives the expected-points difference with what the differing players and
- * the two captains each make of it. The rival changes with one tap and the layout stays;
- * on a phone the two elevens stack with the strip between them.
+ * the two captains each make of it. The rival is chosen from a list (the owner's choice of
+ * 2026-12-18) and the layout stays; on a phone the two elevens stack with the strip between
+ * them.
  */
 export function RivalDuel({
   squad,
@@ -99,28 +100,32 @@ export function RivalDuel({
   const pickId = useId();
   const duel = rival ? duelOf(squad, rival) : null;
   const own = squad.payload.entry;
+  // The list shows a rival only when one of its own is chosen; otherwise it stands empty.
+  const chosen = candidates.some((member) => member.entry_id === selected) ? selected : null;
   const nameOf = (entry: { team_name: string | null; manager_name: string | null }) =>
     entry.team_name ?? entry.manager_name ?? copy.unknownTeam;
 
   return (
     <div className={styles.duel} data-zone="duel">
-      <p className="visually-hidden" id={pickId}>
-        {copy.duelPick}
-      </p>
-      <div className={styles.picker} role="group" aria-labelledby={pickId}>
-        {candidates.map((member) =>
-          member.entry_id === null ? null : (
-            <button
-              key={member.entry_id}
-              type="button"
-              className={styles.pick}
-              aria-pressed={member.entry_id === selected}
-              onClick={() => onSelect(member.entry_id!)}
-            >
-              {nameOf(member)}
-            </button>
-          ),
-        )}
+      <div className={styles.picker}>
+        <label className={styles.pickLabel} htmlFor={pickId}>
+          {copy.duelPick}
+        </label>
+        <select
+          id={pickId}
+          className={styles.pick}
+          value={chosen ?? ""}
+          onChange={(event) => onSelect(Number(event.currentTarget.value))}
+        >
+          {chosen === null ? <option value="" disabled /> : null}
+          {candidates.map((member) =>
+            member.entry_id === null ? null : (
+              <option key={member.entry_id} value={member.entry_id}>
+                {nameOf(member)}
+              </option>
+            ),
+          )}
+        </select>
       </div>
       {selected === null ? null : issue === "loading" ? (
         <p className={styles.state}>{copy.duelLoading}</p>

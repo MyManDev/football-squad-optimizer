@@ -19,7 +19,7 @@
 import type { Fixture, FixturesPayload } from "../../fixtures/types";
 import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
-import { forecastSource } from "../device/chipForecast/member";
+import { clubIdsByName } from "../clubIds";
 import type { DevicePlanDocument } from "../device/types";
 import { matchPhaseReader, type LivePhase } from "./matchPhase";
 import { memberLiveScore } from "./memberLiveScore";
@@ -180,7 +180,7 @@ export function liveBoard(input: LiveBoardInput): LiveBoard | null {
   const result = memberLiveScore({ live, activity, member, table, fixtures });
   if (!result.ok) return null;
   const { score, names } = result.live;
-  const clubIds = forecastSource(fixtures)!.club_ids_by_name;
+  const clubIds = clubIdsByName(fixtures)!;
   const calendar = calendarIndex(fixtures);
   const players = new Map(table.players.map((player) => [player.element_id, player]));
   const elements = new Map(live.elements.map((element) => [element.element_id, element]));

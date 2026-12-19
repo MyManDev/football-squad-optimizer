@@ -29,7 +29,6 @@ from tests.unit.test_projection_horizon_builder import _calendar
 import squadopt.application.top100_weight as switches_module_top100
 import squadopt.platform.advice_switches as switches_module
 import squadopt.platform.advice_worker as worker_module
-from squadopt.api.runtime import app_for_backend
 from squadopt.application.advice import (
     COMPUTED_MODE,
     COMPUTED_WINDOW,
@@ -41,6 +40,7 @@ from squadopt.application.advice import (
 )
 from squadopt.application.advice_menu import ManagersWordNotSolved, MenuRequest
 from squadopt.application.manager_words import MANAGERS_WORD_RULE_VERSION
+from squadopt.application.player_names import GameName
 from squadopt.application.weekly_plan import rotation_artifact
 from squadopt.contracts.preferences import DecisionPreferences
 from squadopt.data.snapshots import write_snapshot
@@ -64,7 +64,6 @@ from squadopt.platform.advice_read import AdviceRequestContext, advice_context_i
 from squadopt.platform.advice_worker import build_advice_compute, run_advice_worker
 from squadopt.platform.backend_runtime import BackendConfig, build_backend
 from squadopt.platform.jobs_contract import AdviceJob
-from squadopt.platform.llmopt_intent import IntentRequest, parse_intent_request
 from squadopt.platform.queue_contracts import AdviceLeaseLostError, QueueLockTimeout
 
 SEASON = deployment_module.SEASON
@@ -671,6 +670,41 @@ def test_a_member_presses_the_button_and_gets_a_computed_answer(
     assert again.content == served.content
     assert backend.queue_depth() == 0
     assert len([job for job in backend.queue.jobs()]) == 1
+
+
+def test_an_answer_names_each_player_as_the_game_does(
+    running: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plan the service computes names its players as the published pages do: the
+    game's own name (Ezri Konsa Ngoyo is "Konsa"), not the last word of the full name."""
+
+    backend = running["backend"]
+    client = TestClient(app_for_capture(backend, world_module.GW2_CAPTURED_AT))
+    route = f"/api/v1/leagues/{LEAGUE_ID}/entries/{ENTRY_ID}/advice"
+    accepted = client.post(route, json={"strategy": COMPUTED_MODE, "window": COMPUTED_WINDOW})
+    assert accepted.status_code == 202
+    current = backend.contexts.current()
+    assert current is not None
+    capture = backend.contexts.capture(current)
+    assert capture is not None
+    # The fixture's bootstrap carries no web_name, so its capture holds no names of its own.
+    assert dict(capture.short_names) == {}
+    players = capture.inputs.players
+    names = {
+        int(code): GameName(str(name), f"Game {int(code)}")
+        for code, name in zip(players["player_id"], players["name"], strict=True)
+    }
+    named = replace(capture, short_names=names)
+    monkeypatch.setattr(backend.contexts, "capture", lambda context: named)
+    compute = build_advice_compute(backend.contexts, backend.job_specs, runs=backend.runs)
+    payload = json.loads(compute(backend.queue.jobs()[0]))["payload"]
+    rows = [*payload["starting_xi"], *payload["bench"]]
+    assert rows
+    assert {row["short_name"] for row in rows} == {f"Game {row['player_id']}" for row in rows}
+    for move in payload["moves"]:
+        for side in ("player_in", "player_out"):
+            if move.get(side):
+                assert move[side]["short_name"] == f"Game {move[side]['player_id']}"
 
 
 def test_recomputing_one_job_produces_the_same_bytes(running: dict[str, Any]) -> None:
@@ -2267,55 +2301,11 @@ def test_llmopt_constraints_round_trip_through_the_advice_worker(
         assert payload["free_transfers_after"] == 2
 
 
-def test_llmopt_weekly_chat_reaches_the_solver_and_cached_three_week_plan(tmp_path, monkeypatch):
+def test_weekly_rules_reach_the_solver_and_cached_three_week_plan(tmp_path, monkeypatch):
     backend = _deployment(
         tmp_path, monkeypatch, llmopt_vnext=True, llmopt_vnext_three_week=True, last_gameweek=4
     )["backend"]
-    message = (
-        "Bu hafta transferi sakla, haftaya Player 1002'yi al. Üç haftada en fazla 4 puan ceza öde."
-    )
-
-    def interpret(request: IntentRequest) -> dict[str, Any]:
-        assert request.message == message
-        assert request.locale == "tr"
-        assert any(player["id"] == 1002 for player in request.players)
-        return {
-            "status": "draft",
-            "message": None,
-            "draft": {
-                "window": 3,
-                "hard": [
-                    {"kind": "hold_transfers", "player_id": None, "week": 1},
-                    {"kind": "buy_player", "player_id": 1002, "week": 2},
-                    {"kind": "hit_budget", "player_id": None, "points": 4},
-                ],
-                "soft": [],
-                "comparison": None,
-            },
-        }
-
-    captured = datetime.fromisoformat(world_module.GW2_CAPTURED_AT)
-    client = TestClient(app_for_backend(backend, utc_now=lambda: captured))
-    asked = {
-        "message": message,
-        "locale": "tr",
-        "draft": {"hard": [], "soft": []},
-        "players": [{"id": 1002, "name": "Player 1002", "team": "Club 2"}],
-    }
-    # The member's own model answers the prompt; the backend only checks the reply.
-    drafted = client.post(
-        "/api/v1/llmopt/check",
-        json={"request": asked, "reply": interpret(parse_intent_request(asked))},
-    )
-    assert drafted.status_code == 200, drafted.text
-    draft = drafted.json()["draft"]
-    assert draft["hard"] == [
-        {"kind": "hold_transfers", "week": 1},
-        {"kind": "buy_player", "player_id": 1002, "week": 2},
-        {"kind": "hit_budget", "points": 4},
-    ]
-    assert not backend.queue.jobs()
-
+    client = TestClient(app_for_capture(backend, world_module.GW2_CAPTURED_AT))
     route = f"/api/v1/leagues/{LEAGUE_ID}/entries/{ENTRY_ID}/advice"
     preferences = {
         "week_rules": [
@@ -2331,7 +2321,7 @@ def test_llmopt_weekly_chat_reaches_the_solver_and_cached_three_week_plan(tmp_pa
     assert too_short.status_code == 422
     assert not backend.queue.jobs()
 
-    selection = {"strategy": "saf-puan", "window": draft["window"]}
+    selection = {"strategy": "saf-puan", "window": 3}
     submitted = client.post(
         route, json=confirmed_request({**selection, "preferences": preferences})
     )

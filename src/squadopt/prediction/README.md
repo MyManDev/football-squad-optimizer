@@ -7,7 +7,7 @@ measures against the control, and the models of the experimental football lane. 
 are `live`, `scenarios` and `evaluation` in the domain ring, `application`, `platform`, the
 laboratory and the scripts.
 
-Its 48 Python files sit in one folder. This page places every one of them in exactly one
+Its 49 Python files sit in one folder. This page places every one of them in exactly one
 family.
 
 Review: İbrahim, the data side ([ownership](../../../docs/architecture/ownership.md)). Within 24
@@ -68,6 +68,7 @@ carry-over, and the Top-100 variant of each.
 | `participation_updates.py` | Applies explicit participation evidence to a fresh, identified projection basis: a captured percentage is an eligibility multiplier, and no statement or model confidence becomes a probability. |
 | `defcon_component.py` | Fixed DEFCON arithmetic of the #1000 declaration (`defcon_augmentation_2026_v1`); it fits only the declared 2026-27 event-rate counts and reads no file. It names two sets of versions: the reading's candidates, which stay unpromoted, and the ones the weekly builder publishes. |
 | `appearance_return.py` | Returns the appearances the availability rule removed from a club to that club's fit players (`club_appearance_return_v1`): goalkeepers and outfield players apart, one shared log-odds step a group, points moving with the chance. No fitted constant. |
+| `team_rating.py` | A club's attack and defence fitted to the goals its matches ended with (Dixon and Coles's model): expected goals and clean sheet chances for any pairing. It moves no projection; `application/club_weeks.py` compares a club's coming weeks with it, and `experiments/team_rating.py` is the study that judged it. |
 
 ## Candidates measured against the control
 

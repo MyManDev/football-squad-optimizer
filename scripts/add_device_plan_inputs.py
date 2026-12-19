@@ -33,8 +33,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from squadopt.application.chip_forecast_publication import forecast_source
+from squadopt.application.club_weeks import club_weeks
 from squadopt.application.device_plan import (
     DEVICE_PLAN_DOCUMENT,
+    captured_availability,
     device_plan_capture_table,
     device_plan_entry,
     device_plan_table,
@@ -44,6 +47,7 @@ from squadopt.application.league_publication import (
     check_device_plan_table,
     write_device_plan_table,
 )
+from squadopt.application.player_names import game_names, with_game_short_names
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_tree import LEAGUE_DIRECTORY_FILE, device_plan_path
 from squadopt.data.errors import DataError
@@ -172,8 +176,18 @@ def add_device_plan_inputs(
         for _, row in inputs.players.iterrows()
     }
 
-    table_document = device_plan_capture_table(
-        inputs, projection, rules, bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD]
+    coming_weeks = club_weeks(forecast_source(snapshot).calendar, gameweek=gameweek)
+    # Every player named as the game names him, as the publication writes the same table.
+    table_document = with_game_short_names(
+        device_plan_capture_table(
+            inputs,
+            projection,
+            rules,
+            bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
+            club_weeks=coming_weeks,
+            availability=captured_availability(inputs, projection, handoff=handoff),
+        ),
+        game_names(snapshot.payloads[BOOTSTRAP_PAYLOAD], inputs.players),
     )
     remedy = _table_remedy(site_data_root, snapshot_id)
     check_device_plan_table(site_data_root, snapshot_id, table_document, remedy=remedy)
@@ -204,7 +218,10 @@ def add_device_plan_inputs(
             file=out,
         )
 
-    document = device_plan_table(inputs, projection, rules, league_id=league_id)
+    document = with_game_short_names(
+        device_plan_table(inputs, projection, rules, league_id=league_id, club_weeks=coming_weeks),
+        game_names(snapshot.payloads[BOOTSTRAP_PAYLOAD], inputs.players),
+    )
     _write(
         league_dir / DEVICE_PLAN_DOCUMENT,
         {

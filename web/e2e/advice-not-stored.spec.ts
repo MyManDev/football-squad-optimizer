@@ -1,6 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
@@ -96,9 +95,6 @@ for (const nothingStored of [204, 404] as const) {
 
     const dock = page.locator("[data-compute-dock]");
     await expect(dock.getByRole("button", { name: COPY.computeButton, exact: true })).toBeEnabled();
-    await expect(
-      page.getByRole("note").filter({ hasText: COMPUTE_COPY.en.notPrecomputed }),
-    ).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(posts).toEqual([]);
     if (nothingStored === 204)

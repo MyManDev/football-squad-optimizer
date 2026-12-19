@@ -1,8 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 
 import { ClubSwatch } from "../../../design/components/ClubSwatch";
-import { CloseIcon } from "../../../design/shell/icons";
-import { FIXTURE_SHEET_ID, useShell } from "../../../design/shell/ShellContext";
 import { useLanguage } from "../../../i18n/context";
 import { clubCode, type ClubCodes } from "../../../lib/clubs";
 import type { FixturesPayload } from "../../fixtures/types";
@@ -20,10 +18,10 @@ export interface RailPlayer {
 }
 
 /**
- * Where the rail stands: a column of its own beside the page from 1180 px, in the page
- * next to the squad on a tablet, and a sheet over the page on a phone.
+ * Where the rail stands: a column of its own beside the page from 1180 px, and in the page
+ * next to the squad on a tablet. A phone has no rail: Fikstür is opened from its menu.
  */
-export type RailPlacement = "column" | "flow" | "sheet";
+export type RailPlacement = "column" | "flow";
 
 function ShortName({ name, shortName }: { name: string; shortName: string }) {
   const short = shortName.trim() || name;
@@ -101,10 +99,6 @@ function WeekHead({ weeks }: { weeks: readonly number[] }) {
  * code are decoration, as in every fixture list. A week the calendar does not list is
  * left out; a blank week says so; while the calendar is still being read the rail says only
  * that, and with no calendar, or one that lists none of these weeks, there is no rail.
- *
- * On a phone it is a sheet over the page, opened from the phone bar through the shell: it
- * is a modal dialog while open, takes focus to its close button, and the shell locks and
- * makes inert the page behind it and closes it on Escape or the scrim.
  */
 export function MemberFixtureRail({
   placement,
@@ -127,28 +121,12 @@ export function MemberFixtureRail({
 }) {
   const { messages } = useLanguage();
   const copy = messages.leagueMembers;
-  const shell = useShell();
   const titleId = useId();
   const transfersId = useId();
   const elevenId = useId();
   const meetId = useId();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const register = shell?.registerSheet;
-  const setSheetOpen = shell?.setSheetOpen;
-  const sheet = placement === "sheet";
-  const open = sheet && shell?.sheetOpen === true;
   const weeks = listedWeeks(fixtures, season, nextThree(gameweek));
   const drawn = fixtures ? weeks.length > 0 : pending;
-
-  // The phone bar's 'Fikstür' opens this page's sheet for as long as the page shows one.
-  useEffect(() => (drawn ? register?.() : undefined), [drawn, register]);
-
-  // Focus moves to the close button once the shell has noted where it came from.
-  useEffect(() => {
-    if (!open) return;
-    const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
-    return () => window.cancelAnimationFrame(frame);
-  }, [open]);
 
   if (!drawn) return null;
 
@@ -159,19 +137,13 @@ export function MemberFixtureRail({
   const names = (players: readonly RailPlayer[]) =>
     players.map((player) => player.shortName.trim() || player.name).join(", ");
 
-  // An aside beside the page; on a phone a dialog over it, which an aside may not be.
-  const Region = sheet ? "div" : "aside";
   return (
-    <Region
-      id={FIXTURE_SHEET_ID}
+    <aside
       className={styles.rail}
       data-placement={placement}
-      data-open={open ? "true" : undefined}
       data-mark="rail"
       data-zone="fixtures-rail"
-      aria-labelledby={sheet && !open ? undefined : titleId}
-      role={open ? "dialog" : undefined}
-      aria-modal={open ? true : undefined}
+      aria-labelledby={titleId}
       // A column that scrolls on its own must be reachable from the keyboard.
       tabIndex={placement === "column" ? 0 : undefined}
     >
@@ -180,17 +152,6 @@ export function MemberFixtureRail({
           {messages.shell.fixtures}
         </h2>
         {weeks.length > 0 ? <span className={styles.weeks}>{copy.railWeeks(weeks)}</span> : null}
-        {sheet ? (
-          <button
-            ref={closeRef}
-            type="button"
-            className={styles.close}
-            aria-label={messages.shell.closeFixtures}
-            onClick={() => setSheetOpen?.(false)}
-          >
-            <CloseIcon />
-          </button>
-        ) : null}
       </div>
       <div className={styles.body}>
         {!fixtures ? (
@@ -299,6 +260,6 @@ export function MemberFixtureRail({
           </>
         )}
       </div>
-    </Region>
+    </aside>
   );
 }

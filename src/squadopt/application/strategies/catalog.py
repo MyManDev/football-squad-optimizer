@@ -38,6 +38,7 @@ from types import MappingProxyType
 from typing import Final
 
 from squadopt.contracts import BayesianFactor, FactorKind
+from squadopt.contracts.advice_selection import STRATEGY_BANDS
 from squadopt.contracts.honesty_stems import EN_STEMS, TR_STEMS
 from squadopt.planning.models import CHIP_NAMES
 
@@ -460,7 +461,10 @@ def _catalog() -> Mapping[str, Strategy]:
         ),
         Strategy(
             slug="ortak-koru",
-            constraints=CandidateConstraints(overlap_floor=9),
+            constraints=CandidateConstraints(
+                overlap_floor=STRATEGY_BANDS["ortak-koru"][0],
+                overlap_ceiling=STRATEGY_BANDS["ortak-koru"][1],
+            ),
             ranks_by=RankingCriterion.EXPECTED_GAP_VS_RIVAL,
             publishes=_RIVAL_PUBLISHES,
             evidence=EvidenceStatus.PREREG_OPEN,
@@ -471,7 +475,10 @@ def _catalog() -> Mapping[str, Strategy]:
         ),
         Strategy(
             slug="fark-yarat",
-            constraints=CandidateConstraints(overlap_ceiling=5),
+            constraints=CandidateConstraints(
+                overlap_floor=STRATEGY_BANDS["fark-yarat"][0],
+                overlap_ceiling=STRATEGY_BANDS["fark-yarat"][1],
+            ),
             ranks_by=RankingCriterion.EXPECTED_GAP_VS_RIVAL,
             publishes=_RIVAL_PUBLISHES,
             evidence=EvidenceStatus.PREREG_OPEN,

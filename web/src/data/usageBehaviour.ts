@@ -116,7 +116,8 @@ export type UsageZone = (typeof USAGE_ZONES)[number];
  * on its controls. Later that day the other whole-page words (`history`, `vs`, `live`,
  * `reminder`, `fixtures`, `contribute`) gave way the same way to zones named after their page.
  * On 2026-12-04 `llmopt-model` and `llmopt-instructions` went with LLMOPT's key form and chat,
- * and `what-if` with the what-if squad's page.
+ * and `what-if` with the what-if squad's page. On 2026-12-19 `history-picker` went with the
+ * history's week dropdown: the overview's rows open the weeks.
  * The heatmap mode draws a word only over an element that carries it, so these rows are
  * counted in the admin page and never drawn over the newer, smaller boxes.
  */
@@ -127,6 +128,7 @@ export const RETIRED_USAGE_ZONES: readonly UsageZone[] = [
   "llmopt-instructions",
   "what-if",
   "history",
+  "history-picker",
   "vs",
   "live",
   "reminder",

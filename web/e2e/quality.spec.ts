@@ -10,7 +10,6 @@ const CONTRIBUTE = process.env.VITE_ADVICE_API_ORIGIN ? ["/contribute"] : [];
 const PAGES = [
   { heading: "Ligini bul", path: "/" },
   { heading: LEAGUE_NAME, path: "/league/352490/members" },
-  { heading: "Lig Analizi", path: "/league/352490" },
 ] as const;
 
 test.describe("a visitor who has said who they are", () => {
@@ -58,14 +57,14 @@ test.describe("a visitor who has said who they are", () => {
           links.map((link) => link.getAttribute("href")).filter((href) => !href?.endsWith("/live")),
         ),
     ).toEqual([
-      "/league/352490/members/35249001/decisionopt",
-      "/league/352490/members/35249001/vs",
       "/league/352490/members/35249001",
+      "/league/352490/members/35249001/decisionopt",
       "/league/352490/members",
-      "/league/352490/xray",
-      "/league/352490/members/35249001/duel",
-      "/league/352490/members/35249001/chips",
+      "/league/352490/members/35249001/vs",
       "/league/352490/members/35249001/history",
+      "/league/352490/members/35249001/duel",
+      "/league/352490/xray",
+      "/league/352490/members/35249001/chips",
       "/fixtures",
       ...CONTRIBUTE,
     ]);

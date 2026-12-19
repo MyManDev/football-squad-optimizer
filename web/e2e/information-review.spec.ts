@@ -271,7 +271,7 @@ for (const [window, width, modelVersion] of [
     const comparison = selected.getByTestId("policy-comparison");
     const format = (value: number) => value.toFixed(1).replace(".", ",");
     const expectedComparison = answer.payload.information_review!.comparison!.candidates[0]!;
-    await expect(region).toContainText("FPL oynama değeri: 50/100");
+    await expect(region).toContainText("FPL oynama yüzdesi: %50");
     await expect(comparison).toHaveText(
       `Bu ilk hamleden sonra: ${expectedComparison.first_state.free_transfers} ücretsiz transfer sonraki haftaya · banka: ${format(expectedComparison.first_state.bank_tenths / 10)}`,
     );
@@ -302,12 +302,15 @@ for (const [window, width, modelVersion] of [
         await page.keyboard.press("Enter");
       } else await summary.click();
       await expect(detail).toHaveAttribute("open", "");
+      // Each player by the name the game gives him, as the pitch names him.
       await expect(detail).toContainText(
-        week.lineup!.starting_xi.map((player) => player.name).join(", "),
+        week.lineup!.starting_xi.map((player) => player.short_name).join(", "),
       );
-      await expect(detail).toContainText(`Yardımcı kaptan: ${week.lineup!.vice_captain.name}`);
       await expect(detail).toContainText(
-        week.lineup!.bench.map((player) => player.name).join(" → "),
+        `Yardımcı kaptan: ${week.lineup!.vice_captain.short_name}`,
+      );
+      await expect(detail).toContainText(
+        week.lineup!.bench.map((player) => player.short_name).join(" → "),
       );
     }
     const candidate = answer.payload.information_review!.candidates[0]!;

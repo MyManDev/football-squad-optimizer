@@ -8,12 +8,14 @@ checks, each named by the key its alert carries:
 - ``disk``: the root file system is more than 80 % full;
 - ``backup``: the newest successful backup is older than 36 hours, or none has succeeded;
 - ``run``: the newest weekly run, by the gate's measurements, ended with a non-zero exit;
-- ``timer``: the gate's timer has not been active for 3 hours;
+- ``timer``: the gate's timer has not been active for 3 hours. Between seasons, while no cached
+  deadline lies ahead, it is meant to be off, and the alert says when to start it;
 - ``capture``: a gameweek's deadline is 3 hours away and no capture was taken since the deadline
   before it. That is the one failure nothing can repair later.
 
 A check alerts when it turns bad, again once a day while it stays bad, and once when it is good
-again. Its state is kept in /var/lib/squadopt/watch/state.json. Each pass ends with a ping to
+again. Between seasons the ``run`` and ``timer`` alerts repeat once a week, at default priority.
+The state is kept in /var/lib/squadopt/watch/state.json. Each pass ends with a ping to
 healthchecks.io, so a host that cannot send anything is noticed from outside. The topic and the
 ping address come from /etc/squadopt/alert.env (README, "Backups and alerts"); this command prints
 neither. #1294 asked for it.
@@ -51,6 +53,7 @@ BACKUP_LIMIT = timedelta(hours=36)
 TIMER_GRACE = timedelta(hours=3)
 CAPTURE_LEAD = timedelta(hours=3)
 REPEAT = timedelta(hours=24)
+OFF_SEASON_REPEAT = timedelta(days=7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,8 +65,11 @@ class Reading:
     text: str
     #: For a check that is bad only once it has stayed bad this long.
     grace: timedelta = timedelta(0)
-    #: An alert is repeated for the same identity once a day, and a new identity alerts at once.
+    #: An alert is repeated for the same identity every `repeat`, and a new identity alerts at
+    #: once.
     identity: str = ""
+    repeat: timedelta = REPEAT
+    priority: str = "high"
 
 
 def _instant(text: str) -> datetime:
@@ -118,7 +124,9 @@ def read_backup(stamp: Path, now: datetime) -> Reading:
     )
 
 
-def read_run(lines: Iterable[str]) -> Reading:
+def read_run(lines: Iterable[str], *, off_season: bool = False) -> Reading:
+    """The newest weekly run. Between seasons no later run can replace one that failed."""
+
     last: Mapping[str, Any] | None = None
     for line in lines:
         if line.strip():
@@ -137,10 +145,25 @@ def read_run(lines: Iterable[str]) -> Reading:
         + (f" at stage {stage}" if stage else "")
         + f". Read data/logs/weekly/{run_id}.log on the host; the alarm on #1093 says the same.",
         identity=run_id,
+        repeat=OFF_SEASON_REPEAT if off_season else REPEAT,
+        priority="default" if off_season else "high",
     )
 
 
-def read_timer(active: bool) -> Reading:
+def read_timer(active: bool, *, off_season: bool = False) -> Reading:
+    if off_season:
+        return Reading(
+            "timer",
+            not active,
+            "The weekly schedule's timer is off, and no cached deadline lies ahead: the season is "
+            "over. Leave it off until the next season's gameweek 1 is published by hand and its "
+            'deadline has passed, then start it: "The season\'s end" in '
+            "deploy/weekly-schedule/README.md says how. This reminder comes once a week.",
+            grace=TIMER_GRACE,
+            identity="between_seasons",
+            repeat=OFF_SEASON_REPEAT,
+            priority="default",
+        )
     return Reading(
         "timer",
         not active,
@@ -162,6 +185,16 @@ def next_deadlines(
     before = [moment for moment in deadlines if moment <= now]
     after = [moment for moment in deadlines if moment > now]
     return (before[-1] if before else None, after[0] if after else None)
+
+
+def between_seasons(bootstrap: Mapping[str, Any], now: datetime) -> bool:
+    """Whether every cached deadline has passed; deadlines that cannot be read do not say so."""
+
+    try:
+        _, upcoming = next_deadlines(bootstrap, now)
+    except (KeyError, TypeError, ValueError):
+        return False
+    return upcoming is None
 
 
 def newest_capture(snapshots: Path) -> datetime | None:
@@ -234,8 +267,9 @@ def decide(readings: Iterable[Reading], state: dict[str, Any], now: datetime) ->
             continue
         last = _instant(entry["alerted_at"]) if entry.get("alerted_at") else None
         fresh = entry.get("identity", "") != reading.identity
-        if last is None or fresh or now - last >= REPEAT:
-            alerts.append(Alert(reading.key, "high", f"SquadOpt {reading.key}", reading.text))
+        if last is None or fresh or now - last >= reading.repeat:
+            title = f"SquadOpt {reading.key}"
+            alerts.append(Alert(reading.key, reading.priority, title, reading.text))
             entry.update(alerted_at=_utc(now), identity=reading.identity)
     return alerts
 
@@ -330,12 +364,13 @@ def readings(now: datetime) -> list[Reading]:
         lines = MEASUREMENTS.read_text(encoding="utf-8").splitlines()
     except OSError:
         lines = []
+    off_season = between_seasons(bootstrap, now)
     return [
         read_backend(fetch_status),
         read_disk(shutil.disk_usage),
         read_backup(BACKUP_STAMP, now),
-        read_run(lines),
-        read_timer(timer_active()),
+        read_run(lines, off_season=off_season),
+        read_timer(timer_active(), off_season=off_season),
         read_gate(),
         read_capture(bootstrap, newest_capture(SNAPSHOTS), now),
     ]

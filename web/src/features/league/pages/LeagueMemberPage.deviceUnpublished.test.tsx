@@ -197,7 +197,9 @@ function renderPage(search: string, options: PageOptions | PageOptions["service"
   );
 }
 
-const deviceButton = () => screen.queryByRole("button", { name: copy.deviceButton });
+/** The page's compute button where a press solves on the device; null where it would not. */
+const deviceButton = () =>
+  globalThis.document.querySelector<HTMLButtonElement>("button[data-device-compute]");
 
 describe("a plan nobody published, solved on the member's device", () => {
   it.each(["static", "unreachable"] as const)(
@@ -205,10 +207,6 @@ describe("a plan nobody published, solved on the member's device", () => {
     async (service) => {
       const { container } = renderPage("window=1", service);
       await waitFor(() => expect(deviceButton()).not.toBeNull());
-      if (service === "unreachable")
-        await waitFor(() =>
-          expect(container).toHaveTextContent(computeCopy.serviceUnreachableDevice),
-        );
       const contradictions = [
         copy.publicationStates["not-listed"].title,
         copy.publicationStates["not-listed"].body,
@@ -222,8 +220,6 @@ describe("a plan nobody published, solved on the member's device", () => {
         { timeout: 30_000 },
       );
       for (const sentence of contradictions) expect(container).not.toHaveTextContent(sentence);
-      // The plan is on the page; the offer to compute it here has done its work.
-      expect(container).not.toHaveTextContent(computeCopy.serviceUnreachableDevice);
     },
     60_000,
   );
@@ -248,15 +244,10 @@ describe("a plan nobody published, solved on the member's device", () => {
               : "published",
       });
       await waitFor(() => expect(deviceButton()).not.toBeNull());
-      if (service === "unreachable")
-        await waitFor(() =>
-          expect(container).toHaveTextContent(computeCopy.serviceUnreachableDevice),
-        );
       await act(async () => deviceButton()!.click());
       await waitFor(() =>
         expect(container.querySelector(`[data-device-state='${ending}']`)).not.toBeNull(),
       );
-      expect(container).not.toHaveTextContent(computeCopy.serviceUnreachableDevice);
       // The decision area says this selection has no plan; it is not left empty.
       const decision = screen.getByRole("region", { name: copy.decisionTitle });
       expect(decision).toHaveTextContent(copy.publicationStates["not-listed"].title);

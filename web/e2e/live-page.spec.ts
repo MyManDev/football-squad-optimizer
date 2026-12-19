@@ -39,8 +39,8 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
  * whose next week is published, one team on its own, and a published league whose next week
  * is already published. Each is opened half an hour into the live week's afternoon matches,
  * and read at 320, 375, 390 and 1280 px: axe finds nothing, nothing scrolls sideways, every
- * control takes a thumb, and the phone bar's LIVE pill stands between the wordmark and
- * Fikstür. With `LIVE_PAGE_SHOTS` naming a directory, the phone widths are saved there.
+ * control takes a thumb, and the phone bar's LIVE pill ends the bar, after the wordmark.
+ * With `LIVE_PAGE_SHOTS` naming a directory, the phone widths are saved there.
  */
 
 const copy = MESSAGES.tr;
@@ -355,9 +355,7 @@ for (const context of CONTEXTS) {
       if (phone) {
         const box = (await pill.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(44);
-        const fixtures = page.getByRole("banner").getByRole("link", { name: copy.shell.fixtures });
-        const end = (await fixtures.boundingBox())!;
-        expect(end.x + end.width).toBeLessThanOrEqual(width);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
       }
       await expectNoSidewaysOverflow(page, `${width}px: nothing crosses the screen's edge`);
       expect(await smallControls(page), `${width}px`).toEqual([]);

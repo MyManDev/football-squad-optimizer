@@ -15,6 +15,8 @@ from squadopt.application.advice_record import load_member_advice_record, record
 from squadopt.application.league_publication import publish_league
 from squadopt.application.weekly_suggestion_eval import (
     WeekReview,
+    _game_named_rows,
+    _game_short_names,
     _history_week,
     week_document,
 )
@@ -120,6 +122,52 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
     assert "recorded_plans" not in _history_week(
         WeekReview(5, "unavailable", "missing_advice"), None
     )
+
+
+def test_a_history_week_names_players_as_the_game_does() -> None:
+    """A record keeps the full names it was published with; the history writes the game's
+    own name for each player it holds a code for (Ezri Konsa Ngoyo is "Konsa"), and the
+    record's name for any other."""
+
+    record = recorded()
+    baseline = record["advice"][0]
+    baseline.update(
+        published_path="advice/101/saf-puan/1.json",
+        moves=[{"player_out": 1, "player_in": 2}],
+        expected_points_cost=0,
+    )
+    week = WeekReview(4, "unsettled", "not_settled", advice_snapshot_id="capture-a")
+    names = {8: "Captain", 1: "Out", 2: "In"}
+    plan = _history_week(week, record, names)["recorded_plans"][0]
+    assert plan["captain"] == "Captain"
+    assert plan["moves"] == [{"player_out": "Out", "player_in": "In"}]
+    plain = _history_week(week, record)["recorded_plans"][0]
+    assert plain["captain"] == "Player 8"
+    assert plain["moves"] == [{"player_out": "Player 1", "player_in": "Player 2"}]
+
+    rows = {
+        "players": [
+            {"player_id": 199798, "name": "Ezri Konsa Ngoyo"},
+            {"player_id": 1, "name": "Antonín Kinský"},
+            {"player_id": 7, "name": "Player 7"},
+        ]
+    }
+    bootstrap = json.dumps(
+        {
+            "elements": [
+                {"code": 199798, "web_name": "Konsa"},
+                {"code": 1, "web_name": "Kinsky"},
+                {"code": 7, "web_name": " "},
+            ]
+        }
+    ).encode()
+    assert [
+        row["name"] for row in _game_named_rows(rows, _game_short_names(bootstrap))["players"]
+    ] == [
+        "Konsa",
+        "Kinský",
+        "Player 7",
+    ]
 
 
 def test_history_limits_rows_to_one_week_default_rival_and_deduplicates_only_equal_aliases() -> (

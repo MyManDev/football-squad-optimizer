@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
 import { expect, test, type Page } from "@playwright/test";
+import { CHIP_CALENDAR_COPY } from "../src/features/league/chips/chipCalendarCopy";
 import { MESSAGES } from "../src/i18n/messages";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
-import { expectNoSidewaysOverflow, expectNothingScrollsSidewaysInside } from "./sidewaysOverflow";
+import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 const apiOrigin = process.env.VITE_ADVICE_API_ORIGIN;
 
@@ -112,7 +113,7 @@ for (const language of ["tr", "en"] as const) {
 
     // The advanced settings wait closed, on a phone as on a desktop, and do not widen the
     // page when opened. The tools are pages of their own.
-    for (const title of [members.memberSquad, members.chipsAndTransfers]) {
+    for (const title of [members.memberSquad, CHIP_CALENDAR_COPY[language].title]) {
       await expect(page.locator("main summary", { hasText: title })).toHaveCount(0);
     }
     const advanced = page
@@ -188,53 +189,12 @@ for (const language of ["tr", "en"] as const) {
     const members = MESSAGES[language].leagueMembers;
     const titles = {
       duel: members.duelTitle,
-      chips: members.chipsAndTransfers,
+      chips: CHIP_CALENDAR_COPY[language].title,
     };
     for (const [tool, title] of Object.entries(titles)) {
       await page.goto(`/league/352490/members/35249001/${tool}?mode=saf-puan&window=1`);
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
       await expectNoSidewaysOverflow(page);
-    }
-  });
-
-  test(`the sheet's transfer rows cut no name on a phone under 390 px in ${language}`, async ({
-    page,
-  }) => {
-    const plan = mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1);
-    // The mock's own names fit any row; beside the tag at 360 px this one would be cut.
-    const moves = mockEntryAdviceEnvelope(ENTRY, "agresif", 1).payload.moves.map((move) => ({
-      ...move,
-      player_in: { ...move.player_in!, short_name: "Szoboszlai" },
-    }));
-    await installLeagueMocks(page);
-    await page.route(`**/data/league/advice/${ENTRY}/saf-puan/1.json`, (route) =>
-      route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({ ...plan, payload: { ...plan.payload, moves } }),
-      }),
-    );
-    // Every moved player's club is in the calendar, so each row prints its three-letter code.
-    const moved = moves.flatMap((move) => [move.player_out!.team, move.player_in.team]);
-    await page.route("**/data/fixtures.json", (route) =>
-      route.fulfill({ contentType: "application/json", body: JSON.stringify(calendar(moved)) }),
-    );
-    await page.addInitScript((lang) => localStorage.setItem("squadopt.language", lang), language);
-    await page.setViewportSize({ width: 320, height: 664 });
-    await page.goto(`/league/352490/members/${ENTRY}`);
-    const copy = MESSAGES[language];
-    await page.getByRole("banner").getByRole("button", { name: copy.shell.fixtures }).click();
-    const sheet = page.getByRole("dialog", { name: copy.shell.fixtures });
-    const transfers = sheet.getByRole("region", { name: copy.leagueMembers.railTransfers });
-    await expect(transfers.locator("tbody tr").first().locator("td")).toHaveCount(3);
-    const names = transfers.locator("[class*='name']");
-    await expect(names).toHaveCount(moves.length * 2);
-
-    for (const width of [320, 340, 360, 375]) {
-      await page.setViewportSize({ width, height: 664 });
-      const cut = await names.evaluateAll((all) =>
-        all.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent),
-      );
-      expect(cut, `the names cut at ${width} px`).toEqual([]);
     }
   });
 
@@ -356,9 +316,9 @@ for (const language of ["tr", "en"] as const) {
     await expectNoSidewaysOverflow(page);
   });
 
-  test(`the fixtures open as a sheet over the page from the phone bar in ${language}`, async ({
+  test(`a phone has no fixture rail and no Fikstür in its bar, only in its menu, in ${language}`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await installLeagueMocks(page);
     await page.route("**/data/fixtures.json", (route) =>
@@ -369,89 +329,16 @@ for (const language of ["tr", "en"] as const) {
     await page.goto(`/league/352490/members/${ENTRY}`);
     const copy = MESSAGES[language];
     await expect(page.getByTestId("member-selection-summary")).toBeVisible();
-
-    // The sheet is off the screen until the phone bar's 'Fikstür' opens it.
-    const open = page.getByRole("banner").getByRole("button", { name: copy.shell.fixtures });
-    await expect(open).toHaveAttribute("aria-controls", "fixture-sheet");
-    await expect(open).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toHaveCount(0);
-    await expect(page.locator("#fixture-sheet")).toBeHidden();
-
-    await open.click();
-    const sheet = page.getByRole("dialog", { name: copy.shell.fixtures });
-    await expect(sheet).toBeVisible();
-    await expect(page.locator("#fixture-sheet")).toHaveCSS("transform", "none");
-    await expect(sheet).toHaveAttribute("aria-modal", "true");
-    await expect(open).toHaveAttribute("aria-expanded", "true");
-    const close = sheet.getByRole("button", { name: copy.shell.closeFixtures });
-    await expect(close).toBeFocused();
-    // It comes from the right, 350 px wide at most, as tall as the screen, above the scrim.
-    const box = (await sheet.boundingBox())!;
-    expect(box.x + box.width).toBeCloseTo(390, 0);
-    expect(box.width).toBeLessThanOrEqual(350);
-    expect(box.height).toBeCloseTo(664, 0);
-    expect(
-      await page.evaluate(() => {
-        const sheet = document.getElementById("fixture-sheet")!.getBoundingClientRect();
-        const middle = sheet.top + sheet.height / 2;
-        const inside = document.elementFromPoint(sheet.left + sheet.width / 2, middle);
-        const beside = document.elementFromPoint(sheet.left / 2, middle);
-        return [!!inside?.closest("#fixture-sheet"), String(beside?.className).includes("scrim")];
-      }),
-    ).toEqual([true, true]);
-    // On a screen shorter than its tables it scrolls inside itself, up and down only, and keeps
-    // its close button in view at either end.
-    await page.setViewportSize({ width: 390, height: 520 });
-    const sheetBody = page.locator("#fixture-sheet");
-    expect(await sheetBody.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
-      true,
-    );
-    await expectNothingScrollsSidewaysInside(sheetBody);
-    for (const to of ["bottom", "top"] as const) {
-      await sheetBody.evaluate((element, where) => {
-        element.scrollTop = where === "top" ? 0 : element.scrollHeight;
-      }, to);
-      await expect(close).toBeInViewport({ ratio: 1 });
-    }
-    // The page behind is locked and out of reach.
-    await expect(page.locator("main")).toHaveAttribute("inert", "");
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe(
-      "hidden",
-    );
-    // The eleven and the transfers, three gameweeks each, home filled and away outlined.
-    const eleven = sheet.getByRole("region", { name: copy.leagueMembers.railXi });
-    await expect(eleven.locator("tbody tr")).toHaveCount(11);
-    await expect(eleven.locator("tbody tr").first().locator("td")).toHaveCount(3);
-    await expect(eleven.locator('[data-venue="home"]').first()).toBeVisible();
-    await expect(eleven.locator('[data-venue="away"]').first()).toBeVisible();
-    // Tab stays in the sheet.
-    for (let step = 0; step < 6; step += 1) {
-      await page.keyboard.press("Tab");
-      expect(
-        await page.evaluate(
-          () =>
-            document.activeElement === document.body ||
-            !!document.activeElement?.closest("#fixture-sheet"),
-        ),
-      ).toBe(true);
-    }
-    expect(await blocking(page)).toEqual([]);
-    await page.screenshot({ path: testInfo.outputPath(`member-sheet-${language}.png`) });
-
-    // Escape closes it and gives focus back to the phone bar's button.
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect(open).toBeFocused();
-    await expect(page.locator("main")).not.toHaveAttribute("inert");
-    // So does its close button, and so does the scrim.
-    await open.click();
-    await expect(close).toBeFocused();
-    await close.click();
-    await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toHaveCount(0);
-    await open.click();
-    await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toBeVisible();
-    await page.locator("[class*=scrim]").click({ position: { x: 16, y: 300 } });
-    await expect(page.getByRole("dialog", { name: copy.shell.fixtures })).toHaveCount(0);
+    const bar = page.getByRole("banner");
+    await expect(bar.getByRole("button", { name: copy.shell.fixtures })).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: copy.shell.fixtures })).toHaveCount(0);
+    await expect(page.locator('[data-mark="rail"]')).toHaveCount(0);
+    await bar.getByRole("button", { name: copy.shell.openMenu }).click();
+    await page
+      .getByRole("dialog", { name: copy.shell.menu })
+      .getByRole("link", { name: copy.shell.fixtures, exact: true })
+      .click();
+    await expect(page).toHaveURL("/fixtures");
     await expectNoSidewaysOverflow(page);
   });
 }

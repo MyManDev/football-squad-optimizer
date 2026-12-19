@@ -20,6 +20,19 @@ const nodeDist = resolve(web, "node_modules/.cache/device-horizon");
 const nodeBundle = resolve(nodeDist, `real-horizon${suffix}-node.mjs`);
 const emit = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
+/** One line_crossed row once this clock reaches the line, read from the clock itself. */
+function watchLine(label, seconds) {
+  const started = performance.now();
+  let timer;
+  const check = () => {
+    const elapsed = (performance.now() - started) / 1000;
+    if (elapsed >= seconds) emit({ event: "line_crossed", label, seconds: elapsed });
+    else timer = setTimeout(check, Math.ceil((seconds - elapsed) * 1000));
+  };
+  timer = setTimeout(check, seconds * 1000);
+  return () => clearTimeout(timer);
+}
+
 if (process.argv[2] === "build") {
   const { build } = await import("vite");
   // Only this diagnostic build substitutes the reducer. Production request IPC
@@ -203,6 +216,55 @@ if (process.argv[2] === "build") {
           probe: kernelProbe,
           ...result,
         });
+      } else if (command.command === "admission-run") {
+        // One declared admission run: the scored request is the first solve of a new stage
+        // worker, with the page's clock at the cap and the outer clock just outside it; the
+        // kernel probe follows in the same worker, under the same cap.
+        if (!page || runtime !== "browser")
+          throw new Error("Admission runs need the dedicated worker context");
+        const solverVersion = await page.evaluate(() => window.deviceBenchmark.stagesFresh());
+        const pageClock = Math.round((command.run.cap_seconds + 15) * 1000);
+        const solving = guardedBrowserSolve(
+          () =>
+            page.evaluate(({ value, ms }) => window.deviceBenchmark.stages(value, ms), {
+              value: command.run,
+              ms: pageClock,
+            }),
+          replaceOwnContext,
+          pageClock + 15_000,
+        );
+        // The outer clock started inside the call above, so this one starts just after it:
+        // a line row means the outer clock has reached the admission line.
+        const stopLine = watchLine(command.label, command.line_seconds);
+        const result = await solving.finally(stopLine);
+        // A probe that cannot run leaves the run without one, which the reading treats as light.
+        const kernelProbe = await page
+          .evaluate(
+            ({ count, warmup }) => window.deviceBenchmark.stagesProbe(count, warmup),
+            command.probe,
+          )
+          .catch((error) => ({ milliseconds: null, error: String(error) }));
+        emit({
+          event: "stage_sample",
+          label: command.label,
+          solver_version: solverVersion,
+          probe: kernelProbe,
+          ...result,
+        });
+      } else if (command.command === "stage-probe") {
+        // Calibration of the CPU cap: the data-free kernel in a fresh stage worker.
+        if (!page || runtime !== "browser")
+          throw new Error("Stage probes need the dedicated worker context");
+        await page.evaluate(() => window.deviceBenchmark.stagesFresh());
+        const repeats = [];
+        for (let index = 0; index < command.repeats; index += 1)
+          repeats.push(
+            await page.evaluate(
+              ({ count, warmup }) => window.deviceBenchmark.stagesProbe(count, warmup),
+              command,
+            ),
+          );
+        emit({ event: "stage_probe", label: command.label, repeats });
       } else if (command.command === "node-stages") {
         // Untimed Node work for the declaration's step 0: references and uniqueness.
         if (runtime !== "node") throw new Error("Step 0 runs in Node only");

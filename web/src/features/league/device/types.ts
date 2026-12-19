@@ -102,6 +102,13 @@ export interface DevicePlanDocument {
   policy_id: string;
   rules: DevicePlanRules;
   players: DevicePlanPlayer[];
+  /**
+   * What each club's coming gameweeks are worth to its players by position, in shares of their
+   * forecast: one is an average match of the club's own, a blank week zero. Only the chip
+   * calendar reads it. Absent where the season is too young to rate its clubs, and on documents
+   * from before the field.
+   */
+  club_weeks?: { gameweeks: number[]; clubs: Record<string, Record<string, number[]>> };
 }
 
 /** What a Top 100 weight publishes beyond the plan: the price on base points and each row's reason. */
@@ -122,6 +129,11 @@ export interface DevicePlanEntry {
   free_transfers: number;
   /** Sale price of each held player, keyed by player id as text. */
   sell_tenths: Record<string, number>;
+  /**
+   * What was paid for each held player, keyed as `sell_tenths`, where the purchase prices were
+   * rebuilt: a newer price gets the game's selling rule on it. Absent otherwise.
+   */
+  purchase_tenths?: Record<string, number>;
   /** The Top 100 weights the shared document carries; absent where the week has none. */
   top100_weights?: number[];
   /** The longer windows whose inputs were published for this entry. */
@@ -193,11 +205,8 @@ export interface DevicePlanAnswer {
    * net of its hits. Absent without a chip.
    */
   gain_vs_no_chip?: number;
-  /**
-   * With chip gains asked for: each held chip's gain this week against this plain plan,
-   * null where its solve was refused. Absent otherwise.
-   */
-  chip_gains?: Partial<Record<DeviceChip, number | null>>;
+  /** With a chip calendar asked for: the fifteens it weighs. Absent otherwise. */
+  fifteens?: import("./chipCalendar/fifteens").CalendarFifteens;
   /** With a Top 100 weight: its account. */
   top100?: DeviceTop100Fields;
   seconds: number;
@@ -315,6 +324,7 @@ export function isDevicePlanEntry(value: unknown): value is DevicePlanEntry {
     finite(value.bank_tenths) &&
     finite(value.free_transfers) &&
     numberMap(value.sell_tenths) &&
+    (value.purchase_tenths === undefined || numberMap(value.purchase_tenths)) &&
     (value.top100_weights === undefined ||
       (Array.isArray(value.top100_weights) && value.top100_weights.every(finite)))
   );

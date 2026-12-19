@@ -1,5 +1,5 @@
 import { useLanguage } from "../../../i18n/context";
-import { utcShort } from "../../../lib/format";
+import { gamePercent, utcShort } from "../../../lib/format";
 import type { EntryAdvice } from "../types";
 import type { DecisionInformation } from "./informationFacts";
 import styles from "../pages/LeagueMemberPage.module.css";
@@ -8,7 +8,7 @@ const COPY = {
   tr: {
     title: "FPL bilgileri ve bu plan",
     sourceDate: "Haberin tarihi",
-    sourceValue: "FPL oynama değeri",
+    sourceValue: "FPL oynama yüzdesi",
     status: {
       a: "Uygun",
       d: "Şüpheli",
@@ -18,12 +18,12 @@ const COPY = {
       n: "Kadro dışı",
     },
     noFlags: "Bu plandaki oyuncular için gösterilecek FPL uyarısı yok.",
-    changed: "Yeni bilgilerle hesaplamak için Hesapla düğmesini kullanabilirsin.",
+    changed: "Yeni bilgilerle hesaplamak için “Haftanın planını çıkar” düğmesini kullanabilirsin.",
   },
   en: {
     title: "FPL Information and This Plan",
     sourceDate: "News Date",
-    sourceValue: "FPL Playing Value",
+    sourceValue: "FPL Playing Percentage",
     status: {
       a: "Available",
       d: "Doubtful",
@@ -33,7 +33,7 @@ const COPY = {
       n: "Not in Squad",
     },
     noFlags: "No FPL alerts to show for the players in this plan.",
-    changed: "Use Compute to request a result with the new information.",
+    changed: "Use “Compute this week's plan” for a result with the new information.",
   },
 };
 
@@ -94,7 +94,7 @@ export function OfficialInformationCard({ view }: { view: EntryAdvice }) {
                 ? ` · ${copy.status[p.status as keyof typeof copy.status]}`
                 : null}
               {p.source_chance_percent === null ? null : (
-                <p>{String(copy.sourceValue + ": " + p.source_chance_percent + "/100")}</p>
+                <p>{`${copy.sourceValue}: ${gamePercent(p.source_chance_percent, locale)}`}</p>
               )}
               {p.source_added_at ? (
                 <p>

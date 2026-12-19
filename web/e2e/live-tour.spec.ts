@@ -7,7 +7,6 @@ import { STORY_ANCHORS } from "../src/features/league/pages/storyPlan";
 import { MESSAGES, type Language } from "../src/i18n/messages";
 import {
   entryAddress,
-  leagueAddress,
   llmoptAddress,
   memberAddress,
   memberHistoryAddress,
@@ -132,7 +131,6 @@ async function fenceWrites(
 }
 
 const PAGES = [
-  { name: "league", address: (p: Publication) => leagueAddress(p.leagueId) },
   { name: "members", address: (p: Publication) => membersAddress(p.leagueId) },
   { name: "decision", address: (p: Publication) => memberAddress(p.leagueId, p.entryId) },
   ...MEMBER_TOOLS.map((tool) => ({

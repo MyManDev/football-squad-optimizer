@@ -10,8 +10,10 @@ import {
   currentSubscription,
   disableReminder,
   enableReminder,
+  nameChip,
   pageBrowser,
   type ReminderBrowser,
+  type ReminderChip,
   type ReminderTarget,
 } from "./deadlineReminder";
 
@@ -25,6 +27,11 @@ export interface ReminderStore {
   read(): void;
   enable(target: ReminderTarget): void;
   disable(): void;
+  /**
+   * The chip the member's calendar plays this week, null for none. It is sent once, while the
+   * reminder is on or as soon as it is; with the reminder off nothing leaves the page.
+   */
+  tell(target: ReminderTarget, chip: ReminderChip | null): void;
 }
 
 function createStore(browser: ReminderBrowser): ReminderStore {
@@ -33,10 +40,29 @@ function createStore(browser: ReminderBrowser): ReminderStore {
   let reading = false;
   // Counts the changes made here, so a read that began before one cannot overwrite its result.
   let turn = 0;
+  let told: { target: ReminderTarget; chip: ReminderChip | null } | null = null;
+  // What the Worker was told last, so the same answer is not sent on every page.
+  let sent = "";
+  const send = () => {
+    if (held !== "on" || told === null) return;
+    const words = JSON.stringify(told);
+    if (words === sent) return;
+    const before = sent;
+    sent = words;
+    nameChip(browser, told.target, told.chip).then(
+      (kept) => {
+        if (!kept && sent === words) sent = before;
+      },
+      () => {
+        if (sent === words) sent = before;
+      },
+    );
+  };
   const set = (next: Held) => {
     if (next === held) return;
     held = next;
     for (const listener of listeners) listener();
+    send();
   };
   return {
     subscribe(listener) {
@@ -66,6 +92,8 @@ function createStore(browser: ReminderBrowser): ReminderStore {
       if (held !== "off") return;
       turn += 1;
       set("busy");
+      // A fresh row names no chip yet.
+      sent = "";
       enableReminder(browser, target).then(
         (kept) => set(kept === null ? "off" : "on"),
         () => set("off"),
@@ -79,6 +107,10 @@ function createStore(browser: ReminderBrowser): ReminderStore {
         () => set("off"),
         () => set("on"),
       );
+    },
+    tell(target, chip) {
+      told = { target, chip };
+      send();
     },
   };
 }

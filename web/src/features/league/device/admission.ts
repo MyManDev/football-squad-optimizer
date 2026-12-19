@@ -1,15 +1,13 @@
-/** Measured device admission, separate from the published input contract.
- *
- * The reduced real 674-player pool fails the unchanged 60-second ceiling
- * for FT0/H3, FT0/H5 and FT1/H3 across five members and three nominal CDP4
- * repeats. Other groups remain unmeasured. Keep all horizon groups on the
- * service until a complete measurement admits them. The numeric solver and
- * published windows remain available for reference checks.
- * Evidence: benchmark/evidence/pool-reduction-20261128.json.
+/**
+ * The longer windows a member's own device solves. The owner admitted both on 18 December
+ * 2026, phones included, each under its own ceiling (`solve/ceiling.ts`): a device that does
+ * not prove the plan within it hands the request to the service, which answers instead. The
+ * three-week reading on a slowed desktop finished 90 runs of 90 under 60 seconds
+ * (`docs/research/device_window_admission_w3.md`); five weeks and phones were not measured.
  */
 import { deviceHorizonWindows, type DevicePlanEntry } from "./types";
 
-const admittedWindows: readonly (3 | 5)[] = [];
+const admittedWindows: readonly (3 | 5)[] = [3, 5];
 
 export function admittedHorizonWindows(entry: DevicePlanEntry): Array<3 | 5> {
   return deviceHorizonWindows(entry).filter((window) => admittedWindows.includes(window));

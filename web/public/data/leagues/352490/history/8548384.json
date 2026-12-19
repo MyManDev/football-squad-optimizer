@@ -1,24 +1,24 @@
 {
   "contract_version": "weekly_suggestion_history_v1",
-  "generated_at_utc": "2026-12-12T05:32:49.980767Z",
+  "generated_at_utc": "2026-12-19T03:38:48.582904Z",
   "payload": {
     "league_id": 352490,
     "entry_id": 8548384,
     "season": "2026-27",
-    "as_of_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
+    "as_of_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
     "weeks": [
       {
-        "gameweek": 15,
+        "gameweek": 16,
         "status": "unsettled",
         "reason": "not_settled",
-        "deadline_utc": "2026-12-12T13:30:00Z",
-        "advice_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "advice_captured_at_utc": "2026-12-12T05:32:49.980767Z",
-        "advice_generated_at_utc": "2026-12-12T05:36:43Z",
-        "advice_sha256": "17656a7ec79d312d7afa6bd326c64192bd7d6762c1e51369652c6fcdafa0ab15",
+        "deadline_utc": "2026-12-19T11:00:00Z",
+        "advice_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "advice_captured_at_utc": "2026-12-19T03:38:48.582904Z",
+        "advice_generated_at_utc": "2026-12-19T03:42:44Z",
+        "advice_sha256": "b4b13a18c2784af31d3ba37a7243b76e4d9ae08094e7ce6811d7464f763b3a93",
         "outcome_snapshot_id": null,
         "outcome_captured_at_utc": null,
-        "expected_own_points": 54.821661003709536,
+        "expected_own_points": 55.90348347265701,
         "suggested": null,
         "actual": null,
         "actual_reason": null,
@@ -28,37 +28,289 @@
           "starting_xi": [
             154561,
             226597,
-            200834,
+            463981,
             477424,
             472769,
-            572584,
-            494595,
             244850,
             184029,
+            199598,
+            446008,
             223094,
             517052
           ],
           "bench": [
             67089,
+            572584,
             108413,
-            631000,
-            577725
+            631000
           ],
           "captain": 223094,
-          "vice_captain": 494595,
+          "vice_captain": 226597,
           "chip": null,
           "transfer_hit_points": 0.0,
           "moves": [
             {
               "player_out": 97032,
-              "player_in": 200834
+              "player_in": 463981
             },
             {
-              "player_out": 446008,
-              "player_in": 494595
+              "player_out": 577725,
+              "player_in": 199598
             }
           ]
         },
+        "recorded_plans": []
+      },
+      {
+        "gameweek": 15,
+        "status": "available",
+        "reason": null,
+        "deadline_utc": "2026-12-12T13:30:00Z",
+        "advice_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
+        "advice_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "advice_generated_at_utc": "2026-12-12T05:36:43Z",
+        "advice_sha256": "17656a7ec79d312d7afa6bd326c64192bd7d6762c1e51369652c6fcdafa0ab15",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
+        "expected_own_points": 54.821661003709536,
+        "suggested": {
+          "gross_points": 70.0,
+          "transfer_hit_points": 0.0,
+          "net_points": 70.0,
+          "captain_bonus_points": 6.0,
+          "autosub_points": 0.0,
+          "chip": null
+        },
+        "actual": {
+          "gross_points": 70.0,
+          "transfer_hit_points": 0.0,
+          "net_points": 70.0,
+          "details": {
+            "source_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+            "captain": {
+              "player_id": 223094,
+              "name": "Haaland",
+              "points": 6.0,
+              "multiplier": 2,
+              "counted_points": 12.0
+            },
+            "transfers": []
+          }
+        },
+        "actual_reason": null,
+        "net_difference": 0.0,
+        "players": [
+          {
+            "player_id": 154561,
+            "name": "Raya",
+            "position": "GK",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 3.413655615134614,
+            "realized_points": 2.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 2.0,
+            "forecast_error": -1.4136556151346138
+          },
+          {
+            "player_id": 226597,
+            "name": "Gabriel",
+            "position": "DEF",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 5.1622816965514335,
+            "realized_points": 2.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 2.0,
+            "forecast_error": -3.1622816965514335
+          },
+          {
+            "player_id": 200834,
+            "name": "Mukiele",
+            "position": "DEF",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 4.469873658717921,
+            "realized_points": 3.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 3.0,
+            "forecast_error": -1.4698736587179209
+          },
+          {
+            "player_id": 477424,
+            "name": "Gvardiol",
+            "position": "DEF",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 3.176357300373505,
+            "realized_points": 3.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 3.0,
+            "forecast_error": -0.17635730037350505
+          },
+          {
+            "player_id": 472769,
+            "name": "O'Reilly",
+            "position": "DEF",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 3.1413455264046224,
+            "realized_points": 0.0,
+            "minutes": 0,
+            "multiplier": 0,
+            "counted_points": 0.0,
+            "forecast_error": -3.1413455264046224
+          },
+          {
+            "player_id": 572584,
+            "name": "Ouattara",
+            "position": "DEF",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 2.722400092575274,
+            "realized_points": 0.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 0.0,
+            "forecast_error": -2.722400092575274
+          },
+          {
+            "player_id": 494595,
+            "name": "Wirtz",
+            "position": "MID",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": true,
+            "expected_points": 5.429634113893853,
+            "realized_points": 3.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 3.0,
+            "forecast_error": -2.4296341138938526
+          },
+          {
+            "player_id": 244850,
+            "name": "Rogers",
+            "position": "MID",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 4.121719348202036,
+            "realized_points": 10.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 10.0,
+            "forecast_error": 5.878280651797964
+          },
+          {
+            "player_id": 184029,
+            "name": "Ødegaard",
+            "position": "MID",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 3.6478664010814894,
+            "realized_points": 15.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 15.0,
+            "forecast_error": 11.35213359891851
+          },
+          {
+            "player_id": 223094,
+            "name": "Haaland",
+            "position": "FWD",
+            "role": "starter",
+            "captain": true,
+            "vice_captain": false,
+            "expected_points": 8.064334774409708,
+            "realized_points": 6.0,
+            "minutes": 90,
+            "multiplier": 2,
+            "counted_points": 12.0,
+            "forecast_error": -2.0643347744097085
+          },
+          {
+            "player_id": 517052,
+            "name": "N.Jackson",
+            "position": "FWD",
+            "role": "starter",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 3.407857701955374,
+            "realized_points": 20.0,
+            "minutes": 90,
+            "multiplier": 1,
+            "counted_points": 20.0,
+            "forecast_error": 16.592142298044624
+          },
+          {
+            "player_id": 67089,
+            "name": "Dubravka",
+            "position": "GK",
+            "role": "bench",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 0.09427735532850465,
+            "realized_points": 0.0,
+            "minutes": 0,
+            "multiplier": 0,
+            "counted_points": 0.0,
+            "forecast_error": -0.09427735532850465
+          },
+          {
+            "player_id": 108413,
+            "name": "Hughes",
+            "position": "MID",
+            "role": "bench",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 0.39982032010254054,
+            "realized_points": 0.0,
+            "minutes": 0,
+            "multiplier": 0,
+            "counted_points": 0.0,
+            "forecast_error": -0.39982032010254054
+          },
+          {
+            "player_id": 631000,
+            "name": "Vaz",
+            "position": "FWD",
+            "role": "bench",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 0.2438841100888196,
+            "realized_points": 0.0,
+            "minutes": 0,
+            "multiplier": 0,
+            "counted_points": 0.0,
+            "forecast_error": -0.2438841100888196
+          },
+          {
+            "player_id": 577725,
+            "name": "King",
+            "position": "MID",
+            "role": "bench",
+            "captain": false,
+            "vice_captain": false,
+            "expected_points": 0.0,
+            "realized_points": 0.0,
+            "minutes": 0,
+            "multiplier": 0,
+            "counted_points": 0.0,
+            "forecast_error": 0.0
+          }
+        ],
         "recorded_plans": []
       },
       {
@@ -70,8 +322,8 @@
         "advice_captured_at_utc": "2026-12-05T03:02:27.925476Z",
         "advice_generated_at_utc": "2026-12-05T03:05:55Z",
         "advice_sha256": "650f1861f0387e0c00e6d61480e9485e1e091fc986218a5a2c34e5a277e38719",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 51.67965691177397,
         "suggested": {
           "gross_points": 37.0,
@@ -102,7 +354,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -116,7 +368,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -130,7 +382,7 @@
           },
           {
             "player_id": 463981,
-            "name": "James Hill",
+            "name": "Hill",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -144,7 +396,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -158,7 +410,7 @@
           },
           {
             "player_id": 477424,
-            "name": "Joško Gvardiol",
+            "name": "Gvardiol",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -172,7 +424,7 @@
           },
           {
             "player_id": 494595,
-            "name": "Florian Wirtz",
+            "name": "Wirtz",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -186,7 +438,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -200,7 +452,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -214,7 +466,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -228,7 +480,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -242,7 +494,7 @@
           },
           {
             "player_id": 517052,
-            "name": "Nicolas Jackson",
+            "name": "N.Jackson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -256,7 +508,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -270,7 +522,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -284,7 +536,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -298,7 +550,7 @@
           },
           {
             "player_id": 631000,
-            "name": "Robinio Vaz",
+            "name": "Vaz",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -322,8 +574,8 @@
         "advice_captured_at_utc": "2026-12-01T02:00:56.532355Z",
         "advice_generated_at_utc": "2026-12-01T02:04:47Z",
         "advice_sha256": "195237bd24837f760aa47c09936ad93bbcc202347ce1bae64796c29794724bb2",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 52.48228490992177,
         "suggested": {
           "gross_points": 49.0,
@@ -354,7 +606,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -368,7 +620,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -382,7 +634,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -396,7 +648,7 @@
           },
           {
             "player_id": 472769,
-            "name": "Nico O'Reilly",
+            "name": "O'Reilly",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -410,7 +662,7 @@
           },
           {
             "player_id": 477424,
-            "name": "Joško Gvardiol",
+            "name": "Gvardiol",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -424,7 +676,7 @@
           },
           {
             "player_id": 494595,
-            "name": "Florian Wirtz",
+            "name": "Wirtz",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -438,7 +690,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -452,7 +704,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -466,7 +718,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -480,7 +732,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -494,7 +746,7 @@
           },
           {
             "player_id": 517052,
-            "name": "Nicolas Jackson",
+            "name": "N.Jackson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -508,7 +760,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -522,7 +774,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -536,7 +788,7 @@
           },
           {
             "player_id": 631000,
-            "name": "Robinio Vaz",
+            "name": "Vaz",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -550,7 +802,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -574,8 +826,8 @@
         "advice_captured_at_utc": "2026-11-27T10:34:17.394541Z",
         "advice_generated_at_utc": "2026-11-27T10:37:54Z",
         "advice_sha256": "2eb60c1d7606c5ca050c7a3bb38e2d8b124029c0be88c83f2ecd96a37cf852b2",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 56.22383239115318,
         "suggested": {
           "gross_points": 37.0,
@@ -606,7 +858,7 @@
         "players": [
           {
             "player_id": 498016,
-            "name": "Robin Roefs",
+            "name": "Roefs",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -620,7 +872,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -634,7 +886,7 @@
           },
           {
             "player_id": 463981,
-            "name": "James Hill",
+            "name": "Hill",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -648,7 +900,7 @@
           },
           {
             "player_id": 199798,
-            "name": "Ezri Konsa Ngoyo",
+            "name": "Konsa",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -662,7 +914,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -676,7 +928,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -690,7 +942,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -704,7 +956,7 @@
           },
           {
             "player_id": 484420,
-            "name": "Enzo Le Fée",
+            "name": "E.Le Fée",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -718,7 +970,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -732,7 +984,7 @@
           },
           {
             "player_id": 219168,
-            "name": "Alexander Isak",
+            "name": "Isak",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -746,7 +998,7 @@
           },
           {
             "player_id": 517052,
-            "name": "Nicolas Jackson",
+            "name": "N.Jackson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -760,7 +1012,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -774,7 +1026,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -788,7 +1040,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -802,7 +1054,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -826,8 +1078,8 @@
         "advice_captured_at_utc": "2026-11-21T03:02:14.125516Z",
         "advice_generated_at_utc": "2026-11-28T16:28:39.404617+00:00",
         "advice_sha256": "a4bd165786a225adc9c4b5cde0e2ac09ef65cb6082f93f23d238b1d3b2a30b5a",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 57.73896374472161,
         "suggested": {
           "gross_points": 41.0,
@@ -858,7 +1110,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -872,7 +1124,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -886,7 +1138,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -900,7 +1152,7 @@
           },
           {
             "player_id": 199798,
-            "name": "Ezri Konsa Ngoyo",
+            "name": "Konsa",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -914,7 +1166,7 @@
           },
           {
             "player_id": 469142,
-            "name": "Jan Paul van Hecke",
+            "name": "Van Hecke",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -928,7 +1180,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -942,7 +1194,7 @@
           },
           {
             "player_id": 201658,
-            "name": "Marcus Tavernier",
+            "name": "Tavernier",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -956,7 +1208,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -970,7 +1222,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -984,7 +1236,7 @@
           },
           {
             "player_id": 517052,
-            "name": "Nicolas Jackson",
+            "name": "N.Jackson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -998,7 +1250,7 @@
           },
           {
             "player_id": 444102,
-            "name": "Francisco Evanilson de Lima Barbosa",
+            "name": "Evanilson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -1012,7 +1264,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -1026,7 +1278,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -1040,7 +1292,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -1054,7 +1306,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -1078,8 +1330,8 @@
         "advice_captured_at_utc": "2026-11-06T08:31:54.156133Z",
         "advice_generated_at_utc": "2026-11-28T16:30:11.018157+00:00",
         "advice_sha256": "aaaf1ffd657132ed0c1e103af13f0408420cfce02772308e9e23e6830d362a51",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 56.67050264933359,
         "suggested": {
           "gross_points": 61.0,
@@ -1131,7 +1383,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -1145,7 +1397,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1159,7 +1411,7 @@
           },
           {
             "player_id": 465730,
-            "name": "Maxim De Cuyper",
+            "name": "De Cuyper",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1173,7 +1425,7 @@
           },
           {
             "player_id": 610799,
-            "name": "Luka Vušković",
+            "name": "Vušković",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1187,7 +1439,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1201,7 +1453,7 @@
           },
           {
             "player_id": 204480,
-            "name": "Declan Rice",
+            "name": "Rice",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1215,7 +1467,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1229,7 +1481,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1243,7 +1495,7 @@
           },
           {
             "player_id": 509416,
-            "name": "Yasin Ayari",
+            "name": "Ayari",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1257,7 +1509,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -1271,7 +1523,7 @@
           },
           {
             "player_id": 517052,
-            "name": "Nicolas Jackson",
+            "name": "N.Jackson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -1285,7 +1537,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -1299,7 +1551,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -1313,7 +1565,7 @@
           },
           {
             "player_id": 631000,
-            "name": "Robinio Vaz",
+            "name": "Vaz",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -1327,7 +1579,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -1351,8 +1603,8 @@
         "advice_captured_at_utc": "2026-10-30T07:00:58.818398Z",
         "advice_generated_at_utc": "2026-10-30T08:03:14Z",
         "advice_sha256": "d2843aceed96687df3810ad580cee8273293b8615be22a80d0b8b8b30445d1f4",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 57.01882561732941,
         "suggested": {
           "gross_points": 60.0,
@@ -1383,7 +1635,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -1397,7 +1649,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1411,7 +1663,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1425,7 +1677,7 @@
           },
           {
             "player_id": 465730,
-            "name": "Maxim De Cuyper",
+            "name": "De Cuyper",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1439,7 +1691,7 @@
           },
           {
             "player_id": 445087,
-            "name": "Ronald Araujo",
+            "name": "Araujo",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -1453,7 +1705,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1467,7 +1719,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1481,7 +1733,7 @@
           },
           {
             "player_id": 247632,
-            "name": "Pedro Lomba Neto",
+            "name": "Neto",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -1495,7 +1747,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -1509,7 +1761,7 @@
           },
           {
             "player_id": 517052,
-            "name": "Nicolas Jackson",
+            "name": "N.Jackson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -1523,7 +1775,7 @@
           },
           {
             "player_id": 444102,
-            "name": "Francisco Evanilson de Lima Barbosa",
+            "name": "Evanilson",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -1537,7 +1789,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -1551,7 +1803,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -1565,7 +1817,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -1579,7 +1831,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -1599,23 +1851,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pedro Lomba Neto"
+                "player_out": "Ødegaard",
+                "player_in": "Neto"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0
@@ -1626,23 +1878,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -1654,23 +1906,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pedro Lomba Neto"
+                "player_out": "Ødegaard",
+                "player_in": "Neto"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0,
@@ -1682,23 +1934,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pedro Lomba Neto"
+                "player_out": "Ødegaard",
+                "player_in": "Neto"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0,
@@ -1711,23 +1963,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "James Hill"
+                "player_out": "Gvardiol",
+                "player_in": "Hill"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0036284265605743826,
@@ -1740,23 +1992,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "James Hill"
+                "player_out": "Gvardiol",
+                "player_in": "Hill"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0036284265605743826,
@@ -1770,23 +2022,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 0.5090177353602883,
@@ -1799,23 +2051,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 0.5090177353602883,
@@ -1829,23 +2081,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -1858,23 +2110,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -1888,23 +2140,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -1917,23 +2169,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -1947,23 +2199,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -1976,23 +2228,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -2006,23 +2258,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -2035,23 +2287,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090294,
@@ -2065,23 +2317,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -2094,23 +2346,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -2123,23 +2375,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -2152,23 +2404,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -2181,23 +2433,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -2210,23 +2462,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               }
             ],
             "expected_points_cost": 1.3916746600057337,
@@ -2239,23 +2491,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "James Hill"
+                "player_out": "Gvardiol",
+                "player_in": "Hill"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.003628426560581488,
@@ -2268,23 +2520,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090366,
@@ -2297,23 +2549,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090366,
@@ -2326,23 +2578,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090366,
@@ -2355,23 +2607,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090366,
@@ -2384,23 +2636,23 @@
             "window": 1,
             "rival_entry_id": 8883467,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Nicolas Jackson"
+                "player_out": "João Pedro",
+                "player_in": "N.Jackson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Ezri Konsa Ngoyo"
+                "player_out": "Gvardiol",
+                "player_in": "Konsa"
               }
             ],
             "expected_points_cost": 0.6119462645090366,
@@ -2413,51 +2665,51 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "wildcard",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Ellery Balcombe"
+                "player_out": "Dubravka",
+                "player_in": "Balcombe"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "Morgan Rogers",
-                "player_in": "Regan Slater"
+                "player_out": "Rogers",
+                "player_in": "Slater"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Issa Diop"
+                "player_out": "Araujo",
+                "player_in": "Diop"
               },
               {
-                "player_out": "Bryan Mbeumo",
-                "player_in": "Cole Palmer"
+                "player_out": "Mbeumo",
+                "player_in": "Palmer"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Milan van Ewijk"
+                "player_out": "Gvardiol",
+                "player_in": "van Ewijk"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "James Hill"
+                "player_out": "Ouattara",
+                "player_in": "Hill"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pedro Lomba Neto"
+                "player_out": "King",
+                "player_in": "Neto"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0
@@ -2468,51 +2720,51 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "freehit",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Ellery Balcombe"
+                "player_out": "Dubravka",
+                "player_in": "Balcombe"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Marcus Tavernier"
+                "player_out": "Ødegaard",
+                "player_in": "Tavernier"
               },
               {
-                "player_out": "Morgan Rogers",
-                "player_in": "Regan Slater"
+                "player_out": "Rogers",
+                "player_in": "Slater"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Issa Diop"
+                "player_out": "Araujo",
+                "player_in": "Diop"
               },
               {
-                "player_out": "Bryan Mbeumo",
-                "player_in": "Cole Palmer"
+                "player_out": "Mbeumo",
+                "player_in": "Palmer"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Milan van Ewijk"
+                "player_out": "Gvardiol",
+                "player_in": "van Ewijk"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "James Hill"
+                "player_out": "Ouattara",
+                "player_in": "Hill"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pedro Lomba Neto"
+                "player_out": "King",
+                "player_in": "Neto"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Nicolas Jackson"
+                "player_out": "Vaz",
+                "player_in": "N.Jackson"
               }
             ],
             "expected_points_cost": 0.0
@@ -2523,23 +2775,23 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "bboost",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Antonín Kinský"
+                "player_out": "Dubravka",
+                "player_in": "Kinský"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Jordan Henderson"
+                "player_out": "Hughes",
+                "player_in": "Henderson"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Oli McBurnie"
+                "player_out": "João Pedro",
+                "player_in": "McBurnie"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "Vaz",
+                "player_in": "Evanilson"
               }
             ],
             "expected_points_cost": 0.0
@@ -2555,8 +2807,8 @@
         "advice_captured_at_utc": "2026-10-23T11:16:47.162538Z",
         "advice_generated_at_utc": "2026-10-23T12:40:33Z",
         "advice_sha256": "5ae71bb3763118dd6d8602aa43923d072c9b200fc6b5ad662017ce52b52e5ec7",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 56.42957417775979,
         "suggested": {
           "gross_points": 59.0,
@@ -2587,7 +2839,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -2601,7 +2853,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -2615,7 +2867,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -2629,7 +2881,7 @@
           },
           {
             "player_id": 610799,
-            "name": "Luka Vušković",
+            "name": "Vušković",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -2643,7 +2895,7 @@
           },
           {
             "player_id": 465730,
-            "name": "Maxim De Cuyper",
+            "name": "De Cuyper",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -2657,7 +2909,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -2671,7 +2923,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -2685,7 +2937,7 @@
           },
           {
             "player_id": 60307,
-            "name": "Pascal Groß",
+            "name": "Groß",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -2699,7 +2951,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -2713,7 +2965,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -2727,7 +2979,7 @@
           },
           {
             "player_id": 475168,
-            "name": "João Pedro Junqueira de Jesus",
+            "name": "João Pedro",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -2741,7 +2993,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -2755,7 +3007,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -2769,7 +3021,7 @@
           },
           {
             "player_id": 631000,
-            "name": "Robinio Vaz",
+            "name": "Vaz",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -2783,7 +3035,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -2803,19 +3055,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0
@@ -2826,19 +3078,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.425771822852198,
@@ -2850,19 +3102,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -2874,19 +3126,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -2899,19 +3151,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -2924,19 +3176,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -2950,19 +3202,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -2975,19 +3227,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3001,19 +3253,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3026,19 +3278,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3052,19 +3304,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3077,19 +3329,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3103,19 +3355,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gvardiol",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 0.9244312891794308,
@@ -3128,19 +3380,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gvardiol",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 0.9244312891794308,
@@ -3154,19 +3406,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gvardiol",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 0.9244312891794308,
@@ -3179,19 +3431,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gvardiol",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 0.9244312891794308,
@@ -3205,19 +3457,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.4257718228522052,
@@ -3230,19 +3482,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.4257718228522052,
@@ -3255,19 +3507,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.4257718228522052,
@@ -3280,19 +3532,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.4257718228522052,
@@ -3305,19 +3557,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.4257718228522052,
@@ -3330,19 +3582,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Kristoffer Ajer"
+                "player_out": "Araujo",
+                "player_in": "Ajer"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 1.4257718228522052,
@@ -3355,19 +3607,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 7.105427357601002e-15,
@@ -3380,19 +3632,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 7.105427357601002e-15,
@@ -3405,19 +3657,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 7.105427357601002e-15,
@@ -3430,19 +3682,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Luka Vušković"
+                "player_out": "Gvardiol",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 7.105427357601002e-15,
@@ -3455,19 +3707,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gvardiol",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 0.924431289179438,
@@ -3480,19 +3732,19 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gvardiol",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 0.924431289179438,
@@ -3505,47 +3757,47 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "wildcard",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Ellery Balcombe"
+                "player_out": "Dubravka",
+                "player_in": "Balcombe"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Declan Rice"
+                "player_out": "Ødegaard",
+                "player_in": "Rice"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Jay Dasilva"
+                "player_out": "Gabriel",
+                "player_in": "Dasilva"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Issa Diop"
+                "player_out": "Araujo",
+                "player_in": "Diop"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "Luka Vušković"
+                "player_out": "Ouattara",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Cole Palmer"
+                "player_out": "King",
+                "player_in": "Palmer"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Vakhtang Salia"
+                "player_out": "Vaz",
+                "player_in": "Salia"
               }
             ],
             "expected_points_cost": 0.0
@@ -3556,47 +3808,47 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "freehit",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Ellery Balcombe"
+                "player_out": "Dubravka",
+                "player_in": "Balcombe"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Declan Rice"
+                "player_out": "Ødegaard",
+                "player_in": "Rice"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Jay Dasilva"
+                "player_out": "Gabriel",
+                "player_in": "Dasilva"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Issa Diop"
+                "player_out": "Araujo",
+                "player_in": "Diop"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Francisco Evanilson de Lima Barbosa"
+                "player_out": "João Pedro",
+                "player_in": "Evanilson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Gvardiol",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "Luka Vušković"
+                "player_out": "Ouattara",
+                "player_in": "Vušković"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Cole Palmer"
+                "player_out": "King",
+                "player_in": "Palmer"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Vakhtang Salia"
+                "player_out": "Vaz",
+                "player_in": "Salia"
               }
             ],
             "expected_points_cost": 0.0
@@ -3607,19 +3859,19 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "bboost",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Bart Verbruggen"
+                "player_out": "Dubravka",
+                "player_in": "Verbruggen"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Jordan Henderson"
+                "player_out": "Hughes",
+                "player_in": "Henderson"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Tyrick Mitchell"
+                "player_out": "Gvardiol",
+                "player_in": "Mitchell"
               }
             ],
             "expected_points_cost": 0.0
@@ -3635,8 +3887,8 @@
         "advice_captured_at_utc": "2026-10-16T06:01:54.275749Z",
         "advice_generated_at_utc": "2026-10-16T07:13:49Z",
         "advice_sha256": "36ec8d0329ceb0ce7db5fd5f26aba1c19dba19306973eacbe5969ac558561fda",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 56.28227061445796,
         "suggested": {
           "gross_points": 66.0,
@@ -3667,7 +3919,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -3681,7 +3933,7 @@
           },
           {
             "player_id": 17761,
-            "name": "James Tarkowski",
+            "name": "Tarkowski",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -3695,7 +3947,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -3709,7 +3961,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -3723,7 +3975,7 @@
           },
           {
             "player_id": 477424,
-            "name": "Joško Gvardiol",
+            "name": "Gvardiol",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -3737,7 +3989,7 @@
           },
           {
             "player_id": 60307,
-            "name": "Pascal Groß",
+            "name": "Groß",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -3751,7 +4003,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -3765,7 +4017,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -3779,7 +4031,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -3793,7 +4045,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -3807,7 +4059,7 @@
           },
           {
             "player_id": 475168,
-            "name": "João Pedro Junqueira de Jesus",
+            "name": "João Pedro",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -3821,7 +4073,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -3835,7 +4087,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -3849,7 +4101,7 @@
           },
           {
             "player_id": 631000,
-            "name": "Robinio Vaz",
+            "name": "Vaz",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -3863,7 +4115,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -3883,15 +4135,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "James Tarkowski"
+                "player_out": "Araujo",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0
@@ -3902,15 +4154,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -3922,15 +4174,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "James Tarkowski"
+                "player_out": "Virgil",
+                "player_in": "Tarkowski"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.5191094534309997,
@@ -3942,15 +4194,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "James Tarkowski"
+                "player_out": "Araujo",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3963,15 +4215,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "James Tarkowski"
+                "player_out": "Araujo",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0,
@@ -3984,15 +4236,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "James Tarkowski"
+                "player_out": "Araujo",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4006,15 +4258,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "James Tarkowski"
+                "player_out": "Araujo",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4027,15 +4279,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "James Tarkowski"
+                "player_out": "Araujo",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4049,15 +4301,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4070,15 +4322,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4092,15 +4344,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4113,15 +4365,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4135,15 +4387,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4156,15 +4408,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4178,15 +4430,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4199,15 +4451,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Araujo",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.357996785383321,
@@ -4221,15 +4473,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -4242,15 +4494,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -4263,15 +4515,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -4284,15 +4536,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -4305,15 +4557,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -4326,15 +4578,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Sven Botman"
+                "player_out": "Araujo",
+                "player_in": "Botman"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Pascal Groß"
+                "player_out": "King",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.908762043711917,
@@ -4347,15 +4599,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Virgil",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.8442879723652794,
@@ -4368,15 +4620,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Virgil",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.8442879723652794,
@@ -4389,15 +4641,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Virgil",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.8442879723652794,
@@ -4410,15 +4662,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Virgil",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.8442879723652794,
@@ -4431,15 +4683,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Virgil",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.8442879723652794,
@@ -4452,15 +4704,15 @@
             "window": 1,
             "rival_entry_id": 6654210,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Virgil",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.8442879723652794,
@@ -4473,63 +4725,63 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "wildcard",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Michael Zetterer"
+                "player_out": "Dubravka",
+                "player_in": "Zetterer"
               },
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "James Tarkowski"
+                "player_out": "Virgil",
+                "player_in": "Tarkowski"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "David Raya Martín",
-                "player_in": "Bart Verbruggen"
+                "player_out": "Raya",
+                "player_in": "Verbruggen"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Bruno Borges Fernandes"
+                "player_out": "Ødegaard",
+                "player_in": "B.Fernandes"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Gabriel",
+                "player_in": "Maitland-Niles"
               },
               {
-                "player_out": "Morgan Rogers",
-                "player_in": "Morgan Gibbs-White"
+                "player_out": "Rogers",
+                "player_in": "Gibbs-White"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Jay Dasilva"
+                "player_out": "Araujo",
+                "player_in": "Dasilva"
               },
               {
-                "player_out": "Bryan Mbeumo",
-                "player_in": "Antoine Semenyo"
+                "player_out": "Mbeumo",
+                "player_in": "Semenyo"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Vakhtang Salia"
+                "player_out": "João Pedro",
+                "player_in": "Salia"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Jayden Bogle"
+                "player_out": "Gvardiol",
+                "player_in": "Bogle"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Ouattara",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Rayan Cherki"
+                "player_out": "King",
+                "player_in": "Cherki"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Juan Angulo"
+                "player_out": "Vaz",
+                "player_in": "J.Angulo"
               }
             ],
             "expected_points_cost": 0.0
@@ -4540,63 +4792,63 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "freehit",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Michael Zetterer"
+                "player_out": "Dubravka",
+                "player_in": "Zetterer"
               },
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "James Tarkowski"
+                "player_out": "Virgil",
+                "player_in": "Tarkowski"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "David Raya Martín",
-                "player_in": "Bart Verbruggen"
+                "player_out": "Raya",
+                "player_in": "Verbruggen"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Bruno Borges Fernandes"
+                "player_out": "Ødegaard",
+                "player_in": "B.Fernandes"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Gabriel",
+                "player_in": "Maitland-Niles"
               },
               {
-                "player_out": "Morgan Rogers",
-                "player_in": "Morgan Gibbs-White"
+                "player_out": "Rogers",
+                "player_in": "Gibbs-White"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Jay Dasilva"
+                "player_out": "Araujo",
+                "player_in": "Dasilva"
               },
               {
-                "player_out": "Bryan Mbeumo",
-                "player_in": "Antoine Semenyo"
+                "player_out": "Mbeumo",
+                "player_in": "Semenyo"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Vakhtang Salia"
+                "player_out": "João Pedro",
+                "player_in": "Salia"
               },
               {
-                "player_out": "Joško Gvardiol",
-                "player_in": "Jayden Bogle"
+                "player_out": "Gvardiol",
+                "player_in": "Bogle"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "Maxim De Cuyper"
+                "player_out": "Ouattara",
+                "player_in": "De Cuyper"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Rayan Cherki"
+                "player_out": "King",
+                "player_in": "Cherki"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Juan Angulo"
+                "player_out": "Vaz",
+                "player_in": "J.Angulo"
               }
             ],
             "expected_points_cost": 0.0
@@ -4607,15 +4859,15 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "bboost",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "James Tarkowski"
+                "player_out": "Gabriel",
+                "player_in": "Tarkowski"
               }
             ],
             "expected_points_cost": 0.0
@@ -4631,8 +4883,8 @@
         "advice_captured_at_utc": "2026-10-10T03:57:32.746463Z",
         "advice_generated_at_utc": "2026-10-10T06:07:04Z",
         "advice_sha256": "078d8273ecc3aad2d223ea3ae0fc519dec16028576db4b178a93890ebc9a1b82",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 55.851408028923146,
         "suggested": {
           "gross_points": 57.0,
@@ -4663,7 +4915,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -4677,7 +4929,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -4691,7 +4943,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -4705,7 +4957,7 @@
           },
           {
             "player_id": 477424,
-            "name": "Joško Gvardiol",
+            "name": "Gvardiol",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -4719,7 +4971,7 @@
           },
           {
             "player_id": 154043,
-            "name": "Ainsley Maitland-Niles",
+            "name": "Maitland-Niles",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -4733,7 +4985,7 @@
           },
           {
             "player_id": 244850,
-            "name": "Morgan Rogers",
+            "name": "Rogers",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -4747,7 +4999,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -4761,7 +5013,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -4775,7 +5027,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -4789,7 +5041,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -4803,7 +5055,7 @@
           },
           {
             "player_id": 475168,
-            "name": "João Pedro Junqueira de Jesus",
+            "name": "João Pedro",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -4817,7 +5069,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -4831,7 +5083,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -4845,7 +5097,7 @@
           },
           {
             "player_id": 631000,
-            "name": "Robinio Vaz",
+            "name": "Vaz",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -4859,7 +5111,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -4879,11 +5131,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Araujo",
+                "player_in": "Maitland-Niles"
               }
             ],
             "expected_points_cost": 0.0
@@ -4894,11 +5146,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "David Raya Martín",
-                "player_in": "Konstantinos Tzolakis"
+                "player_out": "Raya",
+                "player_in": "Tzolakis"
               }
             ],
             "expected_points_cost": 0.9037744864986976,
@@ -4910,11 +5162,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Araujo",
+                "player_in": "Maitland-Niles"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4926,11 +5178,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Araujo",
+                "player_in": "Maitland-Niles"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4943,11 +5195,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Araujo",
+                "player_in": "Maitland-Niles"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4960,11 +5212,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Araujo",
+                "player_in": "Maitland-Niles"
               }
             ],
             "expected_points_cost": 0.0,
@@ -4978,11 +5230,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -4995,11 +5247,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5013,11 +5265,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5030,11 +5282,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5048,11 +5300,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5065,11 +5317,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5083,11 +5335,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5100,11 +5352,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5118,11 +5370,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5135,11 +5387,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405590565,
@@ -5153,11 +5405,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "David Raya Martín",
-                "player_in": "Konstantinos Tzolakis"
+                "player_out": "Raya",
+                "player_in": "Tzolakis"
               }
             ],
             "expected_points_cost": 0.9037744864986976,
@@ -5170,11 +5422,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Yoane Wissa"
+                "player_out": "João Pedro",
+                "player_in": "Wissa"
               }
             ],
             "expected_points_cost": 1.0553061298219717,
@@ -5187,11 +5439,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gabriel",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 1.314270709173698,
@@ -5204,11 +5456,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gabriel",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 1.314270709173698,
@@ -5221,11 +5473,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gabriel",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 1.314270709173698,
@@ -5238,11 +5490,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Riccardo Calafiori"
+                "player_out": "Gabriel",
+                "player_in": "Calafiori"
               }
             ],
             "expected_points_cost": 1.314270709173698,
@@ -5255,11 +5507,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Araujo",
+                "player_in": "Maitland-Niles"
               }
             ],
             "expected_points_cost": 7.105427357601002e-15,
@@ -5272,11 +5524,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405591275,
@@ -5289,11 +5541,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405591275,
@@ -5306,11 +5558,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405591275,
@@ -5323,11 +5575,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405591275,
@@ -5340,11 +5592,11 @@
             "window": 1,
             "rival_entry_id": 2281624,
             "chip": null,
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Pascal Groß"
+                "player_out": "Ødegaard",
+                "player_in": "Groß"
               }
             ],
             "expected_points_cost": 0.16864133405591275,
@@ -5357,55 +5609,55 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "wildcard",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Konstantinos Tzolakis"
+                "player_out": "Dubravka",
+                "player_in": "Tzolakis"
               },
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "James Tarkowski"
+                "player_out": "Virgil",
+                "player_in": "Tarkowski"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "David Raya Martín",
-                "player_in": "James Wright"
+                "player_out": "Raya",
+                "player_in": "Wright"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Bruno Borges Fernandes"
+                "player_out": "Ødegaard",
+                "player_in": "B.Fernandes"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Gabriel",
+                "player_in": "Maitland-Niles"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Leif Davis"
+                "player_out": "Araujo",
+                "player_in": "Davis"
               },
               {
-                "player_out": "Bryan Mbeumo",
-                "player_in": "Bukayo Saka"
+                "player_out": "Mbeumo",
+                "player_in": "Saka"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Vakhtang Salia"
+                "player_out": "João Pedro",
+                "player_in": "Salia"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "Bobby Thomas"
+                "player_out": "Ouattara",
+                "player_in": "Thomas"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Kevin Schade"
+                "player_out": "King",
+                "player_in": "Schade"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Charalampos Kostoulas"
+                "player_out": "Vaz",
+                "player_in": "Kostoulas"
               }
             ],
             "expected_points_cost": 0.0
@@ -5416,55 +5668,55 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "freehit",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Martin Dubravka",
-                "player_in": "Konstantinos Tzolakis"
+                "player_out": "Dubravka",
+                "player_in": "Tzolakis"
               },
               {
-                "player_out": "Virgil van Dijk",
-                "player_in": "James Tarkowski"
+                "player_out": "Virgil",
+                "player_in": "Tarkowski"
               },
               {
-                "player_out": "Will Hughes",
-                "player_in": "Pascal Groß"
+                "player_out": "Hughes",
+                "player_in": "Groß"
               },
               {
-                "player_out": "David Raya Martín",
-                "player_in": "James Wright"
+                "player_out": "Raya",
+                "player_in": "Wright"
               },
               {
-                "player_out": "Martin Ødegaard",
-                "player_in": "Bruno Borges Fernandes"
+                "player_out": "Ødegaard",
+                "player_in": "B.Fernandes"
               },
               {
-                "player_out": "Gabriel dos Santos Magalhães",
-                "player_in": "Ainsley Maitland-Niles"
+                "player_out": "Gabriel",
+                "player_in": "Maitland-Niles"
               },
               {
-                "player_out": "Ronald Araujo",
-                "player_in": "Leif Davis"
+                "player_out": "Araujo",
+                "player_in": "Davis"
               },
               {
-                "player_out": "Bryan Mbeumo",
-                "player_in": "Bukayo Saka"
+                "player_out": "Mbeumo",
+                "player_in": "Saka"
               },
               {
-                "player_out": "João Pedro Junqueira de Jesus",
-                "player_in": "Vakhtang Salia"
+                "player_out": "João Pedro",
+                "player_in": "Salia"
               },
               {
-                "player_out": "Abdoul Ouattara",
-                "player_in": "Bobby Thomas"
+                "player_out": "Ouattara",
+                "player_in": "Thomas"
               },
               {
-                "player_out": "Josh King",
-                "player_in": "Kevin Schade"
+                "player_out": "King",
+                "player_in": "Schade"
               },
               {
-                "player_out": "Robinio Vaz",
-                "player_in": "Charalampos Kostoulas"
+                "player_out": "Vaz",
+                "player_in": "Kostoulas"
               }
             ],
             "expected_points_cost": 0.0
@@ -5475,11 +5727,11 @@
             "window": 1,
             "rival_entry_id": null,
             "chip": "bboost",
-            "captain": "Erling Haaland",
+            "captain": "Haaland",
             "moves": [
               {
-                "player_out": "Will Hughes",
-                "player_in": "Regan Slater"
+                "player_out": "Hughes",
+                "player_in": "Slater"
               }
             ],
             "expected_points_cost": 0.0
@@ -5495,8 +5747,8 @@
         "advice_captured_at_utc": "2026-09-18T12:25:16.241963Z",
         "advice_generated_at_utc": "2026-09-18T14:05:59Z",
         "advice_sha256": "6d9934d94df23350433b8be24db958ab21d087d6775d5b1b9c9dc693cc564728",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 56.40185326010834,
         "suggested": {
           "gross_points": 62.0,
@@ -5548,7 +5800,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -5562,7 +5814,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5576,7 +5828,7 @@
           },
           {
             "player_id": 17761,
-            "name": "James Tarkowski",
+            "name": "Tarkowski",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5590,7 +5842,7 @@
           },
           {
             "player_id": 477424,
-            "name": "Joško Gvardiol",
+            "name": "Gvardiol",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5604,7 +5856,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5618,7 +5870,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5632,7 +5884,7 @@
           },
           {
             "player_id": 60307,
-            "name": "Pascal Groß",
+            "name": "Groß",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5646,7 +5898,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5660,7 +5912,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5674,7 +5926,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -5688,7 +5940,7 @@
           },
           {
             "player_id": 475168,
-            "name": "João Pedro Junqueira de Jesus",
+            "name": "João Pedro",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -5702,7 +5954,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -5716,7 +5968,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -5730,7 +5982,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -5744,7 +5996,7 @@
           },
           {
             "player_id": 470313,
-            "name": "Nick Woltemade",
+            "name": "Woltemade",
             "position": "FWD",
             "role": "bench",
             "captain": false,
@@ -5767,8 +6019,8 @@
         "advice_captured_at_utc": "2026-09-12T10:00:00.227050Z",
         "advice_generated_at_utc": "2026-09-12T10:50:08Z",
         "advice_sha256": "93a12668b6b8e292e3716dbc9de407a2244caf5536170225dbf04020f1dfa37f",
-        "outcome_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
-        "outcome_captured_at_utc": "2026-12-12T05:32:49.980767Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 55.66145744298164,
         "suggested": {
           "gross_points": 90.0,
@@ -5789,7 +6041,7 @@
         "players": [
           {
             "player_id": 154561,
-            "name": "David Raya Martín",
+            "name": "Raya",
             "position": "GK",
             "role": "starter",
             "captain": false,
@@ -5803,7 +6055,7 @@
           },
           {
             "player_id": 226597,
-            "name": "Gabriel dos Santos Magalhães",
+            "name": "Gabriel",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5817,7 +6069,7 @@
           },
           {
             "player_id": 97032,
-            "name": "Virgil van Dijk",
+            "name": "Virgil",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5831,7 +6083,7 @@
           },
           {
             "player_id": 477424,
-            "name": "Joško Gvardiol",
+            "name": "Gvardiol",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5845,7 +6097,7 @@
           },
           {
             "player_id": 445087,
-            "name": "Ronald Araujo",
+            "name": "Araujo",
             "position": "DEF",
             "role": "starter",
             "captain": false,
@@ -5859,7 +6111,7 @@
           },
           {
             "player_id": 446008,
-            "name": "Bryan Mbeumo",
+            "name": "Mbeumo",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5873,7 +6125,7 @@
           },
           {
             "player_id": 503139,
-            "name": "Alex Scott",
+            "name": "Scott",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5887,7 +6139,7 @@
           },
           {
             "player_id": 184029,
-            "name": "Martin Ødegaard",
+            "name": "Ødegaard",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5901,7 +6153,7 @@
           },
           {
             "player_id": 577725,
-            "name": "Josh King",
+            "name": "King",
             "position": "MID",
             "role": "starter",
             "captain": false,
@@ -5915,7 +6167,7 @@
           },
           {
             "player_id": 223094,
-            "name": "Erling Haaland",
+            "name": "Haaland",
             "position": "FWD",
             "role": "starter",
             "captain": true,
@@ -5929,7 +6181,7 @@
           },
           {
             "player_id": 475168,
-            "name": "João Pedro Junqueira de Jesus",
+            "name": "João Pedro",
             "position": "FWD",
             "role": "starter",
             "captain": false,
@@ -5943,7 +6195,7 @@
           },
           {
             "player_id": 67089,
-            "name": "Martin Dubravka",
+            "name": "Dubravka",
             "position": "GK",
             "role": "bench",
             "captain": false,
@@ -5957,7 +6209,7 @@
           },
           {
             "player_id": 572584,
-            "name": "Abdoul Ouattara",
+            "name": "Ouattara",
             "position": "DEF",
             "role": "bench",
             "captain": false,
@@ -5971,7 +6223,7 @@
           },
           {
             "player_id": 108413,
-            "name": "Will Hughes",
+            "name": "Hughes",
             "position": "MID",
             "role": "bench",
             "captain": false,
@@ -5985,7 +6237,7 @@
           },
           {
             "player_id": 470313,
-            "name": "Nick Woltemade",
+            "name": "Woltemade",
             "position": "FWD",
             "role": "bench",
             "captain": false,

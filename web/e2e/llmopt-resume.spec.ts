@@ -135,7 +135,9 @@ for (const reloadAt of ["base", "preferred"] as const) {
 
     calendar.payload.gameweeks[0]!.deadline_utc = "2998-01-01T00:00:00Z";
     await page.reload();
-    await expect(page.getByText("No rules yet", { exact: true })).toHaveCount(3);
+    // A new deadline starts a new session: the ready rules, and no chosen rule.
+    await expect(page.getByRole("heading", { name: "Ready rules", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your rules", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Base plan" })).toHaveCount(0);
     expect(reads).toHaveLength(2);
     expect(posts).toHaveLength(2);

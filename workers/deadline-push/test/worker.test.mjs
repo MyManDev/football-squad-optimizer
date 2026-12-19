@@ -180,6 +180,24 @@ describe("a scheduled run", () => {
     assert.equal(JSON.stringify(lines).includes("push.example.net"), false);
   });
 
+  it("says the chip the page sent last, and none once the page sends none", async () => {
+    const { send, worker, env, upstream, clock } = await harness();
+    const [plays, waits] = [await subscriber("plays"), await subscriber("waits")];
+    const chip = { gameweek: 11, name: "freehit" };
+    await send("PUT", "/api/v1/push/subscriptions", plays.body);
+    await send("PUT", "/api/v1/push/subscriptions", { ...plays.body, chip });
+    await send("PUT", "/api/v1/push/subscriptions", { ...waits.body, chip });
+    await send("PUT", "/api/v1/push/subscriptions", waits.body);
+    clock.advance(10 * 60_000 + 1);
+    await worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
+    const said = async ({ body }, who) => {
+      const push = upstream.pushes.find((each) => each.url === body.endpoint);
+      return JSON.parse((await decryptMessage(push.body, who)).text).body;
+    };
+    assert.equal(await said(plays, plays), "Bu hafta Free Hit oyna. Planın hazır.");
+    assert.equal(await said(waits, waits), "Planın hazır.");
+  });
+
   it("drops a subscription the push service says is gone, and keeps one it refused for now", async () => {
     const { send, worker, env, store, lines, clock } = await harness({
       start: Date.parse(GW11_DEADLINE) - REMIND_BEFORE_MS + 1,

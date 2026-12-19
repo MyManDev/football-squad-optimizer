@@ -1007,6 +1007,7 @@ def build_league_views(
     device_only: bool = False,
     short_names: Mapping[int, GameName] | None = None,
     device_horizon: Mapping[str, object] | None = None,
+    club_weeks: Mapping[str, object] | None = None,
 ) -> LeagueViewsReport:
     """Render every registered member's squad and advice under ``out_dir``.
 
@@ -1706,7 +1707,7 @@ def build_league_views(
             rules,
             league_id=league_id,
             top100=top100_counts,
-            horizon=device_horizon,
+            club_weeks=club_weeks,
         ),
     )
 

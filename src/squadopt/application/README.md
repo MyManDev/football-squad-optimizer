@@ -55,6 +55,7 @@ word.
 | Module | What it does |
 | --- | --- |
 | `device_plan.py` | What a member's one-week plan needs, published so the member's own browser can solve it ([`league_device_plan_v1`](../../../docs/contracts/league_device_plan_v1.md)). |
+| `club_weeks.py` | What each club's coming gameweeks are worth to its players against this week's, by position, for the page's chip calendar: the opponent and the venue from a rating of this season's goals, under the rule [`chip_week_choice`](../../../docs/research/chip_week_choice.md) measured. |
 
 ## Weekly and multi-week planning
 
@@ -110,6 +111,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `live_price_honesty.py` | Stated price against realized cost, from recorded advice; solves nothing. |
 | `weekly_suggestion_eval.py` | Read-only, settled evaluation of recorded member advice; never invokes a solver. |
 | `settled_member.py` | Reads official captain and transfer contributions from settled captured picks, checked against the member's gross score. |
+| `half_time_report.py` | A league's half-time report: each member's first half in a few figures and the league's awards, from the game's own settled documents. Built once a season by `scripts/build_half_time_report.py`. |
 
 ## Evidence exports and handoffs
 
@@ -168,7 +170,7 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
 - **Storage imports.** Modules here import the storage half of `squadopt.data` (captures,
   atomic writes, loaders) directly. The remedy is storage ports declared in `ports/`, with
   file adapters in `squadopt.platform.storage` (ADR 0011, decision 1). The contract "Use cases, domain records and features
-  import no storage or source module" holds them to today's imports: 89 edges from 30 modules,
+  import no storage or source module" holds them to today's imports: 47 edges from 19 modules,
   each an `ignore_imports` entry that may only go.
 - **File access.** 24 modules here read or write files themselves, among them
   `league_publication.py`, `league_views.py` and `site.py` (the published trees),

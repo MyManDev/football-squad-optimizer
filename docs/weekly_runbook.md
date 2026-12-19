@@ -547,16 +547,17 @@ constraint net of hits, the overlap and the expected gap. The page reads the ind
 know what exists. A pair no plan could satisfy stays listed in the index with its reason;
 the page only disables that rival.
 
-`/league/<id>` carries the weekly scoreboard: per finished gameweek, the league members'
-mean net, the Top-100 mean, the game's average and its highest score, with a cumulative
-row. A member's net is their gross week minus the transfer cost, read from their own
-history, and the Top-100 mean is netted the same way when the week's picks capture covers
-the cohort.
+The League page, `/league/<id>/members`, carries the weekly scoreboard at its bottom, under
+the league table and the league race (`/league/<id>` opens that page): per finished
+gameweek, the league members' mean net, the Top-100 mean, the game's average and its
+highest score, with a cumulative row. A member's net is their gross week minus the transfer
+cost, read from their own history, and the Top-100 mean is netted the same way when the
+week's picks capture covers the cohort.
 
 `scoreboard.json` holds more than the page draws: our paper ledger's row with its mode and
 scoring basis (`ours`), the basis of each Top-100 mean (`top100.basis`), which weeks the
 running totals cover (`cumulative`) and whether a week was data-checked (`data_checked`).
-None of it is on `/league/<id>` or on the league table at `/league/<id>/members`.
+None of it is on the League page.
 
 Our own figure in that document is not FPL's net: it is the eleven the decision named,
 scored as named. The game's automatic substitutions are not applied, and the frozen

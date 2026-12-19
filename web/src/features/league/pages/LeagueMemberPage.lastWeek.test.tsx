@@ -23,7 +23,6 @@ import {
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
-import { memberHistoryAddress } from "../../../lib/leagueAddresses";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import { forgetIdentity, stubTree, withLeague } from "../../../testSupport/league";
 import { LeagueDataMissing, type LeagueTree } from "../data";
@@ -200,18 +199,17 @@ describe("the latest finished week's card", () => {
       // The member's net from the scoreboard's own row: 78 less the 4-point hit.
       expect(within(shown).getByText("74")).toBeInTheDocument();
       expect(within(shown).getByText(copy.leagueMembers.lastWeekNet)).toBeInTheDocument();
-      // 74 against the mean as printed, 61.4: the two figures on the card add up.
-      expect(within(shown).getByText(against)).toBeInTheDocument();
+      // No difference from the mean is drawn beside the net (the owner's choice of 2026-12-18).
+      expect(shown.textContent).not.toContain(against);
       // What the published one-week pure-points suggestion scored that week, and only that.
       expect(suggestion(container)!.textContent).toBe(scored);
-      expect(facts(container)).toEqual(["movement", "mean", "average"]);
+      // The rank's movement and the league's mean; the game's average and the way to the
+      // history are not on the card (the menu has the history).
+      expect(facts(container)).toEqual(["movement", "mean"]);
       expect(fact(container, "movement")).toHaveTextContent(moved);
       expect(fact(container, "mean")).toHaveTextContent(language === "tr" ? "61,4" : "61.4");
-      expect(fact(container, "average")).toHaveTextContent(copy.leagueScoreboard.average);
-      expect(fact(container, "average")).toHaveTextContent("57");
-      expect(
-        within(shown).getByRole("link", { name: copy.leagueMembers.lastWeekDetails }),
-      ).toHaveAttribute("href", memberHistoryAddress(352490, ENTRY));
+      expect(shown.textContent).not.toContain(copy.leagueScoreboard.average);
+      expect(within(shown).queryByRole("link")).toBeNull();
       expect(shown.textContent).not.toMatch(AS_A_CHANCE);
       expect(shown.textContent).not.toMatch(AS_A_CAVEAT);
     },
@@ -259,7 +257,6 @@ describe("the latest finished week's card", () => {
   );
 
   it.each(["tr", "en"] as const)("leaves out each line no file states (%s)", (language) => {
-    const copy = MESSAGES[language];
     const unknown = {
       ...SQUAD.payload.entry,
       movement: "unknown" as const,
@@ -274,7 +271,6 @@ describe("the latest finished week's card", () => {
     expect(within(shown).getByText("74")).toBeInTheDocument();
     expect(facts(container)).toEqual([]);
     expect(shown.querySelector("dl")).toBeNull();
-    expect(shown.textContent).not.toContain(copy.leagueMembers.lastWeekAgainstMean("").trim());
     expect(within(shown).queryByRole("link")).toBeNull();
     expect(suggestion(container)).toBeNull();
     // No zero stands in for an absent figure.
@@ -303,13 +299,6 @@ describe("the latest finished week's card", () => {
       expect(suggestion(show(language, { history: later }).container)).toBeNull();
     },
   );
-
-  it("writes a week below the league's mean with its minus sign", () => {
-    const { container } = show("en", {
-      scoreboard: scoreboard([week(SCORED, { members_mean_net: 77.04 })]),
-    });
-    expect(within(card(container)!).getByText("−3.0 against the league mean")).toBeInTheDocument();
-  });
 
   it.each([
     ["tr", "1. haftanın sonucu", "OH1"],
@@ -452,7 +441,7 @@ describe("the card's reads", () => {
     const { container, raw } = page(scoreboard(), new LeagueDataMissing(`history/${ENTRY}.json`));
     await waitFor(() => expect(card(container)).not.toBeNull());
     await waitFor(() => expect(historyReads(raw)).toHaveLength(1));
-    expect(facts(container)).toEqual(["movement", "mean", "average"]);
+    expect(facts(container)).toEqual(["movement", "mean"]);
     expect(suggestion(container)).toBeNull();
     expect(within(card(container)!).queryByRole("link")).toBeNull();
   });

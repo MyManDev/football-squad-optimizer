@@ -54,12 +54,13 @@ for (const width of [390, 414]) {
       }
     });
 
-    test("a week's differences fold out under it, and its button still opens it", async ({
+    test("a week's differences fold out under it, and a tap on its row opens it", async ({
       page,
     }) => {
       const overview = await openOverview(page);
       const row = overview.locator("tbody tr").first();
       const toggle = row.locator("td button");
+      const week = page.locator('[data-zone="history-week"]');
       await toggle.focus();
       await page.keyboard.press("Enter");
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -69,9 +70,18 @@ for (const width of [390, 414]) {
       await expect(details).toContainText(copy.cumulative);
       await toggle.click();
       await expect(details).toHaveCount(0);
+      // The chevron folds the figures; it opens no week.
+      await expect(week).toHaveCount(0);
 
-      await row.getByRole("rowheader").getByRole("button").click();
-      await expect(page.getByText(`${copy.difference}:`)).toBeVisible();
+      // A tap on the row's figures opens the week under the table and brings its name into view.
+      await row.getByRole("cell").first().click();
+      await expect(week.getByText(`${copy.difference}:`)).toBeVisible();
+      await expect(week.getByRole("heading", { level: 2 })).toBeFocused();
+      await expect(week.getByRole("heading", { level: 2 })).toBeInViewport();
+      await expect(row.getByRole("rowheader").getByRole("button")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     });
   });
 }

@@ -788,21 +788,6 @@
   }
 }
 
-/* ---- The way to the member's weekly history ---- */
-
-.historyLink {
-  margin: 0;
-  font-size: var(--step--1);
-}
-
-@media (max-width: 1179.98px) {
-  .historyLink a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-}
-
 /* ---- Secondary tools, each closed until asked for ---- */
 
 .tool {

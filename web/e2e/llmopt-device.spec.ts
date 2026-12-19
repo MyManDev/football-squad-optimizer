@@ -329,10 +329,8 @@ for (const enabled of [false, true]) {
     page.on("worker", () => workers++);
     const member = `/league/${LEAGUE}/members/${ENTRY}?mode=saf-puan&window=1`;
     await page.goto(member);
-    const local = page.getByRole("button", {
-      name: MESSAGES.en.leagueMembers.deviceButton,
-      exact: true,
-    });
+    // The page's one button, while a press on it would solve here.
+    const local = page.locator("[data-device-compute]");
     await expect(local).toBeVisible();
     await page.goto(
       member + "&preferences=" + encodeURIComponent(JSON.stringify({ no_hits: true })),
