@@ -266,3 +266,26 @@ is more of FPL's own words: the news line goes out as FPL writes it, and the sit
 its own words before it shows it. The site keeps working without the route: a page with no
 answer shows the published tree's numbers, as it does when the forwarder is absent.
 
+## 2026-12-20: several seasons in one read
+
+A league the site does not publish builds its board on the device from one season per member
+(2026-11-07 above). On a full standings page that is fifty reads, and the zone's rate rule lets a
+browser start only part of them in ten seconds, so a large public league waited about twenty
+seconds for its board on 2026-12-06. One GET route joins the allowlist under the same rules:
+
+| Route | Answers | Upstream reads |
+| --- | --- | --- |
+| `/api/v1/fpl/seasons?entries={1 to 10 ids}` | [`fpl_entry_seasons_v1`](../../contracts/fpl_entry_seasons_v1.md): the season route's own document for each entry, or that FPL has no such entry, or that it could not be read | `entry/{entry}/history/` for each entry whose copy is not held, and the current week's fixtures once |
+
+The browser names the entries, from the standings page it already read, instead of asking for a
+page's members: the answer can then never mix two standings, no cursor or roster check is
+needed, and the copies it fills are the season route's own, shared with every other page. Ten
+entries cost at most 44 of the 50 subrequests a Free plan request may make, counted by the node
+tests. Trimming ten histories is under a millisecond of work on a developer machine; the
+Worker's CPU for the route is watched after its first deploy, and `MAX_SEASONS_PER_READ` is the
+one number to lower if it comes near the plan's 10 ms.
+
+The site's reader, a change of its own, takes this route where the Worker serves it and reads
+seasons one by one where an older Worker answers 404, so the two can be released in either
+order. The terms note (D4) is unchanged: every document is relayed per request and kept
+only as long as before, and no entry id is logged.
