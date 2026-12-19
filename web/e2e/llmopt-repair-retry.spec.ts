@@ -140,7 +140,7 @@ test("a transient candidate failure and a mismatched replay preserve checked cha
     });
   });
   await page.goto(PAGE);
-  // The form keeps one count for a club, so the two counts come from a saved session.
+  // The cards keep one count for a club, so the two counts come from a saved session.
   await restoreDraft(page, { window: 3, hard: counts, soft: [] } as PlanDraft);
   const region = page.locator("[data-rule-repairs]");
   const check = checkButton(page, "en");
