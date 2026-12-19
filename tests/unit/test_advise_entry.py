@@ -140,7 +140,7 @@ def test_uncomputed_combinations_are_refused_not_faked(world: dict[str, Any]) ->
     with pytest.raises(EntryError, match="not the capture's"):
         call(_request(gameweek=7))
     with pytest.raises(EntryError, match="not the capture's"):
-        call(_request(season="2023-24"))
+        call(_request(season="2025-26"))
 
 
 def test_the_payload_carries_the_whole_decision(world: dict[str, Any]) -> None:

@@ -265,7 +265,7 @@ def test_every_baseline_refusal_fires_on_its_own_fault(world: dict[str, Any]) ->
     unweighted = "must be the unweighted one-week server answer"
     faults: dict[str, tuple[dict[str, object], str]] = {
         "entry": ({"entry_id": 102}, identity),
-        "season": ({"season": "2023-24"}, identity),
+        "season": ({"season": "2025-26"}, identity),
         "gameweek": ({"gameweek": 3}, identity),
         "mode": ({"mode": "yakala"}, one_week),
         "window": ({"window": 3}, one_week),
