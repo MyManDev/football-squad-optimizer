@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FPL players v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "source_time", "players"],
+  "properties": {
+    "contract_version": {"const": "fpl_players_v1"},
+    "source_time": {"$ref": "#/$defs/time"},
+    "players": {"type": "array", "items": {"$ref": "#/$defs/player"}}
+  },
+  "$defs": {
+    "time": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$"
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "code",
+        "status",
+        "chance_of_playing_next_round",
+        "news",
+        "news_added",
+        "now_cost",
+        "cost_change_event"
+      ],
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "code": {"type": "integer", "minimum": 1},
+        "status": {"enum": ["a", "d", "i", "s", "u", "n"]},
+        "chance_of_playing_next_round": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
+        "news": {"type": "string"},
+        "news_added": {"anyOf": [{"$ref": "#/$defs/time"}, {"type": "null"}]},
+        "now_cost": {"type": "integer", "minimum": 0},
+        "cost_change_event": {"type": "integer"}
+      }
+    }
+  }
+}

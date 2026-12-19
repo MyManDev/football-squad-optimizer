@@ -170,8 +170,7 @@ def test_every_published_league_file_is_probability_free(
         {101: _member_picks(world, 101, squad), 202: _member_picks(world, 202, chaser)}
     )
     out_dir = tmp_path / "league"
-    # Two members with proven totals far apart, so the declared strategy rule actually
-    # fires and its published band travels through this sweep rather than sitting null.
+    # A wide standings gap still produces a plain index with the LIVE opponent.
     standings = {
         entry_id: MemberStanding(
             entry_id=entry_id,
@@ -197,10 +196,12 @@ def test_every_published_league_file_is_probability_free(
         standings=standings,
         scored_gameweek=1,
     )
-    suggested = json.loads((out_dir / "advice" / "101" / "index.json").read_text(encoding="utf-8"))[
-        "payload"
-    ]["suggested_strategy"]
-    assert suggested is not None, "the rule's band must be in the swept tree, not null"
+    for entry, opponent in ((101, 202), (202, 101)):
+        member = out_dir / "advice" / str(entry)
+        index = json.loads((member / "index.json").read_bytes())["payload"]
+        assert index["default_rival_entry_id"] == opponent
+        assert index["suggested_strategy"] is None
+        assert (member / "saf-puan/1.json").is_file()
     offenders = _sweep(out_dir)
     assert offenders == [], f"probability-shaped content in the published tree: {offenders}"
 

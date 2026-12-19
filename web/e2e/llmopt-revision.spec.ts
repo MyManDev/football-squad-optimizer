@@ -200,7 +200,7 @@ test("a revision keeps week one and prices both exact comparisons after reload",
   await expect(ready("Base plan")).toBeVisible();
   expect(posts.map(({ kind }) => kind)).toEqual(["original"]);
 
-  // The comparison is chosen in the form, which keeps the computed plan to compare against.
+  // The comparison is chosen from the cards, which keeps the computed plan to compare against.
   // The week's lock and the bank floor come from the tab's saved session.
   await chooseDraft(page, {
     comparison: { kind: "include_player", player_id: target.player_id, week: 2, both: true },
@@ -291,7 +291,8 @@ test("a revision keeps week one and prices both exact comparisons after reload",
   expect(posts).toHaveLength(3);
 
   await card("With player").getByRole("button", { name: "Revise this plan" }).click();
-  await expect(page.getByRole("combobox", { name: "Rule", exact: true })).toBeFocused();
+  // Revise sends the keyboard to the first ready rule.
+  await expect(page.getByRole("button", { name: "Roll the transfer", exact: true })).toBeFocused();
   // Only the first week, kept as it is: the bank floor and the comparison go.
   await page.getByRole("button", { name: /^Remove · Keep at least/ }).click();
   await page.getByRole("button", { name: /^Remove · Include player · Bukayo Saka/ }).click();

@@ -1,5 +1,6 @@
 import type { Messages } from "../../../i18n/messages";
 import { money } from "../../../lib/format";
+import type { FplSeasonWeek } from "../forwarder/documents";
 import { netWeekPoints } from "../standing";
 import type { EntrySquad, EntryView } from "../types";
 
@@ -28,8 +29,7 @@ export function weekFigureLabel(
  * total, the scored week net of the hits taken (as the member list nets it) under
  * `weekLabel`, and, when the member's squad document is at hand, the bank and the free
  * transfers. A cell whose number is absent is left out, never shown as 0. A page whose
- * deadline has passed hands no squad, because those two are the resources of the decision
- * that is over.
+ * deadline has passed hands the played week's bank and value from the member's season.
  */
 export function scoreBugCells(
   entry: EntryView,
@@ -38,12 +38,14 @@ export function scoreBugCells(
   locale: string,
   copy: Pick<
     Messages["leagueMembers"],
-    "rankLabel" | "pointsLabel" | "bankLabel" | "freeTransfersLabel"
+    "rankLabel" | "pointsLabel" | "bankLabel" | "teamValueLabel" | "freeTransfersLabel"
   >,
   weekLabel: string,
+  played?: Pick<FplSeasonWeek, "bank" | "value">,
 ): ScoreCell[] {
   const count = (value: number) => new Intl.NumberFormat(locale).format(value);
   const net = netWeekPoints(entry);
+  const bank = played ? played.bank : squad?.bank_tenths;
   return [
     Number.isSafeInteger(entry.rank) && entry.rank > 0
       ? {
@@ -58,8 +60,11 @@ export function scoreBugCells(
     net !== null && Number.isFinite(net)
       ? { key: "week", label: weekLabel, value: count(net) }
       : null,
-    squad !== null && Number.isFinite(squad.bank_tenths)
-      ? { key: "bank", label: copy.bankLabel, value: money(squad.bank_tenths, locale) }
+    bank != null && Number.isFinite(bank)
+      ? { key: "bank", label: copy.bankLabel, value: money(bank, locale) }
+      : null,
+    played?.value != null && Number.isFinite(played.value)
+      ? { key: "value", label: copy.teamValueLabel, value: money(played.value, locale) }
       : null,
     squad !== null &&
     squad.free_transfers_known === true &&

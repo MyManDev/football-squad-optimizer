@@ -16,7 +16,7 @@ export function fakeBrowser({
   pushManager = true,
   permission = "default" as NotificationPermission,
   granted = true,
-} = {}): ReminderBrowser & { requests: string[] } {
+} = {}): ReminderBrowser & { requests: string[]; bodies: unknown[] } {
   const subscription = (endpoint: string) =>
     ({
       endpoint,
@@ -39,8 +39,11 @@ export function fakeBrowser({
     },
   } as unknown as ServiceWorkerRegistration;
   const requests: string[] = [];
+  /** What each PUT carried, in order. */
+  const bodies: unknown[] = [];
   return {
     requests,
+    bodies,
     serviceWorker: {
       register: async () => registration,
       getRegistration: async () => registration,
@@ -52,6 +55,7 @@ export function fakeBrowser({
     },
     fetch: vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(`${init?.method ?? "GET"} ${String(input)}`);
+      if (init?.method === "PUT") bodies.push(JSON.parse(String(init.body)));
       return String(input).endsWith("/key")
         ? new Response(JSON.stringify({ contract_version: "push_key_v1", public_key: KEY }))
         : new Response(null, { status: 204 });

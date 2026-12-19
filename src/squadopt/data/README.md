@@ -43,7 +43,7 @@ Of third-party libraries it imports pandas and NumPy.
 | --- | --- | --- |
 | `contracts` | No: it sits below `data` in the layer order | No |
 | `optimization`, `planning`, `scenarios`, `evaluation`, `prediction` | Yes | No: "The decision core imports no storage or source module" |
-| `features`, `live`, `application` | Yes | Only today's 122 direct import edges: "Use cases, domain records and features import no storage or source module" |
+| `features`, `live`, `application` | Yes | Only today's 78 direct import edges: "Use cases, domain records and features import no storage or source module" |
 | `platform`, `integration`, the laboratory, `scripts/` | Yes | Yes |
 | `api` | No: "HTTP adapter uses only public boundaries" | No |
 
@@ -55,8 +55,16 @@ names (`tests/architecture/test_storage_imports.py`).
 | Module | What it does |
 | --- | --- |
 | `schema.py` | The canonical player-gameweek schema: column names, controlled vocabularies, price factors and grouping and sorting keys, which no other data, feature or prediction module may hard-code. |
+| `player_catalog.py` | Validates the catalog of players and their club codes. |
+| `member_inputs.py` | Binds a team's request to its captured squad and chip history. |
+| `member_prices.py` | Rebuilds purchase prices and transfer balances from recorded events. |
+| `member_picks.py` | Reads the captured picks and basis used for a team. |
+| `member_rules.py` | Reads the season's scoring, transfer and chip rules from held bootstrap data. |
+| `sale_price.py` | Calculates a player's selling price in tenths. |
+| `capture_inputs.py` | Validates the captured deadline, roster and projection handoff. |
 | `errors.py` | The data layer's exception hierarchy and error formatting, kept apart from the optimizer's errors. |
 | `timestamps.py` | One canonical spelling for the instants this project compares, capture times and deadlines; a naive or local-time timestamp is refused. |
+| `digests.py` | Computes the SHA-256 digest of bytes held in memory. |
 | `identity.py` | Reconciles a live capture's player identities against known history by the persistent player code. |
 | `claim_identity.py` | Resolves a claim that names a player in text to the persistent code it means. |
 | `validation.py` | Integrity validation of the cleaned canonical dataset; it judges and never repairs. |
@@ -87,7 +95,9 @@ the corrections its data needs.
 
 | Module | What it does |
 | --- | --- |
-| `sources/fpl_live.py` | The adapter for a captured pre-deadline snapshot of the live Fantasy endpoints; it reads payloads already on disk and never fetches. |
+| `payloads/__init__.py` | Package for pure readers of captured documents. |
+| `payloads/fpl_live.py` | Parses already loaded FPL documents into deadline, squad, fixture and outcome records. |
+| `sources/fpl_live.py` | Maps capture payload names to API endpoints and re-exports the FPL readers for existing callers. |
 | `sources/fpl_information.py` | Captured official FPL facts, kept apart from coach interpretation and model features: a view of held bootstrap bytes. |
 | `sources/fpl_set_pieces.py` | FPL's published set-piece taker priorities, without reading ranks as probabilities. |
 
@@ -122,7 +132,7 @@ the corrections its data needs.
 | Module | What it does |
 | --- | --- |
 | `__init__.py` | Re-exports names from `adapters`, `cleaning`, `errors`, `fixtures`, `loaders`, `pipeline`, `schema`, `snapshots` and `validation`. |
-| `sources/__init__.py` | Re-exports names from `sources/fpl_live.py` and `sources/vaastav.py`. |
+| `sources/__init__.py` | Re-exports names from `payloads/fpl_live.py` and `sources/vaastav.py`. |
 
 ## The port declared here
 
@@ -151,12 +161,10 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
   (decision 2) keeps `data` one package and gives its vocabulary half named modules,
   `data.capture`, `data.canonical` and `data.payloads`; it leaves the run-time load of
   `__init__.py` to the data owner.
-- **Three vocabulary modules import the storage half.** `claim_identity.py` imports
-  `RosterPlayer` from `sources/club_news.py`, `cleaning.py` imports `PriceUnit` from
-  `adapters.py`, and `cohorts.py` imports `LeagueStandingsPage` from `sources/fpl_live.py`. ADR
-  0011 decision 2 is the remedy: the FPL and club news parsers move into `data.payloads`,
-  `PriceUnit` moves into `cleaning`, and `cleaning`, `claim_identity` and `cohorts` then become
-  sources of the storage contract. The data owner reviews each move; if he declines, the
+- **Two vocabulary modules import the storage half.** `claim_identity.py` imports
+  `RosterPlayer` from `sources/club_news.py`, and `cleaning.py` imports `PriceUnit` from
+  `adapters.py`. ADR 0011 decision 2 moves the club news parser into `data.payloads` and
+  `PriceUnit` into `cleaning`. The storage contract already covers the FPL payload readers. The data owner reviews each move; if he declines, the
   fallback is to name the IO modules in the forbidden lists and leave the files in place.
 
 `source_revision.py` runs `git` by design, as an adapter. That `application/advice_record.py`

@@ -47,10 +47,6 @@ const PAGES: { address: string; drawn: (page: Page) => Promise<Locator> }[] = [
     },
   },
   {
-    address: MEMBER,
-    drawn: async (page) => page.getByRole("link", { name: MESSAGES.tr.suggestionHistory.title }),
-  },
-  {
     address: `${MEMBER}/decisionopt`,
     drawn: async (page) => page.getByRole("link", { name: LLMOPT_COPY.tr.back }),
   },

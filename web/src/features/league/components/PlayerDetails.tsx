@@ -3,14 +3,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { motionDuration } from "../../../design/motion";
 import { useLanguage } from "../../../i18n/context";
 import { clubCode, type ClubCodes } from "../../../lib/clubs";
-import { figure, utcShort } from "../../../lib/format";
+import { deadlineShort, figure } from "../../../lib/format";
 import type { FixturesPayload } from "../../fixtures/types";
 import type { CoachAbsence } from "../advice/coachAbsences";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { TOP100_COPY } from "../advice/top100Copy";
+import type { FplPlayer } from "../forwarder/documents";
+import { playerFlag } from "../livePlayers/playerFlags";
 import type { EntryAdvice, EntrySquad } from "../types";
 import { CoachNews } from "./CoachNews";
 import type { BenchPlayer, PitchPlayer, PitchPointsKind } from "./MemberPitch";
+import { priceText } from "./plateFacts";
 import { playerPoints } from "./playerPoints";
 import styles from "./PlayerDetails.module.css";
 
@@ -25,6 +28,11 @@ const COPY = {
     away: "Deplasman",
     reason: "Bu transfer neden?",
     blank: "Bu hafta maç yok.",
+    status: "Durum",
+    newsAt: "Haber",
+    price: "Fiyat",
+    sale: "Satış fiyatı",
+    moved: (rise: boolean, by: string) => `${rise ? "▲" : "▼"} ${by} bu hafta`,
   },
   en: {
     close: "Close",
@@ -36,6 +44,11 @@ const COPY = {
     away: "Away",
     reason: "Why this transfer?",
     blank: "No fixture this week.",
+    status: "Status",
+    newsAt: "News",
+    price: "Price",
+    sale: "Selling Price",
+    moved: (rise: boolean, by: string) => `${rise ? "▲" : "▼"} ${by} this week`,
   },
 };
 
@@ -49,6 +62,8 @@ export function PlayerDetails({
   news,
   onClose,
   pointsKind = "expected",
+  live = null,
+  sale = null,
 }: {
   player: PitchPlayer | BenchPlayer;
   plan: EntryAdvice | null;
@@ -58,6 +73,10 @@ export function PlayerDetails({
   news: ReadonlyMap<number, CoachAbsence>;
   onClose: () => void;
   pointsKind?: PitchPointsKind;
+  /** FPL's newest word on him (`fpl_players_v1`): his flag and his price now. */
+  live?: FplPlayer | null;
+  /** What selling him raises now, in tenths, for a player the member holds. */
+  sale?: number | null;
 }) {
   const { language, locale, messages } = useLanguage();
   const copy = COPY[language];
@@ -123,6 +142,9 @@ export function PlayerDetails({
         row.expected_minutes >= 0 &&
         row.expected_minutes <= 90,
     ) ?? [];
+  const flag = live ? playerFlag(live, language) : null;
+  const price = live?.now_cost ?? player.priceTenths ?? null;
+  const moved = live?.cost_change_event ?? 0;
   const position = Object.hasOwn(messages.positionCodes, player.position)
     ? messages.positionCodes[player.position as keyof typeof messages.positionCodes]
     : player.position;
@@ -175,12 +197,54 @@ export function PlayerDetails({
           {copy.close}
         </button>
       </header>
+      {flag ? (
+        <section data-player-status="">
+          <h3>{copy.status}</h3>
+          <p className={styles.statusLine}>
+            <span className={styles.flagWord} data-level={flag.level}>
+              {flag.word}
+            </span>{" "}
+            {flag.reason ? `${flag.reason}. ${flag.outlook}` : flag.outlook}
+          </p>
+          {flag.newsAt ? (
+            <p className={styles.newsAt}>
+              {copy.newsAt}:{" "}
+              <time dateTime={flag.newsAt}>{deadlineShort(flag.newsAt, locale)}</time>
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       {points !== null && Number.isFinite(points) ? (
         <dl className={styles.points}>
           <dt>{pointsKind === "actual" ? copy.actualPoints : copy.points}</dt>
           <dd>
             {pointsKind === "actual" ? points.toLocaleString(locale) : figure(points, locale)}
           </dd>
+        </dl>
+      ) : null}
+      {pointsKind === "expected" && price !== null && Number.isFinite(price) ? (
+        <dl className={styles.points} data-player-price="">
+          <dt>{copy.price}</dt>
+          <dd>
+            {priceText(price, locale)}
+            {moved !== 0 ? (
+              <small className={styles.moved} data-rise={moved > 0 || undefined}>
+                {copy.moved(
+                  moved > 0,
+                  (Math.abs(moved) / 10).toLocaleString(locale, {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  }),
+                )}
+              </small>
+            ) : null}
+          </dd>
+        </dl>
+      ) : null}
+      {pointsKind === "expected" && sale !== null && Number.isFinite(sale) ? (
+        <dl className={styles.points} data-player-sale="">
+          <dt>{copy.sale}</dt>
+          <dd>{priceText(sale, locale)}</dd>
         </dl>
       ) : null}
       {reason ? (
@@ -204,7 +268,7 @@ export function PlayerDetails({
                     {home ? copy.home : copy.away}
                     {match.kickoff_utc ? (
                       <time dateTime={match.kickoff_utc}>
-                        {utcShort(match.kickoff_utc, locale)}
+                        {deadlineShort(match.kickoff_utc, locale)}
                       </time>
                     ) : null}
                     {minutes !== null ? (

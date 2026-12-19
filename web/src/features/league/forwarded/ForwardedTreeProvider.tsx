@@ -14,7 +14,7 @@ import type { DevicePlanDocument } from "../device/types";
 import type { ForwardedTable, FplEntryBundle } from "../forwarder/documents";
 import { LeagueContext, type LeagueContextValue } from "../LeagueContext";
 import { forwardedTree, type ForwardedSources } from "./forwardedTree";
-import { eventsQuery } from "./reads";
+import { entrySeasonQuery, eventsQuery } from "./reads";
 import { LEAGUE_READ } from "../queries";
 import type { LeagueViewEnvelope } from "../types";
 
@@ -65,6 +65,11 @@ export function ForwardedTreeProvider({
         bundles,
         sources: {
           ...sources,
+          entrySeason: (entryId) =>
+            client.fetchQuery({
+              ...entrySeasonQuery(league.season, entryId, sources?.entrySeason),
+              ...LEAGUE_READ,
+            }),
           events: () =>
             client.fetchQuery({ ...eventsQuery(league.season, sources?.events), ...LEAGUE_READ }),
         },

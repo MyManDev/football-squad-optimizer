@@ -110,20 +110,20 @@ for (const [window, top100, width] of [
       `/league/352490/members/35249001?mode=saf-puan&window=${window}&top100=${top100}&model=football`,
     );
     await expect(page.getByTestId("new-information-notice")).toHaveText(
-      "Yeni bilgilerle hesaplamak için Hesapla düğmesini kullanabilirsin.",
+      "Yeni bilgilerle hesaplamak için “Haftanın planını çıkar” düğmesini kullanabilirsin.",
     );
     const facts = page.getByTestId("official-information");
     await facts.locator(":scope > summary").click();
-    await expect(facts).toContainText("75/100");
+    await expect(facts).toContainText("FPL oynama yüzdesi: %75");
     await expect(facts.locator("time")).toHaveCount(1);
     expect(submitted).toBe(0);
-    await page.getByRole("button", { name: "Hesapla", exact: true }).click();
+    await page.getByRole("button", { name: "Haftanın planını çıkar", exact: true }).click();
     await expect(page.getByTestId("new-information-notice")).toHaveCount(0);
     expect(submitted).toBe(1);
     await expect(
       page.getByRole("region", { name: `${window} haftalık pencere`, exact: true }),
     ).toBeVisible();
-    await expect(facts).toContainText("75/100");
+    await expect(facts).toContainText("FPL oynama yüzdesi: %75");
     await expectNoSidewaysOverflow(page);
   });
 }

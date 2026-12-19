@@ -4,12 +4,14 @@ import json
 import os
 import shutil
 import subprocess
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
-import tests.unit.test_league_views as fixture
+from tests.unit.test_league_views import _Provider, _two_member_standings
+from tests.unit.test_member_windows import ENTRY, SEASON, _window_world
 
 from squadopt.application.entries import EntryRegistration
 from squadopt.application.league_views import build_league_views
@@ -19,37 +21,35 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("SQUADOPT_PUBLICATION_CONTRACT") != "1",
     reason="Opt-in cross-language acceptance requires installed web dependencies.",
 )
-world = fixture.world
+window_world = _window_world
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_python_publication_is_consumed_by_typescript(
-    world: dict[str, Any], tmp_path: Path
+    window_world: dict[str, Any], tmp_path: Path
 ) -> None:
-    inputs, projection, rules = fixture._world_context(world)
-    squad = fixture._legal_squad(world)
+    picks = window_world["provider"].picks(ENTRY, SEASON, 1)
     output = tmp_path / "league"
     report = build_league_views(
-        fixture._Provider(
-            {
-                identifier: fixture._member_picks(world, identifier, squad)
-                for identifier in (101, 202)
-            }
-        ),
+        _Provider({identifier: replace(picks, entry_id=identifier) for identifier in (101, 202)}),
         tuple(
             EntryRegistration(identifier, f"member-{identifier}", "2026-08-23T00:00:00Z")
             for identifier in (101, 202)
         ),
-        inputs,
-        projection,
-        rules,
+        window_world["inputs"],
+        window_world["projection"],
+        window_world["rules"],
+        horizon_builder=window_world["builder"],
         league_id=352490,
         league_name="Contract fixture",
         out_dir=output,
-        standings=fixture._two_member_standings(),
+        standings=_two_member_standings(),
         now=datetime(2026, 8, 23, 12, tzinfo=UTC),
     )
     assert report.rendered_count == 2
+    assert {name for name in report.files if name.endswith(("/1.json", "/3.json", "/5.json"))} == {
+        f"advice/{entry}/saf-puan/{window}.json" for entry in (101, 202) for window in (1, 3, 5)
+    }
     documents = []
     for path in sorted(output.rglob("*.json")):
         relative = path.relative_to(output).as_posix()

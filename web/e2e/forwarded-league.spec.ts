@@ -6,7 +6,6 @@ import fixture from "../src/fixtures/device-plan/instances.json" with { type: "j
 import { bundleHolding, fixtureCaptureTable, STANDINGS_EXAMPLES } from "../src/fixtures/forwarder";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
-import { COMPUTE_COPY } from "../src/features/league/advice/computeCopy";
 import { installLeagueMocks } from "./leagueMocks";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
@@ -186,7 +185,9 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole("heading", { name: copy.leagueMembers.memberSquad })).toBeVisible();
     await expect(page.locator("#kadro [data-player-motion]")).toHaveCount(15);
     // A closed week has no calculation to ask for, as on a published league's page.
-    await expect(page.getByRole("button", { name: COMPUTE_COPY.tr.serverButton })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: copy.leagueMembers.computeButton })).toHaveCount(
+      0,
+    );
     await expect(page.locator("[data-device-compute]")).toHaveCount(0);
     await expect(page.locator("[data-member-live-score]")).toHaveCount(0);
     await expectNoSidewaysOverflow(page);
@@ -265,9 +266,11 @@ test("a typed unlisted league opens from the forwarder, and a member opens with 
   ).toBeVisible();
   await expectDevicePlan(page);
   expect(asked).toContain(`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`);
-  // The member page is the same one a published league draws: its history has an address,
-  // while the forwarded league's history itself is not published yet.
-  await expect(page.getByRole("link", { name: copy.suggestionHistory.title })).toHaveCount(1);
+  // The member page is the same one a published league draws: its history has an address in
+  // the menu, while the forwarded league's history itself is not published yet.
+  await expect(
+    page.locator("#sidebar nav").getByRole("link", { name: copy.shell.history, exact: true }),
+  ).toHaveAttribute("href", `/league/${LEAGUE}/members/${ENTRY}/history`);
 });
 
 test("forwarded history recovers through Retry after a transient season failure", async ({
@@ -297,7 +300,10 @@ test("forwarded history recovers through Retry after a transient season failure"
   await typeLeague(page, LEAGUE);
   await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
   await sayWhoYouAre(page);
-  await page.getByRole("link", { name: copy.suggestionHistory.title }).click();
+  await page
+    .locator("#sidebar nav")
+    .getByRole("link", { name: copy.shell.history, exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: copy.suggestionHistory.unreadable }),
   ).toBeVisible();
@@ -328,16 +334,24 @@ test("with the forwarder down a typed league is not opened, and the listed leagu
   await expect(page.getByRole("status")).toHaveText(copy.leagueEntry.cannotOpen(LEAGUE));
   const listed = page.getByRole("navigation", { name: copy.leagueEntry.listedLeagues });
   await listed.getByRole("link", { name: PUBLISHED.league_name }).click();
-  await expect(page).toHaveURL(`/league/${PUBLISHED.league_id}`);
+  await expect(page).toHaveURL(`/league/${PUBLISHED.league_id}/members`);
   await expect(page.getByText(copy.leagueEntry.cannotOpen(LEAGUE))).toHaveCount(0);
+  // The League page asks the forwarder for each member's season, for the chips they have left,
+  // once each; the forwarder being down, each answer is nothing.
+  const members = PUBLISHED.members.filter((row) => row.member_kind === "human");
+  await expect
+    .poll(() => asked.filter((path) => path.endsWith("/season")).length)
+    .toBe(members.length);
 
-  // The published member page reads the published tree, and asks the forwarder nothing more
-  // than it asked before (its live week only once a deadline has passed).
+  // The published member page reads the published tree, and asks the forwarder only for each
+  // player's newest flag and price, once (its live week only once a deadline has passed). The
+  // forwarder being down, that read gives nothing and the page is the published tree's.
   const before = asked.length;
   const human = PUBLISHED.members.find((row) => row.member_kind === "human")!;
   await page.goto(`/league/${PUBLISHED.league_id}/members/${human.entry_id}`);
   await expect(page.getByRole("heading", { level: 1, name: human.team_name! })).toBeVisible();
-  expect(asked.slice(before)).toEqual([]);
+  await expect.poll(() => asked.slice(before)).toEqual(["/api/v1/fpl/players"]);
+  await expect(page.locator("[data-player-flag]")).toHaveCount(0);
 });
 
 test("/entry/<id> opens one team on its own with a device plan", async ({ page }) => {
@@ -345,7 +359,11 @@ test("/entry/<id> opens one team on its own with a device plan", async ({ page }
   await page.goto(`/entry/${ENTRY}`);
   await expect(page.getByRole("heading", { level: 1, name: BUNDLE.entry.name })).toBeVisible();
   await expectDevicePlan(page);
-  expect(asked).toEqual([`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`]);
+  // The team's own documents, and each player's newest flag and price, read once: the plan
+  // takes the read the page made, which this forwarder answers with nothing.
+  expect([...asked].sort()).toEqual(
+    [`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`, "/api/v1/fpl/players"].sort(),
+  );
   await expect(page.getByRole("link", { name: copy.forwarded.backToLeague })).toHaveCount(0);
 });
 

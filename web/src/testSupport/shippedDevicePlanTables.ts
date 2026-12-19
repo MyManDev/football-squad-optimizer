@@ -56,9 +56,19 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The table without the fields the copy does not carry, and without its contract. */
+/**
+ * The table without the fields the copy does not carry, and without its contract: each
+ * player's game id and start price, the chip windows and the transfer cap, and what the
+ * capture's availability rule took (#1685), which only the table carries.
+ */
 function withoutTableFields(payload: Record<string, unknown>): Record<string, unknown> {
-  const { contract_version: _version, rules, players, ...rest } = payload;
+  const {
+    contract_version: _version,
+    availability: _availability,
+    rules,
+    players,
+    ...rest
+  } = payload;
   const { chips: _chips, transfers_cap: _cap, ...sharedRules } = record(rules) ? rules : {};
   return {
     ...rest,

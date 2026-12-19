@@ -19,6 +19,7 @@ from scripts._advice_fixed_lineup import SOLVER_SEEDS
 from scripts._advice_regret_folds import SEASONS
 from scripts._experiment_cli import measurement_optimization_config
 from scripts._provenance import REPOSITORY_ROOT, _git_revision
+from scripts.measure_advice_position_levels import FACTORS
 from scripts.measure_advice_position_levels import handoffs as position_handoffs
 
 from squadopt.application.advice import TRACKED_MEMBER_LINEARIZATION_LEVEL
@@ -180,7 +181,7 @@ def position_forecast(season: str, gameweek: int, market: pd.DataFrame) -> pd.Se
 
 def position_differences(
     paths: tuple[Path, Path, Path], archived: Row, digest: str
-) -> list[tuple[str, int, int, int, int]]:
+) -> tuple[list[tuple[str, int, int, int, int]], int]:
     season = archived["season"]
     if _digest(archived) != digest:
         raise ValueError(f"Archived control record differs from the two original runs in {season}.")
@@ -191,9 +192,17 @@ def position_differences(
         raise ValueError(f"Control states differ from the original readings in {season}.")
     adjusted = paired_mode(folds, control, seed=seed, arm=position_forecast)
     differences = []
+    changed = 0
     for base, alt in zip(archived["paired"][str(seed)], adjusted, strict=True):
         if (season, base["gameweek"], seed) != (alt["season"], alt["gameweek"], alt["seed"]):
             raise ValueError("Mismatched decisions in the position spread reading.")
+        # Count actions before settlement, including changes that score the same.
+        before, after = base["full"], alt["full"]
+        if set(before["starting_xi"]) != set(after["starting_xi"]) or any(
+            before[key] != after[key]
+            for key in ("transfers_in", "transfers_out", "bench", "captain", "vice")
+        ):
+            changed += 1
         differences.append(
             (
                 season,
@@ -203,7 +212,7 @@ def position_differences(
                 alt["full"]["net"] - base["full"]["net"],
             )
         )
-    return differences
+    return differences, changed
 
 
 def combine(directory: Path, code: str, workers: int, wall: list[float]) -> Row:
@@ -277,10 +286,19 @@ def main() -> None:
                 )
                 for s in result["seasons"]
             ]
-            differences = [row for job in jobs for row in job.result()]
-        spread = position_spread(differences)
-        spread["repository_commit"] = commit
-        spread["elapsed_seconds"] = perf_counter() - started
+            by_season = [job.result() for job in jobs]
+        differences = sorted(row for rows, _ in by_season for row in rows)
+        spread = position_spread(
+            differences, changed_decisions=sum(count for _, count in by_season)
+        )
+        spread.update(
+            repository_commit=commit,
+            elapsed_seconds=perf_counter() - started,
+            workers=args.workers,
+            factors=dict(FACTORS),
+            factors_source="#1606",
+            differences_sha256=_digest(differences),
+        )
         result["closed_position_spread"] = spread
         _write(args.scratch / "closed-position-differences.json", differences)
     else:

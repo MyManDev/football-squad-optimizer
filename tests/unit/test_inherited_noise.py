@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from math import sqrt
 
 import pytest
 from experiments.inherited_noise import NoiseWeek, position_spread, summarize_noise
@@ -12,16 +13,52 @@ from squadopt.experiments.inherited_inputs import FOLDS
 
 
 def test_closed_rule_only_reports_paired_spread_for_complete_inherited_population():
-    points = [(s, gw, 1, 10 * int(gw % 2 == 1), -1) for s, gw in FOLDS if gw != 2]
-    stats = position_spread(list(reversed(points)))
+    # Only the first four paired weeks score differently. A fifth decision
+    # changes roles for the same score.
+    effects = [(-1, -2, -4), (1, 2, 4), (0, 2, 4), (0, 0, -4)]
+    weeks = [(s, gw) for s, gw in FOLDS if gw != 2]
+    points = [
+        (s, gw, *values) for (s, gw), values in zip(weeks, effects + [(0, 0, 0)] * 139, strict=True)
+    ]
+    stats = position_spread(list(reversed(points)), changed_decisions=5)
     assert stats["decisions"] == 143
-    exact = {"weekly_difference_sample_sd": 0.0, "mean_interval_half_width_90": 0.0}
-    assert stats["readings"]["transfer"] == stats["readings"]["full_plan"] == exact
-    assert set(stats["readings"]["eleven_bench"]) == set(exact)
-    assert 5.0 < stats["readings"]["eleven_bench"]["weekly_difference_sample_sd"] < 5.1
-    assert 0.6 < stats["readings"]["eleven_bench"]["mean_interval_half_width_90"] < 0.8
+    assert stats["changed_decisions"] == 5
+    assert stats["bootstrap"] == {
+        "unit": "whole gameweek within season",
+        "draws": 10_000,
+        "seed": 20261206,
+        "quantiles": [0.05, 0.95],
+        "method": "linear",
+        "contrast": "position adjustment minus control",
+    }
+    # The resampled totals have percentile pairs (-2, 2), (-4, 8), (-12, 12).
+    assert stats["readings"] == {
+        "transfer": {
+            "nonzero_weeks": 2,
+            "weekly_difference_sample_sd": pytest.approx(sqrt(2 / 142)),
+            "mean_interval_half_width_90": 2 / 143,
+        },
+        "eleven_bench": {
+            "nonzero_weeks": 3,
+            "weekly_difference_sample_sd": pytest.approx(sqrt((12 - 4 / 143) / 142)),
+            "mean_interval_half_width_90": 6 / 143,
+        },
+        "full_plan": {
+            "nonzero_weeks": 4,
+            "weekly_difference_sample_sd": pytest.approx(sqrt(64 / 142)),
+            "mean_interval_half_width_90": 12 / 143,
+        },
+    }
+
+
+def test_position_spread_refuses_duplicate_weeks_and_empty_calibrations():
+    points = [(s, gw, 0, 0, 0) for s, gw in FOLDS if gw != 2]
     with pytest.raises(ValueError, match="every inherited"):
-        position_spread([*points[:-1], points[0]])
+        position_spread([*points[:-1], points[0]], changed_decisions=1)
+    with pytest.raises(ValueError, match="changed decision"):
+        position_spread(points, changed_decisions=0)
+    with pytest.raises(ValueError, match="no score differences"):
+        position_spread(points, changed_decisions=1)
 
 
 def scores(a: int = 0, b: int = 0, c: int = 0) -> dict[int, int]:

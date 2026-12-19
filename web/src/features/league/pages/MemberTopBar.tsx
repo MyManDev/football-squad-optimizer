@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { useLanguage } from "../../../i18n/context";
 import { deadlineLong, deadlineShort } from "../../../lib/format";
 import { liveAddress } from "../../../lib/leagueAddresses";
 import type { FixturesPayload } from "../../fixtures/types";
+import { livePhase } from "../../liveScore/liveWindow";
+import type { FplSeasonWeek } from "../forwarder/documents";
 import { minutesLeft } from "../advice/deadline";
 import type { EntrySquad, EntryView, LeagueViewEnvelope, Scoreboard } from "../types";
 import { useLeagueId } from "../useLeague";
@@ -28,8 +31,10 @@ import styles from "./LeagueMemberPage.module.css";
  * the next week's deadline separately and continues counting down to it.
  *
  * LIVE opens this member's live week, whoever's page it is: the visitor's own, a rival's, a
- * forwarded league's member or a team on its own. It follows the score bug and shares its
- * line, so it never takes room from the team's name.
+ * forwarded league's member or a team on its own. It is there only on match days (the
+ * owner's choice of 2026-12-18): while the live week is being played, from its first kickoff
+ * until its last match's window ends, as the sidebar lists LIVE. It follows the score bug and
+ * shares its line, so it never takes room from the team's name.
  */
 export function MemberTopBar({
   squad,
@@ -37,6 +42,7 @@ export function MemberTopBar({
   fixtures,
   scoreboard = null,
   tableNow = null,
+  playedFunds,
   deadlinePassed,
   now,
 }: {
@@ -44,6 +50,7 @@ export function MemberTopBar({
   members: EntryView[];
   /** The game's table laid over the published rows, while the week is being played. */
   tableNow?: TableNow | null;
+  playedFunds?: Pick<FplSeasonWeek, "bank" | "value">;
   fixtures: FixturesPayload | null;
   /** The league's published scoreboard, which LIVE reads the played weeks from as well. */
   scoreboard?: Scoreboard | null;
@@ -60,7 +67,7 @@ export function MemberTopBar({
   const { state, week } = memberTopBar(view, fixtures, scoreboard, deadlinePassed, now);
   const humans = members.filter((member) => member.member_kind === "human").length;
   // The bank and the free transfers are what the member had for this deadline. Once it has
-  // passed they describe a decision that is over, so the bug leaves them out.
+  // passed the bank and team value come from the played week in the game's season document.
   const cells = scoreBugCells(
     entry,
     humans,
@@ -71,8 +78,11 @@ export function MemberTopBar({
       lastWeek: copy.lastWeekLabel,
       gameweekShort: messages.common.gameweekShort,
     }),
+    playedFunds,
   );
   const leagueId = useLeagueId();
+  const [mounted] = useState(Date.now);
+  const liveWeek = livePhase(fixtures, now ?? mounted, scoreboard?.gameweeks).on;
   return (
     <header
       className={styles.topBar}
@@ -82,14 +92,16 @@ export function MemberTopBar({
       <h1 className={styles.teamName}>{entry.team_name ?? copy.unknownTeam}</h1>
       <TopWeek {...week} now={now} />
       <ScoreBug cells={cells} />
-      <Link
-        to={liveAddress(leagueId, view.entry.entry_id)}
-        className={styles.liveLink}
-        data-live-link
-      >
-        <span className={styles.liveLinkDot} aria-hidden="true" />
-        {messages.shell.live}
-      </Link>
+      {liveWeek ? (
+        <Link
+          to={liveAddress(leagueId, view.entry.entry_id)}
+          className={styles.liveLink}
+          data-live-link
+        >
+          <span className={styles.liveLinkDot} aria-hidden="true" />
+          {messages.shell.live}
+        </Link>
+      ) : null}
     </header>
   );
 }

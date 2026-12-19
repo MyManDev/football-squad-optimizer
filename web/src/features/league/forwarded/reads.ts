@@ -11,6 +11,7 @@ import { loadDevicePlanTable } from "../data";
 import { loadLeagueDirectory, type DevicePlanTableRef, type LeagueDirectory } from "../directory";
 import {
   entryBundle,
+  entrySeason,
   events,
   h2hMatches,
   h2hStandings,
@@ -39,6 +40,7 @@ export const forwardedKeys = {
     ["device-capture-table", table?.path ?? null, table?.sha256 ?? null] as const,
   liveWeek: (season: string, gameweek: number | null) =>
     ["fpl-live-week", season, gameweek] as const,
+  entrySeason: (season: string, entryId: number) => ["fpl-entry-season", season, entryId] as const,
   events: (season: string) => ["fpl-events", season] as const,
   bundle: (entryId: number, gameweek: number | null) =>
     ["fpl-entry-bundle", entryId, gameweek] as const,
@@ -207,6 +209,24 @@ export function liveWeekQuery(
         throw new ForwarderRefused("unreadable");
       }
       return answer.document;
+    },
+  };
+}
+
+/** A member's official weekly rows, shared with the forwarded league's history and board. */
+export function entrySeasonQuery(
+  season: string,
+  entryId: number,
+  read: ForwarderClient["entrySeason"] = entrySeason,
+) {
+  return {
+    queryKey: forwardedKeys.entrySeason(season, entryId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const answer = await read(entryId, { signal });
+      if (!answer.ok && answer.reason !== "entry_not_found" && answer.reason !== "not_found") {
+        throw new ForwarderRefused(answer.reason);
+      }
+      return answer;
     },
   };
 }

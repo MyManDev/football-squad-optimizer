@@ -1,8 +1,8 @@
 /**
  * The league race's places (#1135): one timeline with a rank change, ties sharing a place,
- * unsettled weeks left out, each member's points to the neighbours on the latest settled
- * week's totals, and the shipped tree's last settled week matching the league table the
- * tree publishes, place for place and gap for gap.
+ * unsettled weeks left out, the latest eight settled weeks kept and the ones before them
+ * left out, and the shipped tree's last settled week matching the league table the tree
+ * publishes, place for place.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ import {
   raceWeek,
 } from "../../../testSupport/raceScoreboard";
 import type { LeagueMembers, LeagueViewEnvelope, Scoreboard } from "../types";
-import { leagueRace, placesMoved } from "./leagueRace";
+import { leagueRace, placesMoved, RACE_WEEKS } from "./leagueRace";
 
 const MEMBERS = [raceMember(11), raceMember(22), raceMember(33), RACE_SYSTEM];
 
@@ -38,6 +38,30 @@ describe("the league race", () => {
     ).toEqual([1, 2, 3]);
   });
 
+  it("keeps the latest eight settled weeks, and places and marks each member on those alone", () => {
+    // Twelve settled weeks: 44 has rows up to week 4 only, and 33 passes 22 in week 5.
+    const members = [...MEMBERS, raceMember(44)];
+    const weeks = Array.from({ length: 12 }, (_, index) => {
+      const gameweek = index + 1;
+      const totals: Record<number, number> = {
+        11: gameweek * 60,
+        22: gameweek * 50,
+        33: gameweek * (gameweek < 5 ? 40 : 52),
+      };
+      if (gameweek < 5) totals[44] = gameweek * 10;
+      return raceWeek(gameweek, totals);
+    });
+    const race = leagueRace(raceScoreboard(weeks), members)!;
+    expect(race.gameweeks).toHaveLength(RACE_WEEKS);
+    expect(race.gameweeks).toEqual([5, 6, 7, 8, 9, 10, 11, 12]);
+    const byId = new Map(race.lines.map((line) => [line.entryId, line]));
+    expect(byId.get(33)!.ranks).toEqual(Array(RACE_WEEKS).fill(2));
+    // The first week shown has no week before it in the race, so no place is gained in it.
+    expect(placesMoved(byId.get(33)!, 0)).toBeNull();
+    expect(byId.get(44)!.ranks).toEqual(Array(RACE_WEEKS).fill(null));
+    expect(race.places).toBe(3);
+  });
+
   it("places each member by the week's total and marks the week a place changed hands", () => {
     // Week 2: 22 overtakes 11. Week 3 is not settled and is left out.
     const race = leagueRace(
@@ -54,7 +78,6 @@ describe("the league race", () => {
     expect(byId.get(22)!.ranks).toEqual([2, 1]);
     expect(byId.get(11)!.ranks).toEqual([1, 2]);
     expect(byId.get(33)!.ranks).toEqual([3, 3]);
-    expect(byId.get(22)!.totals).toEqual([60, 125]);
     expect(placesMoved(byId.get(22)!, 1)).toBe(1);
     expect(placesMoved(byId.get(11)!, 1)).toBe(-1);
     expect(placesMoved(byId.get(33)!, 1)).toBe(0);
@@ -185,7 +208,6 @@ describe("the shipped trees", () => {
       for (const row of table.members.filter((item) => item.member_kind === "human")) {
         const line = race.lines.find((item) => item.entryId === row.entry_id)!;
         expect([row.entry_id, line.ranks[line.ranks.length - 1]]).toEqual([row.entry_id, row.rank]);
-        expect(line.totals[line.totals.length - 1]).toBe(row.total_points);
       }
     });
   }

@@ -176,6 +176,32 @@ def test_runner_rejects_a_replay_with_different_same_week_resources(
         runner.measure_season((tmp_path,) * 3, SEASONS[0], tmp_path)
 
 
+def test_spread_runner_applies_the_position_arm_and_preserves_signed_channels(
+    season_walk, tmp_path, monkeypatch
+):
+    def quadratic_score(plan, outcomes):
+        captain = plan.frozen.captain_id
+        return SimpleNamespace(total_points=captain**2, captain_bonus_points=captain, autosubs=())
+
+    def position_arm(season, gameweek, market):
+        return market.expected_points * {6: 2, 8: 0}[gameweek]
+
+    monkeypatch.setattr(runner, "load_inherited_folds", lambda *args, **kwargs: season_walk)
+    monkeypatch.setattr(runner, "replay_member_week", chains.decide)
+    monkeypatch.setattr(chains, "score", quadratic_score)
+    monkeypatch.setattr(runner, "position_forecast", position_arm)
+    paths = (tmp_path,) * 3
+    runner.measure_season(paths, SEASONS[0], tmp_path)
+    control = json.loads((tmp_path / f"{SEASONS[0]}.json").read_bytes())["data"]
+    rows, changed = runner.position_differences(paths, control, runner._digest(control))
+    # GW6 captains move from 14 to 15 (transfer), 14 to 24 (fixed) and 4 to 5 (full).
+    # The fixed comparison removes the bonus. GW8 uses the original incoming ledger.
+    assert rows == [(SEASONS[0], 6, 29, 370, 9), (SEASONS[0], 8, -45, -350, -25)]
+    assert changed == 2
+    with pytest.raises(ValueError, match="Archived control"):
+        runner.position_differences(paths, control, "corrupt")
+
+
 def test_full_run_comparison_ignores_only_timings(season_walk, tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "replay_member_week", chains.decide)
     for season in SEASONS:

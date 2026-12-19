@@ -13,7 +13,7 @@ registry, `MOVED`, and checks:
   carry only callers the repository does not control;
 - the units contract in `pyproject.toml` ignores exactly the flat modules, aliases included,
   so the list changes only when an alias goes or a new flat module is placed on purpose;
-- each unit has its package file, only `storage` holds modules yet, and the platform guide
+- each unit has its package file, `storage` and `backend` hold modules, and the platform guide
   places every moved module under `storage/` and names each alias once with its kind.
 """
 
@@ -150,7 +150,7 @@ def test_the_units_contract_ignores_exactly_the_flat_modules() -> None:
     ]
 
 
-def test_each_unit_has_its_package_file_and_only_storage_holds_modules() -> None:
+def test_each_unit_has_its_package_file_and_its_registered_modules() -> None:
     for unit in UNITS:
         assert (PLATFORM / unit / "__init__.py").is_file(), unit
     populated = {
@@ -158,10 +158,14 @@ def test_each_unit_has_its_package_file_and_only_storage_holds_modules() -> None
         for unit in UNITS
         if any(path.name != "__init__.py" for path in (PLATFORM / unit).glob("*.py"))
     }
-    assert populated == {"storage"}
+    assert populated == {"storage", "runs", "backend"}
+    assert {p.stem for p in (PLATFORM / "runs").glob("*.py")} == {"__init__", "component_handoff"}
     storage = (PLATFORM / "storage").glob("*.py")
     moved = {f"squadopt.platform.storage.{path.stem}" for path in storage}
-    assert moved - {"squadopt.platform.storage.__init__"} == {new for new, _ in MOVED.values()}
+    assert moved - {
+        "squadopt.platform.storage.__init__",
+        "squadopt.platform.storage.league_documents",
+    } == {new for new, _ in MOVED.values()}
 
 
 def test_the_guide_places_each_moved_module_under_storage_and_each_alias_once() -> None:

@@ -19,9 +19,12 @@ import {
   axisMarks,
   differenceTenths,
   expectedTenths,
+  FIRST_ORDER,
   lineupsOf,
   listedSeasons,
+  orderedSeasons,
   playerSeasons,
+  pressedOrder,
   squadSeason,
   weekActuals,
   weekTotals,
@@ -122,6 +125,46 @@ describe("every player's season", () => {
       listedSeasons(seasons, null, "QUI", fold, 50).rows.map((row) => row.player.name),
     ).toEqual(["Quill"]);
     expect(listedSeasons(seasons, "GK", "qui", fold, 50).rows).toEqual([]);
+  });
+
+  it("orders by a figure as it is printed, highest first and then lowest", () => {
+    const scale = record.scale;
+    const figures = {
+      expected: (row: (typeof seasons)[number]) => expectedTenths(row, scale),
+      actual: (row: (typeof seasons)[number]) => row.actual,
+      difference: (row: (typeof seasons)[number]) => differenceTenths(row, scale),
+    };
+    for (const column of ["expected", "actual", "difference"] as const) {
+      for (const descending of [true, false]) {
+        const ordered = orderedSeasons(seasons, { column, descending }, scale);
+        expect(ordered).toHaveLength(seasons.length);
+        const values = ordered.map(figures[column]);
+        const sorted = [...values].sort((a, b) => (descending ? b - a : a - b));
+        expect(values).toEqual(sorted);
+      }
+    }
+    // The first order is the one the seasons come in, and the list is not changed in place.
+    expect(orderedSeasons(seasons, FIRST_ORDER, scale)).toEqual(seasons);
+    expect(seasons.slice(0, 2).map((row) => row.player.name)).toEqual(["Player 17", "Player 27"]);
+  });
+
+  it("keeps the most points first among equal figures", () => {
+    const scale = record.scale;
+    const ordered = orderedSeasons(seasons, { column: "expected", descending: false }, scale);
+    for (let at = 1; at < ordered.length; at += 1) {
+      const [before, after] = [ordered[at - 1]!, ordered[at]!];
+      if (expectedTenths(before, scale) === expectedTenths(after, scale)) {
+        expect(seasons.indexOf(before)).toBeLessThan(seasons.indexOf(after));
+      }
+    }
+  });
+
+  it("turns a figure over when its heading is pressed again, and starts a new one highest first", () => {
+    expect(FIRST_ORDER).toEqual({ column: "actual", descending: true });
+    const lowest = pressedOrder(FIRST_ORDER, "actual");
+    expect(lowest).toEqual({ column: "actual", descending: false });
+    expect(pressedOrder(lowest, "actual")).toEqual(FIRST_ORDER);
+    expect(pressedOrder(lowest, "difference")).toEqual({ column: "difference", descending: true });
   });
 });
 

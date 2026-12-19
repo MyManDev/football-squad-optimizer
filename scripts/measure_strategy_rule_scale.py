@@ -38,7 +38,7 @@ from typing import Any
 
 from scripts._provenance import REPOSITORY_ROOT, _git_revision, write_json, write_text
 
-from squadopt.contracts.league_list import LEAGUE_LIST_FILE, read_league_list
+from squadopt.contracts.league_list import LEAGUE_LIST_FILE
 from squadopt.data.errors import DataError
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.data.sources.fpl_live import (
@@ -47,6 +47,7 @@ from squadopt.data.sources.fpl_live import (
     fpl_league_standings,
     scored_gameweeks,
 )
+from squadopt.platform.storage.league_documents import read_league_list
 
 DECLARATION_PATH = "docs/strategy_rule_scale_prereg.md"
 DECLARATION_SHA256 = "9b5f36ed5651dee692cbb9dab3157ddbb00456840b1811271dc994e34546d442"

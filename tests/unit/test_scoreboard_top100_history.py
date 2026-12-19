@@ -40,6 +40,7 @@ from squadopt.data.sources import (
     FPL_TOP100_SOURCE,
     FPL_TOP200_SOURCE,
 )
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 SEASON = "2026-27"
 DEADLINES = {
@@ -563,6 +564,7 @@ def test_the_publication_keeps_the_named_week_and_fills_the_others(tmp_path: Pat
     result = publish_scoreboard(
         _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks),
         read_capture=spy,
+        league_documents=LEAGUE_DOCUMENTS,
     )
 
     payload = result.document["payload"]
@@ -589,7 +591,9 @@ def test_without_named_captures_the_store_fills_every_week_it_covers(tmp_path: P
     cohort(root, "2026-09-13T10:00:00Z", finished_through=3)
     latest = picks(root, "2026-09-13T10:00:20Z", gameweek=4)
 
-    payload = publish_scoreboard(_request(root, tmp_path)).document["payload"]
+    payload = publish_scoreboard(
+        _request(root, tmp_path), league_documents=LEAGUE_DOCUMENTS
+    ).document["payload"]
 
     assert payload["gameweeks"][3]["top100"]["picks_snapshot_id"] == latest
     assert (payload["cohort_snapshot_id"], payload["cohort_picks_snapshot_id"]) == (None, None)
@@ -608,7 +612,8 @@ def test_a_broken_store_never_stops_the_publication(
     named_picks = picks(root, "2026-09-13T10:00:20Z", gameweek=4)
 
     result = publish_scoreboard(
-        _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks)
+        _request(root, tmp_path, cohort_snapshot_id=named, elite_snapshot_id=named_picks),
+        league_documents=LEAGUE_DOCUMENTS,
     )
 
     rows = {row["gameweek"]: row["top100"] for row in result.document["payload"]["gameweeks"]}

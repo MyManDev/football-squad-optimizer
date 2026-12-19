@@ -21,8 +21,8 @@ from typing import Final
 import pandas as pd
 
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import FPL_LIVE_SOURCE
 from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.live import (
     CONTROL_MODEL_NAME,
     IN_SEASON_CONTROL_MODEL_VERSIONS,

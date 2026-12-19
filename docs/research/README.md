@@ -6,6 +6,8 @@ whether the result is positive or not. Its code is the laboratory side tree of t
 [architecture overview](../../ARCHITECTURE.md#3-the-research-arm-and-the-three-tiers)), its
 runners live in `scripts/`, and its records are committed under `docs/`.
 
+The [service window pool confirmation](service_window_pool_confirm_prereg.md) declares the second independent timing and plan comparison.
+
 ## Programmes
 
 | Programme | Entry point |
@@ -15,9 +17,11 @@ runners live in `scripts/`, and its records are committed under `docs/`.
 | Choosing a lineup from a fixed fifteen using the pre-deadline price | [Fixed-squad price prior pre-registration](advice_fixed_eleven_price_prereg.md) |
 | Position levels and squad selection | [Registered decision test](advice_position_levels_prereg.md) |
 | Price prior on inherited squads in GW15 to GW24 | [Prospective real-squad declaration](prospective_real_squad_price_prereg.md) |
+| Forecast level after the repair in GW15 to GW18 | [Forward reading and level band](forecast_level_forward_prereg.md) |
 | Phase C gradient-boosting candidate (declaration and comparison method) | [Gradient-boosting method](phase_c_gradient_boosting_method.md) |
 | Phase C feature contract v2 (declaration and comparison method) | [Feature contract v2 method](phase_c_feature_contract_v2_method.md) |
 | Phase C points-only gradient-boosting candidate (declaration, comparison method and decision-level reading) | [Points-only gradient-boosting method](phase_c_gradient_boosting_points_method.md) |
+| Picking the squad by its expected official score, against the bench-weight surrogate (#1393, pre-registration) | [Expected official score protocol](autosub_objective_prereg.md) |
 | Phase C solver budget and card rule in the decision reading (declaration, descriptive measurement) | [Solver budget and card rule method](phase_c_solver_budget_cards_method.md) |
 | Phase C solver budget and card rule: readout of the runs (reproduction at 5.0, the card rule, squad overlap) | [Solver budget and card rule readout](phase_c_solver_budget_cards.md), [record](phase_c_solver_budget_cards.json) |
 | Regime-gated experts for the Phase C components (mixture-of-experts line 3: declaration, rule and decision-level reading) | [Regime pre-registration](moe_regime_prereg.md) |
@@ -28,6 +32,7 @@ runners live in `scripts/`, and its records are committed under `docs/`.
 | The game's forecast as a who-plays input on live weeks (#1004 step 1) | [Appearance game forecast pre-registration](../appearance_game_forecast_prereg.md) |
 | Price changes at later deadlines (#1013 step 1a) | [Price change pre-registration](../price_change_prereg.md) |
 | Multi-week planning and lookahead | [Planner state and learning](planner_state_and_learning.md), [explicit lookahead measurement](explicit_lookahead_measurement.md), [observed rollout](observed_rollout.md), [temporal refinement](temporal_refinement.md), [incumbent protection](incumbent_protection_design.md), [purchase basis](acquisition_accounting.md) |
+| Choosing a chip's week by opponent and venue | [Chip week choice declaration](chip_week_choice_prereg.md) |
 | Human decisions over computed alternatives | [Human decision board](human_decision_board.md) |
 | October 2026 forecast literature review | [Methods, source feasibility, existing verdicts and ranked research choices](literature_forecast_accuracy_2026_10.md) |
 
@@ -85,6 +90,7 @@ reaches, and a backticked name is not a link.
 | [Single sequential seed](single_seed_lookahead_protocol.md) | Recorded in [results of 2026-10-01](single_seed_lookahead_results_2026-10-01.md) |
 | [Three-week repair](triple_repair_protocol.md) | Recorded in [triple refinement measurement](triple_refinement_measurement.md) |
 | [Planner policy chain](planner_policy_chain_prereg.md) | Read after GW20 (interim) and GW38 (final); no record yet |
+| [Crowd choices and an exact planner, GW15 to GW38](crowd_transfer_prereg.md) | Read once after GW38; no record yet. Outcome-free [dry run](crowd_transfer_dry_run.md); exploratory [development reading](crowd_transfer_development.md) with its [note](crowd_transfer_development_note.md) |
 | [Published fixture difficulty, live](published_difficulty_live_prereg.md) | Runner described in [the live runner](published_difficulty_live_runner.md); no record yet |
 | [Available attacking shares](football_available_shares_prereg.md) | No record names it yet |
 | [Mean-reversion discount for later plan weeks](mean_reversion_discount_prereg.md) | Recorded in [mean-reversion discount](mean_reversion_discount.md): measured, not certified |
@@ -93,10 +99,14 @@ reaches, and a backticked name is not a link.
 | [A held free transfer's value computed each week](component_computed_banked_value_prereg.md) | Recorded in [computed banked value](component_computed_banked_value.md) |
 | [A carried free transfer valued by a Bellman model](component_banked_value_model_prereg.md) | Recorded in [Bellman model](component_banked_value_model.md): not separable from 1.12, the owner chooses |
 | [HiGHS on the current window model](window_solver_highs_current_prereg.md) | Recorded in [HiGHS on the current window model at GW7](window_solver_highs_current.md): a switch is supported on the server, device verdict carried from #1083 |
+| [Stage starts for the device window plans](device_window_start_prereg.md) | Recorded in [stage starts](device_window_start.md): help over five weeks at FT1, no effect over three weeks |
+| [Budget rows for the device window plans](device_budget_rows_prereg.md) | Recorded in [budget rows](device_budget_rows.md): help over five weeks, no effect shown over three weeks, same answer in all 20 cells |
+| [Three-week device plans with the budget rows on the 4-times worker profile](device_window_admission_w3_prereg.md) | Recorded in [three-week admission](device_window_admission_w3.md): both free-transfer classes pass, 45 of 45 runs each, the slowest at 58.95 s against the 60 s line; nothing admitted |
 | [Team-match block resampler for component scenarios](team_match_block_sampler_prereg.md) | Recorded in [the calibration reading](team_match_block_sampler.md) and [the fidelity diagnostic](team_match_block_sampler_fidelity.md) |
 | [Rank-conditional shrinkage of expected points](rank_conditional_shrinkage_prereg.md) | Recorded in [rank-conditional shrinkage](rank_conditional_shrinkage.md): measured, not certified |
 | [Joint team-match sampler, zero atom and club block in one draw](moe_sampler_prereg.md) | Recorded in [the calibration reading](moe_sampler.md) and [the fidelity diagnostic](moe_sampler_fidelity.md): `candidate_within_gates` at the frozen seed 0, measured, not certified; not robust across seeds (added after the result, 2026-10-18, at `d3b9dab1`) and not a basis for a pin |
 | [Club-news join counts of the GW8 decision run](club_news_join_counts_gw8_prereg.md) | Recorded in [the GW8 reading](club_news_join_counts_gw8.md): 5 unique joins, no unmatched or ambiguous identities; 3 unapplied statements, routing #1006 items 3, 7, 4 and 10 |
+| [Crowd gap two by two: eleven or captain, same-week or lagged ownership](crowd_gap_two_by_two_prereg.md) | Recorded in [the two-by-two reading](crowd_gap_two_by_two.md): reading (c), no crowd edge over the component base |
 
 ## Reproducing a record
 

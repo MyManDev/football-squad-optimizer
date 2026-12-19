@@ -28,7 +28,8 @@ workflow, with no dependency and its own tests.
 2. **The subscription is the only record.** A browser that turns the reminder on sends its Push
    API subscription (`endpoint`, `p256dh`, `auth`), the language and the page to open
    (`league_id`, `entry_id`), as [`push_subscription_v1`](../../contracts/push_subscription_v1.md).
-   That row, keyed by the endpoint's hash, lives in a D1 database (`squadopt-push`). No name, no
+   Once the member's chip calendar is worked out on their device, the page adds the chip it plays
+   that week, and the week's notification names it. That row, keyed by the endpoint's hash, lives in a D1 database (`squadopt-push`). No name, no
    address, no device id, no visit log. Turning the reminder off deletes the row; a push service
    that answers 404 or 410 deletes it too.
 3. **One notification per gameweek, three hours before its deadline.** A cron runs every

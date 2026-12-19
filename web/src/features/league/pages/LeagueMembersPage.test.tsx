@@ -321,23 +321,6 @@ describe("league member surfaces", () => {
     expect(screen.queryByText(/Satın alma fiyatları/)).toBeNull();
     expect(screen.queryByText(/herkese açık FPL verisidir/)).toBeNull();
     expect(container.textContent).not.toContain("%");
-    cleanup();
-
-    // The free transfers are on the chips page of their own, and this document does not
-    // know them: no card, and no word in place of the count.
-    const chips = renderPage(
-      <LeagueMemberView
-        index={mockEntryAdviceIndex(entryId).payload}
-        squad={mockEntrySquadEnvelopes[entryId]!}
-        advice={advice}
-        tool="chips"
-      />,
-      `/league/352490/members/${entryId}/chips?window=3`,
-    );
-    expect(screen.queryByRole("heading", { name: "Ücretsiz transfer hakkı" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Çipler" })).toBeInTheDocument();
-    expect(chips.container).not.toHaveTextContent("banka edilmiş ikinci transfer");
-    expect(chips.container.textContent).not.toContain("%");
   });
 
   it("prices the manager's word, and saf-puan carries no price line", () => {

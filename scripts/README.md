@@ -46,6 +46,7 @@ column is the author date of the file's last commit when this catalogue was last
 | `backend_status.py` | operational | reads the backend's `/ready`, `/metrics` and `/health` answers and the operator logs under `data/runtime/backend/logs`, and prints a summary; `docs/backend_runbook.md`, `docs/deployment_runbook.md` | 2026-09-28 |
 | `backfill_forecast_record.py` | operational | `web/public/data/<season>/forecast-record.json`: the expected columns of the gameweeks the site already published, read from the git history of the published tree; `docs/contracts/forecast_record_v1.md` | 2026-12-04 |
 | `build_football_forecast.py` | operational | the optional football forecast of one capture, under `--artifact-root` through `squadopt.platform.football_publication`; explicit paired retained captures can fit first-week categorical flags (`scripts/build_football_forecast.py:88`); [procedure](../docs/operations/retained_flag_forecasts.md) | 2026-10-15 |
+| `build_half_time_report.py` | operational | `web/public/data/leagues/<league>/half-time.json`: the league's half-time report, from the game's own documents read once into a `fpl-half-time` snapshot; `docs/contracts/half_time_report_v1.md` | 2026-12-17 |
 | `build_league_site.py` | shim | `squadopt.application.league_publication`; `docs/weekly_runbook.md` | 2026-10-09 |
 | `build_player_catalog.py` | operational | `data/players.json` under the site directory `--out`, for the contribution form; `docs/contributions.md`, `docs/deployment_runbook.md` | 2026-09-22 |
 | `build_projection_handoff.py` | shim | `squadopt.application.projection_handoff`; `docs/weekly_runbook.md` | 2026-10-02 |
@@ -56,6 +57,7 @@ column is the author date of the file's last commit when this catalogue was last
 | `capture_club_news.py` | shim | `squadopt.platform.club_news_acquire`; `docs/weekly_runbook.md` | 2026-09-16 |
 | `capture_elite_picks.py` | shim | `squadopt.platform.elite_capture`; `docs/weekly_runbook.md` | 2026-09-10 |
 | `capture_official_injuries.py` | shim | `squadopt.platform.official_injury_capture`; `docs/operations/official_injury_discovery.md` | 2026-10-02 |
+| `capture_season_end.py` | operational | `data/snapshots/fpl-live-<utc>-<hash>/`: a capture taken after the last deadline, once the game has checked the last gameweek, from the weekly run's stores and league list (`--without-members`: the game's own documents only), read back as the forecast record reads it; settled from it, the record names it as every recorded week's outcome capture, and the crowd transfer reading takes those outcomes; `deploy/weekly-schedule/README.md` ("The season's end") | 2026-12-14 |
 | `capture_top100_cohort.py` | shim | `squadopt.platform.cohort_capture`; `docs/weekly_runbook.md` | 2026-09-10 |
 | `check_football_prospective_inputs.py` | operational | an outcome-free readiness audit of a named offline capture inventory, printed; writes nothing; pairs the current arm by the rule of `docs/football_prospective_pairing_note.md` through `football_prospective_inputs.py`, without the backend; `docs/football_prospective_input_check.md` | 2026-10-14 |
 | `check_league_tree.py` | operational | the league tree release checks on a site's data directory or its origin URL; writes nothing; `docs/weekly_runbook.md`, `docs/deployment_runbook.md`; imported by `build_settled_site.py` | 2026-10-11 |
@@ -74,6 +76,7 @@ column is the author date of the file's last commit when this catalogue was last
 | `run_measurement_preflight.py` | operational | validates a `docs/*.json` record; ADR 0003, `docs/measurements_index.md` | 2026-08-16 |
 | `run_week.py` | shim | `squadopt.platform.weekly_operations`; `docs/weekly_runbook.md` | 2026-10-12 |
 | `seed_entry_registry.py` | operational | `data/entries/registry.json`; `docs/weekly_runbook.md` | 2026-10-04 |
+| `settle_forecast_record.py` | operational | `--record` (the site's `<season>/forecast-record.json`): the actual columns a capture shows over and checked, by the weekly build's rule and with no forecast change; for the season's last gameweek, from the season-end capture; `docs/contracts/forecast_record_v1.md` | 2026-12-10 |
 | `smoke_backend_local.py` | operational | `docs/backend_free_hosting.md`; standard library only, writes nothing | 2026-09-26 |
 | `usage_report.mjs` | operational | prints counts per page, tool and step for a date range from the usage dataset; writes nothing; [ADR 0014](../docs/architecture/decisions/0014-usage-measurement.md) | 2026-11-09 |
 
@@ -119,8 +122,9 @@ do not move.
 
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
+| `measure_forecast_candidate_replay.py` | measurement runner | Replays forecast candidates on the settled GW4 to GW14 league decisions, with transfers and on the fixed fifteen, in four stamped stages (prepare, check, solve, report), and writes `docs/research/forecast_candidate_replay.md` and its JSON record. | 2026-12-08 |
 | `measure_advice_regret_decomposition.py` | measurement runner | Writes `docs/research/advice_regret_decomposition.md` and its JSON record. | 2026-12-06 |
-| `measure_inherited_squad_folds.py` | measurement runner | Replays four opening drafts, carries their ledgers and measures paired control variation. | 2026-12-06 |
+| `measure_inherited_squad_folds.py` | measurement runner | Writes `docs/research/inherited_squad_folds.json` and `docs/research/inherited_squad_folds.md` from four season chains. `--position-spread` adds `closed_position_spread` for the paired replay. | 2026-12-07 |
 | `measure_advice_eleven_loss.py` | measurement runner | Reconciles the fixed-squad lineup losses with the decision record and writes the paired-week report. | 2026-12-06 |
 | `analyze_football_components.py` | measurement runner | one `--output` JSON file it refuses to overwrite, summarizing paired factorial losses; its command is in `docs/research/football_component_ablation.md` | 2026-09-22 |
 | `analyze_football_windows.py` | measurement runner | a fresh `--output` directory; `docs/research/football_window_totals.json` records this file's hash | 2026-09-28 |
@@ -133,13 +137,16 @@ do not move.
 | `freeze_candidate_declaration.py` | measurement runner | `docs/issue43_candidate_declaration.json` | 2026-08-19 |
 | `measure_anchored_calibration.py` | measurement runner | `docs/anchored_calibration.json` | 2026-09-19 |
 | `measure_appearance_recalibration.py` | measurement runner | `docs/appearance_recalibration.json`, `docs/appearance_recalibration.md`, once (it refuses to overwrite them); protocol `docs/appearance_recalibration_prereg.md` | 2026-09-21 |
+| `measure_autosub_objective.py` | measurement runner | a fresh `--out` folder per run (#1393, protocol `docs/research/autosub_objective_prereg.md`): stage 1 writes the decisions of every objective without opening the outcomes, stage 2 scores them and writes `decisions_autosub.csv`, `paired_autosub.csv`, `intervals_autosub.csv`, `validation_autosub.csv` and `manifest_autosub.json`; `--pilot` writes `convergence_S.csv` and the choice of S; reads the owner's bundle and imports the driver from `--driver` at run time; nothing it writes is committed | 2026-11-17 |
 | `measure_benchmark_v2.py` | measurement runner | `docs/benchmark_v2.json` | 2026-09-01 |
 | `measure_calendar_chip.py` | measurement runner | a fresh output directory; `docs/research/calendar_chip_tail.json` records this file's hash | 2026-09-28 |
 | `measure_capture_lead_time.py` | measurement runner | `docs/capture_lead_time.json`; also `docs/weekly_runbook.md` | 2026-09-08 |
 | `measure_chip_forecast_rule.py` | measurement runner | `docs/chip_forecast_rule.json`, `docs/chip_forecast_rule.md`; protocol `docs/chip_forecast_prereg.md` | 2026-09-19 |
 | `measure_chip_threshold_induction.py` | measurement runner | `docs/chip_threshold_induction.json`, `docs/chip_threshold_induction.md`, in two stages; reads `docs/chip_forecast_rule.json`; protocol `docs/chip_threshold_induction_prereg.md` | 2026-09-20 |
+| `measure_chip_week_choice.py` | measurement runner | `docs/research/chip_week_choice.json`, `docs/research/chip_week_choice.md`, once (it refuses to overwrite them and refuses a changed tree); protocol `docs/research/chip_week_choice_prereg.md`; `--prepare` stores the decision-time inputs under `artifacts/chip_week_choice/` without an outcome and needs `--handoff-dir`, `--score` reads them and the realized points | 2026-12-17 |
 | `measure_component_fidelity.py` | measurement runner | `docs/phase_d_component_fidelity.json`; with `--team-match-block` or `--team-match-joint`, a candidate record such as `docs/research/team_match_block_sampler_fidelity.json` or `docs/research/moe_sampler_fidelity.json` | 2026-10-17 |
 | `measure_continuation_diagnostic.py` | measurement runner | a fresh `--output` directory; `docs/research/continuation_diagnostic.json` records this file's hash; protocol `docs/research/continuation_diagnostic_protocol.md` | 2026-09-29 |
+| `measure_crowd_gap_two_by_two.py` | measurement runner | the full record, `artifacts/crowd_gap_two_by_two/crowd_gap_two_by_two.json` and its `.md`, once (it refuses to overwrite them and refuses a dirty tree); protocol `docs/research/crowd_gap_two_by_two_prereg.md`; needs `--handoff-dir` with the `phase_c_component_oof_v1` table, roster and manifest that `docs/phase_c_component_evaluation.json` names; `--dry-run` builds the cells and prints structural counts only, scores nothing and writes nothing; `--slim-from FULL` writes the committed record, `docs/research/crowd_gap_two_by_two.json` and its `.md`, from a full one (every summary and a fold table that reproduces them, refusing a full record whose rows do not), and `--verify RECORD` recomputes a committed record's summaries and names any that differs | 2026-12-08 |
 | `measure_defcon_component.py` | measurement runner | outcome-free identity check; one owner-authorized `docs/research/defcon_component_reading.{json,md}` record under #1000 | 2026-10-11 |
 | `measure_double_reduction.py` | measurement runner | `docs/double_reduction.json`, `docs/double_reduction.md` | 2026-09-26 |
 | `measure_explicit_lookahead.py` | measurement runner | a fresh output directory; `docs/research/explicit_lookahead_measurement.json` records this file's hash | 2026-10-05 |
@@ -167,7 +174,8 @@ do not move.
 | `measure_advice_fixed_eleven_price.py` | measurement runner | Compares position-specific price ranks against served forecasts on fixed squads and writes the registered decision. | 2026-12-06 |
 | `measure_advice_position_levels.py` | measurement runner | Writes `docs/research/advice_position_levels.md` and its paired decision record. | 2026-12-06 |
 | `measure_prospective_real_squad_price.py` | measurement runner | Qualifies the real-squad experiment on the old weeks and takes the one registered reading after GW24. | 2026-12-06 |
-| `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json`, `docs/research/forecast_level_repair.md`: the served component base against the same base with the defensive contribution term and the club appearance return, decided through the live path on settled 2026-27 gameweeks; reads bare component handoffs and one later capture for outcomes; decision `docs/architecture/decisions/0027-forecast-level-repair.md` | 2026-12-05 |
+| `measure_forecast_level_repair.py` | measurement runner | `docs/research/forecast_level_repair.json` and `.md` compare the original component base with both repairs. Forward mode measures the as-served public record against official points under `docs/research/forecast_level_forward_prereg.md`. | 2026-12-06 |
+| `measure_crowd_transfer.py` | measurement runner | Asks whether the crowd's ownership and transfers, read before a deadline, add realized points to the exact planner under `docs/research/crowd_transfer_prereg.md`, whose amendments pin this file by digest. `dry-run` reads the public forecast record (`--forecast-record`) and the captures and handoffs under `--data`, and with `--archive-root` and `--handoff-dir` (the frozen component handoff) also the development folds; it never scores a decision (`docs/research/crowd_transfer_dry_run.json`). `development` reads `--archive-root` and `--handoff-dir` for the exploratory reading (`docs/research/crowd_transfer_development.json`). `prospective` reads `--forecast-record` and `--data` once, after GW38 is settled and checked, stops before the first solve on the setup errors the declaration lists, and writes `docs/research/crowd_transfer.json` only once, and only if its commit and tree are unchanged when every week is decided, naming that commit, the digest of every file that loaded and, from git, every change since the first amendment to a module it imports. The solving modes write `--json-output` and `--markdown-output`; `verify --record PATH` recomputes a dry-run or development record's summaries from its stored rows, without a solve. | 2026-12-10 |
 | `measure_member_plan_determinism.py` | measurement runner | `docs/member_plan_determinism.json`, `docs/member_plan_determinism.md` | 2026-09-20 |
 | `measure_member_window_proofs.py` | measurement runner | `docs/member_window_proofs.json`, `docs/member_window_proofs.md` | 2026-09-19 |
 | `measure_mode_plan_selection.py` | measurement runner | `docs/mode_plan_selection.json` | 2026-09-19 |
@@ -185,8 +193,12 @@ do not move.
 | `measure_rival_calibration.py` | measurement runner | `docs/rival_calibration.json` | 2026-09-19 |
 | `measure_rotation_ceiling.py` | measurement runner | `docs/rotation_oracle_ceiling.json` | 2026-09-26 |
 | `measure_scenario_path_dependence.py` | measurement runner | `docs/scenario_path_dependence.json` | 2026-08-19 |
+| `measure_service_window_speed.py` | measurement runner | Times each ordinary three- and five-week service solve in the declared capture, member and seed matrix; writes one resumable JSON receipt per case. | 2026-12-06 |
+| `_service_window_resilience.py` | measurement runner | Runs the same window timing producer with the service's wall-limit refusal recorded as a timed no-plan outcome. | 2026-12-06 |
+| `_service_window_report.py` | measurement runner | Checks the complete timing matrix and writes `docs/research/service_window_speed_baseline.json` and its Markdown table. | 2026-12-06 |
 | `measure_shortlist_matrix.py` | measurement runner | a fresh output directory; `docs/research/planning_shortlist_matrix.json` records this file's hash; four other runners import its `audit_plan` | 2026-09-28 |
 | `measure_strategy_bench.py` | measurement runner | `docs/strategy_bench.json` | 2026-09-26 |
+| `measure_service_window_pool_result.py` | measurement runner | Writes the paired timing, plan identity and solver proof comparison for 90 registered service requests to `docs/research/service_window_pool_result.json` and its Markdown table. | 2026-12-06 |
 | `measure_strategy_rule_scale.py` | measurement runner | `docs/strategy_rule_scale.json`, `docs/strategy_rule_scale.md`; with `--checkpoint gw12` or `gw19`, `docs/strategy_rule_scale_gw12.*` or `_gw19.*` and never the earlier records | 2026-10-11 |
 | `measure_strategy_screening.py` | measurement runner | `docs/strategy_screening.json` | 2026-09-26 |
 | `measure_template_rival.py` | measurement runner | `docs/template_rival_strength.json` (+ per-season variants) | 2026-09-19 |
@@ -224,6 +236,7 @@ do not move.
 | `measure_football_lead_reliability.py` | artifact-only runner | a fresh `--output` directory the operator names (`record.json`, `summary.md`, `forecasts.csv`); refuses the archive and the repository's `data/` and `docs/`; protocol `docs/football_lead_reliability_prereg.md` | 2026-10-07 |
 | `measure_planner_policy_chain.py` | artifact-only runner | `artifacts/planner_policy_chain/` (receipts, forecast copies, decision records, weekly manifests, `skipped/gwNN.json` skip records, `runner_fix.json`, `runs.log`), each week copied to `--evidence-copy-root` outside the checkout; reads no outcome; protocol `docs/research/planner_policy_chain_prereg.md` | 2026-10-06 |
 | `measure_published_difficulty_live.py` | artifact-only runner | private JSON/CSV under ignored `artifacts/`; usage in `docs/research/published_difficulty_live_runner.md`; one reading after settled GW20 | 2026-10-11 |
+| `paper_crowd_tables.py` | artifact-only runner | `artifacts/paper_crowd/` or `--output-dir`: the crowd paper's table bodies (LaTeX), its one figure's data (CSV), `numbers.tex` with one macro for each number the prose quotes, `provenance.csv` naming the record, its SHA-256 (LF) and the place in it behind each output, and `checks.txt`, which recomputes every stated summary and interval from the records' per-fold values (exit 1 and only `checks.txt` written when one differs); reads the five records and the protocol with its five receipts named in `docs/paper_crowd/README.md`, which must have the registered checksum, standard library only, fits and measures nothing | 2026-12-08 |
 | `paper_figures.py` | artifact-only runner | `artifacts/paper_figures/` or `--output-dir`: the walk-forward paper's five figures as SVG, drawn from the CSV files `paper_record_tables.py` writes (`--tables`), standard library only, byte-stable; `--check MANIFEST` regenerates the tables and figures into a temporary folder and compares their SHA-256 and the digests of the records and both scripts with the manifest's rows (`docs/paper/README.md`, exit 1 on a difference); fits and measures nothing; #1152 | 2026-11-01 |
 | `paper_record_tables.py` | artifact-only runner | `artifacts/paper_record_tables/` or `--output-dir`: the walk-forward paper's tables (CSV and `tables.md`), figure data, `provenance.csv` naming each number's record and JSON pointer, `records.csv` with the SHA-256 and git blob id (CRLF read as LF) of each record and of the extractor itself and whether each is the one committed at the checked-out commit, which `tables.md` also names, and `checks.csv` (exit 1 when a check fails); reads only JSON records under `docs/` and its own source (to compare it with the commit), fits and measures nothing; #1152 | 2026-10-22 |
 | `plan_transfer_horizon.py` | artifact-only runner | `data/handoffs/`; `docs/projection_horizon_contract.md` | 2026-08-31 |
@@ -234,12 +247,12 @@ do not move.
 | `run_phase_e_live_shadow.py` | artifact-only runner | E4 decide entry point; named by nothing | 2026-09-05 |
 | `run_phase_e_shadow.py` | artifact-only runner | `--json-output` (internal destination) | 2026-09-07 |
 | `run_transfer_horizon_batch.py` | artifact-only runner | `artifacts/live/`; `docs/projection_horizon_contract.md` | 2026-08-31 |
+| `validate_autosub_admission.py` | artifact-only runner | the row `count_only_admission` of `validation_autosub.csv` (#1393, validation item 2), to `--out` or stdout: formulation A's count-only admission rule against the scorer's walk on all 1,795,984 position-level cases; reads no data; `tests/unit/test_autosub_admission.py` imports its enumeration | 2026-11-16 |
 
 ## Fixture and code generators
 
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
-| `export_chip_forecast_fixture.py` | fixture generator | `web/src/fixtures/chip-forecast/cases.json`; #1003 | 2026-10-11 |
 | `export_device_plan_fixture.py` | fixture generator | `web/src/fixtures/device-plan/instances.json`: synthetic instances with the server planner's answers, which the device solver's web test must reproduce; `docs/contracts/league_device_plan_v1.md` | 2026-10-11 |
 | `export_official_scoring_vectors.py` | fixture generator | `web/src/features/liveScore/officialScoring.vectors.json`; synthetic official finished-week scores for #1008 | 2026-10-11 |
 | `export_entry_state_vectors.py` | fixture generator | `web/src/features/league/entryState/vectors.json`; synthetic picks, banking, Free Hit, chip-state and deadline answers for the offline device entry readers (#983) | 2026-10-21 |
@@ -260,6 +273,15 @@ allowing the web formatter's layout.
 
 | Script | Class | Record it writes, or what names it | Last commit |
 | --- | --- | --- | --- |
+| `_forecast_replay_weeks.py` | helper | Loads each settled week's decision capture, retained base, today's defensive contribution term, official outcomes and recorded member states, checked against the published tree. | 2026-12-08 |
+| `_forecast_replay_arms.py` | helper | Refits the declared component models and decides each candidate forecast through the live path's availability rule and club return. | 2026-12-08 |
+| `_forecast_replay_defcon.py` | helper | Recomputes the declared defensive contribution term with a prior weight estimated from the season's spread of player award rates, after checking the declared weight gives back the served term. | 2026-12-08 |
+| `_forecast_replay_prepare.py` | helper | Writes every arm's decided market for each week before any solve, including the walk-forward and hindsight arms. | 2026-12-08 |
+| `_forecast_replay_solve.py` | helper | Decides the one-week plan with transfers and the fixed fifteen under the measurement limits and scores both officially. | 2026-12-08 |
+| `_forecast_replay_report.py` | helper | Pairs every arm with the control, resamples whole gameweeks, adds t intervals and conservative power, and builds the record. | 2026-12-08 |
+| `_forecast_replay_checks.py` | helper | Measures for each prepared week what prepare refuses above a tolerance (refit and sharper-term differences, the boosted models' agreement, restored chances) and reads each published suggestion's decision. | 2026-12-08 |
+| `_forecast_replay_provenance.py` | helper | Reads the prepare, check and solve stamps, refuses a work directory whose files they do not name, and digests the week files, models and arm tables. | 2026-12-08 |
+| `_forecast_replay_markdown.py` | helper | Renders the replay record's page, every factual sentence built from the record's fields. | 2026-12-08 |
 | `_advice_regret.py` | helper | Scores observed plans and solves for the hindsight squad and its lineup. | 2026-12-06 |
 | `_advice_eleven_development.py` | helper | Replays the original ordered development squads and verifies their hashes. | 2026-12-06 |
 | `_advice_eleven_live.py` | helper | Joins recorded decisions, outcomes and capture-time availability for each member. | 2026-12-06 |
@@ -269,6 +291,7 @@ allowing the web formatter's layout.
 | `_advice_regret_live.py` | helper | Reconstructs league decisions and checks them against published scores. | 2026-12-06 |
 | `_advice_regret_replay.py` | helper | Replays the selected live plans from their original captures. | 2026-12-06 |
 | `_advice_regret_transfers.py` | helper | Solves the hindsight transfers with formation and roles fixed. | 2026-12-06 |
+| `_forecast_level_forward_inputs.py` | helper | Binds public forecasts to the issued handoff and captured position, minutes, appearance probability and defensive contribution. | 2026-12-06 |
 | `_highs_native_driver.py` | helper | imported by `measure_window_solver_highs` and run by it as the native HiGHS child (`python -m scripts._highs_native_driver --job --out`, and `--version` for the guard): `highspy` and the standard library only, never OR-Tools, whose `libhighs.so.1` shares the SONAME | 2026-10-17 |
 | `_experiment_cli.py` | helper | imported by every runner that `git grep -l "from scripts._experiment_cli import" -- 'scripts/*.py' \| wc -l` counts: provenance metadata, `write_json`, `write_text` | 2026-10-12 |
 | `_phase_e_checkpoints.py` | helper | imported by `probe_phase_e_runtime` | 2026-09-07 |
@@ -279,6 +302,7 @@ allowing the web formatter's layout.
 | `_phase_e_shadow_live.py` | helper | imported by `run_phase_e_live_shadow` | 2026-09-07 |
 | `_advice_fixed_lineup.py` | helper | Replays the original development fifteens, verifies prior prices, chooses roles and scores both arms. | 2026-12-06 |
 | `_fixed_eleven_live.py` | helper | Verifies captured pre-transfer squads and their decision-time markets for the descriptive live comparison. | 2026-12-06 |
+| `_service_window_native_trace.py` | helper | Captures presolve, search and incumbent timing inside the ordinary native service child. | 2026-12-06 |
 | `_advice_position_report.py` | helper | Computes the registered decision reading, whole-week intervals and secondary player readings. | 2026-12-06 |
 | `_prospective_price_manifest.py` | helper | Verifies each captured league membership against the week's retained advice references. | 2026-12-06 |
 | `_prospective_price_inputs.py` | helper | Loads pre-deadline squads and the exact served handoff, and verifies official settlement. | 2026-12-06 |

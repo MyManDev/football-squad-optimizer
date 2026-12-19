@@ -106,29 +106,35 @@ describe("the duel of two elevens", () => {
     expect(strip.querySelectorAll("dt")).toHaveLength(1);
   });
 
-  it("changes the rival with one tap on a button that says which one is shown", () => {
+  it("changes the rival from a list that shows which one is chosen", () => {
     const { onSelect } = show();
-    const picker = screen.getByRole("group", { name: MESSAGES.tr.leagueMembers.duelPick });
-    const buttons = within(picker).getAllByRole("button");
-    expect(buttons.map((button) => button.textContent)).toEqual(
+    const picker = screen.getByRole("combobox", { name: MESSAGES.tr.leagueMembers.duelPick });
+    const options = within(picker).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(
       CANDIDATES.map(
         (member) =>
           member.team_name ?? member.manager_name ?? MESSAGES.tr.leagueMembers.unknownTeam,
       ),
     );
-    expect(within(picker).getByRole("button", { name: "Half Space" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    fireEvent.click(within(picker).getByRole("button", { name: "Late Flag FC" }));
+    expect(within(picker).getByRole("option", { name: "Half Space", selected: true })).toBeTruthy();
+    fireEvent.change(picker, { target: { value: "35249003" } });
     expect(onSelect).toHaveBeenCalledWith(35249003);
+  });
+
+  it("stands empty until a rival of its own is chosen", () => {
+    show({ selected: null, rival: null });
+    const picker = screen.getByRole<HTMLSelectElement>("combobox", {
+      name: MESSAGES.tr.leagueMembers.duelPick,
+    });
+    expect(picker.value).toBe("");
+    expect(within(picker).queryByRole("option", { selected: true })?.textContent ?? "").toBe("");
   });
 
   it("names a rival with neither a team nor a manager as an unnamed team, never by number", () => {
     const copy = MESSAGES.tr.leagueMembers;
     const unnamed = { ...SECOND.payload.entry, team_name: null, manager_name: null };
     show({ candidates: [unnamed], selected: null, rival: null });
-    expect(screen.getByRole("button", { name: copy.unknownTeam })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: copy.unknownTeam })).toBeInTheDocument();
     expect(screen.queryByText(/#\d/)).toBeNull();
   });
 
@@ -176,7 +182,8 @@ describe("the duel of two elevens", () => {
 
   it("shows only the picker until a rival is named", () => {
     const { container } = show({ selected: null, rival: null });
-    expect(screen.getAllByRole("button")).toHaveLength(CANDIDATES.length);
+    expect(screen.getByRole("combobox", { name: MESSAGES.tr.leagueMembers.duelPick })).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(container.querySelector("[data-duel]")).toBeNull();
   });
 });
@@ -198,14 +205,14 @@ describe("the duel's stylesheet", () => {
     expect(rule(container, "  .board")).toMatch(/grid-template-columns:[^;]*1fr[^;]*1fr/);
   });
 
-  it("changes a player's state in the data time and a button's in the card time", () => {
+  it("changes a player's state in the data time", () => {
     expect(rule(css, ".player")).toMatch(
       /background-color var\(--motion-data\) var\(--motion-ease\)/,
     );
-    expect(rule(css, ".pick")).toMatch(/background-color var\(--motion-ui\) var\(--motion-ease\)/);
   });
 
-  it("gives each rival button a thumb-sized target", () => {
+  it("gives the rival list a thumb-sized target and a size a phone does not zoom into", () => {
     expect(rule(css, ".pick")).toMatch(/min-height: 44px/);
+    expect(rule(css, ".pick")).toMatch(/font-size: 16px/);
   });
 });

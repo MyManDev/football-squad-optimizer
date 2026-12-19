@@ -65,6 +65,8 @@ from squadopt.application.top100_weight import (
     weighted_projection,
 )
 from squadopt.data.errors import DataError, DataSourceError
+from squadopt.data.member_inputs import AdviseEntryRequest as AdviseEntryRequest
+from squadopt.data.member_inputs import requested_picks
 from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.live import (
     Projection,
@@ -103,6 +105,9 @@ from squadopt.prediction.elite_evidence import COMPONENT_ELITE_MODEL_VERSION
 #: deterministic units per gameweek, under one wall-clock ceiling. A plan the budget
 #: cannot prove is published FEASIBLE with its gap, never dropped.
 WINDOW_DETERMINISTIC_UNITS_PER_WEEK = 20.0
+# The owner promoted the proven pool reduction for the served three- and five-week windows
+# on 10 December 2026; docs/research/service_window_body_parity.json holds its parity record.
+SERVICE_WINDOW_POOL_REDUCTION_ENABLED = True
 #: The wall-clock ceiling is a safety stop, never a budget. Only the deterministic budget
 #: above may decide where a truncated search stops, because only it is a function of the
 #: inputs; ``build_window_payload`` refuses a plan this ceiling cut short rather than
@@ -142,6 +147,8 @@ WINDOW_LINEARIZATION_LEVEL = 2
 #: then describe the setting, the word or the chip, not two solver settings. The rival
 #: documents compare their banded plans with the price anchor (``solve_pricing_control``),
 #: and both of those still solve at the CP-SAT default.
+_requested_picks = requested_picks
+
 TRACKED_MEMBER_LINEARIZATION_LEVEL = 2
 EXPECTED_LINEUP_PLAN_LIMIT = (
     "Complete plans are compared using expected automatic substitutions and vice-captain "
@@ -153,38 +160,6 @@ EXPECTED_LINEUP_PLAN_LIMIT = (
 #: so the request stays wire-shaped and the horizon is built once per window, not per
 #: member: it depends on the capture and the handoff only, never on whose squad asks.
 HorizonBuilder = Callable[[tuple[int, ...]], ProjectionHorizon]
-
-
-@dataclass(frozen=True, slots=True)
-class AdviseEntryRequest:
-    """Everything a caller may say about one advice computation — primitives only."""
-
-    season: str
-    gameweek: int
-    league_id: int
-    entry_id: int
-    strategy: str = COMPUTED_MODE
-    window: int = COMPUTED_WINDOW
-    rival_entry_id: int | None = None
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.season, str) or not self.season.strip():
-            raise EntryError("season must be non-empty text.")
-        for name in ("gameweek", "league_id", "entry_id"):
-            value = getattr(self, name)
-            minimum = 0 if name == "league_id" else 1  # 0 is a standalone public team.
-            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-                raise EntryError(f"{name} must be a positive integer.")
-        if not isinstance(self.strategy, str) or not self.strategy.strip():
-            raise EntryError("strategy must be non-empty text.")
-        if isinstance(self.window, bool) or not isinstance(self.window, int):
-            raise EntryError("window must be an integer.")
-        if self.rival_entry_id is not None and (
-            isinstance(self.rival_entry_id, bool)
-            or not isinstance(self.rival_entry_id, int)
-            or self.rival_entry_id < 1
-        ):
-            raise EntryError("rival_entry_id must be None or a positive integer.")
 
 
 #: What a payload carries when the decision it renders came without its plan week.
@@ -952,6 +927,7 @@ def solve_window_plan(
     *,
     window: int,
     first_week_overlap: FirstWeekOverlap | None = None,
+    weighted_points: bool = False,
 ) -> TransferPlanResult:
     """The multi-week plan under the member window's budget, or a refusal.
 
@@ -975,6 +951,12 @@ def solve_window_plan(
         ),
         first_week_overlap=first_week_overlap,
         linearization_level=WINDOW_LINEARIZATION_LEVEL,
+        reduce_player_pool=(
+            SERVICE_WINDOW_POOL_REDUCTION_ENABLED
+            and window in (3, 5)
+            and first_week_overlap is None
+            and not weighted_points
+        ),
     )
     if wall_clock_stopped_the_search(plan.solver_status, plan.diagnostics):
         raise SolverWallTimeLimit(
@@ -1862,30 +1844,6 @@ def advise_with_top100(
         words, projection, words.about(shown), binding=binding
     )
     return Top100Advice(weight, payload, word_payload, notes=(*notes, *word_notes))
-
-
-def _requested_picks(
-    request: AdviseEntryRequest,
-    entry_id: int,
-    *,
-    provider: EntryPicksProvider,
-    inputs: RecommendationInputs,
-) -> EntryPicks:
-    """Reject a collaborator's mismatched member or capture before any solve."""
-
-    picks = provider.picks(entry_id, request.season, request.gameweek - 1)
-    for name, expected, actual in (
-        ("entry_id", entry_id, picks.entry_id),
-        ("season", request.season, picks.season),
-        ("gameweek", request.gameweek - 1, picks.gameweek),
-    ):
-        if actual != expected:
-            raise EntryError(
-                f"Picks {name} {actual!r} does not match requested {name} {expected!r}."
-            )
-    if picks.source_snapshot_id is not None and picks.source_snapshot_id != inputs.snapshot_id:
-        raise EntryError(f"Picks for entry {entry_id} belong to another capture.")
-    return picks
 
 
 def solve_pricing_control(

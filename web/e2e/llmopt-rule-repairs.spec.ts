@@ -225,7 +225,7 @@ for (const language of ["tr", "en"] as const) {
         return notStored(route);
       });
       await page.goto(PAGE);
-      // The form keeps one count for a club, so the two counts come from a saved session.
+      // The cards keep one count for a club, so the two counts come from a saved session.
       await restoreDraft(page, { window: 1, hard: counts, soft: [] } as PlanDraft);
       const options = page.locator("[data-repair-plan]");
       await expect(options).toHaveCount(0);

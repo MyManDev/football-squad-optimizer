@@ -37,12 +37,29 @@ class NoiseWeek:
     full_plan: Mapping[int, int]
 
 
-def position_spread(differences: Sequence[tuple[str, int, int, int, int]]) -> dict[str, Any]:
+def _bootstrap(contrast: str) -> dict[str, Any]:
+    return {
+        "unit": "whole gameweek within season",
+        "draws": BOOTSTRAP_DRAWS,
+        "seed": BOOTSTRAP_SEED,
+        "quantiles": [0.05, 0.95],
+        "method": "linear",
+        "contrast": contrast,
+    }
+
+
+def position_spread(
+    differences: Sequence[tuple[str, int, int, int, int]], *, changed_decisions: int
+) -> dict[str, Any]:
     """Report only dispersion, once per inherited deadline, for the closed position rule."""
     population = [(season, gw) for season, gw in FOLDS if gw != 2]
     ordered = sorted(differences)
     if [(row[0], row[1]) for row in ordered] != population:
         raise ValueError("The position calibration needs every inherited development week once.")
+    if not 0 < changed_decisions <= len(population):
+        raise ValueError(f"Expected between 1 and {len(population)} changed decisions.")
+    if not any(transfer or eleven or full for _, _, transfer, eleven, full in ordered):
+        raise ValueError("The position calibration produced no score differences.")
     summaries = {}
     for reading, scores in (
         ("transfer", [r[2] for r in ordered]),
@@ -52,10 +69,17 @@ def position_spread(differences: Sequence[tuple[str, int, int, int, int]]) -> di
         rows = [(s, gw, d) for (s, gw), d in zip(population, scores, strict=True)]
         low, high = paired_interval(rows)
         summaries[reading] = {
+            "nonzero_weeks": sum(d != 0 for d in scores),
             "weekly_difference_sample_sd": stdev(scores),
             "mean_interval_half_width_90": (high - low) / 2,
         }
-    return {"decisions": len(population), "solver_seed": SOLVER_SEEDS[0], "readings": summaries}
+    return {
+        "decisions": len(population),
+        "changed_decisions": changed_decisions,
+        "solver_seed": SOLVER_SEEDS[0],
+        "bootstrap": _bootstrap("position adjustment minus control"),
+        "readings": summaries,
+    }
 
 
 def _scope(rows: Sequence[NoiseWeek]) -> dict[str, Any]:
@@ -118,14 +142,7 @@ def summarize_noise(rows: Sequence[NoiseWeek]) -> dict[str, Any]:
 
     return {
         "seeds": list(SOLVER_SEEDS),
-        "bootstrap": {
-            "unit": "whole gameweek within season",
-            "draws": BOOTSTRAP_DRAWS,
-            "seed": BOOTSTRAP_SEED,
-            "quantiles": [0.05, 0.95],
-            "method": "linear",
-            "contrast": "second seed minus first seed",
-        },
+        "bootstrap": _bootstrap("second seed minus first seed"),
         "openings_excluded": openings,
         "pooled": _scope([w for weeks in inherited.values() for w in weeks]),
         "by_season": {s: _scope(weeks) for s, weeks in inherited.items()},

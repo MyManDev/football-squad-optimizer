@@ -17,6 +17,8 @@ def test_capacity_reports_terminal_failure_for_every_waiting_client(monkeypatch)
         if url.endswith("/metrics"):
             return 200, b"advice_queue_depth 1\n"
         if body is not None:
+            assert url.endswith("/advice?strategy=saf-puan&window=1")
+            assert body == {"strategy": "saf-puan", "window": 1}
             return 202, b'{"job_id":"test-job"}'
         return 200, json.dumps({"status": "failed", "error_code": "ADVICE_FAILED"}).encode()
 
@@ -43,7 +45,9 @@ def test_rate_limited_requests_remain_failed_and_are_not_retried(monkeypatch) ->
         "http://example.invalid", [REQUEST], scenario="cache-hit", users=4
     )
     assert report["submit_status_counts"] == {"429": 4}
-    assert report["failed"] == len(calls) == 4
+    assert report["failed"] == 4
+    path = "/api/v1/leagues/352490/entries/101/advice?strategy=saf-puan&window=1"
+    assert calls == ["http://example.invalid" + path] * 4
 
 
 def test_distinct_probe_refuses_duplicate_coordinates_before_network(monkeypatch) -> None:
@@ -55,6 +59,23 @@ def test_distinct_probe_refuses_duplicate_coordinates_before_network(monkeypatch
         advice_load.run_burst(
             "http://example.invalid", [REQUEST, REQUEST], scenario="distinct", users=2
         )
+
+
+@pytest.mark.parametrize(
+    "coordinates",
+    [
+        {**REQUEST, "strategy": "ortak-koru"},
+        {**REQUEST, "strategy": "fark-yarat"},
+        {**REQUEST, "rival_entry_id": 202},
+    ],
+)
+def test_capacity_probe_rejects_rival_requests_before_network(monkeypatch, coordinates) -> None:
+    def http(*args, **kwargs):
+        pytest.fail("Invalid capacity inputs must not reach a deployment.")
+
+    monkeypatch.setattr(advice_load, "_http", http)
+    with pytest.raises(ValueError, match="strategy"):
+        advice_load.run_burst("http://example.invalid", [coordinates], scenario="dedup", users=1)
 
 
 def test_the_validator_is_loaded_before_any_timed_request(monkeypatch) -> None:

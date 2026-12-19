@@ -32,6 +32,7 @@ served from the site's own assets) in a Web Worker:
 | `solve/week.ts` | The primary solve, the three tie-break solves and the value of a fifteen. |
 | `publication/rows.ts` | The server's publication rules: the move rows and their gains, the vice-captain, the bench order. |
 | `strategies/chips.ts` | A chip's effect on the objective and on what the week scores, and its gain against the no-chip plan. |
+| `chipCalendar/` | The chip calendar beside the plain plan: the fifteens of the coming weeks (`fifteens.ts`), a gameweek for every chip still held (`calendar.ts`), read from the table and the fixture list (`member.ts`). |
 | `strategies/rival.ts` | A rival strategy: `advice._advise_against_rival` restated. |
 | `strategies/top100.ts` | A Top 100 weight: `advice.advise_with_top100` and `advice_variants.advise_rival_with_top100` restated. |
 | `deviceAdvice.ts` | The answer as the advice document the page already reads. |
@@ -59,6 +60,8 @@ served from the site's own assets) in a Web Worker:
 | `rules.strategies` | Each rival strategy's overlap band on the decided week, by slug: `overlap_floor` or `overlap_ceiling` (the other null), from the strategy catalogue. Absent on documents from before the field; a device then uses the catalogue's values as it knows them (`ortak-koru` a floor of nine, `fark-yarat` a ceiling of five). |
 | `rules.top100` | Present where the week has Top 100 counts: the non-zero `weights` the menu offers, the `cohort_size` the counts are out of, and the counts' source record (`cohort_snapshot_id`, `picks_snapshot_id`, `table_sha256`, `picks_gameweek`). Absent where the week has none; a device then solves no weight. |
 | `players[]` | The table in solver order: `id`, `name`, `short_name`, `team`, `position`, `buy_tenths`, `expected_points`, and `coefficients` as `[squad, starter, captain]`, the server's exact integers. With `rules.top100`: `top100_count`, how many of the cohort started him, and `top100_scaled`, his weighted points on the integer scale by weight (as text keys), scaled exactly as the server scales them; the device derives the bench coefficient from the integer by the server's rounding rule. |
+| `club_weeks` | What each club's coming gameweeks are worth to its players, for the chip calendar alone; no plan is chosen on it. `gameweeks` lists the season's weeks from the one being decided to its last, and `clubs` gives by club name (the `team` of a player row) and position (`GK`, `DEF`, `MID`, `FWD`) one share per week: 1 is an average match of the club's own, a blank week 0. A player's points in a later week are his `expected_points` times the share. Absent before gameweek 8 and where the season's results rate no club; a device then counts each club's matches in the fixture list instead. |
+| `availability` | Whom the capture's availability rule reduced, and the numbers to apply it again, so a page that reads a newer status applies the capture's own steps to it before it solves (per-capture table only). `contract_version` is the rule's, `captured_availability_rule_v1`; `gameweek` is the week being decided, the only one the rule touches; `multiplier_floor` is the rule's floor (0). `players` gives, by player id as text, each reduced player's multiplier: a stated chance of playing as a share, else 0.5 for a doubtful status and 0 for an injured, suspended, unavailable or ineligible one; a player not listed kept all his points. `stated` gives, by player id, every player's points and appearance chance as the producer stated them, before the rule (`[points, chance]`, the chance null where none was modelled); a reduced player's row `expected_points` is his stated points times his multiplier. `appearance_return` says whether the table's points are also after the club appearance return (`prediction.appearance_return`): a club's goalkeepers and its outfield players are two groups, and within a group the fit players were given, by one shared step of their appearance chances, what its flagged players lost. In the opening week, which has no handoff, there is no `stated`. Absent from documents from before the field; a page then applies no newer status. |
 
 `players` is sorted by id, the order the planner sorts its own table into before it
 solves. The order is part of the contract: the server breaks ties between equal plans by
@@ -79,6 +82,16 @@ in id order and any leftover paired in id order at the end; each row's gain is w
 value of the fifteen moves by when that swap is applied after the rows above it, so the
 rows add up to the gain against holding, and every row, with the gain against holding, is
 null where the chain does not end at the plan's own points.
+
+The shares come from `squadopt.application.club_weeks`. A rating fitted on the season's own
+finished results as of the week's first kickoff gives each club's expected goals and clean
+sheet chance in a match. Set against the club's own average over every opponent at both
+venues, the first moves midfielders and forwards and the second goalkeepers and defenders,
+each by the slope [`chip_week_choice`](../research/chip_week_choice.md) measured; no match is
+worth less than a quarter of an average one. A week is the sum of its matches over the number
+of matches the club plays in the week being decided, which is what the forecast counts; that
+week is weighed by its opponent too. The eleven and the captain of a week stay the forecast's:
+the shares only say what that eleven is worth in it.
 
 Three things the device model takes as given:
 
@@ -149,6 +162,33 @@ time does not fall back, because the copy is on the same site and a second wait 
 the member's. A document from another capture than the member's page is still refused by
 the device solve. Because the address carries the digest, `web/public/_headers` lets a
 browser keep `/data/device/*` for a year.
+
+## The capture's longer windows (`horizon.json`)
+
+Since 18 December 2026 a publication also writes, beside the capture's table, the weeks a
+three- or five-week plan is solved over: `data/device/<source_snapshot_id>/horizon.json`, in
+the same envelope. Only a member who asks the device for a longer window reads it, so the
+table that LIVE pages and the chip calendar download stays one week long. No directory line
+names the file and no digest covers it: the page holds it to the table instead (below).
+
+The producer is `squadopt.application.device_plan.device_plan_horizon`, from the builder the
+service plans its own longer windows with (`member_horizon_builder`), and
+`league_publication.write_device_horizon` writes it once per capture, as it writes the player
+figures. A capture without a complete calendar for three weeks writes no file, and its
+members' blocks name no window. `PUBLISH_DEVICE_HORIZON` turns the file off.
+
+| Field | Meaning |
+| --- | --- |
+| `contract_version` | Exactly `league_device_horizon_v1`. |
+| `source_snapshot_id` | The capture the file was built from, the name of its directory. |
+| `windows` | The windows it supports: `[3]` or `[3, 5]`. |
+| `projection_horizon_fingerprint`, `post_processing_contract_version` | The projection the weeks were read from. |
+| `rules` | The member window policy as numbers: `max_transfers_per_gameweek` (1), `free_transfer_accrual` (1), `bench_weight`, `objective_weight_scale`, `horizon_discount_factor`, `banked_transfer_value_scaled` (0) and `acquisition_sell_on_fee`. |
+| `weeks[]` | One per gameweek from the capture's: `gameweek`, `discount_weight` (the week's integer weight on the objective) and `players`, one per table player in the table's order, each with `id`, `buy_tenths`, `expected_points`, `coefficients` and, where the projection states it, `appearance_probability`. |
+
+The first week is the table's own week: its points and coefficients are the table's, player
+for player, and every week's `buy_tenths` is the table's. A page refuses a file that breaks
+either, or that names another capture, and asks the service instead.
 
 ## Live entry inputs through the forwarder
 
@@ -259,6 +299,31 @@ captain. It fails where the shared document is not the expected shape or the riv
 document cannot be read. The manager's word, preferences, the football model, the windows beyond one week,
 the multi-week model and the lineup expectation step stay with the service.
 
+## A newer status and a newer price
+
+FPL's flags and prices move between two weekly runs, and the FPL forwarder's players route
+(`fpl_players_v1`, ADR 0012's amendment of 2026-12-18) carries them. Before a page solves the week it reads
+that document and changes the shared table in two ways, and nothing else:
+
+- In each group (a club's goalkeepers, or its outfield players) where a player's newer status
+  gives another multiplier than the capture's, every player's points are taken again from
+  `stated` through the capture's own two steps with the newer multipliers: the rule, and,
+  where `appearance_return` is true, the return of what the flagged players lose to the
+  group's fit players. A group no newer status changes keeps its published points. Each
+  changed player's `coefficients` and `top100_scaled` are derived from his new points by the
+  server's scaling and rounding. Without `stated` (the opening week) a changed player's
+  points are scaled by the ratio of the two multipliers, and a player the capture ruled out
+  stays at 0.
+- A player's `buy_tenths` becomes his newer price, and a held player's sale price is the
+  game's selling rule on `purchase_tenths` at that price where the block carries them.
+
+A players document older than the capture is not applied, and a table no newer document
+changes is solved exactly as published, so every parity test above holds for it.
+
+The longer windows' file takes the same changes before a three- or five-week solve: its first
+week's points and coefficients become the changed table's, and every week's `buy_tenths` the
+newer price. Its later weeks keep their published points.
+
 ## The member block
 
 | Field | Meaning |
@@ -267,7 +332,9 @@ the multi-week model and the lineup expectation step stay with the service.
 | `bank_tenths` | The bank the live path plans with. Where the member's purchase prices were rebuilt from the transfers list (`purchase_prices_known` on the entry), the raw bank; otherwise the spending power computed from the stated squad sale value, the bank less any shortfall it covers. |
 | `free_transfers` | The free transfers under the cap. |
 | `sell_tenths` | Each held player's sale price in tenths, keyed by player id as text. Where the purchase prices were rebuilt, the game's selling rule on each player's purchase price at the capture's price; otherwise the current price less any per-player deduction the spending power takes. |
+| `purchase_tenths` | Present only where the purchase prices were rebuilt: what was paid for each held player, in tenths, keyed by player id as text. A page that reads a newer price applies the game's selling rule to it; at the capture's price the rule gives `sell_tenths`. Absent where the prices paid are not known, so no rule is applied to a fallback. |
 | `top100_weights` | Present where the shared document carries `rules.top100`: the weights it carries, so a page can offer them before it reads the document. |
+| `horizon` | Present where the publication wrote the capture's `horizon.json`: `{"windows": [3, 5]}`, the longer windows a page may ask the device for. |
 
 ## What holds the two solvers together
 

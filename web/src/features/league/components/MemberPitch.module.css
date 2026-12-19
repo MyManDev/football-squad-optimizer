@@ -383,6 +383,51 @@
   transform: translateX(2px);
 }
 
+/* FPL's flag on a player (livePlayers/playerFlags.ts): a round mark on the plate's top-left
+   corner, clear of the armband and the 'New' tag, amber while some of his points stand and
+   red when none do. A press on it opens the plate's details, as a press on the plate does. */
+.flag {
+  position: absolute;
+  z-index: 2;
+  top: -8px;
+  left: -7px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--color-pitch);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.flag[data-level="doubt"],
+.benchFlag[data-level="doubt"] {
+  background: var(--color-flag-doubt);
+  color: var(--color-flag-doubt-text);
+}
+
+.flag[data-level="out"],
+.benchFlag[data-level="out"] {
+  background: var(--color-flag-out);
+  color: var(--color-flag-out-text);
+}
+
+/* On the bench the word itself, first in the club's line, so a narrow line cuts the club and
+   never the word. */
+.benchFlag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: var(--step--2);
+  font-weight: 700;
+  line-height: 16px;
+}
+
 .vice {
   border: 1.5px solid var(--color-text);
   background: var(--color-chip);

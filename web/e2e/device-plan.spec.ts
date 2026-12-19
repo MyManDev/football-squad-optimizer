@@ -93,7 +93,7 @@ test("a real club transfer does not force a sale from a held four-player club", 
   );
   await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
   await page
-    .getByRole("button", { name: MESSAGES.en.leagueMembers.deviceButton, exact: true })
+    .getByRole("button", { name: MESSAGES.en.leagueMembers.computeButton, exact: true })
     .click();
   await expect(page.locator("[data-device-state='done']")).toBeVisible({ timeout: 60_000 });
   const decision = page.getByRole("region", { name: MESSAGES.en.leagueMembers.decisionTitle });
@@ -159,7 +159,7 @@ test("a late error from an interrupted device worker leaves the next real solve 
   );
   await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
   const run = page.getByRole("button", {
-    name: MESSAGES.en.leagueMembers.deviceButton,
+    name: MESSAGES.en.leagueMembers.computeButton,
     exact: true,
   });
   await page.getByText("Advanced Settings", { exact: true }).click();
@@ -225,7 +225,7 @@ test("a member's plan is solved on the device and drawn on the page", async ({ p
   });
 
   await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
-  const button = page.getByRole("button", { name: "Bu cihazda hesapla" });
+  const button = page.getByRole("button", { name: "Haftanın planını çıkar" });
   await expect(button).toBeVisible();
   pressed = true;
   await button.click();
@@ -326,7 +326,7 @@ for (const publishedChip of [true, false]) {
     // The summary prints the address's chip; the chip section comes only from a document.
     if (publishedChip) await expect(page.getByTestId("chip-choice")).toBeVisible();
     else await expect(page.getByTestId("chip-choice")).toHaveCount(0);
-    const button = page.getByRole("button", { name: "Bu cihazda hesapla" });
+    const button = page.getByRole("button", { name: "Haftanın planını çıkar" });
     await expect(button).toBeVisible();
     await button.click();
     await expect(page.locator("[data-device-state='done']")).toBeVisible({ timeout: 60_000 });
@@ -374,7 +374,7 @@ test("a Top 100 weight is solved on the device and priced on the base points", a
   );
 
   await page.goto(`/league/members/${ENTRY}?mode=saf-puan&window=1&top100=50`);
-  const button = page.getByRole("button", { name: "Bu cihazda hesapla" });
+  const button = page.getByRole("button", { name: "Haftanın planını çıkar" });
   await expect(button).toBeVisible();
   await button.click();
   await expect(page.locator("[data-device-state='done']")).toBeVisible({ timeout: 60_000 });
@@ -496,7 +496,7 @@ async function solveOnDevice(page: Page): Promise<string[]> {
     if (pressed) requested.push(request.url());
   });
   await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
-  const button = page.getByRole("button", { name: "Bu cihazda hesapla" });
+  const button = page.getByRole("button", { name: "Haftanın planını çıkar" });
   await expect(button).toBeVisible();
   pressed = true;
   await button.click();

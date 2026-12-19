@@ -20,7 +20,7 @@ Two rules are load-bearing:
   `MemberModeSelection.diagnostics`, which is never serialized into a site payload.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
@@ -129,6 +129,14 @@ def choose_rival(
             f"Entry {entry_id} appears in its own rival candidates; a member is never "
             "their own rival."
         )
+    chosen = standings_neighbour(entry_id, ranks, candidates)
+    return candidates[chosen] if chosen is not None else None
+
+
+def standings_neighbour(
+    entry_id: int, ranks: Mapping[int, int], candidates: Collection[int]
+) -> int | None:
+    """Nearest eligible member above in the table, or the closest below for the leader."""
     own_rank = ranks.get(entry_id)
     if own_rank is None:
         return None
@@ -141,7 +149,7 @@ def choose_rival(
         return None
     above = [(rank, candidate_id) for rank, candidate_id in ranked if rank < own_rank]
     _, candidate_id = above[-1] if above else ranked[0]
-    return candidates[candidate_id]
+    return candidate_id
 
 
 def build_mode_paths(

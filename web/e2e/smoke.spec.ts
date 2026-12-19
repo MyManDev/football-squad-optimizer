@@ -10,9 +10,13 @@ test.describe("a visitor who has said who they are", () => {
     await claimMember(page, shippedClaim());
   });
 
-  test("league shows its title and the weekly scoreboard", async ({ page }) => {
-    await page.goto("/league/352490");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lig Analizi");
+  test("the league's own address opens the League page, the weekly scoreboard at its bottom", async ({
+    page,
+  }) => {
+    const member = shippedClaim();
+    await page.goto(`/league/${member.leagueId}`);
+    await expect(page).toHaveURL(`/league/${member.leagueId}/members`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(member.leagueName!);
     // This test runs against whatever is currently published, so every assertion in it has to
     // hold for any week of the season rather than for the week it was written in. The table
     // stands once a week has finished, and the card's own line stands before that.

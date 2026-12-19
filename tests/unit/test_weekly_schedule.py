@@ -19,9 +19,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+from tests.unit.test_application_fixtures_view import capture as fixtures_capture
 
+from squadopt.application.site import build_site
 from squadopt.data.errors import DataSourceError
-from squadopt.platform import weekly_release
+from squadopt.platform import weekly_operations, weekly_release
 from squadopt.platform import weekly_schedule as gate
 from squadopt.platform.weekly_journal import WeeklyRun, WeeklyStageResult
 from squadopt.platform.weekly_publish import WEEKLY_RUNS, PublishNames
@@ -852,6 +854,110 @@ def test_a_gate_that_cannot_decide_posts_one_alarm_a_day_without_its_paths(
     assert not any(str(tmp_path) in text for text in host.posted)
 
 
+#: The season the workspace's site publishes, and the next one, whose deadlines are in the
+#: bootstrap from the day the game opens it while the site still publishes the one before.
+THIS_SEASON = {1: "2026-08-21T17:30:00Z", 38: "2027-05-23T15:00:00Z"}
+NEXT_SEASON = {1: "2027-08-13T17:30:00Z", 2: "2027-08-20T17:30:00Z"}
+
+
+def _two_seasons(served: str, published: str) -> str:
+    return (
+        f"The bootstrap is for season {served} and the site data in the gate's checkout for "
+        f"season {published}. The gate starts runs once both are for the same season. A new "
+        "season's first gameweek is decided and published by hand, and the checkout is pulled "
+        "after it."
+    )
+
+
+def test_the_gate_takes_only_a_bootstrap_of_the_season_the_site_publishes() -> None:
+    gate.check_season("2026-27", _bootstrap(THIS_SEASON))
+    gate.check_season("2027-28", _bootstrap(NEXT_SEASON))
+    with pytest.raises(gate.ScheduleError) as opened:
+        gate.check_season("2026-27", _bootstrap(NEXT_SEASON))
+    assert str(opened.value) == _two_seasons("2027-28", "2026-27")
+    # The held copy can be last season's while the game answers nothing to a new season's tick.
+    with pytest.raises(gate.ScheduleError) as held:
+        gate.check_season("2027-28", _bootstrap(THIS_SEASON))
+    assert str(held.value) == _two_seasons("2026-27", "2027-28")
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        # Weeks before the first deadline, a morning inside the window, the final run's time.
+        "2027-07-20T02:00:00Z",
+        "2027-08-10T02:00:00Z",
+        "2027-08-13T13:30:00Z",
+    ],
+)
+def test_a_tick_between_two_seasons_is_refused_by_both_names_and_starts_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], now: str
+) -> None:
+    workspace, host = _workspace(tmp_path), _Host()
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(NEXT_SEASON))
+    refusal = _two_seasons("2027-28", "2026-27")
+
+    assert _main(workspace, now, host, "--dry-run") == 2
+    assert capsys.readouterr().out == f"Refused: {refusal}\n"
+    assert host.posted == [] and not (workspace / "data").exists()
+
+    assert _main(workspace, now, host) == 2
+    assert capsys.readouterr().out == f"Refused: {refusal}\n"
+    assert (host.commands, host.news) == ([], [])
+    assert host.posted == [
+        f"Alarm: the weekly schedule gate refused at stage `gate`. At {now[:16]}Z it could not "
+        f"decide, so no run could start: {refusal} This alarm is posted once a UTC day while "
+        f"the refusal lasts. {STAYS}"
+    ]
+    # No run counts as started: the one file written is the marker of that alarm.
+    written = [path.name for path in (workspace / "data").rglob("*") if path.is_file()]
+    assert written == [f"refused-{now[:10]}.json"]
+
+
+def test_a_new_season_starts_by_hand_and_the_gate_runs_it_once_it_is_published(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The weekly command runs no season's gameweek 1, so no option of the gate could start it.
+
+    A person decides and publishes it, and the site data they publish, written here by the
+    site build itself, is what the gate waits for.
+    """
+
+    by_hand = ["--season", "2027-28", "--league", "352490", "--dry-run", "--gameweek"]
+    assert weekly_operations.main([*by_hand, "1"]) == 1
+    assert "the opening week is decided by hand" in capsys.readouterr().err
+    # The command takes its season from its argument: a later week can be run by hand as well.
+    assert weekly_operations.main([*by_hand, "2"]) == 0
+
+    workspace, host = _workspace(tmp_path), _Host()
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(NEXT_SEASON, settled={1}))
+    assert _main(workspace, "2027-08-17T02:00:00Z", host) == 2
+    assert host.commands == []
+
+    events = [
+        {"id": week, "deadline_time": deadline, "finished": False}
+        for week, deadline in NEXT_SEASON.items()
+    ]
+    report = build_site(
+        ledger_root=workspace / "data" / "ledger",
+        season="2027-28",
+        out_dir=workspace / "web" / "public",
+        snapshot=fixtures_capture(
+            events=events, fixtures=[], captured_at_utc="2027-08-13T15:30:00Z"
+        ),
+    )
+    assert report.fixtures_written
+
+    # The refusal used up nothing: the next tick of the same morning starts gameweek 2's run.
+    assert _main(workspace, "2027-08-17T02:15:00Z", host) == 0
+    pull, weekly = host.commands
+    assert pull == ["git", "pull", "-q", "--ff-only"]
+    assert weekly[3:7] == ["--season", "2027-28", "--gameweek", "2"]
+    assert weekly_operations.main([*weekly[3:], "--dry-run"]) == 0
+    started = workspace / gate.SCHEDULE_STATE / "started"
+    assert [path.name for path in started.iterdir()] == ["morning-2027-08-17.json"]
+
+
 def test_every_comment_is_plain_english_with_no_dash_a_secret_or_a_home_path(
     tmp_path: Path,
 ) -> None:
@@ -1330,3 +1436,100 @@ def test_the_fixtures_of_one_gameweek_are_asked_of_the_game_s_fixture_list(
     monkeypatch.setattr(gate, "fetch", lambda url: asked.append(url) or b"[]")
     assert gate.fpl_fixtures(13) == b"[]"
     assert asked == ["https://fantasy.premierleague.com/api/fixtures/?event=13"]
+
+
+#: The host's final run: 8 h before the deadline, with 7 h kept for a run (the unit's flags).
+HOST_TIMES = ("--final-lead-hours", "8", "--run-hours", "7")
+GW9_FINAL = "final-2026-27-gw09"
+
+
+@pytest.mark.parametrize(
+    "now,markers,expected,reason",
+    [
+        ("2026-10-31T03:20Z", [], "none 9", "already started"),
+        (
+            "2026-10-31T03:20Z",
+            ["news-refused-20261031T0308Z"],
+            "none 9",
+            "club news refused the final run for gameweek 9 at 2026-10-31T03:08Z; it starts "
+            "once more at 2026-10-31T03:28Z",
+        ),
+        (
+            "2026-10-31T03:30Z",
+            ["news-refused-20261031T0308Z"],
+            f"final 9 {GW9_FINAL}-again",
+            "the final run for gameweek 9, once more: club news refused it at 2026-10-31T03:08Z",
+        ),
+        ("2026-10-31T03:45Z", ["news-refused-20261031T0308Z", "again"], "none 9", "already"),
+        (
+            "2026-10-31T04:05Z",
+            ["news-refused-20261031T0308Z"],
+            "none 9",
+            "club news refused the final run for gameweek 9 at 2026-10-31T03:08Z, and a second "
+            "start no longer fits before the deadline",
+        ),
+    ],
+)
+def test_a_final_run_club_news_refused_starts_once_more_while_a_run_fits(
+    now: str, markers: list[str], expected: str, reason: str
+) -> None:
+    """On 2026-12-01 the model answered none of three clubs and gameweek 13 had no final run."""
+
+    events = gate.schedule_events(_bootstrap(DEADLINES))
+    held = [GW9_FINAL, *(f"{GW9_FINAL}-{marker}" for marker in markers)]
+    decision = gate.decide(
+        events,
+        datetime.fromisoformat(now),
+        "2026-27",
+        held,
+        settled={8},
+        lead_hours=8.0,
+        run_hours=7.0,
+    )
+    said = " ".join((decision.action, str(decision.gameweek), decision.marker)).strip()
+    assert said == expected
+    assert reason in decision.reason
+
+
+def test_club_news_refusing_a_final_run_twice_leaves_one_second_start(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    started = workspace / "data" / "runtime" / "weekly-schedule" / "started"
+    host = _Host(news_exit=1, minutes=8)
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
+    assert sorted(path.name for path in started.iterdir()) == [
+        f"{GW9_FINAL}-news-refused-20261031T0308Z.json",
+        f"{GW9_FINAL}.json",
+    ]
+    assert host.posted[-1].endswith(
+        f"{STAYS} The gate starts the final run once more from 2026-10-31T03:28Z, if a run "
+        "still fits before the deadline."
+    )
+    # Too soon: nothing starts, and nothing is posted.
+    posted = len(host.posted)
+    assert _main(workspace, "2026-10-31T03:15:00Z", host, *HOST_TIMES) == 0
+    assert len(host.posted) == posted
+    # Once more, and refused again: that refusal stands, with no promise of a third start.
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 2
+    assert (started / f"{GW9_FINAL}-again.json").is_file()
+    assert host.posted[-1].endswith(STAYS)
+    assert len(list(started.glob(f"{GW9_FINAL}-news-refused-*.json"))) == 1
+    assert _main(workspace, "2026-10-31T03:45:00Z", host, *HOST_TIMES) == 0
+    assert len([text for text in host.posted if text.startswith("Weekly run")]) == 4
+
+
+def test_a_second_start_runs_the_week_once_club_news_answers(tmp_path: Path) -> None:
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    host = _Host(news_exit=1, minutes=8)
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
+    host.news_exit = 0
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 0
+    weekly = [
+        command for command in host.commands if "squadopt.platform.weekly_operations" in command
+    ]
+    assert len(weekly) == 1
+    assert "--rotation-capture" in weekly[0]
+    assert "the final run for gameweek 9, with club news" in host.posted[-2]

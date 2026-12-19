@@ -1,0 +1,69 @@
+/* One question over one field: the calendar's own address. */
+
+.page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  max-width: 760px;
+  padding-top: clamp(var(--space-4), 10vh, 120px);
+}
+
+.title {
+  margin: 0;
+  font: 400 clamp(52px, 11vw, 104px) / 0.95 var(--font-poster);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+}
+
+.form input,
+.form button {
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-m);
+  font-size: var(--step-2);
+}
+
+.form input {
+  background: var(--color-bg);
+  color: inherit;
+  font-family: var(--font-body);
+}
+
+.form input::placeholder {
+  color: var(--color-text-faint);
+}
+
+.form button {
+  padding-inline: var(--space-5);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-family: var(--font-body);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.form input:focus-visible,
+.form button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Holds its line, so an answer does not move the help under it. */
+.status {
+  min-height: 1.5em;
+  margin: 0;
+}
+
+/* The number's help is centred on the league form; here it starts where the field does. */
+.page summary {
+  justify-content: start;
+}

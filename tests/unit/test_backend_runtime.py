@@ -19,14 +19,14 @@ from fastapi.testclient import TestClient
 
 from squadopt.api.runtime import app_for_backend
 from squadopt.application.advice import COMPUTED_MODE, COMPUTED_WINDOW
-from squadopt.application.strategies import STRATEGY_CATALOG
 from squadopt.data.snapshots import write_snapshot
 from squadopt.data.sources import FPL_LIVE_SOURCE
 from squadopt.live import InSeasonProjection, write_projection_handoff
 from squadopt.live import recommendation as live_recommendation
 from squadopt.live.tick import handoff_path_for
-from squadopt.platform import backend_runtime, capture_context
 from squadopt.platform.advice_observability import AdviceLog
+from squadopt.platform.backend import capture_identity as capture_context
+from squadopt.platform.backend import read as backend_runtime
 from squadopt.platform.backend_runtime import (
     SITE_ORIGINS,
     BackendConfig,
@@ -247,23 +247,7 @@ def test_a_wildcard_origin_is_refused_by_configuration(tmp_path: Path) -> None:
 def test_the_computable_strategies_are_exactly_the_ones_advice_will_answer() -> None:
     """The reader must accept a request if and only if the writer can compute it."""
 
-    strategies = computable_strategies()
-    assert strategies[COMPUTED_MODE] is False
-    for slug, uses_rival in strategies.items():
-        if slug == COMPUTED_MODE:
-            continue
-        constraints = STRATEGY_CATALOG[slug].constraints
-        assert uses_rival is True
-        assert constraints.overlap_floor is not None or constraints.overlap_ceiling is not None
-    unwired = {
-        slug
-        for slug, strategy in STRATEGY_CATALOG.items()
-        if strategy.constraints.overlap_floor is None
-        and strategy.constraints.overlap_ceiling is None
-    }
-    # ``saf-puan`` is in the catalogue with no band and is still computed: advice
-    # answers it on its own branch, before the catalogue is consulted at all.
-    assert (unwired - {COMPUTED_MODE}).isdisjoint(strategies)
+    assert computable_strategies() == {COMPUTED_MODE: False}
 
 
 def test_the_configuration_fingerprint_tracks_computation_not_placement(

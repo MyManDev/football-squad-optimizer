@@ -17,7 +17,7 @@ There is no GW1 forecast in this frozen population. The first decision in each s
 
 ## Transfer and lineup rules
 
-The decision market uses the frozen four-season component-base handoff and its historical direct-control fallback. The in-season product [project](../../src/squadopt/live/recommendation.py) applies the availability rule. The archive has no historical deadline flags.
+The decision market uses the frozen four-season component-base handoff and its historical direct-control fallback. The in-season product [project](../../src/squadopt/live/recommendation.py) applies the availability rule. The archive has no historical deadline flags. Unlike the earlier position study (#1606), the member planner here receives no appearance probabilities for the control chain or either paired arm. Expected points determine bench order.
 
 The reconstructable market is the frozen historical roster for each week. Prices come from the previous observation when available. The first row for a newcomer uses that week's price. The archive does not independently timestamp it before the deadline. This affects 0 of the four opening squads' 60 player slots and 0 of the control chain's later purchases. The weekly records identify each affected player.
 
@@ -49,15 +49,17 @@ The smallest nonzero pooled change is one point across all decisions. A positive
 
 ## Spread from a previously measured forecast adjustment
 
-The [closed position-level adjustment](advice_position_levels.md) multiplies forward expected points by 1.091 and goalkeeper expected points by 1.033. At each of the 143 inherited deadlines we replayed that one decision on the identical control state, with seed zero and the original live projection function. The following values describe sampling precision for that particular pattern of weekly score changes.
+The [closed position-level adjustment](advice_position_levels.md) multiplies forward expected points by 1.091 and goalkeeper expected points by 1.033 (#1606). At each of the 143 inherited deadlines we replayed that one decision on the identical control state, with seed 0 and the original projection function. We used 4 season workers. The adjustment changed 65 full plans, counting transfers, starters, bench order and both armbands even when points tied.
 
-| Reading | Sample SD of weekly paired differences (points) | Half-width of 90% interval on the mean (points/decision) |
-| --- | ---: | ---: |
-| Transfers | 3.506898 | 0.472028 |
-| Eleven and bench | 0.775054 | 0.104895 |
-| Full plan | 4.871267 | 0.661014 |
+| Reading | Nonzero weeks | Sample SD of weekly differences (points) | Half-width of 90% interval on the mean (points/decision) |
+| --- | ---: | ---: | ---: |
+| Transfers | 15 | 3.506898 | 0.472028 |
+| Eleven and bench | 4 | 0.775054 | 0.104895 |
+| Full plan | 38 | 4.871267 | 0.661014 |
 
-SD uses the 142 sample degrees of freedom. The half-width is half the distance between the 5th and 95th percentiles of 10,000 bootstrap means, resampling whole gameweeks within the four seasons with seed 20261206. Control-seed noise above measures reproducibility. This replay measures the variability of different weekly decisions on those same states. The original verdict stands.
+SD uses 142 degrees of freedom. The half-width is half the distance between quantiles 0.05 and 0.95 of 10,000 bootstrap means with linear interpolation. The resampling unit is a whole gameweek within season and the seed is 20261206. Control-seed noise above measures reproducibility. This replay measures the variability of different weekly decisions on those same states. The original verdict stands.
+
+The measurement inputs retain `closed-position-differences.json`. Its rows contain season, gameweek and the transfer, eleven-and-bench and full-plan differences (position adjustment minus control). Sort by season and gameweek and serialize the array as compact JSON without a trailing newline. Its SHA-256 must match `closed_position_spread.differences_sha256` in the record.
 
 ## Reproduction and cost
 
@@ -74,12 +76,12 @@ Both complete runs used 4 season workers. Inputs, every decision, purchase ledge
 
 The two four-season passes took 312.26 and 310.70 wall seconds including startup and reads.
 
-Prepare the decision tables from the original hash-pinned four-season handoff. The default plan witnesses are the tracked development prefix of the eleven-loss record. The input digest checks precede the first solve.
+Start with a clean checkout and set FOLDS and SCRATCH outside it. Prepare the decision tables from the original hash-pinned four-season handoff. The default plan witnesses are the tracked development prefix of the eleven-loss record. The input digest checks precede the first solve.
 
 ```sh
 python -m scripts._advice_regret_folds --archive "$ARCHIVE" --directory "$FROZEN_HANDOFF" --output "$FOLDS"
-python -m scripts.measure_inherited_squad_folds --development "$FOLDS" --archive "$ARCHIVE" --scratch "$SCRATCH"
-python -m scripts.measure_inherited_squad_folds --development "$FOLDS" --archive "$ARCHIVE" --scratch "$SCRATCH" --position-spread
+python -m scripts.measure_inherited_squad_folds --development "$FOLDS" --archive "$ARCHIVE" --scratch "$SCRATCH" --output "$SCRATCH/record"
+python -m scripts.measure_inherited_squad_folds --development "$FOLDS" --archive "$ARCHIVE" --scratch "$SCRATCH" --output "$SCRATCH/record" --position-spread
 ```
 
 ## Registering a future experiment

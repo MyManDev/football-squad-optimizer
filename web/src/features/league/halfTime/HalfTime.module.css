@@ -1,0 +1,594 @@
+/* The half-time report. A poster is drawn as one sheet: everything on it is sized by the
+   poster's own width, so a phone's and a desktop's are the same picture. */
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  container-type: inline-size;
+}
+
+.strip {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.strip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .strip {
+    scroll-behavior: smooth;
+  }
+}
+
+.poster {
+  flex: none;
+  /* A little of the next poster shows beside this one, and the whole of this one fits. */
+  inline-size: min(100% - 28px, 360px, max(260px, (100svh - 190px) * 9 / 16));
+  aspect-ratio: 9 / 16;
+  container-type: size;
+  border-radius: 20px;
+  overflow: clip;
+  scroll-snap-align: start;
+}
+
+/* A desktop shows three whole ones, as tall as the window lets them be. */
+@media (min-width: 900px) {
+  .page {
+    --poster: min((100cqi - 2 * var(--space-4)) / 3, max(260px, (100svh - 190px) * 9 / 16));
+  }
+
+  .strip {
+    inline-size: calc(3 * var(--poster) + 2 * var(--space-4));
+  }
+
+  .poster {
+    inline-size: var(--poster);
+  }
+}
+
+.face {
+  --ink: var(--poster-ink);
+  --ground: var(--poster-white);
+  --player: var(--poster-paper-player);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  padding: 11cqi 6.7cqi 6.7cqi;
+  background: var(--ground);
+  color: var(--ink);
+  isolation: isolate;
+}
+
+.poster p,
+.poster h1,
+.poster h2,
+.poster ul,
+.poster dl,
+.poster dd {
+  margin: 0;
+}
+
+[data-tone="board"] .face {
+  --ink: var(--poster-board-text);
+  --ground: var(--poster-board);
+  --player: var(--poster-board-player);
+}
+
+[data-tone="paper"] .face {
+  --ground: var(--poster-paper);
+}
+
+[data-tone="lime"] .face {
+  --ground: var(--poster-lime);
+  --player: var(--poster-lime-player);
+}
+
+[data-tone="gold"] .face {
+  --ground: var(--poster-gold);
+  --player: var(--poster-gold-player);
+}
+
+[data-tone="transfers"] .face {
+  --ink: var(--poster-board-text);
+  --ground: var(--poster-bought);
+  --player: var(--poster-bought-player);
+
+  padding: 0;
+}
+
+/* The player stands behind the figures; the sheet cuts what runs off it. */
+.figure {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: var(--player);
+}
+
+.figure .far {
+  opacity: 0.7;
+}
+
+.figure .seams {
+  fill: none;
+  stroke: var(--ground);
+  stroke-width: 3;
+}
+
+/* How far along the strip this poster is. */
+.bars {
+  position: absolute;
+  inset: 3.2cqi 5.6cqi auto;
+  display: flex;
+  gap: 1.1cqi;
+}
+
+.bars span {
+  flex: 1;
+  block-size: 0.9cqi;
+  border-radius: 1cqi;
+  background: currentColor;
+  opacity: 0.28;
+}
+
+.bars span[data-past] {
+  opacity: 1;
+}
+
+.heading,
+.team,
+.name,
+.shout,
+.giant,
+.big {
+  font-family: var(--font-poster);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.heading {
+  display: block;
+  font-size: 9.4cqi;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.cover {
+  font-weight: 400;
+}
+
+/* A name keeps to its line: the longer it is, the smaller it is set. */
+.team,
+.name {
+  display: block;
+  font-size: min(22cqi, 200cqi / var(--letters));
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.team {
+  margin-block-start: 2.5cqi;
+}
+
+[data-tone="board"] .team {
+  color: var(--poster-lime);
+}
+
+.name {
+  font-size: min(21cqi, 190cqi / var(--letters));
+}
+
+.line {
+  font-size: 5.8cqi;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.small {
+  font-size: 4.5cqi;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.giant {
+  margin: 5cqi 0 2cqi -1.6cqi !important;
+  font-size: 72cqi;
+  line-height: 0.84;
+}
+
+.big {
+  font-size: 40cqi;
+  line-height: 0.9;
+}
+
+.shout {
+  margin-block-start: auto !important;
+  font-size: 14.5cqi;
+  line-height: 0.96;
+  text-wrap: balance;
+}
+
+.foot {
+  display: grid;
+  gap: 2.5cqi;
+  margin-block-start: auto;
+}
+
+.ruled,
+.aside {
+  padding-block-start: 3.4cqi;
+  border-block-start: 0.8cqi solid;
+  font-size: 5cqi;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.aside {
+  display: flex;
+  align-items: center;
+  gap: 4cqi;
+  font-size: 4.4cqi;
+}
+
+.aside b {
+  font: 400 18cqi/0.9 var(--font-poster);
+}
+
+.standing {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-block-start: auto !important;
+}
+
+.standing b {
+  font: 400 52cqi/0.84 var(--font-poster);
+}
+
+.standing span {
+  display: grid;
+  justify-items: end;
+  font-size: 5.3cqi;
+  font-weight: 600;
+}
+
+.standing strong {
+  color: var(--poster-lime);
+  font: 400 20cqi/0.9 var(--font-poster);
+}
+
+.chart {
+  inline-size: 100%;
+  block-size: auto;
+  margin-block-start: 7cqi;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--poster-paper-line);
+  stroke-width: 1.5;
+}
+
+.road {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.start {
+  fill: var(--ink);
+}
+
+.end {
+  fill: var(--poster-lime);
+}
+
+.endPlace {
+  fill: var(--ink);
+  font: 400 27px var(--font-poster);
+  text-anchor: middle;
+}
+
+.bought,
+.sold {
+  display: grid;
+  align-content: start;
+  gap: 3cqi;
+  padding: 11cqi 6.7cqi 6cqi;
+}
+
+.bought {
+  flex: 1.3;
+}
+
+.sold {
+  flex: 1;
+  padding-block-start: 7cqi;
+  background: var(--poster-sold);
+}
+
+.sold .big {
+  font-size: 27cqi;
+}
+
+.sold .name {
+  font-size: min(12cqi, 180cqi / var(--letters));
+}
+
+.bought .name {
+  font-size: min(15cqi, 190cqi / var(--letters));
+}
+
+.rows {
+  display: grid;
+  margin-block-start: 5cqi !important;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li,
+.sum div {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4cqi;
+  padding-block: 3.6cqi;
+  border-block-end: 0.4cqi solid var(--poster-board-line);
+}
+
+.rows span {
+  display: grid;
+  gap: 1cqi;
+  color: var(--poster-board-muted);
+  font-size: 4.3cqi;
+}
+
+.rows b {
+  color: var(--ink);
+  font: 400 11cqi/1 var(--font-poster);
+  text-transform: uppercase;
+}
+
+.rows strong {
+  color: var(--poster-lime);
+  font: 400 19cqi/0.9 var(--font-poster);
+}
+
+.rows strong[data-loss] {
+  color: var(--poster-board-loss);
+}
+
+.sum {
+  display: grid;
+  margin-block-start: 3cqi !important;
+}
+
+.sum div {
+  align-items: baseline;
+  padding-block: 1.7cqi;
+  border-color: currentColor;
+}
+
+.sum dt {
+  font-size: 5cqi;
+  font-weight: 600;
+}
+
+.sum dd {
+  font: 400 12.4cqi/0.95 var(--font-poster);
+}
+
+.share {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2cqi;
+  margin-block-start: auto;
+}
+
+.share button {
+  min-block-size: 44px;
+  padding: 2cqi;
+  border: 2px solid var(--poster-ink);
+  border-radius: var(--radius-s);
+  background: var(--poster-ink);
+  color: var(--poster-white);
+  font: 700 max(12px, 4.1cqi) / 1.15 var(--font-body);
+  cursor: pointer;
+}
+
+.share button[data-quiet] {
+  background: transparent;
+  color: var(--poster-ink);
+}
+
+.share button:focus-visible {
+  outline: 2px solid var(--poster-ink);
+  outline-offset: 2px;
+}
+
+.share p {
+  grid-column: 1 / -1;
+  font-size: 4cqi;
+}
+
+.share p:empty {
+  display: none;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.steps button {
+  inline-size: 48px;
+  block-size: 48px;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--color-text);
+  font: 700 var(--step-1) var(--font-mono);
+  cursor: pointer;
+}
+
+.steps a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+.steps button:focus-visible,
+.steps a:focus-visible,
+.league a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* The league's own page: whose half, and the awards. */
+.league {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+  max-inline-size: 980px;
+}
+
+.question,
+.awardsTitle {
+  margin: 0;
+  font: 400 clamp(38px, 9vw, 56px) / 0.95 var(--font-poster);
+  text-transform: uppercase;
+}
+
+.mine {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  margin-block-start: var(--space-4);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-s);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.names ol {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li a {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  align-items: center;
+  min-block-size: 52px;
+  padding-block: var(--space-1);
+  border-block-end: 1px solid var(--color-line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.names li a > span:last-child {
+  display: grid;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+}
+
+.names li a b {
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--step-0);
+}
+
+.names li a:hover b {
+  text-decoration: underline;
+}
+
+.awards {
+  --ink: var(--poster-board-text);
+  --ground: var(--poster-board);
+  --player: var(--poster-board-player);
+
+  position: relative;
+  container-type: inline-size;
+  padding: var(--space-5);
+  border-radius: 20px;
+  background: var(--ground);
+  color: var(--ink);
+  isolation: isolate;
+  overflow: clip;
+  scroll-margin-block-start: var(--space-7);
+}
+
+.awardsTitle {
+  color: var(--poster-lime);
+}
+
+.awards dl,
+.awards dd {
+  margin: 0;
+}
+
+.awards dl > div {
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--poster-board-line);
+}
+
+.awards dl > div:last-child {
+  border: 0;
+}
+
+.awards dt {
+  color: var(--poster-board-muted);
+  font-size: var(--step--1);
+}
+
+.awards dd {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.awards dd b {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font: 400 26px/1.05 var(--font-poster);
+  text-transform: uppercase;
+}
+
+.awards dd span {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  max-inline-size: 55%;
+  color: var(--poster-board-muted);
+  font-size: var(--step--2);
+  text-align: end;
+}
+
+.awards dd strong {
+  color: var(--poster-lime);
+  font: 400 36px/1 var(--font-poster);
+}

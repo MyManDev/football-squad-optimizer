@@ -304,7 +304,7 @@ function Workspace({
   useEffect(() => {
     if (restored) session.save(restored);
   }, [restored, session]);
-  const ruleKind = useRef<HTMLSelectElement>(null);
+  const firstRule = useRef<HTMLButtonElement>(null);
   const computeButton = useRef<HTMLButtonElement>(null);
   const confirming = useRef<symbol | null>(null);
   const mounted = useRef(true);
@@ -343,7 +343,7 @@ function Workspace({
     const selected = summarizeRevision(plan);
     if (!selected) return;
     change(draft, selected);
-    ruleKind.current?.focus();
+    firstRule.current?.focus();
   }
 
   function applyRepair(next: PlanDraft) {
@@ -1184,7 +1184,7 @@ function Workspace({
           copy={copy}
           disabled={editingLocked}
           change={change}
-          kindRef={ruleKind}
+          firstRuleRef={firstRule}
         />
         {incompatiblePriorities && (
           <div>
@@ -1561,7 +1561,7 @@ function Workspace({
   );
 }
 
-/** The LLMOPT page: the member chooses the plan's rules in the form and computes the plans. */
+/** The LLMOPT page: the member picks the plan's rules from ready cards and computes the plans. */
 export function LLMOptPage() {
   const { messages, language } = useLanguage();
   const copy = LLMOPT_COPY[language];

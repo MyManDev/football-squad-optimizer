@@ -223,6 +223,8 @@ const PLACES: [string, UsagePlace][] = [
   ["/", { page: "entry", tool: "" }],
   [`/entry/${ENTRY}`, { page: "team", tool: "week" }],
   [`/entry/${ENTRY}/live`, { page: "team", tool: "live" }],
+  [`/entry/${ENTRY}/chips`, { page: "team", tool: "chips" }],
+  ["/cip", { page: "entry", tool: "chips" }],
   [`/entry/${ENTRY}/decisionopt`, { page: "llmopt", tool: "llmopt" }],
   ["/fixtures", { page: "fixtures", tool: "fixtures" }],
   ["/contribute", { page: "contribute", tool: "" }],

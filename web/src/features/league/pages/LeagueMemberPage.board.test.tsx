@@ -15,6 +15,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
+import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
 import { MESSAGES, type Language } from "../../../i18n/messages";
 import { deadlineLong } from "../../../lib/format";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
@@ -31,7 +32,7 @@ import type {
 import { LeagueMemberView } from "./LeagueMemberPage";
 import { AdviceDecision, AdviceDetails } from "./MemberAdviceCard";
 import type { LeagueMemberViewProps } from "./memberPageTypes";
-import { forgetIdentity, withLeague } from "../../../testSupport/league";
+import { forgetIdentity, withLeagueQueries } from "../../../testSupport/league";
 
 afterEach(cleanup);
 beforeEach(() => forgetIdentity());
@@ -164,7 +165,7 @@ function show(
   return render(
     <LanguageProvider initialLanguage={language}>
       <MemoryRouter initialEntries={[initial]}>
-        {withLeague(
+        {withLeagueQueries(
           <LeagueMemberView
             squad={SQUAD}
             advice={twoMoves()}
@@ -520,7 +521,7 @@ describe("the decision heading", () => {
       .parentElement!.querySelector("[aria-live]")!;
     expect(echo).toBeEmptyDOMElement();
     await act(async () => {
-      screen.getByRole("button", { name: "Hesapla" }).click();
+      screen.getByRole("button", { name: "Haftanın planını çıkar" }).click();
       await Promise.resolve();
     });
     await waitFor(() => expect(echo).toHaveTextContent("Hesap: kuyrukta"));
@@ -535,7 +536,7 @@ describe("honesty and the tools", () => {
     const copy = MESSAGES.tr.leagueMembers;
     expect(screen.getByText(copy.advancedSettings).closest("details")).not.toHaveAttribute("open");
     // The tools are pages of their own in the sidebar, not sections at the page's foot.
-    expect(screen.queryByText(copy.chipsAndTransfers)).toBeNull();
+    expect(screen.queryByText(CHIP_CALENDAR_COPY.tr.title)).toBeNull();
     expect(screen.queryByText("Karar masam")).toBeNull();
     const advanced = screen.getByText(copy.advancedSettings).closest("details")!;
     // The rarely changed settings: the manager's word and the chips.
@@ -555,7 +556,7 @@ describe("honesty and the tools", () => {
     expect(
       top100.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(within(settings).getByRole("button", { name: "Hesapla" })).toBeVisible();
+    expect(within(settings).getByRole("button", { name: "Haftanın planını çıkar" })).toBeVisible();
     expect(settings).toContainElement(advanced);
     // The plan's own inputs and the Top 100 influence are not in the advanced section, and
     // each is on the page once. The plan is the most points: there is no strategy to choose.
@@ -563,18 +564,15 @@ describe("honesty and the tools", () => {
     expect(container.querySelectorAll('input[name="strategy"]')).toHaveLength(0);
     expect(container.querySelectorAll('input[name="window"]')).toHaveLength(3);
     expect(container.querySelectorAll('input[name="top100"]')).toHaveLength(7);
-    expect(screen.getAllByRole("button", { name: "Hesapla" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Haftanın planını çıkar" })).toHaveLength(1);
   });
 
   it("draws a tool the address names as its own page, open, in place of the decision", () => {
     const copy = MESSAGES.tr.leagueMembers;
-    const known: LeagueViewEnvelope<EntrySquad> = structuredClone(SQUAD);
-    known.payload.free_transfers_known = true;
-    known.payload.free_transfers = 2;
-    show("tr", { tool: "chips", squad: known });
-    const chips = screen.getByRole("region", { name: copy.chipsAndTransfers });
-    expect(within(chips).getByText(MESSAGES.tr.memberResources.transfersTitle)).toBeVisible();
-    expect(within(chips).getByText(MESSAGES.tr.memberResources.chipsTitle)).toBeVisible();
+    show("tr", { tool: "chips" });
+    const title = CHIP_CALENDAR_COPY.tr.title;
+    const chips = screen.getByRole("region", { name: title });
+    expect(within(chips).getByRole("heading", { name: title })).toBeVisible();
     expect(screen.queryByRole("region", { name: copy.decisionTitle })).toBeNull();
     expect(screen.queryByRole("region", { name: copy.planTitle })).toBeNull();
   });

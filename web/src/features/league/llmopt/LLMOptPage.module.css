@@ -14,8 +14,7 @@
 }
 
 .header p,
-.result p,
-.ruleGroup p {
+.result p {
   margin: 0;
 }
 
@@ -48,7 +47,6 @@
 }
 
 .editor select,
-.ruleGroup select,
 .editor input:not([type="checkbox"]),
 .windowChoice select {
   border: 1px solid var(--color-line);
@@ -115,7 +113,6 @@
 }
 
 .editor select:focus-visible,
-.ruleGroup select:focus-visible,
 .editor input:not([type="checkbox"]):focus-visible,
 .windowChoice select:focus-visible,
 .workspace button:focus-visible {
@@ -222,7 +219,6 @@
   }
 }
 
-.rules,
 .planGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
@@ -267,13 +263,6 @@
   overflow-wrap: anywhere;
 }
 
-.ruleGroup li > label {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 100%;
-}
-
 .remove {
   min-width: 44px;
   padding: 0;
@@ -285,6 +274,261 @@
   gap: var(--space-1);
   flex: 1 1 9rem;
   min-width: 0;
+}
+
+/* The ready rules: a card for each kind of rule, two to a row on a phone and up to five on a
+   wide page. A plain card adds or drops its rule; a card with fields opens them below. */
+.picker {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  border-top: 1px solid var(--color-line);
+  padding-top: var(--space-3);
+}
+
+.picker h3,
+.chosen h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(7.5rem, (100% - 4 * var(--space-2)) / 5), 1fr)
+  );
+  gap: var(--space-2);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 58px;
+  padding: var(--space-2) 30px var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-ui-fast) var(--motion-ease),
+    border-color var(--motion-ui-fast) var(--motion-ease),
+    color var(--motion-ui-fast) var(--motion-ease);
+}
+
+.cardValue {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A chosen card is a board with the mark's tick, as a pressed control is in both palettes. */
+.card[data-chosen] {
+  border-color: var(--color-board-edge);
+  background: var(--color-board);
+  color: var(--color-board-text);
+}
+
+.card[data-chosen] .cardValue {
+  color: var(--color-board-muted);
+}
+
+.cardMark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+}
+
+.cardMark::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 5px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* A card with fields points down, and up while its fields are open. */
+.card[aria-expanded]::after {
+  content: "";
+  position: absolute;
+  right: 11px;
+  bottom: 12px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform var(--motion-ui-fast) var(--motion-ease);
+}
+
+.card[aria-expanded="true"] {
+  border-color: var(--color-text);
+}
+
+.card[aria-expanded="true"]::after {
+  bottom: 9px;
+  transform: rotate(-135deg);
+}
+
+.card:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .card:hover:not(:disabled, [data-chosen]) {
+    border-color: var(--color-text-faint);
+  }
+}
+
+.cardInputs {
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  animation: arrive var(--motion-ui) var(--motion-ease) both;
+}
+
+/* On a phone each field takes the whole line, so a player's name is not cut short. */
+.cardInputs label,
+.rule .editor label {
+  flex-basis: 12rem;
+}
+
+.cardInputs .secondary {
+  border-color: var(--color-line);
+}
+
+/* The chosen rules, each with its strength beside it. */
+.chosen {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.chosen ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-bg);
+  animation: arrive var(--motion-ui) var(--motion-ease) both;
+}
+
+.ruleHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ruleHead > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ruleHead .remove {
+  flex: none;
+}
+
+.strengths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 30rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+
+.strengths button {
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--step--1);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-ui-fast) var(--motion-ease),
+    color var(--motion-ui-fast) var(--motion-ease);
+}
+
+.strengths button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.strengths button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
+.strengths button + button {
+  border-left: 1px solid var(--color-line);
+}
+
+.strengths button[aria-pressed="true"] {
+  background: var(--color-board);
+  box-shadow: inset 0 0 0 1px var(--color-board-edge);
+  color: var(--color-board-text);
+  font-weight: 600;
+}
+
+.strengths button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.strengths button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .strengths button:hover:not(:disabled, [aria-pressed="true"]) {
+    background: var(--color-surface);
+  }
+}
+
+.editor [aria-invalid="true"] {
+  border-color: var(--color-bad);
 }
 
 .windowChoice {

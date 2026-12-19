@@ -96,7 +96,7 @@ whole.
 
 ARCHITECTURE.md measures and schedules these; this list says where they are.
 
-- **Storage imports.** 9 modules import the storage half of `squadopt.data` directly: 17
+- **Storage imports.** 5 modules import the storage half of `squadopt.data` directly: 10
   edges from `banking`, `calibration`, `free_hit`, `horizon`, `ledger`, `purchase_prices`,
   `recommendation`, `rules` and `tick` to `data.snapshots`, `data.sources.fpl_live`,
   `data.sources.fpl_information`, `data.atomic` and `data._long_paths`. Each edge is an

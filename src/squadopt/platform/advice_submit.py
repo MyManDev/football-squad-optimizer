@@ -66,13 +66,13 @@ from squadopt.platform.advice_read import (
     AdviceRequestContext,
     ResolvedAdviceRequest,
 )
-from squadopt.platform.advice_runs import FileRunStore, RunTransaction
-from squadopt.platform.advice_runs import RunAdmissionError as RunAdmissionError
 from squadopt.platform.api_contract import (
     ApiCommandRequest,
     BackendApiContractError,
     validate_idempotency_key,
 )
+from squadopt.platform.backend.run_admission import FileRunAdmissionStore, RunTransaction
+from squadopt.platform.backend.run_admission import RunAdmissionError as RunAdmissionError
 from squadopt.platform.jobs_contract import AdviceJob
 from squadopt.platform.queue_contracts import IdempotencyConflictError as IdempotencyConflictError
 from squadopt.platform.queue_contracts import JobProgress
@@ -225,7 +225,7 @@ class AdviceSubmitService:
         job_progress: Callable[[AdviceJob], JobProgress | None] | None = None,
         prepare_inputs: Callable[[AdviceRequestContext, int], None] | None = None,
         max_open_jobs: int | None = None,
-        runs: FileRunStore | None = None,
+        runs: FileRunAdmissionStore | None = None,
     ) -> None:
         if max_open_jobs_per_client < 1:
             raise ValueError("max_open_jobs_per_client must be at least 1.")
@@ -586,10 +586,7 @@ class AdviceSubmitService:
             if limiter is not None and not limiter.allow(f"ip:{client_bucket}"):
                 raise self._rate_limited() from missing
             charged = True
-            # The member's inputs, and a rival's where the strategy names one: each is one
-            # bounded read, pinned once per capture.
-            for team in missing.entries or (entry_id,):
-                self._prepare_inputs(missing.context, team)
+            self._prepare_inputs(missing.context, entry_id)
             resolved = resolve()
         cache_key, context = resolved.key, resolved.context
 

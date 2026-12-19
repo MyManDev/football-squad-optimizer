@@ -190,11 +190,8 @@ def _refuse(root: Path, entry: int, reason: str) -> None:
         season="2026-27",
         gameweek=6,
         league_id=9,
-        rival_ids=(1,),
-        default_rival_id=1,
-        rival_strategies=("ortak-koru", "fark-yarat"),
     )
-    _write(root, f"advice/{entry}/index.json", _refused_member_index(task, reason=reason))
+    _write(root, f"advice/{entry}/index.json", _refused_member_index(task, 1, reason=reason))
 
 
 @pytest.mark.parametrize("defect", [None, "variants", "top100", "word"])
@@ -321,7 +318,11 @@ def _null_reason(index: dict) -> None:
 
 
 def _two_reasons(index: dict) -> None:
-    index["unavailable"][-1]["reason"] = "Another reason."
+    index["strategies"].append("ortak-koru")
+    index["windows"]["ortak-koru"] = []
+    index["unavailable"].append(
+        {"strategy": "ortak-koru", "rival_entry_id": None, "reason": "Another reason."}
+    )
 
 
 def _a_window_named(index: dict) -> None:

@@ -1,0 +1,2679 @@
+{
+  "coefficients": {
+    "opponent": {
+      "all_four_seasons": {
+        "DEF": 1.643904,
+        "FWD": 0.368429,
+        "GK": 0.997989,
+        "MID": 0.31813
+      },
+      "left_out": {
+        "2021-22": {
+          "DEF": 1.548377,
+          "FWD": 0.425374,
+          "GK": 0.883244,
+          "MID": 0.311781
+        },
+        "2022-23": {
+          "DEF": 1.75573,
+          "FWD": 0.397209,
+          "GK": 0.996687,
+          "MID": 0.338779
+        },
+        "2023-24": {
+          "DEF": 1.639178,
+          "FWD": 0.309599,
+          "GK": 1.027615,
+          "MID": 0.282147
+        },
+        "2024-25": {
+          "DEF": 1.647645,
+          "FWD": 0.348839,
+          "GK": 1.072251,
+          "MID": 0.341193
+        }
+      }
+    },
+    "venue": {
+      "all_four_seasons": {
+        "DEF": 1.560374,
+        "FWD": 0.441541,
+        "GK": 0.867298,
+        "MID": 0.334004
+      },
+      "left_out": {
+        "2021-22": {
+          "DEF": 1.678116,
+          "FWD": 0.453354,
+          "GK": 0.900342,
+          "MID": 0.342861
+        },
+        "2022-23": {
+          "DEF": 1.515145,
+          "FWD": 0.526611,
+          "GK": 0.904312,
+          "MID": 0.413462
+        },
+        "2023-24": {
+          "DEF": 1.438045,
+          "FWD": 0.424336,
+          "GK": 0.673703,
+          "MID": 0.23938
+        },
+        "2024-25": {
+          "DEF": 1.580464,
+          "FWD": 0.405728,
+          "GK": 0.985758,
+          "MID": 0.364946
+        }
+      }
+    }
+  },
+  "contract_version": "chip_week_choice_v1",
+  "created_utc": "2026-12-17T08:47:15+00:00",
+  "environment": {
+    "logical_cpu_count": 32,
+    "ortools": "9.15.6755",
+    "pandas": "3.0.5",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "python": "3.13.5"
+  },
+  "folds": [
+    {
+      "alone": {
+        "3xc": 1.5,
+        "bboost": -0.681818,
+        "freehit": -4.386364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 8.090909,
+      "gameweek": 8,
+      "neutral": -9.477273,
+      "opponent": -6.840909,
+      "promised": 2.290104,
+      "season": "2021-22",
+      "signal_cross": 4.140949,
+      "signal_square": 94.608375,
+      "signal_windows": 199,
+      "venue": -11.431818,
+      "venue_signal_cross": -43.918008,
+      "venue_signal_square": 29.128889
+    },
+    {
+      "alone": {
+        "3xc": -1.090909,
+        "bboost": 1.522727,
+        "freehit": 0.818182
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -2.693182,
+      "gameweek": 9,
+      "neutral": 1.431818,
+      "opponent": -0.659091,
+      "promised": 3.593149,
+      "season": "2021-22",
+      "signal_cross": 38.720736,
+      "signal_square": 108.090671,
+      "signal_windows": 201,
+      "venue": -5.886364,
+      "venue_signal_cross": 7.096097,
+      "venue_signal_square": 24.375659
+    },
+    {
+      "alone": {
+        "3xc": 2.181818,
+        "bboost": 0.166667,
+        "freehit": 3.151515
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 3.153409,
+      "gameweek": 10,
+      "neutral": 4.242424,
+      "opponent": 5.151515,
+      "promised": 1.604235,
+      "season": "2021-22",
+      "signal_cross": 102.798557,
+      "signal_square": 90.183277,
+      "signal_windows": 189,
+      "venue": 4.287879,
+      "venue_signal_cross": 11.877988,
+      "venue_signal_square": 11.619413
+    },
+    {
+      "alone": {
+        "3xc": 5.068182,
+        "bboost": -0.909091,
+        "freehit": 4.363636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 9.318182,
+      "gameweek": 11,
+      "neutral": 7.717172,
+      "opponent": 7.080808,
+      "promised": 1.61473,
+      "season": "2021-22",
+      "signal_cross": 116.333565,
+      "signal_square": 76.189801,
+      "signal_windows": 185,
+      "venue": -2.646465,
+      "venue_signal_cross": 28.776008,
+      "venue_signal_square": 4.115617
+    },
+    {
+      "alone": {
+        "3xc": 5.454545,
+        "bboost": 1.560606,
+        "freehit": 8.727273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 7.547619,
+      "gameweek": 12,
+      "neutral": 10.030303,
+      "opponent": 16.848485,
+      "promised": 1.806304,
+      "season": "2021-22",
+      "signal_cross": 126.046629,
+      "signal_square": 71.575054,
+      "signal_windows": 171,
+      "venue": -1.424242,
+      "venue_signal_cross": 22.390467,
+      "venue_signal_square": 3.052098
+    },
+    {
+      "alone": {
+        "3xc": 0.022727,
+        "bboost": 1.909091,
+        "freehit": 9.606061
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 10.027778,
+      "gameweek": 13,
+      "neutral": 14.772727,
+      "opponent": 14.136364,
+      "promised": 2.662612,
+      "season": "2021-22",
+      "signal_cross": 137.975909,
+      "signal_square": 80.446768,
+      "signal_windows": 164,
+      "venue": -7.863636,
+      "venue_signal_cross": 44.150225,
+      "venue_signal_square": 11.611072
+    },
+    {
+      "alone": {
+        "3xc": -0.931818,
+        "bboost": 1.727273,
+        "freehit": 0.272727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 0.722222,
+      "gameweek": 14,
+      "neutral": 0.992424,
+      "opponent": 0.44697,
+      "promised": 0.926397,
+      "season": "2021-22",
+      "signal_cross": 104.6301,
+      "signal_square": 62.87091,
+      "signal_windows": 134,
+      "venue": -0.780303,
+      "venue_signal_cross": 23.865729,
+      "venue_signal_square": 10.03966
+    },
+    {
+      "alone": {
+        "3xc": 1.75,
+        "bboost": -0.045455,
+        "freehit": 2.909091
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 3.984848,
+      "gameweek": 15,
+      "neutral": 3.818182,
+      "opponent": 2.909091,
+      "promised": 1.231359,
+      "season": "2021-22",
+      "signal_cross": 62.918215,
+      "signal_square": 46.627803,
+      "signal_windows": 73,
+      "venue": 0.181818,
+      "venue_signal_cross": 3.205289,
+      "venue_signal_square": 6.55492
+    },
+    {
+      "alone": {
+        "3xc": 2.272727,
+        "bboost": 0.0,
+        "freehit": -0.545455
+      },
+      "changed_calendars": 0.454545,
+      "every_club_once": false,
+      "five_weeks": 2.848485,
+      "gameweek": 16,
+      "neutral": 0.545455,
+      "opponent": 0.818182,
+      "promised": 0.222041,
+      "season": "2021-22",
+      "signal_cross": 14.129056,
+      "signal_square": 12.600376,
+      "signal_windows": 44,
+      "venue": 0.545455,
+      "venue_signal_cross": -6.579191,
+      "venue_signal_square": 4.183915
+    },
+    {
+      "alone": {
+        "3xc": 4.878788,
+        "bboost": 0.0,
+        "freehit": -0.727273
+      },
+      "changed_calendars": 0.818182,
+      "every_club_once": false,
+      "five_weeks": 10.621212,
+      "gameweek": 17,
+      "neutral": 4.272727,
+      "opponent": 5.181818,
+      "promised": 0.536227,
+      "season": "2021-22",
+      "signal_cross": 10.270208,
+      "signal_square": 6.906534,
+      "signal_windows": 27,
+      "venue": 3.363636,
+      "venue_signal_cross": -7.11314,
+      "venue_signal_square": 3.478744
+    },
+    {
+      "alone": {
+        "3xc": -2.234848,
+        "bboost": 0.0,
+        "freehit": -0.636364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -3.757576,
+      "gameweek": 18,
+      "neutral": -2.681818,
+      "opponent": -5.681818,
+      "promised": 0.491767,
+      "season": "2021-22",
+      "signal_cross": 35.170453,
+      "signal_square": 16.429874,
+      "signal_windows": 36,
+      "venue": 0.181818,
+      "venue_signal_cross": -6.78342,
+      "venue_signal_square": 4.957024
+    },
+    {
+      "alone": {
+        "3xc": 0.181818,
+        "bboost": -0.181818,
+        "freehit": 9.0
+      },
+      "changed_calendars": 0.090909,
+      "every_club_once": false,
+      "five_weeks": 0.5,
+      "gameweek": 19,
+      "neutral": -0.636364,
+      "opponent": -0.636364,
+      "promised": 0.193424,
+      "season": "2021-22",
+      "signal_cross": 29.828725,
+      "signal_square": 14.858254,
+      "signal_windows": 46,
+      "venue": -6.636364,
+      "venue_signal_cross": 16.807967,
+      "venue_signal_square": 5.156805
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 1.272727,
+        "freehit": 2.818182
+      },
+      "changed_calendars": 0.545455,
+      "every_club_once": false,
+      "five_weeks": 7.924242,
+      "gameweek": 20,
+      "neutral": 6.363636,
+      "opponent": 7.636364,
+      "promised": 0.56499,
+      "season": "2021-22",
+      "signal_cross": 60.494764,
+      "signal_square": 25.414042,
+      "signal_windows": 48,
+      "venue": 7.272727,
+      "venue_signal_cross": 13.549618,
+      "venue_signal_square": 4.025969
+    },
+    {
+      "alone": {
+        "3xc": -0.181818,
+        "bboost": 1.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.545455,
+      "every_club_once": false,
+      "five_weeks": 1.0,
+      "gameweek": 21,
+      "neutral": -5.772727,
+      "opponent": 0.409091,
+      "promised": 0.24767,
+      "season": "2021-22",
+      "signal_cross": 28.402735,
+      "signal_square": 42.523328,
+      "signal_windows": 86,
+      "venue": 0.590909,
+      "venue_signal_cross": 10.441407,
+      "venue_signal_square": 10.176513
+    },
+    {
+      "alone": {
+        "3xc": 2.954545,
+        "bboost": 0.0,
+        "freehit": 12.090909
+      },
+      "changed_calendars": 0.272727,
+      "every_club_once": false,
+      "five_weeks": 0.727273,
+      "gameweek": 22,
+      "neutral": 9.090909,
+      "opponent": 12.090909,
+      "promised": 1.342785,
+      "season": "2021-22",
+      "signal_cross": 12.66477,
+      "signal_square": 49.53112,
+      "signal_windows": 117,
+      "venue": 9.090909,
+      "venue_signal_cross": 6.053904,
+      "venue_signal_square": 12.170392
+    },
+    {
+      "alone": {
+        "3xc": 5.090909,
+        "bboost": 0.409091,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.090909,
+      "every_club_once": false,
+      "five_weeks": 0.454545,
+      "gameweek": 23,
+      "neutral": 1.545455,
+      "opponent": 0.454545,
+      "promised": 0.014219,
+      "season": "2021-22",
+      "signal_cross": 34.264854,
+      "signal_square": 29.276811,
+      "signal_windows": 85,
+      "venue": 1.090909,
+      "venue_signal_cross": 15.452793,
+      "venue_signal_square": 8.406985
+    },
+    {
+      "alone": {
+        "3xc": -1.090909,
+        "bboost": 0.863636,
+        "freehit": 2.545455
+      },
+      "changed_calendars": 0.545455,
+      "every_club_once": false,
+      "five_weeks": -17.909091,
+      "gameweek": 24,
+      "neutral": -0.5,
+      "opponent": -5.318182,
+      "promised": 0.77171,
+      "season": "2021-22",
+      "signal_cross": 32.990495,
+      "signal_square": 38.610621,
+      "signal_windows": 91,
+      "venue": -1.681818,
+      "venue_signal_cross": 9.210687,
+      "venue_signal_square": 7.205002
+    },
+    {
+      "alone": {
+        "3xc": -2.0,
+        "bboost": -3.090909,
+        "freehit": -3.727273
+      },
+      "changed_calendars": 0.636364,
+      "every_club_once": false,
+      "five_weeks": -4.363636,
+      "gameweek": 25,
+      "neutral": -11.272727,
+      "opponent": -7.454545,
+      "promised": 1.493655,
+      "season": "2021-22",
+      "signal_cross": 21.186507,
+      "signal_square": 24.320478,
+      "signal_windows": 50,
+      "venue": -3.909091,
+      "venue_signal_cross": -1.279831,
+      "venue_signal_square": 4.032738
+    },
+    {
+      "alone": {
+        "3xc": 2.772727,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.272727,
+      "every_club_once": false,
+      "five_weeks": -1.727273,
+      "gameweek": 26,
+      "neutral": -3.0,
+      "opponent": -1.727273,
+      "promised": 0.16297,
+      "season": "2021-22",
+      "signal_cross": 28.682918,
+      "signal_square": 33.49067,
+      "signal_windows": 55,
+      "venue": 0.0,
+      "venue_signal_cross": 5.320846,
+      "venue_signal_square": 4.776944
+    },
+    {
+      "alone": {
+        "3xc": 0.636364,
+        "bboost": 0.0,
+        "freehit": 7.454545
+      },
+      "changed_calendars": 0.636364,
+      "every_club_once": false,
+      "five_weeks": 9.272727,
+      "gameweek": 27,
+      "neutral": 6.363636,
+      "opponent": 7.818182,
+      "promised": 4.030619,
+      "season": "2021-22",
+      "signal_cross": 20.728279,
+      "signal_square": 12.320425,
+      "signal_windows": 27,
+      "venue": 3.272727,
+      "venue_signal_cross": 7.684011,
+      "venue_signal_square": 1.332324
+    },
+    {
+      "alone": {
+        "3xc": -0.545455,
+        "bboost": 0.0,
+        "freehit": -19.636364
+      },
+      "changed_calendars": 0.818182,
+      "every_club_once": false,
+      "five_weeks": -15.242424,
+      "gameweek": 28,
+      "neutral": -7.090909,
+      "opponent": -13.818182,
+      "promised": 7.459313,
+      "season": "2021-22",
+      "signal_cross": 36.035616,
+      "signal_square": 18.155792,
+      "signal_windows": 34,
+      "venue": 0.0,
+      "venue_signal_cross": 10.775379,
+      "venue_signal_square": 1.042529
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.0,
+        "freehit": -7.545455
+      },
+      "changed_calendars": 0.727273,
+      "every_club_once": false,
+      "five_weeks": -3.272727,
+      "gameweek": 29,
+      "neutral": -8.045455,
+      "opponent": -8.045455,
+      "promised": 0.436106,
+      "season": "2021-22",
+      "signal_cross": 27.384714,
+      "signal_square": 17.662657,
+      "signal_windows": 68,
+      "venue": 1.318182,
+      "venue_signal_cross": 0.734239,
+      "venue_signal_square": 3.300786
+    },
+    {
+      "alone": {
+        "3xc": 0.363636,
+        "bboost": 0.030303,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -5.363636,
+      "gameweek": 30,
+      "neutral": -4.242424,
+      "opponent": -3.151515,
+      "promised": 0.78856,
+      "season": "2021-22",
+      "signal_cross": -6.894882,
+      "signal_square": 15.021696,
+      "signal_windows": 33,
+      "venue": 2.5,
+      "venue_signal_cross": -0.630411,
+      "venue_signal_square": 1.619227
+    },
+    {
+      "alone": {
+        "3xc": 0.5,
+        "bboost": -0.060606,
+        "freehit": -5.454545
+      },
+      "changed_calendars": 0.363636,
+      "every_club_once": false,
+      "five_weeks": -3.181818,
+      "gameweek": 31,
+      "neutral": 0.0,
+      "opponent": -3.636364,
+      "promised": 0.422782,
+      "season": "2021-22",
+      "signal_cross": 15.376337,
+      "signal_square": 63.940823,
+      "signal_windows": 87,
+      "venue": -1.0,
+      "venue_signal_cross": 11.810741,
+      "venue_signal_square": 4.829909
+    },
+    {
+      "alone": {
+        "3xc": 0.818182,
+        "bboost": -1.424242,
+        "freehit": 1.090909
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -0.545455,
+      "gameweek": 32,
+      "neutral": 2.636364,
+      "opponent": -0.090909,
+      "promised": 0.686586,
+      "season": "2021-22",
+      "signal_cross": 65.24805,
+      "signal_square": 78.989492,
+      "signal_windows": 100,
+      "venue": -3.136364,
+      "venue_signal_cross": 19.848421,
+      "venue_signal_square": 5.457835
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.727273,
+      "every_club_once": false,
+      "five_weeks": -2.060606,
+      "gameweek": 33,
+      "neutral": -3.227273,
+      "opponent": -1.954545,
+      "promised": 0.400726,
+      "season": "2021-22",
+      "signal_cross": 29.136853,
+      "signal_square": 7.876043,
+      "signal_windows": 31,
+      "venue": 0.681818,
+      "venue_signal_cross": 2.757881,
+      "venue_signal_square": 1.101196
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": -0.363636,
+        "freehit": 11.363636
+      },
+      "changed_calendars": 0.181818,
+      "every_club_once": false,
+      "five_weeks": 15.181818,
+      "gameweek": 34,
+      "neutral": 15.181818,
+      "opponent": 15.181818,
+      "promised": 0.271949,
+      "season": "2021-22",
+      "signal_cross": 47.793555,
+      "signal_square": 18.939445,
+      "signal_windows": 51,
+      "venue": 0.0,
+      "venue_signal_cross": 4.600108,
+      "venue_signal_square": 2.389268
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 1.090909,
+        "freehit": 1.909091
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": null,
+      "gameweek": 35,
+      "neutral": 5.727273,
+      "opponent": 6.181818,
+      "promised": 1.484893,
+      "season": "2021-22",
+      "signal_cross": 24.762718,
+      "signal_square": 19.689376,
+      "signal_windows": 48,
+      "venue": 0.272727,
+      "venue_signal_cross": 7.910721,
+      "venue_signal_square": 2.115384
+    },
+    {
+      "alone": {
+        "3xc": -2.772727,
+        "bboost": -0.045455,
+        "freehit": 15.795455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 6.818182,
+      "gameweek": 8,
+      "neutral": 15.068182,
+      "opponent": 15.522727,
+      "promised": 4.574973,
+      "season": "2022-23",
+      "signal_cross": 167.599008,
+      "signal_square": 116.152422,
+      "signal_windows": 150,
+      "venue": 12.431818,
+      "venue_signal_cross": 95.655587,
+      "venue_signal_square": 70.131836
+    },
+    {
+      "alone": {
+        "3xc": -2.484848,
+        "bboost": 3.363636,
+        "freehit": 5.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 0.772727,
+      "gameweek": 9,
+      "neutral": 2.909091,
+      "opponent": 2.909091,
+      "promised": 1.408411,
+      "season": "2022-23",
+      "signal_cross": 184.566545,
+      "signal_square": 174.90901,
+      "signal_windows": 184,
+      "venue": 5.651515,
+      "venue_signal_cross": 86.886246,
+      "venue_signal_square": 57.143424
+    },
+    {
+      "alone": {
+        "3xc": -0.522727,
+        "bboost": -2.272727,
+        "freehit": 6.363636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 8.507576,
+      "gameweek": 10,
+      "neutral": 6.954545,
+      "opponent": 6.954545,
+      "promised": 1.931749,
+      "season": "2022-23",
+      "signal_cross": 159.951893,
+      "signal_square": 139.724212,
+      "signal_windows": 184,
+      "venue": 4.181818,
+      "venue_signal_cross": 110.074805,
+      "venue_signal_square": 63.222859
+    },
+    {
+      "alone": {
+        "3xc": -2.090909,
+        "bboost": 2.30303,
+        "freehit": -3.636364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -1.784091,
+      "gameweek": 11,
+      "neutral": -2.828283,
+      "opponent": -1.828283,
+      "promised": 1.761064,
+      "season": "2022-23",
+      "signal_cross": 187.179107,
+      "signal_square": 130.182453,
+      "signal_windows": 182,
+      "venue": 9.853535,
+      "venue_signal_cross": 110.872092,
+      "venue_signal_square": 60.082774
+    },
+    {
+      "alone": {
+        "3xc": 0.636364,
+        "bboost": 1.386364,
+        "freehit": 3.022727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 4.454545,
+      "gameweek": 12,
+      "neutral": 2.681818,
+      "opponent": 4.954545,
+      "promised": 3.259202,
+      "season": "2022-23",
+      "signal_cross": 130.576868,
+      "signal_square": 117.988606,
+      "signal_windows": 187,
+      "venue": 1.681818,
+      "venue_signal_cross": 83.919943,
+      "venue_signal_square": 74.269872
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 2.704545,
+        "freehit": -2.113636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 1.672727,
+      "gameweek": 13,
+      "neutral": 5.590909,
+      "opponent": 4.5,
+      "promised": 3.686093,
+      "season": "2022-23",
+      "signal_cross": 117.693331,
+      "signal_square": 177.301513,
+      "signal_windows": 211,
+      "venue": 16.227273,
+      "venue_signal_cross": 82.603464,
+      "venue_signal_square": 82.51423
+    },
+    {
+      "alone": {
+        "3xc": 0.113636,
+        "bboost": 0.272727,
+        "freehit": 1.727273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 1.6,
+      "gameweek": 14,
+      "neutral": 1.568182,
+      "opponent": -0.068182,
+      "promised": 4.19283,
+      "season": "2022-23",
+      "signal_cross": 39.748045,
+      "signal_square": 162.633377,
+      "signal_windows": 216,
+      "venue": -0.022727,
+      "venue_signal_cross": -7.369565,
+      "venue_signal_square": 103.366552
+    },
+    {
+      "alone": {
+        "3xc": 3.522727,
+        "bboost": 1.386364,
+        "freehit": -3.659091
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 3.090909,
+      "gameweek": 15,
+      "neutral": -1.659091,
+      "opponent": -0.659091,
+      "promised": 3.108161,
+      "season": "2022-23",
+      "signal_cross": 13.659548,
+      "signal_square": 168.68466,
+      "signal_windows": 214,
+      "venue": -4.295455,
+      "venue_signal_cross": -76.797454,
+      "venue_signal_square": 94.070288
+    },
+    {
+      "alone": {
+        "3xc": -1.136364,
+        "bboost": 0.568182,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 4.083333,
+      "gameweek": 16,
+      "neutral": -8.393939,
+      "opponent": -3.939394,
+      "promised": 1.234529,
+      "season": "2022-23",
+      "signal_cross": 1.140376,
+      "signal_square": 129.742599,
+      "signal_windows": 188,
+      "venue": -5.757576,
+      "venue_signal_cross": -70.430921,
+      "venue_signal_square": 72.407534
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": -1.022727,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -2.856061,
+      "gameweek": 17,
+      "neutral": 2.409091,
+      "opponent": 3.863636,
+      "promised": 1.193835,
+      "season": "2022-23",
+      "signal_cross": -3.411603,
+      "signal_square": 95.365759,
+      "signal_windows": 145,
+      "venue": -8.272727,
+      "venue_signal_cross": -19.420328,
+      "venue_signal_square": 41.102985
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.613636,
+        "freehit": 1.727273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -0.121212,
+      "gameweek": 18,
+      "neutral": -4.242424,
+      "opponent": -5.787879,
+      "promised": 1.793127,
+      "season": "2022-23",
+      "signal_cross": 0.285213,
+      "signal_square": 79.94577,
+      "signal_windows": 133,
+      "venue": -2.181818,
+      "venue_signal_cross": 8.007692,
+      "venue_signal_square": 31.401109
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 1.363636,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.909091,
+      "every_club_once": false,
+      "five_weeks": 14.272727,
+      "gameweek": 19,
+      "neutral": 1.272727,
+      "opponent": 0.636364,
+      "promised": 0.549197,
+      "season": "2022-23",
+      "signal_cross": -36.351273,
+      "signal_square": 95.039568,
+      "signal_windows": 128,
+      "venue": -1.727273,
+      "venue_signal_cross": 24.663595,
+      "venue_signal_square": 18.312763
+    },
+    {
+      "alone": {
+        "3xc": -0.090909,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.545455,
+      "every_club_once": false,
+      "five_weeks": 3.787879,
+      "gameweek": 20,
+      "neutral": 2.590909,
+      "opponent": 3.954545,
+      "promised": 0.494977,
+      "season": "2022-23",
+      "signal_cross": 83.320552,
+      "signal_square": 82.272848,
+      "signal_windows": 145,
+      "venue": 1.409091,
+      "venue_signal_cross": 57.070985,
+      "venue_signal_square": 18.285146
+    },
+    {
+      "alone": {
+        "3xc": 1.636364,
+        "bboost": 0.636364,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -1.227273,
+      "gameweek": 21,
+      "neutral": 2.363636,
+      "opponent": 1.545455,
+      "promised": 0.522555,
+      "season": "2022-23",
+      "signal_cross": 19.032765,
+      "signal_square": 97.798739,
+      "signal_windows": 159,
+      "venue": -0.909091,
+      "venue_signal_cross": 23.988721,
+      "venue_signal_square": 26.922829
+    },
+    {
+      "alone": {
+        "3xc": 0.318182,
+        "bboost": 0.0,
+        "freehit": 2.0
+      },
+      "changed_calendars": 0.090909,
+      "every_club_once": false,
+      "five_weeks": -0.727273,
+      "gameweek": 22,
+      "neutral": -0.636364,
+      "opponent": -0.727273,
+      "promised": 0.18032,
+      "season": "2022-23",
+      "signal_cross": 53.023726,
+      "signal_square": 71.010334,
+      "signal_windows": 98,
+      "venue": 0.090909,
+      "venue_signal_cross": 29.831172,
+      "venue_signal_square": 16.443395
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 2.0,
+        "freehit": 1.636364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 29.363636,
+      "gameweek": 23,
+      "neutral": 1.272727,
+      "opponent": 4.454545,
+      "promised": 1.243217,
+      "season": "2022-23",
+      "signal_cross": 125.440217,
+      "signal_square": 68.952573,
+      "signal_windows": 117,
+      "venue": 0.272727,
+      "venue_signal_cross": 55.164177,
+      "venue_signal_square": 22.522425
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 2.242424,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 3.181818,
+      "gameweek": 24,
+      "neutral": 2.227273,
+      "opponent": 1.136364,
+      "promised": 0.676942,
+      "season": "2022-23",
+      "signal_cross": 60.454693,
+      "signal_square": 65.335632,
+      "signal_windows": 102,
+      "venue": 0.090909,
+      "venue_signal_cross": 33.596746,
+      "venue_signal_square": 20.024632
+    },
+    {
+      "alone": {
+        "3xc": 0.606061,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.545455,
+      "every_club_once": false,
+      "five_weeks": 4.363636,
+      "gameweek": 25,
+      "neutral": -0.636364,
+      "opponent": 0.909091,
+      "promised": 0.182063,
+      "season": "2022-23",
+      "signal_cross": 45.517924,
+      "signal_square": 28.510647,
+      "signal_windows": 72,
+      "venue": 0.0,
+      "venue_signal_cross": 25.653597,
+      "venue_signal_square": 11.521749
+    },
+    {
+      "alone": {
+        "3xc": 0.090909,
+        "bboost": -0.909091,
+        "freehit": -0.545455
+      },
+      "changed_calendars": 0.636364,
+      "every_club_once": false,
+      "five_weeks": 4.166667,
+      "gameweek": 26,
+      "neutral": 3.727273,
+      "opponent": 3.636364,
+      "promised": 0.950832,
+      "season": "2022-23",
+      "signal_cross": -38.150635,
+      "signal_square": 21.477563,
+      "signal_windows": 45,
+      "venue": -1.454545,
+      "venue_signal_cross": 7.208045,
+      "venue_signal_square": 9.726552
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.0,
+        "freehit": 11.090909
+      },
+      "changed_calendars": 0.272727,
+      "every_club_once": false,
+      "five_weeks": 0.969697,
+      "gameweek": 27,
+      "neutral": 2.727273,
+      "opponent": 2.727273,
+      "promised": 0.276903,
+      "season": "2022-23",
+      "signal_cross": 20.39187,
+      "signal_square": 42.245918,
+      "signal_windows": 44,
+      "venue": 0.272727,
+      "venue_signal_cross": 17.108447,
+      "venue_signal_square": 14.152776
+    },
+    {
+      "alone": {
+        "3xc": -3.545455,
+        "bboost": -0.181818,
+        "freehit": 1.727273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 1.755051,
+      "gameweek": 28,
+      "neutral": 3.393939,
+      "opponent": 3.121212,
+      "promised": 1.739492,
+      "season": "2022-23",
+      "signal_cross": 33.465724,
+      "signal_square": 50.826114,
+      "signal_windows": 69,
+      "venue": 4.712121,
+      "venue_signal_cross": 11.065663,
+      "venue_signal_square": 16.207098
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.0,
+        "freehit": -10.909091
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -8.606061,
+      "gameweek": 29,
+      "neutral": -10.0,
+      "opponent": -10.0,
+      "promised": 5.8102,
+      "season": "2022-23",
+      "signal_cross": 22.724628,
+      "signal_square": 39.947594,
+      "signal_windows": 75,
+      "venue": -3.318182,
+      "venue_signal_cross": 5.681898,
+      "venue_signal_square": 17.392919
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.454545,
+        "freehit": 0.060606
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 2.646465,
+      "gameweek": 30,
+      "neutral": 3.848485,
+      "opponent": 4.939394,
+      "promised": 1.933074,
+      "season": "2022-23",
+      "signal_cross": 84.430178,
+      "signal_square": 137.741039,
+      "signal_windows": 172,
+      "venue": -1.378788,
+      "venue_signal_cross": 14.989014,
+      "venue_signal_square": 36.288026
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.454545,
+        "freehit": 1.272727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -2.424242,
+      "gameweek": 31,
+      "neutral": -0.863636,
+      "opponent": -0.863636,
+      "promised": 1.010491,
+      "season": "2022-23",
+      "signal_cross": 99.725647,
+      "signal_square": 77.394812,
+      "signal_windows": 136,
+      "venue": -0.227273,
+      "venue_signal_cross": 51.262602,
+      "venue_signal_square": 26.241677
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.159091,
+        "freehit": 3.454545
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 8.939394,
+      "gameweek": 32,
+      "neutral": 17.060606,
+      "opponent": 18.242424,
+      "promised": 6.254113,
+      "season": "2022-23",
+      "signal_cross": 121.325394,
+      "signal_square": 89.230598,
+      "signal_windows": 135,
+      "venue": 4.742424,
+      "venue_signal_cross": 42.678159,
+      "venue_signal_square": 19.958955
+    },
+    {
+      "alone": {
+        "3xc": 0.227273,
+        "bboost": 0.931818,
+        "freehit": 1.545455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 7.181818,
+      "gameweek": 33,
+      "neutral": 1.651515,
+      "opponent": -3.439394,
+      "promised": 2.238781,
+      "season": "2022-23",
+      "signal_cross": 97.040237,
+      "signal_square": 72.199881,
+      "signal_windows": 137,
+      "venue": 6.469697,
+      "venue_signal_cross": 39.444454,
+      "venue_signal_square": 17.755923
+    },
+    {
+      "alone": {
+        "3xc": -0.545455,
+        "bboost": 0.0,
+        "freehit": -0.818182
+      },
+      "changed_calendars": 0.090909,
+      "every_club_once": false,
+      "five_weeks": 3.636364,
+      "gameweek": 34,
+      "neutral": 0.0,
+      "opponent": -0.090909,
+      "promised": 0.096571,
+      "season": "2022-23",
+      "signal_cross": 66.884204,
+      "signal_square": 57.045918,
+      "signal_windows": 112,
+      "venue": 0.0,
+      "venue_signal_cross": 28.683135,
+      "venue_signal_square": 14.411795
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 1.568182,
+        "freehit": 10.090909
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": null,
+      "gameweek": 35,
+      "neutral": 8.772727,
+      "opponent": 8.772727,
+      "promised": 1.415338,
+      "season": "2022-23",
+      "signal_cross": 75.140693,
+      "signal_square": 66.430954,
+      "signal_windows": 146,
+      "venue": -0.227273,
+      "venue_signal_cross": 35.528311,
+      "venue_signal_square": 25.089353
+    },
+    {
+      "alone": {
+        "3xc": 1.25,
+        "bboost": 2.090909,
+        "freehit": -2.090909
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -5.0,
+      "gameweek": 8,
+      "neutral": -1.659091,
+      "opponent": -1.659091,
+      "promised": 3.194976,
+      "season": "2023-24",
+      "signal_cross": 124.619857,
+      "signal_square": 97.212982,
+      "signal_windows": 200,
+      "venue": 7.431818,
+      "venue_signal_cross": 13.196079,
+      "venue_signal_square": 5.556775
+    },
+    {
+      "alone": {
+        "3xc": -7.909091,
+        "bboost": 1.909091,
+        "freehit": -0.977273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -7.127273,
+      "gameweek": 9,
+      "neutral": -6.613636,
+      "opponent": -9.25,
+      "promised": 2.93336,
+      "season": "2023-24",
+      "signal_cross": 96.492544,
+      "signal_square": 91.027632,
+      "signal_windows": 201,
+      "venue": -2.613636,
+      "venue_signal_cross": 23.42433,
+      "venue_signal_square": 8.456559
+    },
+    {
+      "alone": {
+        "3xc": 5.113636,
+        "bboost": 0.045455,
+        "freehit": -3.386364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -4.727273,
+      "gameweek": 10,
+      "neutral": -3.227273,
+      "opponent": -3.318182,
+      "promised": 2.551637,
+      "season": "2023-24",
+      "signal_cross": 22.175847,
+      "signal_square": 77.304965,
+      "signal_windows": 194,
+      "venue": 4.363636,
+      "venue_signal_cross": 6.866147,
+      "venue_signal_square": 13.720081
+    },
+    {
+      "alone": {
+        "3xc": -5.886364,
+        "bboost": 1.159091,
+        "freehit": -1.545455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -5.381818,
+      "gameweek": 11,
+      "neutral": -3.727273,
+      "opponent": -5.727273,
+      "promised": 2.495917,
+      "season": "2023-24",
+      "signal_cross": 28.646553,
+      "signal_square": 89.050328,
+      "signal_windows": 191,
+      "venue": -4.477273,
+      "venue_signal_cross": 20.502273,
+      "venue_signal_square": 9.768496
+    },
+    {
+      "alone": {
+        "3xc": -3.363636,
+        "bboost": 1.75,
+        "freehit": 1.068182
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -4.563636,
+      "gameweek": 12,
+      "neutral": -4.454545,
+      "opponent": -3.909091,
+      "promised": 2.598273,
+      "season": "2023-24",
+      "signal_cross": 58.386723,
+      "signal_square": 81.961525,
+      "signal_windows": 190,
+      "venue": 0.727273,
+      "venue_signal_cross": 34.376357,
+      "venue_signal_square": 13.657672
+    },
+    {
+      "alone": {
+        "3xc": 2.409091,
+        "bboost": 1.5,
+        "freehit": 0.454545
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 2.188636,
+      "gameweek": 13,
+      "neutral": 2.0,
+      "opponent": 1.0,
+      "promised": 2.868994,
+      "season": "2023-24",
+      "signal_cross": 78.401734,
+      "signal_square": 86.707954,
+      "signal_windows": 197,
+      "venue": -1.5,
+      "venue_signal_cross": 34.413508,
+      "venue_signal_square": 15.005639
+    },
+    {
+      "alone": {
+        "3xc": -2.454545,
+        "bboost": 2.409091,
+        "freehit": 0.121212
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -1.742424,
+      "gameweek": 14,
+      "neutral": 1.70202,
+      "opponent": 1.065657,
+      "promised": 2.884202,
+      "season": "2023-24",
+      "signal_cross": 109.761868,
+      "signal_square": 63.147544,
+      "signal_windows": 176,
+      "venue": -0.025253,
+      "venue_signal_cross": 58.892818,
+      "venue_signal_square": 12.610826
+    },
+    {
+      "alone": {
+        "3xc": -0.924242,
+        "bboost": 1.409091,
+        "freehit": -1.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -4.70202,
+      "gameweek": 15,
+      "neutral": -0.924242,
+      "opponent": -0.924242,
+      "promised": 0.912334,
+      "season": "2023-24",
+      "signal_cross": 67.699257,
+      "signal_square": 57.419522,
+      "signal_windows": 161,
+      "venue": -1.924242,
+      "venue_signal_cross": 44.052817,
+      "venue_signal_square": 9.663385
+    },
+    {
+      "alone": {
+        "3xc": -0.068182,
+        "bboost": -2.80303,
+        "freehit": -11.545455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -13.861111,
+      "gameweek": 16,
+      "neutral": -14.621212,
+      "opponent": -14.621212,
+      "promised": 1.028405,
+      "season": "2023-24",
+      "signal_cross": 47.039589,
+      "signal_square": 56.72123,
+      "signal_windows": 147,
+      "venue": -5.348485,
+      "venue_signal_cross": 34.158294,
+      "venue_signal_square": 13.550484
+    },
+    {
+      "alone": {
+        "3xc": -3.863636,
+        "bboost": 1.363636,
+        "freehit": -4.363636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -1.795455,
+      "gameweek": 17,
+      "neutral": -5.575758,
+      "opponent": -5.575758,
+      "promised": 1.087102,
+      "season": "2023-24",
+      "signal_cross": 55.823467,
+      "signal_square": 52.955179,
+      "signal_windows": 149,
+      "venue": -1.257576,
+      "venue_signal_cross": 27.446847,
+      "venue_signal_square": 14.813123
+    },
+    {
+      "alone": {
+        "3xc": -2.840909,
+        "bboost": 1.363636,
+        "freehit": 0.886364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 1.054545,
+      "gameweek": 18,
+      "neutral": 1.045455,
+      "opponent": 2.045455,
+      "promised": 2.380634,
+      "season": "2023-24",
+      "signal_cross": 47.690415,
+      "signal_square": 53.60632,
+      "signal_windows": 172,
+      "venue": 6.181818,
+      "venue_signal_cross": 32.89996,
+      "venue_signal_square": 17.549567
+    },
+    {
+      "alone": {
+        "3xc": -2.886364,
+        "bboost": 1.113636,
+        "freehit": 1.022727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 2.545455,
+      "gameweek": 19,
+      "neutral": -0.113636,
+      "opponent": -1.386364,
+      "promised": 2.421319,
+      "season": "2023-24",
+      "signal_cross": 59.484057,
+      "signal_square": 57.161298,
+      "signal_windows": 184,
+      "venue": 0.431818,
+      "venue_signal_cross": 33.856998,
+      "venue_signal_square": 17.849934
+    },
+    {
+      "alone": {
+        "3xc": -3.181818,
+        "bboost": 1.022727,
+        "freehit": -3.113636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -1.490909,
+      "gameweek": 20,
+      "neutral": -1.727273,
+      "opponent": -1.727273,
+      "promised": 2.158901,
+      "season": "2023-24",
+      "signal_cross": 105.27308,
+      "signal_square": 47.481767,
+      "signal_windows": 186,
+      "venue": 2.545455,
+      "venue_signal_cross": 40.52828,
+      "venue_signal_square": 13.979883
+    },
+    {
+      "alone": {
+        "3xc": -0.75,
+        "bboost": 2.295455,
+        "freehit": 0.977273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 0.863636,
+      "gameweek": 21,
+      "neutral": 7.613636,
+      "opponent": 7.613636,
+      "promised": 2.508338,
+      "season": "2023-24",
+      "signal_cross": 55.339502,
+      "signal_square": 58.504513,
+      "signal_windows": 201,
+      "venue": -1.840909,
+      "venue_signal_cross": -3.139342,
+      "venue_signal_square": 17.510633
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": -0.340909,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -12.606061,
+      "gameweek": 22,
+      "neutral": -1.575758,
+      "opponent": -1.575758,
+      "promised": 0.992271,
+      "season": "2023-24",
+      "signal_cross": 39.485445,
+      "signal_square": 33.957497,
+      "signal_windows": 147,
+      "venue": -3.166667,
+      "venue_signal_cross": -23.463411,
+      "venue_signal_square": 11.20483
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 2.636364,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -1.0,
+      "gameweek": 23,
+      "neutral": 1.242424,
+      "opponent": 1.242424,
+      "promised": 0.606285,
+      "season": "2023-24",
+      "signal_cross": 64.680119,
+      "signal_square": 30.352164,
+      "signal_windows": 129,
+      "venue": 1.106061,
+      "venue_signal_cross": -16.460201,
+      "venue_signal_square": 10.983408
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": -0.090909,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 9.171717,
+      "gameweek": 24,
+      "neutral": 0.636364,
+      "opponent": 1.272727,
+      "promised": 0.938155,
+      "season": "2023-24",
+      "signal_cross": 83.930931,
+      "signal_square": 38.590147,
+      "signal_windows": 134,
+      "venue": -0.227273,
+      "venue_signal_cross": -6.752591,
+      "venue_signal_square": 9.210872
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.0,
+        "freehit": -3.0
+      },
+      "changed_calendars": 0.909091,
+      "every_club_once": false,
+      "five_weeks": -9.606061,
+      "gameweek": 25,
+      "neutral": -3.181818,
+      "opponent": -2.909091,
+      "promised": 5.8428,
+      "season": "2023-24",
+      "signal_cross": 77.534213,
+      "signal_square": 26.635737,
+      "signal_windows": 122,
+      "venue": -4.181818,
+      "venue_signal_cross": 4.951972,
+      "venue_signal_square": 6.513047
+    },
+    {
+      "alone": {
+        "3xc": 0.424242,
+        "bboost": 0.515152,
+        "freehit": -3.090909
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 0.992424,
+      "gameweek": 26,
+      "neutral": -1.727273,
+      "opponent": -1.545455,
+      "promised": 1.720681,
+      "season": "2023-24",
+      "signal_cross": 1.437136,
+      "signal_square": 6.523445,
+      "signal_windows": 59,
+      "venue": 0.5,
+      "venue_signal_cross": 6.178695,
+      "venue_signal_square": 1.852094
+    },
+    {
+      "alone": {
+        "3xc": 1.454545,
+        "bboost": -0.636364,
+        "freehit": -0.272727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -2.818182,
+      "gameweek": 27,
+      "neutral": -1.80303,
+      "opponent": -0.984848,
+      "promised": 0.831485,
+      "season": "2023-24",
+      "signal_cross": -9.422157,
+      "signal_square": 13.487778,
+      "signal_windows": 72,
+      "venue": -0.80303,
+      "venue_signal_cross": 4.489179,
+      "venue_signal_square": 2.911761
+    },
+    {
+      "alone": {
+        "3xc": -1.272727,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 4.424242,
+      "gameweek": 28,
+      "neutral": -0.227273,
+      "opponent": -0.954545,
+      "promised": 0.459009,
+      "season": "2023-24",
+      "signal_cross": -8.777438,
+      "signal_square": 14.875904,
+      "signal_windows": 64,
+      "venue": 0.045455,
+      "venue_signal_cross": 13.413119,
+      "venue_signal_square": 2.437193
+    },
+    {
+      "alone": {
+        "3xc": 8.25,
+        "bboost": -1.0,
+        "freehit": 2.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 3.509091,
+      "gameweek": 29,
+      "neutral": 2.340909,
+      "opponent": 2.340909,
+      "promised": 1.479408,
+      "season": "2023-24",
+      "signal_cross": 14.673757,
+      "signal_square": 13.713182,
+      "signal_windows": 77,
+      "venue": 11.204545,
+      "venue_signal_cross": 19.227199,
+      "venue_signal_square": 2.757726
+    },
+    {
+      "alone": {
+        "3xc": 5.25,
+        "bboost": 0.363636,
+        "freehit": -1.318182
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 5.159091,
+      "gameweek": 30,
+      "neutral": 4.568182,
+      "opponent": 3.568182,
+      "promised": 2.659506,
+      "season": "2023-24",
+      "signal_cross": 52.50749,
+      "signal_square": 56.470611,
+      "signal_windows": 205,
+      "venue": 3.113636,
+      "venue_signal_cross": 12.967595,
+      "venue_signal_square": 7.839735
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": -0.75,
+        "freehit": -3.363636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -6.818182,
+      "gameweek": 31,
+      "neutral": -1.363636,
+      "opponent": -1.181818,
+      "promised": 1.210049,
+      "season": "2023-24",
+      "signal_cross": 19.743572,
+      "signal_square": 34.271221,
+      "signal_windows": 123,
+      "venue": -2.0,
+      "venue_signal_cross": 10.935055,
+      "venue_signal_square": 5.544411
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.878788,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 1.090909,
+      "gameweek": 32,
+      "neutral": 0.272727,
+      "opponent": 0.545455,
+      "promised": 0.336779,
+      "season": "2023-24",
+      "signal_cross": 6.911412,
+      "signal_square": 32.800236,
+      "signal_windows": 106,
+      "venue": -0.545455,
+      "venue_signal_cross": 1.249074,
+      "venue_signal_square": 4.233686
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": -0.242424,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -0.575758,
+      "gameweek": 33,
+      "neutral": 6.909091,
+      "opponent": 4.090909,
+      "promised": 0.615896,
+      "season": "2023-24",
+      "signal_cross": 7.901103,
+      "signal_square": 24.249296,
+      "signal_windows": 112,
+      "venue": -1.090909,
+      "venue_signal_cross": 8.833403,
+      "venue_signal_square": 4.961769
+    },
+    {
+      "alone": {
+        "3xc": -0.545455,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.818182,
+      "every_club_once": false,
+      "five_weeks": 3.363636,
+      "gameweek": 34,
+      "neutral": 4.545455,
+      "opponent": 5.636364,
+      "promised": 0.175968,
+      "season": "2023-24",
+      "signal_cross": 24.299194,
+      "signal_square": 10.469653,
+      "signal_windows": 68,
+      "venue": 4.545455,
+      "venue_signal_cross": 0.036019,
+      "venue_signal_square": 2.439258
+    },
+    {
+      "alone": {
+        "3xc": 1.181818,
+        "bboost": 0.454545,
+        "freehit": -5.272727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": null,
+      "gameweek": 35,
+      "neutral": 1.772727,
+      "opponent": -14.590909,
+      "promised": 2.431486,
+      "season": "2023-24",
+      "signal_cross": 92.227477,
+      "signal_square": 45.590345,
+      "signal_windows": 142,
+      "venue": 0.0,
+      "venue_signal_cross": 39.125949,
+      "venue_signal_square": 8.029904
+    },
+    {
+      "alone": {
+        "3xc": -1.840909,
+        "bboost": 0.704545,
+        "freehit": 7.795455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 5.254545,
+      "gameweek": 8,
+      "neutral": 9.659091,
+      "opponent": 8.295455,
+      "promised": 2.844991,
+      "season": "2024-25",
+      "signal_cross": 68.806855,
+      "signal_square": 61.21706,
+      "signal_windows": 213,
+      "venue": 8.681818,
+      "venue_signal_cross": 17.251691,
+      "venue_signal_square": 4.835547
+    },
+    {
+      "alone": {
+        "3xc": 1.977273,
+        "bboost": 0.931818,
+        "freehit": 14.795455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 15.309091,
+      "gameweek": 9,
+      "neutral": 13.977273,
+      "opponent": 15.25,
+      "promised": 4.386483,
+      "season": "2024-25",
+      "signal_cross": 30.721122,
+      "signal_square": 69.161158,
+      "signal_windows": 207,
+      "venue": 4.568182,
+      "venue_signal_cross": 16.03298,
+      "venue_signal_square": 7.72831
+    },
+    {
+      "alone": {
+        "3xc": -0.795455,
+        "bboost": 3.454545,
+        "freehit": -2.545455
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -1.327273,
+      "gameweek": 10,
+      "neutral": -1.068182,
+      "opponent": -3.522727,
+      "promised": 2.15211,
+      "season": "2024-25",
+      "signal_cross": 4.59203,
+      "signal_square": 65.177619,
+      "signal_windows": 206,
+      "venue": 5.772727,
+      "venue_signal_cross": 4.184714,
+      "venue_signal_square": 5.987618
+    },
+    {
+      "alone": {
+        "3xc": -0.681818,
+        "bboost": -0.704545,
+        "freehit": -4.613636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 0.166667,
+      "gameweek": 11,
+      "neutral": -0.090909,
+      "opponent": -2.272727,
+      "promised": 1.821585,
+      "season": "2024-25",
+      "signal_cross": 69.646658,
+      "signal_square": 70.586814,
+      "signal_windows": 205,
+      "venue": 0.272727,
+      "venue_signal_cross": 25.589272,
+      "venue_signal_square": 15.824081
+    },
+    {
+      "alone": {
+        "3xc": -0.939394,
+        "bboost": 1.772727,
+        "freehit": 0.212121
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 7.142045,
+      "gameweek": 12,
+      "neutral": 2.050505,
+      "opponent": 2.050505,
+      "promised": 1.255853,
+      "season": "2024-25",
+      "signal_cross": 54.829988,
+      "signal_square": 50.699167,
+      "signal_windows": 180,
+      "venue": 6.914141,
+      "venue_signal_cross": 15.394708,
+      "venue_signal_square": 11.154987
+    },
+    {
+      "alone": {
+        "3xc": -5.545455,
+        "bboost": -1.477273,
+        "freehit": -1.242424
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -10.191288,
+      "gameweek": 13,
+      "neutral": -7.525253,
+      "opponent": -7.525253,
+      "promised": 1.569303,
+      "season": "2024-25",
+      "signal_cross": 79.58116,
+      "signal_square": 42.659173,
+      "signal_windows": 169,
+      "venue": -4.434343,
+      "venue_signal_cross": 25.642093,
+      "venue_signal_square": 6.591617
+    },
+    {
+      "alone": {
+        "3xc": -8.272727,
+        "bboost": 0.060606,
+        "freehit": 2.757576
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -1.780303,
+      "gameweek": 14,
+      "neutral": -10.818182,
+      "opponent": -6.818182,
+      "promised": 1.929758,
+      "season": "2024-25",
+      "signal_cross": 32.329029,
+      "signal_square": 45.306446,
+      "signal_windows": 176,
+      "venue": -10.272727,
+      "venue_signal_cross": 1.963419,
+      "venue_signal_square": 6.961358
+    },
+    {
+      "alone": {
+        "3xc": -2.636364,
+        "bboost": 0.295455,
+        "freehit": 0.636364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 6.690909,
+      "gameweek": 15,
+      "neutral": -2.613636,
+      "opponent": -2.613636,
+      "promised": 3.219598,
+      "season": "2024-25",
+      "signal_cross": 15.89842,
+      "signal_square": 52.433301,
+      "signal_windows": 168,
+      "venue": -1.068182,
+      "venue_signal_cross": 1.003861,
+      "venue_signal_square": 14.855138
+    },
+    {
+      "alone": {
+        "3xc": -0.568182,
+        "bboost": -1.522727,
+        "freehit": 3.25
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 7.618182,
+      "gameweek": 16,
+      "neutral": -1.659091,
+      "opponent": -0.931818,
+      "promised": 3.14598,
+      "season": "2024-25",
+      "signal_cross": -17.866834,
+      "signal_square": 68.915512,
+      "signal_windows": 200,
+      "venue": -1.386364,
+      "venue_signal_cross": -28.406787,
+      "venue_signal_square": 17.953141
+    },
+    {
+      "alone": {
+        "3xc": -2.477273,
+        "bboost": 0.931818,
+        "freehit": 3.113636
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 2.381818,
+      "gameweek": 17,
+      "neutral": 2.386364,
+      "opponent": 3.204545,
+      "promised": 3.052915,
+      "season": "2024-25",
+      "signal_cross": 35.88978,
+      "signal_square": 74.337454,
+      "signal_windows": 200,
+      "venue": -0.568182,
+      "venue_signal_cross": -10.392722,
+      "venue_signal_square": 10.698015
+    },
+    {
+      "alone": {
+        "3xc": 0.818182,
+        "bboost": -0.136364,
+        "freehit": 7.477273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 4.509091,
+      "gameweek": 18,
+      "neutral": 8.795455,
+      "opponent": 7.159091,
+      "promised": 2.78402,
+      "season": "2024-25",
+      "signal_cross": 104.708273,
+      "signal_square": 69.900585,
+      "signal_windows": 196,
+      "venue": 4.75,
+      "venue_signal_cross": -2.321239,
+      "venue_signal_square": 4.804778
+    },
+    {
+      "alone": {
+        "3xc": -3.568182,
+        "bboost": -2.113636,
+        "freehit": 7.25
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": 9.290909,
+      "gameweek": 19,
+      "neutral": -2.977273,
+      "opponent": 6.295455,
+      "promised": 1.825115,
+      "season": "2024-25",
+      "signal_cross": 50.892581,
+      "signal_square": 67.971209,
+      "signal_windows": 201,
+      "venue": -1.136364,
+      "venue_signal_cross": -23.065137,
+      "venue_signal_square": 4.480454
+    },
+    {
+      "alone": {
+        "3xc": -0.772727,
+        "bboost": -1.0,
+        "freehit": -3.477273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": -2.318182,
+      "gameweek": 20,
+      "neutral": -4.159091,
+      "opponent": -4.340909,
+      "promised": 3.806406,
+      "season": "2024-25",
+      "signal_cross": 29.478683,
+      "signal_square": 75.244469,
+      "signal_windows": 201,
+      "venue": -0.159091,
+      "venue_signal_cross": -15.556482,
+      "venue_signal_square": 2.989711
+    },
+    {
+      "alone": {
+        "3xc": -2.045455,
+        "bboost": -1.909091,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -11.954545,
+      "gameweek": 21,
+      "neutral": -0.848485,
+      "opponent": -4.212121,
+      "promised": 1.186918,
+      "season": "2024-25",
+      "signal_cross": 45.440226,
+      "signal_square": 70.0496,
+      "signal_windows": 169,
+      "venue": 2.560606,
+      "venue_signal_cross": -5.561119,
+      "venue_signal_square": 1.242286
+    },
+    {
+      "alone": {
+        "3xc": -2.272727,
+        "bboost": -1.318182,
+        "freehit": 0.090909
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -3.439394,
+      "gameweek": 22,
+      "neutral": -4.939394,
+      "opponent": -4.939394,
+      "promised": 1.237715,
+      "season": "2024-25",
+      "signal_cross": 44.540741,
+      "signal_square": 54.561474,
+      "signal_windows": 162,
+      "venue": 0.424242,
+      "venue_signal_cross": -7.574561,
+      "venue_signal_square": 1.621146
+    },
+    {
+      "alone": {
+        "3xc": -2.159091,
+        "bboost": -0.022727,
+        "freehit": -5.181818
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -7.992424,
+      "gameweek": 23,
+      "neutral": 0.818182,
+      "opponent": -5.0,
+      "promised": 1.084431,
+      "season": "2024-25",
+      "signal_cross": 25.902463,
+      "signal_square": 40.372035,
+      "signal_windows": 159,
+      "venue": -3.090909,
+      "venue_signal_cross": -2.924329,
+      "venue_signal_square": 0.294903
+    },
+    {
+      "alone": {
+        "3xc": 0.272727,
+        "bboost": 0.090909,
+        "freehit": -13.636364
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -8.575758,
+      "gameweek": 24,
+      "neutral": -7.863636,
+      "opponent": -15.409091,
+      "promised": 2.554614,
+      "season": "2024-25",
+      "signal_cross": 52.779188,
+      "signal_square": 48.543582,
+      "signal_windows": 159,
+      "venue": -2.409091,
+      "venue_signal_cross": 0.277756,
+      "venue_signal_square": 0.48172
+    },
+    {
+      "alone": {
+        "3xc": 0.0,
+        "bboost": 0.704545,
+        "freehit": 0.242424
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -0.060606,
+      "gameweek": 25,
+      "neutral": 0.545455,
+      "opponent": 0.545455,
+      "promised": 1.610971,
+      "season": "2024-25",
+      "signal_cross": 25.719819,
+      "signal_square": 39.710689,
+      "signal_windows": 168,
+      "venue": -7.454545,
+      "venue_signal_cross": -3.043629,
+      "venue_signal_square": 1.279949
+    },
+    {
+      "alone": {
+        "3xc": 3.227273,
+        "bboost": 0.818182,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 5.386364,
+      "gameweek": 26,
+      "neutral": 4.030303,
+      "opponent": 4.030303,
+      "promised": 1.456146,
+      "season": "2024-25",
+      "signal_cross": 33.624701,
+      "signal_square": 40.328477,
+      "signal_windows": 157,
+      "venue": 0.166667,
+      "venue_signal_cross": -3.459273,
+      "venue_signal_square": 2.254489
+    },
+    {
+      "alone": {
+        "3xc": 5.977273,
+        "bboost": -0.636364,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 7.318182,
+      "gameweek": 27,
+      "neutral": 5.787879,
+      "opponent": 5.424242,
+      "promised": 1.802002,
+      "season": "2024-25",
+      "signal_cross": 32.828756,
+      "signal_square": 40.289081,
+      "signal_windows": 150,
+      "venue": -1.348485,
+      "venue_signal_cross": 4.56918,
+      "venue_signal_square": 0.557846
+    },
+    {
+      "alone": {
+        "3xc": 8.333333,
+        "bboost": 1.787879,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 16.44697,
+      "gameweek": 28,
+      "neutral": 9.30303,
+      "opponent": 9.30303,
+      "promised": 1.687226,
+      "season": "2024-25",
+      "signal_cross": 55.876087,
+      "signal_square": 46.019897,
+      "signal_windows": 157,
+      "venue": 0.757576,
+      "venue_signal_cross": 12.357701,
+      "venue_signal_square": 1.480973
+    },
+    {
+      "alone": {
+        "3xc": -1.477273,
+        "bboost": 2.795455,
+        "freehit": 1.75
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 0.568182,
+      "gameweek": 29,
+      "neutral": 0.886364,
+      "opponent": 1.613636,
+      "promised": 2.38856,
+      "season": "2024-25",
+      "signal_cross": 46.575612,
+      "signal_square": 37.996101,
+      "signal_windows": 155,
+      "venue": -0.651515,
+      "venue_signal_cross": 9.827675,
+      "venue_signal_square": 1.172169
+    },
+    {
+      "alone": {
+        "3xc": -0.545455,
+        "bboost": 0.590909,
+        "freehit": 5.272727
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 3.267677,
+      "gameweek": 30,
+      "neutral": 1.0,
+      "opponent": 2.909091,
+      "promised": 0.501135,
+      "season": "2024-25",
+      "signal_cross": 31.779416,
+      "signal_square": 34.964158,
+      "signal_windows": 143,
+      "venue": 0.227273,
+      "venue_signal_cross": 7.019799,
+      "venue_signal_square": 1.052456
+    },
+    {
+      "alone": {
+        "3xc": -0.318182,
+        "bboost": -1.272727,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.909091,
+      "every_club_once": false,
+      "five_weeks": 4.287879,
+      "gameweek": 31,
+      "neutral": 6.318182,
+      "opponent": 0.954545,
+      "promised": 0.392678,
+      "season": "2024-25",
+      "signal_cross": 50.991922,
+      "signal_square": 39.963237,
+      "signal_windows": 147,
+      "venue": 3.318182,
+      "venue_signal_cross": 4.44833,
+      "venue_signal_square": 0.865068
+    },
+    {
+      "alone": {
+        "3xc": -0.477273,
+        "bboost": 0.5,
+        "freehit": 0.0
+      },
+      "changed_calendars": 0.818182,
+      "every_club_once": false,
+      "five_weeks": 4.454545,
+      "gameweek": 32,
+      "neutral": 2.818182,
+      "opponent": 2.818182,
+      "promised": 0.336671,
+      "season": "2024-25",
+      "signal_cross": 36.081994,
+      "signal_square": 41.455226,
+      "signal_windows": 138,
+      "venue": 2.454545,
+      "venue_signal_cross": 2.624099,
+      "venue_signal_square": 1.037299
+    },
+    {
+      "alone": {
+        "3xc": -0.340909,
+        "bboost": 0.0,
+        "freehit": 0.0
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": 1.151515,
+      "gameweek": 33,
+      "neutral": 0.727273,
+      "opponent": 0.727273,
+      "promised": 0.157022,
+      "season": "2024-25",
+      "signal_cross": 65.208296,
+      "signal_square": 45.004759,
+      "signal_windows": 162,
+      "venue": -0.636364,
+      "venue_signal_cross": 6.691265,
+      "venue_signal_square": 2.172372
+    },
+    {
+      "alone": {
+        "3xc": 4.5,
+        "bboost": 1.068182,
+        "freehit": -3.704545
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": false,
+      "five_weeks": -0.509091,
+      "gameweek": 34,
+      "neutral": 1.045455,
+      "opponent": 1.136364,
+      "promised": 1.554425,
+      "season": "2024-25",
+      "signal_cross": 67.366652,
+      "signal_square": 41.934056,
+      "signal_windows": 156,
+      "venue": 1.909091,
+      "venue_signal_cross": 10.38859,
+      "venue_signal_square": 1.722465
+    },
+    {
+      "alone": {
+        "3xc": -1.977273,
+        "bboost": 1.386364,
+        "freehit": 3.977273
+      },
+      "changed_calendars": 1.0,
+      "every_club_once": true,
+      "five_weeks": null,
+      "gameweek": 35,
+      "neutral": -0.159091,
+      "opponent": 2.022727,
+      "promised": 2.009624,
+      "season": "2024-25",
+      "signal_cross": 38.261439,
+      "signal_square": 69.092194,
+      "signal_windows": 204,
+      "venue": 2.295455,
+      "venue_signal_cross": 8.15239,
+      "venue_signal_square": 3.468699
+    }
+  ],
+  "g1_signal": {
+    "by_season": {
+      "2021-22": 1.071419,
+      "2022-23": 0.727537,
+      "2023-24": 1.053035,
+      "2024-25": 0.80623
+    },
+    "folds": 112,
+    "interval": [
+      0.709747,
+      0.99562
+    ],
+    "positive_seasons": 4,
+    "slope": 0.871542
+  },
+  "g2_calendar": {
+    "by_season": {
+      "2021-22": 1.547529,
+      "2022-23": 2.334867,
+      "2023-24": -1.479257,
+      "2024-25": 0.57693
+    },
+    "detectable_effect": 1.774326,
+    "folds": 112,
+    "interval": [
+      -0.535998,
+      1.562482
+    ],
+    "mean": 0.745017,
+    "positive_seasons": 3
+  },
+  "inputs": {
+    "component_handoff": {
+      "manifest_sha256": "1a06b69abb3d7fe98afde6983885a9a7723463d351a2432dc9e0a11082f5eba8",
+      "model_version": "phase_c_control_components_v1",
+      "producer_repository_commit": "a43c0ec558f43750cf9311eabd14c216c27a3014",
+      "roster_sha256": "3ef0c5717fa63c3c4772512f019cd750d3fae6cd9a7567d20dd4bfa24003678e",
+      "table_sha256": "b05f10c3fd3ab5058fe1ff720cc6ef0a4b1362a70a19dd979ad0eb0f47d12c01"
+    },
+    "prepared_at_utc": "2026-12-17T08:45:01+00:00",
+    "seconds": 1090.4,
+    "sha256": "6dda2a69287713fe6e0484376533532793f4eb46328cc2697d3a5c6ba3184f04",
+    "solver_limits": {
+      "solver_deterministic_time_limit": 5.0,
+      "solver_time_limit_seconds": 600.0
+    },
+    "solver_statuses": {
+      "FEASIBLE": 42,
+      "OPTIMAL": 1404
+    },
+    "squad_solves": 1446,
+    "squads_per_fold": 11
+  },
+  "locked_holdout_accessed": false,
+  "measurement_only": true,
+  "population": {
+    "folds_by_season": {
+      "2021-22": 28,
+      "2022-23": 28,
+      "2023-24": 28,
+      "2024-25": 28
+    },
+    "folds_with_one_match_for_every_club": 25,
+    "signal_player_windows_by_season": {
+      "2021-22": 2480,
+      "2022-23": 3886,
+      "2023-24": 4109,
+      "2024-25": 4908
+    }
+  },
+  "protocol": "docs/research/chip_week_choice_prereg.md",
+  "provenance": {
+    "archive_commit": "8c97b2adb123863c3dd581e730f1360e89815ac2",
+    "archive_manifest_sha256": "c792682c004ab480a902b4ec526b3872928081d169e988e51d0e67eae4df83dd",
+    "archive_repository": "vaastav/Fantasy-Premier-League",
+    "experiment_contract_version": "screening_doe_v1",
+    "feature_generation_contract_version": "form_window_v1",
+    "history_rows": 103848,
+    "history_seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25"
+    ],
+    "repository_commit": "ac248af72732a01884a7ab3054d5642efb2a555f",
+    "working_tree_dirty": false
+  },
+  "reported": {
+    "each_chip_alone": {
+      "3xc": {
+        "by_season": {
+          "2021-22": 1.013258,
+          "2022-23": -0.215639,
+          "2023-24": -0.379058,
+          "2024-25": -0.521645
+        },
+        "detectable_effect": 0.863771,
+        "folds": 112,
+        "interval": [
+          -0.487892,
+          0.529667
+        ],
+        "mean": -0.025771,
+        "positive_seasons": 1
+      },
+      "bboost": {
+        "by_season": {
+          "2021-22": 0.171266,
+          "2022-23": 0.642045,
+          "2023-24": 0.657738,
+          "2024-25": 0.206439
+        },
+        "detectable_effect": 0.33154,
+        "folds": 112,
+        "interval": [
+          0.171662,
+          0.561922
+        ],
+        "mean": 0.419372,
+        "positive_seasons": 4
+      },
+      "freehit": {
+        "by_season": {
+          "2021-22": 1.266504,
+          "2022-23": 1.60119,
+          "2023-24": -1.350379,
+          "2024-25": 0.864989
+        },
+        "detectable_effect": 1.321442,
+        "folds": 112,
+        "interval": [
+          -0.494853,
+          1.062527
+        ],
+        "mean": 0.595576,
+        "positive_seasons": 3
+      }
+    },
+    "five_weeks": {
+      "by_season": {
+        "2021-22": 1.157698,
+        "2022-23": 3.611813,
+        "2023-24": -1.831584,
+        "2024-25": 1.966508
+      },
+      "detectable_effect": 1.973575,
+      "folds": 108,
+      "interval": [
+        -0.19825,
+        2.119752
+      ],
+      "mean": 1.226108,
+      "positive_seasons": 3
+    },
+    "neutral_arm": {
+      "by_season": {
+        "2021-22": 1.385191,
+        "2022-23": 2.1011,
+        "2023-24": -0.638348,
+        "2024-25": 0.908099
+      },
+      "detectable_effect": 1.616017,
+      "folds": 112,
+      "interval": [
+        -0.312661,
+        1.586391
+      ],
+      "mean": 0.939011,
+      "positive_seasons": 3
+    },
+    "promised_gain": {
+      "by_season": {
+        "2021-22": 1.348281,
+        "2022-23": 1.918537,
+        "2023-24": 1.86872,
+        "2024-25": 1.919795
+      },
+      "detectable_effect": 0.448114,
+      "folds": 112,
+      "interval": [
+        1.465925,
+        1.989123
+      ],
+      "mean": 1.763833,
+      "positive_seasons": 4
+    },
+    "share_of_calendars_changed": 0.886364,
+    "venue_arm": {
+      "by_season": {
+        "2021-22": -0.419462,
+        "2022-23": 1.368416,
+        "2023-24": 0.399802,
+        "2024-25": 0.373467
+      },
+      "detectable_effect": 1.300187,
+      "folds": 112,
+      "interval": [
+        -0.540746,
+        0.996631
+      ],
+      "mean": 0.430556,
+      "positive_seasons": 3
+    },
+    "venue_signal": {
+      "by_season": {
+        "2021-22": 1.133986,
+        "2022-23": 0.839634,
+        "2023-24": 1.799635,
+        "2024-25": 0.524563
+      },
+      "folds": 112,
+      "interval": [
+        0.488505,
+        1.472057
+      ],
+      "positive_seasons": 4,
+      "slope": 0.99973
+    },
+    "windows_with_one_match_for_every_club": {
+      "by_season": {
+        "2021-22": -3.75,
+        "2022-23": 1.257576,
+        "2023-24": -1.479545,
+        "2024-25": 3.115909
+      },
+      "detectable_effect": 2.34252,
+      "folds": 25,
+      "interval": [
+        -1.375591,
+        1.38
+      ],
+      "mean": 0.505455,
+      "positive_seasons": 2
+    }
+  },
+  "repository_commit": "ac248af72732a01884a7ab3054d5642efb2a555f",
+  "scoring_seconds": 8.6,
+  "verdict": {
+    "calendar_may_use_the_opponent": true,
+    "g1_signal_passes": true,
+    "g2_calendar_passes": true
+  }
+}

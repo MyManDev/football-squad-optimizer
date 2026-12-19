@@ -1,5 +1,5 @@
 import { CHIP_COPY } from "../features/league/advice/chipCopy";
-import { CHIP_TIMING_COPY } from "../features/league/advice/chipTimingCopy";
+import { CHIP_CALENDAR_COPY } from "../features/league/chips/chipCalendarCopy";
 import { COMPUTE_COPY } from "../features/league/advice/computeCopy";
 import { EVIDENCE_COPY } from "../features/league/advice/evidenceCopy";
 import { TOP100_COPY } from "../features/league/advice/top100Copy";
@@ -26,7 +26,7 @@ export const CATALOGUES = {
   evidenceCopy: EVIDENCE_COPY,
   top100Copy: TOP100_COPY,
   chipCopy: CHIP_COPY,
-  chipTimingCopy: CHIP_TIMING_COPY,
+  chipCalendarCopy: CHIP_CALENDAR_COPY,
   computeCopy: COMPUTE_COPY,
   fixturesCopy: FIXTURES_COPY,
   xrayCopy: XRAY_COPY,

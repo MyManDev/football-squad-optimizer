@@ -28,11 +28,10 @@ import {
   type FplLeagueStandings,
 } from "../forwarder/documents";
 import type { HumanEntryView, Scoreboard } from "../types";
-import { LeagueMembersView } from "./LeagueMembersPage";
+import { LeagueMembersPage, LeagueMembersView } from "./LeagueMembersPage";
 import { MemberTopBar } from "./MemberTopBar";
 import { membersWithTable, useTableNow } from "./tableNow";
 import { playedBoard } from "./playedBoard";
-import { LeaguePage } from "./LeaguePage";
 
 afterEach(() => {
   cleanup();
@@ -126,7 +125,10 @@ describe("the weekly scoreboard and race", () => {
       ...mockLeagueMembersEnvelope,
       payload: scoreboard,
     });
-    page(<LeaguePage />, client);
+    // The League page's table reads each team's season for the chips it has left: here the
+    // game has none of them, and nothing is asked of the network for it.
+    vi.spyOn(forwarder, "entrySeason").mockResolvedValue({ ok: false, reason: "entry_not_found" });
+    page(<LeagueMembersPage />, client);
   }
 
   it("draws the game's advance and total with one read of standings and no bundles", async () => {
@@ -154,11 +156,7 @@ describe("the weekly scoreboard and race", () => {
     ).toBeInTheDocument();
     const race = leagueRace(board, VIEW.members, gameweek - 1, overlay)!;
     expect(race.gameweeks).toEqual([gameweek - 1, gameweek]);
-    expect(race.lines[0]).toMatchObject({
-      entryId: SECOND.entry_id,
-      ranks: [2, 1],
-      totals: [SECOND.total_points, SECOND.total_points! + 30],
-    });
+    expect(race.lines[0]).toMatchObject({ entryId: SECOND.entry_id, ranks: [2, 1] });
     expect(standings).toHaveBeenCalledTimes(1);
     await within(row).findByText("36");
     expect(within(row).getByText("113")).toBeVisible();

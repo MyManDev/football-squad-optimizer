@@ -9,7 +9,7 @@ import type { FixturesPayload } from "../../fixtures/types";
 import { scoreMemberWeek, type LiveWeekScore } from "../../liveScore/officialScoring";
 import type { LiveActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
-import { forecastSource } from "../device/chipForecast/member";
+import { clubIdsByName } from "../clubIds";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
 import { matchesOver } from "./matchPhase";
 import { memberLineup, type PlayedLineup } from "./memberLineup";
@@ -107,8 +107,8 @@ export function memberLiveScore({
   }
   const players = new Map(table.players.map((player) => [player.element_id, player]));
   if (players.size !== table.players.length) return { ok: false, reason: "pick_not_in_table" };
-  const calendar = forecastSource(fixtures);
-  if (calendar === null || calendar.unavailable_reason !== null) {
+  const clubIds = clubIdsByName(fixtures);
+  if (clubIds === null) {
     return { ok: false, reason: "club_not_in_calendar" };
   }
   const resolved = new Map<number, { position: Position; club: number }>();
@@ -118,7 +118,7 @@ export function memberLiveScore({
     if (player === undefined || !POSITIONS.includes(player.position)) {
       return { ok: false, reason: "pick_not_in_table" };
     }
-    const club = calendar.club_ids_by_name.get(player.team);
+    const club = clubIds.get(player.team);
     if (club === undefined) return { ok: false, reason: "club_not_in_calendar" };
     resolved.set(pick, { position: player.position as Position, club });
     names.set(pick, player.short_name.trim() || player.name);

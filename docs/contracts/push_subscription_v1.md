@@ -13,11 +13,12 @@ browser one notification for that week. The schema is closed; the examples are s
 | `language` | `tr` or `en`: the language the notification speaks. |
 | `league_id` | The league the member's page is under; `0` for a team opened on its own (`/entry/<id>`). |
 | `entry_id` | The member's FPL team number. With `league_id` it names the page a tap on the notification opens. |
+| `chip` | Optional: the chip the member's chip calendar plays, `gameweek` and `name` (`wildcard`, `freehit`, `bboost`, `3xc`). The page sends it once its calendar is worked out, and the notification of that gameweek names it. A request without it forgets the last one. |
 
 The Worker answers `204` when the row is kept or dropped, `400` with `{"error": <reason>}` for a
 request it cannot read, `405` for another method and `503` when its store is away. One endpoint
-is one row: a second request for the same endpoint replaces the language and the page, and
-the row's "last reminded" week is kept.
+is one row: a second request for the same endpoint replaces the language, the page and the
+chip, and the row's "last reminded" week is kept.
 
 `GET /api/v1/push/key` answers `{"contract_version": "push_key_v1", "public_key": <base64url
 P-256 point>}`: the VAPID public key a page passes to `pushManager.subscribe`.

@@ -5,17 +5,18 @@
  * league number, then the member the visitor said they are in it. Until then the first
  * item is 'Ligini bul': the league-number form with no league, or the "Sen kimsin?" step
  * of the league entered; 'Bu hafta' and 'Lig' are not there at all. Once both steps are
- * taken, LIVE (while the live week is played), LLMOPT and VS SQUADOPT lead to the claimed
- * member's tools. 'Bu hafta'
- * always means their own decision page (on a rival's page too). 'Lig' is the league's
- * member list, 'Lig Röntgeni' follows it in a league that has that page, and each of the
- * member's tools (the duel and the chips) is a page of its own under their page, and so is
- * their weekly suggestion history. The rule holds per league, so it stands unchanged with
- * many leagues published.
+ * taken, 'Bu hafta' leads the list and DecisionOPT follows it (the owner's order of
+ * 2026-12-18), then LIVE while the live week is played, then the league and the member's
+ * other pages. 'Bu hafta' always means their own decision page (on a rival's page too). 'Lig'
+ * is the league's member list, 'Lig Röntgeni' is the league's page beside it, and each of
+ * the member's tools (the duel and the chips) is a page of its own under their page, and so
+ * are VS SQUADOPT and their weekly suggestion history. The rule holds per league, so it
+ * stands unchanged with many leagues published.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
 import {
+  entryAddress,
   entryLiveAddress,
   FIND_YOURSELF,
   isMemberTool,
@@ -27,13 +28,12 @@ import {
   memberVsAddress,
   membersAddress,
   memberToolAddress,
-  MEMBER_TOOLS,
   xrayAddress,
   type IdentityStep,
   type MemberTool,
 } from "../../lib/leagueAddresses";
 
-/** The sidebar item of each of the member's tool pages, in the sidebar's order. */
+/** The sidebar item of each of the member's tool pages. */
 export const TOOL_NAV = {
   duel: "duel",
   chips: "chips",
@@ -156,9 +156,13 @@ export function navItems(
     if (entryId !== undefined) {
       const live = entryLiveAddress(entryId);
       const llmopt = llmoptAddress(0, entryId);
+      const week = entryAddress(entryId);
+      const chips = memberToolAddress(0, entryId, "chips");
       items.push(
-        { key: "live", to: live, active: pathname === live },
+        { key: "thisWeek", to: week, active: pathname === week },
         { key: "llmopt", to: llmopt, active: pathname === llmopt },
+        { key: "live", to: live, active: pathname === live },
+        { key: TOOL_NAV.chips, to: chips, active: pathname === chips },
       );
     }
     items.push({ key: "findLeague", to: "/", active: pathname === "/" });
@@ -182,18 +186,20 @@ export function navItems(
     const vs = memberVsAddress(leagueId, entryId);
     const llmopt = llmoptAddress(leagueId, entryId);
     const xray = xrayAddress(leagueId);
+    const tool = (name: MemberTool): NavItem => {
+      const page = memberToolAddress(leagueId, entryId, name);
+      return { key: TOOL_NAV[name], to: `${page}${plan}`, active: pathname === page };
+    };
     items.push(
-      { key: "live", to: live, active: pathname === live },
-      { key: "llmopt", to: llmopt, active: pathname === llmopt },
-      { key: "vsSquadopt", to: vs, active: pathname === vs },
       { key: "thisWeek", to: `${own}${plan}`, active: pathname === own },
+      { key: "llmopt", to: llmopt, active: pathname === llmopt },
+      { key: "live", to: live, active: pathname === live },
       { key: "league", to: league, active: pathname === league },
-      { key: "xray", to: xray, active: pathname === xray },
-      ...MEMBER_TOOLS.map((tool) => {
-        const page = memberToolAddress(leagueId, entryId, tool);
-        return { key: TOOL_NAV[tool], to: `${page}${plan}`, active: pathname === page };
-      }),
+      { key: "vsSquadopt", to: vs, active: pathname === vs },
       { key: "history", to: history, active: pathname === history },
+      tool("duel"),
+      { key: "xray", to: xray, active: pathname === xray },
+      tool("chips"),
     );
   }
 

@@ -105,7 +105,7 @@ describe.each(["tr", "en"] as const)("failure sentences in %s", (language) => {
 
   it("says nothing of how long a computation takes", () => {
     const sentences = sentencesOf(copy);
-    expect(sentences).toContain(copy.notPrecomputed);
+    expect(sentences).toContain(copy.notComputable);
     expect(sentences).toContain(copy.failures.unknown);
     for (const sentence of sentences) {
       expect(sentence).not.toMatch(/saniye|dakika|\bseconds?\b|\bminutes?\b/i);

@@ -32,9 +32,13 @@ describe("a subscription request", () => {
       language: "tr",
       league_id: 352490,
       entry_id: 35249001,
+      chip_gameweek: null,
+      chip_name: null,
     });
     // A team on its own: league 0.
     assert.equal(subscriptionFrom({ ...body, league_id: 0 }).league_id, 0);
+    const played = subscriptionFrom({ ...body, chip: { gameweek: 17, name: "3xc" } });
+    assert.deepEqual([played.chip_gameweek, played.chip_name], [17, "3xc"]);
   });
 
   it("names the first thing wrong with a request", async () => {
@@ -50,6 +54,9 @@ describe("a subscription request", () => {
     refuses(() => subscriptionFrom({ ...body, league_id: -1 }), "league_id_refused");
     refuses(() => subscriptionFrom({ ...body, entry_id: 1.5 }), "entry_id_refused");
     refuses(() => subscriptionFrom({ ...body, entry_id: 0 }), "entry_id_refused");
+    for (const chip of ["3xc", { gameweek: 17 }, { gameweek: 17, name: "toString" }, { gameweek: 39, name: "3xc" }]) {
+      refuses(() => subscriptionFrom({ ...body, chip }), "chip_refused");
+    }
   });
 
   it("matches the committed contract: its examples pass the schema, a stripped one does not", async () => {
@@ -110,6 +117,16 @@ describe("the notification", () => {
       url: "https://squadopt.mymandev.com/league/352490/members/35249001",
       gameweek: 11,
     });
+  });
+
+  it("names the chip the member's calendar plays, in that gameweek alone", async () => {
+    assert.equal(message(17, "tr", "bboost").body, "Bu hafta Bench Boost oyna. Planın hazır.");
+    assert.equal(message(17, "en", "3xc").body, "Play your Triple Captain this week. Your plan is ready.");
+    const { body } = await subscriber();
+    const member = subscriptionFrom({ ...body, chip: { gameweek: 17, name: "wildcard" } });
+    assert.equal(payloadFor(17, member).body, "Bu hafta Wildcard oyna. Planın hazır.");
+    // The member has not looked since: last week's chip is not this week's.
+    assert.equal(payloadFor(18, member).body, "Planın hazır.");
   });
 
   it("knows which push service answers mean the subscription is gone", () => {

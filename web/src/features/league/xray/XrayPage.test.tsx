@@ -169,12 +169,12 @@ describe("Lig Röntgeni", () => {
     expect(first.getByText("10/10")).toBeTruthy();
     expect(first.getByText("£12,9")).toBeTruthy();
     expect(within(rows[19]!).getByText("1/10")).toBeTruthy();
+    // His price, and no points of his (the owner's choice of 2026-12-18).
     expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
       "Oyuncu",
       "Takım",
       "Değişim",
       "Fiyat",
-      "OH2",
     ]);
   });
 
@@ -212,14 +212,14 @@ describe("Lig Röntgeni", () => {
     expect(screen.queryByRole("heading", { name: "Kimsede olmayanlar" })).toBeNull();
   });
 
-  it("draws a player's season points and his share of the game's teams where published", async () => {
+  it("draws a player's share of the game's teams where published, and not his points", async () => {
     const { container } = mount({ figures: published });
-    await screen.findByRole("columnheader", { name: "Sezon" });
-    expect(screen.getByRole("columnheader", { name: "Oyun sahipliği" })).toBeTruthy();
+    await screen.findByRole("columnheader", { name: "Oyun sahipliği" });
+    expect(screen.queryByRole("columnheader", { name: "Sezon" })).toBeNull();
     const row = within(playerRows()[0]!);
-    // Player 1: 200 less three points, and seven tenths of a per cent of the game's teams.
-    expect(row.getByText("197")).toBeTruthy();
+    // Player 1: seven tenths of a per cent of the game's teams; his 197 points are not listed.
     expect(row.getByText(/%0,7/)).toBeTruthy();
+    expect(row.queryByText("197")).toBeNull();
     // The one per cent on the page is the game's ownership, and says so beside every sign.
     expect(container.textContent).toContain("%");
     expect(container.textContent).not.toMatch(AS_A_CHANCE);
@@ -228,30 +228,35 @@ describe("Lig Röntgeni", () => {
 
   it("adds the week being played to the season points of a capture from before it", async () => {
     // The capture's table is for the week shown, so its totals stop before that week.
+    const user = userEvent.setup();
     mount({ figures: published, table: { ...xrayTable(), gameweek: XRAY_LATEST } });
-    await screen.findByRole("columnheader", { name: "Sezon" });
-    const row = within(playerRows()[0]!);
-    // Player 1: the capture's 197 and the week's three.
-    await waitFor(() => expect(row.getByText("200")).toBeTruthy());
-    expect(row.queryByText("197")).toBeNull();
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("radio", { name: "Favoriler" }));
+    const heading = await screen.findByRole("heading", { name: "Kimsede olmayanlar" });
+    const card = within(within(heading.parentElement!).getAllByRole("listitem")[0]!);
+    // Player 17, in no squad of the week: the capture's 149 and the week's nine.
+    expect(card.getByText("Player 17")).toBeTruthy();
+    await waitFor(() => expect(card.getByText("158")).toBeTruthy());
+    expect(card.queryByText("149")).toBeNull();
   });
 
   it("writes the share as English writes it, under a Title Case label", async () => {
     mount({ figures: published, language: "en" });
     await screen.findByRole("columnheader", { name: "Game Ownership" });
-    expect(screen.getByRole("columnheader", { name: "Season" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Season" })).toBeNull();
     expect(within(playerRows()[0]!).getByText(/0\.7%/)).toBeTruthy();
   });
 
-  it("carries the two figures on a phone's card", async () => {
+  it("carries the price and the game's share on a phone's card, and no points", async () => {
     screenWhere(PHONE_QUERY);
     const { container } = mount({ figures: published });
     const opener = await screen.findByRole("button", { name: /Demir/ });
     const card = within(opener.closest("li")!);
-    await card.findByText("Sezon");
-    expect(card.getByText("152")).toBeTruthy();
-    expect(card.getByText("Oyun sahipliği")).toBeTruthy();
+    await card.findByText("Oyun sahipliği");
     expect(card.getByText("%11,2")).toBeTruthy();
+    expect(card.getByText("Fiyat")).toBeTruthy();
+    expect(card.queryByText("Sezon")).toBeNull();
+    expect(card.queryByText("152")).toBeNull();
     expect(container.textContent).not.toMatch(AS_A_CHANCE);
   });
 
@@ -379,7 +384,6 @@ describe("Lig Röntgeni", () => {
     // Gameweek 1 has no week before it: no change column, and nothing more to step back to.
     expect(screen.queryByRole("columnheader", { name: "Değişim" })).toBeNull();
     expect(previous.disabled).toBe(true);
-    expect(screen.getByRole("columnheader", { name: "OH1" })).toBeTruthy();
     // Its squads were read for the change already; only its points are new.
     expect(vi.mocked(forwarder.entryBundle)).toHaveBeenCalledTimes(20);
     expect(vi.mocked(forwarder.liveWeek).mock.calls.map(([week]) => week)).toEqual([2, 1]);
@@ -401,7 +405,7 @@ describe("Lig Röntgeni", () => {
     expect(within(card).getByText("3 takım arttı")).toBeTruthy();
     expect(within(card).getByText("Fiyat")).toBeTruthy();
     expect(within(card).getByText("£11,4")).toBeTruthy();
-    expect(within(card).getByText("OH2")).toBeTruthy();
+    expect(within(card).queryByText("OH2")).toBeNull();
     await user.click(opener);
     expect(within(card).getByRole("heading", { name: "Sahipler" })).toBeTruthy();
     expect(opener.closest("ul")!.children).toHaveLength(20);
@@ -500,19 +504,51 @@ describe("Lig Röntgeni", () => {
     const ranks = within(ranking!).getAllByRole("listitem");
     expect(ranks).toHaveLength(10);
     expect(ranks[0]!.textContent).toContain(names.get(XRAY_ENTRIES[9]!)!);
-    expect(ranks[0]!.textContent).toContain("3 niş oyuncu");
-    expect(ranks[1]!.textContent).toContain("2 niş oyuncu");
+    expect(ranks[0]!.textContent).toContain("2 niş oyuncu");
+    expect(ranks[1]!.textContent).toContain("1 niş oyuncu");
     expect(ranks[3]!.textContent).toContain("0 niş oyuncu");
     // The viewer's own row is marked as the league table marks it.
     const own = ranks.find((rank) => rank.getAttribute("aria-current") === "true")!;
     expect(own.textContent).toContain(names.get(XRAY_ENTRIES[0]!)!);
     const cards = [...picks!.children] as HTMLElement[];
-    expect(cards).toHaveLength(5);
-    // Three teams hold Demir: one too many for a niche pick.
-    expect(cards.some((card) => within(card).queryByText("Demir") !== null)).toBe(false);
-    const shared = cards.find((card) => within(card).queryByText("Player 34") !== null)!;
-    expect(within(shared).getByText("2/10")).toBeTruthy();
-    expect(within(within(shared).getByRole("list")).getAllByRole("listitem")).toHaveLength(2);
+    expect(cards).toHaveLength(4);
+    // Two of the ten teams hold Player 34: one too many for a niche pick in a league of ten.
+    expect(cards.some((card) => within(card).queryByText("Player 34") !== null)).toBe(false);
+    const rare = cards.find((card) => within(card).queryByText("Quill") !== null)!;
+    expect(within(rare).getByText("1/10")).toBeTruthy();
+    expect(within(within(rare).getByRole("list")).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("draws the first ten of a large league's ranking and the visitor's own row", async () => {
+    const template = mockLeagueMembersEnvelope.payload.members.find(
+      (member) => member.member_kind === "human",
+    )!;
+    const large = {
+      ...mockLeagueMembersEnvelope,
+      payload: {
+        ...mockLeagueMembersEnvelope.payload,
+        members: Array.from({ length: 30 }, (_, at) => ({
+          ...template,
+          entry_id: 70000 + at,
+          rank: at + 1,
+        })),
+      },
+    };
+    mount({
+      members: large,
+      viewer: 70025,
+      address: `/league/${LEAGUE.leagueId}/xray?tab=niche`,
+    });
+    await screen.findByRole("heading", { level: 2, name: copy.nicheRanking });
+    const [ranking] = screen.getAllByRole("list").filter((list) => list.closest("li") === null);
+    const ranks = within(ranking!).getAllByRole("listitem");
+    expect(ranks).toHaveLength(11);
+    expect(ranks.map((rank) => rank.getAttribute("aria-current"))).toEqual([
+      ...Array(10).fill(null),
+      "true",
+    ]);
+    // The own row keeps its place in the whole ranking.
+    expect(ranks[10]!.getAttribute("value")).toBe("26");
   });
 
   it("keeps the tab in the address", async () => {
@@ -534,7 +570,6 @@ describe("Lig Röntgeni", () => {
       "Teams",
       "Change",
       "Price",
-      "GW2",
     ]);
     expect(screen.getAllByRole("radio").map((radio) => radio.parentElement!.textContent)).toEqual([
       "Ownership",

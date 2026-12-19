@@ -36,8 +36,19 @@ from typing import Final
 import pandas as pd
 
 from squadopt.application.strategies.catalog import FORBIDDEN_TEXT_PATTERN
+from squadopt.contracts.advice_versions import (
+    MANAGERS_WORD_RULE_VERSION as MANAGERS_WORD_RULE_VERSION,
+)
 from squadopt.data._long_paths import addressable
 from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
+    FIXTURES_PAYLOAD,
+    fixture_snapshot,
+    short_name_roster,
+    team_codes,
+    team_names,
+)
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.data.sources.club_news import CLUB_NEWS_SOURCE, FixtureClubNewsProvider, RawDocument
 from squadopt.data.sources.club_news_capture import read_captured_documents, read_captured_responses
@@ -47,14 +58,6 @@ from squadopt.data.sources.club_news_coding import (
 )
 from squadopt.data.sources.club_news_metadata import PUBLICATION_SOURCES, publication_metadata
 from squadopt.data.sources.club_news_scope import FIXTURE_SCOPES, verified_fixture_scope
-from squadopt.data.sources.fpl_live import (
-    BOOTSTRAP_PAYLOAD,
-    FIXTURES_PAYLOAD,
-    fixture_snapshot,
-    short_name_roster,
-    team_codes,
-    team_names,
-)
 from squadopt.data.timestamps import as_instant
 from squadopt.features.rotation_evidence import (
     claim_fixture_calendar,
@@ -65,7 +68,6 @@ from squadopt.features.rotation_evidence_artifact import read_rotation_evidence_
 from squadopt.planning import FirstWeekExclusion
 
 # v3: a statement binds only when its quote is a whole sentence of the held source.
-MANAGERS_WORD_RULE_VERSION: Final = "managers_word_rule_v3"
 MANAGERS_WORD_FILE: Final = "hoca-sozu.json"
 """The file name of the switched-on plan beside a member's one-week baseline."""
 NOT_STARTING_DISPOSITIONS: Final[frozenset[str]] = frozenset({"stated_expected_absent"})

@@ -62,7 +62,9 @@ def markdown(result: dict[str, Any]) -> str:
             "The decision market uses the frozen four-season component-base handoff and "
             "its historical direct-control fallback. The in-season product "
             "[project](../../src/squadopt/live/recommendation.py) applies the availability rule. "
-            "The archive has no historical deadline flags.",
+            "The archive has no historical deadline flags. Unlike the earlier position study "
+            "(#1606), the member planner here receives no appearance probabilities for the "
+            "control chain or either paired arm. Expected points determine bench order.",
             "",
             "The reconstructable market is the frozen historical roster for each week. "
             "Prices come from the previous observation when available. The first row for a "
@@ -142,21 +144,27 @@ def markdown(result: dict[str, Any]) -> str:
         lines.append(f"| {count} | {count / inherited:.6f} | [{low:.6f}, {high:.6f}] |")
     if "closed_position_spread" in result:
         spread = result["closed_position_spread"]
+        factors = spread["factors"]
+        bootstrap = spread["bootstrap"]
+        low_q, high_q = bootstrap["quantiles"]
+        coverage = high_q - low_q
         lines.extend(
             [
                 "",
                 "## Spread from a previously measured forecast adjustment",
                 "",
                 "The [closed position-level adjustment](advice_position_levels.md) multiplies "
-                "forward expected points by 1.091 and goalkeeper expected points by 1.033. "
+                f"forward expected points by {factors['FWD']} and goalkeeper expected points by "
+                f"{factors['GK']} ({spread['factors_source']}). "
                 f"At each of the {spread['decisions']} inherited deadlines we replayed that one "
-                "decision on the identical control state, with seed zero and the original live "
-                "projection function. The following values describe sampling precision for that "
-                "particular pattern of weekly score changes.",
+                f"decision on the identical control state, with seed {spread['solver_seed']} and "
+                f"the original projection function. We used {spread['workers']} season workers. "
+                f"The adjustment changed {spread['changed_decisions']} full plans, counting "
+                "transfers, starters, bench order and both armbands even when points tied.",
                 "",
-                "| Reading | Sample SD of weekly paired differences (points) | "
-                "Half-width of 90% interval on the mean (points/decision) |",
-                "| --- | ---: | ---: |",
+                "| Reading | Nonzero weeks | Sample SD of weekly differences (points) | "
+                f"Half-width of {coverage:.0%} interval on the mean (points/decision) |",
+                "| --- | ---: | ---: | ---: |",
             ]
         )
         for channel, title in (
@@ -166,17 +174,26 @@ def markdown(result: dict[str, Any]) -> str:
         ):
             stats = spread["readings"][channel]
             lines.append(
-                f"| {title} | {stats['weekly_difference_sample_sd']:.6f} | "
+                f"| {title} | {stats['nonzero_weeks']} | "
+                f"{stats['weekly_difference_sample_sd']:.6f} | "
                 f"{stats['mean_interval_half_width_90']:.6f} |"
             )
         lines.extend(
             [
                 "",
-                "SD uses the 142 sample degrees of freedom. The half-width is half the distance "
-                "between the 5th and 95th percentiles of 10,000 bootstrap means, resampling whole "
-                "gameweeks within the four seasons with seed 20261206. Control-seed noise above "
+                f"SD uses {spread['decisions'] - 1} degrees of freedom. The half-width is half "
+                f"the distance between quantiles {low_q} and {high_q} of "
+                f"{bootstrap['draws']:,} bootstrap means with {bootstrap['method']} interpolation. "
+                f"The resampling unit is a {bootstrap['unit']} and the seed is "
+                f"{bootstrap['seed']}. Control-seed noise above "
                 "measures reproducibility. This replay measures the variability of different "
                 "weekly decisions on those same states. The original verdict stands.",
+                "",
+                "The measurement inputs retain `closed-position-differences.json`. Its rows "
+                "contain season, gameweek and the transfer, eleven-and-bench and full-plan "
+                f"differences ({bootstrap['contrast']}). Sort by season and gameweek and "
+                "serialize the array as compact JSON without a trailing newline. Its SHA-256 "
+                "must match `closed_position_spread.differences_sha256` in the record.",
             ]
         )
     lines.extend(
@@ -214,6 +231,7 @@ def markdown(result: dict[str, Any]) -> str:
             f"The two four-season passes took {timing['pass_wall_seconds'][0]:.2f} and "
             f"{timing['pass_wall_seconds'][1]:.2f} wall seconds including startup and reads.",
             "",
+            "Start with a clean checkout and set FOLDS and SCRATCH outside it. "
             "Prepare the decision tables from the original hash-pinned four-season handoff. "
             "The default plan witnesses are the tracked development prefix of the eleven-loss "
             "record. The input digest checks precede the first solve.",
@@ -222,9 +240,10 @@ def markdown(result: dict[str, Any]) -> str:
             'python -m scripts._advice_regret_folds --archive "$ARCHIVE" '
             '--directory "$FROZEN_HANDOFF" --output "$FOLDS"',
             'python -m scripts.measure_inherited_squad_folds --development "$FOLDS" '
-            '--archive "$ARCHIVE" --scratch "$SCRATCH"',
+            '--archive "$ARCHIVE" --scratch "$SCRATCH" --output "$SCRATCH/record"',
             'python -m scripts.measure_inherited_squad_folds --development "$FOLDS" '
-            '--archive "$ARCHIVE" --scratch "$SCRATCH" --position-spread',
+            '--archive "$ARCHIVE" --scratch "$SCRATCH" --output "$SCRATCH/record" '
+            "--position-spread",
             "```",
             "",
             "## Registering a future experiment",
