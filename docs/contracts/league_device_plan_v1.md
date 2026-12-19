@@ -163,6 +163,33 @@ the member's. A document from another capture than the member's page is still re
 the device solve. Because the address carries the digest, `web/public/_headers` lets a
 browser keep `/data/device/*` for a year.
 
+## The capture's longer windows (`horizon.json`)
+
+Since 18 December 2026 a publication also writes, beside the capture's table, the weeks a
+three- or five-week plan is solved over: `data/device/<source_snapshot_id>/horizon.json`, in
+the same envelope. Only a member who asks the device for a longer window reads it, so the
+table that LIVE pages and the chip calendar download stays one week long. No directory line
+names the file and no digest covers it: the page holds it to the table instead (below).
+
+The producer is `squadopt.application.device_plan.device_plan_horizon`, from the builder the
+service plans its own longer windows with (`member_horizon_builder`), and
+`league_publication.write_device_horizon` writes it once per capture, as it writes the player
+figures. A capture without a complete calendar for three weeks writes no file, and its
+members' blocks name no window. `PUBLISH_DEVICE_HORIZON` turns the file off.
+
+| Field | Meaning |
+| --- | --- |
+| `contract_version` | Exactly `league_device_horizon_v1`. |
+| `source_snapshot_id` | The capture the file was built from, the name of its directory. |
+| `windows` | The windows it supports: `[3]` or `[3, 5]`. |
+| `projection_horizon_fingerprint`, `post_processing_contract_version` | The projection the weeks were read from. |
+| `rules` | The member window policy as numbers: `max_transfers_per_gameweek` (1), `free_transfer_accrual` (1), `bench_weight`, `objective_weight_scale`, `horizon_discount_factor`, `banked_transfer_value_scaled` (0) and `acquisition_sell_on_fee`. |
+| `weeks[]` | One per gameweek from the capture's: `gameweek`, `discount_weight` (the week's integer weight on the objective) and `players`, one per table player in the table's order, each with `id`, `buy_tenths`, `expected_points`, `coefficients` and, where the projection states it, `appearance_probability`. |
+
+The first week is the table's own week: its points and coefficients are the table's, player
+for player, and every week's `buy_tenths` is the table's. A page refuses a file that breaks
+either, or that names another capture, and asks the service instead.
+
 ## Live entry inputs through the forwarder
 
 Since #983 step 3 the page has a client of the FPL forwarder
@@ -293,6 +320,10 @@ that document and changes the shared table in two ways, and nothing else:
 A players document older than the capture is not applied, and a table no newer document
 changes is solved exactly as published, so every parity test above holds for it.
 
+The longer windows' file takes the same changes before a three- or five-week solve: its first
+week's points and coefficients become the changed table's, and every week's `buy_tenths` the
+newer price. Its later weeks keep their published points.
+
 ## The member block
 
 | Field | Meaning |
@@ -303,6 +334,7 @@ changes is solved exactly as published, so every parity test above holds for it.
 | `sell_tenths` | Each held player's sale price in tenths, keyed by player id as text. Where the purchase prices were rebuilt, the game's selling rule on each player's purchase price at the capture's price; otherwise the current price less any per-player deduction the spending power takes. |
 | `purchase_tenths` | Present only where the purchase prices were rebuilt: what was paid for each held player, in tenths, keyed by player id as text. A page that reads a newer price applies the game's selling rule to it; at the capture's price the rule gives `sell_tenths`. Absent where the prices paid are not known, so no rule is applied to a fallback. |
 | `top100_weights` | Present where the shared document carries `rules.top100`: the weights it carries, so a page can offer them before it reads the document. |
+| `horizon` | Present where the publication wrote the capture's `horizon.json`: `{"windows": [3, 5]}`, the longer windows a page may ask the device for. |
 
 ## What holds the two solvers together
 
