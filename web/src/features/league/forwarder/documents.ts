@@ -20,6 +20,7 @@ export const BUNDLE_CONTRACT = "fpl_entry_bundle_v1";
 export const LIVE_CONTRACT = "week_live_v1";
 export const SEASON_CONTRACT = "fpl_entry_season_v1";
 export const EVENTS_CONTRACT = "fpl_events_v1";
+export const PLAYERS_CONTRACT = "fpl_players_v1";
 
 /** One played week of an entry's season: `fpl_entry_season_v1`'s row. */
 export interface FplSeasonWeek {
@@ -57,6 +58,33 @@ export interface FplEvents {
   contract_version: typeof EVENTS_CONTRACT;
   source_time: string;
   events: FplEvent[];
+}
+
+/** The statuses FPL gives a player (`fpl_players_v1`). */
+export const PLAYER_STATUSES = ["a", "d", "i", "s", "u", "n"] as const;
+export type FplPlayerStatus = (typeof PLAYER_STATUSES)[number];
+
+/** One player's availability, news and price: `fpl_players_v1`'s row, under FPL's names. */
+export interface FplPlayer {
+  id: number;
+  /** FPL's player code: the id the published tables use. */
+  code: number;
+  status: FplPlayerStatus;
+  /** The chance FPL states for the next round, a whole percentage, or null. */
+  chance_of_playing_next_round: number | null;
+  /** FPL's news line as FPL writes it, empty when there is none. */
+  news: string;
+  news_added: string | null;
+  /** The price in tenths. */
+  now_cost: number;
+  /** How far the price moved this gameweek, in tenths. */
+  cost_change_event: number;
+}
+
+export interface FplPlayers {
+  contract_version: typeof PLAYERS_CONTRACT;
+  source_time: string;
+  players: FplPlayer[];
 }
 
 /** Each request reads one page; country leagues can be browsed beyond the first thousand members. */
@@ -358,6 +386,35 @@ export function readEvents(value: unknown): FplEvents | null {
     });
     need(ids.every((at, index) => index === 0 || at > ids[index - 1]!));
     return document as unknown as FplEvents;
+  });
+}
+
+/** `fpl_players_v1`: every player in `id` order, no `id` or `code` twice. */
+export function readPlayers(value: unknown): FplPlayers | null {
+  return readOrNull(() => {
+    const document = record(value);
+    need(document.contract_version === PLAYERS_CONTRACT && sourceTime(document.source_time));
+    const codes = new Set<number>();
+    let last = 0;
+    for (const value of list(document.players)) {
+      const row = record(value);
+      need(
+        id(row.id) &&
+          row.id > last &&
+          id(row.code) &&
+          !codes.has(row.code) &&
+          (PLAYER_STATUSES as readonly unknown[]).includes(row.status) &&
+          (row.chance_of_playing_next_round === null ||
+            (count(row.chance_of_playing_next_round) && row.chance_of_playing_next_round <= 100)) &&
+          text(row.news) &&
+          (row.news_added === null || sourceTime(row.news_added)) &&
+          count(row.now_cost) &&
+          integer(row.cost_change_event),
+      );
+      last = row.id as number;
+      codes.add(row.code as number);
+    }
+    return document as unknown as FplPlayers;
   });
 }
 

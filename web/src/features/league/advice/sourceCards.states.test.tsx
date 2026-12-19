@@ -44,8 +44,7 @@ describe("the information review", () => {
     expect(isAdvicePayload(view)).toBe(true);
     show("tr", <InformationReview view={view} />);
     const region = screen.getByRole("region", { name: "Haber gelince plan nasıl değişir?" });
-    expect(region).not.toHaveTextContent("FPL oynama değeri");
-    expect(region).not.toHaveTextContent("/100");
+    expect(region).not.toHaveTextContent("FPL oynama yüzdesi");
     expect(region).not.toHaveTextContent("%");
     expect(region).toHaveTextContent(view.information_review!.player_name ?? "");
   });

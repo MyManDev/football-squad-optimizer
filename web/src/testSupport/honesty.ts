@@ -7,28 +7,36 @@ import words from "../../../docs/contracts/honesty_words.json" with { type: "jso
 // or odds. Expected points, an expected gap against a named rival, overlap counts and a
 // price in points are the whole of what may be published.
 //
-// Two alternations carry an exception, and both are written into the pattern rather than
+// Three alternations carry an exception, and all are written into the pattern rather than
 // kept as a list of blessed strings:
 //
 //   yuzde   The Turkish "yüzde" is the numerical term "per cent", but "yüzden" (as in "bu
 //           yüzden", meaning therefore) begins with the same six letters. The negative
 //           lookahead excludes only that causal word, so "yüzdesi" and "yüzdelik" are still
-//           caught.
-//   percent A per cent sign is a violation unless it belongs to an ownership share. The game
-//           itself publishes ownership, so quoting it is a fact rather than a claim of ours.
-//           The exception is spelled as ownership wording within forty characters on either
-//           side of the sign; a per cent sign in any other company still matches. One
+//           caught. The game's own label for the chance of playing it states, "FPL oynama
+//           yüzdesi" ("FPL Playing Percentage" in English), is the one other exception: the
+//           owner asked for that figure as a percentage under that name on 2026-12-18
+//           (docs/decisions.md). The stem preceded by any other words still matches.
+//   percentage  The English stem keeps the same exception for that label's English form,
+//           "FPL Playing Percentage", and only for it.
+//   percent A per cent sign is a violation unless it quotes one of the game's own figures: an
+//           ownership share, or the chance of playing FPL states for a player (the owner's
+//           decision of 2026-12-18, docs/decisions.md). The game itself publishes both, so
+//           quoting either is a fact rather than a claim of ours. The exception is spelled as
+//           that figure's wording within forty characters on either side of the sign; a per
+//           cent sign in any other company still matches. One
 //           number on a member page stands outside this guard: a running job's share of work
 //           solved (`jobPercent`, docs/decisions.md 2026-11-03). It is no chance of anything,
 //           and it is formatted where it is drawn, so no catalogue carries a sign for it.
-const OWNERSHIP = "owned|ownership|sahipli";
-const PERCENT_NOT_OWNERSHIP = `(?<!(?:${OWNERSHIP})[\\s\\S]{0,40})%(?![\\s\\S]{0,40}(?:${OWNERSHIP}))`;
+const GAME_FIGURES = "owned|ownership|sahipli|FPL oynama yüzdesi|FPL Playing Percentage";
+const PERCENT_NOT_OWNERSHIP = `(?<!(?:${GAME_FIGURES})[\\s\\S]{0,40})%(?![\\s\\S]{0,40}(?:${GAME_FIGURES}))`;
 
 function textStem(stem: string): string {
   const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (stem === "tail" || stem === "kuyruk") return `\\b${escaped}\\b`;
   if (stem === "P(") return `\\b${escaped}`;
-  if (stem === "yüzde") return `${escaped}(?!n\\b)`;
+  if (stem === "yüzde") return `(?<!FPL oynama )${escaped}(?!n\\b)`;
+  if (stem === "percentage") return `(?<!FPL Playing )${escaped}`;
   return escaped;
 }
 

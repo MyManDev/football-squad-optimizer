@@ -592,10 +592,12 @@ describe("a bundle built with an origin whose service is down", () => {
     expect(calls.filter((url) => url.startsWith(service))).toEqual([
       `${service}/api/v1/leagues/${INDEX.league_id}/capabilities`,
     ]);
-    // The only other reads are the site's own published documents: the calendar, which says
-    // whether the advised gameweek's deadline has passed, and the league's scoreboard, for
-    // the card of the member's latest finished week. Neither is a service.
+    // The only other reads are on the site's own origin: the calendar, which says whether the
+    // advised gameweek's deadline has passed, the league's scoreboard, for the card of the
+    // member's latest finished week, and the FPL forwarder's players route, for each player's
+    // newest flag and price. None is the advice service.
     expect(calls.filter((url) => !url.startsWith(service)).sort()).toEqual([
+      "/api/v1/fpl/players",
       "/data/fixtures.json",
       "/data/league/scoreboard.json",
     ]);
@@ -623,9 +625,10 @@ describe("a bundle built with an origin whose service is down", () => {
     const { container } = open();
     await screen.findByRole("heading", { level: 1 });
     await waitFor(() => expect(container).toHaveTextContent(PLAN_SHOWN));
-    // No service is asked anything. The reads are the site's own published calendar and the
-    // league's scoreboard.
+    // No service is asked anything. The reads are the site's own published calendar, the
+    // league's scoreboard and the FPL forwarder's players route on the same origin.
     expect(fetched.mock.calls.map((call) => String((call as unknown[])[0])).sort()).toEqual([
+      "/api/v1/fpl/players",
       "/data/fixtures.json",
       "/data/league/scoreboard.json",
     ]);

@@ -496,3 +496,68 @@ describe("the zone's rate rule", () => {
     expect(transport).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the players route", () => {
+  const document = {
+    contract_version: "fpl_players_v1",
+    source_time: "2026-12-18T12:00:00.000Z",
+    players: [
+      {
+        id: 1,
+        code: 100001,
+        status: "a",
+        chance_of_playing_next_round: null,
+        news: "",
+        news_added: null,
+        now_cost: 158,
+        cost_change_event: 0,
+      },
+      {
+        id: 2,
+        code: 200002,
+        status: "d",
+        chance_of_playing_next_round: 75,
+        news: "Knock - 75% chance of playing",
+        news_added: "2026-12-17T15:30:05.764040Z",
+        now_cost: 64,
+        cost_change_event: 1,
+      },
+    ],
+  };
+
+  it("reads fpl_players_v1 from the route on the site's own origin", async () => {
+    const { client, transport } = clientAnswering(() => forwarded(200, document));
+    expect(await client.players()).toEqual({ ok: true, document, copy: "miss" });
+    expect(transport.mock.calls[0]![0]).toBe(`${FORWARDER_ROOT}/players`);
+  });
+
+  it.each([
+    ["another contract", { ...document, contract_version: "fpl_events_v1" }],
+    [
+      "a status FPL does not use",
+      { ...document, players: [{ ...document.players[0], status: "x" }] },
+    ],
+    [
+      "a chance above 100",
+      { ...document, players: [{ ...document.players[1], chance_of_playing_next_round: 125 }] },
+    ],
+    ["players out of id order", { ...document, players: [...document.players].reverse() }],
+    [
+      "one code twice",
+      { ...document, players: [document.players[0], { ...document.players[1], code: 100001 }] },
+    ],
+    ["a price below zero", { ...document, players: [{ ...document.players[0], now_cost: -1 }] }],
+  ])("refuses %s as unreadable", async (_, body) => {
+    const { client } = clientAnswering(() => forwarded(200, body));
+    expect(await client.players()).toEqual({ ok: false, reason: "unreadable" });
+  });
+
+  it("is no document where the forwarder does not answer it yet", async () => {
+    const { client } = clientAnswering(SHELL);
+    expect(await client.players()).toEqual({ ok: false, reason: "not_forwarder" });
+    const { client: refusing } = clientAnswering(() =>
+      forwarded(404, { error: "not_found", detail: "the forwarder answers only its routes" }),
+    );
+    expect(await refusing.players()).toEqual({ ok: false, reason: "not_found" });
+  });
+});

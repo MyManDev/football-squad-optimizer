@@ -49,6 +49,7 @@ import { DisclosureIcon } from "../components/memberIcons";
 import { AdviceDecision, AdviceDetails, MissingAdviceCard, PlanLineup } from "./MemberAdviceCard";
 import { ApplyOnFpl } from "./ApplyOnFpl";
 import { MemberSquad } from "./MemberSquad";
+import { useLivePlayers } from "../livePlayers/livePlayers";
 import { hasLineup, squadOnPitch } from "./squadOnPitch";
 import { MemberTopBar } from "./MemberTopBar";
 import { MemberSections } from "./MemberSections";
@@ -413,6 +414,8 @@ function LeagueMemberContent({
     .join(" · ");
   const echo = computeEcho(copy, COMPUTE_COPY[language], job.state);
   const codes = useMemo(() => clubCodesFromFixtures(fixtures), [fixtures]);
+  // FPL's newest word on every player: the squad's flags and prices while the week is decided.
+  const livePlayers = useLivePlayers();
   // The member's latest finished week, from the scoreboard and their history; null leaves
   // the page without the card. It is called last week against the week the top bar names.
   const settled = lastWeekResult(view, scoreboard, history);
@@ -487,6 +490,7 @@ function LeagueMemberContent({
           news={news}
           held={displayedSquad}
           fixtures={fixtures}
+          live={livePlayers}
           list={
             !closed && plan && hasLineup(plan) ? <PlanLineup view={plan} codes={codes} /> : null
           }

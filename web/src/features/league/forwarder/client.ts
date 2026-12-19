@@ -20,6 +20,7 @@ import {
   readH2hStandings,
   readLiveActivity,
   readLiveWeek,
+  readPlayers,
   readStandings,
   type FplEntryBundle,
   type FplLeagueStandings,
@@ -27,6 +28,7 @@ import {
   type FplEvents,
   type FplH2hMatches,
   type FplH2hStandings,
+  type FplPlayers,
 } from "./documents";
 import { createRequestBudget, type RequestBudget, type RequestLane } from "./requestBudget";
 
@@ -138,6 +140,8 @@ export interface ForwarderClient {
   ): Promise<ForwarderResult<FplEntrySeason, BundleReason>>;
   /** The season's gameweeks with the game's average and highest score. */
   events(options?: ForwarderReadOptions): Promise<ForwarderResult<FplEvents, LiveReason>>;
+  /** Every player's status, stated chance, news line and price (`fpl_players_v1`). */
+  players(options?: ForwarderReadOptions): Promise<ForwarderResult<FplPlayers, LiveReason>>;
   /** One page of a head-to-head league's table, 1 to 1000. */
   h2hStandings(
     league: number,
@@ -350,6 +354,9 @@ export function createForwarderClient({
     },
     async events(options) {
       return ask("/events", readEvents, ["not_found"] as const, options);
+    },
+    async players(options) {
+      return ask("/players", readPlayers, ["not_found"] as const, options);
     },
     async h2hStandings(league, page, options) {
       if (!positiveId(league) || !inRange(page, 1, MAX_STANDINGS_PAGE)) {

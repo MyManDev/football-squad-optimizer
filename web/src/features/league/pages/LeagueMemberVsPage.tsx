@@ -170,7 +170,13 @@ function WeekAnalysis({
   const detail = actual.details ?? null;
   const plan = plainPlan(week);
   const moves = movesOf(plan);
-  const byName = new Map(week.players.map((player) => [player.name, player]));
+  // A move names its player only by the name the game gives him, and the game gives two
+  // players one name at times (two Palmers): a name two of the plan's players share shows no
+  // figure rather than the other player's.
+  const byName = new Map<string, (typeof week.players)[number] | null>();
+  for (const player of week.players) {
+    byName.set(player.name, byName.has(player.name) ? null : player);
+  }
   const captain = week.players.find((player) => player.captain) ?? null;
   const parts = breakdown(week);
   const suggestedChip =

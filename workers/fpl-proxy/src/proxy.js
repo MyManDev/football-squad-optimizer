@@ -4,7 +4,8 @@
 // caching and hands each answer to this module as plain data, so every rule about which request
 // is allowed, which field leaves the Worker and how long a copy lives can be tested under
 // node --test. The decision is ADR 0012 (docs/architecture/decisions/0012-fpl-forwarder.md); the
-// documents are fpl_league_standings_v1, fpl_entry_bundle_v1 and week_live_v1 in docs/contracts.
+// documents are fpl_league_standings_v1, fpl_entry_bundle_v1, week_live_v1 and the others its
+// amendments name, each with its schema in docs/contracts.
 
 /** The user agent the capture sends (USER_AGENT in src/squadopt/platform/fpl_capture.py). */
 export const USER_AGENT = "squadopt/1.0 (private research; contact via repository owner)";
@@ -31,9 +32,17 @@ export const SEASON_CONTRACT = "fpl_entry_season_v1";
 export const EVENTS_CONTRACT = "fpl_events_v1";
 export const H2H_STANDINGS_CONTRACT = "fpl_h2h_standings_v1";
 export const H2H_MATCHES_CONTRACT = "fpl_h2h_matches_v1";
+export const PLAYERS_CONTRACT = "fpl_players_v1";
 
 /** The season's event summary is kept for an hour: its averages move only while a week is played. */
 export const EVENTS_TTL_SECONDS = 3600;
+/**
+ * The players' availability, news and prices are kept ten minutes: FPL rewrites its news on the
+ * hour and the half hour, so a page never shows news more than a few minutes older than FPL's.
+ */
+export const PLAYERS_TTL_SECONDS = 600;
+/** The statuses FPL gives a player, as src/squadopt/prediction/availability.py declares them. */
+export const PLAYER_STATUSES = Object.freeze(["a", "d", "i", "s", "u", "n"]);
 
 /** A bounded page range for on-demand classic and country league standings. */
 export const MAX_STANDINGS_PAGE = 1000;
@@ -81,6 +90,7 @@ const BUNDLE_PATH = /^\/api\/v1\/fpl\/entry\/([^/]+)\/bundle$/;
 const LIVE_PATH = /^\/api\/v1\/fpl\/live\/([^/]+)$/;
 const SEASON_PATH = /^\/api\/v1\/fpl\/entry\/([^/]+)\/season$/;
 const EVENTS_PATH = /^\/api\/v1\/fpl\/events$/;
+const PLAYERS_PATH = /^\/api\/v1\/fpl\/players$/;
 const H2H_STANDINGS_PATH = /^\/api\/v1\/fpl\/h2h\/([^/]+)\/standings$/;
 const H2H_MATCHES_PATH = /^\/api\/v1\/fpl\/h2h\/([^/]+)\/matches$/;
 
@@ -123,6 +133,7 @@ function onlyParameters(searchParams, names) {
  * - /api/v1/fpl/live/{1..38} gives { kind: "live", gameweek }
  * - /api/v1/fpl/entry/{entry}/season gives { kind: "season", entry }
  * - /api/v1/fpl/events gives { kind: "events" }
+ * - /api/v1/fpl/players gives { kind: "players" }
  * - /api/v1/fpl/h2h/{league}/standings?page={1..1000} gives { kind: "h2hStandings", league, page }
  * - /api/v1/fpl/h2h/{league}/matches?gw={1..38}&page={1..1000} gives
  *   { kind: "h2hMatches", league, gameweek, page }
@@ -134,6 +145,7 @@ export function routeFor(method, url) {
   const live = LIVE_PATH.exec(pathname);
   const season = SEASON_PATH.exec(pathname);
   const events = EVENTS_PATH.exec(pathname);
+  const players = PLAYERS_PATH.exec(pathname);
   const h2hStandings = H2H_STANDINGS_PATH.exec(pathname);
   const h2hMatches = H2H_MATCHES_PATH.exec(pathname);
   if (
@@ -142,6 +154,7 @@ export function routeFor(method, url) {
     live === null &&
     season === null &&
     events === null &&
+    players === null &&
     h2hStandings === null &&
     h2hMatches === null
   ) {
@@ -186,6 +199,10 @@ export function routeFor(method, url) {
     if (!onlyParameters(searchParams, [])) return notFound("the events take no query");
     return { kind: "events" };
   }
+  if (players !== null) {
+    if (!onlyParameters(searchParams, [])) return notFound("the players take no query");
+    return { kind: "players" };
+  }
   if (h2hStandings !== null) {
     const league = positiveId(h2hStandings[1]);
     if (league === null) return notFound("a league id is a positive integer");
@@ -228,6 +245,7 @@ export function cacheKeys(route) {
     tail = `live/${route.gameweek}${route.view === "activity" ? "/activity" : ""}`;
   } else if (route.kind === "season") tail = `season/${route.entry}`;
   else if (route.kind === "events") tail = "events";
+  else if (route.kind === "players") tail = "players";
   else if (route.kind === "h2hStandings") tail = `h2h/${route.league}/standings/${route.page}`;
   else if (route.kind === "h2hMatches") {
     tail = `h2h/${route.league}/matches/${route.gameweek}/${route.page}`;
@@ -252,7 +270,10 @@ export const upstreamPaths = Object.freeze({
   picks: (entry, gameweek) => `entry/${entry}/event/${gameweek}/picks/`,
   live: (gameweek) => `event/${gameweek}/live/`,
   fixtures: (gameweek) => `fixtures/?event=${gameweek}`,
-  /** Read for the events route only, and trimmed to each gameweek's state and scores. */
+  /**
+   * Read for the events and players routes only: the one trimmed to each gameweek's state and
+   * scores, the other to each player's availability, news and price.
+   */
   bootstrap: () => "bootstrap-static/",
 });
 
@@ -797,8 +818,8 @@ export function seasonDocument(raw, { entry, sourceTime }) {
 
 /**
  * bootstrap-static/ trimmed to fpl_events_v1: each gameweek's state and the game's average and
- * highest score. Nothing else of the bootstrap (players, clubs, prices) leaves the Worker; the
- * weekly run publishes what the device needs of those.
+ * highest score. The players route reads the same bootstrap for its own fields (playersDocument);
+ * clubs, fixtures and everything else stay with the weekly run.
  */
 export function eventsDocument(raw, { sourceTime }) {
   const document = object(raw, "bootstrap");
@@ -816,6 +837,66 @@ export function eventsDocument(raw, { sourceTime }) {
     .sort(byNumber("id"));
   refuseRepeats(events, "id", "event");
   return { contract_version: EVENTS_CONTRACT, source_time: sourceTime, events };
+}
+
+/** A stated chance of playing: a whole percentage FPL gives in steps of 25, or null. */
+function chance(value, field) {
+  if (value === null || value === undefined) return null;
+  const read = integer(value, field, 0);
+  if (read > 100) throw new UnreadableError(`${field} is more than 100`);
+  return read;
+}
+
+/** A UTC time as the contracts write it: '2026-12-17T15:30:05.764040Z'. */
+const CONTRACT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+/**
+ * When FPL wrote a news line, in the contracts' form. The time is only ever shown, so one FPL
+ * writes in another form is restated in that form where it reads as a time, and dropped where it
+ * does not; it never makes the whole document unreadable.
+ */
+function newsTime(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") return null;
+  if (CONTRACT_TIME.test(value) && Number.isFinite(Date.parse(value))) return value;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
+/**
+ * bootstrap-static/ trimmed to fpl_players_v1: for every player FPL lists, his status, the
+ * chance of playing FPL states for the next round, FPL's news line and when it was written, his
+ * price and how much it moved this gameweek. Names, clubs, positions, points and ownership stay
+ * with the weekly run, which publishes the device's table; the page joins the two by `code`.
+ * A status FPL has not used before makes the document unreadable, as it stops the weekly run.
+ */
+export function playersDocument(raw, { sourceTime }) {
+  const document = object(raw, "bootstrap");
+  const players = array(document.elements, "bootstrap.elements")
+    .map((value) => {
+      const row = object(value, "element");
+      const status = text(row.status, "element.status");
+      if (!PLAYER_STATUSES.includes(status)) {
+        throw new UnreadableError(`element.status ${JSON.stringify(status)} is not one FPL uses`);
+      }
+      return {
+        id: integer(row.id, "element.id", 1),
+        code: integer(row.code, "element.code", 1),
+        status,
+        chance_of_playing_next_round: chance(
+          row.chance_of_playing_next_round,
+          "element.chance_of_playing_next_round",
+        ),
+        news: text(row.news, "element.news"),
+        news_added: newsTime(row.news_added),
+        now_cost: integer(row.now_cost, "element.now_cost", 0),
+        cost_change_event: integer(row.cost_change_event, "element.cost_change_event"),
+      };
+    })
+    .sort(byNumber("id"));
+  refuseRepeats(players, "id", "player");
+  refuseRepeats(players, "code", "player code");
+  return { contract_version: PLAYERS_CONTRACT, source_time: sourceTime, players };
 }
 
 /**

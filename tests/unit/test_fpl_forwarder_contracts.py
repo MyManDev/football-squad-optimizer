@@ -1,4 +1,4 @@
-"""The FPL forwarder's two documents have closed schemas and synthetic examples (#980, ADR 0012).
+"""The FPL forwarder's documents have closed schemas and synthetic examples (#980, ADR 0012).
 
 The forwarder in `workers/fpl-proxy` answers `fpl_league_standings_v1` and
 `fpl_entry_bundle_v1`. Its node tests build both from synthetic FPL-shaped answers and require
@@ -214,6 +214,40 @@ def test_events_schema_refuses_the_rest_of_the_bootstrap(damage):
     damage(example)
     with pytest.raises(ValidationError):
         _validator(EVENTS).validate(example)
+
+
+PLAYERS = _load("fpl_players_v1.schema.json")
+PLAYERS_EXAMPLES = _load("fpl_players_v1.examples.json")
+
+
+@pytest.mark.parametrize("name", sorted(PLAYERS_EXAMPLES))
+def test_players_examples_match_the_schema(name):
+    example = PLAYERS_EXAMPLES[name]
+    _validator(PLAYERS).validate(example)
+    assert example["contract_version"] == "fpl_players_v1"
+    ids = [row["id"] for row in example["players"]]
+    assert ids == sorted(ids) and len(set(ids)) == len(ids)
+    codes = [row["code"] for row in example["players"]]
+    assert len(set(codes)) == len(codes)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda item: item["players"][0].update(web_name="Haaland"),
+        lambda item: item["players"][0].update(status="x"),
+        lambda item: item["players"][1].update(chance_of_playing_next_round=125),
+        lambda item: item["players"][1].update(news_added="yesterday"),
+        lambda item: item["players"][2].update(now_cost=-1),
+        lambda item: item["players"][2].pop("cost_change_event"),
+        lambda item: item.update(elements=[]),
+    ],
+)
+def test_players_schema_refuses_the_rest_of_the_bootstrap(damage):
+    example = copy.deepcopy(PLAYERS_EXAMPLES["three_players"])
+    damage(example)
+    with pytest.raises(ValidationError):
+        _validator(PLAYERS).validate(example)
 
 
 H2H_STANDINGS = _load("fpl_h2h_standings_v1.schema.json")

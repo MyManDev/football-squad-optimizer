@@ -13,6 +13,18 @@ describe("the shared product-copy honesty guard", () => {
     expect(copy).not.toMatch(AS_A_CHANCE);
   });
 
+  it.each(["FPL oynama yüzdesi: %75", "FPL Playing Percentage: 75%"])(
+    "accepts the chance of playing the game itself states: %s",
+    (copy) => {
+      expect(copy).not.toMatch(AS_A_CHANCE);
+    },
+  );
+  it("still rejects a chance of playing that is not the game's figure", () => {
+    expect("Oynama yüzdesi: %75").toMatch(AS_A_CHANCE);
+    expect("oynama yüzdesi").toMatch(AS_A_CHANCE);
+    expect("Playing percentage: 75%").toMatch(AS_A_CHANCE);
+    expect("Playing chance: 75%").toMatch(AS_A_CHANCE);
+  });
   it.each(["owned", "ownership", "sahipli"])("bounds the %s exception", (ownership) => {
     for (const distance of [0, 40, 41]) {
       const padding = "\n".repeat(distance);

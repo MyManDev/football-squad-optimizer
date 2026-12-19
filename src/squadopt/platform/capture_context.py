@@ -24,13 +24,16 @@ itself unready rather than answering from whatever it can find.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from squadopt.application.advice import HorizonBuilder, member_horizon_builder
 from squadopt.application.capture_entries import CapturePicksProvider
 from squadopt.application.chip_forecast_publication import ForecastSource, forecast_source
 from squadopt.application.manager_words import ManagerWords
+from squadopt.application.player_names import GameName, game_names
 from squadopt.application.top100_weight import Top100Counts
+from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD
 from squadopt.live import (
     Projection,
     RecommendationInputs,
@@ -82,6 +85,10 @@ class AdviceCaptureContext:
     chip_forecast_source: ForecastSource | None = None
     transfer_packages: bool = False
     package_gate: bool = False
+    short_names: Mapping[int, GameName] = field(default_factory=dict)
+    """The game's own name for each rostered player (``player_names.game_names``): the
+    worker sets every answer's ``short_name`` to it, as the publication does, so a plan the
+    service computes names Ezri Konsa Ngoyo "Konsa" and not the last word of his name."""
 
     @property
     def top100_counts(self) -> Top100Counts | None:
@@ -120,4 +127,12 @@ def load_capture_context(identity: CaptureIdentity) -> AdviceCaptureContext:
         horizon_builder=member_horizon_builder(
             identity.snapshot, season=inputs.season, in_season=identity.handoff
         ),
+        short_names=_game_names(identity, inputs),
     )
+
+
+def _game_names(identity: CaptureIdentity, inputs: RecommendationInputs) -> Mapping[int, GameName]:
+    """The capture's names for its roster, or none where the capture holds no bootstrap."""
+
+    bootstrap = identity.snapshot.payloads.get(BOOTSTRAP_PAYLOAD)
+    return {} if bootstrap is None else game_names(bootstrap, inputs.players)

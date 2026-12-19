@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-18T02:05:15Z",
+  "generated_at_utc": "2026-12-19T03:42:44Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -42,7 +42,7 @@
         "position": "DEF",
         "team": "Brighton",
         "price_tenths": 57,
-        "expected_points": 3.4591512636550847,
+        "expected_points": 3.4768065378412736,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -140,7 +140,7 @@
         "position": "MID",
         "team": "Man City",
         "price_tenths": 75,
-        "expected_points": 2.1437427552732164,
+        "expected_points": 2.259396092884263,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -154,7 +154,7 @@
         "position": "FWD",
         "team": "Man City",
         "price_tenths": 158,
-        "expected_points": 8.158159033447388,
+        "expected_points": 8.167353801727074,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": true,
@@ -212,7 +212,7 @@
         "position": "MID",
         "team": "Brentford",
         "price_tenths": 52,
-        "expected_points": 3.188353017993715,
+        "expected_points": 3.128524740487928,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -309,7 +309,7 @@
     "purchase_prices_known": true,
     "squad_sell_value_tenths": 985,
     "spendable_budget_tenths": 991,
-    "source_snapshot_id": "fpl-live-20261218T020114Z-4b1780c16139",
+    "source_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
     "squadopt_comparison": null,
     "data_quality": "complete",
     "missing_fields": [],
@@ -357,6 +357,23 @@
         "475168": 75,
         "513545": 52,
         "451284": 38
+      },
+      "purchase_tenths": {
+        "457569": 45,
+        "465730": 50,
+        "466075": 55,
+        "487838": 53,
+        "455084": 40,
+        "244851": 95,
+        "244850": 75,
+        "184029": 66,
+        "466052": 78,
+        "223094": 155,
+        "177815": 60,
+        "485055": 45,
+        "475168": 75,
+        "513545": 57,
+        "451284": 40
       }
     }
   }
