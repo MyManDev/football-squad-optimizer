@@ -181,7 +181,6 @@ test("each page opens under the policy without a refusal", async ({ page }) => {
     "/fixtures",
     "/privacy",
     "/contribute",
-    `/league/${LEAGUE}`,
     `/league/${LEAGUE}/members`,
     MEMBER,
     `${MEMBER}/history`,

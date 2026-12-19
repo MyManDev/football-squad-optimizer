@@ -334,8 +334,14 @@ test("with the forwarder down a typed league is not opened, and the listed leagu
   await expect(page.getByRole("status")).toHaveText(copy.leagueEntry.cannotOpen(LEAGUE));
   const listed = page.getByRole("navigation", { name: copy.leagueEntry.listedLeagues });
   await listed.getByRole("link", { name: PUBLISHED.league_name }).click();
-  await expect(page).toHaveURL(`/league/${PUBLISHED.league_id}`);
+  await expect(page).toHaveURL(`/league/${PUBLISHED.league_id}/members`);
   await expect(page.getByText(copy.leagueEntry.cannotOpen(LEAGUE))).toHaveCount(0);
+  // The League page asks the forwarder for each member's season, for the chips they have left,
+  // once each; the forwarder being down, each answer is nothing.
+  const members = PUBLISHED.members.filter((row) => row.member_kind === "human");
+  await expect
+    .poll(() => asked.filter((path) => path.endsWith("/season")).length)
+    .toBe(members.length);
 
   // The published member page reads the published tree, and asks the forwarder only for each
   // player's newest flag and price, once (its live week only once a deadline has passed). The

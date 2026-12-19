@@ -19,6 +19,7 @@ import {
   isLLMOptAddress,
 } from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
+import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
@@ -27,9 +28,6 @@ import { UsagePageOpen } from "./UsagePageOpen";
 
 const LeagueEntryPage = lazy(() =>
   import("../features/league/pages/LeagueEntryPage").then((m) => ({ default: m.LeagueEntryPage })),
-);
-const LeaguePage = lazy(() =>
-  import("../features/league/pages/LeaguePage").then((m) => ({ default: m.LeaguePage })),
 );
 const LeagueMembersPage = lazy(() =>
   import("../features/league/pages/LeagueMembersPage").then((m) => ({
@@ -199,18 +197,7 @@ function LocalizedApp({ basename }: { basename: string }) {
                     The gate then asks who the visitor is before the page is drawn. A
                     classic league the site does not publish opens from the FPL forwarder
                     instead, as its standings (#983 step 4). */}
-                {["/league", "/league/:leagueId"].map((root) => (
-                  <Route
-                    key={root}
-                    path={root}
-                    element={
-                      <LeagueGate forwarded={<ForwardedLeaguePage />}>
-                        <LeaguePage />
-                      </LeagueGate>
-                    }
-                  />
-                ))}
-                {["/league/members", "/league/:leagueId/members"].map((root) => (
+                {["/league", "/league/members", "/league/:leagueId/members"].map((root) => (
                   <Route
                     key={root}
                     path={root}
@@ -221,6 +208,17 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
+                {/* A league's own address: a published league's was its League Analysis page
+                    and now opens the League page, which holds that page's weekly scoreboard;
+                    an unpublished league's is its standings from the forwarder. */}
+                <Route
+                  path="/league/:leagueId"
+                  element={
+                    <LeagueGate forwarded={<ForwardedLeaguePage />}>
+                      <FormerAnalysisAddress />
+                    </LeagueGate>
+                  }
+                />
                 {/* A member's page and each of their tools: one route with the tool as an
                     optional last segment, so moving between them keeps the page mounted and
                     a plan the device computed stays. The history's own address ranks above

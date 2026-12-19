@@ -22,7 +22,9 @@ test.beforeEach(async ({ page }) => {
   await claimMember(page, shippedClaim());
 });
 
-const LEAGUE_PAGE = `/league/${shippedClaim().leagueId}`;
+// The League page, headed by the league's name.
+const LEAGUE_PAGE = `/league/${shippedClaim().leagueId}/members`;
+const LEAGUE_HEADING = shippedClaim().leagueName!;
 
 // The fixtures page reads whatever weeks the shipped fixture list has ahead, which move with
 // every publish. It never reads the list earlier than its capture, so this clock fixes only the
@@ -90,7 +92,7 @@ for (const width of [1280, 1600])
     await page.setViewportSize({ width, height: 900 });
     await page.clock.setFixedTime(new Date(CLOCK));
     await page.goto(LEAGUE_PAGE);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lig Analizi");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(LEAGUE_HEADING);
 
     // The two margin rails and the closed list under the page are gone: a member's page
     // carries its own fixtures, and /fixtures carries the matches still to come.
@@ -144,7 +146,7 @@ test("a phone reaches the fixture list from its menu and never scrolls sideways"
   await page.setViewportSize({ width: 400, height: 800 });
   await page.clock.setFixedTime(new Date(CLOCK));
   await page.goto(LEAGUE_PAGE);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lig Analizi");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(LEAGUE_HEADING);
   await expect(page.getByRole("complementary")).toHaveCount(0);
   await expect(page.locator("details", { hasText: "Fikstür" })).toHaveCount(0);
   await expectNoSidewaysOverflow(page);
@@ -342,7 +344,7 @@ test("the keyboard moves through the choices and stays on them, and Back leaves 
   test.skip(run.length === 0, "The shipped season is over: the page offers no choice.");
   await page.clock.setFixedTime(new Date(CLOCK));
   await page.goto(LEAGUE_PAGE);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lig Analizi");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(LEAGUE_HEADING);
   await dismissOpening(page);
   await page.getByRole("navigation").getByRole("link", { name: "Fikstür", exact: true }).click();
   await expect(page).toHaveURL("/fixtures");
@@ -356,5 +358,5 @@ test("the keyboard moves through the choices and stays on them, and Back leaves 
   await expect(page).toHaveURL("/fixtures?view=team");
 
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lig Analizi");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(LEAGUE_HEADING);
 });

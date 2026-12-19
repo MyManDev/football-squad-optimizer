@@ -37,7 +37,6 @@ function test(
 
 const ROUTES = [
   "/",
-  "/league/352490",
   "/league/352490/members",
   "/league/352490/members/35249001?mode=saf-puan&window=3",
 ] as const;
@@ -287,7 +286,8 @@ async function expectRingInItsInk(control: Locator) {
 }
 
 // The shipped league, whose scoreboard draws the race, so the viewer has a row of their own in
-// the table and in the points-gap list. At 320 px the chart and its table scroll sideways.
+// the table and a line of their own in the race. At 320 px the chart and the weekly scoreboard
+// scroll sideways.
 for (const width of [320, 1280]) {
   test(`axe has no critical or serious violations on the viewer's own rows at ${width} px`, async ({
     page,

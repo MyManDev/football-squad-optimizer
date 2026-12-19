@@ -10,7 +10,6 @@ const CONTRIBUTE = process.env.VITE_ADVICE_API_ORIGIN ? ["/contribute"] : [];
 const PAGES = [
   { heading: "Ligini bul", path: "/" },
   { heading: LEAGUE_NAME, path: "/league/352490/members" },
-  { heading: "Lig Analizi", path: "/league/352490" },
 ] as const;
 
 test.describe("a visitor who has said who they are", () => {

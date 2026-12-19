@@ -7,6 +7,7 @@ import {
   RACE_COLUMN,
   RACE_LEFT,
   RACE_RIGHT,
+  RACE_WEEKS,
   raceColumn,
 } from "../src/features/league/race/leagueRace";
 import { MESSAGES } from "../src/i18n/messages";
@@ -32,28 +33,17 @@ async function serveMembers(page: Page, table: unknown) {
   );
 }
 
-// The league race (#1135) on the narrowest phones of the matrix, with a manager name of 64
-// characters, the longest a published name may be: the card stays inside its column, so every
-// place-change count is on screen. A shorter name fits a 360 px
-// column without the card's width rules, so only the longest one holds them at both widths.
-// The shell clips sideways overflow, so the page's own scroll width cannot show a card that
-// runs past it; the card's can.
-const LONG = "Abdurrahman Alparslan Karamanoğlu Sezgin Büyükkaraağaçlıoğulları";
-
+// The league race (#1135) on the narrowest phones of the matrix: the card stays inside its
+// column, it draws the latest weeks alone with the viewer's line brought forward, and nothing
+// in it chooses a member or steps through the weeks. The shell clips sideways overflow, so the
+// page's own scroll width cannot show a card that runs past it; the card's can.
 for (const width of [320, 360]) {
-  test(`the race card fits its column at ${width} px with a long manager name`, async ({
-    page,
-  }) => {
+  test(`the race card fits its column at ${width} px, with nothing to choose`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     // The viewer is the shipped league's first member, the table served below being its own.
-    await installLeagueMocks(page, { claim: shippedClaim() });
-    const table = shippedMembers();
-    const first = table.payload.members.find(
-      (member: { member_kind: string }) => member.member_kind === "human",
-    );
-    expect(LONG).toHaveLength(64);
-    first.manager_name = LONG;
-    await serveMembers(page, table);
+    const viewer = shippedClaim();
+    await installLeagueMocks(page, { claim: viewer });
+    await serveMembers(page, shippedMembers());
     await page.goto("/league/352490/members");
     const race = page.getByRole("region", { name: COPY.raceTitle });
     await expect(race).toBeVisible();
@@ -62,34 +52,23 @@ for (const width of [320, 360]) {
       client: element.clientWidth,
     }));
     expect(sizes.scroll).toBe(sizes.client);
-    const card = (await race.boundingBox())!;
-    // The long name is the viewer's, so the card opens on it and the rank table names it.
-    await expect(race.locator("caption")).toContainText(LONG);
-    // The race lists no point gaps to the neighbours.
-    expect(await race.locator("[data-gap]").count()).toBe(0);
-    for (const count of await race.locator("li[data-move] span:last-child").all()) {
-      const box = (await count.boundingBox())!;
-      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
-    }
+    await expect(race.locator("path[data-highlighted]")).toHaveAttribute(
+      "data-entry",
+      String(viewer.entryId),
+    );
+    const weeks = await race.locator("svg[role=img] text").count();
+    expect(weeks).toBeGreaterThan(1);
+    expect(weeks).toBeLessThanOrEqual(RACE_WEEKS);
+    await expect(race.locator("select, button, table, ul, ol, rect")).toHaveCount(0);
   });
 }
 
 // On a desktop the chart's weeks stretch across its region instead of stopping at the left
-// half, and the chart is drawn one to one, so every label is 12 px on screen. The band of the
-// week shown opens where it belongs: it slides only when the visitor steps to another week.
+// half, up to the widest column, and the chart is drawn one to one, so every label is 12 px
+// on screen.
 for (const width of [1024, 1440]) {
-  test(`the race chart fills its region at ${width} px and opens without moving`, async ({
-    page,
-  }) => {
+  test(`the race chart stretches across its region at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    // Every transition an SVG shape starts, from the page's first frame on.
-    await page.addInitScript(() => {
-      const runs: string[] = [];
-      Object.assign(window, { shapeTransitions: runs });
-      document.addEventListener("transitionrun", (event) => {
-        if (event.target instanceof SVGRectElement) runs.push(event.propertyName);
-      });
-    });
     await installLeagueMocks(page, { claim: shippedClaim() });
     await serveMembers(page, shippedMembers());
     await page.goto("/league/352490/members");
@@ -126,12 +105,6 @@ for (const width of [1024, 1440]) {
     );
     expect(sizes.length).toBeGreaterThan(weeks);
     for (const size of sizes) expect(size).toBeCloseTo(12, 3);
-    // Nothing slid while the chart opened; a step to the week before slides the band.
-    const transitions = () =>
-      page.evaluate(() => (window as unknown as { shapeTransitions: string[] }).shapeTransitions);
-    expect(await transitions()).toEqual([]);
-    await race.getByRole("button", { name: COPY.racePrevious }).click();
-    await expect.poll(transitions).toEqual(["transform"]);
   });
 }
 

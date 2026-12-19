@@ -483,7 +483,9 @@ test.describe("the addresses that name no league behind the same two steps", () 
   test.describe("with no league entered", () => {
     test.use({ storageState: NO_LEAGUE });
 
-    test("the league page asks for the number, then who you are, in place", async ({ page }) => {
+    test("the old league address asks for the number, then who you are, on the League page", async ({
+      page,
+    }) => {
       await installLeagueMocks(page, { claim: null });
       await page.route("**/data/league/members.json", (route) =>
         route.fulfill({ json: { ...mockLeagueMembersEnvelope, source_kind: "live" } }),
@@ -492,15 +494,17 @@ test.describe("the addresses that name no league behind the same two steps", () 
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(TR.leagueEntry.title);
       await page.getByLabel(TR.leagueEntry.label).fill(String(LEAGUE));
       await page.getByRole("button", { name: TR.leagueEntry.submit, exact: true }).click();
-      await expect(page).toHaveURL(`/league/${LEAGUE}`);
+      await expect(page).toHaveURL(MEMBERS);
       await expect(pickerHeading(page)).toBeFocused();
       await pickMember(page, exampleMember(35249002));
-      await expect(page).toHaveURL(`/league/${LEAGUE}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(TR.league.title);
+      await expect(page).toHaveURL(MEMBERS);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        mockLeagueMembersEnvelope.payload.league_name,
+      );
     });
 
     for (const [address, numbered] of [
-      ["/league", `/league/${LEAGUE}`],
+      ["/league", MEMBERS],
       ["/league/members", MEMBERS],
       ["/league/members/35249002", own(35249002)],
     ] as const) {

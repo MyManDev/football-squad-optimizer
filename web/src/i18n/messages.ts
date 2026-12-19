@@ -171,10 +171,6 @@ const en = {
   decision: {
     week: (count: number) => `${count} week${count === 1 ? "" : "s"}`,
   },
-  league: {
-    season: "season",
-    title: "League Analysis",
-  },
   leagueScoreboard: {
     title: "Weekly Scoreboard",
     loading: "Loading the scoreboard…",
@@ -423,19 +419,9 @@ const en = {
     duelDifference: "Difference",
     duelSharedMark: "shared",
     top100Weight: (weight: number) => `Top 100 weight ${weight}`,
-    // The league race (#1135): each member's place after every settled gameweek.
+    // The league race (#1135): each member's place after each of the latest settled gameweeks.
     raceTitle: "League Race",
-    raceMember: "Member",
-    raceWeek: (gameweek: number) => `Gameweek ${gameweek}`,
-    racePrevious: "Previous Gameweek",
-    raceNext: "Next Gameweek",
-    raceMoved: (gameweek: number) => `Places That Changed in Gameweek ${gameweek}`,
-    raceNoMoves: "No place changed this gameweek.",
-    raceMove: (name: string, before: number, after: number) => `${name}: ${before} → ${after}`,
     raceChart: (name: string) => `Places after each gameweek, ${name} highlighted`,
-    racePlaces: "Place",
-    racePoints: "Total",
-    raceGameweek: "Gameweek",
     weekLabel: (gameweek: number) => `Gameweek ${gameweek}`,
     deadlineLabel: "Deadline",
     deadlineForWeek: (week: number, passed: boolean) =>
@@ -708,10 +694,6 @@ const tr: MessageSchema<typeof en> = {
   decision: {
     week: (count) => `${count} hafta`,
   },
-  league: {
-    season: "sezon",
-    title: "Lig Analizi",
-  },
   leagueScoreboard: {
     title: "Haftalık skor tablosu",
     loading: "Skor tablosu yükleniyor…",
@@ -950,17 +932,7 @@ const tr: MessageSchema<typeof en> = {
     duelSharedMark: "ortak",
     top100Weight: (weight) => `Top 100 ağırlığı ${weight}`,
     raceTitle: "Lig yarışı",
-    raceMember: "Üye",
-    raceWeek: (gameweek) => `${gameweek}. hafta`,
-    racePrevious: "Önceki hafta",
-    raceNext: "Sonraki hafta",
-    raceMoved: (gameweek) => `${gameweek}. haftada değişen sıralar`,
-    raceNoMoves: "Bu hafta sıra değişmedi.",
-    raceMove: (name, before, after) => `${name}: ${before} → ${after}`,
     raceChart: (name) => `Her haftanın sonundaki sıralar, ${name} öne çıkarılmış`,
-    racePlaces: "Sıra",
-    racePoints: "Toplam",
-    raceGameweek: "Hafta",
     weekLabel: (gameweek) => `${gameweek}. hafta`,
     deadlineLabel: "Son karar",
     deadlineForWeek: (week, passed) => `${week}. hafta son kararı${passed ? " geçti" : ""}`,
