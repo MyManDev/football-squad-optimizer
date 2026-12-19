@@ -453,7 +453,8 @@ export function createWorker(options = {}) {
 
   /**
    * One row of a seasons read. It reads and keeps the season route's own copies, so a season
-   * read alone and one read among others never ask FPL twice for the same answer.
+   * read alone and one read among others never ask FPL twice for the same answer. `state` is
+   * asked only for an entry without a fresh copy, so a held one needs nothing else to be read.
    */
   async function seasonRow(entry, state) {
     const keys = cacheKeys({ kind: "season", entry });
@@ -462,7 +463,7 @@ export function createWorker(options = {}) {
     if (held !== null) return held;
     let built;
     try {
-      built = await buildSeason(entry, state);
+      built = await buildSeason(entry, await state());
     } catch (error) {
       if (error instanceof Refusal) {
         await cachePut(keys.fresh, error.status, JSON.stringify(error.body), error.seconds);
@@ -486,8 +487,9 @@ export function createWorker(options = {}) {
    * the others served, and only a read that gave no row at all is refused as a whole.
    */
   async function seasons({ entries }) {
-    const state = await seasonState();
-    const rows = await Promise.all(entries.map((entry) => seasonRow(entry, state)));
+    let state = null;
+    const once = () => (state ??= seasonState());
+    const rows = await Promise.all(entries.map((entry) => seasonRow(entry, once)));
     if (rows.every((row) => row.status === "unavailable")) {
       throw new Unavailable("none of the seasons could be read");
     }
