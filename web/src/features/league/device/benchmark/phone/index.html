@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Telefon denemesi</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ground: light-dark(#f3f8f4, #0c1a12);
+        --ink: light-dark(#10231a, #eaf5ee);
+        --quiet: light-dark(#4b6356, #a6bdb0);
+        --accent: light-dark(#0a7a45, #35c77f);
+        --on-accent: light-dark(#ffffff, #06150d);
+        --track: light-dark(#d5e5da, #1d3427);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        align-content: center;
+        gap: 24px;
+        padding: 32px 24px;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          17px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        display: grid;
+        gap: 24px;
+        width: 100%;
+        max-width: 440px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0;
+        font-size: 34px;
+        line-height: 1.1;
+      }
+      ul {
+        margin: 0;
+        padding-left: 20px;
+        color: var(--quiet);
+      }
+      #count {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      progress {
+        appearance: none;
+        display: block;
+        width: 100%;
+        height: 14px;
+        margin-top: 8px;
+        border: 0;
+        border-radius: 7px;
+        overflow: hidden;
+        background: var(--track);
+      }
+      progress::-webkit-progress-bar {
+        background: var(--track);
+      }
+      progress::-webkit-progress-value {
+        background: var(--accent);
+      }
+      progress::-moz-progress-bar {
+        background: var(--accent);
+      }
+      #state {
+        margin: 8px 0 0;
+        min-height: 1.5em;
+        color: var(--quiet);
+      }
+      button {
+        min-height: 56px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: inherit;
+        font-size: 19px;
+        font-weight: 700;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Telefon denemesi</h1>
+      <ul>
+        <li>Telefonu şarja tak, düşük güç modunu kapat.</li>
+        <li>Ekran kapanmasın diye ayarlardan ekran süresini en uzuna al.</li>
+        <li>Deneme boyunca bu sayfa açık kalsın.</li>
+        <li>İstediğin an duraklat, sonra kaldığı yerden sürer.</li>
+      </ul>
+      <section aria-live="polite">
+        <p id="count"></p>
+        <progress id="bar" value="0" max="1" aria-label="Biten planlar"></progress>
+        <p id="state">Hazırlanıyor</p>
+      </section>
+      <button id="run" type="button" disabled>Başlat</button>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

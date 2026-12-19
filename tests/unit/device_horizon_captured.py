@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,7 @@ from squadopt.application.device_plan import (
     device_plan_horizon,
     device_plan_table,
 )
-from squadopt.application.entries import held_squad_from_picks
+from squadopt.application.entries import EntryPicks, held_squad_from_picks
 from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.live import handoff_path_for, read_projection_handoff
 from squadopt.live.recommendation import project, read_inputs
@@ -45,6 +46,7 @@ CAPTURES = {
     13: "fpl-live-20261201T020056Z-abde764d066b",
     14: "fpl-live-20261205T030227Z-750d418e1ffd",
     15: "fpl-live-20261207T091556Z-3878282eeb4f",
+    16: "fpl-live-20261216T020103Z-26a8af265e25",
 }
 
 
@@ -53,9 +55,15 @@ def sha256(value: Any) -> str:
 
 
 def captured_problem(
-    data: Path, week: int, members: int = 5
+    data: Path,
+    week: int,
+    members: int = 5,
+    others: Callable[[CapturedSnapshot], Iterable[EntryPicks]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The week's device document with its horizon, and the first members' entries."""
+    """The week's device document with its horizon, and the first members' entries.
+
+    With ``others``, the entries are those managers' instead of the league's members'.
+    """
     capture = CAPTURES[week]
     files = _Captures(data)
     entries = sorted(captured_members(data, capture))[:members]
@@ -97,9 +105,13 @@ def captured_problem(
     }
     buy = {int(player["id"]): int(player["buy_tenths"]) for player in document["players"]}
     provider = CapturePicksProvider(snapshot, capture)
+    squads = (
+        others(snapshot)
+        if others is not None
+        else (provider.picks(entry_id, SEASON, week - 1) for entry_id in entries)
+    )
     cohort: list[dict[str, Any]] = []
-    for ordinal, entry_id in enumerate(entries, start=1):
-        picks = provider.picks(entry_id, SEASON, week - 1)
+    for ordinal, picks in enumerate(squads, start=1):
         entry = device_plan_entry(
             inputs,
             projection,
@@ -108,7 +120,7 @@ def captured_problem(
             horizon=horizon,
         )
         if entry is None:
-            raise ValueError(f"League member {ordinal} has no plannable squad this week.")
+            raise ValueError(f"Manager {ordinal} has no plannable squad this week.")
         cohort.append(
             {"member": f"gw{week}-member{ordinal}", "entry": json.loads(json.dumps(entry))}
         )
