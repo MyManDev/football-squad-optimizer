@@ -30,7 +30,7 @@ function copy(): Record<string, unknown> {
   return { ...fixture.document, source_snapshot_id: CAPTURE };
 }
 
-/** The table as the run publishes it: the copy without its league, four fields more. */
+/** The table as the run publishes it: the copy without its league, five fields more. */
 function table(): Record<string, unknown> {
   const { league_id: _league, ...shared } = fixture.document;
   return {
@@ -43,6 +43,14 @@ function table(): Record<string, unknown> {
       element_id: index + 1,
       start_tenths: player.buy_tenths,
     })),
+    // What the capture's availability rule took; the tree's copy does not carry it.
+    availability: {
+      contract_version: "captured_availability_rule_v1",
+      gameweek: 7,
+      multiplier_floor: 0,
+      appearance_return: false,
+      players: { [String(shared.players[0]!.id)]: 0.5 },
+    },
   };
 }
 
@@ -130,6 +138,15 @@ describe("the shipped device-plan table check", () => {
     delete noElement.players[0]!.element_id;
     expect(problems(noElement)).toEqual(expected);
     expect(problems({ ...table(), league_id: LEAGUE })).toEqual(expected);
+  });
+
+  it("finds an availability block in the tree's copy, which only the table carries", () => {
+    put(`leagues/${LEAGUE}/device-plan.json`, envelope({ ...copy(), availability: {} }));
+    const digest = put(TABLE_PATH, envelope(table()));
+    const lines = site({ device_plan: TABLE_PATH, device_plan_sha256: digest });
+    expect(devicePlanTableProblems(lines[0]!, root)).toEqual([
+      expect.stringContaining("availability differ"),
+    ]);
   });
 
   it("finds a table that is not the tree's copy plus its own fields", () => {

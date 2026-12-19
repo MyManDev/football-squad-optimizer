@@ -217,3 +217,19 @@ claimed complete, and their original records are retained.
 
 Source: the owner's 6 November instruction to calculate on demand and deploy now; #1326
 tracks the Turkey/server/device launch and #978 tracks the existing league's transition.
+
+## 2026-12-18: FPL's stated chance of playing shows as a percentage
+
+Decision: where a page quotes the chance of playing FPL states for a player (the information
+review of a plan and the FPL information card), it names and writes it as a percentage, "FPL
+oynama yüzdesi: %75" in Turkish and "FPL Playing Percentage: 75%" in English, instead of "FPL
+oynama değeri: 75/100".
+
+Reason: the owner asked for it on 18 December. The figure is the game's own, as an ownership
+share is, so quoting it is a fact rather than a claim of ours. The honesty guard
+(`web/src/testSupport/honesty.ts`) names this label as the one place beside ownership where the
+words "yüzde" and "percentage" and a per cent sign may stand. The standing rule against
+publishing a chance of our own stands.
+
+Source: the owner's message of 18 December.
+

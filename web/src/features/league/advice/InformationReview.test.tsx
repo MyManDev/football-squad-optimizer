@@ -6,6 +6,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import { InformationReview } from "./InformationReview";
 import type { EntryAdvice } from "../types";
+import { AS_A_CHANCE } from "../../../testSupport/honesty";
 
 afterEach(cleanup);
 it.each(["tr", "en"] as const)(
@@ -76,10 +77,12 @@ it("shows conditional news and hold without presenting future moves as certain",
     </LanguageProvider>,
   );
   const region = screen.getByRole("region", { name: "Haber gelince plan nasıl değişir?" });
-  expect(region).toHaveTextContent("FPL oynama değeri: 75/100");
+  expect(region).toHaveTextContent("FPL oynama yüzdesi: %75");
   expect(region).toHaveTextContent("Sonraki karar haftası: 3");
   expect(region).toHaveTextContent("Başlangıç planı");
-  expect(region).not.toHaveTextContent("%");
+  // The one per cent sign is the game's own figure, the guard's named exception.
+  expect(region.textContent!.match(/%/g)).toHaveLength(1);
+  expect(region.textContent).not.toMatch(AS_A_CHANCE);
   expect(region).toHaveTextContent("Bu hafta transfer yapma");
   expect(region).not.toHaveTextContent("kesin gelecek transfer tahmini değildir");
   expect(region).not.toHaveTextContent("Top100 ağırlığı puan kazancı değildir");

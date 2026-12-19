@@ -33,6 +33,8 @@ import { replyTo } from "./replies";
 import { solvePlan } from "./solve/week";
 import { calendarSolves, type CalendarFifteens } from "./chipCalendar/fifteens";
 import type { DevicePlanDocument, DevicePlanEntry } from "./types";
+import type { FplPlayers } from "../forwarder/documents";
+import { sellPriceTenths } from "../entryState/prices";
 import { deviceChip } from "./selection";
 import {
   useDevicePlan,
@@ -251,6 +253,7 @@ function Harness({
   timeline,
   visibility,
   clock,
+  readLivePlayers,
 }: {
   squad: EntrySquad;
   request: AdviceRequest;
@@ -268,6 +271,8 @@ function Harness({
   /** Absent, the page's own visibility and clock. */
   visibility?: PageVisibility;
   clock?: () => number;
+  /** FPL's newest word on every player; absent, none (a test reads no network). */
+  readLivePlayers?: () => Promise<FplPlayers | null>;
 }) {
   const timerDependencies = !timers
     ? {}
@@ -283,6 +288,7 @@ function Harness({
     request,
     {
       ...(loadDocument ? { loadDocument } : {}),
+      readLivePlayers: readLivePlayers ?? (async () => null),
       createSolver: createSolver ?? (() => solver),
       now: () => new Date("2026-10-03T01:02:03Z"),
       ...timerDependencies,
@@ -715,6 +721,92 @@ describe("a solve on the device", () => {
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
     await act(async () => screen.getByText("reset").click());
     expect(screen.getByTestId("phase")).toHaveTextContent("idle");
+  });
+});
+
+describe("FPL's newest word on the players", () => {
+  /** A word on two held players: the first ruled out, the second's price up three tenths. */
+  function word(): FplPlayers {
+    const [out, risen] = entry.held;
+    const price = document.players.find((player) => player.id === risen)!.buy_tenths;
+    return {
+      contract_version: "fpl_players_v1",
+      source_time: "2026-10-03T00:30:00Z",
+      players: document.players.map((player, index) => ({
+        id: index + 1,
+        code: player.id,
+        status: player.id === out ? "i" : "a",
+        chance_of_playing_next_round: player.id === out ? 0 : null,
+        news: player.id === out ? "Knee injury - Unknown return date" : "",
+        news_added: player.id === out ? "2026-10-02T20:00:00Z" : null,
+        now_cost: player.id === risen ? price + 3 : player.buy_tenths,
+        cost_change_event: player.id === risen ? 3 : 0,
+      })),
+    };
+  }
+
+  async function posted(
+    table: DevicePlanDocument,
+    block: DevicePlanEntry,
+    live: FplPlayers | null,
+  ) {
+    const created: HeldSolver[] = [];
+    render(
+      withLeague(
+        <Harness
+          squad={squadWith(block)}
+          request={REQUEST}
+          loadDocument={async () => envelope(table)}
+          solver={new HeldSolver()}
+          createSolver={() => {
+            const made = new HeldSolver();
+            created.push(made);
+            return made;
+          }}
+          readLivePlayers={async () => live}
+          onState={() => {}}
+        />,
+      ),
+    );
+    await act(async () => screen.getByText("run").click());
+    await waitFor(() => expect(created[0]?.posted).toHaveLength(1));
+    const request = created[0]!.posted[0]!;
+    await act(async () => created[0]!.answer(request));
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
+    return request;
+  }
+
+  it("solves the published table and block themselves when there is no word", async () => {
+    const request = await posted(document, entry, null);
+    expect(request.document).toBe(document);
+    expect(request.entry).toBe(entry);
+  });
+
+  it("solves on the newest status under the capture's rule, and the newest price", async () => {
+    const [out, risen] = entry.held;
+    const paid = document.players.find((player) => player.id === risen)!.buy_tenths - 2;
+    const block = { ...entry, purchase_tenths: { [String(risen)]: paid } };
+    const table = {
+      ...document,
+      availability: {
+        contract_version: "captured_availability_rule_v1",
+        gameweek: document.gameweek,
+        multiplier_floor: 0,
+        appearance_return: false,
+        players: {},
+      },
+    } as DevicePlanDocument;
+    const live = word();
+    const request = await posted(table, block, live);
+    const ruled = request.document.players.find((player) => player.id === out)!;
+    expect(ruled.expected_points).toBe(0);
+    expect(ruled.coefficients).toEqual([0, 0, 0]);
+    const now = live.players.find((row) => row.code === risen)!.now_cost;
+    expect(request.document.players.find((player) => player.id === risen)!.buy_tenths).toBe(now);
+    expect(request.entry.sell_tenths[String(risen)]).toBe(sellPriceTenths(now, paid));
+    // The published documents are left as they were.
+    expect(table.players.find((player) => player.id === out)!.expected_points).toBeGreaterThan(0);
+    expect(block.sell_tenths).toBe(entry.sell_tenths);
   });
 });
 

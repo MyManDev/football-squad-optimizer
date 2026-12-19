@@ -242,3 +242,27 @@ the other, never both:
 The pairings are what makes a head-to-head league's member page its own: the opponent of
 the week is the rival a rival strategy is played against unless the member names another.
 The terms note (D4) is unchanged.
+
+## 2026-12-18: the players route
+
+The owner chose live injury news and prices as the next job on 2026-12-18, after the
+next-job survey listed both among the things the site shows too late. The weekly run publishes
+the device's table once a day, half an hour after FPL's daily price change, so a player ruled
+out at a press conference that afternoon kept his points on the page until the next morning,
+and no page showed FPL's flag at all. One GET route joins the allowlist under the same rules:
+
+| Route | Answers | Upstream reads |
+| --- | --- | --- |
+| `/api/v1/fpl/players` | [`fpl_players_v1`](../../contracts/fpl_players_v1.md): for every player, his status, the chance of playing FPL states for the next round, FPL's news line and when it was written, his price and its move this gameweek | `bootstrap-static/`, trimmed to those eight fields per player; kept ten minutes |
+
+This is the second exception to "bootstrap-static is never read" (decision 3) and it ends the
+2026-11-07 line that the bootstrap's players and prices stay with the weekly run: their status,
+news and price now leave the Worker, and nothing else of them (names, clubs, positions, points,
+ownership). The document names no league and no entry, so it is the same for every visitor and
+its copy is shared by all of them. FPL rewrites its news on the hour and the half hour, so a
+copy lives ten minutes. The terms note (D4) is unchanged in kind: the document is relayed per
+request, kept only as decision 5's short copies, and logged by route kind only. What it relays
+is more of FPL's own words: the news line goes out as FPL writes it, and the site turns it into
+its own words before it shows it. The site keeps working without the route: a page with no
+answer shows the published tree's numbers, as it does when the forwarder is absent.
+

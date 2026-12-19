@@ -20,6 +20,7 @@ import {
   MARKER_HEADER,
   MARKER_VALUE,
   NOT_FOUND_TTL_SECONDS,
+  PLAYERS_TTL_SECONDS,
   SCHEDULE_CACHE_KEY,
   SCHEDULE_TTL_SECONDS,
   SCHEDULE_URL,
@@ -495,6 +496,44 @@ describe("the live week", () => {
   });
 });
 
+describe("the players route", () => {
+  it("answers fpl_players_v1 exactly as the committed example shows, kept ten minutes", async () => {
+    const examples = await contractFile("fpl_players_v1.examples.json");
+    const schema = await contractFile("fpl_players_v1.schema.json");
+    const { get, cache, clock, upstream } = harness({
+      [fpl(upstreamPaths.bootstrap())]: bootstrapAnswer(),
+    });
+    clock.set(Date.parse(examples.three_players.source_time));
+    const first = await get("/api/v1/fpl/players");
+    assert.equal(first.response.status, 200);
+    assertJsonAndMarked(first.response, "players");
+    assert.equal(first.response.headers.get(CACHE_HEADER), "miss");
+    assert.deepEqual(problems(schema, first.body), []);
+    assert.deepEqual(first.body, examples.three_players);
+    assert.ok(!first.text.includes(MARKER));
+    assert.equal(cache.stored.get(cacheKeys({ kind: "players" }).fresh).maxAge, PLAYERS_TTL_SECONDS);
+    const again = await get("/api/v1/fpl/players");
+    assert.equal(again.response.headers.get(CACHE_HEADER), "hit");
+    assert.equal(again.text, first.text);
+    // One read of the bootstrap, and nothing else asked of FPL or the site.
+    assert.deepEqual(
+      upstream.calls.map((call) => call.url),
+      [fpl(upstreamPaths.bootstrap())],
+    );
+  });
+
+  it("reads the bootstrap again once its copy is ten minutes old", async () => {
+    const { get, clock, upstream } = harness({
+      [fpl(upstreamPaths.bootstrap())]: bootstrapAnswer(),
+    });
+    await get("/api/v1/fpl/players");
+    clock.advance(PLAYERS_TTL_SECONDS * 1000 + 1000);
+    const later = await get("/api/v1/fpl/players");
+    assert.equal(later.response.headers.get(CACHE_HEADER), "miss");
+    assert.equal(fplCalls(upstream.calls).length, 2);
+  });
+});
+
 describe("the last good copy", () => {
   const cases = [
     [
@@ -508,11 +547,17 @@ describe("the last good copy", () => {
       fpl(upstreamPaths.entry(OPENER)),
     ],
     ["/api/v1/fpl/live/9", { kind: "live", gameweek: 9 }, fpl(upstreamPaths.live(9))],
+    ["/api/v1/fpl/players", { kind: "players" }, fpl(upstreamPaths.bootstrap())],
   ];
 
   /** One good answer, then the clock moved one second past its fresh copy, then `failure`. */
   async function failsAfterOneGoodAnswer(path, route, url, failure) {
-    const world = { ...standingsWorld(), ...bundleWorld(), ...liveWorld() };
+    const world = {
+      ...standingsWorld(),
+      ...bundleWorld(),
+      ...liveWorld(),
+      [fpl(upstreamPaths.bootstrap())]: bootstrapAnswer(),
+    };
     const h = harness(world);
     const good = await h.get(path);
     assert.equal(good.response.status, 200);

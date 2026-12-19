@@ -170,3 +170,40 @@
 .fixtures p {
   margin: var(--space-1) 0 0;
 }
+/* FPL's newest word on the player: its word in the plate's colour, then what FPL says. */
+.statusLine {
+  margin: 0;
+}
+.flagWord {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+.flagWord[data-level="doubt"] {
+  background: var(--color-flag-doubt);
+  color: var(--color-flag-doubt-text);
+}
+.flagWord[data-level="out"] {
+  background: var(--color-flag-out);
+  color: var(--color-flag-out-text);
+}
+.newsAt {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+}
+.points + .points {
+  margin-top: var(--space-2);
+}
+.moved {
+  margin-inline-start: var(--space-2);
+  color: var(--color-bad);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.moved[data-rise] {
+  color: var(--color-good);
+}

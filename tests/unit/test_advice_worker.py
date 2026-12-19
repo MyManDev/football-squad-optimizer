@@ -40,6 +40,7 @@ from squadopt.application.advice import (
 )
 from squadopt.application.advice_menu import ManagersWordNotSolved, MenuRequest
 from squadopt.application.manager_words import MANAGERS_WORD_RULE_VERSION
+from squadopt.application.player_names import GameName
 from squadopt.application.weekly_plan import rotation_artifact
 from squadopt.contracts.preferences import DecisionPreferences
 from squadopt.data.snapshots import write_snapshot
@@ -669,6 +670,41 @@ def test_a_member_presses_the_button_and_gets_a_computed_answer(
     assert again.content == served.content
     assert backend.queue_depth() == 0
     assert len([job for job in backend.queue.jobs()]) == 1
+
+
+def test_an_answer_names_each_player_as_the_game_does(
+    running: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plan the service computes names its players as the published pages do: the
+    game's own name (Ezri Konsa Ngoyo is "Konsa"), not the last word of the full name."""
+
+    backend = running["backend"]
+    client = TestClient(app_for_capture(backend, world_module.GW2_CAPTURED_AT))
+    route = f"/api/v1/leagues/{LEAGUE_ID}/entries/{ENTRY_ID}/advice"
+    accepted = client.post(route, json={"strategy": COMPUTED_MODE, "window": COMPUTED_WINDOW})
+    assert accepted.status_code == 202
+    current = backend.contexts.current()
+    assert current is not None
+    capture = backend.contexts.capture(current)
+    assert capture is not None
+    # The fixture's bootstrap carries no web_name, so its capture holds no names of its own.
+    assert dict(capture.short_names) == {}
+    players = capture.inputs.players
+    names = {
+        int(code): GameName(str(name), f"Game {int(code)}")
+        for code, name in zip(players["player_id"], players["name"], strict=True)
+    }
+    named = replace(capture, short_names=names)
+    monkeypatch.setattr(backend.contexts, "capture", lambda context: named)
+    compute = build_advice_compute(backend.contexts, backend.job_specs, runs=backend.runs)
+    payload = json.loads(compute(backend.queue.jobs()[0]))["payload"]
+    rows = [*payload["starting_xi"], *payload["bench"]]
+    assert rows
+    assert {row["short_name"] for row in rows} == {f"Game {row['player_id']}" for row in rows}
+    for move in payload["moves"]:
+        for side in ("player_in", "player_out"):
+            if move.get(side):
+                assert move[side]["short_name"] == f"Game {move[side]['player_id']}"
 
 
 def test_recomputing_one_job_produces_the_same_bytes(running: dict[str, Any]) -> None:
