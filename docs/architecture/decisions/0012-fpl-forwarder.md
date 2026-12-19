@@ -285,6 +285,10 @@ tests. Trimming ten histories is under a millisecond of work on a developer mach
 Worker's CPU for the route is watched after its first deploy, and `MAX_SEASONS_PER_READ` is the
 one number to lower if it comes near the plan's 10 ms.
 
+The zone's rule counts requests, not what they ask for, so one address may now have up to ten
+histories read per request where a season read had one; a bundle already reads several documents
+for one request. The entries' copies and the Worker's daily allowance bound it as before.
+
 The site's reader, a change of its own, takes this route where the Worker serves it and reads
 seasons one by one where an older Worker answers 404, so the two can be released in either
 order. The terms note (D4) is unchanged: every document is relayed per request and kept

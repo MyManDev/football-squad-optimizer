@@ -28,7 +28,7 @@ Each row:
 | `season` | The `fpl_entry_season_v1` document, or `null`. |
 
 The answer is `200` when at least one row is not `unavailable`, and the forwarder's `503`
-otherwise. `x-squadopt-fpl-cache` is `miss` when any row was read from FPL just now, else `hit`.
+otherwise. `x-squadopt-fpl-cache` is `miss` when any season was read from FPL just now, else `hit`.
 An id list that is empty, longer than ten, repeated or not positive integers is a `404`.
 
 ## Why ten, and where the copies are

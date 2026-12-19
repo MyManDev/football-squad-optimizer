@@ -866,6 +866,29 @@ describe("several seasons in one read", () => {
     assert.equal(body.seasons[0].season.weeks.length, 9);
   });
 
+  it("serves what it holds when the site's fixture list cannot be read", async () => {
+    const { get, clock, cache, upstream } = harness(
+      world({ [history(5002)]: historyAnswer({ weeks: [9] }) }),
+    );
+    await get(entries(5001, 5002));
+    // The fixture list is gone with its copy: fresh copies answer as they are.
+    upstream.answers[SCHEDULE_URL] = status(500);
+    cache.stored.delete(SCHEDULE_CACHE_KEY);
+    const held = await get(entries(5001, 5002));
+    assert.deepEqual(held.body.seasons.map((row) => row.copy), ["hit", "hit"]);
+    // Once those have run out the last good ones do, and only an entry never read has none.
+    clock.set(deadlineMs(10) + 60_000);
+    const old = await get(entries(5001, 5002, 5003));
+    assert.deepEqual(
+      old.body.seasons.map((row) => [row.entry, row.status, row.copy]),
+      [
+        [5001, "ok", "last-good"],
+        [5002, "ok", "last-good"],
+        [5003, "unavailable", null],
+      ],
+    );
+  });
+
   it("answers 503 only when no entry could be read at all", async () => {
     const { get, lines } = harness(world({ [history(89)]: status(503) }));
     const { response, body } = await get(entries(88, 89));
