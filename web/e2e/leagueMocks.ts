@@ -13,6 +13,7 @@ import type { AdviceStrategy } from "../src/features/league/types";
 import type { WindowSize } from "../src/lib/decisionVocabulary";
 import { shippedTrees } from "../src/testSupport/shippedTrees";
 import { claimMember, EXAMPLE_CLAIM, type SeededClaim } from "./identity";
+import { routeSeasons } from "./seasonRoutes";
 
 const STRATEGIES: readonly AdviceStrategy[] = [
   "saf-puan",
@@ -116,18 +117,7 @@ export async function installLeagueMocks(
   });
   await page.route("**/api/v1/**", (route) => route.abort("connectionrefused"));
   // The league table reads each team's season for the chips it has left: here none is played.
-  await page.route("**/api/v1/fpl/entry/*/season", (route) =>
-    route.fulfill({
-      headers: { "x-squadopt-fpl": "1", "content-type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        contract_version: "fpl_entry_season_v1",
-        entry_id: Number(/entry\/(\d+)\/season/.exec(route.request().url())![1]),
-        source_time: "2026-08-24T08:00:00Z",
-        weeks: [],
-        chips: [],
-      }),
-    }),
-  );
+  await routeSeasons(page, () => []);
   await page.route("**/data/fixtures.json", (route) => fulfill(route, openCalendar()));
   // No league directory: the site from before it, whose one league under `data/league/`
   // the directory fallback reads. The 404 keeps that fallback deterministic whatever the

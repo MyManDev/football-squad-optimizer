@@ -1,12 +1,13 @@
 /**
  * How many forwarder requests one tab may start in a short window. The zone's rate-limiting
  * rule counts every request under `/api/v1/` per visitor address: 50 in 10 seconds, then a
- * block of 10 seconds (ADR 0012, section 8). A forwarded league's scoreboard reads one season
- * per member of the standings page, up to 50 at once, so without a budget one member page
+ * block of 10 seconds (ADR 0012, section 8). A forwarded league's Lig Röntgeni reads two
+ * bundles per member of the standings page, up to 100 at once, and its scoreboard one season
+ * per member where the Worker does not serve several together, so without a budget one page
  * could spend the whole allowance by itself and have the backend's polls refused with it.
  *
  * Two lanes share one window. A page read (a table, a bundle, a live week) starts while fewer
- * than `pageLimit` requests started in the window. A bulk read (a member's season for the
+ * than `pageLimit` requests started in the window. A bulk read (the members' seasons for the
  * scoreboard) starts while fewer than `bulkLimit` did and no page read is waiting, so the
  * reads a page shows first are never queued behind the scoreboard. The difference between
  * the two limits and the rule's 50 is left to the backend: one followed job polls five times

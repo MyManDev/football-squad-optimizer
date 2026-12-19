@@ -19,6 +19,7 @@ export const STANDINGS_CONTRACT = "fpl_league_standings_v1";
 export const BUNDLE_CONTRACT = "fpl_entry_bundle_v1";
 export const LIVE_CONTRACT = "week_live_v1";
 export const SEASON_CONTRACT = "fpl_entry_season_v1";
+export const SEASONS_CONTRACT = "fpl_entry_seasons_v1";
 export const EVENTS_CONTRACT = "fpl_events_v1";
 export const PLAYERS_CONTRACT = "fpl_players_v1";
 
@@ -43,6 +44,26 @@ export interface FplEntrySeason {
   source_time: string;
   weeks: FplSeasonWeek[];
   chips: { name: string; event: number }[];
+}
+
+/** How many entries one `fpl_entry_seasons_v1` read may name. */
+export const MAX_SEASONS_PER_READ = 10;
+
+/** One entry of a several-seasons read: its season, or why there is none. */
+export type FplSeasonRow =
+  | {
+      entry: number;
+      status: "ok";
+      copy: "miss" | "hit" | "last-good";
+      season: FplEntrySeason;
+    }
+  | { entry: number; status: "not_found" | "unavailable"; copy: null; season: null };
+
+export interface FplEntrySeasons {
+  contract_version: typeof SEASONS_CONTRACT;
+  source_time: string;
+  /** One row per entry asked for, in the order asked. */
+  seasons: FplSeasonRow[];
 }
 
 /** One gameweek's state and the game's scores: `fpl_events_v1`'s row. */
@@ -365,6 +386,30 @@ export function readEntrySeason(value: unknown, entry: number): FplEntrySeason |
       need(text(row.name) && week(row.event));
     }
     return document as unknown as FplEntrySeason;
+  });
+}
+
+/** Several entries' seasons, when there is one row for each entry asked for, in that order. */
+export function readEntrySeasons(
+  value: unknown,
+  entries: readonly number[],
+): FplEntrySeasons | null {
+  return readOrNull(() => {
+    const document = record(value);
+    need(document.contract_version === SEASONS_CONTRACT && sourceTime(document.source_time));
+    const rows = list(document.seasons).map(record);
+    need(rows.length === entries.length);
+    rows.forEach((row, index) => {
+      need(row.entry === entries[index]);
+      if (row.status === "ok") {
+        need(row.copy === "miss" || row.copy === "hit" || row.copy === "last-good");
+        need(readEntrySeason(row.season, entries[index]!) !== null);
+      } else {
+        need(row.status === "not_found" || row.status === "unavailable");
+        need(row.copy === null && row.season === null);
+      }
+    });
+    return document as unknown as FplEntrySeasons;
   });
 }
 
