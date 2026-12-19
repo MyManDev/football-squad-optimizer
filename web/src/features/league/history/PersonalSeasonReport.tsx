@@ -1,3 +1,4 @@
+import { ClosedSection } from "../../../design/components/ClosedSection";
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
@@ -49,8 +50,7 @@ export function PersonalSeasonReport({
   if (!weeks.length) return null;
   const copy = COPY[language];
   return (
-    <details className={styles.report} data-zone="history-report">
-      <summary>{copy.title}</summary>
+    <ClosedSection title={copy.title} zone="history-report">
       <div className={styles.weeks}>
         {weeks.map((week) => {
           const actual = week.actual!;
@@ -112,6 +112,6 @@ export function PersonalSeasonReport({
           );
         })}
       </div>
-    </details>
+    </ClosedSection>
   );
 }

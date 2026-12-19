@@ -112,15 +112,16 @@ new private advice records. Normal weekly publication supplies the same configur
 record root. This adds no API, solver job, model, scheduler or infrastructure service.
 
 The member page links to `/league/members/{entry_id}/history`. The Turkish/English
-page provides a recorded-week selector, score comparison and player details. Missing
-files, unfinished results and unreadable records have distinct states. Its loader never
-falls back to example data.
+page lists the recorded weeks; a week opens with its score comparison and player details.
+Missing files, unfinished results and unreadable records have distinct states. Its loader
+never falls back to example data.
 
 The default view is now an overview ordered by gameweek, with suggested net points,
 the member's actual net points, weekly difference and cumulative difference. The
 table scrolls vertically as weeks accumulate and horizontally on narrow screens;
 week labels, column headings and totals remain visible inside the scroll area.
-Click a week or use the selector for its detailed result; select Overview to return.
+A tap on a week's row, or its button from the keyboard, opens the week's detailed result
+under the table, which stays in place.
 Totals include exactly the same weeks on both sides: only those with both final
 scores. Missing/unfinished weeks stay visible but do not contribute to totals.
 With no comparable weeks, totals are unknown rather than zero.
