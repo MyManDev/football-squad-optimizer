@@ -1,11 +1,11 @@
 {
   "contract_version": "weekly_suggestion_history_v1",
-  "generated_at_utc": "2026-12-18T02:01:14.264976Z",
+  "generated_at_utc": "2026-12-19T03:38:48.582904Z",
   "payload": {
     "league_id": 352490,
     "entry_id": 5662073,
     "season": "2026-27",
-    "as_of_snapshot_id": "fpl-live-20261218T020114Z-4b1780c16139",
+    "as_of_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
     "weeks": [
       {
         "gameweek": 11,
@@ -16,8 +16,8 @@
         "advice_captured_at_utc": "2026-11-13T02:00:56.690703Z",
         "advice_generated_at_utc": "2026-11-13T13:13:33Z",
         "advice_sha256": "34492ddc0d889151a9cb441f938d4fa396e3ff6cc5fd1bab634c2850cd4927e6",
-        "outcome_snapshot_id": "fpl-live-20261218T020114Z-4b1780c16139",
-        "outcome_captured_at_utc": "2026-12-18T02:01:14.264976Z",
+        "outcome_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+        "outcome_captured_at_utc": "2026-12-19T03:38:48.582904Z",
         "expected_own_points": 49.96949956142359,
         "suggested": {
           "gross_points": 35.0,
