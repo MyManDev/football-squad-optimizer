@@ -233,3 +233,21 @@ publishing a chance of our own stands.
 
 Source: the owner's message of 18 December.
 
+## 2026-12-18: The member's device solves the three- and five-week plans
+
+Decision: a member who asks for the plain pure-points plan over three or five weeks has it
+solved on their own device, phones included, from the capture's weeks published beside its
+table (`data/device/<capture>/horizon.json`). The device gets 60 seconds for three weeks and
+90 for five; a device that does not prove the plan within that, or finds no weeks for the
+capture, hands the request to the service at once, and the page says the plan is coming from
+the server. A chip, a Top 100 weight, the club's word or the football model over a longer
+window stays the service's.
+
+Reason: the owner chose both windows on the device, with the service as the fallback, and
+chose to open phones at once rather than after a trial on his own phone. The three-week reading
+on a slowed desktop finished 90 runs of 90 under 60 seconds
+(`docs/research/device_window_admission_w3.md`); five weeks and phones were not measured, and
+the fallback covers a device that is too slow.
+
+Source: the owner's answers of 18 December.
+

@@ -1,5 +1,6 @@
 /**
- * A member's one-week plan solved on the member's own device.
+ * A member's plan solved on the member's own device: the week's, or the plain plan over three
+ * or five weeks where the member block names that window.
  *
  * Offered for the selections the published inputs describe (`selection.ts`): this
  * member's plain pure-points plan over one week, from the fifteen the page shows, with a
@@ -34,8 +35,12 @@ import { deviceAdviceEnvelope } from "./deviceAdvice";
 import {
   DEVICE_LOAD_ALLOWANCE_SECONDS,
   DEVICE_REPLY_GRACE_SECONDS,
-  DEVICE_SOLVE_CEILING_SECONDS,
+  deviceCeilingSeconds,
 } from "./solve/ceiling";
+import { horizonAdviceEnvelope } from "./horizonAdvice";
+import { horizonOnTable, loadDeviceHorizon } from "./horizonFile";
+import { horizonInputs, type HorizonInputs } from "./lp/horizon";
+import type { DeviceHorizonAnswer } from "./solve/horizon";
 import type { DevicePlanReply, DevicePlanRequest } from "./deviceSolver.worker";
 import { deviceSelection } from "./selection";
 import { calendarSolves } from "./chipCalendar/fifteens";
@@ -142,6 +147,11 @@ export interface DevicePlanDependencies {
    * waited for a few seconds at most, unless a test gives its own.
    */
   readLivePlayers?: () => Promise<FplPlayers | null>;
+  /**
+   * The capture's longer windows (`horizonFile.ts`), read only for a three- or five-week
+   * plan; null where the capture published none. The site's own file unless a test gives one.
+   */
+  loadHorizon?: (capture: string) => Promise<HorizonInputs | null>;
   createSolver?: () => DeviceSolver;
   now?: () => Date;
   /** Timers, for tests; the page's own otherwise. */
@@ -298,6 +308,7 @@ export function useDevicePlan(
   const {
     loadDocument = () => tree.devicePlan(squad.source_snapshot_id),
     readLivePlayers = () => livePlayersWithin(),
+    loadHorizon = (capture: string) => loadDeviceHorizon(capture, tree.league.devicePlan),
     createSolver = createWorker,
     now = () => new Date(),
     setTimer = startTimer,
@@ -417,6 +428,12 @@ export function useDevicePlan(
       let document: DevicePlanDocument;
       // Read beside the table, so waiting for it adds nothing when the table takes as long.
       const live = readLivePlayers().catch(() => null);
+      // A longer window's weeks, read beside the table too, and only for such a plan.
+      const window = selection.kind === "horizon" ? selection.window : null;
+      const weeks =
+        window === null || squad.source_snapshot_id === null
+          ? null
+          : loadHorizon(squad.source_snapshot_id).catch(() => null);
       try {
         const envelope = await loadDocument();
         document = envelope.payload;
@@ -434,6 +451,21 @@ export function useDevicePlan(
         setState({ phase: "other-capture" });
         return;
       }
+      // A longer window solves on the capture's weeks, held to the published table before
+      // any newer word changes it: a capture without them, or weeks that are not this
+      // table's, leave the plan to the service.
+      let horizon: HorizonInputs | null = null;
+      if (window !== null) {
+        horizon = await weeks;
+        if (!alive()) return;
+        try {
+          if (horizon === null) throw new Error("no longer windows");
+          horizonInputs({ ...document, horizon } as DevicePlanDocument, window);
+        } catch {
+          setState({ phase: "unpublished" });
+          return;
+        }
+      }
       // FPL's newest word on each player since the capture: a newer status under the
       // capture's own availability rule, a newer price. Without it the table is solved as
       // published.
@@ -446,6 +478,13 @@ export function useDevicePlan(
         solved = latest.entry;
       } catch {
         // A word this page cannot apply leaves the published table as it is.
+      }
+      // The weeks take the same word: the first week the table's points, every week its prices.
+      if (horizon !== null) {
+        document = {
+          ...document,
+          horizon: horizonOnTable(horizon, document),
+        } as DevicePlanDocument;
       }
       const chip = selection.kind === "chip" ? selection.chip : null;
       // The plain one-week plan also solves what the chip calendar weighs, in the one
@@ -470,7 +509,16 @@ export function useDevicePlan(
       let ready = false;
       const planDone = (answer: DevicePlanAnswer): DevicePlanDone => ({
         phase: "done",
-        envelope: deviceAdviceEnvelope(document, squad, answer, now(), tree.league.leagueId),
+        envelope:
+          window === null
+            ? deviceAdviceEnvelope(document, squad, answer, now(), tree.league.leagueId)
+            : horizonAdviceEnvelope(
+                document,
+                squad,
+                answer as DeviceHorizonAnswer,
+                now(),
+                tree.league.leagueId,
+              ),
         calendar: null,
       });
       // With a chip calendar asked for, the plain plan the worker posts first, shown at once.
@@ -501,7 +549,7 @@ export function useDevicePlan(
             ready = true;
             timing.mark("ready");
             timing.measure("load", "posted", "ready");
-            if (pending.current?.settle === settle) watch(DEVICE_SOLVE_CEILING_SECONDS);
+            if (pending.current?.settle === settle) watch(deviceCeilingSeconds(window));
             if (alive()) {
               setState({ phase: "solving", progress: { step: "plan", done: 2, total } });
             }
@@ -548,6 +596,7 @@ export function useDevicePlan(
             chip,
             top100Weight: selection.kind === "top100" ? selection.weight : 0,
             ...(query !== null ? { calendar: query } : {}),
+            ...(window !== null ? { window } : {}),
           });
         } catch {
           settle(null);
@@ -599,6 +648,7 @@ export function useDevicePlan(
     selection,
     loadDocument,
     readLivePlayers,
+    loadHorizon,
     createSolver,
     now,
     setState,

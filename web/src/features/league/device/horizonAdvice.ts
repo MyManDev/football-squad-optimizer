@@ -1,8 +1,12 @@
-/** The service's advice presentation for comparisons with an isolated horizon solve. */
-import { advicePlayer, deviceAdviceEnvelope } from "../deviceAdvice";
-import { horizonInputs } from "../lp/horizon";
-import type { DeviceHorizonAnswer } from "../solve/horizon";
-import type { DevicePlanDocument } from "../types";
+/**
+ * A three- or five-week plan the device solved, as the advice document the service writes for
+ * the same window: the first week's moves and eleven, and each week's moves under
+ * `plan_weeks`. The page draws it as it draws the service's.
+ */
+import { advicePlayer, deviceAdviceEnvelope } from "./deviceAdvice";
+import { horizonInputs } from "./lp/horizon";
+import type { DeviceHorizonAnswer } from "./solve/horizon";
+import type { DevicePlanDocument } from "./types";
 
 export function horizonAdviceEnvelope(
   document: DevicePlanDocument,
