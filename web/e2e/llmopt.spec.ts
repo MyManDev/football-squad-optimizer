@@ -38,13 +38,10 @@ test("the mobile sidebar opens DecisionOPT as a reloadable team page", async ({ 
   const sidebar = page.locator("#sidebar");
   const sidebarLink = sidebar.getByRole("link", { name: shell.llmopt });
   await page.getByRole("button", { name: shell.openMenu }).click();
-  // LIVE leads the list only while the live week is played; DecisionOPT follows it or leads.
-  const links = sidebar
-    .getByRole("navigation")
-    .getByRole("link")
-    .filter({ hasNotText: shell.live });
-  await expect(links.nth(0)).toHaveAccessibleName(shell.llmopt);
-  await expect(links.nth(1)).toHaveAccessibleName(shell.vsSquadopt);
+  // 'Bu hafta' leads the list and DecisionOPT follows it.
+  const links = sidebar.getByRole("navigation").getByRole("link");
+  await expect(links.nth(0)).toHaveAccessibleName(shell.thisWeek);
+  await expect(links.nth(1)).toHaveAccessibleName(shell.llmopt);
   await sidebarLink.click();
   await expect(page).toHaveURL(PAGE);
   const heading = page.getByRole("heading", { level: 1, name: shell.llmopt });
@@ -87,8 +84,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
     await page.goto(PAGE);
     const main = page.getByRole("main");
-    const add = main.getByRole("button", { name: "Add rule" });
-    await add.click();
+    await main.getByRole("button", { name: "Roll the transfer", exact: true }).click();
     const rule = main.getByRole("listitem").filter({ hasText: "Roll the transfer" });
     await expect(rule).toBeVisible();
     const animations = await rule.evaluate((row) => {

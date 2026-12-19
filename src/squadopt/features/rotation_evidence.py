@@ -41,24 +41,14 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.claim_identity import (
     ResolvedClaim,
     resolve_claim_player,
     roster_from_short_names,
 )
 from squadopt.data.errors import DataSourceError, InvalidValueError
-from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.club_news import (
-    CLAIM_SPEAKERS,
-    PUBLISHED_PRECISIONS,
-    ROTATION_DISPOSITIONS,
-    RawDocument,
-)
-from squadopt.data.sources.club_news_claims import ParsedClaim
-from squadopt.data.sources.club_news_coding import UnlocatableClaim
-from squadopt.data.sources.club_news_metadata import PUBLICATION_SOURCES
-from squadopt.data.sources.club_news_scope import FIXTURE_SCOPES
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FIXTURES_PAYLOAD,
     availability_snapshot,
@@ -69,6 +59,16 @@ from squadopt.data.sources.fpl_live import (
     team_codes,
     team_names,
 )
+from squadopt.data.sources.club_news import (
+    CLAIM_SPEAKERS,
+    PUBLISHED_PRECISIONS,
+    ROTATION_DISPOSITIONS,
+    RawDocument,
+)
+from squadopt.data.sources.club_news_claims import ParsedClaim
+from squadopt.data.sources.club_news_coding import UnlocatableClaim
+from squadopt.data.sources.club_news_metadata import PUBLICATION_SOURCES
+from squadopt.data.sources.club_news_scope import FIXTURE_SCOPES
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 
 #: This table's contract. A row written under one version is not readable under another.

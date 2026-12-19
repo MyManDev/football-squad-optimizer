@@ -12,8 +12,7 @@ domain records import no process, thread, event-loop or command-line module" in
 `source_revision()` in `squadopt.data.source_revision`, which runs `git`; ARCHITECTURE.md lists
 it as a known violation.
 
-Its 63 Python files, 58 at the top level, four in the `strategies/` subpackage and the package
-file of `ports/`, are placed by this page: every one of them is in exactly one family. Review:
+The tables cover the top-level modules and the `strategies/` and `ports/` subpackages. Review:
 the owner ([ownership](../../../docs/architecture/ownership.md)).
 
 ## Member advice
@@ -56,6 +55,7 @@ word.
 | Module | What it does |
 | --- | --- |
 | `device_plan.py` | What a member's one-week plan needs, published so the member's own browser can solve it ([`league_device_plan_v1`](../../../docs/contracts/league_device_plan_v1.md)). |
+| `club_weeks.py` | What each club's coming gameweeks are worth to its players against this week's, by position, for the page's chip calendar: the opponent and the venue from a rating of this season's goals, under the rule [`chip_week_choice`](../../../docs/research/chip_week_choice.md) measured. |
 
 ## Weekly and multi-week planning
 
@@ -111,6 +111,7 @@ read, and the season site, of which a page reads only `fixtures.json`.
 | `live_price_honesty.py` | Stated price against realized cost, from recorded advice; solves nothing. |
 | `weekly_suggestion_eval.py` | Read-only, settled evaluation of recorded member advice; never invokes a solver. |
 | `settled_member.py` | Reads official captain and transfer contributions from settled captured picks, checked against the member's gross score. |
+| `half_time_report.py` | A league's half-time report: each member's first half in a few figures and the league's awards, from the game's own settled documents. Built once a season by `scripts/build_half_time_report.py`. |
 
 ## Evidence exports and handoffs
 
@@ -149,12 +150,13 @@ no barrel, so the pull requests that land different groups never edit the same f
 package is a source of the contract "The decision core imports no storage or source module",
 so it imports nothing from the storage half of `data`; its file adapters are the singletons of
 `squadopt.platform.storage`, and `tests/architecture/test_storage_ports.py` holds each adapter
-to its port.
+to its port. The ports here are `LeagueDocuments` and `AdviceRecordFiles`.
 
 | Module | What it does |
 | --- | --- |
-| `ports/league_document_writer.py` | The publication writer protocol for rendered text, tree renames, identity files and immutable advice records. |
-| `ports/__init__.py` | The package file, a docstring that names the port groups: `archive`, `publication`, `artifacts`, `club_news`, `rotation_evidence`, `advice_records` and `revision`. |
+| `ports/__init__.py` | Names the storage ports specified in ADR 0011. |
+| `ports/league_documents.py` | `LeagueDocuments` is the one port for the published league tree: the directory, tree lookup, legacy member identity and device table digest, and every write of the tree (rendered documents, adopting a legacy tree, the identity file). |
+| `ports/advice_records.py` | `AdviceRecordFiles` lands an immutable member advice record at its own address, once. Records live outside the site tree and never overwrite, so they have a port of their own. |
 
 ## Package surface
 
@@ -168,9 +170,8 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
 
 - **Storage imports.** Modules here import the storage half of `squadopt.data` (captures,
   atomic writes, loaders) directly. The remedy is storage ports declared in `ports/`, with
-  file adapters in `squadopt.platform.storage` (ADR 0011, decision 1; both homes exist, and `storage` holds the shared durable-state
-  modules and the league document writer). Until then the contract "Use cases, domain records and features
-  import no storage or source module" holds them to today's imports: 86 edges from 30 modules,
+  file adapters in `squadopt.platform.storage` (ADR 0011, decision 1). The contract "Use cases, domain records and features
+  import no storage or source module" holds them to today's imports: 44 edges from 19 modules,
   each an `ignore_imports` entry that may only go.
 - **File access.** 24 modules here read or write files themselves, among them
   `league_publication.py`, `league_views.py` and `site.py` (the published trees),
@@ -178,8 +179,9 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
   The remedy is the same storage ports (Phase 3). Until then
   `tests/architecture/test_use_case_file_io.py` allowlists the 24, and fails on any other
   module here that reads or writes a file.
-- **Ports.** Three typed ports are declared here: `DecisionVerifier` in `commands.py`,
-  `EntryPicksProvider` in `entries.py` and `TickObserver` in `season.py`.
+- **Ports.** Publication and settlement receive `LeagueDocuments` from their callers, and
+  whatever lands an advice record receives `AdviceRecordFiles`. Other
+  protocols here include `DecisionVerifier`, `EntryPicksProvider`, `NamedLineup` and `TickObserver`.
 - **Paths to `docs/contracts`.** Closed here under ADR 0011 (decision 6): `contract.py` takes
   the default target of `write_ui_view_schema`, and `chip_forecast.py` the constant the tests
   read, from `contract_schema_path` in `squadopt.contracts.schema_paths`, the same relative

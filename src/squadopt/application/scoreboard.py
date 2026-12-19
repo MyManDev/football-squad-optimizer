@@ -97,32 +97,25 @@ import pandas as pd
 from squadopt.application.capture_entries import early_member_weeks
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import record_tree_identity
-from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.scoreboard_baselines import human_baseline_rows
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE
-from squadopt.contracts.league_tree import (
-    LEGACY_TREE,
-    find_league_tree,
-    league_tree_dir,
-    read_league_directory,
-)
+from squadopt.contracts.league_tree import LEGACY_TREE, league_tree_dir
 from squadopt.data._long_paths import addressable
-from squadopt.data.errors import DataError
-from squadopt.data.snapshots import (
+from squadopt.data.capture import (
     CapturedSnapshot,
-    list_snapshot_ids,
-    read_snapshot,
+    CaptureReader,
+    CaptureReaderWithRead,
     snapshot_id_second,
 )
-from squadopt.data.sources import (
+from squadopt.data.errors import DataError
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
     FPL_ELITE_PICKS_SOURCE,
     FPL_LIVE_SOURCE,
     FPL_TOP100_SOURCE,
     FPL_TOP200_SOURCE,
-)
-from squadopt.data.sources.fpl_live import (
-    BOOTSTRAP_PAYLOAD,
     EntryGameweekPoints,
     captured_completed_gameweeks,
     fpl_entry_history_points,
@@ -872,7 +865,9 @@ def scoreboard_payload(
     }
 
 
-def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
+def resolve_live_snapshot_id(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> str:
     """The capture to read: the one named, or the most recent live one held.
 
     Only the automatic pick is filtered. Several collectors share this root and an
@@ -884,10 +879,10 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """
 
     if requested:
-        if requested not in list_snapshot_ids(root):
+        if requested not in capture_reader.list_snapshot_ids(root):
             raise DataError(f"No snapshot {requested!r} under {root}.")
         return requested
-    live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+    live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
     if not live:
         raise DataError(f"No {FPL_LIVE_SOURCE}-* snapshots under {root}; capture one first.")
     return live[-1]
@@ -897,11 +892,11 @@ def read_cohort(
     root: Path,
     snapshot_id: str,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> CohortCapture:
     """A Top-100 capture's bootstrap and its Overall standings pages, in page order."""
 
-    return _cohort_capture((read_capture or read_snapshot)(root, snapshot_id), snapshot_id)
+    return _cohort_capture(capture_reader.read_snapshot(root, snapshot_id), snapshot_id)
 
 
 def _cohort_capture(snapshot: CapturedSnapshot, snapshot_id: str) -> CohortCapture:
@@ -927,7 +922,7 @@ def read_cohort_picks(
     root: Path,
     snapshot_id: str,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> CohortPicks:
     """One elite-picks capture's net week per cohort member, from their own histories.
 
@@ -936,7 +931,7 @@ def read_cohort_picks(
     from some rows and not others would be neither gross nor net.
     """
 
-    return _cohort_picks((read_capture or read_snapshot)(root, snapshot_id), snapshot_id)
+    return _cohort_picks(capture_reader.read_snapshot(root, snapshot_id), snapshot_id)
 
 
 def _cohort_picks(snapshot: CapturedSnapshot, snapshot_id: str) -> CohortPicks:
@@ -1036,6 +1031,8 @@ def _windows(
     sources: Sequence[str],
     deadlines: Sequence[tuple[int, datetime]],
     as_of: datetime,
+    *,
+    capture_reader: CaptureReader,
 ) -> dict[int, list[tuple[datetime, str]]]:
     """Stored captures by the gameweek they were taken in, newest first, none opened.
 
@@ -1047,7 +1044,7 @@ def _windows(
     windows: dict[int, list[tuple[datetime, str]]] = {}
     for source in sources:
         try:
-            identifiers = list_snapshot_ids(root, source=source)
+            identifiers = capture_reader.list_snapshot_ids(root, source=source)
         except Exception as error:
             _leave_out(f"every {source} capture", f"they cannot be listed ({type(error).__name__})")
             continue
@@ -1156,7 +1153,7 @@ def top100_history(
     season: str,
     bootstrap: bytes,
     as_of_utc: str,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> dict[int, dict[str, object]]:
     """The Top-100 cell of every played gameweek the stored captures cover, best effort.
 
@@ -1180,7 +1177,7 @@ def top100_history(
     Each capture is opened at most once per call.
     """
 
-    read = read_capture or read_snapshot
+    read = capture_reader.read_snapshot
     try:
         as_of = as_instant(normalize_utc_timestamp(as_of_utc, label="as_of_utc"))
         deadlines = [
@@ -1193,8 +1190,12 @@ def top100_history(
             f"the live capture's deadlines do not read ({type(error).__name__})",
         )
         return {}
-    picks_windows = _windows(root, (FPL_ELITE_PICKS_SOURCE,), deadlines, as_of)
-    cohort_windows = _windows(root, _COHORT_SOURCES, deadlines, as_of)
+    picks_windows = _windows(
+        root, (FPL_ELITE_PICKS_SOURCE,), deadlines, as_of, capture_reader=capture_reader
+    )
+    cohort_windows = _windows(
+        root, _COHORT_SOURCES, deadlines, as_of, capture_reader=capture_reader
+    )
     opened: dict[str, _StoredCohort | None] = {}
 
     def stored_cohort(identifier: str, gameweek: int) -> _StoredCohort | None:
@@ -1324,13 +1325,13 @@ def _read_once(
 def publish_scoreboard(
     request: ScoreboardPublicationRequest,
     *,
-    document_writer: LeagueDocumentWriter,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    league_documents: LeagueDocuments,
+    capture_reader: CaptureReader,
 ) -> ScoreboardPublicationResult:
     """Write the existing scoreboard from explicitly named captured inputs."""
 
     snapshot_id = request.snapshot_id
-    reader = read_capture or read_snapshot
+    reader = capture_reader.read_snapshot
     snapshot = reader(request.snapshot_root, snapshot_id)
     if BOOTSTRAP_PAYLOAD not in snapshot.payloads:
         raise DataError(f"Capture {snapshot_id} carries no bootstrap.")
@@ -1353,7 +1354,7 @@ def publish_scoreboard(
         if request.baseline_ledger_root is not None
         else ()
     )
-    snapshot_ids = list_snapshot_ids(request.snapshot_root, source=FPL_LIVE_SOURCE)
+    snapshot_ids = capture_reader.list_snapshot_ids(request.snapshot_root, source=FPL_LIVE_SOURCE)
     # Publication reads the same persisted outcome as settled_publication.
     # A later capture must never silently change a recorded score or its basis.
     entries, baseline_entries = ledger, controls
@@ -1395,15 +1396,15 @@ def publish_scoreboard(
     # league publication, which runs first; a scoreboard written beside a legacy tree
     # would be published in a tree nothing lists.
     site_data = Path(request.out_dir) / "data"
-    listed = read_league_directory(site_data)
+    listed = league_documents.read_league_directory(site_data)
     if not listed and (site_data / LEGACY_TREE).is_dir():
         raise DataError(
             f"{site_data / LEGACY_TREE} is a tree from before the league directory; "
             "publish the league first, which adopts it."
         )
-    tree = (find_league_tree(site_data, request.league_id) if listed else None) or league_tree_dir(
-        site_data, request.league_id
-    )
+    tree = (
+        league_documents.find_league_tree(site_data, request.league_id) if listed else None
+    ) or league_tree_dir(site_data, request.league_id)
     target = tree / SCOREBOARD_FILE
     # The inherited tree was verified when the weekly preview was seeded. A retry
     # may already contain this stage's new scoreboard beside the previous record.
@@ -1412,15 +1413,21 @@ def publish_scoreboard(
     # decisions were made, their local record is what is missing. Keep the rows.
     published_ours = _published_ours(target, season) if not entries else {}
     # The named captures are the newest of their week, so the history opens them too.
-    top100_reader = _read_once(reader)
+    top100_reader = CaptureReaderWithRead(capture_reader, _read_once(reader))
     cohort = (
-        read_cohort(request.snapshot_root, request.cohort_snapshot_id, read_capture=top100_reader)
+        read_cohort(
+            request.snapshot_root,
+            request.cohort_snapshot_id,
+            capture_reader=top100_reader,
+        )
         if request.cohort_snapshot_id
         else None
     )
     cohort_picks = (
         read_cohort_picks(
-            request.snapshot_root, request.elite_snapshot_id, read_capture=top100_reader
+            request.snapshot_root,
+            request.elite_snapshot_id,
+            capture_reader=top100_reader,
         )
         if request.elite_snapshot_id
         else None
@@ -1432,7 +1439,7 @@ def publish_scoreboard(
         season=season,
         bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
         as_of_utc=snapshot.metadata.captured_at_utc,
-        read_capture=top100_reader,
+        capture_reader=top100_reader,
     )
     document = scoreboard_payload(
         season=season,
@@ -1470,14 +1477,12 @@ def publish_scoreboard(
     target.parent.mkdir(parents=True, exist_ok=True)
     # LF on every platform: the preview is what a publish commits, byte for byte, and a
     # platform newline here would be the one file git normalised on the way in.
-    target.write_text(
-        json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n",
-        encoding="utf-8",
-        newline="\n",
+    league_documents.write_text(
+        target, json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n"
     )
     if prior_capture is not None:
         record_tree_identity(
-            tree, source_snapshot_id=prior_capture, document_writer=document_writer
+            tree, source_snapshot_id=prior_capture, league_documents=league_documents
         )
     return ScoreboardPublicationResult(
         snapshot_id,

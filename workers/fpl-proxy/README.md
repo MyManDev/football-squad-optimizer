@@ -14,6 +14,7 @@ The decision, its cache rules and its terms note are
 | `GET /api/v1/fpl/entry/{entry}/bundle?gw={table gameweek}` | [`fpl_entry_bundle_v1`](../../docs/contracts/fpl_entry_bundle_v1.md) |
 | `GET /api/v1/fpl/live/{gameweek}` | [`week_live_v1`](../../docs/contracts/week_live_v1.md), without member blocks |
 | `GET /api/v1/fpl/live/{gameweek}?view=activity`            | [`week_activity_v1`](../../docs/contracts/week_activity_v1.md), the same score with optional realized player events |
+| `GET /api/v1/fpl/players` | [`fpl_players_v1`](../../docs/contracts/fpl_players_v1.md): every player's status, stated chance, news line and price, kept ten minutes |
 
 Every other path answers a JSON 404, and another method on these paths a JSON 405. Every answer
 is JSON and carries `x-squadopt-fpl: 1`; a document also carries `x-squadopt-fpl-cache`, which

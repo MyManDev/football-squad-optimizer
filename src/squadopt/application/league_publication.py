@@ -29,8 +29,10 @@ from squadopt.application.advice_record import (
 )
 from squadopt.application.capture_entries import CapturePicksProvider, early_member_weeks
 from squadopt.application.chip_forecast_publication import forecast_source
+from squadopt.application.club_weeks import club_weeks
 from squadopt.application.device_plan import (
     PUBLISH_DEVICE_HORIZON,
+    captured_availability,
     device_plan_capture_table,
     device_plan_horizon,
 )
@@ -45,7 +47,8 @@ from squadopt.application.league_views import (
 from squadopt.application.manager_words import ManagerWords, load_manager_words
 from squadopt.application.player_figures import player_figures
 from squadopt.application.player_names import game_names, with_game_short_names
-from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.application.ports.advice_records import AdviceRecordFiles
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.application.top100_weight import (
     Top100Counts,
@@ -65,21 +68,18 @@ from squadopt.contracts.league_tree import (
     LEGACY_TREE,
     LeagueDirectoryError,
     PublishedLeague,
+    device_horizon_path,
     device_plan_capture,
     device_plan_path,
-    device_plan_sha256,
     league_tree,
     league_tree_dir,
-    legacy_tree_league_id,
     player_figures_path,
-    read_league_directory,
-    write_league_directory,
 )
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
     EntryGameweekPoints,
     LeagueStanding,
     fpl_captured_league_standings,
@@ -179,7 +179,7 @@ class TrackedBaselines:
 def prepare_tracked_baselines(
     requests: Sequence[LeaguePublicationRequest],
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> TrackedBaselines:
     """Solve distinct entries before league rendering; page writers reuse these controls."""
     if not requests:
@@ -200,7 +200,7 @@ def prepare_tracked_baselines(
     ):
         raise DataError("Tracked baselines require one capture, projection and season.")
     prepared = [
-        prepare_league_publication(request, read_capture=read_capture) for request in requests
+        prepare_league_publication(request, capture_reader=capture_reader) for request in requests
     ]
     context = prepared[0]
     snapshot, inputs, season = context.snapshot, context.inputs, context.season
@@ -390,7 +390,9 @@ def published_standings(
     return scored, scores, places
 
 
-def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
+def resolve_live_snapshot_id(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> str:
     """The capture to read: the one named, or the most recent *live* one held.
 
     Only a live capture can serve the league tree; Top-100 and elite-picks captures share
@@ -399,10 +401,10 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """
 
     if requested:
-        if requested not in list_snapshot_ids(root):
+        if requested not in capture_reader.list_snapshot_ids(root):
             raise DataError(f"No snapshot {requested!r} under {root}.")
         return requested
-    live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+    live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
     if not live:
         raise DataError(f"No {FPL_LIVE_SOURCE}-* snapshots under {root}; capture one first.")
     return live[-1]
@@ -411,11 +413,11 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
 def prepare_league_publication(
     request: LeaguePublicationRequest,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> PreparedLeaguePublication:
     """Read and validate the capture/registry without solving or writing a publication."""
 
-    snapshot = (read_capture or read_snapshot)(request.snapshot_root, request.snapshot_id)
+    snapshot = capture_reader.read_snapshot(request.snapshot_root, request.snapshot_id)
     season = request.season or infer_season(snapshot)
     if request.training_seasons is not None:
         explicit_archive_seasons(request.training_seasons, current_season=season)
@@ -481,17 +483,18 @@ def prepare_league_publication(
 def publish_league(
     request: LeaguePublicationRequest,
     *,
-    document_writer: LeagueDocumentWriter,
+    league_documents: LeagueDocuments,
+    advice_records: AdviceRecordFiles,
     mapper: MemberMapper = map,
     on_prepared: Callable[[PreparedLeaguePublication], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
     baselines: TrackedBaselines | None = None,
+    capture_reader: CaptureReader,
 ) -> LeaguePublicationResult:
     """Publish the existing contracts; callbacks observe progress without owning the work."""
 
-    prepared = prepare_league_publication(request, read_capture=read_capture)
+    prepared = prepare_league_publication(request, capture_reader=capture_reader)
     if on_stage is not None:
         on_stage("prepared")
     if on_prepared is not None:
@@ -500,22 +503,22 @@ def publish_league(
         prepared,
         mapper=mapper,
         beside=beside,
-        read_capture=read_capture,
         on_stage=on_stage,
         baselines=baselines,
-        document_writer=document_writer,
+        league_documents=league_documents,
+        advice_records=advice_records,
+        capture_reader=capture_reader,
     )
 
 
 def load_publication_manager_words(
     request: LeaguePublicationRequest,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> ManagerWords | None:
     """The manager's word for this publication, or ``None`` when it names no evidence.
 
-    ``read_capture`` is the publication's capture reader, so a weekly run's leagues read the
-    club-news and roster captures once between them rather than once per league.
+    A weekly run shares its capture reader across leagues for the club-news and roster reads.
     """
 
     if request.rotation_evidence is None and request.club_news_source is None:
@@ -529,7 +532,7 @@ def load_publication_manager_words(
         request.rotation_evidence,
         club_news_source=request.club_news_source,
         snapshot_root=request.snapshot_root,
-        read_capture=read_capture,
+        capture_reader=capture_reader,
     )
 
 
@@ -593,7 +596,7 @@ def purchase_prices_note(
 
 
 def adopt_legacy_tree(
-    site_data_root: Path, league_id: int, *, document_writer: LeagueDocumentWriter
+    site_data_root: Path, league_id: int, *, league_documents: LeagueDocuments
 ) -> tuple[str, Path] | None:
     """Make the legacy tree the league's own before a publication into the new layout.
 
@@ -610,10 +613,10 @@ def adopt_legacy_tree(
     legacy = root / LEGACY_TREE
     if not legacy.is_dir():
         return None
-    if read_league_directory(root):
+    if league_documents.read_league_directory(root):
         shutil.rmtree(legacy)
         return ("removed", legacy)
-    named = legacy_tree_league_id(root)
+    named = league_documents.legacy_tree_league_id(root)
     if named != league_id:
         raise LeagueDirectoryError(
             f"{legacy} names league {named}, not league {league_id}; it cannot be adopted."
@@ -623,7 +626,7 @@ def adopt_legacy_tree(
         raise LeagueDirectoryError(f"{target} exists beside the legacy tree {legacy}.")
     target.parent.mkdir(parents=True, exist_ok=True)
     # The one rename helper: it waits out the handle Windows may still hold on the tree.
-    document_writer.replace_tree(legacy, target)
+    league_documents.replace_tree(legacy, target)
     return ("adopted", target)
 
 
@@ -640,7 +643,7 @@ def records_advice_for(league_id: int) -> bool:
 
 
 def settle_legacy_tree(
-    site_data_root: Path, league_ids: Sequence[int], *, document_writer: LeagueDocumentWriter
+    site_data_root: Path, league_ids: Sequence[int], *, league_documents: LeagueDocuments
 ) -> tuple[str, int | None] | None:
     """Settle a tree from before the league directory before any league renders.
 
@@ -656,10 +659,10 @@ def settle_legacy_tree(
     legacy = root / LEGACY_TREE
     if not legacy.is_dir():
         return None
-    if read_league_directory(root):
+    if league_documents.read_league_directory(root):
         shutil.rmtree(legacy)
         return ("removed", None)
-    named = legacy_tree_league_id(root)
+    named = league_documents.legacy_tree_league_id(root)
     if named is None:
         raise LeagueDirectoryError(
             f"{legacy} has no readable members.json naming its league; it cannot be adopted."
@@ -669,7 +672,7 @@ def settle_legacy_tree(
             f"{legacy} names league {named}, which this publication does not render; it "
             "cannot be adopted."
         )
-    adopt_legacy_tree(root, named, document_writer=document_writer)
+    adopt_legacy_tree(root, named, league_documents=league_documents)
     return ("adopted", named)
 
 
@@ -758,7 +761,7 @@ def write_device_plan_table(
     snapshot_id: str,
     document: Mapping[str, object],
     *,
-    document_writer: LeagueDocumentWriter,
+    league_documents: LeagueDocuments,
     generated_at_utc: str,
     remedy: str,
 ) -> Path:
@@ -779,7 +782,7 @@ def write_device_plan_table(
         "payload": dict(document),
     }
     target.parent.mkdir(parents=True, exist_ok=True)
-    document_writer.write_text(target, json.dumps(envelope, indent=2))
+    league_documents.write_text(target, json.dumps(envelope, indent=2))
     return target
 
 
@@ -788,7 +791,7 @@ def write_player_figures(
     snapshot_id: str,
     document: Mapping[str, object],
     *,
-    document_writer: LeagueDocumentWriter,
+    league_documents: LeagueDocuments,
     generated_at_utc: str,
 ) -> Path:
     """Write the capture's player figures beside its table, under ``data/device/<capture>/``.
@@ -815,7 +818,44 @@ def write_player_figures(
         "payload": dict(document),
     }
     target.parent.mkdir(parents=True, exist_ok=True)
-    document_writer.write_text(target, json.dumps(envelope, indent=2))
+    league_documents.write_text(target, json.dumps(envelope, indent=2))
+    return target
+
+
+def write_device_horizon(
+    site_data_root: Path,
+    snapshot_id: str,
+    horizon: Mapping[str, object],
+    *,
+    generated_at_utc: str,
+    league_documents: LeagueDocuments,
+) -> Path:
+    """Write the capture's longer windows beside its table, under ``data/device/<capture>/``.
+
+    The payload is ``device_plan_horizon``'s block with the capture it was built from, so a
+    page can refuse a file that is not its capture's. Like the player figures, every league
+    of a run writes the same payload: one already on disk with it is left as it is, one with
+    another payload, from a build by older code, is replaced, and no directory line names
+    the file, so replacing it moves no digest.
+    """
+
+    payload = {**dict(horizon), "source_snapshot_id": snapshot_id}
+    target = Path(site_data_root) / Path(*device_horizon_path(snapshot_id).parts)
+    if target.is_file():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except ValueError:
+            existing = None
+        if isinstance(existing, dict) and existing.get("payload") == payload:
+            return target
+    envelope = {
+        "contract_version": LEAGUE_VIEW_CONTRACT_VERSION,
+        "generated_at_utc": generated_at_utc,
+        "source_kind": "live",
+        "payload": payload,
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    league_documents.write_text(target, json.dumps(envelope, separators=(",", ":")))
     return target
 
 
@@ -844,7 +884,9 @@ def league_tree_capture(tree: Path) -> str | None:
     return None
 
 
-def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> list[PublishedLeague]:
+def leagues_beside(
+    site_data_root: Path, league_id: int, snapshot_id: str, *, league_documents: LeagueDocuments
+) -> list[PublishedLeague]:
     """The other leagues a build of ``league_id`` alone keeps in the site's directory.
 
     A league whose tree is gone is not kept. One rendered from another capture refuses
@@ -854,7 +896,7 @@ def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> li
 
     root = Path(site_data_root)
     kept: list[PublishedLeague] = []
-    for line in read_league_directory(root):
+    for line in league_documents.read_league_directory(root):
         if line.league_id == league_id:
             continue
         tree = root / Path(*PurePosixPath(line.path).parts)
@@ -882,7 +924,10 @@ def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> li
                     "would leave the site on two captures. Rebuild every league with the "
                     "weekly run's league list."
                 )
-            if device_plan_sha256(root, line.device_plan) != line.device_plan_sha256:
+            if (
+                league_documents.device_plan_sha256(root, line.device_plan)
+                != line.device_plan_sha256
+            ):
                 raise DataError(
                     f"The site lists league {line.league_id} with a device-plan table whose "
                     f"bytes are not the ones its line names ({line.device_plan}). Rebuild every "
@@ -895,12 +940,13 @@ def leagues_beside(site_data_root: Path, league_id: int, snapshot_id: str) -> li
 def publish_prepared_league(
     prepared: PreparedLeaguePublication,
     *,
-    document_writer: LeagueDocumentWriter,
+    league_documents: LeagueDocuments,
+    advice_records: AdviceRecordFiles,
     mapper: MemberMapper = map,
     beside: Sequence[PublishedLeague] = (),
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
     baselines: TrackedBaselines | None = None,
+    capture_reader: CaptureReader,
 ) -> LeaguePublicationResult:
     """Complete a prepared publication without rereading a possibly changing selector.
 
@@ -929,9 +975,9 @@ def publish_prepared_league(
     site_data = request.out_dir / "data"
     # A tree from before the directory is this league's: adopted before anything reads
     # or writes the league's path, so its histories carry over.
-    legacy = settle_legacy_tree(site_data, (request.league_id,), document_writer=document_writer)
+    legacy = settle_legacy_tree(site_data, (request.league_id,), league_documents=league_documents)
     out_dir = league_tree_dir(site_data, request.league_id)
-    manager_words = load_publication_manager_words(request, read_capture=read_capture)
+    manager_words = load_publication_manager_words(request, capture_reader=capture_reader)
     if manager_words is not None and (manager_words.season, manager_words.gameweek) != (
         season,
         int(inputs.deadline.gameweek),
@@ -957,6 +1003,9 @@ def publish_prepared_league(
         if PUBLISH_DEVICE_HORIZON
         else None
     )
+    # What each club's coming weeks are worth against this one, for the page's chip calendar.
+    calendar_source = forecast_source(snapshot)
+    coming_weeks = club_weeks(calendar_source.calendar, gameweek=int(inputs.deadline.gameweek))
     table_payload = with_game_short_names(
         device_plan_capture_table(
             inputs,
@@ -964,7 +1013,14 @@ def publish_prepared_league(
             read_season_rules(snapshot, season=season),
             bootstrap=snapshot.payloads[BOOTSTRAP_PAYLOAD],
             top100=top100_counts,
-            horizon=device_horizon,
+            club_weeks=coming_weeks,
+            # Whom the capture's availability rule reduced and from what, so a page that
+            # reads a newer status applies the same rule again before it solves.
+            availability=captured_availability(
+                inputs,
+                projection,
+                handoff=in_season,
+            ),
         ),
         short_names,
     )
@@ -997,12 +1053,14 @@ def publish_prepared_league(
         manager_words=manager_words,
         top100_counts=top100_counts,
         top100_unavailable_reason=top100_reason,
-        chip_forecast_source=forecast_source(snapshot),
+        chip_forecast_source=calendar_source,
         controls=baselines.controls if baselines is not None else None,
         device_only=request.menu == "device",
         short_names=short_names,
         device_horizon=device_horizon,
-        document_writer=document_writer,
+        club_weeks=coming_weeks,
+        league_documents=league_documents,
+        advice_records=advice_records,
     )
     if on_stage is not None:
         on_stage("members")
@@ -1018,7 +1076,7 @@ def publish_prepared_league(
                 "generated_at_utc": report.generated_at_utc,
             }
             directory = record_member_advice(
-                request.baseline_record_root, record, document_writer=document_writer
+                request.baseline_record_root, record, advice_records=advice_records
             )
             outputs.extend(path for path in directory.iterdir() if path.is_file())
     table_file = write_device_plan_table(
@@ -1027,7 +1085,7 @@ def publish_prepared_league(
         table_payload,
         generated_at_utc=report.generated_at_utc,
         remedy=BUILDER_TABLE_REMEDY,
-        document_writer=document_writer,
+        league_documents=league_documents,
     )
     outputs.append(table_file)
     # The game's own figures for the capture's players (season points, ownership share),
@@ -1042,7 +1100,19 @@ def publish_prepared_league(
                 request.snapshot_id,
                 figures,
                 generated_at_utc=report.generated_at_utc,
-                document_writer=document_writer,
+                league_documents=league_documents,
+            )
+        )
+    # The longer windows a member may ask the device for, in their own file: the members'
+    # inputs name the windows (``device_plan_entry``), and only such a request reads them.
+    if device_horizon is not None:
+        outputs.append(
+            write_device_horizon(
+                site_data,
+                request.snapshot_id,
+                device_horizon,
+                generated_at_utc=report.generated_at_utc,
+                league_documents=league_documents,
             )
         )
     if history_root is not None:
@@ -1058,8 +1128,8 @@ def publish_prepared_league(
                 entry_ids=[entry.entry_id for entry in prepared.registrations],
                 out_dir=out_dir,
                 published=shown,
-                read_capture=read_capture,
                 baseline_record_root=request.baseline_record_root,
+                capture_reader=capture_reader,
             )
         )
     if request.record_root is not None and request.menu == "full":
@@ -1083,11 +1153,11 @@ def publish_prepared_league(
         path=league_tree(report.league_id).as_posix(),
         device_plan=device_plan_path(request.snapshot_id).as_posix(),
         # The table's version: a republish of the capture replaces the file at this path.
-        device_plan_sha256=device_plan_sha256(
+        device_plan_sha256=league_documents.device_plan_sha256(
             site_data, device_plan_path(request.snapshot_id).as_posix()
         ),
     )
-    directory = write_league_directory(
+    directory = league_documents.write_league_directory(
         site_data,
         [*(line for line in beside if line.league_id != published.league_id), published],
         generated_at_utc=report.generated_at_utc,
@@ -1097,7 +1167,7 @@ def publish_prepared_league(
     # Keeping its intermediate bytes among the league outputs would invalidate the
     # completed journal when that later stage updates the retained scoreboard.
     record_tree_identity(
-        out_dir, source_snapshot_id=request.snapshot_id, document_writer=document_writer
+        out_dir, source_snapshot_id=request.snapshot_id, league_documents=league_documents
     )
     if on_stage is not None:
         on_stage("publication")

@@ -6,7 +6,7 @@ import jsonschema
 from squadopt.application.league_publication import write_player_figures
 from squadopt.application.player_figures import player_figures
 from squadopt.contracts.league_tree import device_plan_path, player_figures_path
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 SCHEMA = json.loads(
     (Path(__file__).parents[2] / "docs/contracts/player_figures_v1.schema.json").read_text("utf-8")
@@ -89,7 +89,7 @@ def test_the_file_is_written_once_and_replaced_only_when_the_payload_differs(
         "cap",
         payload,
         generated_at_utc="2026-08-27T10:00:00Z",
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
     )
     assert first == tmp_path / "device" / "cap" / "player-figures.json"
     written = json.loads(first.read_text(encoding="utf-8"))
@@ -105,7 +105,7 @@ def test_the_file_is_written_once_and_replaced_only_when_the_payload_differs(
         "cap",
         payload,
         generated_at_utc="2026-08-27T11:00:00Z",
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
     )
     assert json.loads(first.read_text(encoding="utf-8")) == written
     # A file from another build of the capture is replaced.
@@ -115,7 +115,7 @@ def test_the_file_is_written_once_and_replaced_only_when_the_payload_differs(
         "cap",
         other,
         generated_at_utc="2026-08-27T12:00:00Z",
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
     )
     replaced = json.loads(first.read_text(encoding="utf-8"))
     assert replaced["payload"] == other and replaced["generated_at_utc"] == "2026-08-27T12:00:00Z"
@@ -125,6 +125,6 @@ def test_the_file_is_written_once_and_replaced_only_when_the_payload_differs(
         "cap",
         payload,
         generated_at_utc="2026-08-27T13:00:00Z",
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
     )
     assert json.loads(first.read_text(encoding="utf-8"))["payload"] == payload

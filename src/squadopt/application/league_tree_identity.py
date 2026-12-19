@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.contracts.league_publication_identity import (
     IDENTITY_FILE,
     publication_identity,
@@ -32,7 +32,7 @@ def check_tree_identity(tree: Path) -> dict[str, Any] | None:
 
 
 def record_tree_identity(
-    tree: Path, *, document_writer: LeagueDocumentWriter, source_snapshot_id: str | None = None
+    tree: Path, *, league_documents: LeagueDocuments, source_snapshot_id: str | None = None
 ) -> Path:
     documents = {
         name: json.loads(Path(addressable(path)).read_bytes())
@@ -40,6 +40,6 @@ def record_tree_identity(
     }
     record = publication_identity(documents, source_snapshot_id=source_snapshot_id)
     target = tree / IDENTITY_FILE
-    document_writer.write_identity(target, record)
+    league_documents.write_identity(target, record)
     check_tree_identity(tree)
     return target

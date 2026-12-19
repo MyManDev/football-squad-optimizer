@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { deadlineLong, deadlineShort, figure, money, signedFigure, signedPoints } from "./format";
+import {
+  dateShort,
+  dayShort,
+  deadlineLong,
+  deadlineShort,
+  figure,
+  money,
+  signedFigure,
+  signedPoints,
+} from "./format";
 
 describe("format", () => {
   it("writes money in the reader's notation, one decimal, from tenths", () => {
@@ -14,6 +23,14 @@ describe("format", () => {
     expect(money(-5, "en-GB")).toBe("-£0.5m");
     // Large values are not grouped: '1000,0m', never '1.000,0m'.
     expect(money(10000, "tr-TR")).toBe("1000,0m");
+  });
+  it("writes the day a deadline falls on, with its weekday and without", () => {
+    const deadline = "2027-01-16T11:00:00Z";
+    expect(dayShort(deadline, "tr-TR")).toBe("16 Oca Cmt");
+    expect(dayShort(deadline, "en-GB")).toBe("Sat 16 Jan");
+    expect(dateShort(deadline, "tr-TR")).toBe("16 Oca");
+    expect(dateShort(deadline, "en-GB")).toBe("16 Jan");
+    expect(dateShort("soon")).toBe("soon");
   });
   it("writes a deadline long and short, in both languages", () => {
     // The GW6 deadline as fixtures.json publishes it: 10:00 UTC is 13:00 in Istanbul.

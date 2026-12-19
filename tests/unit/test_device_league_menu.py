@@ -15,7 +15,8 @@ from tests.unit.test_league_views import (
 from squadopt.application.entries import EntryRegistration
 from squadopt.application.league_views import MemberStanding, build_league_views
 from squadopt.application.weekly_plan import WeekError, WeeklyRequest
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 __all__ = ["world"]
 
@@ -63,7 +64,8 @@ def test_device_members_need_no_solver_and_remove_old_advice(world, tmp_path, co
         },
         scored_gameweek=1,
         advice_record_root=tmp_path / "records",
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     assert report.rendered_count == count
     assert not old.exists()

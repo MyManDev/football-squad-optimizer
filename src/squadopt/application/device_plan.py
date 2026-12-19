@@ -14,8 +14,11 @@ on the member's device can state the same problem and return the same answer:
   under ``data/device/<capture>/`` so every league of a run shares it. A republish of the
   capture replaces it, so the directory line names it with the sha256 of its bytes.
 - ``device_plan_entry``: one member's fifteen, the bank after the spending-power rule, the
-  free transfers under the cap, and the sale price of each held player. One block per
-  entry document, or ``None`` when the live path would refuse to plan for that member.
+  free transfers under the cap, and the sale price of each held player, with each one's
+  purchase price where those were rebuilt. One block per entry document, or ``None`` when
+  the live path would refuse to plan for that member.
+- ``captured_availability``: whom the capture's availability rule reduced, by how much, and
+  his points before it, so a page that reads a newer status applies the same rule again.
 
 Nothing here solves anything. The solve on the device restates the one-week model and is
 held to the server's answer by a parity test; the numbers published here are the numbers
@@ -29,13 +32,20 @@ from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Any, Final
 
+import pandas as pd
+
 from squadopt.application.strategies.catalog import STRATEGY_CATALOG
 from squadopt.application.top100_weight import TOP100_WEIGHTS, Top100Counts, weighted_projection
 from squadopt.contracts.league_tree import DEVICE_PLAN_FILE
 from squadopt.contracts.players import sort_players_by_id
-from squadopt.data.errors import DataSourceError
-from squadopt.data.sources.fpl_live import element_prices, player_codes
-from squadopt.live.recommendation import Projection, RecommendationInputs
+from squadopt.data.capture_inputs import InSeasonProjection
+from squadopt.data.errors import DataError, DataSourceError
+from squadopt.data.payloads.fpl_live import element_prices, player_codes
+from squadopt.live.recommendation import (
+    APPEARANCE_RETURN_MODEL_VERSIONS,
+    Projection,
+    RecommendationInputs,
+)
 from squadopt.live.rules import SeasonRules
 from squadopt.live.transfers import (
     MEMBER_PLANNING_POLICY_ID,
@@ -51,15 +61,28 @@ from squadopt.optimization.coefficients import (
     round_half_up,
     scale_expected_points,
 )
-from squadopt.planning import ProjectionHorizon, TransferPlanningValidationError
+from squadopt.planning import (
+    ProjectionHorizon,
+    TransferPlanningError,
+    TransferPlanningValidationError,
+)
+from squadopt.prediction.availability import (
+    AVAILABILITY_RULE_CONTRACT_VERSION,
+    AvailabilityRuleConfig,
+    apply_availability,
+)
 from squadopt.prediction.elite_evidence import ELITE_COHORT_SIZE
 
 DEVICE_PLAN_CONTRACT_VERSION: Final = "league_device_plan_v1"
 #: The per-capture table: one document per capture, no league in it.
 DEVICE_PLAN_TABLE_CONTRACT_VERSION: Final = "league_device_plan_v2"
 DEVICE_PLAN_HORIZON_CONTRACT_VERSION: Final = "league_device_horizon_v1"
-# The shared player table is also downloaded by LIVE pages. Enable when a device window is admitted.
-PUBLISH_DEVICE_HORIZON: Final[bool] = False
+# Whether a publication writes the capture's longer windows (``device_plan_horizon``) for a
+# device solve. They go in a file of their own beside the table (``device_horizon_path``),
+# never into the table, which LIVE pages and the chip calendar download too: only a member
+# who asks for a three- or five-week plan on the device reads them. The owner admitted both
+# windows on 18 December 2026, phones included, with the service as the fallback.
+PUBLISH_DEVICE_HORIZON: Final[bool] = True
 DEVICE_PLAN_DOCUMENT: Final = DEVICE_PLAN_FILE
 _LOG: Final = logging.getLogger(__name__)
 
@@ -73,6 +96,7 @@ def device_plan_table(
     optimization: OptimizationConfig | None = None,
     top100: Top100Counts | None = None,
     horizon: Mapping[str, object] | None = None,
+    club_weeks: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """The capture's table and rules, as the member path's solver receives them.
 
@@ -87,6 +111,10 @@ def device_plan_table(
     it solves: the server breaks ties between equal plans by rank in that order, and a
     device that reorders the table would resolve the same tie differently.
 
+    With ``club_weeks``, what each club's coming gameweeks are worth to its players against
+    this week (``application.club_weeks``). No plan is chosen on it: the page's chip calendar
+    compares weeks with it.
+
     A sale price is published for the held fifteen only; the planner fills a non-held
     player's with the buy price, which the one-week answer never uses since a player not
     held cannot be sold. No per-week transfer cap applies under the member policy.
@@ -97,6 +125,7 @@ def device_plan_table(
         "contract_version": DEVICE_PLAN_CONTRACT_VERSION,
         "league_id": int(league_id),
         **body,
+        **({"club_weeks": dict(club_weeks)} if club_weeks is not None else {}),
         **({"horizon": dict(horizon)} if horizon is not None else {}),
     }
 
@@ -110,6 +139,8 @@ def device_plan_capture_table(
     optimization: OptimizationConfig | None = None,
     top100: Top100Counts | None = None,
     horizon: Mapping[str, object] | None = None,
+    club_weeks: Mapping[str, object] | None = None,
+    availability: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """The capture's table once for every league of the run (contract v2).
 
@@ -122,6 +153,10 @@ def device_plan_capture_table(
     ``rules`` also carries ``chips``, the season's chip windows as the rules state them,
     and ``transfers_cap``, the game's cap on transfers in one week (null where it states
     none), beside the policy's cap on banked free transfers.
+
+    With ``availability`` (``captured_availability``), the players the capture's
+    availability rule reduced: a page that reads a newer status than the capture's applies
+    the same rule to it before it solves.
     """
 
     body = _table_body(inputs, projection, rules, optimization=optimization, top100=top100)
@@ -169,8 +204,76 @@ def device_plan_capture_table(
         **{key: value for key, value in body.items() if key not in ("rules", "players")},
         "rules": body_rules,
         "players": players,
+        **({"club_weeks": dict(club_weeks)} if club_weeks is not None else {}),
+        **({"availability": dict(availability)} if availability is not None else {}),
         **({"horizon": dict(horizon)} if horizon is not None else {}),
     }
+
+
+def captured_availability(
+    inputs: RecommendationInputs,
+    projection: Projection,
+    *,
+    handoff: InSeasonProjection | None = None,
+) -> dict[str, object]:
+    """Whom the capture's availability rule reduced, and the numbers to apply it again.
+
+    The table's expected points are the projection after the availability rule
+    (``prediction.availability``): a stated chance of playing scales a player's points, and
+    with none his status keeps all of them, half or none. For a handoff whose model returns
+    removed appearances (``APPEARANCE_RETURN_MODEL_VERSIONS``) they are also after the return
+    (``prediction.appearance_return``): a club's goalkeepers and its outfield players are two
+    groups, and within a group the fit players are given, by one shared step of their
+    appearance chances, what its flagged players lost. A page that reads a newer status
+    applies both steps again to each group the newer status changes, and to do that it needs
+    every player's numbers from before them: a player the capture ruled out carries 0, which
+    no multiplier raises again, and a club mate the return lifted carries a lift that is no
+    longer his once the flagged player is fit.
+
+    - ``players``: the multiplier of each player the rule reduced; a player not listed kept
+      all his points.
+    - ``stated``: with a handoff, every player's points and appearance chance as the producer
+      stated them, the chance null where it modelled none.
+    - ``appearance_return``: whether the table's points include the return, exactly when the
+      live path applied it.
+
+    Without a handoff (the opening week) there is no ``stated``: a page scales a reduced
+    player's points by the ratio of the two multipliers and cannot raise a ruled-out one. The
+    rule is the default configuration's, the one the publication's projection applies.
+    """
+
+    table = projection.table
+    codes = [int(str(player)) for player in table["player_id"].tolist()]
+    settings = AvailabilityRuleConfig()
+    ones = pd.DataFrame({"player_id": pd.Series(codes, dtype="int64"), "expected_points": 1.0})
+    shares = apply_availability(ones, inputs.availability, config=settings).multiplier
+    players = {
+        str(code): float(share)
+        for code, share in zip(codes, shares.tolist(), strict=True)
+        if float(share) < 1.0
+    }
+    returned = (
+        handoff is not None
+        and handoff.model_version in APPEARANCE_RETURN_MODEL_VERSIONS
+        and handoff.appearance_probability is not None
+    )
+    block: dict[str, object] = {
+        "contract_version": AVAILABILITY_RULE_CONTRACT_VERSION,
+        "gameweek": int(inputs.deadline.gameweek),
+        "multiplier_floor": float(settings.doubtful_multiplier_floor),
+        "appearance_return": returned,
+        "players": players,
+    }
+    if handoff is not None:
+        chances = handoff.appearance_probability
+        block["stated"] = {
+            str(code): [
+                float(handoff.expected_points[code]),
+                None if chances is None or code not in chances else float(chances[code]),
+            ]
+            for code in codes
+        }
+    return block
 
 
 def device_plan_horizon(
@@ -186,8 +289,28 @@ def device_plan_horizon(
     Reuse the server's captured-calendar builder, never extrapolate from the device's
     one-week points. A capture without a valid future calendar retains its one-week
     inputs. The longest complete supported window carries all shorter windows too.
+
+    The weeks are optional, and the weekly publication builds them for every league it
+    writes: a calendar, a window policy or a table the builder refuses (any data or
+    planning error, or a malformed row) publishes the one-week inputs without them and
+    never fails the week's publication, as the service's own window path refuses one plan.
     """
 
+    try:
+        return _device_plan_horizon(inputs, projection, rules, builder, optimization=optimization)
+    except (DataError, TransferPlanningError, KeyError, ValueError) as error:
+        _log_unavailable_horizon(f"it could not be built ({type(error).__name__}: {error})")
+        return None
+
+
+def _device_plan_horizon(
+    inputs: RecommendationInputs,
+    projection: Projection,
+    rules: SeasonRules,
+    builder: Callable[[tuple[int, ...]], ProjectionHorizon] | None,
+    *,
+    optimization: OptimizationConfig | None,
+) -> dict[str, object] | None:
     if builder is None:
         return None
     first = int(inputs.deadline.gameweek)
@@ -398,6 +521,7 @@ def device_plan_entry(
     rules: SeasonRules,
     *,
     top100: Top100Counts | None = None,
+    horizon: Mapping[str, object] | None = None,
 ) -> dict[str, object] | None:
     """One member's side of the problem, or ``None`` where the live path would not plan.
 
@@ -413,15 +537,35 @@ def device_plan_entry(
     except DataSourceError:
         return None
     sell: Mapping[int, int] = prepared.sell_prices_tenths
+    # The purchase prices are exact only where they were rebuilt: then no squad sale value
+    # caps the sale (``HeldSquad.squad_sell_value_tenths``), and a page can apply the game's
+    # selling rule to a newer price. Otherwise they are current prices and are not published.
+    rebuilt = held.squad_sell_value_tenths is None
     weights = [weight for weight in TOP100_WEIGHTS if weight != 0]
+    windows = None if horizon is None else horizon.get("windows")
     return {
         # The weights the shared document carries this week, so a page can offer them
         # before it reads the document; none where the week has no counts.
         **({} if top100 is None else {"top100_weights": weights}),
+        **(
+            {"horizon": {"windows": [window for window in (3, 5) if window in windows]}}
+            if isinstance(windows, (list, tuple))
+            else {}
+        ),
         "held": [int(player) for player in held.squad_player_ids],
         "bank_tenths": int(prepared.bank_tenths),
         "free_transfers": int(prepared.free_transfers),
         "sell_tenths": {
             str(int(player)): int(sell[int(player)]) for player in held.squad_player_ids
         },
+        **(
+            {
+                "purchase_tenths": {
+                    str(int(player)): int(held.purchase_prices[int(player)])
+                    for player in held.squad_player_ids
+                }
+            }
+            if rebuilt
+            else {}
+        ),
     }

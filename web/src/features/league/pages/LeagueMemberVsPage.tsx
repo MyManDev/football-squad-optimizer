@@ -4,12 +4,18 @@ import { PublicationWeekHeading } from "./PublicationWeekHeading";
 
 import { recordUsage } from "../../../data/usage";
 import { Card } from "../../../design/components/Card";
+import { ClosedSection } from "../../../design/components/ClosedSection";
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
 import { points, signedPoints } from "../../../lib/format";
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { LeagueDataMissing } from "../dataErrors";
-import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
+import {
+  isNoAdvice,
+  type ActualContribution,
+  type SuggestionHistory,
+  type WeekReview,
+} from "../history/historyData";
 import { summarizeHistory } from "../history/historySummary";
 import { usePlayedReview } from "../history/usePlayedReview";
 import { useSuggestionHistory } from "../queries";
@@ -25,8 +31,10 @@ import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";
  * SquadOpt's plan against what they scored; SquadOpt's choice (moves, captain) beside the
  * member's, with a chip or a transfer penalty named only where there was one; where the
  * difference came from; and SquadOpt's squad, the eleven's points as they counted, the bench
- * under a dashed line, and the total. The latest settled week opens first; a selector moves between weeks. The
- * owner asked for this page to analyse, so it is the one page that says things in sentences.
+ * under a dashed line, and the total. The squad, and a member's list of more than three
+ * transfers, stand closed until a tap opens them. The latest settled week opens first; a
+ * selector moves between weeks. The owner asked for this page to analyse, so it is the one
+ * page that says things in sentences.
  */
 export function LeagueMemberVsPage() {
   useEffect(() => recordUsage({ step: "tool" }), []);
@@ -116,10 +124,17 @@ export function LeagueMemberVsView({
             format={(value) => signed(value)}
             noAdvice={messages.suggestionHistory.noAdvice}
           />
+          {/* Each week opens with its closed parts closed. */}
           {isNoAdvice(week) ? (
             <NoAdviceWeek week={week} fmt={fmt} />
           ) : (
-            <WeekAnalysis week={week} live={week === played} fmt={fmt} signed={signed} />
+            <WeekAnalysis
+              key={week.gameweek}
+              week={week}
+              live={week === played}
+              fmt={fmt}
+              signed={signed}
+            />
           )}
         </>
       )}
@@ -170,7 +185,13 @@ function WeekAnalysis({
   const detail = actual.details ?? null;
   const plan = plainPlan(week);
   const moves = movesOf(plan);
-  const byName = new Map(week.players.map((player) => [player.name, player]));
+  // A move names its player only by the name the game gives him, and the game gives two
+  // players one name at times (two Palmers): a name two of the plan's players share shows no
+  // figure rather than the other player's.
+  const byName = new Map<string, (typeof week.players)[number] | null>();
+  for (const player of week.players) {
+    byName.set(player.name, byName.has(player.name) ? null : player);
+  }
   const captain = week.players.find((player) => player.captain) ?? null;
   const parts = breakdown(week);
   const suggestedChip =
@@ -256,16 +277,7 @@ function WeekAnalysis({
                   {detail.transfers.length === 0 ? (
                     copy.none
                   ) : (
-                    <ul className={styles.moves}>
-                      {detail.transfers.map((move, index) => (
-                        <li key={index}>
-                          {move.player_out} → <strong>{move.player_in.name}</strong>
-                          <span className={styles.movePoints}>
-                            {copy.pointsOf(fmt(move.player_in.points))}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <MemberTransfers transfers={detail.transfers} fmt={fmt} />
                   )}
                 </dd>
                 <dt>{copy.captain}</dt>
@@ -335,7 +347,7 @@ function WeekAnalysis({
       ) : null}
 
       {week.players.length > 0 ? (
-        <Card title={copy.squad} zone="vs-squad">
+        <ClosedSection title={copy.squad} zone="vs-squad">
           <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={copy.squad}>
             <table className={styles.squad}>
               <thead>
@@ -376,8 +388,41 @@ function WeekAnalysis({
               </tfoot>
             </table>
           </div>
-        </Card>
+        </ClosedSection>
       ) : null}
     </section>
+  );
+}
+
+/** The most transfers the member's list shows open; a wildcard week's list is longer. */
+const OPEN_TRANSFERS = 3;
+
+/**
+ * The member's transfers, each with the points the player brought in. A list longer than
+ * OPEN_TRANSFERS stands closed under its count and opens on a tap; a shorter one is open.
+ */
+function MemberTransfers({
+  transfers,
+  fmt,
+}: {
+  transfers: readonly { player_out: string; player_in: ActualContribution }[];
+  fmt: (value: number | null | undefined) => string;
+}) {
+  const { messages } = useLanguage();
+  const copy = messages.vsSquadopt;
+  const list = (
+    <ul className={styles.moves}>
+      {transfers.map((move, index) => (
+        <li key={index}>
+          {move.player_out} → <strong>{move.player_in.name}</strong>
+          <span className={styles.movePoints}>{copy.pointsOf(fmt(move.player_in.points))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return transfers.length > OPEN_TRANSFERS ? (
+    <ClosedSection title={copy.transferCount(transfers.length)}>{list}</ClosedSection>
+  ) : (
+    list
   );
 }

@@ -37,7 +37,6 @@ function test(
 
 const ROUTES = [
   "/",
-  "/league/352490",
   "/league/352490/members",
   "/league/352490/members/35249001?mode=saf-puan&window=3",
 ] as const;
@@ -287,7 +286,8 @@ async function expectRingInItsInk(control: Locator) {
 }
 
 // The shipped league, whose scoreboard draws the race, so the viewer has a row of their own in
-// the table and in the points-gap list. At 320 px the chart and its table scroll sideways.
+// the table and a line of their own in the race. At 320 px the chart and the weekly scoreboard
+// scroll sideways.
 for (const width of [320, 1280]) {
   test(`axe has no critical or serious violations on the viewer's own rows at ${width} px`, async ({
     page,
@@ -319,7 +319,7 @@ for (const width of [390, 1440]) {
       }),
     );
     await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=1`);
-    const button = page.getByRole("button", { name: COPY.deviceButton });
+    const button = page.getByRole("button", { name: COPY.computeButton });
     await button.focus();
     await page.keyboard.press("Enter");
 
@@ -489,13 +489,12 @@ base(
       sidebar.getByRole("button", { name: "Kenar çubuğunu kapat" }),
       sidebar.getByRole("button", { name: "Değiştir" }),
       sidebar.getByRole("switch", { name: "Hatırlatma" }),
-      ...((await live.count()) > 0 ? [live] : []),
-      navigation.getByRole("link", { name: "DecisionOPT", exact: true }),
-      navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
       navigation.getByRole("link", { name: "Bu hafta", exact: true }),
+      navigation.getByRole("link", { name: "DecisionOPT", exact: true }),
+      ...((await live.count()) > 0 ? [live] : []),
       navigation.getByRole("link", { name: "Lig", exact: true }),
-      navigation.getByRole("link", { name: "Lig Röntgeni", exact: true }),
-      ...["Rakiple yan yana", "Çipler ve transferler", "Haftalık geçmiş"].map((name) =>
+      navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
+      ...["Haftalık geçmiş", "Rakiple yan yana", "Lig Röntgeni", "Çip takvimi"].map((name) =>
         navigation.getByRole("link", { name, exact: true }),
       ),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),

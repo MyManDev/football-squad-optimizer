@@ -39,7 +39,7 @@ from squadopt.live import (
 )
 
 SEASON = "2026-27"
-HISTORY_SEASON = "2025-26"
+HISTORY_SEASON = "2024-25"
 CAPTURED_AT = "2026-08-13T20:11:43Z"
 
 EVENTS: list[dict[str, Any]] = [

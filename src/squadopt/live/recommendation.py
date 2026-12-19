@@ -18,43 +18,36 @@ Every adjustment it makes is reported.
 
 import hashlib
 import json
-import math
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 from typing import Final
 
 import pandas as pd
 
-from squadopt.data.errors import DataSourceError
-from squadopt.data.snapshots import CapturedSnapshot
-from squadopt.data.sources.fpl_information import FplInformation, captured_fpl_information
-from squadopt.data.sources.fpl_live import (
-    BOOTSTRAP_PAYLOAD,
-    GameweekDeadline,
-    availability_snapshot,
-    gameweek_deadlines,
-    next_open_deadline,
-    player_snapshot,
+from squadopt.contracts.handoff_versions import (
+    COMPONENT_DEFCON_MODEL_VERSIONS as COMPONENT_DEFCON_MODEL_VERSIONS,
 )
-from squadopt.data.timestamps import as_instant
+from squadopt.contracts.handoff_versions import (
+    PROJECTION_HANDOFF_CONTRACT_VERSION as PROJECTION_HANDOFF_CONTRACT_VERSION,
+)
+from squadopt.data.capture_inputs import InSeasonProjection as InSeasonProjection
+from squadopt.data.capture_inputs import RecommendationInputs as RecommendationInputs
+from squadopt.data.capture_inputs import infer_season as infer_season
+from squadopt.data.capture_inputs import projection_handoff_from_text
+from squadopt.data.capture_inputs import read_inputs as read_inputs
+from squadopt.data.capture_inputs import season_from_bootstrap as season_from_bootstrap
+from squadopt.data.errors import DataSourceError
 from squadopt.features.cross_season import CrossSeasonConfig
 from squadopt.prediction.appearance_return import return_removed_appearances
 from squadopt.prediction.availability import (
     AvailabilityRuleConfig,
     apply_availability,
 )
-from squadopt.prediction.component_dataset import (
-    FEATURE_CONTRACT_VERSION as COMPONENT_FEATURE_CONTRACT_VERSION,
-)
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
 from squadopt.prediction.config import BaselineProjectionConfig
-from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
-    COMPONENT_ELITE_FEATURE_CONTRACT_VERSION,
     COMPONENT_ELITE_MODEL_VERSION,
-    ELITE_EVIDENCE_FEATURE_CONTRACT_VERSION,
     ELITE_EVIDENCE_MODEL_VERSION,
 )
 from squadopt.prediction.in_season import IN_SEASON_MODEL_VERSION
@@ -70,7 +63,6 @@ OPENING_FEATURE_CONTRACT_VERSION: Final = "opening-carry-over-features-v1"
 # history, which no live source in this project captures, so a mid-season projection is
 # handed in by its producer under the contract below and the live path records whose it was.
 SUPPORTED_TARGET_GAMEWEEK: Final = 1
-PROJECTION_HANDOFF_CONTRACT_VERSION: Final = "projection_handoff_v1"
 # Model versions promoted to decide a live mid-season squad through a handoff. Empty
 # until an in-season control clears its gates: pinning a version here is the promotion
 # decision, made in a reviewed change, and until then a mid-season decision is refused at
@@ -78,7 +70,6 @@ PROJECTION_HANDOFF_CONTRACT_VERSION: Final = "projection_handoff_v1"
 # The component versions that carry the defensive contribution term, each beside the base
 # it is built on. They are what the weekly builder publishes for 2026-27; the bases stay
 # promoted because a capture whose history cannot give the term travels as its base.
-COMPONENT_DEFCON_MODEL_VERSIONS: Final[tuple[str, ...]] = tuple(DEFCON_SERVED_VERSIONS.values())
 IN_SEASON_CONTROL_MODEL_VERSIONS: Final[tuple[str, ...]] = (
     COMPONENT_MODEL_VERSION,
     IN_SEASON_MODEL_VERSION,
@@ -92,206 +83,6 @@ IN_SEASON_CONTROL_MODEL_VERSIONS: Final[tuple[str, ...]] = (
 # its handoff is read again: a rebuilt baseline or a replay of an old week keeps its
 # numbers.
 APPEARANCE_RETURN_MODEL_VERSIONS: Final[tuple[str, ...]] = COMPONENT_DEFCON_MODEL_VERSIONS
-
-
-@dataclass(frozen=True, slots=True)
-class InSeasonProjection:
-    """A mid-season projection handed to the live path by the model that produced it.
-
-    Rows map the persistent player code to expected points for one deadline; identity,
-    club, position, and price come from the capture, which is the deadline-known source
-    for them. The producer states its model identity and the capture it projected from,
-    and the live path refuses a handoff for a different season, gameweek, or capture.
-    Which model versions may decide a live squad is the promotion decision, checked at
-    decision time, not here.
-    """
-
-    season: str
-    gameweek: int
-    source_snapshot_id: str
-    model_name: str
-    model_version: str
-    feature_contract_version: str
-    expected_points: Mapping[int, float]
-    appearance_probability: Mapping[int, float] | None = None
-    """The chance each player appears at all, where the producer estimated one.
-
-    Optional twice over, and the two absences mean different things. ``None`` is a
-    producer that does not estimate appearance, which is every route but the component
-    one; a player missing from a mapping that is present is a player that producer did
-    not model, which the direct-control route leaves by contract. Neither is a zero, and
-    a consumer meeting either applies whatever rule it applies without this number.
-
-    It travels beside ``expected_points`` rather than inside it because the two answer
-    different questions: the points are what the player is worth this week, and this is
-    how much of that is the chance of being there at all. The bench rule needs them
-    apart (#531)."""
-    evidence_fingerprint: str | None = None
-    diagnostics: Mapping[str, object] = field(default_factory=dict)
-    contract_version: str = PROJECTION_HANDOFF_CONTRACT_VERSION
-    augmentation_fingerprint: str | None = None
-    """Optional binding of an additive component's base, declaration and capture inputs.
-
-    Absent on existing producers, so their serialized bytes and fingerprints stay exact.
-    This identity does not promote a model or replace its original evidence identity.
-    """
-
-    def __post_init__(self) -> None:
-        if self.contract_version != PROJECTION_HANDOFF_CONTRACT_VERSION:
-            raise DataSourceError("Unsupported projection handoff contract_version.")
-        for name in ("season", "source_snapshot_id", "model_name", "model_version"):
-            value = getattr(self, name)
-            if not isinstance(value, str) or not value.strip():
-                raise DataSourceError(f"Projection handoff {name} must be non-empty text.")
-        if not isinstance(self.feature_contract_version, str):
-            raise DataSourceError("Projection handoff feature_contract_version must be text.")
-        if (
-            isinstance(self.gameweek, bool)
-            or not isinstance(self.gameweek, int)
-            or self.gameweek < 1
-        ):
-            raise DataSourceError("Projection handoff gameweek must be a positive integer.")
-        points: dict[int, float] = {}
-        for player, value in dict(self.expected_points).items():
-            if isinstance(player, bool) or not isinstance(player, int):
-                raise DataSourceError("Projection handoff player ids must be integers.")
-            number = float(value)
-            if not math.isfinite(number):
-                raise DataSourceError(f"Projection handoff has a non-finite value for {player}.")
-            points[int(player)] = number
-        if not points:
-            raise DataSourceError("Projection handoff carries no rows.")
-        if self.evidence_fingerprint is not None and (
-            len(self.evidence_fingerprint) != 64
-            or any(character not in "0123456789abcdef" for character in self.evidence_fingerprint)
-        ):
-            raise DataSourceError(
-                "Projection handoff evidence_fingerprint must be a lowercase SHA-256 digest."
-            )
-        if self.augmentation_fingerprint is not None and (
-            not isinstance(self.augmentation_fingerprint, str)
-            or len(self.augmentation_fingerprint) != 64
-            or any(
-                character not in "0123456789abcdef" for character in self.augmentation_fingerprint
-            )
-        ):
-            raise DataSourceError(
-                "Projection handoff augmentation_fingerprint must be a lowercase SHA-256 digest."
-            )
-        if self.model_version == ELITE_EVIDENCE_MODEL_VERSION and (
-            self.evidence_fingerprint is None
-            or self.feature_contract_version != ELITE_EVIDENCE_FEATURE_CONTRACT_VERSION
-        ):
-            raise DataSourceError(
-                "The operational elite model requires its evidence fingerprint and exact "
-                f"feature contract {ELITE_EVIDENCE_FEATURE_CONTRACT_VERSION!r}."
-            )
-        if self.model_version == COMPONENT_ELITE_MODEL_VERSION and (
-            self.evidence_fingerprint is None
-            or self.feature_contract_version != COMPONENT_ELITE_FEATURE_CONTRACT_VERSION
-        ):
-            raise DataSourceError(
-                "The component elite model requires its evidence fingerprint and exact "
-                f"feature contract {COMPONENT_ELITE_FEATURE_CONTRACT_VERSION!r}."
-            )
-        if self.model_version == IN_SEASON_MODEL_VERSION and self.evidence_fingerprint is not None:
-            raise DataSourceError(
-                "The legacy in-season control cannot claim an elite evidence fingerprint."
-            )
-        if self.model_version == COMPONENT_MODEL_VERSION and (
-            self.evidence_fingerprint is not None
-            or self.feature_contract_version != COMPONENT_FEATURE_CONTRACT_VERSION
-        ):
-            raise DataSourceError(
-                "The Phase C component model requires no external evidence fingerprint and "
-                f"the exact feature contract {COMPONENT_FEATURE_CONTRACT_VERSION!r}."
-            )
-        if self.model_version in COMPONENT_DEFCON_MODEL_VERSIONS:
-            base = next(
-                name
-                for name, version in DEFCON_SERVED_VERSIONS.items()
-                if version == self.model_version
-            )
-            on_elite = base == COMPONENT_ELITE_MODEL_VERSION
-            contract = (
-                COMPONENT_ELITE_FEATURE_CONTRACT_VERSION
-                if on_elite
-                else COMPONENT_FEATURE_CONTRACT_VERSION
-            )
-            if (
-                self.augmentation_fingerprint is None
-                or self.feature_contract_version != contract
-                or (self.evidence_fingerprint is not None) != on_elite
-            ):
-                raise DataSourceError(
-                    "A component model with the defensive contribution term requires its "
-                    f"augmentation fingerprint, the base's feature contract {contract!r} "
-                    "and the base's evidence identity."
-                )
-        object.__setattr__(self, "expected_points", MappingProxyType(points))
-        object.__setattr__(self, "diagnostics", MappingProxyType(dict(self.diagnostics)))
-        object.__setattr__(self, "appearance_probability", self._appearance())
-
-    def _appearance(self) -> Mapping[int, float] | None:
-        """Validate the optional appearance mapping, or leave it absent.
-
-        A probability outside ``[0, 1]`` is refused rather than clipped. The bench rule
-        divides by this number, so a value above one would quietly reorder a bench and a
-        negative one would flip it, and neither is a thing a clip can repair into a fact.
-        A player the producer did not model is absent from the mapping, never zero: zero
-        is the claim that the player will certainly not appear, which is what a blank
-        gameweek says and not what an unmodelled player says.
-        """
-
-        if self.appearance_probability is None:
-            return None
-        chances: dict[int, float] = {}
-        for player, value in dict(self.appearance_probability).items():
-            if isinstance(player, bool) or not isinstance(player, int):
-                raise DataSourceError("Projection handoff player ids must be integers.")
-            number = float(value)
-            if not math.isfinite(number) or not 0.0 <= number <= 1.0:
-                raise DataSourceError(
-                    f"Projection handoff appearance_probability for {player} is {number!r}; "
-                    "a chance lies in [0, 1]."
-                )
-            if int(player) not in self.expected_points:
-                raise DataSourceError(
-                    f"Projection handoff states an appearance chance for {player}, which it "
-                    "gives no expected points for. The two describe the same projection."
-                )
-            chances[int(player)] = number
-        return MappingProxyType(chances)
-
-    @property
-    def fingerprint(self) -> str:
-        payload = {
-            "season": self.season,
-            "gameweek": self.gameweek,
-            "source_snapshot_id": self.source_snapshot_id,
-            "model_name": self.model_name,
-            "model_version": self.model_version,
-            "feature_contract_version": self.feature_contract_version,
-            "expected_points": {
-                str(player): f"{value:.9f}"
-                for player, value in sorted(self.expected_points.items())
-            },
-        }
-        if self.evidence_fingerprint is not None:
-            payload["evidence_fingerprint"] = self.evidence_fingerprint
-        if self.augmentation_fingerprint is not None:
-            payload["augmentation_fingerprint"] = self.augmentation_fingerprint
-        # Added only when present, so a handoff that states no appearance chance keeps
-        # exactly the fingerprint it has today and an old file still verifies. Two
-        # handoffs agreeing on every point and differing here are different projections:
-        # they order a bench differently, so the identity has to tell them apart.
-        if self.appearance_probability is not None:
-            payload["appearance_probability"] = {
-                str(player): f"{value:.9f}"
-                for player, value in sorted(self.appearance_probability.items())
-            }
-        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(encoded).hexdigest()
 
 
 def write_projection_handoff(path: Path, projection: InSeasonProjection) -> Path:
@@ -325,63 +116,11 @@ def write_projection_handoff(path: Path, projection: InSeasonProjection) -> Path
     return path
 
 
-def _read_appearance(document: Mapping[str, object]) -> Mapping[int, float] | None:
-    """The optional appearance mapping of a handoff document, or nothing.
-
-    A file written before this key existed has no key, which is the same fact as a
-    producer that does not estimate appearance, and both read as ``None``. A key that is
-    present and not an object is a malformed document rather than an absence.
-    """
-
-    rows = document.get("appearance_probability")
-    if rows is None:
-        return None
-    if not isinstance(rows, dict):
-        raise DataSourceError(
-            "Projection handoff appearance_probability must map player codes to chances."
-        )
-    return {int(player): float(value) for player, value in rows.items()}
-
-
 def read_projection_handoff(path: Path) -> InSeasonProjection:
     """Read a producer's handoff file, refusing one whose fingerprint does not match."""
-
     if not Path(path).is_file():
         raise DataSourceError(f"No projection handoff at {path}.")
-    document = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(document, dict):
-        raise DataSourceError("Projection handoff must be a JSON object.")
-    rows = document.get("expected_points")
-    if not isinstance(rows, dict):
-        raise DataSourceError("Projection handoff must map player codes to expected points.")
-    try:
-        projection = InSeasonProjection(
-            season=str(document.get("season", "")),
-            gameweek=int(document.get("gameweek", 0)),
-            source_snapshot_id=str(document.get("source_snapshot_id", "")),
-            model_name=str(document.get("model_name", "")),
-            model_version=str(document.get("model_version", "")),
-            feature_contract_version=str(document.get("feature_contract_version", "")),
-            expected_points={int(player): float(value) for player, value in rows.items()},
-            appearance_probability=_read_appearance(document),
-            evidence_fingerprint=(
-                str(document["evidence_fingerprint"])
-                if document.get("evidence_fingerprint") is not None
-                else None
-            ),
-            diagnostics=dict(document.get("diagnostics") or {}),
-            contract_version=str(document.get("contract_version", "")),
-            augmentation_fingerprint=document.get("augmentation_fingerprint"),
-        )
-    except (TypeError, ValueError) as error:
-        raise DataSourceError(f"Projection handoff at {path} is malformed: {error}") from error
-    recorded = document.get("fingerprint")
-    if recorded is not None and recorded != projection.fingerprint:
-        raise DataSourceError(
-            f"Projection handoff at {path} does not match its recorded fingerprint; "
-            "the file was edited after it was written."
-        )
-    return projection
+    return projection_handoff_from_text(path, Path(path).read_text(encoding="utf-8"))
 
 
 def _training_identity(panel: pd.DataFrame) -> tuple[str, str]:
@@ -410,51 +149,6 @@ def _training_identity(panel: pd.DataFrame) -> tuple[str, str]:
     return cutoff, fingerprint
 
 
-def season_from_bootstrap(bootstrap: bytes) -> str:
-    """Name the season a bootstrap payload describes, from its own published deadlines.
-
-    A season is named for the calendar year it starts in, and its first deadline falls in
-    that year, so the earliest published deadline settles it. Taking bytes rather than a
-    whole capture is what lets a caller that already holds one collector's bootstrap — a
-    Top-100 cohort capture, say — name its season without a second home for the rule.
-    """
-
-    deadlines = gameweek_deadlines(bootstrap)
-    earliest = min(deadlines, key=lambda entry: entry.gameweek)
-    start = as_instant(earliest.deadline_utc).year
-    return f"{start}-{(start + 1) % 100:02d}"
-
-
-def infer_season(snapshot: CapturedSnapshot) -> str:
-    """Name the season a capture describes, from its own published deadlines.
-
-    Deriving it beats asking the caller: a season passed by hand can be wrong, and a
-    capture filed under the wrong season would join the wrong history.
-    """
-
-    bootstrap = snapshot.payloads.get(BOOTSTRAP_PAYLOAD)
-    if bootstrap is None:
-        raise DataSourceError(
-            f"Snapshot {snapshot.metadata.snapshot_id!r} carries no {BOOTSTRAP_PAYLOAD!r} "
-            "payload, so its season cannot be determined."
-        )
-    return season_from_bootstrap(bootstrap)
-
-
-@dataclass(frozen=True, slots=True)
-class RecommendationInputs:
-    """Everything read out of a capture, before any projection is made."""
-
-    snapshot_id: str
-    captured_at_utc: str
-    season: str
-    deadline: GameweekDeadline
-    players: pd.DataFrame
-    availability: pd.DataFrame
-    official_information: FplInformation | None = None
-    published_gameweeks: frozenset[int] = frozenset()
-
-
 @dataclass(frozen=True, slots=True)
 class Projection:
     """A projection with the route it took and what availability did to it."""
@@ -465,58 +159,6 @@ class Projection:
     unprojected_players: tuple[int, ...] = ()
     """Roster players the projection had no number for and carries at zero; a decision
     that selects one of them is refused at verification."""
-
-
-def read_inputs(
-    snapshot: CapturedSnapshot,
-    *,
-    season: str,
-    gameweek: int | None = None,
-) -> RecommendationInputs:
-    """Read the roster, the availability and the target deadline out of one capture.
-
-    ``gameweek`` names a target explicitly, which is what replay does. Left out, the
-    target is the earliest deadline that had not closed when the capture was taken —
-    resolved from the capture's own instant rather than from the clock now, so replaying
-    an old capture asks the question that capture was taken to answer.
-    """
-
-    bootstrap = snapshot.payloads.get(BOOTSTRAP_PAYLOAD)
-    if bootstrap is None:
-        raise DataSourceError(
-            f"Snapshot {snapshot.metadata.snapshot_id!r} carries no {BOOTSTRAP_PAYLOAD!r} "
-            "payload, so it cannot describe a roster."
-        )
-
-    deadlines = gameweek_deadlines(bootstrap)
-    if gameweek is None:
-        deadline = next_open_deadline(deadlines, as_of_utc=snapshot.metadata.captured_at_utc)
-    else:
-        matched = [entry for entry in deadlines if entry.gameweek == gameweek]
-        if not matched:
-            published = sorted(entry.gameweek for entry in deadlines)
-            raise DataSourceError(
-                f"Snapshot {snapshot.metadata.snapshot_id!r} publishes no gameweek "
-                f"{gameweek}; it carries {published[:5]!r} through {published[-1:]!r}."
-            )
-        deadline = matched[0]
-
-    return RecommendationInputs(
-        snapshot_id=snapshot.metadata.snapshot_id,
-        captured_at_utc=snapshot.metadata.captured_at_utc,
-        season=season,
-        deadline=deadline,
-        players=player_snapshot(bootstrap),
-        availability=availability_snapshot(bootstrap),
-        official_information=captured_fpl_information(
-            bootstrap,
-            season=season,
-            gameweek=deadline.gameweek,
-            snapshot_id=snapshot.metadata.snapshot_id,
-            observed_at=snapshot.metadata.captured_at_utc,
-        ),
-        published_gameweeks=frozenset(entry.gameweek for entry in deadlines),
-    )
 
 
 def project(

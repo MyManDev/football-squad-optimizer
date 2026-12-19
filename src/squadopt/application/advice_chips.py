@@ -41,10 +41,15 @@ from squadopt.application.entries import (
     EntryError,
     EntryPicks,
     EntryPicksProvider,
-    chip_states,
     held_squad_from_picks,
 )
 from squadopt.application.lineup_publication import best_eleven_basis, best_lineup_points_with_chip
+from squadopt.contracts.advice_versions import CHIP_CHOICE_BASIS as CHIP_CHOICE_BASIS
+from squadopt.data.member_rules import CHIP_ALREADY_PLAYED as CHIP_ALREADY_PLAYED
+from squadopt.data.member_rules import CHIP_FREE_HIT_LAST_WEEK as CHIP_FREE_HIT_LAST_WEEK
+from squadopt.data.member_rules import CHIP_WINDOW_NOT_OPEN as CHIP_WINDOW_NOT_OPEN
+from squadopt.data.member_rules import MemberChipMenu as MemberChipMenu
+from squadopt.data.member_rules import member_chip_menu as member_chip_menu
 from squadopt.live import Projection, RecommendationInputs, SeasonRules, plan_transfers
 from squadopt.live.rules import CHIP_NAMES
 from squadopt.optimization import (
@@ -57,7 +62,6 @@ from squadopt.planning import PlanningWeekResult
 #: How the gain on a chip document was measured: two one-week plans solved from the
 #: member's own squad on the shared projection, one with the chip forced and one without
 #: a chip, each scored as the week is expected to score and net of the game's hit charge.
-CHIP_CHOICE_BASIS: Final = "one_week_expected_points_v1"
 
 #: The sentence every chip document states. The gain beside it is one gameweek's, and the
 #: question a chip really asks (is this the week to play it) is a season-long one nothing
@@ -81,10 +85,6 @@ _RESCORED_CHIPS: Final = frozenset({"3xc", "bboost"})
 #: Top 100 setting's may: the chip documents are an addition to the member's week.
 CHIP_SOLVE_ERRORS: Final = TOP100_SOLVE_ERRORS
 
-#: Why a chip is not offered to a member this gameweek, as codes the page translates.
-CHIP_ALREADY_PLAYED: Final = "already_played"
-CHIP_WINDOW_NOT_OPEN: Final = "window_not_open"
-CHIP_FREE_HIT_LAST_WEEK: Final = "free_hit_played_last_gameweek"
 CHIP_NOT_SOLVED: Final = "not_solved_for_member"
 
 #: Why a member has no chip documents at all.
@@ -108,63 +108,6 @@ class ChipUnavailable(EntryError):
     def __init__(self, code: str) -> None:
         super().__init__("This chip is not available from the member's captured history.")
         self.code = code
-
-
-@dataclass(frozen=True, slots=True)
-class MemberChipMenu:
-    """The chips one member may choose this gameweek, and why not the others.
-
-    ``known`` is false when the member's chip history was not captured; then nothing is
-    held and nothing is refused by name, because no history is not the same thing as no
-    chips played. ``windows`` is each chip's published windows as the member stands
-    before this gameweek, the reading ``chip_states`` gives the squad page.
-    """
-
-    known: bool
-    held: tuple[str, ...]
-    unavailable: tuple[tuple[str, str], ...]
-    windows: Mapping[str, Mapping[str, dict[str, object] | None]]
-
-
-def member_chip_menu(
-    rules: SeasonRules, gameweek: int, chips_used: Mapping[str, Sequence[int]] | None
-) -> MemberChipMenu:
-    """Which chips the member can play in ``gameweek``, from their own history."""
-
-    states = chip_states(rules, gameweek, chips_used)
-    windows = {
-        name: {
-            half: None if window is None else window.to_dict() for half, window in halves.items()
-        }
-        for name, halves in states.items()
-    }
-    known = chips_used is not None and all(
-        window.state != "unknown"
-        for halves in states.values()
-        for window in halves.values()
-        if window is not None
-    )
-    if not known:
-        return MemberChipMenu(False, (), (), windows)
-    held: list[str] = []
-    unavailable: list[tuple[str, str]] = []
-    for name in CHIP_NAMES:
-        current = [
-            window
-            for window in states[name].values()
-            if window is not None and window.start_event <= gameweek <= window.stop_event
-        ]
-        if any(window.state == "available" for window in current):
-            held.append(name)
-        elif any(window.state == "used" for window in current):
-            unavailable.append((name, CHIP_ALREADY_PLAYED))
-        elif any(window.state == "not_yet" for window in current):
-            # Open and unspent, and still refused: only the Free Hit's consecutive-week
-            # rule reads that way (``chip_states``).
-            unavailable.append((name, CHIP_FREE_HIT_LAST_WEEK))
-        else:
-            unavailable.append((name, CHIP_WINDOW_NOT_OPEN))
-    return MemberChipMenu(True, tuple(held), tuple(unavailable), windows)
 
 
 @dataclass(frozen=True, slots=True)

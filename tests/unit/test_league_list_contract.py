@@ -14,8 +14,8 @@ from squadopt.contracts.league_list import (
     LeagueListError,
     parse_league_list,
     parse_legacy_record_league,
-    read_league_list,
 )
+from squadopt.platform.storage.league_documents import read_league_list
 from squadopt.platform.weekly_operations import read_league_menus
 
 ROOT = Path(__file__).resolve().parents[2]

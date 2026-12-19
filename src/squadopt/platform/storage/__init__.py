@@ -2,8 +2,10 @@
 
 ADR 0011 (decision 1) puts the adapters of the storage ports here, one module per port group,
 matching the ports declared in `squadopt.application.ports`, `squadopt.data.capture` and
-`squadopt.live.ports`: `captures`, `archive`, `publication`, `artifacts`, `club_news`,
-`rotation_evidence`, `advice_records`, `revision` and `ledger`. Each adapter is a stateless
+`squadopt.live.ports`. `league_documents` reads and writes the published league tree,
+`advice_records` lands the immutable member advice records, and `capture_reader` lists and
+reads verified captures. The planned groups are `archive`, `artifacts`, `club_news`,
+`rotation_evidence`, `revision` and `ledger`. Each adapter is a stateless
 frozen slots dataclass, exported as a module-level singleton annotated with its Protocol, so
 mypy proves that it conforms and the singleton pickles across the league stage's process pool.
 It calls the `data` functions unchanged, or holds code moved verbatim and run in the original

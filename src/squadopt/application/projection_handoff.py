@@ -45,12 +45,12 @@ import pandas as pd
 from squadopt.application.defcon_component import served_handoff
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.contracts import OPTIONAL_COLUMNS
+from squadopt.data.capture import CaptureReader
 from squadopt.data.errors import DataSourceError
-from squadopt.data.snapshots import list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FIXTURES_PAYLOAD,
+    FPL_LIVE_SOURCE,
     IncompleteLiveHistoryError,
     build_live_player_history,
     completed_gameweeks,
@@ -114,7 +114,7 @@ DEFAULT_SNAPSHOT_ROOT: Final = Path("data/snapshots")
 DEFAULT_HANDOFF_ROOT: Final = Path("data/handoffs")
 
 
-def _latest_snapshot_id(snapshot_root: Path) -> str:
+def _latest_snapshot_id(snapshot_root: Path, *, capture_reader: CaptureReader) -> str:
     """Return the most recent live capture's identifier.
 
     Identifiers begin with the capture instant in a sortable spelling, so the newest is the
@@ -123,7 +123,7 @@ def _latest_snapshot_id(snapshot_root: Path) -> str:
     standings pages is not a projection of anything.
     """
 
-    live = list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE)
+    live = capture_reader.list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE)
     if not live:
         raise SystemExit(f"No {FPL_LIVE_SOURCE} captures under {snapshot_root}.")
     return live[-1]
@@ -380,6 +380,7 @@ def build(
     defensive_contribution: bool = True,
     dry_run: bool = False,
     writer: Callable[[Path, InSeasonProjection], Path] = write_projection_handoff,
+    capture_reader: CaptureReader,
 ) -> tuple[InSeasonProjection, Path | None, dict[str, object]]:
     """Project one capture's open deadline and write the handoff for it.
 
@@ -395,8 +396,12 @@ def build(
     """
 
     archives = None if training_seasons is None else explicit_archive_seasons(training_seasons)
-    identifier = _latest_snapshot_id(snapshot_root) if snapshot_id is None else snapshot_id
-    snapshot = read_snapshot(snapshot_root, identifier)
+    identifier = (
+        _latest_snapshot_id(snapshot_root, capture_reader=capture_reader)
+        if snapshot_id is None
+        else snapshot_id
+    )
+    snapshot = capture_reader.read_snapshot(snapshot_root, identifier)
     bootstrap = snapshot.payloads[BOOTSTRAP_PAYLOAD]
     fixtures = snapshot.payloads[FIXTURES_PAYLOAD]
     captured_at = snapshot.metadata.captured_at_utc

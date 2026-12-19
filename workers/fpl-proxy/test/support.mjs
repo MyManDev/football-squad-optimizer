@@ -159,7 +159,58 @@ export function historyAnswer({ weeks, chips = [], transfers = {}, costs = {}, b
   };
 }
 
-/** FPL's bootstrap-static, as much of it as the events route reads, plus what it must drop. */
+/**
+ * Three of FPL's players as bootstrap-static lists them: a fit one, a doubtful one with a stated
+ * chance, and an injured one with a return date, in an order the players route must sort, with
+ * the fields it must drop beside the ones it keeps.
+ */
+export function bootstrapElements() {
+  const element = (row) => ({
+    web_name: `${MARKER}-element`,
+    first_name: `${MARKER}-first`,
+    team: 1,
+    element_type: 4,
+    total_points: 50,
+    selected_by_percent: "12.5",
+    chance_of_playing_this_round: row.chance_of_playing_next_round,
+    raw_only: `${MARKER}-element`,
+    ...row,
+  });
+  return [
+    element({
+      id: 2,
+      code: 200002,
+      status: "d",
+      chance_of_playing_next_round: 75,
+      news: "Knock - 75% chance of playing",
+      news_added: "2026-10-18T15:30:05.764040Z",
+      now_cost: 64,
+      cost_change_event: 1,
+    }),
+    element({
+      id: 1,
+      code: 100001,
+      status: "a",
+      chance_of_playing_next_round: null,
+      news: "",
+      news_added: null,
+      now_cost: 158,
+      cost_change_event: 0,
+    }),
+    element({
+      id: 3,
+      code: 300003,
+      status: "i",
+      chance_of_playing_next_round: 0,
+      news: "Calf injury - Expected back 26 Oct",
+      news_added: "2026-10-17T22:00:06.258956Z",
+      now_cost: 45,
+      cost_change_event: -1,
+    }),
+  ];
+}
+
+/** FPL's bootstrap-static, as much of it as the events and players routes read, plus what they must drop. */
 export function bootstrapAnswer({ finished = 9, weeks = 10 } = {}) {
   return {
     events: Array.from({ length: weeks }, (_, index) => {
@@ -176,7 +227,7 @@ export function bootstrapAnswer({ finished = 9, weeks = 10 } = {}) {
         raw_only: `${MARKER}-event`,
       };
     }),
-    elements: [{ id: 1, web_name: `${MARKER}-element` }],
+    elements: bootstrapElements(),
     teams: [{ id: 1, name: `${MARKER}-team` }],
     raw_only: `${MARKER}-bootstrap`,
   };

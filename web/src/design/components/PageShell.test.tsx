@@ -1,7 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useEffect, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 import { Link, MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,7 +9,7 @@ import { MESSAGES, type Language } from "../../i18n/messages";
 import { MOTION_MS, REDUCED_MOTION_QUERY } from "../motion";
 import { DESKTOP_QUERY, PHONE_QUERY, type ShellLayout } from "../shell/layout";
 import { NO_IDENTITY, type ShellIdentity } from "../shell/nav";
-import { FIXTURE_SHEET_ID, useShell } from "../shell/ShellContext";
+import { useShell } from "../shell/ShellContext";
 import { SIDEBAR_STORAGE_KEY } from "../shell/sidebarPreference";
 import { PageShell } from "./PageShell";
 
@@ -238,15 +237,15 @@ describe("the app shell on a desktop", () => {
 
     const second = renderShell({ identity: CLAIMED });
     expect(navLinks().map((link) => link.textContent)).toEqual([
-      TR.live,
-      TR.llmopt,
-      TR.vsSquadopt,
       TR.thisWeek,
+      TR.llmopt,
+      TR.live,
       TR.league,
-      TR.xray,
-      TR.duel,
-      TR.chips,
+      TR.vsSquadopt,
       TR.history,
+      TR.duel,
+      TR.xray,
+      TR.chips,
       TR.fixtures,
       TR.contribute,
     ]);
@@ -602,47 +601,21 @@ describe("the app shell on a phone", () => {
     expect(container.querySelector(".scrim")).not.toHaveAttribute("data-open");
   });
 
-  it("links the phone bar's 'Fikstür' to the list, or opens the page's sheet when it has one", async () => {
+  it("has no 'Fikstür' in the phone bar: the menu lists it", async () => {
     stubLayout("phone");
-    // A page renders its sheet outside main, as the member page does.
-    function SheetPage() {
-      const shell = useShell();
-      const register = shell?.registerSheet;
-      useEffect(() => register?.(), [register]);
-      return createPortal(
-        <div id={FIXTURE_SHEET_ID} data-testid="sheet" data-open={String(shell?.sheetOpen)}>
-          sheet
-        </div>,
-        document.body,
-      );
-    }
-    const plain = renderShell();
-    expect(
-      within(screen.getByRole("banner")).getByRole("link", { name: TR.fixtures }),
-    ).toHaveAttribute("href", "/fixtures");
-    plain.unmount();
-
-    const { user } = renderShell({ path: `${MEMBERS}/7`, page: <SheetPage /> });
-    const open = within(screen.getByRole("banner")).getByRole("button", { name: TR.fixtures });
-    expect(open).toHaveAttribute("aria-controls", FIXTURE_SHEET_ID);
-    expect(open).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(open);
-    expect(open).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-open", "true");
-    // Everything behind the sheet is out of reach: the sidebar, the phone bar and the page.
-    expect(document.getElementById("sidebar")).toHaveAttribute("inert");
-    expect(screen.getByRole("banner", { hidden: true })).toHaveAttribute("inert");
-    expect(screen.getByRole("main", { hidden: true })).toHaveAttribute("inert");
-    expect(document.documentElement.style.overflow).toBe("hidden");
-
-    await user.keyboard("{Escape}");
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-open", "false");
-    expect(screen.getByRole("main")).not.toHaveAttribute("inert");
-    expect(open).toHaveFocus();
+    const { user } = renderShell({ identity: CLAIMED, path: OWN });
+    const bar = within(screen.getByRole("banner"));
+    expect(bar.queryByRole("link", { name: TR.fixtures })).toBeNull();
+    expect(bar.queryByRole("button", { name: TR.fixtures })).toBeNull();
+    await user.click(screen.getByRole("button", { name: TR.openMenu }));
+    const dialog = screen.getByRole("dialog", { name: TR.menu });
+    expect(within(dialog).getByRole("link", { name: TR.fixtures })).toHaveAttribute(
+      "href",
+      "/fixtures",
+    );
   });
 
-  it("puts the LIVE pill between the wordmark and 'Fikstür' only while it is handed one", async () => {
+  it("puts the LIVE pill after the wordmark only while it is handed one", async () => {
     stubLayout("phone");
     const live = `${OWN}/live`;
     const plain = renderShell({ identity: CLAIMED, path: OWN });
@@ -665,37 +638,13 @@ describe("the app shell on a phone", () => {
     const pill = bar.getByRole("link", { name: TR.live });
     expect(pill).toHaveAttribute("href", live);
     expect(pill).not.toHaveAttribute("aria-current");
-    // In the bar's order: the menu, the wordmark, LIVE, then 'Fikstür', which keeps its name.
-    const fixtures = bar.getByRole("link", { name: TR.fixtures });
-    expect(pill.compareDocumentPosition(fixtures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // In the bar's order: the menu, the wordmark, then LIVE at the bar's end.
+    const brand = bar.getByRole("link", { name: TR.home });
+    expect(brand.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("banner")).toHaveAttribute("data-live", "true");
     await user.click(pill);
     expect(screen.getByTestId("location")).toHaveTextContent(live);
     expect(bar.getByRole("link", { name: TR.live })).toHaveAttribute("aria-current", "page");
-  });
-
-  it("turns the phone bar's 'Fikstür' back into a link when the page withdraws its sheet", async () => {
-    stubLayout("phone");
-    function SheetPage({ offered }: { offered: boolean }) {
-      const register = useShell()?.registerSheet;
-      useEffect(() => (offered ? register?.() : undefined), [offered, register]);
-      return offered ? <div id={FIXTURE_SHEET_ID}>sheet</div> : null;
-    }
-    const { rerender } = renderShell({ path: `${MEMBERS}/7`, page: <SheetPage offered /> });
-    const bar = () => within(screen.getByRole("banner"));
-    expect(bar().getByRole("button", { name: TR.fixtures })).toBeInTheDocument();
-
-    rerender(
-      <LanguageProvider initialLanguage="tr">
-        <MemoryRouter initialEntries={[`${MEMBERS}/7`]}>
-          <PageShell>
-            <SheetPage offered={false} />
-          </PageShell>
-        </MemoryRouter>
-      </LanguageProvider>,
-    );
-    expect(bar().queryByRole("button", { name: TR.fixtures })).toBeNull();
-    expect(bar().getByRole("link", { name: TR.fixtures })).toHaveAttribute("href", "/fixtures");
   });
 
   it("closes the drawer from Değiştir and leaves focus on a heading the step put it on", async () => {

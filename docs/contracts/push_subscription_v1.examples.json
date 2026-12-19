@@ -10,6 +10,18 @@
     "league_id": 352490,
     "entry_id": 35249001
   },
+  "with_a_chip": {
+    "contract_version": "push_subscription_v1",
+    "endpoint": "https://push.example.net/send/dGVzdC1lbmRwb2ludC1jaGFybGll",
+    "keys": {
+      "p256dh": "BK7BePS7FVBicBLMvkKWkFAILk4LJNZLLgTcbdG-AjIMqK76zCrXiEmw-9arKEAPnf1UdoigvohfcBRxC9PsJ58",
+      "auth": "AAECAwQFBgcICQoLDA0ODw"
+    },
+    "language": "tr",
+    "league_id": 352490,
+    "entry_id": 35249001,
+    "chip": { "gameweek": 17, "name": "freehit" }
+  },
   "team_on_its_own": {
     "contract_version": "push_subscription_v1",
     "endpoint": "https://push.example.net/send/dGVzdC1lbmRwb2ludC1icmF2bw",

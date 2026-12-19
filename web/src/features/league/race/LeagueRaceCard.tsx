@@ -1,12 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { useLanguage } from "../../../i18n/context";
 import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { EntryView } from "../types";
-import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import {
   placesMoved,
-  RACE_COLUMN,
   RACE_LEFT as LEFT,
   RACE_RIGHT as RIGHT,
   raceColumn,
@@ -21,7 +19,7 @@ const TOP = 14;
 const BOTTOM = 26;
 /** Where the place numbers end, right-aligned left of the first gameweek. */
 const PLACES_END = LEFT - 12;
-/** The plot starts a little right of the place numbers; the week's band is cut there. */
+/** The weeks are drawn from a little right of the place numbers. */
 const PLOT_LEFT = PLACES_END + 4;
 
 const y = (place: number) => TOP + (place - 1) * RACE_ROW;
@@ -41,42 +39,32 @@ function path(line: RaceLine, x: (index: number) => number): string {
   return d.trim();
 }
 
-const signed = (moved: number) => `${moved > 0 ? "+" : "−"}${Math.abs(moved)}`;
-
 /**
- * The league race (#1135): every human member's place after each settled gameweek as one
- * line, one row per place and one column per gameweek, so a league of fifty keeps its lines
- * apart and a long season scrolls sideways inside the chart rather than the page. Tapping a
- * line, or choosing the member, brings that line forward with its weeks marked where a place
- * was gained or lost; stepping through the gameweeks lists whose place changed. Under it,
- * the brought-forward member's place and total after each week.
+ * The league race (#1135): every human member's place after each of the latest settled
+ * gameweeks as one line, one row per place and one column per gameweek, so a league of fifty
+ * keeps its lines apart and weeks too wide for a phone scroll sideways inside the chart
+ * rather than the page. The viewer's line, or the leader's where the page knows no viewer,
+ * is drawn on top with its weeks marked where a place was gained or lost.
  */
 export function LeagueRaceCard({
   race,
   members,
-  initialEntry = null,
+  viewerEntry = null,
 }: {
   race: LeagueRace;
   members: readonly EntryView[];
-  /** The member to bring forward first, the viewer where the page knows one. */
-  initialEntry?: number | null;
+  /** The viewer's entry, whose line is brought forward. */
+  viewerEntry?: number | null;
 }) {
   const { messages } = useLanguage();
   const copy = messages.leagueMembers;
   const titleId = useId();
-  const memberId = useId();
   /** The place numbers and the weeks together, as wide as the card: the weeks fill it. */
   const frame = useRef<HTMLDivElement>(null);
-  /** The weeks alone, which scroll sideways where the season is longer than the card. */
+  /** The weeks alone, which scroll sideways where they are wider than the card. */
   const chart = useRef<HTMLDivElement>(null);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [weekIndex, setWeekIndex] = useState<number | null>(null);
-  const highlighted =
-    race.lines.find((line) => line.entryId === chosen) ??
-    race.lines.find((line) => line.entryId === initialEntry) ??
-    race.lines[0]!;
+  const highlighted = race.lines.find((line) => line.entryId === viewerEntry) ?? race.lines[0]!;
   const last = race.gameweeks.length - 1;
-  const week = Math.min(weekIndex ?? last, last);
   const column = raceColumn(race.gameweeks.length, useInnerWidth(frame));
   const x = (index: number) => LEFT + index * column;
 
@@ -86,22 +74,10 @@ export function LeagueRaceCard({
     if (element) element.scrollLeft = element.scrollWidth;
   }, [last]);
 
-  const names = new Map(
-    members.map((member) => [
-      member.entry_id,
-      member.manager_name ?? member.team_name ?? copy.unknownMember,
-    ]),
-  );
-  const name = (entryId: number) => names.get(entryId) ?? copy.unknownMember;
-  const width = LEFT + (race.gameweeks.length - 1) * column + RIGHT;
+  const member = members.find((row) => row.entry_id === highlighted.entryId);
+  const name = member?.manager_name ?? member?.team_name ?? copy.unknownMember;
+  const width = LEFT + last * column + RIGHT;
   const height = TOP + (race.places - 1) * RACE_ROW + BOTTOM;
-  const bandHeight = height - BOTTOM + 6;
-  const moves = race.lines
-    .map((line) => ({ line, moved: placesMoved(line, week) }))
-    .filter(
-      (item): item is { line: RaceLine; moved: number } => item.moved !== null && item.moved !== 0,
-    )
-    .sort((a, b) => (a.line.ranks[week] ?? 0) - (b.line.ranks[week] ?? 0));
   const others = race.lines.filter((line) => line !== highlighted);
 
   return (
@@ -109,47 +85,6 @@ export function LeagueRaceCard({
       <h2 className={styles.title} id={titleId}>
         {copy.raceTitle}
       </h2>
-
-      <div className={styles.controls}>
-        <label className={styles.memberPick} htmlFor={memberId}>
-          <span>{copy.raceMember}</span>
-          <select
-            id={memberId}
-            value={highlighted.entryId}
-            onChange={(event) => setChosen(Number(event.target.value))}
-          >
-            {race.lines.map((line) => (
-              <option key={line.entryId} value={line.entryId}>
-                {name(line.entryId)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className={styles.stepper}>
-          <button
-            type="button"
-            className={styles.step}
-            aria-label={copy.racePrevious}
-            disabled={week === 0}
-            onClick={() => setWeekIndex(week - 1)}
-          >
-            ‹
-          </button>
-          <span className={`${styles.weekLabel} num`} aria-live="polite">
-            {copy.raceWeek(race.gameweeks[week]!)}
-            {race.gameweeks[week] === race.playedWeek ? <PlayedWeekMark /> : null}
-          </span>
-          <button
-            type="button"
-            className={styles.step}
-            aria-label={copy.raceNext}
-            disabled={week === race.gameweeks.length - 1}
-            onClick={() => setWeekIndex(week + 1)}
-          >
-            ›
-          </button>
-        </div>
-      </div>
 
       {/* The place numbers stand beside the weeks rather than among them, so only the weeks
           scroll: the places stay in view at whichever weeks the chart is, the latest ones a
@@ -180,44 +115,28 @@ export function LeagueRaceCard({
           ref={chart}
           tabIndex={0}
           role="region"
-          aria-label={copy.raceChart(name(highlighted.entryId))}
+          aria-label={copy.raceChart(name)}
         >
           <svg
             width={width - PLOT_LEFT}
             height={height}
             viewBox={`${PLOT_LEFT} 0 ${width - PLOT_LEFT} ${height}`}
             role="img"
-            aria-label={copy.raceChart(name(highlighted.entryId))}
+            aria-label={copy.raceChart(name)}
           >
-            {/* The selected week's band: the narrowest column wide, centred on its week. This
-                drawing starts where the place numbers end, so the band never runs under them.
-                Every column width draws a band of its own, so the first measurement of the page
-                and a resize move nothing; only a step to another week slides it. */}
-            <rect
-              key={column}
-              className={styles.guide}
-              x={-RACE_COLUMN / 2}
-              y={0}
-              width={RACE_COLUMN}
-              height={bandHeight}
-              style={{ transform: `translateX(${x(week)}px)` }}
-            />
             {race.gameweeks.map((gameweek, index) => (
               <text key={gameweek} className={styles.gameweek} x={x(index)} y={height - 6}>
                 {gameweek}
               </text>
             ))}
             {[...others, highlighted].map((line) => (
-              <g
+              <path
                 key={line.entryId}
-                className={styles.member}
+                className={styles.line}
+                d={path(line, x)}
                 data-entry={line.entryId}
                 data-highlighted={line === highlighted ? "" : undefined}
-                onClick={() => setChosen(line.entryId)}
-              >
-                <path className={styles.hit} d={path(line, x)} />
-                <path className={styles.line} d={path(line, x)} />
-              </g>
+              />
             ))}
             {highlighted.ranks.map((place, index) => {
               if (place === null) return null;
@@ -237,66 +156,6 @@ export function LeagueRaceCard({
             })}
           </svg>
         </div>
-      </div>
-
-      {/* The first settled week has no week before it for a place to change from. */}
-      {week === 0 ? null : (
-        <div className={styles.week}>
-          <h3 className={styles.weekTitle}>{copy.raceMoved(race.gameweeks[week]!)}</h3>
-          {moves.length === 0 ? (
-            <p className={styles.quiet}>{copy.raceNoMoves}</p>
-          ) : (
-            <ul className={styles.moves}>
-              {moves.map(({ line, moved }) => (
-                <li key={line.entryId} data-move={moved > 0 ? "gained" : "lost"}>
-                  <span>
-                    {copy.raceMove(name(line.entryId), line.ranks[week - 1]!, line.ranks[week]!)}
-                  </span>
-                  <span className={`${styles.moved} num`}>{signed(moved)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
-      <div
-        className={styles.table}
-        tabIndex={0}
-        role="region"
-        aria-label={name(highlighted.entryId)}
-      >
-        <table>
-          <caption>{name(highlighted.entryId)}</caption>
-          <thead>
-            <tr>
-              <th scope="row">{copy.raceGameweek}</th>
-              {race.gameweeks.map((gameweek) => (
-                <th key={gameweek} scope="col" className="num">
-                  {gameweek}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">{copy.racePlaces}</th>
-              {highlighted.ranks.map((place, index) => (
-                <td key={index} className="num">
-                  {place ?? "-"}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <th scope="row">{copy.racePoints}</th>
-              {highlighted.totals.map((total, index) => (
-                <td key={index} className="num">
-                  {total ?? "-"}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
       </div>
     </section>
   );

@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
-import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../src/fixtures/league";
+import { CHIP_CALENDAR_COPY } from "../src/features/league/chips/chipCalendarCopy";
+import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
 
 const copy = MESSAGES.tr.leagueMembers;
@@ -15,52 +15,39 @@ const humans = mockLeagueMembersEnvelope.payload.members.filter(
 // The mocked visitor has said they are the first member (e2e/identity.ts).
 const first = humans[0]!;
 const second = humans[1]!;
-// The league's last row, whose squad has no chips and who has no one behind them.
-const last = humans.at(-1)!;
 const LEAGUE_NAME = mockLeagueMembersEnvelope.payload.league_name;
 
-function claimLast(page: Page) {
-  return page.addInitScript(
-    (claim) => sessionStorage.setItem("squadopt.member", JSON.stringify(claim)),
-    {
-      ...EXAMPLE_CLAIM,
-      entryId: last.entry_id,
-      managerName: last.manager_name,
-      teamName: last.team_name,
-    },
-  );
-}
-
-/** Claims the last member and holds the read of their squad; the function returned ends it. */
-async function holdLastSquad(page: Page, answer: (route: Route) => Promise<void>) {
-  await claimLast(page);
+/** What each team has played this season, as the forwarder answers for one; `release` sends it. */
+async function holdSeasons(page: Page, played: Record<number, { name: string; event: number }[]>) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(
-    new RegExp(`/data/league/entries/${last.entry_id}\\.json(?:\\?.*)?$`),
-    async (route) => {
-      await released;
-      await answer(route);
-    },
-  );
+  await page.route("**/api/v1/fpl/entry/*/season", async (route) => {
+    await released;
+    const entry = Number(/entry\/(\d+)\/season/.exec(route.request().url())![1]);
+    await route.fulfill({
+      headers: { "x-squadopt-fpl": "1", "content-type": "application/json; charset=utf-8" },
+      body: JSON.stringify({
+        contract_version: "fpl_entry_season_v1",
+        entry_id: entry,
+        source_time: "2026-08-24T08:00:00Z",
+        weeks: [],
+        chips: played[entry] ?? [],
+      }),
+    });
+  });
   return release;
-}
-
-/** How much of the columns' width the table's own column leaves to the one beside it. */
-function widthLeft(table: Locator) {
-  return table.evaluate(
-    (element) =>
-      element.parentElement!.parentElement!.clientWidth - element.parentElement!.clientWidth,
-  );
 }
 
 test.beforeEach(async ({ page }) => {
   await installLeagueMocks(page);
 });
 
-test("at 1440 the table and the viewer's chips share one screen", async ({ page }) => {
+test("at 1440 the table shows the chips each team has left, and who is behind", async ({
+  page,
+}) => {
+  const release = await holdSeasons(page, { [second.entry_id!]: [{ name: "bboost", event: 1 }] });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/league/352490/members");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(LEAGUE_NAME);
@@ -79,14 +66,17 @@ test("at 1440 the table and the viewer's chips share one screen", async ({ page 
   // The system's record is gone from beside the table.
   await expect(page.locator('main [data-mark="karne"]')).toHaveCount(0);
 
-  // The viewer's chips and the member right behind them, beside the table.
+  // The chips arrive in places held for them, so no row or column moves.
   const table = page.locator("#league-member-list");
-  const chips = page.getByRole("heading", { name: MESSAGES.tr.memberResources.chipsTitle });
-  await expect(chips).toBeVisible();
-  const tableBox = (await table.boundingBox())!;
-  const chipsBox = (await chips.boundingBox())!;
-  expect(chipsBox.x).toBeGreaterThanOrEqual(tableBox.x + tableBox.width);
-  expect(chipsBox.y).toBeLessThan(tableBox.y + tableBox.height);
+  await expect(page.getByRole("columnheader", { name: CHIP_CALENDAR_COPY.tr.left })).toBeVisible();
+  await atRest(page);
+  const before = await table.boundingBox();
+  release();
+  const left = (name: string) =>
+    table.getByRole("row", { name: new RegExp(name) }).locator("[data-left]");
+  await expect(left(first.team_name!)).toHaveText(["WC", "FH", "BB", "TC"]);
+  await expect(left(second.team_name!)).toHaveText(["WC", "FH", "TC"]);
+  expect(await table.boundingBox()).toEqual(before);
   const chaser = page.getByText(copy.followerLabel);
   await expect(chaser).toContainText(second.manager_name!);
   await expect(chaser).toContainText(
@@ -98,71 +88,14 @@ test("at 1440 the table and the viewer's chips share one screen", async ({ page 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-for (const width of [1280, 1440, 1920]) {
-  test(`at ${width} the table takes the whole width when the viewer has nothing beside it`, async ({
-    page,
-  }) => {
-    await claimLast(page);
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/league/352490/members");
-    const table = page.locator("#league-member-list");
-    await expect(table.locator('tr[aria-current="true"]')).toContainText(last.team_name!);
-    await expect(
-      page.getByRole("heading", { name: MESSAGES.tr.memberResources.chipsTitle }),
-    ).toHaveCount(0);
-    await expect(page.getByText(copy.followerLabel)).toHaveCount(0);
-    // Once the squad is read: until then the column beside the table waits for its chips.
-    await expect.poll(() => widthLeft(table)).toBe(0);
-  });
-}
-
-for (const width of [1280, 1440]) {
-  test(`at ${width} the table keeps its width while the last member's squad is read`, async ({
-    page,
-  }) => {
-    // The real last place has chips, though the mocked one does not.
-    const squad = structuredClone(mockEntrySquadEnvelopes[last.entry_id!]!);
-    squad.payload.chips = mockEntrySquadEnvelopes[first.entry_id!]!.payload.chips;
-    const release = await holdLastSquad(page, (route) => route.fulfill({ json: squad }));
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/league/352490/members");
-    const table = page.locator("#league-member-list");
-    await expect(table.locator('tr[aria-current="true"]')).toContainText(last.team_name!);
-
-    const held = await widthLeft(table);
-    expect(held).toBeGreaterThan(0);
-    release();
-    await expect(
-      page.getByRole("heading", { name: MESSAGES.tr.memberResources.chipsTitle }),
-    ).toBeVisible();
-    expect(await widthLeft(table)).toBe(held);
-  });
-}
-
-for (const [ending, answer] of [
-  ["finds no chips", (route: Route) => route.fallback()],
-  ["fails", (route: Route) => route.fulfill({ status: 500, json: {} })],
-] as const) {
-  test(`the table takes the whole width once the last member's read ${ending}`, async ({
-    page,
-  }) => {
-    const release = await holdLastSquad(page, answer);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/league/352490/members");
-    const table = page.locator("#league-member-list");
-    await expect(table.locator('tr[aria-current="true"]')).toContainText(last.team_name!);
-
-    expect(await widthLeft(table)).toBeGreaterThan(0);
-    release();
-    await expect.poll(() => widthLeft(table)).toBe(0);
-  });
-}
-
 for (const width of [390, 820, 1179]) {
   test(`at ${width} the table fits without scrolling sideways`, async ({ page }) => {
+    (await holdSeasons(page, {}))();
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/league/352490/members");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(LEAGUE_NAME);
+    // Every chip of every team is still to play: the most the table ever holds.
+    await expect(page.locator("#league-member-list [data-left]")).toHaveCount(4 * humans.length);
     // A row carries one control of its own only where its figures fold, on a phone.
     await expect(page.locator("#league-member-list button")).toHaveCount(
       width < 600 ? humans.length : 0,

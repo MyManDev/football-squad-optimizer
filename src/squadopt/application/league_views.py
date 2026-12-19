@@ -82,7 +82,8 @@ from squadopt.application.entries import (
 from squadopt.application.manager_words import MANAGERS_WORD_FILE, ManagerWords
 from squadopt.application.mode_selection import standings_neighbour
 from squadopt.application.player_names import GameName, with_game_short_names
-from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.application.ports.advice_records import AdviceRecordFiles
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.top100_weight import (
     NO_TOP100_THIS_RUN,
     TOP100_WEIGHTS,
@@ -966,6 +967,8 @@ def _device_plan_block(
     rules: SeasonRules,
     prices: Mapping[int, int],
     top100: Top100Counts | None = None,
+    *,
+    horizon: Mapping[str, object] | None = None,
 ) -> dict[str, object] | None:
     """One member's device-plan inputs, or ``None`` where the live path would not plan.
 
@@ -978,7 +981,7 @@ def _device_plan_block(
         held = held_squad_from_picks(picks, current_prices=prices)
     except (EntryError, DataError):
         return None
-    return device_plan_entry(inputs, projection, held, rules, top100=top100)
+    return device_plan_entry(inputs, projection, held, rules, top100=top100, horizon=horizon)
 
 
 def build_league_views(
@@ -988,7 +991,8 @@ def build_league_views(
     projection: Projection,
     rules: SeasonRules,
     *,
-    document_writer: LeagueDocumentWriter,
+    league_documents: LeagueDocuments,
+    advice_records: AdviceRecordFiles,
     league_id: int,
     league_name: str,
     out_dir: Path,
@@ -1007,6 +1011,7 @@ def build_league_views(
     device_only: bool = False,
     short_names: Mapping[int, GameName] | None = None,
     device_horizon: Mapping[str, object] | None = None,
+    club_weeks: Mapping[str, object] | None = None,
 ) -> LeagueViewsReport:
     """Render every registered member's squad and advice under ``out_dir``.
 
@@ -1204,7 +1209,7 @@ def build_league_views(
         path = out / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(_envelope(_labelled(payload), generated_at_utc=generated), indent=2)
-        document_writer.write_text(path, text)
+        league_documents.write_text(path, text)
         written.append(relative)
         # ``newline="\n"`` writes the text untranslated, so these are the file's bytes.
         return text.encode("utf-8")
@@ -1234,7 +1239,15 @@ def build_league_views(
         )
         if device_only:
             block = (
-                _device_plan_block(picks_or_error, inputs, projection, rules, prices, top100_counts)
+                _device_plan_block(
+                    picks_or_error,
+                    inputs,
+                    projection,
+                    rules,
+                    prices,
+                    top100_counts,
+                    horizon=device_horizon,
+                )
                 if isinstance(picks_or_error, EntryPicks)
                 else None
             )
@@ -1340,9 +1353,9 @@ def build_league_views(
         # exactly as the published plan was held to them. Absent where the live path
         # would refuse to plan, so the device never solves a problem the server did not.
         squad_payload["device_plan"] = _device_plan_block(
-            picks, inputs, projection, rules, prices, top100_counts
+            picks, inputs, projection, rules, prices, top100_counts, horizon=device_horizon
         )
-        document_writer.write_text(
+        league_documents.write_text(
             squad_path,
             json.dumps(_envelope(_labelled(squad_payload), generated_at_utc=generated), indent=2),
         )
@@ -1681,7 +1694,7 @@ def build_league_views(
         "members": member_rows,
     }
     members_path = out / "members.json"
-    document_writer.write_text(
+    league_documents.write_text(
         members_path,
         json.dumps(_envelope(_labelled(members_payload), generated_at_utc=generated), indent=2),
     )
@@ -1696,7 +1709,7 @@ def build_league_views(
             rules,
             league_id=league_id,
             top100=top100_counts,
-            horizon=device_horizon,
+            club_weeks=club_weeks,
         ),
     )
 
@@ -1740,7 +1753,7 @@ def build_league_views(
             )
             try:
                 record_member_advice(
-                    Path(advice_record_root), record, document_writer=document_writer
+                    Path(advice_record_root), record, advice_records=advice_records
                 )
             except AdviceRecordConflictError as error:
                 conflicts.append(str(error))

@@ -1,5 +1,5 @@
 import { useLanguage } from "../../../i18n/context";
-import { points } from "../../../lib/format";
+import { gamePercent, points } from "../../../lib/format";
 import type { EntryAdvice } from "../types";
 import styles from "../pages/LeagueMemberPage.module.css";
 import { WeekLineup } from "./WeekLineup";
@@ -7,7 +7,7 @@ import { WeekLineup } from "./WeekLineup";
 const COPY = {
   tr: {
     title: "Haber gelince plan nasıl değişir?",
-    playingValue: "FPL oynama değeri",
+    playingValue: "FPL oynama yüzdesi",
     selected: "Seçilen ilk hamle",
     alternative: "Diğer ilk hamle",
     baseline: "Başlangıç planı",
@@ -30,7 +30,7 @@ const COPY = {
   },
   en: {
     title: "How could news change the plan?",
-    playingValue: "FPL Playing Value",
+    playingValue: "FPL Playing Percentage",
     selected: "Selected First Action",
     alternative: "Other First Action",
     baseline: "Baseline Plan",
@@ -77,7 +77,7 @@ export function InformationReview({ view }: { view: EntryAdvice }) {
         {typeof review.source_playing_chance_percent === "number" ? (
           <>
             {" "}
-            · {copy.playingValue}: {review.source_playing_chance_percent}/100
+            · {copy.playingValue}: {gamePercent(review.source_playing_chance_percent, locale)}
           </>
         ) : null}
       </p>

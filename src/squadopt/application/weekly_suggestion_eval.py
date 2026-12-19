@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -41,15 +41,16 @@ from squadopt.application.advice_record import (
 )
 from squadopt.application.capture_entries import early_member_week
 from squadopt.application.early_results import EARLY_SCORE_ERRORS
+from squadopt.application.player_names import with_full_name_accents
 from squadopt.application.settled_member import ActualMemberDetails, settled_member_details
 from squadopt.contracts.league_list import (
     LEAGUE_LIST_FILE,
     LeagueListError,
     parse_legacy_record_league,
 )
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources.fpl_live import (
+from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
     FPL_LIVE_SOURCE,
     EntryGameweekPoints,
@@ -1043,9 +1044,9 @@ def review_member_weeks(
     entry_ids: Sequence[int],
     selected_records: dict[tuple[int, int], dict[str, Any]] | None = None,
     published: PublishedCaptures | None = None,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     baseline_record_root: Path | None = None,
     other_league_weeks: set[tuple[int, int]] | None = None,
+    capture_reader: CaptureReader,
 ) -> dict[int, tuple[WeekReview, ...]]:
     """Review every recorded week of every member, newest gameweek first, from evidence only.
 
@@ -1065,8 +1066,8 @@ def review_member_weeks(
         raise SuggestionEvaluationError("The publication anchor belongs to another season.")
     cutoff = as_instant(as_of_snapshot.metadata.captured_at_utc)
     captures = []
-    for identifier in list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE):
-        captured = (read_capture or read_snapshot)(snapshot_root, identifier)
+    for identifier in capture_reader.list_snapshot_ids(snapshot_root, source=FPL_LIVE_SOURCE):
+        captured = capture_reader.read_snapshot(snapshot_root, identifier)
         if (
             as_instant(captured.metadata.captured_at_utc) <= cutoff
             and infer_season(captured) == season
@@ -1301,6 +1302,7 @@ def live_series_reading(
     league_id: int,
     entry_ids: Sequence[int],
     policy: DetectionPolicy = DEFAULT_DETECTION_POLICY,
+    capture_reader: CaptureReader,
 ) -> LiveSeriesReading:
     """Read how much the settled record can support, from the same reviews we publish.
 
@@ -1316,12 +1318,51 @@ def live_series_reading(
         season=season,
         league_id=league_id,
         entry_ids=entry_ids,
+        capture_reader=capture_reader,
     )
     return read_live_series(settled_member_week_comparisons(reviews, season=season), policy=policy)
 
 
-def _history_week(week: WeekReview, record: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Add only recorded decisions from the exact publication already selected for this week."""
+def _game_short_names(bootstrap: bytes) -> dict[int, str]:
+    """The game's own name (``web_name``) for each player of ``bootstrap``, keyed by the
+    persistent ``code`` a record names its players by."""
+
+    names: dict[int, str] = {}
+    for element in json.loads(bootstrap).get("elements", []):
+        code, web_name = element.get("code"), element.get("web_name")
+        if type(code) is int and isinstance(web_name, str) and web_name.strip():
+            names[code] = web_name.strip()
+    return names
+
+
+def _game_named(recorded: str, code: object, names: Mapping[int, str]) -> str:
+    """A record's full name for ``code`` as the game writes it: Ezri Konsa Ngoyo is
+    "Konsa". A player the capture does not name keeps the name his record gives him."""
+
+    short = names.get(code) if type(code) is int else None
+    return recorded if short is None else with_full_name_accents(short, recorded)
+
+
+def _game_named_rows(document: dict[str, Any], names: Mapping[int, str]) -> dict[str, Any]:
+    """``document`` (one history week) with each suggested player named as the game names
+    him, as every other page names him."""
+
+    for row in document.get("players", []):
+        row["name"] = _game_named(str(row["name"]), row["player_id"], names)
+    return document
+
+
+def _history_week(
+    week: WeekReview,
+    record: Mapping[str, Any] | None,
+    names: Mapping[int, str] | None = None,
+) -> dict[str, Any]:
+    """Add only recorded decisions from the exact publication already selected for this week.
+
+    ``names`` holds the game's own names (:func:`_game_short_names`); a plan's captain and
+    moves are written with them, as the week's players are.
+    """
+    names = {} if names is None else names
     result = week_document(week)
     if record is None:
         return result
@@ -1385,7 +1426,10 @@ def _history_week(week: WeekReview, record: Mapping[str, Any] | None) -> dict[st
     def name(player_id: object) -> str | None:
         if player_id is None:
             return None
-        return str(players.get(str(player_id), {}).get("name", f"#{player_id}"))
+        recorded = players.get(str(player_id), {}).get("name")
+        if recorded is None:
+            return f"#{player_id}"
+        return _game_named(str(recorded), player_id, names)
 
     result["recorded_plans"] = [
         {
@@ -1421,8 +1465,8 @@ def publish_suggestion_histories(
     out_dir: Path,
     published: PublishedCaptures,
     policy: DetectionPolicy = DEFAULT_DETECTION_POLICY,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     baseline_record_root: Path | None = None,
+    capture_reader: CaptureReader,
 ) -> tuple[Path, ...]:
     """Publish member-safe derived documents from existing verified, bounded captures.
 
@@ -1446,9 +1490,9 @@ def publish_suggestion_histories(
         entry_ids=entry_ids,
         selected_records=selected_records,
         published=published,
-        read_capture=read_capture,
         baseline_record_root=baseline_record_root,
         other_league_weeks=other_league_weeks,
+        capture_reader=capture_reader,
     )
     # Validate the whole replacement before writing the first member. An incomplete
     # record store must not turn a previously published week into a week that vanished.
@@ -1485,14 +1529,20 @@ def publish_suggestion_histories(
                 f"Entry {entry_id} history would drop gameweeks {dropped}; restore the records."
             )
     written = []
+    # Every page names a player as the game does; a record keeps the full name it was
+    # published with, so the history names its players from the capture it is written at.
+    names = _game_short_names(as_of_snapshot.payloads[BOOTSTRAP_PAYLOAD])
     for entry_id in entry_ids:
         weeks = []
         for week in reviews[entry_id]:
             try:
-                weeks.append(_history_week(week, selected_records.get((entry_id, week.gameweek))))
+                weeks.append(
+                    _history_week(week, selected_records.get((entry_id, week.gameweek)), names)
+                )
             except (DataError, ValueError, TypeError, KeyError, OSError):
                 # Malformed optional rows cannot erase the independently reviewed baseline.
                 weeks.append(week_document(week))
+            _game_named_rows(weeks[-1], names)
         document = {
             "contract_version": CONTRACT_VERSION,
             "generated_at_utc": as_of_snapshot.metadata.captured_at_utc,

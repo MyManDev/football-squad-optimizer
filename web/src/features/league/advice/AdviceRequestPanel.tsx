@@ -1,5 +1,5 @@
 /**
- * Hesapla: the member's button, and every state it can land in.
+ * The member's one compute button, and every state it can land in.
  *
  * The request comes from the page's shared selection and squad context. Every state is a
  * short sentence the member can act on, or a mark that the plan is ready: queued, running,
@@ -10,29 +10,31 @@
  * The job itself belongs to the page: the panel asks for a computation and reports its
  * state, and the page hands the finished answer to the advice card beside it.
  *
- * Beside it, where the publisher wrote the member's inputs, a second button asks the
- * member's own device for the plain one-week plan (`device`); its states are the same
- * kind of sentence, its run's progress stands in the middle of the screen while it counts,
- * and the two buttons wait for each other, one answer at a time.
+ * The button asks the member's own device where it solves the selection (`device`), and the
+ * service where it does not, or once a run on the device has ended without a plan the
+ * service could still give. The member is not asked to choose between them. A device run's
+ * progress stands in the middle of the screen while it counts.
+ *
+ * While the decision above holds the page's button (`button` false), the panel only says
+ * where its request stands.
  *
  * A build with no compute service renders exactly what it always has. With one, the page
- * passes `service`: what may be computed is then the capabilities' word (`computable`), a
- * selection nobody published offers the computation, and a service that is down is
- * mentioned only where the member's device can compute instead.
+ * passes `service`: what may be computed is then the capabilities' word (`computable`), and
+ * a service that is down is not mentioned.
  *
- * It is drawn compact: the button first, then the state of the request, then the notes
- * that say how to reach the button. The button and the state are one block
+ * It is drawn compact: the button first, then the state of the request, then a note where
+ * the member has to wait or to change the selection. The button and the state are one block
  * (`data-compute-dock`), the notes a second one after it.
  */
 
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 
 import { Badge } from "../../../design/components/Badge";
 import { useLanguage } from "../../../i18n/context";
 import type { AdviceRequest } from "./adviceClient";
 import { COMPUTE_COPY, failureSentence, jobStanding, jobWorkersLine } from "./computeCopy";
 import { DeviceProgressPanel } from "../device/DeviceProgressPanel";
-import { deviceEndedWithoutPlan, type DevicePlan } from "../device/useDevicePlan";
+import { computesOnDevice, deviceEndedWithoutPlan, type DevicePlan } from "../device/useDevicePlan";
 import type { AdviceJob, WaitingPhase } from "./useAdviceJob";
 import styles from "./AdviceRequestPanel.module.css";
 
@@ -110,16 +112,33 @@ function JobState({ state }: { state: WaitingPhase }) {
   );
 }
 
-/** Where the device solve stands; nothing while nothing was asked of it. */
-function DeviceState({ id, state }: { id: string; state: DevicePlan["state"] }) {
+/**
+ * Where the device solve stands; nothing while nothing was asked of it. A run the service
+ * took over says so while the service works, and a run that ended without a plan says
+ * nothing once the service has been asked, whose own line then speaks.
+ */
+function DeviceState({
+  id,
+  state,
+  handedOver,
+  serviceAsked,
+}: {
+  id: string;
+  state: DevicePlan["state"];
+  handedOver: boolean;
+  serviceAsked: boolean;
+}) {
   const copy = useLanguage().messages.leagueMembers;
-  if (state.phase === "idle") return null;
+  const ended = deviceEndedWithoutPlan(state);
+  if (state.phase === "idle" || (ended && serviceAsked && !handedOver)) return null;
   return (
     <p id={id} className={styles.state} role="status" data-device-state={state.phase}>
       {state.phase === "loading" || state.phase === "solving" ? (
         copy.deviceSolving
       ) : state.phase === "done" ? (
         <Badge tone="good">{copy.computeDone}</Badge>
+      ) : handedOver ? (
+        copy.deviceHandedOver
       ) : state.phase === "refused" ? (
         copy.deviceRefused
       ) : (
@@ -135,13 +154,12 @@ export function AdviceRequestPanel({
   selectionAvailable = true,
   service = "static",
   computable = false,
-  published,
   chipChosen = false,
   pending = false,
   dockClassName,
   device,
-  compact = false,
-  serverLabel,
+  button = true,
+  returnFocus,
   disabled = false,
   canStart,
 }: {
@@ -149,8 +167,10 @@ export function AdviceRequestPanel({
   job: AdviceJob;
   /** A solve on the member's own device, offered where the publisher wrote its inputs. */
   device?: DevicePlan;
-  compact?: boolean;
-  serverLabel?: string;
+  /** Whether the page's button stands here; false while the decision holds it. */
+  button?: boolean;
+  /** What takes focus when a device run ends that the decision's button began. */
+  returnFocus?: RefObject<HTMLElement | null>;
   /** Keep the controls visible when the page's gameweek is closed. */
   disabled?: boolean;
   /** Recheck availability at the time of a press. */
@@ -159,8 +179,6 @@ export function AdviceRequestPanel({
   service?: ComputeService;
   /** With a ready service: whether it can answer this exact selection now. */
   computable?: boolean;
-  /** Whether a readable published plan answers this selection; undefined is unconfirmed. */
-  published?: boolean;
   /** A chip is chosen: the note that sends the member to change the selection stays quiet. */
   chipChosen?: boolean;
   /**
@@ -176,30 +194,34 @@ export function AdviceRequestPanel({
   const copy = messages.leagueMembers;
   const computeCopy = COMPUTE_COPY[language];
   const { state, compute } = job;
-  const deviceButton = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
   const deviceStateId = useId();
   const supported =
     service === "ready" ? computable : service !== "other-capture" && selectionAvailable;
-  // The member's device solves this selection: until it has run the notes offer it, and no
-  // note sends the member to change the selection. Once it has answered there is nothing to
-  // add, and a run that ended without a plan is no longer an offer.
-  const deviceOffered = device?.available === true;
-  const deviceStillOffered =
-    deviceOffered && device.state.phase !== "done" && !deviceEndedWithoutPlan(device.state);
-  // At most one of these holds: what a ready or a silent service leaves.
+  const onDevice = computesOnDevice(device, supported);
+  // A three- or five-week plan the device ended without (past its ceiling, or with no weeks
+  // to read) is asked of the service at once, so one press still brings the plan. Each ended
+  // run hands over once, when the service can take this selection and has not been asked
+  // for it, and only while the week is still open (`canStart`, as a press checks it).
+  const longWindow = request.window === 3 || request.window === 5;
+  const ended = device !== undefined && deviceEndedWithoutPlan(device.state);
+  const handing = useRef<DevicePlan["state"] | null>(null);
+  useEffect(() => {
+    if (!longWindow || !ended || device === undefined) return;
+    if (handing.current === device.state) return;
+    if (!supported || disabled || state.phase !== "idle" || !(canStart?.() ?? true)) return;
+    handing.current = device.state;
+    compute(request);
+  }, [longWindow, ended, device, supported, disabled, state.phase, canStart, compute, request]);
+  const serviceAsked = state.phase !== "idle";
+  // The device ended without the plan and the service is working on it: it comes from there.
+  const handingOver =
+    longWindow && ended && (state.phase === "requesting" || state.phase === "waiting");
+  // A selection neither the service nor the device computes: the member has to change it.
   const note =
-    service === "ready"
-      ? supported
-        ? // An invitation to press: nothing while a press is being answered or has been.
-          published === false && (state.phase === "idle" || state.phase === "failed")
-          ? computeCopy.notPrecomputed
-          : null
-        : !pending && !deviceOffered && !chipChosen
-          ? computeCopy.notComputable
-          : null
-      : service === "unreachable" && !pending && published === false && deviceStillOffered
-        ? computeCopy.serviceUnreachableDevice
-        : null;
+    button && service === "ready" && !supported && !pending && !device?.available && !chipChosen
+      ? computeCopy.notComputable
+      : null;
 
   return (
     <>
@@ -208,52 +230,46 @@ export function AdviceRequestPanel({
         data-compute-dock
         data-zone="advice-request"
       >
-        <button
-          type="button"
-          className={styles.compute}
-          disabled={
-            disabled ||
-            !supported ||
-            state.phase === "requesting" ||
-            state.phase === "waiting" ||
-            device?.state.phase === "loading" ||
-            device?.state.phase === "solving"
-          }
-          onClick={() => {
-            if (!disabled && supported && (canStart?.() ?? true)) compute(request);
-          }}
-        >
-          {serverLabel ?? copy.computeButton}
-        </button>
-
-        {device?.available ? (
+        {button ? (
           <button
-            ref={deviceButton}
+            ref={own}
             type="button"
             className={styles.compute}
-            data-device-compute
+            data-device-compute={onDevice || undefined}
             // The page behind the run's cover is inert, so its state line changes unheard: the
             // button says how the run ended as it takes focus back.
-            aria-describedby={disabled || device.state.phase === "idle" ? undefined : deviceStateId}
+            aria-describedby={
+              disabled || !device?.available || device.state.phase === "idle"
+                ? undefined
+                : deviceStateId
+            }
             disabled={
               disabled ||
-              device.state.phase === "loading" ||
-              device.state.phase === "solving" ||
+              !(onDevice || supported) ||
               state.phase === "requesting" ||
-              state.phase === "waiting"
+              state.phase === "waiting" ||
+              device?.state.phase === "loading" ||
+              device?.state.phase === "solving"
             }
             onClick={() => {
-              if (!disabled && (canStart?.() ?? true)) device.run();
+              if (disabled || !(canStart?.() ?? true)) return;
+              if (onDevice) device?.run();
+              else if (supported) compute(request);
             }}
           >
-            {copy.deviceButton}
+            {copy.computeButton}
           </button>
         ) : null}
         {device?.available && !disabled ? (
-          <DeviceState id={deviceStateId} state={device.state} />
+          <DeviceState
+            id={deviceStateId}
+            state={device.state}
+            handedOver={handingOver}
+            serviceAsked={serviceAsked}
+          />
         ) : null}
         {device?.available && !disabled ? (
-          <DeviceProgressPanel state={device.state} returnFocus={deviceButton} />
+          <DeviceProgressPanel state={device.state} returnFocus={button ? own : returnFocus} />
         ) : null}
 
         {state.phase === "requesting" ? (
@@ -280,7 +296,7 @@ export function AdviceRequestPanel({
         ) : null}
       </div>
 
-      {!disabled && !compact && (state.phase === "waiting" || note !== null) ? (
+      {!disabled && (state.phase === "waiting" || note !== null) ? (
         <div className={styles.notes}>
           {state.phase === "waiting" ? (
             <p className={styles.note}>{computeCopy.leaveOpen}</p>

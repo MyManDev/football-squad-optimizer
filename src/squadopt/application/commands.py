@@ -15,10 +15,14 @@ from typing import Literal, Protocol
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
-from squadopt.data.sources import FPL_LIVE_SOURCE
-from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, live_event_outcomes, live_payload
+from squadopt.data.payloads.fpl_live import (
+    BOOTSTRAP_PAYLOAD,
+    FPL_LIVE_SOURCE,
+    live_event_outcomes,
+    live_payload,
+)
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import (
     CONTROL_MODEL_NAME,
@@ -198,7 +202,9 @@ class SettleResult:
         return (self.outcome_path, self.summary_path)
 
 
-def _resolve_snapshot(root: Path, requested: str | None) -> tuple[str, CapturedSnapshot]:
+def _resolve_snapshot(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> tuple[str, CapturedSnapshot]:
     """The capture a decide or settle runs against, named or chosen.
 
     Several collectors share this root and an identifier begins with its source, so a
@@ -211,7 +217,7 @@ def _resolve_snapshot(root: Path, requested: str | None) -> tuple[str, CapturedS
     """
 
     if requested:
-        identifiers = list_snapshot_ids(root)
+        identifiers = capture_reader.list_snapshot_ids(root)
         if requested not in identifiers:
             raise DataError(
                 f"No snapshot {requested!r} under {root}. Held: "
@@ -219,14 +225,14 @@ def _resolve_snapshot(root: Path, requested: str | None) -> tuple[str, CapturedS
             )
         snapshot_id = requested
     else:
-        live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+        live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
         if not live:
             raise DataError(
                 f"No {FPL_LIVE_SOURCE} snapshots under {root}. Inspect due actions with "
                 "'squadopt season tick --dry-run', then execute them with 'squadopt season tick'."
             )
         snapshot_id = live[-1]
-    return snapshot_id, read_snapshot(root, snapshot_id)
+    return snapshot_id, capture_reader.read_snapshot(root, snapshot_id)
 
 
 class DecisionVerifier(Protocol):
@@ -387,10 +393,13 @@ def decide(
     panel_builder: PanelBuilder = build_panel,
     verifier: DecisionVerifier = verify_decision,
     phase_e_shadow: Callable[[CapturedSnapshot, Projection], dict[str, object]] | None = None,
+    capture_reader: CaptureReader,
 ) -> DecideResult:
     """Calculate, verify, and immutably record one gameweek decision."""
 
-    snapshot_id, snapshot = _resolve_snapshot(request.snapshot_root, request.snapshot_id)
+    snapshot_id, snapshot = _resolve_snapshot(
+        request.snapshot_root, request.snapshot_id, capture_reader=capture_reader
+    )
     season = request.season or infer_season(snapshot)
     inputs = read_inputs(snapshot, season=season, gameweek=request.gameweek)
     mode = request.mode or ("replay" if request.snapshot_id else "live")
@@ -493,10 +502,12 @@ def decide(
     )
 
 
-def settle(request: SettleRequest) -> SettleResult:
+def settle(request: SettleRequest, *, capture_reader: CaptureReader) -> SettleResult:
     """Score a frozen decision and regenerate its season summary."""
 
-    snapshot_id, snapshot = _resolve_snapshot(request.snapshot_root, request.snapshot_id)
+    snapshot_id, snapshot = _resolve_snapshot(
+        request.snapshot_root, request.snapshot_id, capture_reader=capture_reader
+    )
     season = request.season or infer_season(snapshot)
     if season != infer_season(snapshot):
         raise DataError("Settlement capture belongs to another season.")
@@ -559,7 +570,7 @@ def _event_deadline(snapshot: CapturedSnapshot, gameweek: int) -> str:
     )
 
 
-def roll(request: RollRequest) -> RollResult:
+def roll(request: RollRequest, *, capture_reader: CaptureReader) -> RollResult:
     """Record that the squad stood still through one deadline, then regenerate the summary.
 
     Nothing is calculated: no projection, no solver. The capture supplies the season's
@@ -567,7 +578,9 @@ def roll(request: RollRequest) -> RollResult:
     is refused if it was taken before that deadline.
     """
 
-    snapshot_id, snapshot = _resolve_snapshot(request.snapshot_root, request.snapshot_id)
+    snapshot_id, snapshot = _resolve_snapshot(
+        request.snapshot_root, request.snapshot_id, capture_reader=capture_reader
+    )
     season = request.season or infer_season(snapshot)
     rules = read_season_rules(snapshot, season=season)
     deadline = _event_deadline(snapshot, request.gameweek)

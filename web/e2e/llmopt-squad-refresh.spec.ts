@@ -72,7 +72,7 @@ for (const change of ["bank", "snapshot", "compute"] as const) {
     });
 
     await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
-    const add = page.getByRole("button", { name: "Add rule", exact: true });
+    const add = page.getByRole("button", { name: "Roll the transfer", exact: true });
     const rolled = page.getByRole("button", { name: "Remove · Roll the transfer", exact: true });
     await add.click();
     await expect(rolled).toBeVisible();
@@ -114,8 +114,7 @@ for (const change of ["bank", "snapshot", "compute"] as const) {
     const expectedPosts = change === "compute" ? 0 : 1;
     expect(advicePosts).toBe(expectedPosts);
 
-    await page.getByRole("combobox", { name: "Rule", exact: true }).selectOption("no_hits");
-    await add.click();
+    await page.getByRole("button", { name: "No transfer hits", exact: true }).click();
     const noHits = page.getByRole("button", { name: "Remove · No transfer hits", exact: true });
     await expect(noHits).toBeVisible();
     await page.reload();
@@ -193,7 +192,7 @@ for (const failure of ["offline", "unavailable", "unreadable", "snapshot-offline
       return reply(route, { job_id: "calendar-active-plan", status: "queued" });
     });
     await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
-    await page.getByRole("button", { name: "Add rule", exact: true }).click();
+    await page.getByRole("button", { name: "Roll the transfer", exact: true }).click();
     const rolled = page.getByRole("button", { name: "Remove · Roll the transfer", exact: true });
     const compute = page.getByRole("button", { name: /^(Compute plans|Computing…)$/ });
     const results = page.getByRole("region", { name: "Plans" });
@@ -258,7 +257,7 @@ for (const availability of ["disabled-storage", "full-storage", "missing-calenda
       }),
     );
     await page.goto(`/league/${leagueId}/members/${entryId}/decisionopt`);
-    const add = page.getByRole("button", { name: "Add rule", exact: true });
+    const add = page.getByRole("button", { name: "Roll the transfer", exact: true });
     const rolled = page.getByRole("button", { name: "Remove · Roll the transfer", exact: true });
     if (availability === "full-storage") {
       await add.click();
@@ -283,8 +282,7 @@ for (const availability of ["disabled-storage", "full-storage", "missing-calenda
             return getItem.call(this, key);
           };
       }, availability);
-    await page.getByRole("combobox", { name: "Rule", exact: true }).selectOption("no_hits");
-    await add.click();
+    await page.getByRole("button", { name: "No transfer hits", exact: true }).click();
     const noHits = page.getByRole("button", { name: "Remove · No transfer hits", exact: true });
     await expect(noHits).toBeVisible();
     if (availability === "missing-calendar")

@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { vi } from "vitest";
 
 import { exampleBundle } from "../fixtures/forwarder";
 import { mockEntryAdviceIndex } from "../fixtures/league";
 import fixture from "../fixtures/weeklySuggestionHistory.json";
 import { LanguageProvider } from "../i18n/LanguageProvider";
+import { MESSAGES } from "../i18n/messages";
+import { memberHistoryAddress } from "../lib/leagueAddresses";
 import type { ReactElement } from "react";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "./league";
 import { TEST_WEEK, testFixtures, testPicks, testWeek } from "./liveWeek";
@@ -153,7 +155,22 @@ export function openPlayedReview(
         <MemoryRouter initialEntries={["/101"]}>
           {withLeague(
             <Routes>
-              <Route path="/:entryId" element={startOnMember ? startOnMember(inputs) : page} />
+              <Route
+                path="/:entryId"
+                element={
+                  startOnMember ? (
+                    <>
+                      {startOnMember(inputs)}
+                      {/* The menu's way to the history, which the shell draws around a page. */}
+                      <Link to={memberHistoryAddress(league.leagueId, member.entry_id)}>
+                        {MESSAGES.en.suggestionHistory.title}
+                      </Link>
+                    </>
+                  ) : (
+                    page
+                  )
+                }
+              />
               <Route path="/league/:leagueId/members/:entryId/history" element={page} />
             </Routes>,
             league,

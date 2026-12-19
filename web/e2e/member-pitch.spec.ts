@@ -129,8 +129,16 @@ async function open(
     page.getByRole("heading", { name: copy.leagueMembers.squadAfterTitle }),
   ).toBeVisible();
   // Measure once the calendar has arrived (the plates' codes and the rail come from it)
-  // and the fonts have loaded, so nothing moves between two readings.
-  await expect(page.locator('[data-mark="rail-xi"]')).toBeAttached();
+  // and the fonts have loaded, so nothing moves between two readings. A phone has no rail:
+  // there a plate's club code, which the calendar names, says the calendar is in.
+  if (width >= 600) await expect(page.locator('[data-mark="rail-xi"]')).toBeAttached();
+  else
+    await expect(
+      page
+        .locator('[data-mark="pitch"] [data-plate] [class*="codeText"]')
+        .filter({ hasText: /^[A-Z]{3}$/ })
+        .first(),
+    ).toBeAttached();
   // Ask for every face the stylesheet declares rather than only those already requested:
   // on a slow runner `fonts.ready` can settle before a face starts loading, and a reading
   // taken in the fallback face moves text by a line. The site serves these files itself, so
@@ -323,12 +331,11 @@ const rgb = (hex: string) => {
   return `rgb(${r}, ${g}, ${b})`;
 };
 
-// Column beside the page, beside the squad on a tablet, and the phone's sheet.
+// Column beside the page, and beside the squad on a tablet (a phone has no rail).
 for (const [width, height] of [
   [1440, 900],
   [1180, 900],
   [820, 1180],
-  [390, 844],
 ] as const) {
   test(`the rail's week cells hold each opponent's two colours, code and venue at ${width}x${height}`, async ({
     page,
@@ -410,10 +417,6 @@ test("the plan link reveals the decision and the pitch together on a laptop", as
   expect(await bottom(decision)).toBeLessThanOrEqual(640);
   for (const mark of ["pitch", "bench"])
     expect(await bottom(page.locator(`[data-mark="${mark}"]`)), mark).toBeLessThanOrEqual(900);
-  expect(
-    await bottom(page.getByRole("link", { name: copy.suggestionHistory.title, exact: true })),
-    "history link",
-  ).toBeLessThanOrEqual(900);
   // The fixtures are a column of their own at the window's right edge, as tall as it.
   const column = page.getByRole("complementary", { name: copy.shell.fixtures });
   const rail = (await column.boundingBox())!;
@@ -481,9 +484,6 @@ test("the plan link reveals a compact phone decision with the transfer facts und
   // draws them.
   const [factsBox, captainBox] = await Promise.all([box(facts), box(captain)]);
   expect(factsBox.y).toBeGreaterThan(captainBox.y + captainBox.height);
-  // The link to the weekly history follows the squad and its bench.
-  const history = page.getByRole("link", { name: copy.suggestionHistory.title, exact: true });
-  expect((await box(history)).y).toBeGreaterThan(await bottom(page.locator('[data-mark="bench"]')));
   await expectNoSidewaysOverflow(page);
   await page.screenshot({ path: testInfo.outputPath("member-390.png") });
 });
@@ -520,7 +520,9 @@ for (const [width, height] of [
   [1366, 768],
   [1280, 720],
 ] as const)
-  test(`the settings keep Hesapla unobscured at ${width}x${height}`, async ({ page }) => {
+  test(`the settings keep the compute button unobscured at ${width}x${height}`, async ({
+    page,
+  }) => {
     await open(page, width, height, twoMoves());
     const compute = page
       .locator("#plan-settings")

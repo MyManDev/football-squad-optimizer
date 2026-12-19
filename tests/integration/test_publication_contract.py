@@ -16,7 +16,8 @@ from tests.unit.test_member_windows import ENTRY, SEASON, _window_world
 from squadopt.application.entries import EntryRegistration
 from squadopt.application.league_views import build_league_views
 from squadopt.platform.advice_documents import validate_advice_document
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("SQUADOPT_PUBLICATION_CONTRACT") != "1",
@@ -46,7 +47,8 @@ def test_python_publication_is_consumed_by_typescript(
         out_dir=output,
         standings=_two_member_standings(),
         now=datetime(2026, 8, 23, 12, tzinfo=UTC),
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     assert report.rendered_count == 2
     assert {name for name in report.files if name.endswith(("/1.json", "/3.json", "/5.json"))} == {

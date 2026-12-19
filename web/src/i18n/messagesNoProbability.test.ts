@@ -211,9 +211,10 @@ function inlineText(path: string): { at: string; text: string }[] {
 
 const INLINE = PRODUCTION.filter((path) => path.endsWith(".tsx")).flatMap(inlineText);
 
-// FPL's captured playing value (25, 50, 75) is shown as the source's own figure, "FPL
-// playing value: 75/100", under the same label the FPL card uses. It is not worded as a
-// chance and carries no percent marker, so it needs no exemption from the guard.
+// FPL's captured playing value (25, 50, 75) is shown as the game's own figure, "FPL oynama
+// yüzdesi: %75", under the same label the FPL card uses (the owner's decision of 2026-12-18,
+// docs/decisions.md). The sign comes from the number format where it is drawn, so no source
+// string carries one, and the label is the guard's one named exception.
 
 // No inline sentence is exempt from the guard: the scenario bounds of the information
 // review and the role explanations carry no chance wording, so nothing needs an exception
@@ -229,12 +230,12 @@ describe("every string a production component writes inline", () => {
       expect(inline.filter(({ text }) => AS_A_CHANCE.test(text))).toEqual([]);
     }
   });
-  it("names FPL's playing value as the source's figure, with no chance wording or marker", () => {
+  it("names FPL's playing percentage under the game's own label, with no literal sign", () => {
     const review = INLINE.filter(({ at }) =>
       at.startsWith("features/league/advice/InformationReview.tsx:"),
     );
-    expect(review.some(({ text }) => text === "FPL oynama değeri")).toBe(true);
-    expect(review.some(({ text }) => text === "FPL Playing Value")).toBe(true);
+    expect(review.some(({ text }) => text === "FPL oynama yüzdesi")).toBe(true);
+    expect(review.some(({ text }) => text === "FPL Playing Percentage")).toBe(true);
     expect(review.filter(({ text }) => text === "%")).toEqual([]);
   });
   it("was actually read: literals, template text and JSX text, in both languages", () => {

@@ -15,11 +15,15 @@ from squadopt.application.advice_record import load_member_advice_record, record
 from squadopt.application.league_publication import publish_league
 from squadopt.application.weekly_suggestion_eval import (
     WeekReview,
+    _game_named_rows,
+    _game_short_names,
     _history_week,
     week_document,
 )
 from squadopt.platform.history_documents import history_schema
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,7 +34,12 @@ def test_real_publication_carries_recorded_chip_moves_into_unsettled_history(
     monkeypatch.setenv("SQUADOPT_REPOSITORY_COMMIT", "c" * 40)
     request = publication_world(tmp_path)
     with patch.object(review, "load_member_advice_record", wraps=load_member_advice_record) as read:
-        publish_league(request, document_writer=LEAGUE_DOCUMENT_WRITER)
+        publish_league(
+            request,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
+            capture_reader=FILE_CAPTURE_READER,
+        )
     member_reads = [call for call in read.call_args_list if call.args[3] == 101]
     assert len(member_reads) == 1
     history = json.loads(
@@ -70,7 +79,7 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
     baseline = record["advice"][0]
     baseline.update(published_path="advice/101/saf-puan/1.json", moves=[])
     week = WeekReview(4, "unsettled", "not_settled", advice_snapshot_id="capture-a")
-    record_member_advice(tmp_path / "old", record, document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(tmp_path / "old", record, advice_records=ADVICE_RECORDS)
     expected_week = {
         **week_document(week),
         "recorded_lineup": {
@@ -104,7 +113,7 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
         {**baseline, "published_path": "advice/101/saf-puan/1/chip-bboost.json", "chip": "bboost"},
     ]
     before = copy.deepcopy(record)
-    record_member_advice(tmp_path / "new", record, document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(tmp_path / "new", record, advice_records=ADVICE_RECORDS)
     result = _history_week(
         week, load_member_advice_record(tmp_path / "new", SEASON, 4, 101, "capture-a")
     )
@@ -117,6 +126,52 @@ def test_recorded_settings_moves_captain_and_price_are_optional_and_repeat_the_a
     assert "recorded_plans" not in _history_week(
         WeekReview(5, "unavailable", "missing_advice"), None
     )
+
+
+def test_a_history_week_names_players_as_the_game_does() -> None:
+    """A record keeps the full names it was published with; the history writes the game's
+    own name for each player it holds a code for (Ezri Konsa Ngoyo is "Konsa"), and the
+    record's name for any other."""
+
+    record = recorded()
+    baseline = record["advice"][0]
+    baseline.update(
+        published_path="advice/101/saf-puan/1.json",
+        moves=[{"player_out": 1, "player_in": 2}],
+        expected_points_cost=0,
+    )
+    week = WeekReview(4, "unsettled", "not_settled", advice_snapshot_id="capture-a")
+    names = {8: "Captain", 1: "Out", 2: "In"}
+    plan = _history_week(week, record, names)["recorded_plans"][0]
+    assert plan["captain"] == "Captain"
+    assert plan["moves"] == [{"player_out": "Out", "player_in": "In"}]
+    plain = _history_week(week, record)["recorded_plans"][0]
+    assert plain["captain"] == "Player 8"
+    assert plain["moves"] == [{"player_out": "Player 1", "player_in": "Player 2"}]
+
+    rows = {
+        "players": [
+            {"player_id": 199798, "name": "Ezri Konsa Ngoyo"},
+            {"player_id": 1, "name": "Antonín Kinský"},
+            {"player_id": 7, "name": "Player 7"},
+        ]
+    }
+    bootstrap = json.dumps(
+        {
+            "elements": [
+                {"code": 199798, "web_name": "Konsa"},
+                {"code": 1, "web_name": "Kinsky"},
+                {"code": 7, "web_name": " "},
+            ]
+        }
+    ).encode()
+    assert [
+        row["name"] for row in _game_named_rows(rows, _game_short_names(bootstrap))["players"]
+    ] == [
+        "Konsa",
+        "Kinský",
+        "Player 7",
+    ]
 
 
 def test_history_limits_rows_to_one_week_default_rival_and_deduplicates_only_equal_aliases() -> (
@@ -159,7 +214,7 @@ def test_invalid_record_degrades_one_member_without_aborting_history_publication
     else:
         bad["advice"][0]["expected_own_points"] = "invalid"
     for record in (recorded(), bad):
-        record_member_advice(tmp_path / "records", record, document_writer=LEAGUE_DOCUMENT_WRITER)
+        record_member_advice(tmp_path / "records", record, advice_records=ADVICE_RECORDS)
     anchor = snapshot(tmp_path / "snapshots")
     paths = review.publish_suggestion_histories(
         record_root=tmp_path / "records",
@@ -170,6 +225,7 @@ def test_invalid_record_degrades_one_member_without_aborting_history_publication
         entry_ids=(101, 202),
         out_dir=tmp_path / "site",
         published={(101, 4): "capture-a", (202, 4): "capture-a"},
+        capture_reader=FILE_CAPTURE_READER,
     )
     histories = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     assert histories[0]["payload"]["weeks"][0]["status"] == "available"

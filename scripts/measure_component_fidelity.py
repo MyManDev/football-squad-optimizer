@@ -56,9 +56,9 @@ from squadopt.evaluation import (
     DEVELOPMENT_OOF_CONTRACT_VERSION,
     OOF_CONTRACT_VERSION,
     EvaluationValidationError,
-    read_phase_c_component_handoff,
 )
 from squadopt.experiments.shadow_report import write_document_once
+from squadopt.platform.runs.component_handoff import read_phase_c_component_handoff
 from squadopt.prediction import PredictionProvenance, prepare_optimizer_projection
 from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION, EQUAL_WEIGHTING
 from squadopt.scenarios import ScenarioConfig, ScenarioTarget, ScenarioValidationError

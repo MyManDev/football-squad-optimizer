@@ -49,10 +49,17 @@ for (const [language, width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/league/352490/members/101/history");
     const copy = MESSAGES[language].suggestionHistory;
+    // The overview's button for week 4 opens the week under the table.
+    const weekFour = page.getByRole("button", {
+      name: `${MESSAGES[language].common.gameweekShort(4)}, ${copy.gameweek(4)}`,
+      exact: true,
+    });
+    const week = page.locator('[data-zone="history-week"]');
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.title);
     await expect(page.getByText(copy.requested)).toBeVisible();
-    await page.getByRole("combobox", { name: copy.week }).selectOption("4");
-    await expect(page.getByText(`${copy.difference}:`)).toContainText(/−2[,.]0/);
+    await weekFour.click();
+    await expect(week.getByText(`${copy.difference}:`)).toContainText(/−2[,.]0/);
+    await page.getByText(copy.players, { exact: true }).click();
     await expect(page.getByRole("row", { name: /Player 8 MID/ })).toContainText(
       `${copy.captain} (x2)`,
     );
@@ -68,7 +75,7 @@ for (const [language, width, height] of [
     );
     await page.reload();
     await expect(page.getByText(copy.requested)).toBeVisible();
-    await page.getByRole("combobox", { name: copy.week }).selectOption("4");
-    await expect(page.getByText(`${copy.difference}:`)).toContainText(/−2[,.]0/);
+    await weekFour.click();
+    await expect(week.getByText(`${copy.difference}:`)).toContainText(/−2[,.]0/);
   });
 }

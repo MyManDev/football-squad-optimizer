@@ -15,7 +15,8 @@ the annotation; this file holds what mypy does not see. Each registered adapter
   drift apart in a parameter's name, kind, default or annotation;
 - answers a sample call with what the wrapped `data` function answers for the same arguments.
 
-Each port group registers a sample for every operation when it lands.
+Each port registers one example per method. A new module in either home without
+a registration fails the coverage test. Both package files remain docstrings only.
 """
 
 from __future__ import annotations
@@ -36,10 +37,16 @@ import pytest
 import squadopt.application.ports as ports_home
 import squadopt.platform.storage as storage_home
 from squadopt.application.advice_record import RECORD_FILE
-from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.application.ports.advice_records import AdviceRecordFiles
+from squadopt.application.ports.league_documents import LeagueDocuments
+from squadopt.contracts.league_tree import LEGACY_TREE, PublishedLeague
 from squadopt.data.atomic import document_bytes, replace_retrying
+from squadopt.data.capture import CaptureReader
+from squadopt.data.snapshots import list_snapshot_ids, read_snapshot, write_snapshot
 from squadopt.live.ledger import verify_manifest
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage import league_documents as files
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
@@ -63,8 +70,51 @@ class Registration(NamedTuple):
     sample: Callable[[Path], Arguments]
 
 
-#: Every adapter of `squadopt.platform.storage`, one entry per wrapped `data` function,
-#: registered by the pull request that lands it.
+EXAMPLE_LEAGUE = PublishedLeague(42, "Test league", "2026-27", 7, "leagues/42")
+PUBLICATION_TIME = "2026-10-01T09:00:00Z"
+
+
+def _directory_args(root: Path) -> Arguments:
+    return (root, [EXAMPLE_LEAGUE]), {"generated_at_utc": PUBLICATION_TIME}
+
+
+def _populated_directory(root: Path) -> Arguments:
+    files.write_league_directory(root, [EXAMPLE_LEAGUE], generated_at_utc=PUBLICATION_TIME)
+    return (root,), {}
+
+
+def _legacy_tree(root: Path) -> Arguments:
+    tree = root / LEGACY_TREE
+    tree.mkdir()
+    (tree / "members.json").write_text('{"payload":{"league_id":42}}', encoding="utf-8")
+    return (root,), {}
+
+
+def _plan(root: Path) -> Arguments:
+    (root / "plan.json").write_bytes(b'{"week":7}\n')
+    return (root, "plan.json"), {}
+
+
+def _tree_lookup(root: Path) -> Arguments:
+    _populated_directory(root)
+    return (root, 42), {}
+
+
+def _read_capture(tmp_path: Path) -> Arguments:
+    metadata = write_snapshot(
+        tmp_path,
+        source="synthetic",
+        captured_at_utc="2026-09-01T12:00:00Z",
+        payloads={"example.json": b"{}"},
+    )
+    return (tmp_path, metadata.snapshot_id), {}
+
+
+def _list_captures(tmp_path: Path) -> Arguments:
+    _read_capture(tmp_path)
+    return (tmp_path,), {"source": "synthetic"}
+
+
 def _text(path: Path, text: str) -> None:
     assert path.read_bytes() == text.encode("utf-8")
 
@@ -105,28 +155,45 @@ def _record(
 ) -> None:
     verify_manifest(directory)
     assert (directory / RECORD_FILE).read_bytes() == payload
-    LEAGUE_DOCUMENT_WRITER.write_advice_record(directory, record, payload, check_existing)
+    ADVICE_RECORDS.write_record(directory, record, payload, check_existing)
 
 
-REGISTRY: tuple[Registration, ...] = (
+LEAGUE_CALLS = tuple(
+    Registration(LeagueDocuments, files.LEAGUE_DOCUMENTS, method.__name__, method, sample)
+    for method, sample in (
+        (files.read_league_directory, _populated_directory),
+        (files.write_league_directory, _directory_args),
+        (files.legacy_tree_league_id, _legacy_tree),
+        (files.device_plan_sha256, _plan),
+        (files.find_league_tree, _tree_lookup),
+    )
+)
+#: The tree writes wrap no `data` function of their own: the sample call's effect is read back.
+TREE_WRITES = (
     Registration(
-        LeagueDocumentWriter,
-        LEAGUE_DOCUMENT_WRITER,
+        LeagueDocuments,
+        files.LEAGUE_DOCUMENTS,
         "write_text",
         _text,
         lambda root: ((root / "text", "bir\niki"), {}),
     ),
-    Registration(LeagueDocumentWriter, LEAGUE_DOCUMENT_WRITER, "replace_tree", _moved_tree, _tree),
+    Registration(LeagueDocuments, files.LEAGUE_DOCUMENTS, "replace_tree", _moved_tree, _tree),
     Registration(
-        LeagueDocumentWriter,
-        LEAGUE_DOCUMENT_WRITER,
+        LeagueDocuments,
+        files.LEAGUE_DOCUMENTS,
         "write_identity",
         _identity,
         lambda root: ((root / "identity", {"b": 2, "a": 1}), {}),
     ),
+)
+REGISTRY = (
+    *LEAGUE_CALLS,
+    *TREE_WRITES,
+    Registration(CaptureReader, FILE_CAPTURE_READER, "read_snapshot", read_snapshot, _read_capture),
     Registration(
-        LeagueDocumentWriter, LEAGUE_DOCUMENT_WRITER, "write_advice_record", _record, _advice
+        CaptureReader, FILE_CAPTURE_READER, "list_snapshot_ids", list_snapshot_ids, _list_captures
     ),
+    Registration(AdviceRecordFiles, ADVICE_RECORDS, "write_record", _record, _advice),
 )
 
 #: The shared durable-state primitives `platform.storage` holds beside the adapters (ADR 0011,

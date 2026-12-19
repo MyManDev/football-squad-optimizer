@@ -61,7 +61,8 @@ from squadopt.application.top100_weight import (
 )
 from squadopt.optimization import SolverStatus
 from squadopt.platform.advice_documents import validate_advice_document
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 world = world_module._world  # re-register the fixture in this module
 
@@ -773,7 +774,8 @@ def _publish(
         manager_words=words,
         top100_counts=counts,
         top100_unavailable_reason=reason,
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
 
 

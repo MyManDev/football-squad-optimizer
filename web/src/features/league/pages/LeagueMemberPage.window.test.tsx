@@ -55,8 +55,8 @@ describe("the advice card shows a window week by week", () => {
     expect(rows).toHaveLength(1 + weeks.length);
     expect(screen.queryByTestId(`week-lineup-${weeks[0]!.gameweek}`)).not.toBeInTheDocument();
     expect(within(rows[1]!).getByText("OH2")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText(weeks[0]!.transfers_in[0]!.name)).toBeInTheDocument();
-    expect(within(rows[1]!).getByText(weeks[0]!.transfers_out[0]!.name)).toBeInTheDocument();
+    expect(within(rows[1]!).getByText(weeks[0]!.transfers_in[0]!.short_name)).toBeInTheDocument();
+    expect(within(rows[1]!).getByText(weeks[0]!.transfers_out[0]!.short_name)).toBeInTheDocument();
     // The paid transfer's hit points and the last week's chip are on their rows.
     expect(within(rows[2]!).getByText("4")).toBeInTheDocument();
     expect(within(rows[3]!).getByText("Bench Boost")).toBeInTheDocument();
@@ -109,11 +109,11 @@ describe("the advice card shows a window week by week", () => {
       fireEvent.click(within(detail).getByText(/Bu haftanın ilk 11’i ve yedekleri/));
       expect(detail).toHaveAttribute("open");
       expect(detail).toHaveTextContent(
-        `İlk 11: ${week.lineup!.starting_xi.map((player) => player.name).join(", ")}`,
+        `İlk 11: ${week.lineup!.starting_xi.map((player) => player.short_name).join(", ")}`,
       );
-      expect(detail).toHaveTextContent(`Yardımcı kaptan: ${week.lineup!.vice_captain.name}`);
+      expect(detail).toHaveTextContent(`Yardımcı kaptan: ${week.lineup!.vice_captain.short_name}`);
       expect(detail).toHaveTextContent(
-        `Yedek sırası: ${week.lineup!.bench.map((player) => player.name).join(" → ")}`,
+        `Yedek sırası: ${week.lineup!.bench.map((player) => player.short_name).join(" → ")}`,
       );
     }
     expect(advice.payload.plan_weeks[0]!.lineup!.starting_xi).not.toEqual(

@@ -99,7 +99,8 @@ from squadopt.application.scoreboard import (
 )
 from squadopt.data.errors import DataError
 from squadopt.live import LedgerError
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT_ROOT = REPOSITORY_ROOT / "data" / "snapshots"
@@ -137,7 +138,9 @@ def main() -> int:
     )
     arguments = parser.parse_args()
     try:
-        snapshot_id = resolve_live_snapshot_id(arguments.snapshot_root, arguments.snapshot_id)
+        snapshot_id = resolve_live_snapshot_id(
+            arguments.snapshot_root, arguments.snapshot_id, capture_reader=FILE_CAPTURE_READER
+        )
         result = publish_scoreboard(
             ScoreboardPublicationRequest(
                 snapshot_root=arguments.snapshot_root,
@@ -152,7 +155,8 @@ def main() -> int:
                 baseline_ledger_root=arguments.baseline_ledger_root,
                 evidence_root=arguments.evidence_root,
             ),
-            document_writer=LEAGUE_DOCUMENT_WRITER,
+            league_documents=LEAGUE_DOCUMENTS,
+            capture_reader=FILE_CAPTURE_READER,
         )
     except (DataError, LedgerError, OSError, ValueError, KeyError) as error:
         print(f"build_scoreboard failed:\n  {error}", file=sys.stderr)

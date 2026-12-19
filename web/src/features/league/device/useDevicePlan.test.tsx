@@ -14,8 +14,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { recordUsage } from "../../../data/usage";
 import fixture from "../../../fixtures/device-plan/instances.json";
+import horizonFixture from "../../../fixtures/device-plan/horizons.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { stubTree, withLeague } from "../../../testSupport/league";
+import type { FixturesPayload } from "../../fixtures/types";
 import { isAdvicePayload } from "../advice/adviceShape";
 import type { AdviceRequest } from "../advice/adviceClient";
 import type { LeagueTree } from "../data";
@@ -27,10 +29,16 @@ import {
   DEVICE_LOAD_ALLOWANCE_SECONDS,
   DEVICE_REPLY_GRACE_SECONDS,
   DEVICE_SOLVE_CEILING_SECONDS,
+  DEVICE_WINDOW_CEILING_SECONDS,
 } from "./solve/ceiling";
 import { replyTo } from "./replies";
+import { solveRequest } from "./requests";
+import type { HorizonInputs } from "./lp/horizon";
 import { solvePlan } from "./solve/week";
+import { calendarSolves, type CalendarFifteens } from "./chipCalendar/fifteens";
 import type { DevicePlanDocument, DevicePlanEntry } from "./types";
+import type { FplPlayers } from "../forwarder/documents";
+import { sellPriceTenths } from "../entryState/prices";
 import { deviceChip } from "./selection";
 import {
   useDevicePlan,
@@ -242,12 +250,15 @@ function Harness({
   loadDocument,
   solver,
   onState,
+  fixtures,
   createSolver,
   timers,
   inlineTimers = false,
   timeline,
   visibility,
   clock,
+  readLivePlayers,
+  loadHorizon,
 }: {
   squad: EntrySquad;
   request: AdviceRequest;
@@ -255,6 +266,7 @@ function Harness({
   loadDocument?: () => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
   solver: DeviceSolver;
   onState: (state: DevicePlanPhase) => void;
+  fixtures?: FixturesPayload;
   createSolver?: () => DeviceSolver;
   timers?: HandTimers;
   /** Pass the timers as new functions on every render, as a caller writing them inline does. */
@@ -264,6 +276,10 @@ function Harness({
   /** Absent, the page's own visibility and clock. */
   visibility?: PageVisibility;
   clock?: () => number;
+  /** FPL's newest word on every player; absent, none (a test reads no network). */
+  readLivePlayers?: () => Promise<FplPlayers | null>;
+  /** The capture's longer windows; absent, none (a test reads no network). */
+  loadHorizon?: (capture: string) => Promise<HorizonInputs | null>;
 }) {
   const timerDependencies = !timers
     ? {}
@@ -274,15 +290,22 @@ function Harness({
           clearTimer: (handle: unknown) => timers.clear(handle),
         }
       : { setTimer: timers.set, clearTimer: timers.clear };
-  const device = useDevicePlan(squad, request, {
-    ...(loadDocument ? { loadDocument } : {}),
-    createSolver: createSolver ?? (() => solver),
-    now: () => new Date("2026-10-03T01:02:03Z"),
-    ...timerDependencies,
-    timeline,
-    visibility,
-    clock,
-  });
+  const device = useDevicePlan(
+    squad,
+    request,
+    {
+      ...(loadDocument ? { loadDocument } : {}),
+      readLivePlayers: readLivePlayers ?? (async () => null),
+      loadHorizon: loadHorizon ?? (async () => null),
+      createSolver: createSolver ?? (() => solver),
+      now: () => new Date("2026-10-03T01:02:03Z"),
+      ...timerDependencies,
+      timeline,
+      visibility,
+      clock,
+    },
+    fixtures,
+  );
   onState(device.state);
   return (
     <div>
@@ -312,7 +335,7 @@ describe("the worker", () => {
     // The worker cannot load here (its wasm comes from the built assets), so its wiring is
     // read from its source; the ceiling itself is tested in solve/ceiling.test.ts.
     const source = readFileSync(join(__dirname, "deviceSolver.worker.ts"), "utf8");
-    expect(source).toContain("replyTo(withinCeiling(loaded), event.data,");
+    expect(source).toContain("withinCeiling(loaded, deviceCeilingSeconds(event.data.window))");
   });
 });
 
@@ -420,6 +443,146 @@ describe("what the device can solve", () => {
     );
     expect(screen.getByTestId("available")).toHaveTextContent("false");
   });
+});
+
+describe("a longer window", () => {
+  // The site publishes the table without the weeks and the weeks beside it, naming the capture.
+  const { horizon: published, ...withoutWeeks } =
+    horizonFixture.document as unknown as DevicePlanDocument & {
+      horizon: HorizonInputs;
+    };
+  const table = withoutWeeks as DevicePlanDocument;
+  const weeks = { ...published, source_snapshot_id: table.source_snapshot_id } as HorizonInputs;
+  const windowEntry = horizonFixture.members[0]!.entry as unknown as DevicePlanEntry;
+  const windowSquad = (): EntrySquad => ({
+    ...mockEntrySquadEnvelopes[ENTRY_ID]!.payload,
+    source_snapshot_id: table.source_snapshot_id,
+    device_plan: windowEntry,
+  });
+  const windowRequest = (window: 3 | 5): AdviceRequest => ({
+    leagueId: table.league_id!,
+    entryId: ENTRY_ID,
+    strategy: "saf-puan",
+    window,
+  });
+
+  it.each([3, 5] as const)(
+    "reads the capture's weeks, solves the %i-week plan here and draws the service's document",
+    async (window) => {
+      const posted: DevicePlanRequest[] = [];
+      const solver = new InProcessSolver((request) => {
+        posted.push(request);
+        return { id: request.id, kind: "answer", answer: solveRequest(highs, request, () => 0) };
+      });
+      const asked: string[] = [];
+      const seen = { latest: { phase: "idle" } as DevicePlanPhase };
+      render(
+        withLeague(
+          <Harness
+            squad={windowSquad()}
+            request={windowRequest(window)}
+            loadDocument={async () => envelope(table)}
+            loadHorizon={async (capture) => {
+              asked.push(capture);
+              return weeks;
+            }}
+            solver={solver}
+            onState={(state) => {
+              seen.latest = state;
+            }}
+          />,
+        ),
+      );
+      expect(screen.getByTestId("available")).toHaveTextContent("true");
+      await act(async () => screen.getByText("run").click());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"), {
+        timeout: 30_000,
+      });
+      expect(asked).toEqual([table.source_snapshot_id]);
+      expect(posted).toHaveLength(1);
+      expect(posted[0]!.window).toBe(window);
+      const sent = posted[0]!.document as DevicePlanDocument & { horizon?: HorizonInputs };
+      expect(sent.horizon?.weeks).toHaveLength(weeks.weeks.length);
+      const latest = seen.latest;
+      if (latest.phase !== "done") throw new Error("no plan");
+      const payload = latest.envelope.payload;
+      expect(isAdvicePayload(payload)).toBe(true);
+      expect(payload.window).toBe(window);
+      expect(payload.plan_weeks?.map((week) => week.gameweek)).toEqual(
+        Array.from({ length: window }, (_, index) => table.gameweek + index),
+      );
+    },
+    60_000,
+  );
+
+  const noWeeks = async (): Promise<HorizonInputs | null> => null;
+  const otherWeeks = async (): Promise<HorizonInputs | null> => ({
+    ...weeks,
+    weeks: weeks.weeks.map((week, index) =>
+      index === 0
+        ? {
+            ...week,
+            players: week.players.map((p) => ({ ...p, expected_points: p.expected_points + 1 })),
+          }
+        : week,
+    ),
+  });
+  // Another capture's file is refused where it is read (`horizonFile.test.ts`).
+  it.each([
+    ["no weeks", noWeeks],
+    ["weeks that are not the table's", otherWeeks],
+  ] as const)(
+    "leaves a capture with %s to the service, and asks the worker nothing",
+    async (_, load) => {
+      const posted: DevicePlanRequest[] = [];
+      const solver = new InProcessSolver((request) => {
+        posted.push(request);
+        return { id: request.id, kind: "failed" };
+      });
+      render(
+        withLeague(
+          <Harness
+            squad={windowSquad()}
+            request={windowRequest(3)}
+            loadDocument={async () => envelope(table)}
+            loadHorizon={load}
+            solver={solver}
+            onState={() => {}}
+          />,
+        ),
+      );
+      await act(async () => screen.getByText("run").click());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("unpublished"));
+      expect(posted).toEqual([]);
+    },
+  );
+
+  it.each([3, 5] as const)(
+    "stops a %i-week solve at the window's own ceiling and a grace, and fails the run",
+    async (window) => {
+      const timers = new HandTimers();
+      render(
+        withLeague(
+          <Harness
+            squad={windowSquad()}
+            request={windowRequest(window)}
+            loadDocument={async () => envelope(table)}
+            loadHorizon={async () => weeks}
+            solver={new SilentSolver()}
+            timers={timers}
+            onState={() => {}}
+          />,
+        ),
+      );
+      await act(async () => screen.getByText("run").click());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("solving"));
+      expect([...timers.waiting.values()].map((timer) => timer.milliseconds)).toEqual([
+        (DEVICE_WINDOW_CEILING_SECONDS[window] + DEVICE_REPLY_GRACE_SECONDS) * 1000,
+      ]);
+      await act(async () => timers.fireAll());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("failed"));
+    },
+  );
 });
 
 describe("a solve on the device", () => {
@@ -706,6 +869,92 @@ describe("a solve on the device", () => {
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
     await act(async () => screen.getByText("reset").click());
     expect(screen.getByTestId("phase")).toHaveTextContent("idle");
+  });
+});
+
+describe("FPL's newest word on the players", () => {
+  /** A word on two held players: the first ruled out, the second's price up three tenths. */
+  function word(): FplPlayers {
+    const [out, risen] = entry.held;
+    const price = document.players.find((player) => player.id === risen)!.buy_tenths;
+    return {
+      contract_version: "fpl_players_v1",
+      source_time: "2026-10-03T00:30:00Z",
+      players: document.players.map((player, index) => ({
+        id: index + 1,
+        code: player.id,
+        status: player.id === out ? "i" : "a",
+        chance_of_playing_next_round: player.id === out ? 0 : null,
+        news: player.id === out ? "Knee injury - Unknown return date" : "",
+        news_added: player.id === out ? "2026-10-02T20:00:00Z" : null,
+        now_cost: player.id === risen ? price + 3 : player.buy_tenths,
+        cost_change_event: player.id === risen ? 3 : 0,
+      })),
+    };
+  }
+
+  async function posted(
+    table: DevicePlanDocument,
+    block: DevicePlanEntry,
+    live: FplPlayers | null,
+  ) {
+    const created: HeldSolver[] = [];
+    render(
+      withLeague(
+        <Harness
+          squad={squadWith(block)}
+          request={REQUEST}
+          loadDocument={async () => envelope(table)}
+          solver={new HeldSolver()}
+          createSolver={() => {
+            const made = new HeldSolver();
+            created.push(made);
+            return made;
+          }}
+          readLivePlayers={async () => live}
+          onState={() => {}}
+        />,
+      ),
+    );
+    await act(async () => screen.getByText("run").click());
+    await waitFor(() => expect(created[0]?.posted).toHaveLength(1));
+    const request = created[0]!.posted[0]!;
+    await act(async () => created[0]!.answer(request));
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
+    return request;
+  }
+
+  it("solves the published table and block themselves when there is no word", async () => {
+    const request = await posted(document, entry, null);
+    expect(request.document).toBe(document);
+    expect(request.entry).toBe(entry);
+  });
+
+  it("solves on the newest status under the capture's rule, and the newest price", async () => {
+    const [out, risen] = entry.held;
+    const paid = document.players.find((player) => player.id === risen)!.buy_tenths - 2;
+    const block = { ...entry, purchase_tenths: { [String(risen)]: paid } };
+    const table = {
+      ...document,
+      availability: {
+        contract_version: "captured_availability_rule_v1",
+        gameweek: document.gameweek,
+        multiplier_floor: 0,
+        appearance_return: false,
+        players: {},
+      },
+    } as DevicePlanDocument;
+    const live = word();
+    const request = await posted(table, block, live);
+    const ruled = request.document.players.find((player) => player.id === out)!;
+    expect(ruled.expected_points).toBe(0);
+    expect(ruled.coefficients).toEqual([0, 0, 0]);
+    const now = live.players.find((row) => row.code === risen)!.now_cost;
+    expect(request.document.players.find((player) => player.id === risen)!.buy_tenths).toBe(now);
+    expect(request.entry.sell_tenths[String(risen)]).toBe(sellPriceTenths(now, paid));
+    // The published documents are left as they were.
+    expect(table.players.find((player) => player.id === out)!.expected_points).toBeGreaterThan(0);
+    expect(block.sell_tenths).toBe(entry.sell_tenths);
   });
 });
 
@@ -1611,7 +1860,55 @@ describe("the marks a run leaves", () => {
   });
 });
 
-describe("the chip timing's gains", () => {
+describe("the chip calendar of the plain plan's run", () => {
+  const WEEKS = [0, 1, 2, 3].map((later) => document.gameweek + later);
+  /** One match a club in each of those weeks. */
+  const FIXTURES: FixturesPayload = {
+    season: squadWith(entry).season,
+    source_snapshot_id: "synthetic-calendar",
+    captured_at_utc: "2026-10-01T02:00:00Z",
+    current_gameweek: document.gameweek,
+    unscheduled_count: 0,
+    gameweeks: WEEKS.map((gameweek) => ({
+      gameweek,
+      deadline_utc: "2026-10-03T10:00:00Z",
+      fixtures: [
+        {
+          fixture_id: gameweek,
+          kickoff_utc: null,
+          home: { team_id: 1, name: "Alpha", short_name: "ALP" },
+          away: { team_id: 2, name: "Beta", short_name: "BET" },
+          finished: false,
+          home_score: null,
+          away_score: null,
+        },
+      ],
+    })),
+  };
+  /** The example member with all four chips and four weeks left to play them in. */
+  function holder(): EntrySquad {
+    const base = squadWith(entry);
+    const last = document.gameweek + 3;
+    return {
+      ...base,
+      chips: {
+        ...base.chips!,
+        states: Object.fromEntries(
+          Object.entries(base.chips!.states).map(([name, halves]) => [
+            name,
+            { ...halves, first_half: { ...halves!.first_half!, stop_event: last } },
+          ]),
+        ),
+      },
+    };
+  }
+  const FIFTEENS: CalendarFifteens = {
+    free: 1,
+    held: [{ way: "0", fifteen: entry.held, paid: 0, left: 1 }],
+    freehit: [],
+    wildcard: [],
+    wildcardBoost: [],
+  };
   /** The worker, answered in process through its own replies, keeping each request. */
   class ReplyingSolver implements DeviceSolver {
     onmessage: ((event: MessageEvent<DevicePlanReply>) => void) | null = null;
@@ -1634,10 +1931,10 @@ describe("the chip timing's gains", () => {
   }
 
   /**
-   * A worker that posts ready and the plain plan at once, and the gains only when the test
-   * releases them, as many times as it likes and for whichever run.
+   * A worker that posts ready and the plain plan at once, and the calendar only when the test
+   * releases it, as many times as it likes and for whichever run.
    */
-  class HeldGainsSolver implements DeviceSolver {
+  class HeldCalendarSolver implements DeviceSolver {
     onmessage: ((event: MessageEvent<DevicePlanReply>) => void) | null = null;
     readonly posted: DevicePlanRequest[] = [];
     terminated = false;
@@ -1663,16 +1960,16 @@ describe("the chip timing's gains", () => {
         data: { id: request.id, kind: "plan", answer: plan },
       } as MessageEvent<DevicePlanReply>);
     }
-    /** A chip of the request posted `index`th tried: `done` of `total`. */
-    count(index: number, done: number, total: number): void {
+    /** How many fifteens of the request posted `index`th are solved. */
+    count(index: number, done: number): void {
       this.onmessage?.({
-        data: { id: this.posted[index]!.id, kind: "chip", done, total },
+        data: { id: this.posted[index]!.id, kind: "fifteen", done },
       } as MessageEvent<DevicePlanReply>);
     }
-    /** The gains of the request posted `index`th, or a run that failed after its plan. */
-    release(index: number, gains: Record<string, number | null> | null = { wildcard: 9 }): void {
+    /** The calendar of the request posted `index`th, or a run that failed after its plan. */
+    release(index: number, fifteens: CalendarFifteens | null = FIFTEENS): void {
       this.onmessage?.({
-        data: { id: this.posted[index]!.id, kind: "gains", gains, seconds: 3.2 },
+        data: { id: this.posted[index]!.id, kind: "calendar", fifteens, seconds: 3.2 },
       } as MessageEvent<DevicePlanReply>);
     }
   }
@@ -1692,6 +1989,7 @@ describe("the chip timing's gains", () => {
           loadDocument={async () => envelope(document)}
           solver={solver}
           timers={timers}
+          fixtures={FIXTURES}
           onState={(s) => {
             seen.latest = s;
           }}
@@ -1708,51 +2006,46 @@ describe("the chip timing's gains", () => {
     return seen;
   }
 
-  it("are asked with the plain plan, each held chip once, and the run keeps them with its table", async () => {
+  it("is asked for with the plain plan, every held chip over the weeks left, and kept with its table", async () => {
     const solver = new ReplyingSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
-    // The example member holds all four chips in the first half, so all four are solved.
-    expect(solver.posted.map((request) => request.chipGains)).toEqual([
-      ["wildcard", "freehit", "bboost", "3xc"],
-    ]);
-    await waitFor(() =>
-      expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeTruthy(),
-    );
+    const seen = await runOnce(holder(), REQUEST, solver);
+    const query = { chips: ["wildcard", "freehit", "bboost", "3xc"], weeks: WEEKS };
+    expect(solver.posted.map((request) => request.calendar)).toEqual([query]);
+    await waitFor(() => expect(seen.latest.phase === "done" && seen.latest.calendar).toBeTruthy());
     const latest = seen.latest;
     if (latest.phase !== "done") throw new Error("The run did not finish.");
-    expect(latest.chipTiming?.table).toBe(document);
-    expect(Object.keys(latest.chipTiming?.gains ?? {})).toEqual([
-      "wildcard",
-      "freehit",
-      "bboost",
-      "3xc",
-    ]);
+    expect(latest.calendar?.table).toBe(document);
+    expect(latest.calendar?.query).toEqual(query);
+    // This week's own fifteen, then one for every way the chips can be played.
+    const { held } = latest.calendar!.fifteens;
+    expect(held[0]!.way).toBe("0");
+    expect(held.length).toBeGreaterThan(WEEKS.length);
     // The plan shown is still the plain plan.
     expect(latest.envelope.payload.chip ?? null).toBeNull();
   });
 
-  it("follow the plan: it is shown first, and the gains do not change it", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
+  it("follows the plan: it is shown first, and the calendar does not change it", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
     const first = seen.latest;
     if (first.phase !== "done") throw new Error("The plan was not shown.");
-    expect(first.chipTiming).toBeNull();
+    expect(first.calendar).toBeNull();
     await act(async () => solver.release(0));
     const after = seen.latest;
     if (after.phase !== "done") throw new Error("The plan was lost.");
-    expect(after.chipTiming?.gains).toEqual({ wildcard: 9 });
+    expect(after.calendar?.fifteens).toBe(FIFTEENS);
     expect(after.envelope).toBe(first.envelope);
   });
 
-  it("are dropped for a run a reset or a new selection ended", async () => {
-    const solver = new HeldGainsSolver();
-    const { seen, rerender } = mount(squadWith(entry), REQUEST, solver);
+  it("is dropped for a run a reset or a new selection ended", async () => {
+    const solver = new HeldCalendarSolver();
+    const { seen, rerender } = mount(holder(), REQUEST, solver);
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
     await act(async () => screen.getByText("reset").click());
     await act(async () => solver.release(0));
     expect(seen.latest).toEqual({ phase: "idle" });
-    // Again, and this time the member moves to a three-week window before the gains come.
+    // Again, and this time the member moves to a three-week window before the calendar comes.
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
     expect(solver.terminated).toBe(true);
@@ -1760,15 +2053,15 @@ describe("the chip timing's gains", () => {
     await act(async () => solver.release(1));
     expect(seen.latest).toEqual({ phase: "idle" });
     // And back: the hook still holds that run's plan for this selection (the page resets
-    // it on a new selection), but the gains that run never received do not surface.
+    // it on a new selection), but the calendar that run never received does not surface.
     rerender(REQUEST);
     await act(async () => solver.release(1));
-    expect(seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    expect(seen.latest).toMatchObject({ phase: "done", calendar: null });
   });
 
-  it("are never another run's: an ended run's plan and gains reach no later run", async () => {
-    const solver = new HeldGainsSolver();
-    const { seen } = mount(squadWith(entry), REQUEST, solver);
+  it("is never another run's: an ended run's plan and calendar reach no later run", async () => {
+    const solver = new HeldCalendarSolver();
+    const { seen } = mount(holder(), REQUEST, solver);
     solver.holdPlan = true;
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("solving"));
@@ -1779,41 +2072,41 @@ describe("the chip timing's gains", () => {
     solver.holdPlan = false;
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
-    // The first run's gains reach the same worker's next run, which does not take them.
-    await act(async () => solver.release(0, { wildcard: 99 }));
-    expect(seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    // The first run's calendar reaches the same worker's next run, which does not take it.
+    await act(async () => solver.release(0));
+    expect(seen.latest).toMatchObject({ phase: "done", calendar: null });
     await act(async () => solver.release(1));
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming?.gains).toEqual({ wildcard: 9 });
+    expect(seen.latest.phase === "done" && seen.latest.calendar?.fifteens).toBe(FIFTEENS);
   });
 
-  it("keep the plan, with no chip timing, when the run fails or is stopped after it", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
+  it("leaves the plan standing, without it, when the run fails or is stopped after the plan", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
     await act(async () => solver.release(0, null));
-    expect(seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    expect(seen.latest).toMatchObject({ phase: "done", calendar: null });
     cleanup();
     const timers = new HandTimers();
-    const held = new HeldGainsSolver();
-    const stopped = mount(squadWith(entry), REQUEST, held, timers);
+    const held = new HeldCalendarSolver();
+    const stopped = mount(holder(), REQUEST, held, timers);
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
-    // The solve's watchdog ends the worker before the gains arrive.
+    // The solve's watchdog ends the worker before the calendar arrives.
     await act(async () => timers.fireAll());
     expect(held.terminated).toBe(true);
     await act(async () => held.release(0));
-    expect(stopped.seen.latest).toMatchObject({ phase: "done", chipTiming: null });
+    expect(stopped.seen.latest).toMatchObject({ phase: "done", calendar: null });
   });
 
-  it("are not asked with a chip, and that run carries none", async () => {
+  it("is not asked for with a chip, and that run carries none", async () => {
     const solver = new ReplyingSolver();
     const seen = await runOnce(squadWith(entry), { ...REQUEST, chip: "3xc" }, solver);
     expect(solver.posted).toHaveLength(1);
-    expect(solver.posted[0]!.chipGains).toBeUndefined();
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeNull();
+    expect(solver.posted[0]!.calendar).toBeUndefined();
+    expect(seen.latest.phase === "done" && seen.latest.calendar).toBeNull();
   });
 
-  it("are not asked where the member holds no chip or the history is unknown", async () => {
-    const base = squadWith(entry);
+  it("is not asked for with no chip held, no history known, or a season still to play them in", async () => {
+    const base = holder();
     const spent = {
       ...base,
       chips: {
@@ -1826,54 +2119,57 @@ describe("the chip timing's gains", () => {
         ),
       },
     };
-    for (const squad of [spent, { ...base, chips: { ...base.chips!, known: false } }]) {
+    const unknown = { ...base, chips: { ...base.chips!, known: false } };
+    for (const squad of [spent, unknown, squadWith(entry)]) {
       const solver = new ReplyingSolver();
       const seen = await runOnce(squad, REQUEST, solver);
-      expect(solver.posted[0]!.chipGains).toBeUndefined();
-      expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeNull();
+      expect(solver.posted[0]!.calendar).toBeUndefined();
+      expect(seen.latest.phase === "done" && seen.latest.calendar).toBeNull();
       cleanup();
     }
   });
 
+  // Inputs, solver and plan, then the calendar's own solves.
+  const TOTAL =
+    3 + calendarSolves({ chips: ["wildcard", "freehit", "bboost", "3xc"], weeks: WEEKS });
   const progressOf = (state: DevicePlanPhase) =>
     "progress" in state ? (state.progress ?? null) : null;
 
-  it("count the run's stages: inputs, solver and plan, then each chip, never elapsed time", async () => {
+  it("counts the run's stages: inputs, solver and plan, then each fifteen, never elapsed time", async () => {
     const timers = new HandTimers();
     const solver = new SilentSolver();
-    const { seen } = mount(squadWith(entry), REQUEST, solver, timers);
+    const { seen } = mount(holder(), REQUEST, solver, timers);
     await act(async () => screen.getByText("run").click());
     await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("solving"));
-    // The member holds all four chips: three stages before them, then one for each.
-    expect(progressOf(seen.latest)).toEqual({ step: "plan", done: 2, total: 7 });
+    expect(progressOf(seen.latest)).toEqual({ step: "plan", done: 2, total: TOTAL });
   });
 
-  it("count each chip after the plan is shown, and stop counting when the gains arrive", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
-    expect(progressOf(seen.latest)).toEqual({ step: "chips", done: 3, total: 7 });
-    act(() => solver.count(0, 1, 4));
-    expect(progressOf(seen.latest)).toEqual({ step: "chips", done: 4, total: 7 });
-    // The plan shown does not change while the chips are counted.
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeNull();
+  it("counts each fifteen after the plan is shown, and stops counting when the calendar arrives", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
+    expect(progressOf(seen.latest)).toEqual({ step: "calendar", done: 3, total: TOTAL });
+    act(() => solver.count(0, 1));
+    expect(progressOf(seen.latest)).toEqual({ step: "calendar", done: 4, total: TOTAL });
+    // The plan shown does not change while the fifteens are counted.
+    expect(seen.latest.phase === "done" && seen.latest.calendar).toBeNull();
     await act(async () => solver.release(0));
     await waitFor(() => expect(progressOf(seen.latest)).toBeNull());
-    expect(seen.latest.phase === "done" && seen.latest.chipTiming).toBeTruthy();
+    expect(seen.latest.phase === "done" && seen.latest.calendar).toBeTruthy();
   });
 
-  it("stop counting when the run fails after its plan, and keep the plan", async () => {
-    const solver = new HeldGainsSolver();
-    const seen = await runOnce(squadWith(entry), REQUEST, solver);
+  it("stops counting when the run fails after its plan, and keeps the plan", async () => {
+    const solver = new HeldCalendarSolver();
+    const seen = await runOnce(holder(), REQUEST, solver);
     await act(async () => solver.release(0, null));
     await waitFor(() => expect(progressOf(seen.latest)).toBeNull());
     expect(seen.latest.phase).toBe("done");
   });
 
-  it("stop counting when the member leaves the selection while its chips are tried", async () => {
-    const solver = new HeldGainsSolver();
-    const { seen, rerender } = mount(squadWith(entry), REQUEST, solver);
+  it("stops counting when the member leaves the selection while its calendar is solved", async () => {
+    const solver = new HeldCalendarSolver();
+    const { seen, rerender } = mount(holder(), REQUEST, solver);
     await act(async () => screen.getByText("run").click());
-    await waitFor(() => expect(progressOf(seen.latest)?.step).toBe("chips"));
+    await waitFor(() => expect(progressOf(seen.latest)?.step).toBe("calendar"));
     rerender({ ...REQUEST, strategy: "saf-puan", window: 3 });
     rerender(REQUEST);
     expect(progressOf(seen.latest)).toBeNull();

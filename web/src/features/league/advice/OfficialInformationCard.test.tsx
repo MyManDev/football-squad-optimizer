@@ -63,7 +63,9 @@ it.each(["tr", "en"] as const)("shows the flagged player and the news date in %s
     </LanguageProvider>,
   );
   const card = screen.getByTestId("official-information");
-  expect(card).toHaveTextContent("75/100");
+  expect(card).toHaveTextContent(
+    language === "tr" ? "FPL oynama yüzdesi: %75" : "FPL Playing Percentage: 75%",
+  );
   expect(card).toHaveTextContent("Bukayo Saka");
   expect(card).toHaveTextContent(language === "tr" ? "Arsenal · Şüpheli" : "Arsenal · Doubtful");
   expect(card).toHaveTextContent(language === "tr" ? "Haberin tarihi:" : "News Date:");
@@ -225,6 +227,6 @@ it("says the same sentence for a plan that carries no information revision", () 
     </LanguageProvider>,
   );
   expect(screen.getByRole("status")).toHaveTextContent(
-    /^Yeni bilgilerle hesaplamak için Hesapla düğmesini kullanabilirsin\.$/,
+    /^Yeni bilgilerle hesaplamak için “Haftanın planını çıkar” düğmesini kullanabilirsin\.$/,
   );
 });

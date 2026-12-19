@@ -9,12 +9,34 @@ import {
   isMemberTool,
   isRetiredMemberTool,
   leagueIdInAddress,
+  legacyLeagueAddress,
   llmoptAddress,
   MEMBER_TOOLS,
   memberAddress,
+  membersAddress,
   retiredMemberToolAddress,
   xrayAddress,
 } from "./leagueAddresses";
+
+describe("an address from before the league number", () => {
+  it("opens the League page for the old /league, the weekly scoreboard's page then", () => {
+    expect(legacyLeagueAddress("/league", 352490)).toBe(membersAddress(352490));
+    expect(legacyLeagueAddress("/league/", 352490)).toBe("/league/352490/members");
+  });
+
+  it("opens the same page under the league for a member list or a member's page", () => {
+    expect(legacyLeagueAddress("/league/members", 352490)).toBe("/league/352490/members");
+    expect(legacyLeagueAddress("/league/members/35249001/history", 352490)).toBe(
+      "/league/352490/members/35249001/history",
+    );
+  });
+
+  it("leads nowhere from an address that names a league or is no league page", () => {
+    for (const address of ["/league/352490", "/league/352490/members", "/fixtures", "/"]) {
+      expect(legacyLeagueAddress(address, 352490)).toBeNull();
+    }
+  });
+});
 
 describe("a LIVE address", () => {
   it("is a member's LIVE page, with or without a closing slash", () => {

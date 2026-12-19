@@ -1,0 +1,294 @@
+{
+  "contract_version": "provisional_league_ui_v1",
+  "generated_at_utc": "2027-01-04T08:00:00Z",
+  "source_kind": "live",
+  "payload": {
+    "contract_version": "half_time_report_v1",
+    "season": "2026-27",
+    "league_id": 352490,
+    "league_name": "Test League",
+    "gameweeks": [1, 2, 3, 4],
+    "members": [
+      {
+        "entry_id": 1,
+        "team_name": "Team 1",
+        "manager_name": "Manager 1",
+        "total_points": 181,
+        "place": 1,
+        "places": [1, 1, 2, 1],
+        "points": [59, 52, 32, 38],
+        "best_week": {
+          "gameweek": 1,
+          "points": 59,
+          "place": 1,
+          "over_average": 15
+        },
+        "worst_week": {
+          "gameweek": 3,
+          "points": 32,
+          "place": 2,
+          "over_average": -1
+        },
+        "captain": {
+          "points": 79,
+          "big_weeks": 2,
+          "best": {
+            "points": 39,
+            "gameweek": 1,
+            "name": "P13"
+          },
+          "place": 1
+        },
+        "transfers": {
+          "count": 0,
+          "best": null,
+          "worst": null
+        },
+        "bench": {
+          "points": 22,
+          "most": {
+            "gameweek": 1,
+            "points": 8
+          },
+          "place": 1
+        },
+        "chips": [
+          {
+            "name": "3xc",
+            "gameweek": 1,
+            "points": 13
+          },
+          {
+            "name": "bboost",
+            "gameweek": 4,
+            "points": 14
+          }
+        ]
+      },
+      {
+        "entry_id": 2,
+        "team_name": "Team 2",
+        "manager_name": "Manager 2",
+        "total_points": 168,
+        "place": 2,
+        "places": [2, 2, 1, 2],
+        "points": [46, 59, 39, 24],
+        "best_week": {
+          "gameweek": 2,
+          "points": 59,
+          "place": 1,
+          "over_average": 13
+        },
+        "worst_week": {
+          "gameweek": 4,
+          "points": 24,
+          "place": 2,
+          "over_average": -4
+        },
+        "captain": {
+          "points": 66,
+          "big_weeks": 2,
+          "best": {
+            "points": 32,
+            "gameweek": 2,
+            "name": "P9"
+          },
+          "place": 2
+        },
+        "transfers": {
+          "count": 1,
+          "best": {
+            "gameweek": 2,
+            "sold": "P3",
+            "bought": "P22",
+            "points": 16,
+            "weeks": 3
+          },
+          "worst": {
+            "gameweek": 2,
+            "sold": "P3",
+            "bought": "P22",
+            "points": 16,
+            "weeks": 3
+          }
+        },
+        "bench": {
+          "points": 38,
+          "most": {
+            "gameweek": 4,
+            "points": 14
+          },
+          "place": 2
+        },
+        "chips": []
+      },
+      {
+        "entry_id": 4,
+        "team_name": "Team 4",
+        "manager_name": "Manager 4",
+        "total_points": 127,
+        "place": 3,
+        "places": [3, 3, 3, 3],
+        "points": [35, 38, 30, 24],
+        "best_week": {
+          "gameweek": 2,
+          "points": 38,
+          "place": 3,
+          "over_average": -8
+        },
+        "worst_week": {
+          "gameweek": 4,
+          "points": 24,
+          "place": 2,
+          "over_average": -4
+        },
+        "captain": {
+          "points": 16,
+          "big_weeks": 0,
+          "best": {
+            "points": 4,
+            "gameweek": 1,
+            "name": "P14"
+          },
+          "place": 3
+        },
+        "transfers": {
+          "count": 0,
+          "best": null,
+          "worst": null
+        },
+        "bench": {
+          "points": 38,
+          "most": {
+            "gameweek": 4,
+            "points": 14
+          },
+          "place": 2
+        },
+        "chips": []
+      },
+      {
+        "entry_id": 3,
+        "team_name": "Team 3",
+        "manager_name": "Manager 3",
+        "total_points": 123,
+        "place": 4,
+        "places": [3, 4, 4, 4],
+        "points": [35, 34, 30, 24],
+        "best_week": {
+          "gameweek": 1,
+          "points": 35,
+          "place": 3,
+          "over_average": -9
+        },
+        "worst_week": {
+          "gameweek": 4,
+          "points": 24,
+          "place": 2,
+          "over_average": -4
+        },
+        "captain": {
+          "points": 16,
+          "big_weeks": 0,
+          "best": {
+            "points": 4,
+            "gameweek": 1,
+            "name": "P8"
+          },
+          "place": 3
+        },
+        "transfers": {
+          "count": 0,
+          "best": null,
+          "worst": null
+        },
+        "bench": {
+          "points": 38,
+          "most": {
+            "gameweek": 4,
+            "points": 14
+          },
+          "place": 2
+        },
+        "chips": [
+          {
+            "name": "freehit",
+            "gameweek": 3,
+            "points": -2
+          },
+          {
+            "name": "wildcard",
+            "gameweek": 4,
+            "points": null
+          }
+        ]
+      }
+    ],
+    "awards": [
+      {
+        "award": "captain",
+        "holders": [
+          {
+            "entry_id": 1,
+            "points": 79
+          }
+        ]
+      },
+      {
+        "award": "week",
+        "holders": [
+          {
+            "entry_id": 1,
+            "points": 59,
+            "gameweek": 1
+          },
+          {
+            "entry_id": 2,
+            "points": 59,
+            "gameweek": 2
+          }
+        ]
+      },
+      {
+        "award": "fall",
+        "holders": [
+          {
+            "entry_id": 3,
+            "from": 3,
+            "to": 4
+          }
+        ]
+      },
+      {
+        "award": "best_transfer",
+        "holders": [
+          {
+            "entry_id": 2,
+            "gameweek": 2,
+            "sold": "P3",
+            "bought": "P22",
+            "points": 16,
+            "weeks": 3
+          }
+        ]
+      },
+      {
+        "award": "bench",
+        "holders": [
+          {
+            "entry_id": 2,
+            "points": 38
+          },
+          {
+            "entry_id": 4,
+            "points": 38
+          },
+          {
+            "entry_id": 3,
+            "points": 38
+          }
+        ]
+      }
+    ]
+  }
+}

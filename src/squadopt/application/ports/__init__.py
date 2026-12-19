@@ -1,14 +1,15 @@
 """The storage ports of the use cases: what a use case asks of durable state, as Protocols.
 
 ADR 0011 (decision 1) declares each storage port in the innermost ring that consumes it. The
-ports only the use cases consume belong here, one module per port group and no barrel, so the
-pull requests that land different groups never edit the same file: `archive`
-(`ArchiveReader`), `publication` (`PublicationFiles` and `PublicationIdentity`), `artifacts`
-(`ArtifactFiles`), `club_news` (`ClubNewsFixture`, `ClubNewsFixtureOpener` and
-`ClubNewsSources`), `rotation_evidence` (`RotationEvidenceReader`), `advice_records`
-(`AdviceRecordFiles`) and `revision` (`RevisionReader`). `CaptureReader` is declared in
-`squadopt.data.capture`, because `live` consumes it as well, and `LedgerStore` in
-`squadopt.live.ports`.
+ports only the use cases consume belong here, one module per port group. `LeagueDocuments`
+in `league_documents` is the one port of the published league tree: its directory, lookup,
+device table digest and every write, the identity file included. `AdviceRecordFiles` in
+`advice_records` lands the immutable member advice records, which live outside the tree. The
+remaining planned groups are `archive` (`ArchiveReader`), `artifacts` (`ArtifactFiles`),
+`club_news` (`ClubNewsFixture`, `ClubNewsFixtureOpener` and `ClubNewsSources`),
+`rotation_evidence` (`RotationEvidenceReader`) and `revision` (`RevisionReader`).
+`CaptureReader` is declared in `squadopt.data.capture`, because `live` consumes it as well,
+and `LedgerStore` in `squadopt.live.ports`.
 
 A port mirrors the existing `data` function one for one and is keyed by the root `Path` the
 request already carries, so request types, command-line flags and the error messages that name

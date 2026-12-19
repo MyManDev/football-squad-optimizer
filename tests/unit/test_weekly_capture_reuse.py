@@ -24,6 +24,7 @@ from squadopt.application.league_publication import (
 from squadopt.application.scoreboard import publish_scoreboard
 from squadopt.application.weekly_suggestion_eval import publish_suggestion_histories
 from squadopt.data import snapshots as snapshot_store
+from squadopt.data.capture import CaptureReaderWithRead
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot, write_snapshot
 from squadopt.data.sources.club_news import ClaimResponse, RawDocument
 from squadopt.data.sources.club_news_capture import CodedClub, write_club_news_capture
@@ -33,7 +34,9 @@ from squadopt.data.sources.club_news_coding import (
 )
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.platform import weekly_operations as weekly
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 NEWS_URL = "https://club.example/club-1/news"
 QUOTE = "P1001 will miss the next Premier League match."
@@ -211,18 +214,15 @@ def test_reused_club_news_capture_preserves_league_bytes(
 ) -> None:
     """Both leagues publish the same bytes whether each read goes to disk or to the cache.
 
-    The disk arm publishes each league without a reader, as ``build_league_site`` does, so
-    the manager's word takes its default reads. Handing that arm ``read_snapshot`` as the
-    reader would run the same reader path as the cached arm, and a break in that path
-    alone would leave both arms equal. The disk arm must also show the quote, or two
-    equally broken arms would still compare equal.
+    The disk arm uses the same file reader as the league publication command. It must
+    also show the quote, so two equally broken arms cannot pass a byte comparison.
     """
 
     def without_reader(
         request: LeaguePublicationRequest, **options: Any
     ) -> LeaguePublicationResult:
-        options.pop("read_capture", None)
-        return publish_league(request, **options)
+        options.pop("capture_reader")
+        return publish_league(request, **options, capture_reader=FILE_CAPTURE_READER)
 
     published = []
     for name in ("disk", "cached"):
@@ -258,17 +258,19 @@ def test_reused_capture_preserves_scoreboard_and_history_bytes(tmp_path: Path) -
     score_request, _ = _settlement_world(tmp_path / "score")
     score_request = replace(score_request, now_utc="2026-09-20T10:00:00Z")
     plain_score = publish_scoreboard(
-        score_request, document_writer=LEAGUE_DOCUMENT_WRITER
+        score_request, league_documents=LEAGUE_DOCUMENTS, capture_reader=FILE_CAPTURE_READER
     ).target.read_bytes()
     cached_score = publish_scoreboard(
         replace(score_request, out_dir=tmp_path / "cached-score"),
-        read_capture=operation._capture_for_publication,
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        capture_reader=CaptureReaderWithRead(
+            FILE_CAPTURE_READER, operation._capture_for_publication
+        ),
+        league_documents=LEAGUE_DOCUMENTS,
     ).target.read_bytes()
     assert cached_score == plain_score
 
     records, snapshots = tmp_path / "records", tmp_path / "snapshots"
-    record_member_advice(records, recorded(), document_writer=LEAGUE_DOCUMENT_WRITER)
+    record_member_advice(records, recorded(), advice_records=ADVICE_RECORDS)
     snapshot(snapshots, captured="2026-09-13T09:00:00Z", finished=False, checked=False)
     anchor = snapshot(snapshots)
     outputs = []
@@ -283,7 +285,9 @@ def test_reused_capture_preserves_scoreboard_and_history_bytes(tmp_path: Path) -
             entry_ids=[101, 202],
             out_dir=target,
             published={(101, 4): "capture-a"},
-            read_capture=reader,
+            capture_reader=FILE_CAPTURE_READER
+            if reader is None
+            else CaptureReaderWithRead(FILE_CAPTURE_READER, reader),
         )
         outputs.append({p.relative_to(target): p.read_bytes() for p in written})
     assert outputs[0] == outputs[1]

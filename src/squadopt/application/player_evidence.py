@@ -32,6 +32,7 @@ from typing import Final
 import pandas as pd
 
 from squadopt.data.atomic import REPLAY, write_bytes_once, write_document_once
+from squadopt.data.capture import CaptureReader
 from squadopt.data.checksums import compute_table_sha256
 from squadopt.data.errors import (
     ConflictingBytesError,
@@ -41,7 +42,6 @@ from squadopt.data.errors import (
     InvalidValueError,
     MissingColumnsError,
 )
-from squadopt.data.snapshots import read_snapshot
 from squadopt.data.tables import write_export_table
 from squadopt.data.timestamps import as_instant
 from squadopt.features.evidence import (
@@ -66,16 +66,21 @@ class PlayerEvidenceRequest:
     cohort_size: int = 100
 
 
-def export_player_evidence(request: PlayerEvidenceRequest) -> ExportResult:
+def export_player_evidence(
+    request: PlayerEvidenceRequest, *, capture_reader: CaptureReader
+) -> ExportResult:
     """Build and verify captured evidence; transport and repository state stay outside."""
 
-    cohort = read_snapshot(request.snapshot_root, request.cohort_snapshot)
+    cohort = capture_reader.read_snapshot(request.snapshot_root, request.cohort_snapshot)
     identifiers = tuple(dict.fromkeys((*request.snapshots, request.cohort_snapshot)))
     table = build_player_evidence_table(
         season=request.season,
         target_gameweek=request.target_gameweek,
         deadline_timestamp_utc=request.deadline_utc,
-        snapshots=[read_snapshot(request.snapshot_root, identifier) for identifier in identifiers],
+        snapshots=[
+            capture_reader.read_snapshot(request.snapshot_root, identifier)
+            for identifier in identifiers
+        ],
         cohort_snapshot=cohort,
         cohort_size=request.cohort_size,
     )

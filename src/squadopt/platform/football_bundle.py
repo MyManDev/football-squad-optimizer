@@ -6,7 +6,6 @@ configuration. A marker certifies the held inputs; activation remains a separate
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Mapping
@@ -21,9 +20,9 @@ from squadopt.application.manager_words import load_manager_words
 from squadopt.contracts.injuries import require_official_injury_source
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE, publication_path
-from squadopt.contracts.league_tree import single_league_tree
 from squadopt.data._long_paths import addressable
 from squadopt.data.atomic import document_bytes, write_bytes_once
+from squadopt.data.digests import sha256_of_bytes as _digest
 from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.data.sources.club_news_capture import read_club_news_capture
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
@@ -34,6 +33,8 @@ from squadopt.live import infer_season, read_inputs, read_projection_handoff
 from squadopt.live.football_artifact import football_artifact_path, read_football_forecast
 from squadopt.platform.football_minute_basis import _basis_from_snapshot, football_components_path
 from squadopt.platform.official_injury_capture import REPORT_PAYLOAD, read_official_injury_capture
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import single_league_tree
 from squadopt.platform.storage.projection_retention import _safe
 from squadopt.platform.weekly_journal import WeeklyJournalError, fingerprint_paths
 
@@ -76,10 +77,6 @@ def _object(raw: bytes) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise ValueError("A football bundle document must be an object.")
     return result
-
-
-def _digest(raw: bytes) -> str:
-    return hashlib.sha256(raw).hexdigest()
 
 
 def _preparation_target(role: str, path: Path) -> Path:
@@ -361,6 +358,7 @@ def _validate(
             files["rotation_table"],
             club_news_source=snapshot_root / news_capture_id,
             snapshot_root=snapshot_root,
+            capture_reader=FILE_CAPTURE_READER,
         )
         identities["news"] = _capture_record(news)
     official_report = None

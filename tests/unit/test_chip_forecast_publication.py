@@ -30,7 +30,8 @@ from squadopt.application.fixtures_view import (
 )
 from squadopt.application.league_views import build_league_views
 from squadopt.application.strategies import PUBLISHABLE_FIELDS
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 world = world_module._world
 
@@ -244,7 +245,8 @@ def test_published_index_and_immutable_record_keep_the_same_forecast(
         advice_record_root=root,
         chip_forecast_source=source,
         **args,
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     raw = (out / "advice/101/index.json").read_bytes()
     published = json.loads(raw)["payload"]["chip_forecast"]

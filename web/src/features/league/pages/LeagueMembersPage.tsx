@@ -1,8 +1,7 @@
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { useLeagueId } from "../useLeague";
 import { Link } from "react-router";
-import { Fragment, useEffect, useState, type CSSProperties } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useShellLayout } from "../../../design/shell/layout";
@@ -11,18 +10,19 @@ import { points } from "../../../lib/format";
 import { useFixtures } from "../../fixtures/data";
 import type { FixturesPayload } from "../../fixtures/types";
 import { gameweekDeadline, useMinuteClock } from "../advice/deadline";
-import { viewerChipLines } from "../chipShape";
+import { ChipBoxes } from "../chips/ChipBoxes";
+import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
+import { useChipsLeft, type ChipsLeft } from "../chips/useChipsLeft";
+import { SECOND_CHIPS_FROM } from "../chipShape";
 import { MoveArrow } from "../components/memberIcons";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
+import { ScoreboardSection } from "../components/ScoreboardCard";
 import { useOpenRows } from "../components/useOpenRows";
-import { ViewerChips } from "../components/ViewerChips";
 import { leagueRace } from "../race/leagueRace";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";
 import { LeagueDataMissing } from "../data";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import { chipsWithPlayedWeek, type PlayedLineup } from "../live/memberLineup";
-import { entryBundleQuery } from "../forwarded/reads";
-import { LEAGUE_READ, useEntrySquad, useLeagueMembers, useLeagueScoreboard } from "../queries";
+import { useEntrySquad, useLeagueMembers, useLeagueScoreboard } from "../queries";
 import { follower, gapToLeader, leaderTotal, netWeekPoints } from "../standing";
 import type {
   EntrySquad,
@@ -38,6 +38,7 @@ import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import { useTableNow, type TableNow } from "./tableNow";
 import { betweenDeadlines } from "./betweenDeadlines";
 import { playedBoard } from "./playedBoard";
+import { usePlayedBoard } from "./usePlayedBoard";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
 
@@ -49,11 +50,13 @@ export function LeagueMembersPage() {
   const viewer = useLeagueIdentity(useLeagueId()).member;
   const query = useLeagueMembers();
   // The viewer's own squad document, only once the visitor has said who they are: it holds
-  // the bank, the free transfers and the chips. The member page shares the read.
+  // the bank and the free transfers. The member page shares the read.
   const viewerSquad = useEntrySquad(viewer?.entryId, viewer !== null);
   const fixtures = useFixtures();
-  // The scoreboard the league race is drawn from; a missing or failed read draws no race.
+  // The scoreboard the league race is drawn from; a missing or failed read draws no race. The
+  // weekly scoreboard at the bottom of the page reads it too, with the week being played.
   const scoreboard = useLeagueScoreboard();
+  const played = usePlayedBoard(scoreboard.data?.payload ?? null);
   // Re-read once a minute and at the week policy's next boundary (a deadline, a kickoff, the
   // end of a match's window), so an open page notices its deadline passing, and its top bar
   // moves on with LIVE, at the moment they come.
@@ -70,16 +73,23 @@ export function LeagueMembersPage() {
     return () => window.clearTimeout(timer);
   }, [boundary, nextBoundary]);
   const deadlinePassed = state?.planClosed === true ? state.planDeadline : null;
-  // The viewer's chips are published from before the deadline. Once it has passed, the bundle
-  // the member's page and the LIVE pill read names the chip played at it: one read, held under
-  // their key, and none at all while the week is open or nobody has said who they are.
-  const gameweek = state?.weeks.plan ?? null;
-  const viewerBundle = useQuery({
-    ...entryBundleQuery(viewer?.entryId ?? 0, gameweek),
-    enabled: viewer !== null && gameweek !== null && deadlinePassed !== null,
-    ...LEAGUE_READ,
-  });
-  const played = viewerBundle.data?.document.current_week ?? null;
+  // Who has which chips left for the next deadline, from each team's own season.
+  const view = query.data?.payload;
+  const teams = useMemo(
+    () =>
+      view === undefined || SECOND_CHIPS_FROM[view.season] === undefined
+        ? []
+        : view.members.flatMap((member) =>
+            member.member_kind === "human" ? [member.entry_id!] : [],
+          ),
+    [view],
+  );
+  const chipsLeft = useChipsLeft(
+    teams,
+    view?.season ?? "",
+    (view?.gameweek ?? 0) + (deadlinePassed === null ? 0 : 1),
+    deadlinePassed,
+  );
   // The published rows stop at the week before. While this one is played, the game's own
   // table is laid over them: one read, and none while the week is open.
   const tableNow = useTableNow(
@@ -106,23 +116,23 @@ export function LeagueMembersPage() {
     <LeagueMembersView
       envelope={query.data}
       viewerSquad={viewer !== null ? (viewerSquad.data ?? null) : null}
-      viewerSquadPending={viewer !== null && viewerSquad.isPending}
       fixtures={fixtures.data ?? null}
       deadlinePassed={deadlinePassed !== null}
       now={now}
-      viewerPlayedWeek={
-        deadlinePassed !== null && played !== null && played.gameweek === gameweek ? played : null
-      }
+      chipsLeft={teams.length > 0 ? chipsLeft : null}
       scoreboard={scoreboard.isError ? null : (scoreboard.data?.payload ?? null)}
       tableNow={tableNow}
-    />
+    >
+      <ScoreboardSection played={played} />
+    </LeagueMembersView>
   );
 }
 
 /**
  * The league table, as D-Lig draws it: the gameweek and its deadline in the top bar (with
  * the viewer's score bug), the league's name over the table as the page's one focal point,
- * and beside it the viewer's chips and the member right behind the viewer.
+ * the chips each team still has in it, and under it the member right behind the viewer, then
+ * the league race and the weekly scoreboard.
  *
  * Every figure is a published one or arithmetic on published ones: the week net of that
  * week's hit, and the gap to the leader's total. An unknown number is a dash, never 0.
@@ -178,31 +188,31 @@ function Podium({
 export function LeagueMembersView({
   envelope,
   viewerSquad = null,
-  viewerSquadPending = false,
   fixtures = null,
   deadlinePassed = false,
-  viewerPlayedWeek = null,
+  chipsLeft = null,
   scoreboard = null,
   tableNow = null,
   now,
+  children,
 }: {
   envelope: LeagueViewEnvelope<LeagueMembers>;
   /** The game's table laid over the published rows, while the week is being played. */
   tableNow?: TableNow | null;
   /** The published scoreboard the league race is drawn from; none, no race. */
   scoreboard?: Scoreboard | null;
-  /** The viewer's own squad document, for the bank, the free transfers and the chips. */
+  /** The viewer's own squad document, for the bank and the free transfers. */
   viewerSquad?: LeagueViewEnvelope<EntrySquad> | null;
-  /** That document is still being read, so its chips may yet land beside the table. */
-  viewerSquadPending?: boolean;
   fixtures?: FixturesPayload | null;
   /** The calendar's deadline for this gameweek has passed. */
   deadlinePassed?: boolean;
   now?: number;
-  /** The viewer's week played at that deadline, once read: the chip it names was played. */
-  viewerPlayedWeek?: Pick<PlayedLineup, "active_chip" | "gameweek"> | null;
+  /** The chips each team has left, by entry id; null where the season's chips are not known. */
+  chipsLeft?: ChipsLeft | null;
+  /** What closes the page under the race: the weekly scoreboard, where the page reads it. */
+  children?: ReactNode;
 }) {
-  const { locale, messages } = useLanguage();
+  const { language, locale, messages } = useLanguage();
   const leagueId = useLeagueId();
   const copy = messages.leagueMembers;
   const viewer = useLeagueIdentity(leagueId).member;
@@ -220,11 +230,6 @@ export function LeagueMembersView({
     viewerRow && viewerSquad?.payload.entry.entry_id === viewerRow.entry_id
       ? viewerSquad.payload
       : null;
-  const chips = squad
-    ? viewerChipLines(
-        viewerPlayedWeek ? { ...squad, ...chipsWithPlayedWeek(squad, viewerPlayedWeek) } : squad,
-      )
-    : null;
   const state = memberWeekPolicy(view, now === undefined ? null : fixtures, scoreboard, now ?? 0);
   const deadline = state.planDeadline ?? gameweekDeadline(fixtures, view.season, view.gameweek);
   // The heading and the coming deadline follow the same policy as the member page.
@@ -292,6 +297,11 @@ export function LeagueMembersView({
                   <span className="visually-hidden">{copy.movement}</span>
                 </th>
                 <th scope="col">{copy.team}</th>
+                {phone || chipsLeft === null ? null : (
+                  <th scope="col" className={styles.chips}>
+                    {CHIP_CALENDAR_COPY[language].left}
+                  </th>
+                )}
                 {phone ? null : (
                   <th scope="col" className={styles.week}>
                     <span aria-hidden="true">{scoredLabel}</span>
@@ -317,6 +327,7 @@ export function LeagueMembersView({
                 const isViewer = member === viewerRow;
                 const net = netWeekPoints(member);
                 const gap = gapToLeader(lead, member);
+                const left = chipsLeft?.get(member.entry_id!);
                 const open = phone && fold.isOpen(member.entry_id!);
                 const detailsId = `league-member-${member.entry_id}-details`;
                 const gapCell =
@@ -359,8 +370,22 @@ export function LeagueMembersView({
                               </span>
                             ) : null}
                           </span>
+                          {phone && left !== undefined ? (
+                            <span className={styles.phoneChips}>
+                              {left ? (
+                                <ChipBoxes left={left} />
+                              ) : (
+                                `${CHIP_CALENDAR_COPY[language].left} —`
+                              )}
+                            </span>
+                          ) : null}
                         </div>
                       </td>
+                      {phone || chipsLeft === null ? null : (
+                        <td className={styles.chips}>
+                          {left ? <ChipBoxes left={left} places /> : left === null ? "—" : null}
+                        </td>
+                      )}
                       {phone ? null : (
                         <td className={`${styles.week} num`}>{net === null ? "—" : count(net)}</td>
                       )}
@@ -400,44 +425,40 @@ export function LeagueMembersView({
               })}
             </tbody>
           </table>
+
+          {chaser ? (
+            <p className={styles.chaser}>
+              {copy.followerLabel}{" "}
+              <strong>
+                {chaser.member.manager_name ?? chaser.member.team_name ?? copy.unknownMember}
+              </strong>
+              {/* Without both totals there is no distance to state, only the name. */}
+              {chaser.behind === null ? (
+                "."
+              ) : (
+                <>
+                  ,{" "}
+                  {chaser.behind === 0
+                    ? copy.followerLevel
+                    : copy.followerBehind(count(chaser.behind))}
+                </>
+              )}
+            </p>
+          ) : null}
         </section>
 
-        {/* It stands empty during the read, so the table does not narrow when the chips land. */}
-        {chips || chaser || viewerSquadPending ? (
-          <div className={styles.side}>
-            {chips ? <ViewerChips chips={chips} /> : null}
-            {chaser ? (
-              <p className={styles.chaser}>
-                {copy.followerLabel}{" "}
-                <strong>
-                  {chaser.member.manager_name ?? chaser.member.team_name ?? copy.unknownMember}
-                </strong>
-                {/* Without both totals there is no distance to state, only the name. */}
-                {chaser.behind === null ? (
-                  "."
-                ) : (
-                  <>
-                    ,{" "}
-                    {chaser.behind === 0
-                      ? copy.followerLevel
-                      : copy.followerBehind(count(chaser.behind))}
-                  </>
-                )}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* The league race, from the scoreboard the page reads for it, across both columns. */}
+        {/* The league race, from the scoreboard the page reads for it. */}
         {race ? (
           <div className={styles.race}>
             <LeagueRaceCard
               race={race}
               members={view.members}
-              initialEntry={viewerRow?.entry_id ?? null}
+              viewerEntry={viewerRow?.entry_id ?? null}
             />
           </div>
         ) : null}
+
+        {children}
       </div>
     </div>
   );

@@ -141,6 +141,9 @@ deadlines from the public bootstrap and starts at most one weekly run
 - **#1093** gets the run's start line, its end line with its duration and peak memory, and an
   alarm naming the run and the stage when a run is refused, fails or ends late, when the final
   run's window was missed, and once a UTC day while the gate cannot decide (D6).
+- **One season at a time.** A run takes its gameweek from the bootstrap and its season from the
+  site data in the checkout. While the two are for different seasons the gate refuses, names
+  both and starts nothing; no option passes this ("The season's end").
 - **Each run's duration and peak memory** go into `data/logs/weekly/measurements.jsonl`, one
   JSON line per run, and into the tick's journal.
 
@@ -484,7 +487,7 @@ first week's lines are posted on #1243. The host moves to a Cloud VPS 8 (8 vCPU,
 the final run does not fit its 4 h lead (its line says `"late": true`: it ended less than
 1.75 h, GW8's release, before the deadline) or memory runs out (swap in use, or a worker
 killed). After the move, run `provision.sh` again: it sets `WEEKLY_WORKERS` to the new count
-of cores.
+of cores, and it turns the timer on, which between seasons stays off ("The season's end").
 
 ## Backups and alerts
 
@@ -503,19 +506,21 @@ FPL serves only the present, so a lost capture cannot be taken again.
     and reads a fifth of the data back on Sundays.
   - A success writes `/var/lib/squadopt/backup/last-success`. A failure sends an alert.
 - **The watch** (`squadopt-watch`, every five minutes) sends an ntfy alert when a check turns
-  bad, again once a day while it stays bad, and once when it is good again:
+  bad, again once a day while it stays bad (between seasons the `run` and `timer` alerts once a
+  week), and once when it is good again:
 
   A failed delivery is retried on the next pass, including a recovery notice. Only a successful
-  delivery starts the daily repeat interval. A pass with a failed delivery exits non-zero and
-  sends no success ping to healthchecks.io.
+  delivery starts the repeat interval. A pass with a failed delivery exits non-zero and sends no
+  success ping to healthchecks.io.
 
   | Alert | What it means, and what to do |
   | --- | --- |
   | `backend` | `/ready` has not answered 200 for 5 minutes. Read `docker ps` and `docker logs squadopt-api-1`. |
   | `disk` | The root file system is over 80 % full. Read `du -sh /root/squadopt/* /srv/squadopt/weekly/data/*`. |
   | `backup` | No backup in 36 hours, or none yet. Read `journalctl -u squadopt-backup`. |
-  | `run` | The newest weekly run ended with a non-zero exit; the alarm on #1093 names its stage. Read its log. |
-  | `timer` | `weekly-schedule.timer` has been off for 3 hours, so no run can start. Start it once no release by hand is running. |
+  | `run` | The newest weekly run ended with a non-zero exit; the alarm on #1093 names its stage. Read its log. While no cached deadline lies ahead, no later run can replace it, so the alert comes at default priority and once a week. |
+  | `timer` | `weekly-schedule.timer` has been off for 3 hours, so no run can start. Start it once no release by hand is running. While no cached deadline lies ahead, the alert says instead that the season is over, at default priority and once a week: leave the timer off until the next season's gameweek 1 is published by hand and its deadline has passed ("The season's end"). |
+  | `gate` | `weekly-schedule.service` failed, or its state could not be read: a refused tick, a failed pre-run hook or a failed run. Read `journalctl -u weekly-schedule`. After the season's last deadline every tick refuses: stop the timer ("The season's end"). |
   | `capture` | A deadline is 3 hours away and nothing was captured since the deadline before, or the cached deadlines cannot be read. Check the gate's journal and bootstrap cache now: a missing capture cannot be taken after the deadline. |
 
 - **From outside**, healthchecks.io expects a ping from every watch pass and every backup, and
@@ -570,6 +575,188 @@ restic check --read-data
 Then compare checksums with the live stores (for example `sha256sum` over a capture's files),
 and copy back only what was lost, as the squadopt user. `restic find <name>` finds one file.
 
+## The season's end
+
+After the season's last deadline the gate has no gameweek to decide. Every tick, every 15
+minutes, prints `Refused: No gameweek deadline lies ahead of <now> in the bootstrap.` and exits
+2, which leaves `weekly-schedule.service` failed and sends #1093 the refused alarm once a UTC
+day. No run starts after that deadline, so no weekly capture holds the last gameweek's live
+document once the game has checked it, and the forecast record's last week stays unchecked.
+The scoreboard's nets, the league table's week, the advice history and the settled outcomes
+never take that gameweek's final score either; nothing here settles them. A person stops the
+timer, takes the season-end capture and settles the forecast record from it, in this order:
+
+1. **Stop the timer once the last deadline has passed.** The gate has nothing left to start
+   this season. Left on, every tick refuses, and the watch's `gate` alert can come and clear
+   around each tick, since a watch pass that finds a tick running reads it as good. Stop the
+   ticks, wait until no tick is running (a running tick shows `activating` and goes on to its
+   end), then clear the failed state:
+
+   ```sh
+   sudo systemctl disable --now weekly-schedule.timer
+   while [ "$(systemctl is-active weekly-schedule.service)" = activating ]; do sleep 5; done
+   sudo systemctl reset-failed weekly-schedule.service
+   ```
+
+   The watch then sends one `SquadOpt gate: resolved` notice if a `gate` alert was out. For the
+   stopped timer it sends only the `timer` alert, after 3 hours and again once a week, at
+   default priority: the season is over, and the timer stays off until the next season's
+   gameweek 1 is published by hand and its deadline has passed. If the season's last weekly run
+   ended with a non-zero exit, its `run` alert goes on as well, also once a week and at default
+   priority, since no later run replaces it. #1093 gets no more refused alarms.
+
+   Leave the timer stopped until a person starts the next season, as the end of this section
+   says. Started earlier, it starts no run: once the next season's deadlines are in the
+   bootstrap the gate still refuses, because the site data in its checkout is for the old
+   season, and it names both. A run of `provision.sh` (a move to a larger host, the live
+   browser) turns the timer on again; between seasons, run the three commands above right after
+   it. If a tick ran after the game opened the next season, that season's deadlines are in the
+   gate's cached bootstrap, and both alerts come as they do in a season: every day, at high
+   priority, the `timer` alert asking for the timer. Until the next season's start below, leave
+   the timer off all the same.
+2. **Wait for the check, and no longer.** The game checks the last gameweek many hours after
+   its last match ("What a tick does"), when the bootstrap's `finished` and `data_checked`
+   flags for it turn true
+   ([Which days those two land on](../../docs/deployment_runbook.md#which-days-those-two-land-on);
+   its `curl` check is for the PC, since the host has no bare `python`).
+   The command in step 3 is itself the check: until both flags are true it refuses with
+   `the game does not yet call gameweek 38 finished and checked` and writes nothing, so
+   running it early is harmless. Running it late is not: the game serves only its present
+   season, and once the next season's deadlines are in the bootstrap the command refuses for
+   good and no capture can hold this season's last gameweek. Take it the day the check lands.
+3. **Take the capture on this host.** Check that no tick is running (anything but `active` or
+   `activating`), bring the checkout to develop as the gate does before a run, note its
+   commit, and take the capture as `squadopt`:
+
+   ```sh
+   systemctl is-active weekly-schedule.service
+   sudo -u squadopt -H git -C /srv/squadopt/weekly pull -q --ff-only
+   sudo -u squadopt -H git -C /srv/squadopt/weekly log -1 --oneline
+   sudo -u squadopt -H bash -c 'cd /srv/squadopt/weekly && .venv/bin/python -m scripts.capture_season_end'
+   ```
+
+   The capture lands in `data/snapshots` beside the weekly captures. The command reads the
+   stores and the league list the weekly run reads, takes one capture, reads it back through
+   its checksums and as the forecast record reads it, and on success prints one line that
+   starts `Season-end capture <id>`. That `<id>` is the one the steps below copy and settle.
+   Otherwise it exits 1 with one of three lines:
+
+   - `No capture:` refuses before anything is written.
+   - `No season-end capture:` stopped while the capture read or wrote, and left no capture
+     to use. When its reason names a member's or a league's document, take the game's own
+     documents only, which are all the forecast record and the crowd transfer reading read:
+
+     ```sh
+     sudo -u squadopt -H bash -c 'cd /srv/squadopt/weekly && .venv/bin/python -m scripts.capture_season_end --without-members'
+     ```
+
+   - `<id> was written to ..., but it is not the season-end capture:` names what the written
+     capture lacks. It stays in `data/snapshots`, and that id is never copied or settled.
+     Take another one later, unless the line says the capture can no longer be taken. A line
+     on standard output that starts `forecast record: gameweek N` says why that week's live
+     document did not read.
+
+   The capture does not reach the backend, which serves its release package ("The advice
+   backend").
+4. **Check the backup's copy** after a nightly backup (23:30Z) that started after the command
+   printed its `Season-end capture <id>` line, as root. It must list the capture's
+   `payloads` and `metadata.json`, which the capture writes first and last:
+
+   ```sh
+   set -a; . /etc/squadopt/backup.env; set +a
+   restic ls latest --tag nightly /srv/squadopt/weekly/data/snapshots/<id>
+   ```
+
+5. **Copy it to the PC**, in Git Bash from the main checkout's root, the checkout whose
+   `data/` is the PC's data folder (never a worktree, whose `data/` goes with it), and keep the
+   host's copy:
+
+   ```sh
+   ssh root@<ip> tar -C /srv/squadopt/weekly -czf - data/snapshots/<id> | tar -xzf -
+   ```
+
+   The crowd transfer reading, made once gameweek 38 is settled and checked in the public
+   record, looks for every file the forecast record names in three copies: the PC's `data/`,
+   this host's, and every snapshot of the backup. A file absent from all three, or failing its
+   checksums in all three, is lost, and the reading stops with no result
+   ([its declaration](../../docs/research/crowd_transfer_prereg.md#a-file-that-is-lost)).
+6. **Settle the forecast record on the PC**, in Git Bash, in a worktree of `origin/develop`,
+   with the worktree's code and the main checkout's venv and data. Python needs the
+   worktree's Windows path, which `pwd -W` prints; the first command must print the
+   worktree's `src\squadopt\__init__.py`:
+
+   ```sh
+   PYTHONPATH="$(pwd -W)/src;$(pwd -W)" <main checkout>/.venv/Scripts/python.exe -c "import squadopt; print(squadopt.__file__)"
+   PYTHONPATH="$(pwd -W)/src;$(pwd -W)" <main checkout>/.venv/Scripts/python.exe -m scripts.settle_forecast_record \
+       --record web/public/data/2026-27/forecast-record.json \
+       --snapshot-root <main checkout>/data/snapshots --snapshot-id <id> --dry-run
+   ```
+
+   The dry run reads the capture through its checksums and prints one line for each recorded
+   week, from gameweek 6 to gameweek 38, then `Dry run: nothing written.` The capture shows
+   every week checked, so it becomes the outcome capture of each of them: every week's line
+   must read `gameweek N: outcome from <id>, checked`. A line that ends `not yet checked`
+   means this is not the season-end capture. Run it again without `--dry-run` and open a pull
+   request with the changed record.
+7. **Release it and read it back.** Once the record's pull request is merged, release the site
+   from the main checkout as a fix of gameweek 38
+   ([one command](../../docs/deployment_runbook.md#release-in-one-command)), with no settled
+   gameweek: the record changes nothing a settled release verifies.
+
+   ```sh
+   sh scripts/release/ship.sh <record PR> site-2026-27-gw38-fix<N> release/gw38-fix<N> <stamp> '<summary>'
+   ```
+
+   `<N>` is the next unused fix of gameweek 38, and `<stamp>` is the `generated_at_utc` of
+   `web/public/data/leagues.json` on develop, which the record's pull request leaves as it is.
+   Then read the public record, the copy the crowd transfer reading reads. It must print
+   `('<id>', True)`:
+
+   ```sh
+   curl -s https://squadopt.mymandev.com/data/2026-27/forecast-record.json \
+     | python -c "import json,sys; w=[g for g in json.load(sys.stdin)['payload']['gameweeks'] if g['gameweek']==38]; print(w and (w[0]['actual_snapshot_id'], w[0]['actual_checked']))"
+   ```
+
+**The next season's start is a person's, and so is starting the timer again for it.** The
+weekly command serves gameweeks 2 to 38, so the gate cannot start a season's first gameweek, and
+it has no option to pass its refusal between two seasons. For this host the order is:
+
+1. Decide gameweek 1 and publish it by hand
+   ([the opening week's runbook](../../docs/opening_week_runbook.md)). The published site data
+   then names the new season.
+2. Bring this host's checkout to it. The gate pulls only when it starts a run, so until a person
+   does this it goes on refusing. Check first that no tick is running, as before the capture:
+
+   ```sh
+   sudo -u squadopt -H git -C /srv/squadopt/weekly pull -q --ff-only
+   ```
+
+3. Start the timer once gameweek 1's deadline has passed. Before that deadline the gate would
+   start gameweek 1's runs, which the weekly command refuses:
+
+   ```sh
+   sudo systemctl enable --now weekly-schedule.timer
+   ```
+
+   If the old season's last weekly run failed, its `run` alert then comes every day at high
+   priority again, until gameweek 2's first run replaces it.
+
+The gate then starts gameweek 2's runs by itself, the first once gameweek 1 is over. Two things
+they use do not come with the pull, so see to both before that:
+
+- **The entry registry for the new season's leagues.** The leagues are listed in
+  `config/leagues.json`, which is tracked, so a change to the list comes with a pull. The
+  registry, `data/entries/registry.json`, is this host's own: until it is seeded from every
+  listed league, a run stops at its capture stage, and its refusal names the seed command
+  ([the weekly runbook](../../docs/weekly_runbook.md)).
+- **Gameweek 1's capture**, if it was taken on the PC. Send it here the way step 6 of the setup
+  sends the stores. The nightly backup then holds it, and the runs can settle gameweek 1's
+  outcomes, for which they need a capture from before its deadline:
+
+  ```sh
+  tar -czf - data/snapshots/<id> | ssh root@<ip> /usr/local/sbin/squadopt-receive
+  ```
+
 ## Stop it
 
 - `sudo systemctl disable --now weekly-schedule.timer` stops the ticks; a tick already running
@@ -593,3 +780,7 @@ and copy back only what was lost, as the squadopt user. `restic find <name>` fin
   cutover, the way back and a release by hand from the PC are a person's.
 - **A release that stopped**, as above, a backend move that stopped (its result names the
   step), and a final run the gate reports missed (an alarm on #1093, exit 3).
+- **The season's end and the next one's start**: stopping the timer after the last deadline,
+  the season-end capture and its copies, the forecast record's last settle and its release, the
+  next season's first gameweek and its leagues, and starting the timer again once that
+  gameweek's deadline has passed ("The season's end").

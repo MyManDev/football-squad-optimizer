@@ -159,7 +159,7 @@ function renderView(
 
 async function pressCompute(): Promise<void> {
   await act(async () => {
-    screen.getByRole("button", { name: "Hesapla" }).click();
+    screen.getByRole("button", { name: "Haftanın planını çıkar" }).click();
     await Promise.resolve();
   });
 }
@@ -191,7 +191,7 @@ describe("a selection nobody published, with the service answering", () => {
       await waitFor(() => expect(container).toHaveTextContent(copy.computeDone));
       expect(screen.getByText(PLAN_SHOWN)).toBeVisible();
     } else {
-      expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
       expect(container).not.toHaveTextContent(copy.computeDone);
     }
   });
@@ -220,7 +220,7 @@ describe("a selection nobody published, with the service answering", () => {
       });
       expect(read).toHaveBeenCalledTimes(1);
       expect(screen.queryByText(PLAN_SHOWN)).toBeNull();
-      expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
       expect(container).not.toHaveTextContent(copy.computeFailed);
       expect(container).not.toHaveTextContent(computeCopy.failures.ANSWER_OTHER_CAPTURE!);
     },
@@ -262,10 +262,8 @@ describe("a selection nobody published, with the service answering", () => {
     const { container } = renderView(link, new RecordingClient(() => ({ kind: "unavailable" })), {
       adviceIssue: "not-listed",
     });
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    expect(container).toHaveTextContent(computeCopy.notPrecomputed);
-    // The invitation is all the note says: nothing about how long a computation takes.
-    expect(screen.getByRole("note").textContent).toBe(computeCopy.notPrecomputed);
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
+    expect(screen.queryByRole("note")).toBeNull();
     expect(container).not.toHaveTextContent(copy.publicationStates["not-listed"].title);
     expect(container).not.toHaveTextContent(computeCopy.notComputable);
   });
@@ -275,9 +273,8 @@ describe("a selection nobody published, with the service answering", () => {
       adviceIssue: "not-listed",
       capabilities: null,
     });
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeDisabled();
     expect(container).toHaveTextContent(copy.publicationStates["not-listed"].title);
-    expect(container).not.toHaveTextContent(computeCopy.notPrecomputed);
   });
 
   it.each(["missing", "other-season"] as const)(
@@ -491,14 +488,11 @@ describe("a published selection, with the service answering", () => {
       source: "api-cache",
       envelope: mockEntryAdviceChipEnvelope(ENTRY, "bboost"),
     }));
-    const { container } = renderView("chip=bboost", client, {
+    renderView("chip=bboost", client, {
       capabilities: { ...CAPABILITIES, chipsByEntry: { [ENTRY]: ["bboost"] } },
     });
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
-    // Neither a measured duration nor a sentence saying none was measured: the note only
-    // invites the press.
-    expect(container).not.toHaveTextContent("hesaplama süresi ölçülmedi");
-    expect(screen.getByRole("note").textContent).toBe(computeCopy.notPrecomputed);
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
+    expect(screen.queryByRole("note")).toBeNull();
     await pressCompute();
     expect(client.requests[0]).toMatchObject({ chip: "bboost" });
     await waitFor(() =>
@@ -512,7 +506,7 @@ describe("a published selection, with the service answering", () => {
   it("is shown at once with no request, and Hesapla can still recompute it", async () => {
     const client = new RecordingClient(() => ({ kind: "unavailable" }));
     const read = vi.spyOn(client, "readAdvice");
-    const { container } = renderView("", client, {
+    renderView("", client, {
       advice: mockEntryAdviceEnvelope(ENTRY, "saf-puan", 1),
       computeService: "ready",
     });
@@ -521,10 +515,9 @@ describe("a published selection, with the service answering", () => {
     });
     expect(read).not.toHaveBeenCalled();
     expect(client.requests).toEqual([]);
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled();
     // A published plan needs no note beside the button.
     expect(screen.queryByRole("note")).toBeNull();
-    expect(container).not.toHaveTextContent(computeCopy.notPrecomputed);
   });
 
   it("keeps a chosen chip published-only", () => {
@@ -538,7 +531,7 @@ describe("a published selection, with the service answering", () => {
       },
     };
     renderView("chip=wildcard", new RecordingClient(() => ({ kind: "unavailable" })), { index });
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeDisabled();
     expect(screen.queryByRole("note")).toBeNull();
   });
 });
@@ -599,10 +592,12 @@ describe("a bundle built with an origin whose service is down", () => {
     expect(calls.filter((url) => url.startsWith(service))).toEqual([
       `${service}/api/v1/leagues/${INDEX.league_id}/capabilities`,
     ]);
-    // The only other reads are the site's own published documents: the calendar, which says
-    // whether the advised gameweek's deadline has passed, and the league's scoreboard, for
-    // the card of the member's latest finished week. Neither is a service.
+    // The only other reads are on the site's own origin: the calendar, which says whether the
+    // advised gameweek's deadline has passed, the league's scoreboard, for the card of the
+    // member's latest finished week, and the FPL forwarder's players route, for each player's
+    // newest flag and price. None is the advice service.
     expect(calls.filter((url) => !url.startsWith(service)).sort()).toEqual([
+      "/api/v1/fpl/players",
       "/data/fixtures.json",
       "/data/league/scoreboard.json",
     ]);
@@ -612,7 +607,6 @@ describe("a bundle built with an origin whose service is down", () => {
     expect(container).toHaveTextContent(PLAN_SHOWN);
     expect(screen.queryByRole("alert")).toBeNull();
     // An unpublished selection stays the static dead end: nothing pretends to compute.
-    expect(container).not.toHaveTextContent(computeCopy.notPrecomputed);
 
     await pressCompute();
     await waitFor(() => expect(container).toHaveTextContent(copy.computeStaticFallback));
@@ -631,9 +625,10 @@ describe("a bundle built with an origin whose service is down", () => {
     const { container } = open();
     await screen.findByRole("heading", { level: 1 });
     await waitFor(() => expect(container).toHaveTextContent(PLAN_SHOWN));
-    // No service is asked anything. The reads are the site's own published calendar and the
-    // league's scoreboard.
+    // No service is asked anything. The reads are the site's own published calendar, the
+    // league's scoreboard and the FPL forwarder's players route on the same origin.
     expect(fetched.mock.calls.map((call) => String((call as unknown[])[0])).sort()).toEqual([
+      "/api/v1/fpl/players",
       "/data/fixtures.json",
       "/data/league/scoreboard.json",
     ]);
@@ -665,9 +660,9 @@ describe("a bundle built with an origin whose service is down", () => {
     );
     stubStaticTree();
     open("window=5");
-    // The note invites the press and says nothing more.
-    expect(await screen.findByText(computeCopy.notPrecomputed)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hesapla" })).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeEnabled(),
+    );
   });
 
   it("computes nothing, and keeps the published plan, when the service works from another capture", async () => {
@@ -693,7 +688,9 @@ describe("a bundle built with an origin whose service is down", () => {
     const { container } = open();
     // A published plan on the page leaves Hesapla off only for a service on another capture.
     await waitFor(() => expect(container).toHaveTextContent(PLAN_SHOWN));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Hesapla" })).toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Haftanın planını çıkar" })).toBeDisabled(),
+    );
     expect(container).toHaveTextContent(PLAN_SHOWN);
     expect(screen.queryByRole("note")).toBeNull();
   });

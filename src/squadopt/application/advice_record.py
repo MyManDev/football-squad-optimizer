@@ -46,7 +46,6 @@ What it deliberately does not do: score anything, compare anything, or read the 
 ledger. It records; a review page is a separate piece of work reading these documents.
 """
 
-import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
@@ -56,8 +55,9 @@ from pathlib import Path
 from typing import Final
 
 from squadopt.application.entries import EntryPicks
-from squadopt.application.ports.league_document_writer import LeagueDocumentWriter
+from squadopt.application.ports.advice_records import AdviceRecordFiles
 from squadopt.data._long_paths import addressable
+from squadopt.data.digests import sha256_of_bytes as _sha256
 from squadopt.data.errors import DataError
 from squadopt.data.source_revision import is_source_revision, source_revision
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
@@ -477,10 +477,6 @@ def scoring_document(
         "scoring_complete": bool(starting_xi and bench and captain is not None),
         "advice_sha256": _sha256(encoded),
     }
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def _players_block(
@@ -1173,7 +1169,7 @@ def _deadline_instant(deadline_utc: str) -> datetime:
 
 
 def record_member_advice(
-    root: Path, record: Mapping[str, object], *, document_writer: LeagueDocumentWriter
+    root: Path, record: Mapping[str, object], *, advice_records: AdviceRecordFiles
 ) -> Path:
     """Freeze one member's publish. The same advice is a no-op; different advice is refused.
 
@@ -1226,7 +1222,7 @@ def record_member_advice(
         if not _is_replay(recorded, record):
             raise AdviceRecordConflictError(_conflict(directory, recorded, record))
 
-    document_writer.write_advice_record(directory, record, payload, check_existing)
+    advice_records.write_record(directory, record, payload, check_existing)
     return directory
 
 

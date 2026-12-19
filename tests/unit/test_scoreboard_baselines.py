@@ -13,7 +13,8 @@ from squadopt.application.scoreboard_baselines import baseline_score, human_base
 from squadopt.data.snapshots import read_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD, live_payload
 from squadopt.live import LedgerEntry
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 world = _world
 
@@ -174,7 +175,7 @@ def test_unusable_captures_do_not_supply_human_rows(baseline_world, tmp_path, in
             settled, metadata=replace(settled.metadata, captured_at_utc="2026-08-31T00:00:00Z")
         )
     else:
-        entry = replace(entry, season="2023-24")
+        entry = replace(entry, season="2024-25")
     assert rows_for((entry, (pre, settled), evidence), evidence_root=tmp_path) == {}
 
 
@@ -279,7 +280,8 @@ def publication_world(baseline_world, tmp_path):
             gameweek=2,
             season=entry.season,
             summary_root=tmp_path / "summaries",
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
     registry = tmp_path / "registry.json"
     registry.write_text(
@@ -309,7 +311,9 @@ def test_publication_reads_verified_baselines_without_mutating_sources(publicati
 
     request, ledger = publication_world
     before = {p.name: p.read_bytes() for p in ledger.iterdir()}
-    result = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER)
+    result = publish_scoreboard(
+        request, league_documents=LEAGUE_DOCUMENTS, capture_reader=FILE_CAPTURE_READER
+    )
     week = result.document["payload"]["gameweeks"][1]
     row = week["comparisons"][3]
     assert row["net"] == 24
@@ -327,7 +331,9 @@ def test_corrupt_evidence_keeps_last_publication(publication_world, tmp_path, mo
     from squadopt.features.evidence_artifact import read_player_evidence_artifact
 
     request, _ = publication_world
-    target = publish_scoreboard(request, document_writer=LEAGUE_DOCUMENT_WRITER).target
+    target = publish_scoreboard(
+        request, league_documents=LEAGUE_DOCUMENTS, capture_reader=FILE_CAPTURE_READER
+    ).target
     before = target.read_bytes()
     evidence_root = tmp_path / "evidence"
     evidence_root.mkdir()
@@ -341,6 +347,8 @@ def test_corrupt_evidence_keeps_last_publication(publication_world, tmp_path, mo
     )
     with pytest.raises(DataError, match="checksum"):
         publish_scoreboard(
-            replace(request, evidence_root=evidence_root), document_writer=LEAGUE_DOCUMENT_WRITER
+            replace(request, evidence_root=evidence_root),
+            league_documents=LEAGUE_DOCUMENTS,
+            capture_reader=FILE_CAPTURE_READER,
         )
     assert target.read_bytes() == before

@@ -31,6 +31,7 @@ Two steps, because the solve must run the code that published the week:
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import sys
 import tempfile
@@ -38,7 +39,7 @@ from pathlib import Path
 
 
 def _solve(arguments: argparse.Namespace) -> int:
-    # Only names the solving commit already has: this step runs that commit's code.
+    # The operator runs this script with the publishing commit first on PYTHONPATH.
     from squadopt.application.league_publication import (
         LeaguePublicationRequest,
         prepare_tracked_baselines,
@@ -57,7 +58,12 @@ def _solve(arguments: argparse.Namespace) -> int:
             handoff_path=arguments.handoff,
             menu="device",
         )
-        baselines = prepare_tracked_baselines((request,))
+        options = {}
+        if "capture_reader" in inspect.signature(prepare_tracked_baselines).parameters:
+            from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+
+            options["capture_reader"] = FILE_CAPTURE_READER
+        baselines = prepare_tracked_baselines((request,), **options)
     document = {
         "snapshot_id": baselines.snapshot_id,
         "records": {str(entry): record for entry, record in sorted(baselines.records.items())},
@@ -73,7 +79,7 @@ def _solve(arguments: argparse.Namespace) -> int:
 
 def _record(arguments: argparse.Namespace) -> int:
     from squadopt.application.advice_record import mark_rebuilt_baseline, record_member_advice
-    from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+    from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 
     document = json.loads(arguments.input.read_text(encoding="utf-8"))
     if document.get("snapshot_id") != arguments.shown_capture:
@@ -98,7 +104,7 @@ def _record(arguments: argparse.Namespace) -> int:
         )
     # Every record is checked before the first one is written.
     for record in marked:
-        print(record_member_advice(arguments.root, record, document_writer=LEAGUE_DOCUMENT_WRITER))
+        print(record_member_advice(arguments.root, record, advice_records=ADVICE_RECORDS))
     print(f"recorded {len(marked)} rebuilt baselines")
     return 0
 

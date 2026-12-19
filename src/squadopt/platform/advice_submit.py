@@ -66,13 +66,13 @@ from squadopt.platform.advice_read import (
     AdviceRequestContext,
     ResolvedAdviceRequest,
 )
-from squadopt.platform.advice_runs import FileRunStore, RunTransaction
-from squadopt.platform.advice_runs import RunAdmissionError as RunAdmissionError
 from squadopt.platform.api_contract import (
     ApiCommandRequest,
     BackendApiContractError,
     validate_idempotency_key,
 )
+from squadopt.platform.backend.run_admission import FileRunAdmissionStore, RunTransaction
+from squadopt.platform.backend.run_admission import RunAdmissionError as RunAdmissionError
 from squadopt.platform.jobs_contract import AdviceJob
 from squadopt.platform.queue_contracts import IdempotencyConflictError as IdempotencyConflictError
 from squadopt.platform.queue_contracts import JobProgress
@@ -225,7 +225,7 @@ class AdviceSubmitService:
         job_progress: Callable[[AdviceJob], JobProgress | None] | None = None,
         prepare_inputs: Callable[[AdviceRequestContext, int], None] | None = None,
         max_open_jobs: int | None = None,
-        runs: FileRunStore | None = None,
+        runs: FileRunAdmissionStore | None = None,
     ) -> None:
         if max_open_jobs_per_client < 1:
             raise ValueError("max_open_jobs_per_client must be at least 1.")

@@ -10,7 +10,7 @@
  * anywhere else, such as a preview address or the end-to-end suite's local server.
  */
 import { LANGUAGE_STORAGE_KEY } from "../i18n/LanguageProvider";
-import { isMemberTool } from "../lib/leagueAddresses";
+import { CHIP_FINDER_ADDRESS, isMemberTool } from "../lib/leagueAddresses";
 import { isUsageAdmin } from "./usageAdminFlag";
 
 export type UsageStep = "open" | "tool" | "picker_shown" | "picker_claimed" | "device_solve";
@@ -33,10 +33,12 @@ const LEAGUE_ADDRESS = /^\/league(?:\/\d+)?(\/members(?:\/([^/]+)(?:\/([^/]+))?)
 export function usagePlace(pathname: string): UsagePlace {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return { page: "entry", tool: "" };
+  if (path === CHIP_FINDER_ADDRESS) return { page: "entry", tool: "chips" };
   if (path === "/fixtures") return { page: "fixtures", tool: "fixtures" };
   if (path === "/contribute") return { page: "contribute", tool: "" };
   if (/^\/entry\/[^/]+$/.test(path)) return { page: "team", tool: "week" };
   if (/^\/entry\/[^/]+\/live$/.test(path)) return { page: "team", tool: "live" };
+  if (/^\/entry\/[^/]+\/chips$/.test(path)) return { page: "team", tool: "chips" };
   if (/^\/entry\/[^/]+\/(?:decisionopt|llmopt)$/.test(path)) {
     return { page: "llmopt", tool: "llmopt" };
   }

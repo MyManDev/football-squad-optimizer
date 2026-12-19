@@ -66,6 +66,7 @@ from squadopt.application.advice_menu import (
 )
 from squadopt.application.football_participation import INHERITED_ZERO_LIMIT, participation_summary
 from squadopt.application.football_roles import role_forecast_summary
+from squadopt.application.player_names import with_game_short_names
 from squadopt.contracts.injuries import require_official_injury_source
 from squadopt.contracts.league import LEAGUE_VIEW_CONTRACT_VERSION
 from squadopt.contracts.llmopt_run import workflow_enabled
@@ -654,6 +655,9 @@ def build_advice_compute(
             )
         if workflow_enabled(spec.window, master=llmopt_vnext, three_week=llmopt_vnext_three_week):
             advice["plan_data_id"] = advice_context_identity(spec.context)
+        # Every player named as the game names him, as the published pages are: the planners
+        # carry a label cut from the full name, its last word.
+        advice = dict(with_game_short_names(advice, capture.short_names))
         document = {
             "contract_version": LEAGUE_VIEW_CONTRACT_VERSION,
             # The capture's instant, not the clock's. These bytes live at a

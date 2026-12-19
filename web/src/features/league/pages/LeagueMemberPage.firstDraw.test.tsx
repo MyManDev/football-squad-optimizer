@@ -22,6 +22,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
+import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
 import { MESSAGES } from "../../../i18n/messages";
 import { memberAddress, memberToolAddress } from "../../../lib/leagueAddresses";
 import { exampleCalendar, exampleTable } from "../../../fixtures/forwarder";
@@ -323,7 +324,7 @@ describe("the first draw", () => {
     open({ path: memberToolAddress(LEAGUE, ENTRY, "chips") });
     await settle();
     expect(skeleton()).toBeNull();
-    expect(screen.getByRole("region", { name: copy.chipsAndTransfers })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: CHIP_CALENDAR_COPY.tr.title })).toBeInTheDocument();
   });
 
   const failures: [string, () => Error, string][] = [

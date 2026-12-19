@@ -8,20 +8,12 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { LanguageToggle } from "../../i18n/LanguageToggle";
 import { useLanguage } from "../../i18n/context";
 import { prefersReducedMotion } from "../motion";
-import {
-  BrandMark,
-  CalendarIcon,
-  ChevronIcon,
-  CloseIcon,
-  MenuIcon,
-  NavIcon,
-  PersonIcon,
-} from "../shell/icons";
+import { BrandMark, ChevronIcon, CloseIcon, MenuIcon, NavIcon, PersonIcon } from "../shell/icons";
 import { useShellLayout } from "../shell/layout";
 import {
   memberAt,
@@ -31,7 +23,7 @@ import {
   type NavItem,
   type ShellIdentity,
 } from "../shell/nav";
-import { FIXTURE_SHEET_ID, ShellContext, type ShellContextValue } from "../shell/ShellContext";
+import { ShellContext, type ShellContextValue } from "../shell/ShellContext";
 import { readSidebarCollapsed, writeSidebarCollapsed } from "../shell/sidebarPreference";
 import { usePageViewport } from "../shell/usePageViewport";
 import { arriveWithoutSnapshot, crossfade } from "../viewTransition";
@@ -65,8 +57,8 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
  * on Değiştir.
  *
  * `live` is the LIVE page the phone bar's pill opens, handed in only while one of the
- * member's matches is in its window; null, the bar has no pill. Below 360 px the pill's
- * room comes from Fikstür, which then shows its icon alone.
+ * member's matches is in its window; null, the bar has no pill. The phone bar has no
+ * Fikstür button (the owner's choice of 2026-12-18): Fikstür is opened from the menu.
  */
 export function PageShell({
   children,
@@ -92,8 +84,6 @@ export function PageShell({
   const layout = useShellLayout();
 
   const [drawerState, setDrawerOpen] = useState(false);
-  const [sheetState, setSheetOpen] = useState(false);
-  const [sheets, setSheets] = useState(0);
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const [lastSeen, setLastSeen] = useState<MemberContext | null>(null);
   const [shown, setShown] = useState({ layout, pathname: location.pathname });
@@ -102,13 +92,11 @@ export function PageShell({
   if (shown.layout !== layout || shown.pathname !== location.pathname) {
     setShown({ layout, pathname: location.pathname });
     if (shown.pathname !== location.pathname || layout === "desktop") setDrawerOpen(false);
-    if (shown.pathname !== location.pathname || layout !== "phone") setSheetOpen(false);
   }
 
-  // The drawer exists below 1180 px and the fixture sheet below 600 px only.
+  // The drawer exists below 1180 px only.
   const drawerOpen = drawerState && layout !== "desktop";
-  const sheetOpen = sheetState && layout === "phone";
-  const overlay = drawerOpen || sheetOpen;
+  const overlay = drawerOpen;
   const mode =
     layout === "desktop"
       ? collapsed
@@ -138,7 +126,6 @@ export function PageShell({
 
   const closeOverlays = useCallback(() => {
     setDrawerOpen(false);
-    setSheetOpen(false);
   }, []);
 
   useEffect(() => {
@@ -297,17 +284,6 @@ export function PageShell({
     );
   };
 
-  const registerSheet = useCallback(() => {
-    setSheets((count) => count + 1);
-    let withdrawn = false;
-    return () => {
-      if (withdrawn) return;
-      withdrawn = true;
-      setSheets((count) => count - 1);
-      setSheetOpen(false);
-    };
-  }, []);
-
   // Focus the page once a step in front of it is done: main at once, so focus never stays
   // on a node that is gone, then the page's heading when it is drawn, if the visitor has
   // not moved focus by then. With an id in the address the scroll to it keeps its place.
@@ -354,15 +330,7 @@ export function PageShell({
     onChangeMember?.();
   };
 
-  const shell = useMemo<ShellContextValue>(
-    () => ({
-      sheetOpen,
-      setSheetOpen,
-      registerSheet,
-      focusPage,
-    }),
-    [sheetOpen, registerSheet, focusPage],
-  );
+  const shell = useMemo<ShellContextValue>(() => ({ focusPage }), [focusPage]);
 
   usePageViewport(focusPage);
 
@@ -396,14 +364,6 @@ export function PageShell({
         ) : null}
       </>
     );
-  // The phone bar's 'Fikstür' is the sidebar's, one tap closer.
-  const fixturesItem = items.find((item) => item.key === "fixtures")!;
-  const fixturesFace = (
-    <span className={styles.phoneFixturesFace}>
-      <CalendarIcon />
-      <span className={styles.phoneFixturesText}>{copy.fixtures}</span>
-    </span>
-  );
   const liveHere = live !== null && location.pathname === live;
   // The brand leads to the home page, where a league is found.
   const homeItem: NavItem = { key: "findLeague", to: "/", active: location.pathname === "/" };
@@ -479,38 +439,9 @@ export function PageShell({
                 </span>
               </Link>
             ) : null}
-            {sheets > 0 ? (
-              <button
-                type="button"
-                className={styles.phoneFixtures}
-                aria-controls={FIXTURE_SHEET_ID}
-                aria-expanded={sheetOpen}
-                aria-haspopup="dialog"
-                onClick={(event) => {
-                  event.currentTarget.focus({ preventScroll: true });
-                  setSheetOpen(true);
-                }}
-              >
-                {fixturesFace}
-              </button>
-            ) : (
-              <NavLink
-                to="/fixtures"
-                className={styles.phoneFixtures}
-                onClick={(event) => follow(event, fixturesItem)}
-              >
-                {fixturesFace}
-              </NavLink>
-            )}
           </header>
         ) : null}
-        <aside
-          id="sidebar"
-          className={styles.sidebar}
-          aria-label={copy.sidebar}
-          data-mode={mode}
-          inert={sheetOpen}
-        >
+        <aside id="sidebar" className={styles.sidebar} aria-label={copy.sidebar} data-mode={mode}>
           <div
             ref={panelRef}
             className={styles.panel}
@@ -615,8 +546,6 @@ export function PageShell({
             </div>
           </div>
         </aside>
-        {/* A page's fixture sheet is rendered outside main, so main can be inert while
-            the sheet is open as well as while the drawer is. */}
         <main id="main" ref={mainRef} tabIndex={-1} className={styles.main} inert={overlay}>
           {children}
         </main>

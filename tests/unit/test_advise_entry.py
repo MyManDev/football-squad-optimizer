@@ -29,7 +29,8 @@ from squadopt.application.manager_words import ManagerWords
 from squadopt.live.transfers import MEMBER_PLANNING_POLICY
 from squadopt.optimization import OptimizationConfig, SolverStatus
 from squadopt.planning import FirstWeekExclusion
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 world = league_views_tests.world  # re-register the fixture in this module
 
@@ -92,7 +93,8 @@ def test_advise_entry_produces_the_builders_bytes(world: dict[str, Any], tmp_pat
         league_name="Test League",
         out_dir=tmp_path / "site",
         now=when,
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     published = json.loads(
         (tmp_path / "site" / "advice" / "101" / "saf-puan" / "1.json").read_text(encoding="utf-8")

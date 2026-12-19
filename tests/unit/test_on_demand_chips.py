@@ -12,7 +12,8 @@ from squadopt.application.league_views import build_league_views
 from squadopt.live.rules import CHIP_NAMES
 from squadopt.platform.advice_cache import FileAdviceCache
 from squadopt.platform.api_contract import ADVISE_CHIPS, ApiCommandRequest
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 LEAGUE = 352490
 
@@ -150,7 +151,8 @@ def test_three_members_match_every_published_chip_file(
         league_id=LEAGUE,
         league_name="Test League",
         out_dir=tmp_path,
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     fields = ("moves", "captain", "starting_xi", "expected_own_points", "chip_choice")
     for entry in picks:

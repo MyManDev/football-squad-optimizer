@@ -8,8 +8,9 @@
 // source time, and without one the answer is a JSON 503. Every answer is JSON and carries
 // x-squadopt-fpl: 1.
 // The current week and the next deadline come from the site's own /data/fixtures.json; FPL's
-// bootstrap-static is read for the events route only, and trimmed to each gameweek's state and
-// scores. See docs/architecture/decisions/0012-fpl-forwarder.md.
+// bootstrap-static is read for the events and players routes only, the one trimmed to each
+// gameweek's state and scores, the other to each player's availability, news and price. See
+// docs/architecture/decisions/0012-fpl-forwarder.md.
 //
 // index.js is the entry point and exports one set of these handlers; tests build their own.
 
@@ -21,6 +22,7 @@ import {
   MARKER_HEADER,
   MARKER_VALUE,
   NOT_FOUND_TTL_SECONDS,
+  PLAYERS_TTL_SECONDS,
   SCHEDULE_CACHE_KEY,
   SCHEDULE_TTL_SECONDS,
   SCHEDULE_URL,
@@ -48,6 +50,7 @@ import {
   memberWeekFrom,
   opensAtGameweekOne,
   picksPart,
+  playersDocument,
   routeFor,
   scheduleFrom,
   seasonDocument,
@@ -428,6 +431,15 @@ export function createWorker(options = {}) {
     };
   }
 
+  /** Every player's status, stated chance, news line and price, kept ten minutes. */
+  async function players() {
+    const raw = await part(upstreamPaths.bootstrap());
+    return {
+      document: playersDocument(raw, { sourceTime: iso(now()) }),
+      seconds: PLAYERS_TTL_SECONDS,
+    };
+  }
+
   /**
    * FPL has no head-to-head page 1 for this league: the classic table is asked once, so a
    * classic league asked for as head-to-head is named as that; a later page FPL does not
@@ -508,7 +520,7 @@ export function createWorker(options = {}) {
     return { document, seconds: STANDINGS_TTL_SECONDS };
   }
 
-  const builders = { standings, bundle, live, season, events, h2hStandings, h2hMatches };
+  const builders = { standings, bundle, live, season, events, players, h2hStandings, h2hMatches };
 
   async function serve(route) {
     const keys = cacheKeys(route);

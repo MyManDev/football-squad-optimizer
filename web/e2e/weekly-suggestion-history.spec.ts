@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { atRest } from "./atRest";
 import fixture from "../src/fixtures/weeklySuggestionHistory.json" with { type: "json" };
@@ -13,6 +13,18 @@ import { mockSuggestionOverview } from "../src/fixtures/weeklySuggestionOverview
 test.beforeEach(async ({ page }) => {
   await installLeagueMocks(page);
 });
+
+/** A week's button in the overview, which opens the week under the table. */
+function weekButton(page: Page, language: "tr" | "en", gameweek: number) {
+  const { common, suggestionHistory } = MESSAGES[language];
+  return page.getByRole("button", {
+    name: `${common.gameweekShort(gameweek)}, ${suggestionHistory.gameweek(gameweek)}`,
+    exact: true,
+  });
+}
+
+/** The opened week's own card, under the overview. */
+const openedWeek = (page: Page) => page.locator('[data-zone="history-week"]');
 
 for (const language of ["tr", "en"] as const) {
   test(`the suggested move expands without inventing settled scores in ${language}`, async ({
@@ -68,13 +80,13 @@ for (const language of ["tr", "en"] as const) {
     );
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/league/352490/members/101/history");
-    await page.getByRole("combobox").selectOption("4");
+    await weekButton(page, language, 4).click();
     const { suggestionHistory: copy, leagueMembers, decision } = MESSAGES[language];
     const details = page
       .locator("details")
       .filter({ has: page.getByText(copy.recordedPlans, { exact: true }) });
     await expect(details).not.toHaveAttribute("open");
-    await expect(page.getByRole("table")).toHaveCount(0);
+    await expect(openedWeek(page).getByRole("table")).toHaveCount(0);
     await details.locator("summary").click();
     await expect(
       details.getByText(`${leagueMembers.strategies["saf-puan"].name}, ${decision.week(1)}`),
@@ -89,9 +101,9 @@ for (const language of ["tr", "en"] as const) {
     }
     await expectNoSidewaysOverflow(page);
     await page.reload();
-    await page.getByRole("combobox").selectOption("4");
+    await weekButton(page, language, 4).click();
     await expect(details).not.toHaveAttribute("open");
-    await page.getByRole("combobox").selectOption("3");
+    await weekButton(page, language, 3).click();
     await details.locator("summary").click();
     await expect(details.getByText(copy.noRecordedMoves, { exact: true })).toBeVisible();
     await expect(details.getByRole("listitem")).toHaveCount(0);
@@ -108,11 +120,19 @@ test("member can open recorded history and inspect the Python-scored result on m
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/league/352490/members/35249001");
-  await page.getByRole("link", { name: "Haftalık öneri geçmişi" }).click();
+  // The history is in the menu.
+  await page.getByRole("button", { name: "Menüyü aç" }).click();
+  await page
+    .getByRole("dialog", { name: "Menü" })
+    .getByRole("link", { name: "Haftalık geçmiş", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/35249001\/history$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Haftalık öneri geçmişi");
-  await page.getByRole("combobox", { name: "Hafta" }).selectOption("4");
-  await expect(page.getByText("Fark:")).toContainText("−2,0");
+  await weekButton(page, "tr", 4).click();
+  await expect(openedWeek(page).getByText("Fark:")).toContainText("−2,0");
+  // The suggested players stand closed until a tap opens them.
+  await expect(page.getByRole("row", { name: /Player 8 MID/ })).toBeHidden();
+  await page.getByText("Önerilen oyuncular", { exact: true }).click();
   await expect(page.getByRole("row", { name: /Player 8 MID/ })).toContainText("Kaptan (x2)");
   await expectNoSidewaysOverflow(page);
   await atRest(page);
@@ -138,9 +158,9 @@ test("unsettled, missing and invalid publications never display an invented comp
   });
   await page.route("**/data/league/history/101.json", (route) => route.fulfill({ json: pending }));
   await page.goto("/league/352490/members/101/history");
-  await page.getByRole("combobox", { name: "Hafta" }).selectOption("4");
-  await expect(page.getByText("Sonuç kesinleşmedi", { exact: true })).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
+  await weekButton(page, "tr", 4).click();
+  await expect(openedWeek(page).getByText("Sonuç kesinleşmedi", { exact: true })).toBeVisible();
+  await expect(openedWeek(page).getByRole("table")).toHaveCount(0);
   await page.unroute("**/data/league/history/101.json");
   await page.route("**/data/league/history/101.json", (route) =>
     route.fulfill({ status: 404, body: "{}" }),
@@ -195,13 +215,25 @@ test("overview accumulates weeks, preserves totals while scrolling and opens wee
   await expect(overview.getByRole("button", { name: "Oyun haftası 14" })).toBeVisible();
   await expect(overview.getByRole("rowheader", { name: "Toplam", exact: true })).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath("overview-desktop.png"), fullPage: true });
-  await page.getByRole("combobox").selectOption("5");
-  await expect(page.getByText("Fark:")).toContainText("+6,0");
-  await page.getByRole("combobox").selectOption("overview");
+  // A tap on a week's row, here on a figure, opens the week under the table, which stays,
+  // and brings the week's name into view.
+  const five = overview
+    .getByRole("row")
+    .filter({ has: weekButton(page, "tr", 5) })
+    .getByRole("cell")
+    .first();
+  await five.click();
+  const heading = openedWeek(page).getByRole("heading", { name: "Oyun haftası 5", exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await expect(openedWeek(page).getByText("Fark:")).toContainText("+6,0");
+  await expect(weekButton(page, "tr", 5)).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({ width: 390, height: 844 });
   await overview.evaluate((element) => {
+    element.scrollTop = 0;
     element.scrollLeft = element.scrollWidth;
   });
+  await overview.scrollIntoViewIfNeeded();
   await expect(
     overview.getByRole("button", { name: "OH4, Oyun haftası 4", exact: true }),
   ).toBeInViewport();

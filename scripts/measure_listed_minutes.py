@@ -67,7 +67,9 @@ from squadopt.live import (
     write_projection_handoff,
 )
 from squadopt.platform.publication_workers import league_mapper
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 #: The precision a handoff's fingerprint keeps. A rebuild on another run of the same code
 #: differs from the published file by floating-point noise far below it, and that is not
@@ -94,7 +96,7 @@ def _solve(
         handoff_path=handoff,
         rival_menu=False,
     )
-    prepared = prepare_league_publication(request)
+    prepared = prepare_league_publication(request, capture_reader=FILE_CAPTURE_READER)
     request = replace(request, season=prepared.season)
     snapshot, inputs, season = prepared.snapshot, prepared.inputs, prepared.season
     panel = build_panel(request.archive_root)
@@ -118,7 +120,8 @@ def _solve(
                 snapshot, season=season, panel=panel, in_season=in_season
             ),
             chip_forecast_source=forecast_source(snapshot),
-            document_writer=LEAGUE_DOCUMENT_WRITER,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
         )
     documents: dict[str, dict[str, Any]] = {}
     for path in sorted((league / "advice").glob("*/saf-puan/**/*.json")):
@@ -381,6 +384,7 @@ def main() -> int:
         snapshot_id=arguments.snapshot_id,
         development_only=arguments.development_only,
         dry_run=True,
+        capture_reader=FILE_CAPTURE_READER,
     )
     candidate_path = write_projection_handoff(
         arguments.work_dir / "candidate" / arguments.control_handoff.name, candidate

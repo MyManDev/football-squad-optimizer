@@ -1,18 +1,53 @@
 /**
  * Which selections the device can solve from the published inputs, and what each one
  * needs: the plain pure-points plan over one week; the same with a chip the member still
- * holds; the plan at a Top 100 weight the member block names. Nothing switched on beyond
- * that (the club's word, the football model, preferences, a longer window) is the service's.
+ * holds; the plan at a Top 100 weight the member block names; the plain pure-points plan
+ * over three or five weeks where the member block names that window (`admission.ts`).
+ * Nothing switched on beyond that (the club's word, the football model, preferences, a chip
+ * or a Top 100 weight over a longer window) is the service's.
  */
 
 import type { AdviceRequest } from "../advice/adviceClient";
 import type { EntrySquad } from "../types";
 import { oneWeekPreferences } from "./preferences";
 import { oneWeekBundle } from "./preferenceBundle";
+import { admittedHorizonWindows } from "./admission";
 import { isDeviceChip, isDevicePlanEntry, type DeviceChip } from "./types";
 
 export type DeviceSelection =
-  { kind: "plain" } | { kind: "chip"; chip: DeviceChip } | { kind: "top100"; weight: number };
+  | { kind: "plain" }
+  | { kind: "chip"; chip: DeviceChip }
+  | { kind: "top100"; weight: number }
+  | { kind: "horizon"; window: 3 | 5 };
+
+/**
+ * The longer window the device would solve for this request: the plain pure-points plan,
+ * with no chip, no Top 100 weight, no rival, no preferences and nothing else switched on,
+ * over a window the member block names. Null where it is the service's.
+ */
+function horizonSelection(
+  request: AdviceRequest,
+  squad: Pick<EntrySquad, "device_plan">,
+): DeviceSelection | null {
+  const window = request.window;
+  if (
+    (window !== 3 && window !== 5) ||
+    request.preferences ||
+    request.preferenceBundle ||
+    request.run ||
+    (request.managersWord ?? false) ||
+    (request.model ?? "current") !== "current" ||
+    request.strategy !== "saf-puan" ||
+    (request.rivalEntryId ?? null) !== null ||
+    (request.chip ?? null) !== null ||
+    (request.top100Weight ?? 0) !== 0 ||
+    !isDevicePlanEntry(squad.device_plan) ||
+    !admittedHorizonWindows(squad.device_plan).includes(window)
+  ) {
+    return null;
+  }
+  return { kind: "horizon", window };
+}
 
 /**
  * The chip the request asks to play, if it is one the device can solve: a chip the squad
@@ -47,6 +82,7 @@ export function deviceSelection(
   squad: Pick<EntrySquad, "chips" | "device_plan">,
   allowRunPreferences = request.deviceRun === true,
 ): DeviceSelection | null {
+  if (request.window === 3 || request.window === 5) return horizonSelection(request, squad);
   if (
     // Ordinary member links have no confirmed run. Their preferences are served remotely.
     ((request.preferences || request.preferenceBundle) && (!request.run || !allowRunPreferences)) ||

@@ -50,7 +50,8 @@ from squadopt.live.recommendation import project
 from squadopt.live.transfers import MEMBER_PLANNING_POLICY
 from squadopt.optimization import SolverExecutionError, SolverStatus
 from squadopt.planning import CHIP_NAMES
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 from squadopt.prediction.component_dataset import (
     FEATURE_CONTRACT_VERSION as COMPONENT_FEATURE_CONTRACT_VERSION,
 )
@@ -320,7 +321,8 @@ def test_the_batch_publishes_the_windows_without_moving_the_baseline_bytes(
             now=when,
             rival_menu=False,
             horizon_builder=builder,
-            document_writer=LEAGUE_DOCUMENT_WRITER,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
         )
     baseline = f"advice/{ENTRY}/saf-puan/1.json"
     assert (tmp_path / "plain" / baseline).read_bytes() == (
@@ -392,7 +394,8 @@ def test_two_builds_of_one_capture_publish_the_same_window_bytes(
             now=when,
             rival_menu=False,
             horizon_builder=window_world["builder"],
-            document_writer=LEAGUE_DOCUMENT_WRITER,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
         )
         published.append(sorted(report.files))
 

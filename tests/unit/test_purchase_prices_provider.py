@@ -26,7 +26,8 @@ from squadopt.data.snapshots import read_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, fpl_entry_picks
 from squadopt.live.transfers import member_planning_inputs
 from squadopt.planning.pricing import sell_price_tenths
-from squadopt.platform.storage.league_document_writer import LEAGUE_DOCUMENT_WRITER
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 ENTRY = 11
 SEASON = "2026-27"
@@ -385,7 +386,8 @@ def test_the_budget_a_page_states_is_the_budget_the_plan_is_held_to(
         league_id=352490,
         league_name="Test League",
         out_dir=tmp_path / "league",
-        document_writer=LEAGUE_DOCUMENT_WRITER,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     entry = json.loads((tmp_path / "league" / "entries" / "101.json").read_text("utf-8"))
     payload = entry["payload"]

@@ -731,8 +731,11 @@ function WindowSection({ view }: { view: EntryAdvice }) {
   const copy = messages.leagueMembers;
   const weeks = view.plan_weeks;
   if (!weeks || weeks.length === 0) return null;
+  // Each player by the name the game gives him, as the pitch and the moves name him.
   const names = (players: AdvicePlayer[]) =>
-    players.length === 0 ? copy.rivalPlayersNone : players.map((player) => player.name).join(", ");
+    players.length === 0
+      ? copy.rivalPlayersNone
+      : players.map((player) => player.short_name.trim() || player.name).join(", ");
   const title = copy.windowTitle(weeks.length);
   return (
     <section className={styles.window} aria-label={title}>
