@@ -76,27 +76,25 @@ describe("the sidebar's navigation with a league and nobody claimed", () => {
 });
 
 describe("the sidebar's navigation with the member claimed", () => {
-  it("opens the claimed member's page as 'Bu hafta', the league, the tools and the history", () => {
+  it("leads with 'Bu hafta' and DecisionOPT, then LIVE, the league and the member's pages", () => {
     expect(hrefs(at("/fixtures"), CLAIMED)).toEqual([
-      ["live", `${OWN}/live`, false],
-      ["llmopt", `${OWN}/decisionopt`, false],
-      ["vsSquadopt", `${OWN}/vs`, false],
       ["thisWeek", OWN, false],
+      ["llmopt", `${OWN}/decisionopt`, false],
+      ["live", `${OWN}/live`, false],
       ["league", MEMBERS, false],
-      ["xray", `/league/${LEAGUE}/xray`, false],
-      ["duel", `${OWN}/duel`, false],
-      ["chips", `${OWN}/chips`, false],
+      ["vsSquadopt", `${OWN}/vs`, false],
       ["history", `${OWN}/history`, false],
+      ["duel", `${OWN}/duel`, false],
+      ["xray", `/league/${LEAGUE}/xray`, false],
+      ["chips", `${OWN}/chips`, false],
       ["fixtures", "/fixtures", true],
       ["contribute", "/contribute", false],
     ]);
     expect(navItems(at("/"), CLAIMED).some((item) => item.key === "findLeague")).toBe(false);
   });
 
-  it("lists Lig Röntgeni after the league, in whichever league the member is claimed", () => {
+  it("lists Lig Röntgeni in whichever league the member is claimed", () => {
     const XRAY = `/league/${LEAGUE}/xray`;
-    const keys = navItems(at(XRAY), CLAIMED).map((item) => item.key);
-    expect(keys[keys.indexOf("league") + 1]).toBe("xray");
     expect(navItems(at(XRAY), CLAIMED).filter((item) => item.active)).toEqual([
       { key: "xray", to: XRAY, active: true },
     ]);
@@ -125,14 +123,19 @@ describe("the sidebar's navigation with the member claimed", () => {
     const keys = (place: Place, identity: ShellIdentity = CLAIMED) =>
       navItems(place, identity, null, false).map((item) => item.key);
     expect(keys(at(OWN))).not.toContain("live");
-    expect(keys(at(OWN))[0]).toBe("llmopt");
-    expect(keys(at(`${OWN}/live`))[0]).toBe("live");
+    expect(keys(at(OWN)).slice(0, 3)).toEqual(["thisWeek", "llmopt", "league"]);
+    expect(keys(at(`${OWN}/live`)).slice(0, 3)).toEqual(["thisWeek", "llmopt", "live"]);
     expect(keys(at("/entry/12"), NO_IDENTITY)).not.toContain("live");
-    expect(keys(at("/entry/12/live"), NO_IDENTITY)[0]).toBe("live");
+    expect(keys(at("/entry/12/live"), NO_IDENTITY).slice(0, 3)).toEqual([
+      "thisWeek",
+      "llmopt",
+      "live",
+    ]);
   });
 
-  it("puts the claimed member's own LIVE first even on a rival's live page", () => {
-    expect(navItems(at(`${MEMBERS}/35249002/live`), CLAIMED)[0]).toEqual({
+  it("lists the claimed member's own LIVE even on a rival's live page", () => {
+    const items = navItems(at(`${MEMBERS}/35249002/live`), CLAIMED);
+    expect(items.find((item) => item.key === "live")).toEqual({
       key: "live",
       to: `${OWN}/live`,
       active: false,
@@ -202,9 +205,9 @@ describe("the sidebar's navigation with the member claimed", () => {
       "/entry/12/chips",
     ]) {
       expect(hrefs(at(pathname), NO_IDENTITY)).toEqual([
-        ["live", "/entry/12/live", pathname === "/entry/12/live"],
-        ["llmopt", "/entry/12/decisionopt", pathname === "/entry/12/decisionopt/"],
         ["thisWeek", "/entry/12", pathname === "/entry/12"],
+        ["llmopt", "/entry/12/decisionopt", pathname === "/entry/12/decisionopt/"],
+        ["live", "/entry/12/live", pathname === "/entry/12/live"],
         ["chips", "/entry/12/chips", pathname === "/entry/12/chips"],
         ["findLeague", "/", false],
         ["fixtures", "/fixtures", false],
