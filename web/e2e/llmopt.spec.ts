@@ -87,8 +87,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.addInitScript(() => localStorage.setItem("squadopt.language", "en"));
     await page.goto(PAGE);
     const main = page.getByRole("main");
-    const add = main.getByRole("button", { name: "Add rule" });
-    await add.click();
+    await main.getByRole("button", { name: "Roll the transfer", exact: true }).click();
     const rule = main.getByRole("listitem").filter({ hasText: "Roll the transfer" });
     await expect(rule).toBeVisible();
     const animations = await rule.evaluate((row) => {

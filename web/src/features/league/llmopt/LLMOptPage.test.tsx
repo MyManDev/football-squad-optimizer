@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -13,6 +13,7 @@ import type { ComputePhase } from "../advice/useAdviceJob";
 import { leagueKeys } from "../queries";
 import { FIXTURES_QUERY } from "../../fixtures/data";
 import { LLMOPT_COPY } from "./copy";
+import type { Constraint } from "./intent";
 import { summarizeRevision } from "./planRevision";
 import type { LLMOptPage as Page } from "./LLMOptPage";
 
@@ -238,10 +239,14 @@ describe("the way back to the team", () => {
 });
 
 describe("the open workspace", () => {
-  it("has the rule form and Compute, and no chat or key form", async () => {
+  it("has the ready rules and Compute, and no chat or key form", async () => {
     open();
     await ready();
-    expect(screen.getByRole("combobox", { name: en.rule })).toBeVisible();
+    expect(screen.getByRole("heading", { name: en.readyRules })).toBeVisible();
+    expect(screen.getByRole("button", { name: en.rules.hold_transfers })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(screen.getByRole("button", { name: en.compute })).toBeVisible();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(document.querySelector("textarea, input[type='password']")).toBeNull();
@@ -273,7 +278,7 @@ describe("the open workspace", () => {
     expect(savedSession()[1].draft).toEqual({ hard: [{ kind: "no_hits" }], soft: [] });
   });
 
-  it("sends the keyboard to the rule form after Revise, with the plan kept to compare against", async () => {
+  it("sends the keyboard to the ready rules after Revise, with the plan kept to compare against", async () => {
     open();
     await ready();
     await addRule("no_hits");
@@ -289,7 +294,7 @@ describe("the open workspace", () => {
       }),
     );
     await userEvent.click(await screen.findByRole("button", { name: en.revisePlan }));
-    expect(screen.getByRole("combobox", { name: en.rule })).toHaveFocus();
+    expect(screen.getByRole("button", { name: en.rules.hold_transfers })).toHaveFocus();
     expect(savedSession()[1].reference).toMatchObject({ gameweek: squad.gameweek, window: 1 });
   });
 
@@ -298,7 +303,7 @@ describe("the open workspace", () => {
     stubTree({ entrySquad });
     open();
     await ready();
-    await userEvent.click(screen.getByRole("button", { name: en.add }));
+    await userEvent.click(screen.getByRole("button", { name: en.rules.hold_transfers }));
     entrySquad.mockRejectedValue(new Error("offline"));
     await clients[0]!.refetchQueries();
     expect(entrySquad.mock.calls.length).toBeGreaterThan(1);
@@ -324,7 +329,7 @@ describe("the open workspace", () => {
           fallback: null,
         });
       });
-      const form = screen.getByRole("combobox", { name: en.rule });
+      const form = screen.getByRole("button", { name: en.rules.hold_transfers });
       const existingJobs = [...jobs];
       const originalFetch = fetch;
       vi.stubGlobal(
@@ -341,7 +346,7 @@ describe("the open workspace", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(clients[0]!.getQueryData(FIXTURES_QUERY.queryKey)).toBeNull();
-      expect(screen.getByRole("combobox", { name: en.rule })).toBe(form);
+      expect(screen.getByRole("button", { name: en.rules.hold_transfers })).toBe(form);
       expect(
         screen.getByRole("button", {
           name: `${en.remove} · ${en.rules.include_player} · ${OUTSIDER.name}`,
@@ -368,21 +373,42 @@ interface RuleChoice {
   language?: "en" | "tr";
 }
 
-/** Adds one rule with the form, as the member does. */
-async function addRule(kind: string, player?: string, choice: RuleChoice = {}) {
+/**
+ * Adds one rule from the ready cards, as the member does: a plain card adds it at once, a card
+ * with fields opens them. The rule's row then gives it its strength and, in a three-week plan,
+ * a plain rule its week.
+ */
+async function addRule(kind: Constraint["kind"], player?: string, choice: RuleChoice = {}) {
   const user = userEvent.setup();
   const copy = LLMOPT_COPY[choice.language ?? "en"];
-  await user.selectOptions(screen.getByLabelText(copy.rule), kind);
-  if (player) {
-    const option = await screen.findByRole("option", { name: new RegExp(`^${player} · `) });
-    await user.selectOptions(screen.getByLabelText(copy.player), option);
+  const card = screen.getByRole("button", { name: copy.rules[kind] });
+  await user.click(card);
+  if (card.hasAttribute("aria-expanded")) {
+    const fields = screen.getByRole("group", { name: copy.rules[kind] });
+    if (player) {
+      const option = await within(fields).findByRole("option", {
+        name: new RegExp(`^${player} · `),
+      });
+      await user.selectOptions(within(fields).getByLabelText(copy.player), option);
+    }
+    if (choice.week)
+      await user.selectOptions(within(fields).getByLabelText(copy.ruleWeek), `${choice.week}`);
+    await user.click(within(fields).getByRole("button", { name: copy.add }));
   }
-  if (choice.week) await user.selectOptions(screen.getByLabelText(copy.ruleWeek), `${choice.week}`);
-  await user.selectOptions(screen.getByLabelText(copy.strength), choice.strength ?? "hard");
-  await user.click(screen.getByRole("button", { name: copy.add }));
+  // A new rule's row is the last in the list.
+  const list = screen.getByRole("heading", { name: copy.yourRules }).parentElement!;
+  const row = within(list).getAllByRole("listitem").at(-1)!;
+  if (choice.week && !card.hasAttribute("aria-expanded"))
+    await user.selectOptions(
+      within(row).getByRole("combobox", { name: new RegExp(`^${copy.ruleWeek}`) }),
+      `${choice.week}`,
+    );
+  const strength = choice.strength ?? "hard";
+  if (strength !== "hard")
+    await user.click(within(row).getByRole("button", { name: copy[strength] }));
 }
 
-/** Opens the page on a draft an earlier visit saved, for rules the form builds in several steps. */
+/** Opens the page on a draft an earlier visit saved, for rules the cards build in several steps. */
 async function openOn(draft: unknown, language: "en" | "tr" = "en") {
   open();
   await ready();
@@ -463,8 +489,8 @@ describe("a reload keeps the saved session", () => {
       expect(header()).toHaveTextContent(`${en.week} ${squad.gameweek}`);
       expect(screen.queryByText(en.deadline, { exact: true })).toBeNull();
       expect(screen.getByRole("button", { name: en.compute })).toBeEnabled();
-      const rule = screen.getByRole("combobox", { name: en.rule });
-      const add = screen.getByRole("button", { name: en.add });
+      const rule = screen.getByRole("button", { name: en.rules.hold_transfers });
+      const add = screen.getByRole("button", { name: en.rules.keep_player });
       expect(rule).toBeEnabled();
       expect(add).toBeEnabled();
       await act(async () => {
@@ -1084,10 +1110,10 @@ describe("the plan with all preferences", () => {
       const copy = LLMOPT_COPY[language];
       const reviewed = { kind: "keep_player", player_id: OWNED[0]!.player_id, priority: 1 };
       const initial = { window: 1, soft: [reviewed], hard: [], max_total_cost_tenths: 10 };
-      const later = { kind: "no_hits", week: 2 };
+      const later = { kind: "include_player", player_id: OUTSIDER.id, week: 2 };
       await openOn(initial, language);
       expect(await screen.findByRole("spinbutton", { name: copy.totalLimit })).toHaveValue(1);
-      await addRule("no_hits", undefined, { strength: "soft", week: 2, language });
+      await addRule("include_player", OUTSIDER.name, { strength: "soft", week: 2, language });
       expect(await screen.findByText(copy.individualLimitsOnly)).toBeVisible();
       expect(screen.getByRole("button", { name: copy.compute })).toBeDisabled();
       expect(savedSession()[1].draft).toEqual({ ...initial, window: 3, soft: [reviewed, later] });
