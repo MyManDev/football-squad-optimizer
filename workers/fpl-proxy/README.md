@@ -14,6 +14,8 @@ The decision, its cache rules and its terms note are
 | `GET /api/v1/fpl/entry/{entry}/bundle?gw={table gameweek}` | [`fpl_entry_bundle_v1`](../../docs/contracts/fpl_entry_bundle_v1.md) |
 | `GET /api/v1/fpl/live/{gameweek}` | [`week_live_v1`](../../docs/contracts/week_live_v1.md), without member blocks |
 | `GET /api/v1/fpl/live/{gameweek}?view=activity`            | [`week_activity_v1`](../../docs/contracts/week_activity_v1.md), the same score with optional realized player events |
+| `GET /api/v1/fpl/entry/{entry}/season` | [`fpl_entry_season_v1`](../../docs/contracts/fpl_entry_season_v1.md): one entry's season to date |
+| `GET /api/v1/fpl/seasons?entries={1 to 10 ids}` | [`fpl_entry_seasons_v1`](../../docs/contracts/fpl_entry_seasons_v1.md): the same for up to ten entries at once, from the same copies |
 | `GET /api/v1/fpl/players` | [`fpl_players_v1`](../../docs/contracts/fpl_players_v1.md): every player's status, stated chance, news line and price, kept ten minutes |
 
 Every other path answers a JSON 404, and another method on these paths a JSON 405. Every answer

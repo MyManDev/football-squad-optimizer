@@ -54,6 +54,7 @@ import {
   routeFor,
   scheduleFrom,
   seasonDocument,
+  seasonsDocument,
   standingsDocument,
   transfersPart,
   upstreamPaths,
@@ -398,14 +399,23 @@ export function createWorker(options = {}) {
     return { document, seconds };
   }
 
+  /** The week a season read stands in, and whether its current week is finished, asked once. */
+  async function seasonState() {
+    const { latestStarted, nextDeadlineMs } = weekState(await schedule(), now());
+    let settled = null;
+    return {
+      nextDeadlineMs,
+      settled: () =>
+        (settled ??= latestStarted === 0 ? Promise.resolve(true) : finished(latestStarted)),
+    };
+  }
+
   /**
    * One entry's season to date: its history trimmed to each week's points, totals, ranks,
    * transfers and bank, kept as a bundle is (until the next deadline once the current week is
    * finished, ten minutes while it is played). FPL's 404 names an entry it does not have.
    */
-  async function season({ entry }) {
-    const plan = await schedule();
-    const { latestStarted, nextDeadlineMs } = weekState(plan, now());
+  async function buildSeason(entry, { nextDeadlineMs, settled }) {
     let raw;
     try {
       raw = await upstream(upstreamPaths.history(entry));
@@ -418,8 +428,72 @@ export function createWorker(options = {}) {
       );
     }
     const document = seasonDocument(raw, { entry, sourceTime: iso(now()) });
-    const settled = latestStarted === 0 ? true : await finished(latestStarted);
-    return { document, seconds: bundleTtl({ settled, nowMs: now(), nextDeadlineMs }) };
+    return {
+      document,
+      seconds: bundleTtl({ settled: await settled(), nowMs: now(), nextDeadlineMs }),
+    };
+  }
+
+  async function season({ entry }) {
+    return buildSeason(entry, await seasonState());
+  }
+
+  /** A season row from a kept copy: its document, or the entry FPL did not have. */
+  async function rowFromCopy(entry, response, copy) {
+    if (response.status === 404) return noSeason(entry, "not_found");
+    try {
+      return { entry, status: "ok", copy, season: JSON.parse(await response.text()) };
+    } catch (error) {
+      log("season_copy_unreadable", failure(error));
+      return null;
+    }
+  }
+
+  const noSeason = (entry, status) => ({ entry, status, copy: null, season: null });
+
+  /**
+   * One row of a seasons read. It reads and keeps the season route's own copies, so a season
+   * read alone and one read among others never ask FPL twice for the same answer. `state` is
+   * asked only for an entry without a fresh copy, so a held one needs nothing else to be read.
+   */
+  async function seasonRow(entry, state) {
+    const keys = cacheKeys({ kind: "season", entry });
+    const hit = await cacheGet(keys.fresh);
+    const held = hit === null ? null : await rowFromCopy(entry, hit, "hit");
+    if (held !== null) return held;
+    let built;
+    try {
+      built = await buildSeason(entry, await state());
+    } catch (error) {
+      if (error instanceof Refusal) {
+        await cachePut(keys.fresh, error.status, JSON.stringify(error.body), error.seconds);
+        return noSeason(entry, "not_found");
+      }
+      if (!(error instanceof Unavailable || error instanceof UnreadableError)) throw error;
+      log("upstream_unavailable", { route: "seasons", ...failure(error) });
+      const good = await cacheGet(keys.lastGood);
+      const last = good === null ? null : await rowFromCopy(entry, good, "last-good");
+      return last ?? noSeason(entry, "unavailable");
+    }
+    const text = JSON.stringify(built.document);
+    await cachePut(keys.fresh, 200, text, built.seconds);
+    await cachePut(keys.lastGood, 200, text, lastGoodTtl(built.seconds));
+    return { entry, status: "ok", copy: "miss", season: built.document };
+  }
+
+  /**
+   * Several entries' seasons at once, so a league's board reads its members in a few requests
+   * instead of one each. Every row stands on its own: an entry FPL cannot answer for leaves
+   * the others served, and only a read that gave no row at all is refused as a whole.
+   */
+  async function seasons({ entries }) {
+    let state = null;
+    const once = () => (state ??= seasonState());
+    const rows = await Promise.all(entries.map((entry) => seasonRow(entry, once)));
+    if (rows.every((row) => row.status === "unavailable")) {
+      throw new Unavailable("none of the seasons could be read");
+    }
+    return rows;
   }
 
   /** The season's gameweeks with the game's average and highest score, kept for an hour. */
@@ -522,7 +596,28 @@ export function createWorker(options = {}) {
 
   const builders = { standings, bundle, live, season, events, players, h2hStandings, h2hMatches };
 
+  /** A seasons answer is put together from each entry's own copies, so it keeps none itself. */
+  async function serveSeasons(route) {
+    let rows;
+    try {
+      rows = await seasons(route);
+    } catch (error) {
+      if (!(error instanceof Unavailable || error instanceof UnreadableError)) throw error;
+      log("upstream_unavailable", { route: route.kind, ...failure(error) });
+      return answer(
+        503,
+        { error: "upstream_unavailable", detail: error.message },
+        { "retry-after": "60" },
+      );
+    }
+    const copy = rows.every((row) => row.copy !== "miss") ? "hit" : "miss";
+    return answer(200, seasonsDocument(rows, { sourceTime: iso(now()) }), {
+      [CACHE_HEADER]: copy,
+    });
+  }
+
   async function serve(route) {
+    if (route.kind === "seasons") return serveSeasons(route);
     const keys = cacheKeys(route);
     const hit = await cacheGet(keys.fresh);
     if (hit !== null) return answerText(hit.status, await hit.text(), { [CACHE_HEADER]: "hit" });
