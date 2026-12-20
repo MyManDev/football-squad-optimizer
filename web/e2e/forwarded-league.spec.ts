@@ -144,6 +144,21 @@ async function serveSite(page: Page, forwarder: "up" | "down", closed = false) {
     if (pathname === `/api/v1/fpl/h2h/${HEAD_TO_HEAD}/standings`) {
       return answer(200, CUP);
     }
+    if (pathname === "/api/v1/fpl/seasons") {
+      return answer(200, {
+        contract_version: "fpl_entry_seasons_v1",
+        source_time: "2026-10-19T17:30:00.000Z",
+        seasons: new URL(route.request().url()).searchParams
+          .get("entries")!
+          .split(",")
+          .map((entry) => ({
+            entry: Number(entry),
+            status: "not_found",
+            copy: null,
+            season: null,
+          })),
+      });
+    }
     if (pathname === `/api/v1/fpl/entry/${ENTRY}/bundle` && search === `?gw=${TABLE.gameweek}`) {
       return answer(
         200,
@@ -242,16 +257,14 @@ test("a typed unlisted league opens from the forwarder, and a member opens with 
   await page.getByRole("button", { name: copy.forwarded.nextPage }).click();
   await expect(page.getByRole("link", { name: LAST.results[0]!.entry_name })).toBeVisible();
   await expect(page.getByRole("button", { name: copy.forwarded.nextPage })).toBeDisabled();
-  // The league's own tree stands above the table: its scoreboard reads the game's events and
-  // the page's members' seasons once, and nothing of them again for the second page.
-  expect(asked.slice(0, 2)).toEqual([
+  // The league's own tree stands above the table: its scoreboard reads the game's events and,
+  // in one request, the page's members' seasons, and nothing of them again for the second page.
+  expect(asked).toEqual([
     `/api/v1/fpl/standings/${LEAGUE}?page=1`,
     "/api/v1/fpl/events",
+    `/api/v1/fpl/seasons?entries=${FIRST.results.map((row) => row.entry).join(",")}`,
+    `/api/v1/fpl/standings/${LEAGUE}?page=2`,
   ]);
-  expect(asked.slice(2, 5).sort()).toEqual(
-    FIRST.results.map((row) => `/api/v1/fpl/entry/${row.entry}/season`).sort(),
-  );
-  expect(asked.slice(5)).toEqual([`/api/v1/fpl/standings/${LEAGUE}?page=2`]);
   // The visitor's league stays the published one: a forwarded league is never chosen.
   expect(await page.evaluate(() => localStorage.getItem("squadopt.league"))).toBe(
     String(PUBLISHED.league_id),
@@ -277,6 +290,10 @@ test("forwarded history recovers through Retry after a transient season failure"
   page,
 }) => {
   await serveSite(page, "up");
+  // The league's page asks for its members' seasons together, and the game answers for none.
+  await page.route(/\/api\/v1\/fpl\/seasons\?/, (route) =>
+    route.fulfill({ status: 503, headers: MARKED, json: { error: "upstream_unavailable" } }),
+  );
   let healthy = false;
   let reads = 0;
   await page.route(`**/api/v1/fpl/entry/${ENTRY}/season`, (route) => {
@@ -336,8 +353,9 @@ test("with the forwarder down a typed league is not opened, and the listed leagu
   await listed.getByRole("link", { name: PUBLISHED.league_name }).click();
   await expect(page).toHaveURL(`/league/${PUBLISHED.league_id}/members`);
   await expect(page.getByText(copy.leagueEntry.cannotOpen(LEAGUE))).toHaveCount(0);
-  // The League page asks the forwarder for each member's season, for the chips they have left,
-  // once each; the forwarder being down, each answer is nothing.
+  // The League page asks the forwarder for the members' seasons, for the chips they have left:
+  // together first, then once each, as nothing here answers for several. The forwarder being
+  // down, each answer is nothing.
   const members = PUBLISHED.members.filter((row) => row.member_kind === "human");
   await expect
     .poll(() => asked.filter((path) => path.endsWith("/season")).length)

@@ -3,6 +3,7 @@ import { atRest } from "./atRest";
 import { expect, test, type Page } from "@playwright/test";
 
 import { installLeagueMocks } from "./leagueMocks";
+import { routeSeasons, type PlayedChip } from "./seasonRoutes";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { CHIP_CALENDAR_COPY } from "../src/features/league/chips/chipCalendarCopy";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
@@ -18,24 +19,14 @@ const second = humans[1]!;
 const LEAGUE_NAME = mockLeagueMembersEnvelope.payload.league_name;
 
 /** What each team has played this season, as the forwarder answers for one; `release` sends it. */
-async function holdSeasons(page: Page, played: Record<number, { name: string; event: number }[]>) {
+async function holdSeasons(page: Page, played: Record<number, PlayedChip[]>) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/v1/fpl/entry/*/season", async (route) => {
+  await routeSeasons(page, async (entry) => {
     await released;
-    const entry = Number(/entry\/(\d+)\/season/.exec(route.request().url())![1]);
-    await route.fulfill({
-      headers: { "x-squadopt-fpl": "1", "content-type": "application/json; charset=utf-8" },
-      body: JSON.stringify({
-        contract_version: "fpl_entry_season_v1",
-        entry_id: entry,
-        source_time: "2026-08-24T08:00:00Z",
-        weeks: [],
-        chips: played[entry] ?? [],
-      }),
-    });
+    return played[entry] ?? [];
   });
   return release;
 }
