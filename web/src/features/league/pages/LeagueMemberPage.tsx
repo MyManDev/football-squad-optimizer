@@ -34,7 +34,9 @@ export function LeagueMemberPage() {
   const { messages } = useLanguage();
   const {
     league: { leagueId, season },
-    forwarded,
+    tree: {
+      holds: { liveBoard },
+    },
   } = useLeague();
   const copy = messages.leagueMembers;
   const params = useParams();
@@ -151,11 +153,11 @@ export function LeagueMemberPage() {
   // What the first draw waits for, among the reads this page makes itself, each only until it
   // has answered once: the calendar, which tells a closed week from an open one; and on the
   // decision page of a published league, the scoreboard and, where the page reads it, the
-  // history, which the latest week's card above the decision is drawn from. A forwarded
-  // league builds its scoreboard from one season read per member of its standings page, and
+  // history, which the latest week's card above the decision is drawn from. A board counted
+  // as FPL counts it now is built from one season read per member of the standings page, and
   // the forwarder starts at most 25 reads in every ten seconds (requestBudget.ts); a tool page
   // draws no such card. Neither waits for them.
-  const lastWeekWait = tool === undefined && forwarded !== true;
+  const lastWeekWait = tool === undefined && !liveBoard;
   const firstReads =
     unanswered(fixtures) ||
     (lastWeekWait && (unanswered(scoreboard) || (historyWanted && unanswered(history))));

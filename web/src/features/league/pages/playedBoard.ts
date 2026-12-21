@@ -18,13 +18,14 @@ function mean(values: readonly number[]): number | null {
 }
 
 /** The league's table gives each member's running total and, against the publication,
- * their net for the week. A forwarded board already holds those figures in its season rows. */
+ * their net for the week. A board counted as FPL counts it now (`LeagueHoldings.liveBoard`)
+ * already holds those figures in its season rows. */
 export function playedBoard(
   board: Scoreboard | null,
   view: LeagueMembers,
   table: TableNow | null,
   active: boolean,
-  forwarded = false,
+  liveBoard = false,
 ): PlayedBoard | null {
   const n = view.gameweek;
   if (
@@ -37,7 +38,7 @@ export function playedBoard(
   const published = board.gameweeks.find((row) => row.gameweek === n);
   if (published?.data_checked) return null;
   let members: readonly EntryView[];
-  if (forwarded && published) {
+  if (liveBoard && published) {
     const rows = new Map(published.members.map((row) => [row.entry_id, row]));
     members = view.members.flatMap((member) => {
       const row = member.member_kind === "human" && rows.get(member.entry_id);

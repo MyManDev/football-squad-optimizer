@@ -11,7 +11,7 @@
 
 import type { RequestOptions } from "../../../data/request";
 import type { FixturesPayload } from "../../fixtures/types";
-import { LeagueDataError, LeagueDataMissing, type LeagueTree } from "../data";
+import { LeagueDataError, LeagueDataMissing, type LeagueHoldings, type LeagueTree } from "../data";
 import type { PublishedLeague } from "../directory";
 import { fetchPublishedJson } from "../publishedJson";
 import { RIVAL_STRATEGIES, type DevicePlanDocument } from "../device/types";
@@ -132,6 +132,16 @@ export function defaultRivalOf(members: readonly EntryView[], entryId: number): 
 function chipStates(squad: EntrySquad, gameweek: number): EntryChipAvailability {
   return squad.chips ?? { known: false, gameweek, states: {} };
 }
+
+/**
+ * What a tree built on the device from FPL's documents holds: none of the site's suggestions,
+ * a board counted as FPL counts it now, and members the advice service knows as FPL's teams.
+ */
+export const FORWARDED_HOLDINGS: LeagueHoldings = {
+  suggestions: false,
+  liveBoard: true,
+  publicTeams: true,
+};
 
 /**
  * The forwarded league's tree. Each member's bundle is read once per tree, for the table's
@@ -324,6 +334,7 @@ export function forwardedTree({
 
   return {
     league,
+    holds: FORWARDED_HOLDINGS,
     async devicePlan(capture) {
       if (capture !== table.payload.source_snapshot_id) {
         throw new LeagueDataMissing(`device/${capture}/device-plan.json`);

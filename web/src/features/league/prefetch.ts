@@ -33,13 +33,12 @@ export function prefetchMemberReads(
   entryId: number | null,
   /** Members the address names beside this one (`?duel=`); a null names nobody. */
   rivalIds: readonly (number | null)[] = [],
-  /** LIVE and LLMOPT read fewer documents than the member page. */
-  page: "member" | "live" | "llmopt" = "member",
   /**
-   * A league read through the forwarder: there LIVE takes its rival from the table, so its
-   * index (a head-to-head league's pairings among its reads) is not started.
+   * LIVE and LLMOPT read fewer documents than the member page. Where the tree holds no
+   * published suggestions LIVE takes its rival from the table, so the index the device would
+   * build (a head-to-head league's pairings among its reads) is not started for it.
    */
-  forwarded = false,
+  page: "member" | "live" | "llmopt" = "member",
 ): void {
   const leagueId = tree.league.leagueId;
   void client.prefetchQuery({
@@ -53,7 +52,7 @@ export function prefetchMemberReads(
     queryFn: () => tree.entrySquad(entryId),
     ...LEAGUE_READ,
   });
-  if (page === "member" || (page === "live" && !forwarded)) {
+  if (page === "member" || (page === "live" && tree.holds.suggestions)) {
     void client.prefetchQuery({
       queryKey: leagueKeys.adviceIndex(leagueId, entryId),
       queryFn: () => tree.entryAdviceIndex(entryId),
