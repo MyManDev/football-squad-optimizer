@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { AdviceClient } from "../advice/adviceClient";
 import { useAdviceJob } from "../advice/useAdviceJob";
-import { type AdviceJob } from "../advice/adviceJob";
+import type { AdviceJob } from "../advice/adviceJob";
 import type { JobControls, PlanJobs } from "./planSlots";
 
 function useControls({ compute, resume, readCached, reset }: AdviceJob): JobControls {

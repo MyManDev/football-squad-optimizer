@@ -1,9 +1,9 @@
 /** The forwarder's reads a page makes, as hooks over the queries and keys of `reads.ts`. */
 
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { type DevicePlanTableRef } from "../directory";
+import type { DevicePlanTableRef } from "../directory";
 import { h2hMatches, h2hStandings, standings } from "../forwarder/client";
-import { type ForwardedTable, type FplH2hMatches } from "../forwarder/documents";
+import type { ForwardedTable, FplH2hMatches } from "../forwarder/documents";
 import { LEAGUE_READ } from "../queries";
 import type { ForwardedScoring } from "./ForwardedLeagueContext";
 import {

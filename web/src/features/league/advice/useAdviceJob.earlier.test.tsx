@@ -18,7 +18,7 @@ import type {
 } from "./adviceClient";
 import { AdviceApiError, StaticOnlyAdviceClient } from "./adviceClient";
 import { useAdviceJob } from "./useAdviceJob";
-import { type ComputePhase } from "./adviceJob";
+import type { ComputePhase } from "./adviceJob";
 import type { RequestOptions } from "../../../data/request";
 import { exampleTree } from "../../../testSupport/league";
 
