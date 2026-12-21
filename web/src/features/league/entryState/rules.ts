@@ -50,6 +50,60 @@ export function heldSquadBasis(
   throw new EntryStateError("Free Hit has no earlier squad basis.");
 }
 
+/**
+ * The `(element_in, element_out)` pairs a picks document reports for this entry and week, in
+ * the order the platform lists them; a row that is not a well-formed substitution of this
+ * entry in this week is not one of them (`data.member_picks.automatic_substitutions`).
+ */
+export function automaticSubstitutions(
+  document: unknown,
+  entryId: number,
+  week: number,
+): [elementIn: number, elementOut: number][] {
+  const rows =
+    document !== null && typeof document === "object" && !Array.isArray(document)
+      ? (document as Record<string, unknown>).automatic_subs
+      : undefined;
+  if (!Array.isArray(rows)) return [];
+  const pairs: [number, number][] = [];
+  for (const value of rows) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) continue;
+    const row = value as Record<string, unknown>;
+    if (
+      !["entry", "event", "element_in", "element_out"].every((key) =>
+        Number.isSafeInteger(row[key]),
+      )
+    )
+      continue;
+    if (row.entry === entryId && row.event === week)
+      pairs.push([row.element_in as number, row.element_out as number]);
+  }
+  return pairs;
+}
+
+/**
+ * The picks in the order the member named them, before the week's automatic substitutions
+ * (`data.member_picks.named_lineup`). FPL reports a scored week with its substitutions
+ * applied, a captain who did not play included, but keeps the member's own selection for the
+ * next week, so the squad held at the next deadline is the named one. Each pair is undone,
+ * the last applied first; a pair that does not fit the order it is undone in is left as the
+ * platform reported it. The captain, the vice-captain, the bank and the chip are the week's.
+ */
+export function namedLineup(
+  picks: EntryPicks,
+  substitutions: readonly (readonly [number, number])[],
+): EntryPicks {
+  const order = [...picks.squad];
+  for (const [elementIn, elementOut] of [...substitutions].reverse()) {
+    const atIn = order.indexOf(elementIn);
+    const atOut = order.indexOf(elementOut);
+    if (atIn < 0 || atOut < 0 || atIn >= 11 || atOut < 11) continue;
+    order[atIn] = elementOut;
+    order[atOut] = elementIn;
+  }
+  return { ...picks, squad: order, starting_xi: order.slice(0, 11) };
+}
+
 export interface ChipWindow {
   name: DeviceChip;
   number: number;
