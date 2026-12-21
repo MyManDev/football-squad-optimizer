@@ -89,7 +89,8 @@ for (const { width, touch } of [
       await field.fill("123");
       await expect(page.locator("[data-opening-mark]")).toHaveCount(0);
       await field.press("Enter");
-      await expect(page).toHaveURL("/league/123");
+      // Any league number opens its members list, where the member step stands.
+      await expect(page).toHaveURL("/league/123/members");
     });
   });
 }

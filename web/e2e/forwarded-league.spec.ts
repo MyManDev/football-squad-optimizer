@@ -33,6 +33,8 @@ const FIRST = STANDINGS_EXAMPLES.first_page;
 const LAST = STANDINGS_EXAMPLES.last_page;
 const LEAGUE = FIRST.league.id;
 const HEAD_TO_HEAD = 4242;
+/** A classic league whose whole table is its first page: the example page's rows, and no more. */
+const ONE_PAGE = 5150;
 const PUBLISHED = mockLeagueMembersEnvelope.payload;
 const ENTRY = FIRST.results[0]!.entry;
 const member = fixture.members[2]!;
@@ -138,6 +140,13 @@ async function serveSite(page: Page, forwarder: "up" | "down", closed = false) {
       route.fulfill({ status, headers: MARKED, body: JSON.stringify(value) });
     if (pathname === `/api/v1/fpl/standings/${LEAGUE}`) {
       return answer(200, search === "?page=1" ? FIRST : LAST);
+    }
+    if (pathname === `/api/v1/fpl/standings/${ONE_PAGE}`) {
+      return answer(200, {
+        ...FIRST,
+        league: { ...FIRST.league, id: ONE_PAGE, name: "Synthetic Five" },
+        has_next: false,
+      });
     }
     if (pathname === `/api/v1/fpl/standings/${HEAD_TO_HEAD}`) {
       return answer(404, { error: "head_to_head_league", league: HEAD_TO_HEAD });
@@ -352,6 +361,31 @@ test("forwarded history recovers through Retry after a transient season failure"
   expect(reads).toBe(failedReads + 1);
 });
 
+test("a one-page league asks who you are, and its League page is the one a published league has", async ({
+  page,
+}) => {
+  await serveSite(page, "up");
+  await typeLeague(page, ONE_PAGE);
+  await expect(page).toHaveURL(`/league/${ONE_PAGE}/members`);
+  // Every name is on the step's list, so the step links no table.
+  await expect(page.getByRole("link", { name: copy.memberPicker.findInTable })).toHaveCount(0);
+  await sayWhoYouAre(page);
+  await expect(page).toHaveURL(`/league/${ONE_PAGE}/members/${ENTRY}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: FIRST.results[0]!.entry_name }),
+  ).toBeVisible();
+  await openFromSidebar(page, copy.shell.league);
+  await expect(page).toHaveURL(`/league/${ONE_PAGE}/members`);
+  await expect(page.getByRole("heading", { level: 1, name: "Synthetic Five" })).toBeVisible();
+  // The published League page: its own table, with the visitor's row marked.
+  const table = page.locator("#league-member-list");
+  await expect(table).toBeVisible();
+  await expect(table.locator("tr[aria-current='true']")).toContainText(
+    FIRST.results[0]!.entry_name,
+  );
+  await expectNoSidewaysOverflow(page);
+});
+
 test("a typed head-to-head league asks who you are, and its League page is its own table", async ({
   page,
 }) => {
@@ -454,12 +488,13 @@ for (const width of [375, 1280]) {
     });
     await page.goto("/");
     await page.getByRole("link", { name: copy.leagueEntry.turkey, exact: true }).click();
-    // Entered as any league is: who the visitor is first, then their own page, then the
-    // League page from the sidebar.
+    // Entered as any league is: who the visitor is first. The step lists the first names of a
+    // league this long, and links its open table for a visitor further down.
     await expect(page).toHaveURL("/league/239/members");
-    await sayWhoYouAre(page);
-    await expect(page).toHaveURL(`/league/239/members/${ENTRY}`);
-    await openFromSidebar(page, copy.shell.league);
+    await expect(
+      page.getByRole("heading", { level: 1, name: copy.memberPicker.title }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: copy.memberPicker.findInTable, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Turkey" })).toBeVisible();
     const field = page.getByRole("textbox", { name: copy.forwarded.page, exact: true });
     await field.fill("406");
@@ -478,13 +513,20 @@ for (const width of [375, 1280]) {
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);
     }
+    // The visitor's own row on that page, then who they are, asked on their own page from the
+    // names of the page they came from.
     await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
+    await sayWhoYouAre(page);
+    await expect(page).toHaveURL(`/league/239/members/${ENTRY}`);
     await expectDevicePlan(page);
     // The sidebar's league link, as on a published league's page (behind the phone's menu
-    // button); the table opens at the page the tab last read.
+    // button); the table opens at the page the tab last read, with the visitor still named.
     await openFromSidebar(page, copy.shell.league);
     await expect(page).toHaveURL("/league/239/members?page=406");
     await expect(page.getByRole("cell", { name: "20300", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem("squadopt.member"))).toContain(
+      `"entryId":${ENTRY}`,
+    );
     expect(pages).toEqual([1, 406]);
   });
 }

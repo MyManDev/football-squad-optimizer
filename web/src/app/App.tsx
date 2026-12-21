@@ -200,8 +200,9 @@ function LocalizedApp({ basename }: { basename: string }) {
                     number goes through the gate, which rewrites it to the current league.
                     The gate then asks who the visitor is before the page is drawn. A
                     league the site does not publish opens from the FPL forwarder instead
-                    (#983 step 4), as its table, behind the same member step wherever the
-                    league's own tree stands above it. */}
+                    (#983 step 4), behind the same member step wherever the league's own tree
+                    stands above it; one longer than the step's names keeps its open table
+                    for a visitor who did not come to say who they are. */}
                 {["/league", "/league/members", "/league/:leagueId/members"].map((root) => (
                   <Route
                     key={root}
@@ -209,7 +210,10 @@ function LocalizedApp({ basename }: { basename: string }) {
                     element={
                       <LeagueGate
                         forwarded={
-                          <ForwardedLeagueStep withoutTree={<ForwardedLeaguePage />}>
+                          <ForwardedLeagueStep
+                            withoutTree={<ForwardedLeaguePage />}
+                            openTable={<ForwardedLeaguePage />}
+                          >
                             <ForwardedLeagueHome table={<ForwardedLeaguePage />}>
                               <LeagueMembersPage />
                             </ForwardedLeagueHome>
@@ -224,13 +228,17 @@ function LocalizedApp({ basename }: { basename: string }) {
                 {/* A league's own address opens its League page once the member step is
                     taken, published or not: a published league's was its League Analysis
                     page, whose weekly scoreboard the League page now holds. An unpublished
-                    league without a tree of its own keeps its table here. */}
+                    league without a tree of its own, or longer than the step's names, keeps
+                    its table here. */}
                 <Route
                   path="/league/:leagueId"
                   element={
                     <LeagueGate
                       forwarded={
-                        <ForwardedLeagueStep withoutTree={<ForwardedLeaguePage />}>
+                        <ForwardedLeagueStep
+                          withoutTree={<ForwardedLeaguePage />}
+                          openTable={<ForwardedLeaguePage />}
+                        >
                           <FormerAnalysisAddress />
                         </ForwardedLeagueStep>
                       }

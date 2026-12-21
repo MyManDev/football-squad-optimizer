@@ -285,6 +285,7 @@ const en = {
     find: "Find",
     noMatch: "No Matching Member",
     otherLeague: "Enter a Different League Number",
+    findInTable: "Find Yourself in the Table",
     empty: "This league's member list is empty.",
   },
   leagueMembers: {
@@ -806,6 +807,7 @@ const tr: MessageSchema<typeof en> = {
     find: "Bul",
     noMatch: "Eşleşen üye yok",
     otherLeague: "Başka bir lig numarası gir",
+    findInTable: "Tabloda kendini bul",
     empty: "Bu ligin üye listesi boş.",
   },
   leagueMembers: {
