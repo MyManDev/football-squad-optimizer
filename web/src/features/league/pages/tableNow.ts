@@ -22,9 +22,9 @@ import { useMemo } from "react";
 import type { FixturesPayload } from "../../fixtures/types";
 import { gameweekDeadline } from "../advice/deadline";
 import { movementOf } from "../forwarded/forwardedTree";
-import { useForwardedStandings } from "../forwarded/reads";
+import { useForwardedStandings } from "../forwarded/useForwardedReads";
 import { tableRows, type ForwardedTable } from "../forwarder/documents";
-import { useLeagueScoreboard } from "../queries";
+import { useLeagueScoreboard } from "../useLeagueReads";
 import type { EntryView, HumanEntryView, LeagueMembers, Scoreboard } from "../types";
 import { useLeague } from "../useLeague";
 

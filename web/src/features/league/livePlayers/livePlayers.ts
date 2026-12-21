@@ -6,8 +6,6 @@
  * and flags nothing.
  */
 
-import { useEffect, useState } from "react";
-
 import { forwarder } from "../forwarder/client";
 import type { FplPlayers } from "../forwarder/documents";
 
@@ -20,9 +18,9 @@ export const LIVE_PLAYERS_RETRY_MS = 60 * 1000;
 /** How long a plan waits for the read before it solves on the published table alone. */
 export const LIVE_PLAYERS_WAIT_MS = 3000;
 
-type Read = () => Promise<FplPlayers | null>;
+export type Read = () => Promise<FplPlayers | null>;
 
-const defaultRead: Read = async () => {
+export const defaultRead: Read = async () => {
   const result = await forwarder.players({ lane: "page" });
   return result.ok ? result.document : null;
 };
@@ -67,31 +65,4 @@ export async function livePlayersWithin(
 /** Forget the kept copy: for tests. */
 export function forgetLivePlayers() {
   held = null;
-}
-
-/**
- * The players document for a page: null until the first read answers, then read again when the
- * tab comes back after the copy has aged out.
- */
-export function useLivePlayers(read: Read = defaultRead): FplPlayers | null {
-  const [document, setDocument] = useState<FplPlayers | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const refresh = () => {
-      void livePlayers(read).then((next) => {
-        if (alive && next !== null) setDocument(next);
-      });
-    };
-    refresh();
-    // Back on the tab: the kept copy if it is still fresh, otherwise a new read.
-    const onVisible = () => {
-      if (globalThis.document?.visibilityState === "visible") refresh();
-    };
-    globalThis.document?.addEventListener("visibilitychange", onVisible);
-    return () => {
-      alive = false;
-      globalThis.document?.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [read]);
-  return document;
 }

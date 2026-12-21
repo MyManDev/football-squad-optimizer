@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LANGUAGE_STORAGE_KEY } from "../i18n/LanguageProvider";
+import { LANGUAGE_STORAGE_KEY } from "../i18n/languageStorage";
 import { MEMBER_TOOLS, RETIRED_MEMBER_TOOLS } from "../lib/leagueAddresses";
 import { recordUsage, sendUsage, usagePlace, type UsagePlace, type UsageStep } from "./usage";
 import { isUsageAdmin, markUsageAdmin, USAGE_ADMIN_KEY } from "./usageAdminFlag";

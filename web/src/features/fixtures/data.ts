@@ -1,5 +1,4 @@
-import { useQuery, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
-
+import { type QueryClient } from "@tanstack/react-query";
 import { discardBody, withRequestDeadline } from "../../data/request";
 import type { Fixture, FixtureGameweek, FixturesPayload } from "./types";
 
@@ -91,10 +90,6 @@ export const FIXTURES_QUERY = {
   staleTime: 60_000,
   retry: false,
 } as const;
-
-export function useFixtures(): UseQueryResult<FixturesPayload | null> {
-  return useQuery(FIXTURES_QUERY);
-}
 
 /** Starts the fixtures read ahead of the page that will ask for it, under the same key. */
 export function prefetchFixtures(client: QueryClient): void {
