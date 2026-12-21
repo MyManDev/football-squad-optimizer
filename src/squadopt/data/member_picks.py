@@ -55,14 +55,17 @@ class EntryPicks:
     gameweek: int
     """The last gameweek whose picks are known (the squad held going into the next)."""
     squad: tuple[int, ...]
-    """The fifteen picks in the platform's order; ``squad[11:]`` is the bench in the
-    substitution order the platform walks when a starter plays no minutes (#262)."""
+    """The fifteen held at the next deadline, as the member named them for the last known
+    week: the platform's report of that week with its automatic substitutions undone
+    (``named_lineup``). ``squad[11:]`` is the bench in the substitution order the platform
+    walks when a starter plays no minutes (#262)."""
     starting_xi: tuple[int, ...]
     captain: int
-    """The captured captain flag; after autosubs this player can be on the bench.
+    """The captain the member named for that week, in the starting eleven once the week's
+    automatic substitutions are undone.
 
-    Such an observed lineup can supply the held squad for a future decision, but is
-    not itself a frozen pre-match decision suitable for replay scoring.
+    The lineup is the held squad for the next decision, not a frozen pre-match decision
+    suitable for replay scoring.
     """
     vice_captain: int
     """Who inherits the multiplier when the captain plays no minutes. Required rather than
