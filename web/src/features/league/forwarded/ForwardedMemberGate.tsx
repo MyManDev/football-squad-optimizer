@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
-import { leagueAddress } from "../../../lib/leagueAddresses";
+import { membersAddress } from "../../../lib/leagueAddresses";
 import { useFixtures } from "../../fixtures/data";
 import { tableRows, type FplStandingRow } from "../forwarder/documents";
 import { MemberGate } from "../pages/MemberGate";
@@ -37,7 +37,7 @@ function MemberHeading({ title, manager = null }: { title: string; manager?: str
         <p className={styles.back}>
           {league.leagueName ?? messages.forwarded.leagueTitle(league.leagueId)}
           {" · "}
-          <Link to={`${leagueAddress(league.leagueId)}${page > 1 ? `?page=${page}` : ""}`}>
+          <Link to={`${membersAddress(league.leagueId)}${page > 1 ? `?page=${page}` : ""}`}>
             {messages.forwarded.backToLeague}
           </Link>
         </p>

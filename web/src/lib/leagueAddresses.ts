@@ -17,8 +17,9 @@ export function halfTimeAddress(entryId: number): string {
 }
 
 /**
- * A league's own address: a league the site publishes opens its League page from here
- * (`membersAddress`), and one it does not is read from the FPL forwarder here, as its table.
+ * A league's own address: any league opens its League page from here (`membersAddress`) once
+ * the visitor has said who they are. One the site does not publish is read from the FPL
+ * forwarder, and keeps its table here only where it has no tree of its own.
  */
 export function leagueAddress(leagueId: number): string {
   return `${LEAGUE_ROOT}/${leagueId}`;

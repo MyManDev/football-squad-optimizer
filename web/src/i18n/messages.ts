@@ -216,7 +216,6 @@ const en = {
     entryLabel: "FPL Team ID",
     leagueMode: "League",
     entryMode: "Team",
-    turkey: "Turkey",
     entryTitle: "Find Your Team",
     entrySubmit: "Open Team",
     entryInvalid: "Enter a positive whole-number team ID.",
@@ -285,6 +284,7 @@ const en = {
     find: "Find",
     noMatch: "No Matching Member",
     otherLeague: "Enter a Different League Number",
+    findInTable: "Find Yourself in the Table",
     empty: "This league's member list is empty.",
   },
   leagueMembers: {
@@ -739,7 +739,6 @@ const tr: MessageSchema<typeof en> = {
     entryLabel: "FPL takım numarası",
     leagueMode: "Lig",
     entryMode: "Takım",
-    turkey: "Türkiye",
     entryTitle: "Takımını bul",
     entrySubmit: "Takımı aç",
     entryInvalid: "Pozitif tam sayı olan bir takım numarası gir.",
@@ -806,6 +805,7 @@ const tr: MessageSchema<typeof en> = {
     find: "Bul",
     noMatch: "Eşleşen üye yok",
     otherLeague: "Başka bir lig numarası gir",
+    findInTable: "Tabloda kendini bul",
     empty: "Bu ligin üye listesi boş.",
   },
   leagueMembers: {
