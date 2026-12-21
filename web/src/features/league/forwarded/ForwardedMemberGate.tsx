@@ -4,22 +4,20 @@ import { Link, useLocation, useParams } from "react-router";
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
 import { membersAddress } from "../../../lib/leagueAddresses";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import { tableRows, type FplStandingRow } from "../forwarder/documents";
 import { MemberGate } from "../pages/MemberGate";
 import { MemberPageSkeleton } from "../pages/MemberPageSkeleton";
 import { useForwardedLeague } from "./ForwardedLeagueContext";
 import { ForwardedTreeProvider } from "./ForwardedTreeProvider";
 import { forwardedMemberSquad } from "./memberSquad";
+import { newestDeviceTable, refusalOf, standingsPage } from "./reads";
 import {
-  newestDeviceTable,
-  refusalOf,
-  standingsPage,
   useCaptureTable,
   useDirectory,
   useEntryBundle,
   useForwardedStandings,
-} from "./reads";
+} from "./useForwardedReads";
 import type { ForwardedSources } from "./forwardedTree";
 import styles from "./ForwardedMemberGate.module.css";
 

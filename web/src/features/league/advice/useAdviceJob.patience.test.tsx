@@ -20,14 +20,14 @@ import { AdviceApiError, HttpAdviceClient, StaticOnlyAdviceClient } from "./advi
 import { adviceRequestKey, recallJob, rememberJob } from "./adviceJobStore";
 import type { RequestOptions } from "../../../data/request";
 import { exampleTree } from "../../../testSupport/league";
+import { useAdviceJob } from "./useAdviceJob";
 import {
   ANSWER_MISMATCH,
   PATIENCE_EXHAUSTED,
   PATIENCE_MS,
   QUEUE_PATIENCE_MS,
-  useAdviceJob,
   type ComputePhase,
-} from "./useAdviceJob";
+} from "./adviceJob";
 
 afterEach(cleanup);
 beforeEach(() => {

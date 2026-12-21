@@ -35,7 +35,7 @@ import type { AdviceRequest } from "./adviceClient";
 import { COMPUTE_COPY, failureSentence, jobStanding, jobWorkersLine } from "./computeCopy";
 import { DeviceProgressPanel } from "../device/DeviceProgressPanel";
 import { computesOnDevice, deviceEndedWithoutPlan, type DevicePlan } from "../device/useDevicePlan";
-import type { AdviceJob, WaitingPhase } from "./useAdviceJob";
+import type { AdviceJob, WaitingPhase } from "./adviceJob";
 import styles from "./AdviceRequestPanel.module.css";
 
 /**

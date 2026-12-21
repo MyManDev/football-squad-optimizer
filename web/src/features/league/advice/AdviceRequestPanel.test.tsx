@@ -15,7 +15,7 @@ import type { DevicePlan } from "../device/useDevicePlan";
 import { AdviceRequestPanel, type ComputeService } from "./AdviceRequestPanel";
 import type { AdviceRequest } from "./adviceClient";
 import { COMPUTE_COPY } from "./computeCopy";
-import type { AdviceJob, ComputePhase, EarlierAnswer, WaitingPhase } from "./useAdviceJob";
+import type { AdviceJob, ComputePhase, EarlierAnswer, WaitingPhase } from "./adviceJob";
 
 afterEach(cleanup);
 

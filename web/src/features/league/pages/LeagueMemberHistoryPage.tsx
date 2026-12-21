@@ -20,7 +20,7 @@ import { PublicationWeekHeading } from "./PublicationWeekHeading";
 import { settledHistoryWeeks, summarizeHistory } from "../history/historySummary";
 import { PersonalSeasonReport } from "../history/PersonalSeasonReport";
 import { PlayedWeekMark } from "../components/PlayedWeekMark";
-import { useSuggestionHistory } from "../queries";
+import { useSuggestionHistory } from "../useLeagueReads";
 
 export function LeagueMemberHistoryPage() {
   useEffect(() => recordUsage({ step: "tool" }), []);

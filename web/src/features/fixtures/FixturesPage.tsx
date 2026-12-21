@@ -6,7 +6,7 @@ import { EmptyState } from "../../design/components/EmptyState";
 import { useLanguage } from "../../i18n/context";
 import { useMinuteClock } from "../../lib/useMinuteClock";
 import { weekState, type WeekEvent } from "../../lib/weekState";
-import { useFixtures } from "./data";
+import { useFixtures } from "./useFixtures";
 import { DeadlineCalendar } from "./DeadlineCalendar";
 import { FixtureChoice } from "./FixtureChoice";
 import { FixtureMatrix } from "./FixtureMatrix";

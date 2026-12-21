@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { createAdviceClient, type AdviceRequest } from "../advice/adviceClient";
 import { adviceRequestKey } from "../advice/adviceJobStore";
 import { AdviceContextError, checkedAdvice } from "../advice/adviceResponse";
+import { useAdviceJob } from "../advice/useAdviceJob";
 import {
   ANSWER_OTHER_CAPTURE,
   sameAdviceRequest,
-  useAdviceJob,
   type AdviceJob,
   type ComputePhase,
-} from "../advice/useAdviceJob";
+} from "../advice/adviceJob";
 import { deviceEndedWithoutPlan, useDevicePlan, type DevicePlan } from "../device/useDevicePlan";
 import { deviceRequestFor, memberSelection } from "./memberSelection";
 

@@ -7,7 +7,7 @@ import {
 } from "../advice/adviceClient";
 import { checkedAdvice } from "../advice/adviceResponse";
 import { checkedPreferences } from "../advice/decisionPreferences";
-import { PATIENCE_EXHAUSTED, PATIENCE_MS, QUEUE_PATIENCE_MS } from "../advice/useAdviceJob";
+import { PATIENCE_EXHAUSTED, PATIENCE_MS, QUEUE_PATIENCE_MS } from "../advice/adviceJob";
 import type { EntryAdvice, EntrySquad } from "../types";
 import { type Constraint, type PlanDraft, preparePlans, ruleFields } from "./intent";
 import { expectedNet, hasPlanLineup, plannedWeeks } from "./planComparison";

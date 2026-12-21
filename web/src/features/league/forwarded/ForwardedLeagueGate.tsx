@@ -2,20 +2,14 @@ import { useEffect, useMemo, type ReactNode } from "react";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import type { PublishedLeague } from "../directory";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
 import { LeagueEntryPage } from "../pages/LeagueEntryPage";
 import { ForwardedLeagueContext, type ForwardedLeague } from "./ForwardedLeagueContext";
 import { ForwardedTreeProvider } from "./ForwardedTreeProvider";
-import {
-  leagueRefusal,
-  newestDeviceTable,
-  refusalOf,
-  useCaptureTable,
-  useDirectory,
-  useForwardedStandings,
-} from "./reads";
+import { leagueRefusal, newestDeviceTable, refusalOf } from "./reads";
+import { useCaptureTable, useDirectory, useForwardedStandings } from "./useForwardedReads";
 
 /**
  * The league gate's way for a league the site does not publish (#983 step 4): page 1 of its

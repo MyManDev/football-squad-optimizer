@@ -31,13 +31,8 @@ function withHeldChips(capabilities: AdviceCapabilities, squad: EntrySquad): Adv
   );
   return { ...capabilities, chipsByEntry: { ...capabilities.chipsByEntry, [entry]: held } };
 }
-import {
-  CAPABILITIES_READ,
-  LEAGUE_READ,
-  leagueKeys,
-  useEntrySquad,
-  useLeagueMembers,
-} from "../queries";
+import { CAPABILITIES_READ, LEAGUE_READ, leagueKeys } from "../queries";
+import { useEntrySquad, useLeagueMembers } from "../useLeagueReads";
 import { duelRivalId } from "./duelSides";
 import { memberSelection } from "./memberSelection";
 
