@@ -1,4 +1,4 @@
-import { type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useLanguage } from "../../../../i18n/context";
 import { points, signedFigure } from "../../../../lib/format";
 import type { AdviceMove, EntryAdvice, EntrySquad } from "../../types";

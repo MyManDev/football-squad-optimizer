@@ -1,7 +1,7 @@
 import { memo, type Ref } from "react";
 import { useLanguage } from "../../../../i18n/context";
 import { DisclosureIcon } from "../../components/memberIcons";
-import { type LiveDuel } from "../liveDuel";
+import type { LiveDuel } from "../liveDuel";
 import { wholePoints } from "../liveFormat";
 import styles from "../LivePage.module.css";
 import type { LiveRivalView } from "../LiveView";

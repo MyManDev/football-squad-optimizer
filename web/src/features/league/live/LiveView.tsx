@@ -15,10 +15,10 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { useLanguage } from "../../../i18n/context";
 import { fixtureDay, fixtureTime } from "../../fixtures/kickoff";
-import { type LiveBoard, type RecapItem } from "./liveBoard";
-import { type LiveDuel } from "./liveDuel";
+import type { LiveBoard, RecapItem } from "./liveBoard";
+import type { LiveDuel } from "./liveDuel";
 import type { LiveLight } from "./liveLight";
-import { type MotionGate, type MotionPlan } from "./liveMotion";
+import type { MotionGate, MotionPlan } from "./liveMotion";
 import styles from "./LivePage.module.css";
 import type { RivalChoice } from "./liveRival";
 import { Differentials } from "./liveView/Differentials";

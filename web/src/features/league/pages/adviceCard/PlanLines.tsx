@@ -1,6 +1,6 @@
 import { CountingNumber } from "../../../../design/CountingNumber";
 import { useLanguage } from "../../../../i18n/context";
-import { type ClubCodes } from "../../../../lib/clubs";
+import type { ClubCodes } from "../../../../lib/clubs";
 import { figure, signedPoints } from "../../../../lib/format";
 import { modelChangeOf } from "../../advice/modelSwitch";
 import { ClubMark } from "../../components/ClubMark";

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { MOTION_MS } from "../../../design/motion";
-import { type BoardMoment } from "../boardMoments";
+import type { BoardMoment } from "../boardMoments";
 import styles from "../GoalMoment.module.css";
 import { MOMENT_TIMING } from "../goalMomentTiming";
 import type { LiveMoment } from "../liveMoments";

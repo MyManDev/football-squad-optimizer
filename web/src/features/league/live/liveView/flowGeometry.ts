@@ -1,4 +1,4 @@
-import { type MotionPlan } from "../liveMotion";
+import type { MotionPlan } from "../liveMotion";
 
 /** A scroll by the visitor this recently is theirs: the page keeps its hands off. */
 export const SCROLL_QUIET_MS = 150;

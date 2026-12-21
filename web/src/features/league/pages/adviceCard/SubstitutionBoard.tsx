@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type Ref } from "react";
 import { useLanguage } from "../../../../i18n/context";
-import { type ClubCodes } from "../../../../lib/clubs";
+import type { ClubCodes } from "../../../../lib/clubs";
 import { signedFigure } from "../../../../lib/format";
 import type { FixturesPayload } from "../../../fixtures/types";
 import { ClubMark } from "../../components/ClubMark";

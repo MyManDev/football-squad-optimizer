@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef } from "react";
 import { useLanguage } from "../../../../i18n/context";
 import { BoardArrow } from "../../components/memberIcons";
-import { type LiveBoard } from "../liveBoard";
+import type { LiveBoard } from "../liveBoard";
 import { clockTime, signedWhole, wholePoints } from "../liveFormat";
 import { lookKey, type MotionGate, type MotionPlan } from "../liveMotion";
 import { LiveNumber } from "../LiveNumber";

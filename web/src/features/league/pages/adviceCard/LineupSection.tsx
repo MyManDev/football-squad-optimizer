@@ -1,7 +1,7 @@
-import { type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { Badge } from "../../../../design/components/Badge";
 import { useLanguage } from "../../../../i18n/context";
-import { type ClubCodes } from "../../../../lib/clubs";
+import type { ClubCodes } from "../../../../lib/clubs";
 import { figure } from "../../../../lib/format";
 import type { FixturesPayload } from "../../../fixtures/types";
 import { clubWeeks, nextThree } from "../../clubFixtures";

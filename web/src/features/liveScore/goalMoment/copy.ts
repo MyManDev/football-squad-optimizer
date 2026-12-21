@@ -1,4 +1,4 @@
-import { type BoardMoment } from "../boardMoments";
+import type { BoardMoment } from "../boardMoments";
 import { ASSIST_SHOUT, GOAL_SHOUT } from "../goalMomentTiming";
 import type { LiveMoment } from "../liveMoments";
 import type { Position } from "../weekLive";
