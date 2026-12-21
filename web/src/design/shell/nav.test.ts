@@ -93,6 +93,24 @@ describe("the sidebar's navigation with the member claimed", () => {
     expect(navItems(at("/"), CLAIMED).some((item) => item.key === "findLeague")).toBe(false);
   });
 
+  it("lists no VS SQUADOPT and no history for a league that keeps no suggestions", () => {
+    const keys = navItems(at(OWN), { ...CLAIMED, records: false }).map((item) => item.key);
+    expect(keys).not.toContain("vsSquadopt");
+    expect(keys).not.toContain("history");
+    // Every other page of the member's stays, in the same order.
+    expect(keys).toEqual(
+      navItems(at(OWN), CLAIMED)
+        .map((item) => item.key)
+        .filter((key) => key !== "vsSquadopt" && key !== "history"),
+    );
+    // A league that keeps them, stated or not, lists both.
+    for (const identity of [CLAIMED, { ...CLAIMED, records: true }]) {
+      const listed = navItems(at(OWN), identity).map((item) => item.key);
+      expect(listed).toContain("vsSquadopt");
+      expect(listed).toContain("history");
+    }
+  });
+
   it("lists Lig Röntgeni in whichever league the member is claimed", () => {
     const XRAY = `/league/${LEAGUE}/xray`;
     expect(navItems(at(XRAY), CLAIMED).filter((item) => item.active)).toEqual([
