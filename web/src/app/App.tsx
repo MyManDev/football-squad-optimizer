@@ -26,6 +26,7 @@ import { AdminHeatmap } from "./AdminHeatmap";
 import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
+import { OwnPageAddress } from "./OwnPageAddress";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { UsageBehaviour } from "./UsageBehaviour";
 import { UsagePageOpen } from "./UsagePageOpen";
@@ -271,6 +272,10 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
+                {/* The weekly suggestion history and, below, the member against the system's
+                    suggestion week by week: both read the suggestions the site recorded, which
+                    a league it does not publish has none of, so there they open the member's
+                    own page. */}
                 {[
                   "/league/members/:entryId/history",
                   "/league/:leagueId/members/:entryId/history",
@@ -279,32 +284,19 @@ function LocalizedApp({ basename }: { basename: string }) {
                     key={root}
                     path={root}
                     element={
-                      <LeagueGate
-                        forwarded={
-                          <ForwardedMemberGate>
-                            <LeagueMemberHistoryPage />
-                          </ForwardedMemberGate>
-                        }
-                      >
+                      <LeagueGate forwarded={<OwnPageAddress />}>
                         <LeagueMemberHistoryPage />
                       </LeagueGate>
                     }
                   />
                 ))}
-                {/* The member against the system's suggestion, week by week. */}
                 {["/league/members/:entryId/vs", "/league/:leagueId/members/:entryId/vs"].map(
                   (root) => (
                     <Route
                       key={root}
                       path={root}
                       element={
-                        <LeagueGate
-                          forwarded={
-                            <ForwardedMemberGate>
-                              <LeagueMemberVsPage />
-                            </ForwardedMemberGate>
-                          }
-                        >
+                        <LeagueGate forwarded={<OwnPageAddress />}>
                           <LeagueMemberVsPage />
                         </LeagueGate>
                       }

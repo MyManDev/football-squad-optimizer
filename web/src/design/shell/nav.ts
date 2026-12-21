@@ -10,8 +10,9 @@
  * other pages. 'Bu hafta' always means their own decision page (on a rival's page too). 'Lig'
  * is the league's member list, 'Lig Röntgeni' is the league's page beside it, and each of
  * the member's tools (the duel and the chips) is a page of its own under their page, and so
- * are VS SQUADOPT and their weekly suggestion history. The rule holds per league, so it
- * stands unchanged with many leagues published.
+ * are VS SQUADOPT and their weekly suggestion history, listed only for a league that keeps
+ * the site's suggestions. The rule holds per league, so it stands unchanged with many leagues
+ * published.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
@@ -84,6 +85,12 @@ export interface ShellMember {
 export interface ShellIdentity {
   leagueId: number | null;
   member: ShellMember | null;
+  /**
+   * Whether the league keeps the site's weekly suggestions for its members, which VS
+   * SQUADOPT and the weekly history read. A league the site does not publish keeps none, so
+   * neither page is listed for it. Unstated, the league keeps them.
+   */
+  records?: boolean;
 }
 
 export const NO_IDENTITY: ShellIdentity = { leagueId: null, member: null };
@@ -190,13 +197,18 @@ export function navItems(
       const page = memberToolAddress(leagueId, entryId, name);
       return { key: TOOL_NAV[name], to: `${page}${plan}`, active: pathname === page };
     };
+    const records = identity.records !== false;
     items.push(
       { key: "thisWeek", to: `${own}${plan}`, active: pathname === own },
       { key: "llmopt", to: llmopt, active: pathname === llmopt },
       { key: "live", to: live, active: pathname === live },
       { key: "league", to: league, active: pathname === league },
-      { key: "vsSquadopt", to: vs, active: pathname === vs },
-      { key: "history", to: history, active: pathname === history },
+      ...(records
+        ? [
+            { key: "vsSquadopt" as const, to: vs, active: pathname === vs },
+            { key: "history" as const, to: history, active: pathname === history },
+          ]
+        : []),
       tool("duel"),
       { key: "xray", to: xray, active: pathname === xray },
       tool("chips"),

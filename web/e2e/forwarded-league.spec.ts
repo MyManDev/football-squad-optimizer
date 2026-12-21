@@ -288,11 +288,13 @@ test("a typed unlisted league asks who you are, then opens your page with a devi
   expect(asked).toContain(`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`);
   // The typed league is the visitor's league now, as a published league entered by its number.
   expect(await page.evaluate(() => localStorage.getItem("squadopt.league"))).toBe(String(LEAGUE));
-  // The member page is the same one a published league draws: its history has an address in
-  // the menu, while the forwarded league's history itself is not published yet.
-  await expect(
-    page.locator("#sidebar nav").getByRole("link", { name: copy.shell.history, exact: true }),
-  ).toHaveAttribute("href", `/league/${LEAGUE}/members/${ENTRY}/history`);
+  // The member page is the same one a published league draws, and so is the menu, save the
+  // two pages that read the suggestions the site recorded: a league it does not publish keeps
+  // none, so VS SQUADOPT and the weekly history are not listed.
+  const menu = page.locator("#sidebar nav");
+  await expect(menu.getByRole("link", { name: copy.shell.league, exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: copy.shell.history, exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: copy.shell.vsSquadopt, exact: true })).toHaveCount(0);
 
   // The League page from the sidebar, as in a published league: the table, read page by page.
   await openFromSidebar(page, copy.shell.league);
@@ -314,51 +316,22 @@ test("a typed unlisted league asks who you are, then opens your page with a devi
   ]);
 });
 
-test("forwarded history recovers through Retry after a transient season failure", async ({
+test("a forwarded league's history and VS addresses open the member's own page", async ({
   page,
 }) => {
   await serveSite(page, "up");
-  // The league's page asks for its members' seasons together, and the game answers for none.
-  await page.route(/\/api\/v1\/fpl\/seasons\?/, (route) =>
-    route.fulfill({ status: 503, headers: MARKED, json: { error: "upstream_unavailable" } }),
-  );
-  let healthy = false;
-  let reads = 0;
-  await page.route(`**/api/v1/fpl/entry/${ENTRY}/season`, (route) => {
-    reads += 1;
-    return route.fulfill({
-      status: healthy ? 200 : 502,
-      headers: MARKED,
-      body: JSON.stringify(
-        healthy
-          ? {
-              contract_version: "fpl_entry_season_v1",
-              entry_id: ENTRY,
-              source_time: "2026-10-19T17:30:00.000Z",
-              weeks: [],
-              chips: [],
-            }
-          : { error: "upstream_error" },
-      ),
-    });
-  });
   await typeLeague(page, LEAGUE);
   await sayWhoYouAre(page);
-  await page
-    .locator("#sidebar nav")
-    .getByRole("link", { name: copy.shell.history, exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: copy.suggestionHistory.unreadable }),
-  ).toBeVisible();
-  const failedReads = reads;
-  healthy = true;
-  await page.getByRole("button", { name: copy.suggestionHistory.retry, exact: true }).click();
-  await expect(page.locator("[data-zone='history-header']")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 1, name: copy.suggestionHistory.title }),
-  ).toBeVisible();
-  expect(reads).toBe(failedReads + 1);
+  await expect(page).toHaveURL(`/league/${LEAGUE}/members/${ENTRY}`);
+  // Both pages read the suggestions the site recorded, which a league it does not publish has
+  // none of: a link kept from before opens the member's own page instead.
+  for (const tool of ["history", "vs"]) {
+    await page.goto(`/league/${LEAGUE}/members/${ENTRY}/${tool}`);
+    await expect(page).toHaveURL(`/league/${LEAGUE}/members/${ENTRY}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: FIRST.results[0]!.entry_name }),
+    ).toBeVisible();
+  }
 });
 
 test("a one-page league asks who you are, and its League page is the one a published league has", async ({
