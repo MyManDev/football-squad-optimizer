@@ -11,7 +11,7 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 test.use({ storageState: NO_LEAGUE });
 
 for (const language of ["tr", "en"] as const) {
-  test(`a number the site does not publish goes to its own address, read from the forwarder, in ${language}`, async ({
+  test(`a number the site does not publish goes to its members list, read from the forwarder, in ${language}`, async ({
     page,
   }) => {
     await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
@@ -46,9 +46,9 @@ for (const language of ["tr", "en"] as const) {
     });
     await field.fill("123");
     await submit.click();
-    // Not published: its own address, where the gate asks the forwarder, which this preview
-    // does not run, so the league cannot be opened now.
-    await expect(page).toHaveURL("/league/123");
+    // Not published: its members list, as for a published league, where the gate asks the
+    // forwarder, which this preview does not run, so the league cannot be opened now.
+    await expect(page).toHaveURL("/league/123/members");
     await expect(page.getByRole("status")).toHaveText(
       language === "tr"
         ? "123 numaralı lig şu anda açılamıyor."

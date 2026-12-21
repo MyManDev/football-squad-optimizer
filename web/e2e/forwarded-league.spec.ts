@@ -11,11 +11,12 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * #983 step 4 with a mocked FPL forwarder: a classic league the site does not publish, typed
- * on the entry page, opens from the forwarder's standings, and a member chosen from it opens
- * with the plan the device solves (the real worker and solver) from the newest capture table
- * the directory names. A head-to-head id is named. With the forwarder down, a typed league
- * cannot be opened and the listed league still opens from the published tree. `/entry/<id>`
- * opens one team on its own.
+ * on the entry page, asks who the visitor is from the forwarder's standings, as a published
+ * league does, and then opens their own page with the plan the device solves (the real worker
+ * and solver) from the newest capture table the directory names; its League page, the table,
+ * opens from the sidebar. A head-to-head league takes the same steps to its own table. With
+ * the forwarder down, a typed league cannot be opened and the listed league still opens from
+ * the published tree. `/entry/<id>` opens one team on its own.
  */
 
 const copy = MESSAGES.tr;
@@ -194,7 +195,6 @@ for (const width of [375, 1280]) {
     });
     await serveSite(page, "up", true);
     await typeLeague(page, LEAGUE);
-    await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
     await sayWhoYouAre(page);
     await expect(page.locator("[data-closed-week]")).toBeVisible();
     await expect(page.getByRole("heading", { name: copy.leagueMembers.memberSquad })).toBeVisible();
@@ -218,11 +218,21 @@ async function typeLeague(page: Page, league: number) {
 }
 
 /**
- * The member step a forwarded league has like a published one: the visitor says they are
- * the member whose row they opened, from the standings page's names.
+ * The member step a forwarded league has like a published one: the visitor says they are the
+ * first member of the standings page, by the names the step lists.
  */
 async function sayWhoYouAre(page: Page) {
+  await expect(
+    page.getByRole("heading", { level: 1, name: copy.memberPicker.title }),
+  ).toBeVisible();
   await page.getByRole("button", { name: new RegExp(FIRST.results[0]!.entry_name) }).click();
+}
+
+/** The sidebar's link to a page, behind the phone's menu button below 768 px. */
+async function openFromSidebar(page: Page, name: string) {
+  const menu = page.getByRole("button", { name: copy.shell.openMenu, exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await page.locator("#sidebar nav").getByRole("link", { name, exact: true }).click();
 }
 
 /** The device's plan on the page: the real worker solved it, and its moves are named. */
@@ -235,7 +245,7 @@ async function expectDevicePlan(page: Page) {
   }
 }
 
-test("a typed unlisted league opens from the forwarder, and a member opens with a device plan", async ({
+test("a typed unlisted league asks who you are, then opens your page with a device plan", async ({
   page,
 }) => {
   const asked = await serveSite(page, "up");
@@ -252,38 +262,47 @@ test("a typed unlisted league opens from the forwarder, and a member opens with 
     });
   });
   await typeLeague(page, LEAGUE);
-  await expect(page).toHaveURL(`/league/${LEAGUE}`);
-  await expect(page.getByRole("heading", { level: 1, name: FIRST.league.name! })).toBeVisible();
-  await page.getByRole("button", { name: copy.forwarded.nextPage }).click();
-  await expect(page.getByRole("link", { name: LAST.results[0]!.entry_name })).toBeVisible();
-  await expect(page.getByRole("button", { name: copy.forwarded.nextPage })).toBeDisabled();
-  // The league's own tree stands above the table: its scoreboard reads the game's events and,
-  // in one request, the page's members' seasons, and nothing of them again for the second page.
-  expect(asked).toEqual([
-    `/api/v1/fpl/standings/${LEAGUE}?page=1`,
-    "/api/v1/fpl/events",
-    `/api/v1/fpl/seasons?entries=${FIRST.results.map((row) => row.entry).join(",")}`,
-    `/api/v1/fpl/standings/${LEAGUE}?page=2`,
-  ]);
-  // The visitor's league stays the published one: a forwarded league is never chosen.
-  expect(await page.evaluate(() => localStorage.getItem("squadopt.league"))).toBe(
-    String(PUBLISHED.league_id),
-  );
-
-  await page.getByRole("button", { name: copy.forwarded.previousPage }).click();
-  await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
-  await expect(page).toHaveURL(`/league/${LEAGUE}/members/${ENTRY}`);
+  // Its members list, as for a published league: who the visitor is comes first, and the
+  // table is not drawn before they have said.
+  await expect(page).toHaveURL(`/league/${LEAGUE}/members`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: copy.memberPicker.title }),
+  ).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
   await sayWhoYouAre(page);
+  // Then their own page, which the device plans for.
+  await expect(page).toHaveURL(`/league/${LEAGUE}/members/${ENTRY}`);
   await expect(
     page.getByRole("heading", { level: 1, name: FIRST.results[0]!.entry_name }),
   ).toBeVisible();
   await expectDevicePlan(page);
   expect(asked).toContain(`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${TABLE.gameweek}`);
+  // The typed league is the visitor's league now, as a published league entered by its number.
+  expect(await page.evaluate(() => localStorage.getItem("squadopt.league"))).toBe(String(LEAGUE));
   // The member page is the same one a published league draws: its history has an address in
   // the menu, while the forwarded league's history itself is not published yet.
   await expect(
     page.locator("#sidebar nav").getByRole("link", { name: copy.shell.history, exact: true }),
   ).toHaveAttribute("href", `/league/${LEAGUE}/members/${ENTRY}/history`);
+
+  // The League page from the sidebar, as in a published league: the table, read page by page.
+  await openFromSidebar(page, copy.shell.league);
+  await expect(page).toHaveURL(`/league/${LEAGUE}/members`);
+  await expect(page.getByRole("heading", { level: 1, name: FIRST.league.name! })).toBeVisible();
+  await page.getByRole("button", { name: copy.forwarded.nextPage }).click();
+  await expect(page.getByRole("link", { name: LAST.results[0]!.entry_name })).toBeVisible();
+  await expect(page.getByRole("button", { name: copy.forwarded.nextPage })).toBeDisabled();
+  // Each page of the table, the game's events and the page's members' seasons are read once,
+  // the seasons together, whichever page asked first.
+  const reads = (prefix: string) => asked.filter((path) => path.startsWith(prefix));
+  expect(reads("/api/v1/fpl/standings/")).toEqual([
+    `/api/v1/fpl/standings/${LEAGUE}?page=1`,
+    `/api/v1/fpl/standings/${LEAGUE}?page=2`,
+  ]);
+  expect(reads("/api/v1/fpl/events")).toEqual(["/api/v1/fpl/events"]);
+  expect(reads("/api/v1/fpl/seasons")).toEqual([
+    `/api/v1/fpl/seasons?entries=${FIRST.results.map((row) => row.entry).join(",")}`,
+  ]);
 });
 
 test("forwarded history recovers through Retry after a transient season failure", async ({
@@ -315,7 +334,6 @@ test("forwarded history recovers through Retry after a transient season failure"
     });
   });
   await typeLeague(page, LEAGUE);
-  await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
   await sayWhoYouAre(page);
   await page
     .locator("#sidebar nav")
@@ -334,10 +352,19 @@ test("forwarded history recovers through Retry after a transient season failure"
   expect(reads).toBe(failedReads + 1);
 });
 
-test("a typed head-to-head league opens from its own table", async ({ page }) => {
+test("a typed head-to-head league asks who you are, and its League page is its own table", async ({
+  page,
+}) => {
   await serveSite(page, "up");
   await typeLeague(page, HEAD_TO_HEAD);
-  await expect(page).toHaveURL(`/league/${HEAD_TO_HEAD}`);
+  await expect(page).toHaveURL(`/league/${HEAD_TO_HEAD}/members`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: copy.memberPicker.title }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Cup Team 1/ }).click();
+  await expect(page).toHaveURL(`/league/${HEAD_TO_HEAD}/members/7001`);
+  await openFromSidebar(page, copy.shell.league);
+  await expect(page).toHaveURL(`/league/${HEAD_TO_HEAD}/members`);
   await expect(page.getByRole("heading", { level: 1, name: "Synthetic Cup" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Cup Team 1" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "9-0-0", exact: true })).toBeVisible();
@@ -427,11 +454,17 @@ for (const width of [375, 1280]) {
     });
     await page.goto("/");
     await page.getByRole("link", { name: copy.leagueEntry.turkey, exact: true }).click();
+    // Entered as any league is: who the visitor is first, then their own page, then the
+    // League page from the sidebar.
+    await expect(page).toHaveURL("/league/239/members");
+    await sayWhoYouAre(page);
+    await expect(page).toHaveURL(`/league/239/members/${ENTRY}`);
+    await openFromSidebar(page, copy.shell.league);
     await expect(page.getByRole("heading", { level: 1, name: "Turkey" })).toBeVisible();
     const field = page.getByRole("textbox", { name: copy.forwarded.page, exact: true });
     await field.fill("406");
     await page.getByRole("button", { name: copy.forwarded.go, exact: true }).click();
-    await expect(page).toHaveURL("/league/239?page=406");
+    await expect(page).toHaveURL("/league/239/members?page=406");
     await expect(page.getByRole("cell", { name: "20300", exact: true })).toBeVisible();
     await expect(page.getByRole("row")).toHaveCount(2);
     await expect(page.getByRole("button", { name: copy.forwarded.nextPage })).toBeDisabled();
@@ -446,14 +479,10 @@ for (const width of [375, 1280]) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
     }
     await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
-    await sayWhoYouAre(page);
     await expectDevicePlan(page);
     // The sidebar's league link, as on a published league's page (behind the phone's menu
     // button); the table opens at the page the tab last read.
-    if (width < 768) {
-      await page.getByRole("button", { name: copy.shell.openMenu, exact: true }).click();
-    }
-    await page.getByRole("link", { name: copy.shell.league, exact: true }).click();
+    await openFromSidebar(page, copy.shell.league);
     await expect(page).toHaveURL("/league/239/members?page=406");
     await expect(page.getByRole("cell", { name: "20300", exact: true })).toBeVisible();
     expect(pages).toEqual([1, 406]);

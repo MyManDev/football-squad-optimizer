@@ -365,16 +365,17 @@ describe.each(["tr", "en"] as const)("league gate in %s", (language) => {
     expect(screen.queryByRole("heading", { name: copy.title })).toBeNull();
   });
 
-  it("keeps an unpublished number out of the published gate, and never chooses it", async () => {
+  it("keeps an unpublished number out of the published gate, and never chooses it unanswered", async () => {
     const fetcher = legacySite();
     open(language);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(copy.label), "123");
     await user.click(screen.getByRole("button", { name: copy.submit }));
-    // Its own address, where the gate reads it from the forwarder: none answers here.
+    // The address from before the number, rewritten with it as for a published league; the
+    // gate there reads the league from the forwarder, and none answers here.
     expect(await screen.findByText(copy.cannotOpen(123))).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Member page" })).toBeNull();
-    expect(location()).toBe("/league/123");
+    expect(location()).toBe(memberAddress(123, ENTRY));
     expect(readChosenLeague()).toBeNull();
     // Nothing published of league 123 was asked for: the standings and the calendar only.
     expect(asked(fetcher).filter((url) => !DIRECTORY_READS.includes(url))).toEqual([

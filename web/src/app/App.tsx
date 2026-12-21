@@ -10,6 +10,10 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 // suspense fallback it showed was held for React's throttle (about 300 ms) before the gate
 // could mount and ask for the directory. Its graph is loaded on every such visit anyway.
 import { LeagueGate } from "../features/league/pages/LeagueGate";
+import {
+  ForwardedLeagueHome,
+  ForwardedLeagueStep,
+} from "../features/league/forwarded/ForwardedLeagueStep";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import {
@@ -195,26 +199,42 @@ function LocalizedApp({ basename }: { basename: string }) {
                 {/* Every league address names its league; the old shape without the
                     number goes through the gate, which rewrites it to the current league.
                     The gate then asks who the visitor is before the page is drawn. A
-                    classic league the site does not publish opens from the FPL forwarder
-                    instead, as its standings (#983 step 4). */}
+                    league the site does not publish opens from the FPL forwarder instead
+                    (#983 step 4), as its table, behind the same member step wherever the
+                    league's own tree stands above it. */}
                 {["/league", "/league/members", "/league/:leagueId/members"].map((root) => (
                   <Route
                     key={root}
                     path={root}
                     element={
-                      <LeagueGate forwarded={<ForwardedLeaguePage />}>
+                      <LeagueGate
+                        forwarded={
+                          <ForwardedLeagueStep withoutTree={<ForwardedLeaguePage />}>
+                            <ForwardedLeagueHome table={<ForwardedLeaguePage />}>
+                              <LeagueMembersPage />
+                            </ForwardedLeagueHome>
+                          </ForwardedLeagueStep>
+                        }
+                      >
                         <LeagueMembersPage />
                       </LeagueGate>
                     }
                   />
                 ))}
-                {/* A league's own address: a published league's was its League Analysis page
-                    and now opens the League page, which holds that page's weekly scoreboard;
-                    an unpublished league's is its standings from the forwarder. */}
+                {/* A league's own address opens its League page once the member step is
+                    taken, published or not: a published league's was its League Analysis
+                    page, whose weekly scoreboard the League page now holds. An unpublished
+                    league without a tree of its own keeps its table here. */}
                 <Route
                   path="/league/:leagueId"
                   element={
-                    <LeagueGate forwarded={<ForwardedLeaguePage />}>
+                    <LeagueGate
+                      forwarded={
+                        <ForwardedLeagueStep withoutTree={<ForwardedLeaguePage />}>
+                          <FormerAnalysisAddress />
+                        </ForwardedLeagueStep>
+                      }
+                    >
                       <FormerAnalysisAddress />
                     </LeagueGate>
                   }
