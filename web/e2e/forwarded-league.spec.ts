@@ -466,7 +466,7 @@ test("a phone opens a team by ID and keeps the plan and navigation usable", asyn
 });
 
 for (const width of [375, 1280]) {
-  test(`Turkey reaches a distant page and returns to it from a device plan at ${width}px`, async ({
+  test(`a long league reaches a distant page and returns to it from a device plan at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -486,8 +486,7 @@ for (const width of [375, 1280]) {
         }),
       });
     });
-    await page.goto("/");
-    await page.getByRole("link", { name: copy.leagueEntry.turkey, exact: true }).click();
+    await typeLeague(page, 239);
     // Entered as any league is: who the visitor is first. The step lists the first names of a
     // league this long, and links its open table for a visitor further down.
     await expect(page).toHaveURL("/league/239/members");

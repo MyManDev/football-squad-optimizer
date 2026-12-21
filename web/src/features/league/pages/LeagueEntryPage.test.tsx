@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,8 +20,6 @@ import { LeagueEntryPage } from "./LeagueEntryPage";
 
 const published = { ...mockLeagueMembersEnvelope, source_kind: "live" };
 const LEAGUE = published.payload.league_id;
-/** The country's own name in each language, on the link beside the two modes. */
-const TURKEY: Record<Language, string> = { tr: "Türkiye", en: "Turkey" };
 
 /** A site from before the directory: no `leagues.json`, the one league under `data/league/`. */
 function legacySite() {
@@ -107,21 +105,11 @@ describe.each(["tr", "en"] as const)("league entry in %s", (language) => {
     expect(readMemberClaim()).toBeNull();
   });
 
-  it(`shows ${TURKEY[language]} beside the two modes, entering league 239 as any league`, async () => {
+  it("offers the two modes alone, with no league linked by its number", () => {
     open(language);
-    const link = screen.getByRole("link", { name: TURKEY[language] });
-    expect(link).toHaveAttribute("href", membersAddress(239));
-    expect(link.parentElement).toBe(
-      screen.getByRole("button", { name: copy.leagueMode }).parentElement,
-    );
-    expect(screen.queryByText(TURKEY[language === "tr" ? "en" : "tr"])).toBeNull();
-    // Its members list, where the member step asks who the visitor is and then opens their
-    // own page, as a typed league does.
-    await userEvent.setup().click(link);
-    expect(await screen.findByRole("heading", { name: "Member destination" })).toBeInTheDocument();
-    const location = screen.getByTestId("location");
-    expect(location).toHaveTextContent(membersAddress(239));
-    expect(location.dataset.state).toBe(JSON.stringify(FIND_YOURSELF));
+    const modes = screen.getByRole("button", { name: copy.leagueMode }).parentElement!;
+    expect(within(modes).getAllByRole("button")).toHaveLength(2);
+    expect(within(modes).queryByRole("link")).toBeNull();
   });
 
   it("keeps the ID help folded", () => {

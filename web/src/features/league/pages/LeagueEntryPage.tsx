@@ -30,9 +30,6 @@ type State =
   | "unknownLeague"
   | "cannotOpen";
 
-/** FPL's league of Turkey's players, linked beside the two modes and entered as any league is. */
-const TURKEY = 239;
-
 const REFUSAL_STATE: Record<LeagueRefusal, State> = {
   head_to_head: "headToHead",
   unknown: "unknownLeague",
@@ -189,11 +186,6 @@ export function LeagueEntryPage({
         <button type="button" aria-pressed={mode === "entry"} onClick={() => setMode("entry")}>
           {copy.entryMode}
         </button>
-        {!inPlace && unopened === null ? (
-          <Link to={membersAddress(TURKEY)} state={FIND_YOURSELF}>
-            {copy.turkey}
-          </Link>
-        ) : null}
       </div>
       {mode === "league" ? (
         <form
