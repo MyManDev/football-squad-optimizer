@@ -1,0 +1,53 @@
+import type { MessageSchema } from "../messageSchema";
+
+export const en = {
+  title: "Find Your League",
+  label: "League ID",
+  hint: "Type your league ID to continue.",
+  submit: "Find League",
+  invalid: "Enter a positive whole-number league ID.",
+  loading: "Reading the published league…",
+  unsupported: (leagueId: number) => `This site does not publish league ${leagueId}.`,
+  missing: "Try again later.",
+  failed: "The published league data could not be read. Try again.",
+  directoryUnreadable: "The list of published leagues could not be read. Try again.",
+  directoryMissing: "Nothing is published here yet. Try again later.",
+  retry: "Try Again",
+  headToHead: (leagueId: number) =>
+    `League ${leagueId} is a head-to-head league. Enter a classic league ID.`,
+  unknownLeague: (leagueId: number) => `There is no FPL league with ID ${leagueId}.`,
+  cannotOpen: (leagueId: number) => `League ${leagueId} cannot be opened right now.`,
+  listedLeagues: "Leagues on This Site",
+  entryLabel: "FPL Team ID",
+  leagueMode: "League",
+  entryMode: "Team",
+  entryTitle: "Find Your Team",
+  entrySubmit: "Open Team",
+  entryInvalid: "Enter a positive whole-number team ID.",
+} as const;
+
+export const tr: MessageSchema<typeof en> = {
+  title: "Ligini bul",
+  label: "Lig numarası",
+  hint: "Devam etmek için lig numaranı yaz.",
+  submit: "Ligi bul",
+  invalid: "Pozitif tam sayı olan bir lig numarası gir.",
+  loading: "Yayımlanan lig okunuyor…",
+  unsupported: (leagueId) => `Bu site ${leagueId} numaralı ligi yayımlamıyor.`,
+  missing: "Daha sonra yeniden dene.",
+  failed: "Yayımlanan lig verisi okunamadı. Yeniden dene.",
+  directoryUnreadable: "Yayımlanan liglerin listesi okunamadı. Yeniden dene.",
+  directoryMissing: "Burada henüz yayımlanmış bir şey yok. Daha sonra yeniden dene.",
+  retry: "Yeniden dene",
+  headToHead: (leagueId) =>
+    `${leagueId} numaralı lig karşılıklı (head-to-head) bir lig. Klasik bir lig numarası gir.`,
+  unknownLeague: (leagueId) => `${leagueId} numaralı bir FPL ligi bulunamadı.`,
+  cannotOpen: (leagueId) => `${leagueId} numaralı lig şu anda açılamıyor.`,
+  listedLeagues: "Bu sitedeki ligler",
+  entryLabel: "FPL takım numarası",
+  leagueMode: "Lig",
+  entryMode: "Takım",
+  entryTitle: "Takımını bul",
+  entrySubmit: "Takımı aç",
+  entryInvalid: "Pozitif tam sayı olan bir takım numarası gir.",
+};

@@ -37,14 +37,13 @@ from squadopt.application import (
 )
 from squadopt.application.commands import PanelBuilder
 from squadopt.contracts.run_logs import LOG_ROOT_NAME
+from squadopt.data.capture import CaptureReader
 from squadopt.data.errors import DataError, SourceRevisionError
 from squadopt.data.snapshots import (
     METADATA_FILENAME,
     PAYLOAD_DIRECTORY,
     SNAPSHOT_SCHEMA_VERSION,
     SnapshotMetadata,
-    list_snapshot_ids,
-    read_snapshot,
 )
 from squadopt.data.source_revision import source_revision
 from squadopt.data.sources import FPL_LIVE_SOURCE
@@ -70,6 +69,7 @@ from squadopt.platform.runtime import (
     RuntimeResult,
     RuntimeRunner,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 EXIT_OK: Final = 0
 EXIT_KNOWN_FAILURE: Final = 1
@@ -98,6 +98,7 @@ class CliServices:
     verifier: Verifier = verify_decision
     capture: Capture = capture_snapshot
     clock: Callable[[], datetime] = field(default=_utc_now)
+    capture_reader: CaptureReader = FILE_CAPTURE_READER
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,7 +304,9 @@ def _files(root: Path) -> tuple[Path, ...]:
     return tuple(sorted(path.resolve() for path in root.rglob("*") if path.is_file()))
 
 
-def _snapshot_files(root: Path, requested: str | None) -> tuple[str, tuple[Path, ...]]:
+def _snapshot_files(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> tuple[str, tuple[Path, ...]]:
     """The capture a command reads, and the files it read, for the run log.
 
     Several collectors share this root and an identifier begins with its source, so a
@@ -314,17 +317,17 @@ def _snapshot_files(root: Path, requested: str | None) -> tuple[str, tuple[Path,
     """
 
     if requested is None:
-        live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+        live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
         if not live:
             raise DataError(
                 f"No {FPL_LIVE_SOURCE} snapshots under {root}. Run 'squadopt season tick' first."
             )
         identifier = live[-1]
-    elif requested not in list_snapshot_ids(root):
+    elif requested not in capture_reader.list_snapshot_ids(root):
         raise DataError(f"No snapshot {requested!r} under {root}.")
     else:
         identifier = requested
-    snapshot = read_snapshot(root, identifier)
+    snapshot = capture_reader.read_snapshot(root, identifier)
     directory = root / identifier
     paths = [directory / METADATA_FILENAME]
     paths.extend(
@@ -484,7 +487,9 @@ def _finish(result: RuntimeResult[Any]) -> int:
 
 def _run_decide(arguments: argparse.Namespace, paths: _Paths, services: CliServices) -> int:
     requested_snapshot_id = arguments.snapshot_id
-    snapshot_id, snapshot_files = _snapshot_files(paths.snapshot, requested_snapshot_id)
+    snapshot_id, snapshot_files = _snapshot_files(
+        paths.snapshot, requested_snapshot_id, capture_reader=services.capture_reader
+    )
     projection = _optional_path(paths.workspace, arguments.in_season_projection)
     residuals = _optional_path(paths.workspace, arguments.risk_residuals)
     inputs = [*(_Input(path, "fpl_snapshot", SNAPSHOT_SCHEMA_VERSION) for path in snapshot_files)]
@@ -516,6 +521,7 @@ def _run_decide(arguments: argparse.Namespace, paths: _Paths, services: CliServi
                 ),
                 panel_builder=services.panel_builder,
                 verifier=services.verifier,
+                capture_reader=services.capture_reader,
             )
         except DataError as error:
             raise _KnownCliFailure(str(error)) from error
@@ -526,7 +532,9 @@ def _run_decide(arguments: argparse.Namespace, paths: _Paths, services: CliServi
 
 
 def _run_roll(arguments: argparse.Namespace, paths: _Paths, services: CliServices) -> int:
-    snapshot_id, snapshot_files = _snapshot_files(paths.snapshot, arguments.snapshot_id)
+    snapshot_id, snapshot_files = _snapshot_files(
+        paths.snapshot, arguments.snapshot_id, capture_reader=services.capture_reader
+    )
     inputs = [*(_Input(path, "fpl_snapshot", SNAPSHOT_SCHEMA_VERSION) for path in snapshot_files)]
     inputs.extend(
         _Input(path, "season_ledger", SEASON_LEDGER_CONTRACT_VERSION)
@@ -551,7 +559,8 @@ def _run_roll(arguments: argparse.Namespace, paths: _Paths, services: CliService
                     season=arguments.season,
                     recorded_at_utc=recorded_at,
                     summary_output=summary_output,
-                )
+                ),
+                capture_reader=services.capture_reader,
             )
         except DataError as error:
             raise _KnownCliFailure(str(error)) from error
@@ -562,7 +571,9 @@ def _run_roll(arguments: argparse.Namespace, paths: _Paths, services: CliService
 
 
 def _run_settle(arguments: argparse.Namespace, paths: _Paths, services: CliServices) -> int:
-    snapshot_id, snapshot_files = _snapshot_files(paths.snapshot, arguments.snapshot_id)
+    snapshot_id, snapshot_files = _snapshot_files(
+        paths.snapshot, arguments.snapshot_id, capture_reader=services.capture_reader
+    )
     inputs = [*(_Input(path, "fpl_snapshot", SNAPSHOT_SCHEMA_VERSION) for path in snapshot_files)]
     inputs.extend(
         _Input(path, "season_ledger", SEASON_LEDGER_CONTRACT_VERSION)
@@ -584,7 +595,8 @@ def _run_settle(arguments: argparse.Namespace, paths: _Paths, services: CliServi
                     snapshot_id=snapshot_id,
                     season=arguments.season,
                     summary_output=summary_output,
-                )
+                ),
+                capture_reader=services.capture_reader,
             )
         except DataError as error:
             raise _KnownCliFailure(str(error)) from error
@@ -659,6 +671,7 @@ def _run_tick(arguments: argparse.Namespace, paths: _Paths, services: CliService
                 panel_builder=services.panel_builder,
                 dry_run=bool(arguments.dry_run),
                 observer=observer,
+                capture_reader=services.capture_reader,
             )
         except DataError as error:
             raise _KnownCliFailure(str(error)) from error

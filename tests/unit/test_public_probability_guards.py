@@ -48,6 +48,8 @@ from squadopt.application.strategies.catalog import (
 from squadopt.data.snapshots import read_snapshot
 from squadopt.live import LedgerEntry, read_inputs, read_season_rules
 from squadopt.live.recommendation import project, read_projection_handoff
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 SEASON = world_module.SEASON
 
@@ -195,6 +197,8 @@ def test_every_published_league_file_is_probability_free(
         out_dir=out_dir,
         standings=standings,
         scored_gameweek=1,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     for entry, opponent in ((101, 202), (202, 101)):
         member = out_dir / "advice" / str(entry)
@@ -287,6 +291,8 @@ def test_a_member_typed_name_cannot_carry_markup_or_controls_into_the_published_
         out_dir=out_dir,
         standings=standings,
         scored_gameweek=1,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
     )
     assert report.rendered_count == 2, "a hostile name must not cost a member their advice"
     assert _sweep(out_dir) == [], "text we generated reached the published tree unswept"

@@ -22,6 +22,7 @@ from squadopt.application.scoreboard import (
 from squadopt.application.site import build_site
 from squadopt.data.snapshots import write_snapshot
 from squadopt.live import build_recommendation, project, read_inputs, record_decision
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 SEASON = "2026-27"
@@ -75,7 +76,7 @@ def test_a_published_ledger_of_another_season_or_shape_is_not_kept(tmp_path: Pat
     site = _published_tree(tmp_path)
     ledger_path = site / "data" / SEASON / "ledger.json"
     document = json.loads(ledger_path.read_text("utf-8"))
-    document["payload"]["season"] = "2025-26"
+    document["payload"]["season"] = "2024-25"
     ledger_path.write_text(json.dumps(document), encoding="utf-8")
 
     report = build_site(ledger_root=tmp_path / "lost-ledger", season=SEASON, out_dir=site)
@@ -183,7 +184,9 @@ def test_an_empty_ledger_root_keeps_our_published_scoreboard_rows(
         encoding="utf-8",
     )
 
-    result = publish_scoreboard(request, league_documents=LEAGUE_DOCUMENTS)
+    result = publish_scoreboard(
+        request, league_documents=LEAGUE_DOCUMENTS, capture_reader=FILE_CAPTURE_READER
+    )
 
     assert result.ours_kept_from_published == (1,)
     rows = {row["gameweek"]: row for row in result.document["payload"]["gameweeks"]}
@@ -196,6 +199,10 @@ def test_an_empty_ledger_root_keeps_our_published_scoreboard_rows(
 def test_an_empty_ledger_root_with_no_published_scoreboard_publishes_no_row_of_ours(
     tmp_path: Path,
 ) -> None:
-    result = publish_scoreboard(_scoreboard_world(tmp_path), league_documents=LEAGUE_DOCUMENTS)
+    result = publish_scoreboard(
+        _scoreboard_world(tmp_path),
+        league_documents=LEAGUE_DOCUMENTS,
+        capture_reader=FILE_CAPTURE_READER,
+    )
     assert result.ours_kept_from_published == ()
     assert all(row["ours"] is None for row in result.document["payload"]["gameweeks"])

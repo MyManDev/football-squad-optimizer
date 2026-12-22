@@ -4,12 +4,14 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 import scripts.build_site as cli
 from tests.unit.test_season_ledger import _capture, _panel
 
-from squadopt.application import UI_VIEW_CONTRACT_VERSION, site_publication
+from squadopt.application import UI_VIEW_CONTRACT_VERSION
+from squadopt.data.capture import CaptureReader
 from squadopt.data.snapshots import write_snapshot
 from squadopt.live import build_recommendation, project, read_inputs, record_decision
 
@@ -117,22 +119,14 @@ def test_the_shell_selects_the_live_capture_from_a_root_the_cohorts_share(
     _cohort_capture(root, source="fpl-top200", captured_at="2026-01-01T12:00:00Z")
     _ledger_from(live, tmp_path)
 
-    read: list[str] = []
-    real = site_publication.read_snapshot
-    monkeypatch.setattr(
-        site_publication,
-        "read_snapshot",
-        lambda snapshot_root, identifier: (
-            read.append(identifier),
-            real(snapshot_root, identifier),
-        )[1],
-    )
+    reader = Mock(spec_set=CaptureReader, wraps=cli.FILE_CAPTURE_READER)
+    monkeypatch.setattr(cli, "FILE_CAPTURE_READER", reader)
     monkeypatch.setattr(cli, "write_ui_view_schema", lambda: tmp_path / "schema.json")
     monkeypatch.setattr(sys, "argv", _argv(tmp_path))
 
     assert cli.main() == 0
-    assert read == [live.metadata.snapshot_id], read
-    assert read[0].startswith("fpl-live-")
+    reader.list_snapshot_ids.assert_called_once_with(root, source="fpl-live")
+    reader.read_snapshot.assert_called_once_with(root, live.metadata.snapshot_id)
 
 
 def test_the_shell_publishes_unavailable_rather_than_a_capture_of_another_kind(
@@ -150,15 +144,14 @@ def test_the_shell_publishes_unavailable_rather_than_a_capture_of_another_kind(
     _cohort_capture(root, source="fpl-top100", captured_at="2026-08-21T15:00:00Z")
     _ledger_from(live, tmp_path)
 
-    read: list[str] = []
-    monkeypatch.setattr(
-        site_publication, "read_snapshot", lambda snapshot_root, identifier: read.append(identifier)
-    )
+    reader = Mock(spec_set=CaptureReader, wraps=cli.FILE_CAPTURE_READER)
+    monkeypatch.setattr(cli, "FILE_CAPTURE_READER", reader)
     monkeypatch.setattr(cli, "write_ui_view_schema", lambda: tmp_path / "schema.json")
     monkeypatch.setattr(sys, "argv", _argv(tmp_path))
 
     assert cli.main() == 0
-    assert read == [], read
+    reader.list_snapshot_ids.assert_called_once_with(root, source="fpl-live")
+    reader.read_snapshot.assert_not_called()
     live_view = json.loads(
         (tmp_path / "site" / "data" / SEASON / "gw01" / "live.json").read_text("utf-8")
     )

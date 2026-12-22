@@ -24,8 +24,8 @@ from typing import Final, cast
 
 import pandas as pd
 
+from squadopt.data.capture import CaptureReader
 from squadopt.data.errors import DataError
-from squadopt.data.snapshots import read_snapshot
 from squadopt.live.ledger import (
     LedgerEntry,
     LedgerError,
@@ -142,12 +142,14 @@ def _row_for_entry(
     snapshot_root: Path,
     offsets: dict[str, tuple[float, float]] | None,
     pooled_offset: tuple[float, float] | None,
+    *,
+    capture_reader: CaptureReader,
 ) -> GameweekCalibrationRow:
     outcome = entry.outcome
     assert outcome is not None  # callers filter to settled entries
     source_snapshot_id = str(outcome["source_snapshot_id"])
     try:
-        snapshot = read_snapshot(snapshot_root, source_snapshot_id)
+        snapshot = capture_reader.read_snapshot(snapshot_root, source_snapshot_id)
     except DataError as error:
         raise LiveCalibrationError(
             f"GW{entry.gameweek}: settle capture {source_snapshot_id!r} is not "
@@ -213,6 +215,7 @@ def measure_live_calibration(
     interval_upper_quantile: float = 0.95,
     historical_xi_optimism_per_starter: float = HISTORICAL_XI_OPTIMISM_PER_STARTER,
     historical_captain_optimism: float = HISTORICAL_CAPTAIN_OPTIMISM,
+    capture_reader: CaptureReader,
 ) -> LiveCalibrationResult:
     """Build the live out-of-sample series from every settled ledger entry."""
 
@@ -238,7 +241,10 @@ def measure_live_calibration(
             upper_quantile=interval_upper_quantile,
         )
 
-    rows = tuple(_row_for_entry(entry, snapshot_root, offsets, pooled_offset) for entry in settled)
+    rows = tuple(
+        _row_for_entry(entry, snapshot_root, offsets, pooled_offset, capture_reader=capture_reader)
+        for entry in settled
+    )
     total_roster = sum(row.roster_players_scored for row in rows)
     roster_error_sum = sum(row.roster_mean_error * row.roster_players_scored for row in rows)
     roster_mae_sum = sum(row.roster_mae * row.roster_players_scored for row in rows)

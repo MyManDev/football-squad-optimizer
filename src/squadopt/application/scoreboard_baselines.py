@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -16,7 +17,6 @@ from squadopt.data.payloads.fpl_live import (
     live_payload,
     player_snapshot,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.timestamps import as_instant
 from squadopt.evaluation.benchmarks import build_constrained_ownership_template
 from squadopt.evaluation.models import EvaluationValidationError

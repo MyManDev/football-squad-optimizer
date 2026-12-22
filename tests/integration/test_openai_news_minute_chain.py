@@ -42,6 +42,7 @@ from squadopt.platform.football_minute_basis import (
     football_components_path,
     load_football_minute_basis,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.scenarios.expected_lineup import expected_lineup_score
 
 CLUB = "Synthetic Club 3"
@@ -290,6 +291,7 @@ def _export(snapshots, inputs, news, output):
             output_dir=output,
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
 
@@ -355,6 +357,7 @@ def test_mocked_openai_source_capture_replay_changes_only_supported_minute_decis
             table,
             club_news_source=snapshots / news.snapshot_id,
             snapshot_root=snapshots,
+            capture_reader=FILE_CAPTURE_READER,
         )
         assert words.source_check == SOURCE_CHECK_CITED_DOCUMENTS_HELD
         assert len(words.words) == 1
@@ -410,6 +413,7 @@ def test_mocked_openai_source_capture_replay_changes_only_supported_minute_decis
                 Path(exported["table_path"]),
                 club_news_source=snapshots / news.snapshot_id,
                 snapshot_root=snapshots,
+                capture_reader=FILE_CAPTURE_READER,
             )
             assert not any(
                 word.disposition == LABEL and word.words_status == WORDS_SHOWN
