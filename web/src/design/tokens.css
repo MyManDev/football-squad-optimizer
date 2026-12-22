@@ -7,8 +7,9 @@
    Only colours change between the two; type, spacing, radii and motion are shared.
 
    Ink carries the page. Behind it stands one passing move (MatchScene.tsx), in
-   --color-scene and --color-scene-far, close enough to the page that every text colour
-   that sits on the page still reads over a player. The only dark objects on the paper are the
+   --color-scene and --color-scene-far, each halfway between its first shade and the page
+   (the owner asked for fainter figures on 2026-12-18), so every text colour that sits on
+   the page still reads over a player. The only dark objects on the paper are the
    substitution boards and the grass. Red and green belong to the boards and their
    ÇIKAN / GİREN tags; the mark (--color-mark, lime by day, yellow by night) is a small fill
    only (YENİ, the captain badge, the active nav item, the viewer's own row, LED digits),
@@ -83,8 +84,8 @@
   --measure: 62ch;
 
   --color-bg: #ffffff;
-  --color-scene: #ffe8c6;
-  --color-scene-far: #fff4cf;
+  --color-scene: #fff4e3;
+  --color-scene-far: #fffae7;
   --color-surface: #fffaf0;
   --color-surface-2: #fff3dc;
   --color-line: #f0dcb4;
@@ -191,8 +192,8 @@
     color-scheme: dark;
 
     --color-bg: #0d1320;
-    --color-scene: #1f2f4a;
-    --color-scene-far: #172337;
+    --color-scene: #162135;
+    --color-scene-far: #121b2c;
     --color-surface: #151d2d;
     --color-surface-2: #111827;
     --color-line: #27324a;
@@ -256,8 +257,8 @@
   color-scheme: dark;
 
   --color-bg: #0d1320;
-  --color-scene: #1f2f4a;
-  --color-scene-far: #172337;
+  --color-scene: #162135;
+  --color-scene-far: #121b2c;
   --color-surface: #151d2d;
   --color-surface-2: #111827;
   --color-line: #27324a;

@@ -317,8 +317,7 @@ test("a forwarded league's member page draws its decision while the league's sea
   page,
 }) => {
   // A league the site does not publish, thirty members on its first standings page: its
-  // scoreboard reads one season per member, and the forwarder starts at most 25 reads in every
-  // ten seconds.
+  // scoreboard reads every member's season, ten to a request.
   const page1 = STANDINGS_EXAMPLES.first_page;
   const rows = Array.from({ length: 30 }, (_, index) => ({
     ...page1.results[0]!,
@@ -365,7 +364,7 @@ test("a forwarded league's member page draws its decision while the league's sea
         }),
       );
     }
-    if (/^\/entry\/\d+\/season$/.test(path)) {
+    if (path === "/seasons") {
       askedSeasons += 1;
       await seasons.opened;
       answeredSeasons += 1;
@@ -385,11 +384,9 @@ test("a forwarded league's member page draws its decision while the league's sea
         ?.responseEnd ?? null,
   );
   // Drawn as soon as the gate has bound the squad, inside the first draw's longest wait, while
-  // the scoreboard is still being read: some seasons asked, the rest held by the forwarder's
-  // budget for the next ten seconds, and not one answered.
+  // the scoreboard is still being read: its three requests asked, and not one answered.
   expect(decisionAt! - bundleAnswered!).toBeLessThan(FIRST_DRAW_WAIT_MS);
-  await expect.poll(() => askedSeasons).toBeGreaterThan(0);
-  expect(askedSeasons).toBeLessThan(rows.length);
+  await expect.poll(() => askedSeasons).toBe(3);
   expect(answeredSeasons).toBe(0);
   seasons.open();
 });

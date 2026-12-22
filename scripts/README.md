@@ -124,6 +124,7 @@ do not move.
 | --- | --- | --- | --- |
 | `measure_forecast_candidate_replay.py` | measurement runner | Replays forecast candidates on the settled GW4 to GW14 league decisions, with transfers and on the fixed fifteen, in four stamped stages (prepare, check, solve, report), and writes `docs/research/forecast_candidate_replay.md` and its JSON record. | 2026-12-08 |
 | `measure_advice_regret_decomposition.py` | measurement runner | Writes `docs/research/advice_regret_decomposition.md` and its JSON record. | 2026-12-06 |
+| `measure_inherited_squad_folds.py` | measurement runner | Writes `docs/research/inherited_squad_folds.json` and `docs/research/inherited_squad_folds.md` from four season chains. `--position-spread` adds `closed_position_spread` for the paired replay. | 2026-12-07 |
 | `measure_advice_eleven_loss.py` | measurement runner | Reconciles the fixed-squad lineup losses with the decision record and writes the paired-week report. | 2026-12-06 |
 | `analyze_football_components.py` | measurement runner | one `--output` JSON file it refuses to overwrite, summarizing paired factorial losses; its command is in `docs/research/football_component_ablation.md` | 2026-09-22 |
 | `analyze_football_windows.py` | measurement runner | a fresh `--output` directory; `docs/research/football_window_totals.json` records this file's hash | 2026-09-28 |

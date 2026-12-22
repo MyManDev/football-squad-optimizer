@@ -15,6 +15,16 @@ for (const { width, touch } of [
 ]) {
   test.describe(`first interaction at ${width}px`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: touch, reducedMotion: "no-preference" });
+    // A control the visitor can reach at this width: the sidebar's Fikstür beside the page,
+    // the phone bar's menu on a phone (the bar has no Fikstür).
+    const control = (page: Page) =>
+      touch
+        ? page.getByRole("button", { name: "Menüyü aç" })
+        : page.getByRole("link", { name: "Fikstür", exact: true });
+    const activated = async (page: Page) => {
+      if (touch) await expect(page.getByRole("dialog", { name: "Menü" })).toBeVisible();
+      else await expect(page).toHaveURL("/fixtures");
+    };
 
     test("dismisses the opening without clicking the covered control", async ({ page }) => {
       await freezeOpeningClock(page);
@@ -28,17 +38,18 @@ for (const { width, touch } of [
           animation.currentTime = 2000;
         });
       });
-      const fixtures = page.getByRole("link", { name: "Fikstür", exact: true });
-      const box = (await fixtures.boundingBox())!;
+      const covered = control(page);
+      const box = (await covered.boundingBox())!;
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
       if (touch) await page.touchscreen.tap(x, y);
       else await page.mouse.click(x, y);
       await expect(opening).toHaveCount(0);
       await expect(page).toHaveURL("/");
-      await expect(fixtures).not.toBeFocused();
-      await fixtures.click();
-      await expect(page).toHaveURL("/fixtures");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(covered).not.toBeFocused();
+      await covered.click();
+      await activated(page);
       await expectNoSidewaysOverflow(page);
     });
 
@@ -53,7 +64,7 @@ for (const { width, touch } of [
       expect(await page.locator(":focus").evaluate((node) => node.tagName)).not.toBe("BODY");
     });
 
-    test("Enter activates an already focused link while dismissing the opening", async ({
+    test("Enter activates an already focused control while dismissing the opening", async ({
       page,
     }) => {
       await freezeOpeningClock(page);
@@ -61,11 +72,10 @@ for (const { width, touch } of [
       await page.goto("/");
       const opening = page.locator("[data-opening-mark]");
       await expect(opening).toBeAttached();
-      const fixtures = page.getByRole("link", { name: "Fikstür", exact: true });
-      await fixtures.focus();
+      await control(page).focus();
       await page.keyboard.press("Enter");
       await expect(opening).toHaveCount(0);
-      await expect(page).toHaveURL("/fixtures");
+      await activated(page);
     });
 
     test("filling a field reveals it and Enter submits the value", async ({ page }) => {
@@ -79,7 +89,8 @@ for (const { width, touch } of [
       await field.fill("123");
       await expect(page.locator("[data-opening-mark]")).toHaveCount(0);
       await field.press("Enter");
-      await expect(page).toHaveURL("/league/123");
+      // Any league number opens its members list, where the member step stands.
+      await expect(page).toHaveURL("/league/123/members");
     });
   });
 }

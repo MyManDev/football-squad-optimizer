@@ -1707,7 +1707,6 @@ def build_league_views(
             rules,
             league_id=league_id,
             top100=top100_counts,
-            horizon=device_horizon,
             club_weeks=club_weeks,
         ),
     )

@@ -1,8 +1,9 @@
 /**
  * VS SQUADOPT, one week in detail: the sentence that says what the member would have scored
  * with the plan against what they scored, what the plan said beside what the member did,
- * where the difference came from, and SquadOpt's squad with its points. The latest settled
- * week opens first; the selector moves to another.
+ * where the difference came from, and SquadOpt's squad with its points, closed until a tap
+ * opens it, as a member's list of more than three transfers is. The latest settled week opens
+ * first; the selector moves to another.
  */
 
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -233,7 +234,14 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     expect(table).not.toHaveClass("visually-hidden");
     expect(table.parentElement).toHaveClass("visually-hidden");
     expect(screen.getByTestId("vs-difference-bars")).toBeInTheDocument();
+    // SquadOpt's squad stands closed under its name until a tap opens it.
+    const squadName = screen.getByText(copy.squad, { selector: "summary" });
+    expect(squadName.closest("details")).not.toHaveAttribute("open");
+    expect(squadName.closest("details")).toHaveAttribute("data-zone", "vs-squad");
+    expect(screen.getByRole("region", { name: copy.squad })).not.toBeVisible();
+    await userEvent.click(squadName);
     const squad = screen.getByRole("region", { name: copy.squad });
+    expect(squad).toBeVisible();
     expect(within(squad).getAllByRole("row").length).toBeGreaterThan(11);
     // One points column: its heading and its figures share the right-aligned column class.
     const headings = within(squad).getAllByRole("columnheader");
@@ -254,6 +262,55 @@ describe.each(["tr", "en"] as const)("VS SQUADOPT in %s", (language) => {
     const captain = week.players.find((player) => player.captain)!;
     const captainRow = rows.find((row) => row.textContent!.includes(`${captain.name} C`))!;
     expect(within(captainRow).getByRole("cell")).toHaveTextContent(String(captain.counted_points));
+  });
+
+  it("opens each week with SquadOpt's squad closed, whatever the last week left open", async () => {
+    open(language, history());
+    const squadName = () => screen.getByText(copy.squad, { selector: "summary" });
+    await userEvent.click(squadName());
+    expect(squadName().closest("details")).toHaveAttribute("open");
+    await userEvent.click(within(screen.getByTestId("vs-week-strip")).getAllByRole("button")[0]!);
+    expect(screen.getByRole("heading", { level: 2, name: weekWord(4) })).toBeInTheDocument();
+    expect(squadName().closest("details")).not.toHaveAttribute("open");
+  });
+
+  it("keeps the member's transfers open up to three and closed under their count from four", async () => {
+    /** Week 4 alone, the member's transfers `count` long. */
+    const transfers = (count: number): SuggestionHistory => {
+      const document = history();
+      const week = document.payload.weeks[0]!;
+      week.actual!.details!.transfers = Array.from({ length: count }, (_, index) => ({
+        player_out: `Former ${index + 1}`,
+        player_in: {
+          player_id: 40 + index,
+          name: `Arrival ${index + 1}`,
+          points: index,
+          multiplier: 1,
+          counted_points: index,
+        },
+      }));
+      return { ...document, payload: { ...document.payload, weeks: [week] } };
+    };
+    const did = () => screen.getByRole("heading", { name: copy.did }).closest("section")!;
+
+    open(language, transfers(3));
+    expect(did().querySelector("details")).toBeNull();
+    expect(within(did()).queryByText(copy.transferCount(3))).toBeNull();
+    const three = within(did()).getAllByRole("listitem");
+    expect(three).toHaveLength(3);
+    for (const move of three) expect(move).toBeVisible();
+    cleanup();
+
+    open(language, transfers(4));
+    const count = within(did()).getByText(copy.transferCount(4));
+    expect(count.tagName).toBe("SUMMARY");
+    const list = count.closest("details")!;
+    expect(list).not.toHaveAttribute("open");
+    expect(within(did()).getByText("Arrival 4")).not.toBeVisible();
+    await userEvent.click(count);
+    expect(list).toHaveAttribute("open");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(did()).getByText("Arrival 4")).toBeVisible();
   });
 
   it("shows no figure for a move whose player shares his name with another of the plan's", async () => {

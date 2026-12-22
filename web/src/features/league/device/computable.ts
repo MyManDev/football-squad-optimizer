@@ -8,6 +8,7 @@
 import type { DeviceComputable } from "../advice/adviceSelection";
 import { isTop100Weight } from "../advice/top100";
 import type { EntrySquad } from "../types";
+import { admittedHorizonWindows } from "./admission";
 import { deviceChip } from "./selection";
 import { DEVICE_CHIPS, isDevicePlanEntry } from "./types";
 
@@ -18,7 +19,8 @@ export function deviceComputable(
   if (!isDevicePlanEntry(squad.device_plan) || squad.source_snapshot_id === null) return undefined;
   return {
     strategies: ["saf-puan"],
-    windows: [1],
+    // The longer windows plain only: their Top 100 weights and chips stay the service's.
+    windows: [1, ...admittedHorizonWindows(squad.device_plan)],
     top100Weights: [0, ...(squad.device_plan.top100_weights ?? []).filter(isTop100Weight)],
     chips: DEVICE_CHIPS.filter((chip) => deviceChip({ chip }, squad) === chip),
   };

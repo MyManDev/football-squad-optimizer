@@ -14,6 +14,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { recordUsage } from "../../../data/usage";
 import fixture from "../../../fixtures/device-plan/instances.json";
+import horizonFixture from "../../../fixtures/device-plan/horizons.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { stubTree, withLeague } from "../../../testSupport/league";
 import type { FixturesPayload } from "../../fixtures/types";
@@ -28,8 +29,11 @@ import {
   DEVICE_LOAD_ALLOWANCE_SECONDS,
   DEVICE_REPLY_GRACE_SECONDS,
   DEVICE_SOLVE_CEILING_SECONDS,
+  DEVICE_WINDOW_CEILING_SECONDS,
 } from "./solve/ceiling";
 import { replyTo } from "./replies";
+import { solveRequest } from "./requests";
+import type { HorizonInputs } from "./lp/horizon";
 import { solvePlan } from "./solve/week";
 import { calendarSolves, type CalendarFifteens } from "./chipCalendar/fifteens";
 import type { DevicePlanDocument, DevicePlanEntry } from "./types";
@@ -254,6 +258,7 @@ function Harness({
   visibility,
   clock,
   readLivePlayers,
+  loadHorizon,
 }: {
   squad: EntrySquad;
   request: AdviceRequest;
@@ -273,6 +278,8 @@ function Harness({
   clock?: () => number;
   /** FPL's newest word on every player; absent, none (a test reads no network). */
   readLivePlayers?: () => Promise<FplPlayers | null>;
+  /** The capture's longer windows; absent, none (a test reads no network). */
+  loadHorizon?: (capture: string) => Promise<HorizonInputs | null>;
 }) {
   const timerDependencies = !timers
     ? {}
@@ -289,6 +296,7 @@ function Harness({
     {
       ...(loadDocument ? { loadDocument } : {}),
       readLivePlayers: readLivePlayers ?? (async () => null),
+      loadHorizon: loadHorizon ?? (async () => null),
       createSolver: createSolver ?? (() => solver),
       now: () => new Date("2026-10-03T01:02:03Z"),
       ...timerDependencies,
@@ -327,7 +335,7 @@ describe("the worker", () => {
     // The worker cannot load here (its wasm comes from the built assets), so its wiring is
     // read from its source; the ceiling itself is tested in solve/ceiling.test.ts.
     const source = readFileSync(join(__dirname, "deviceSolver.worker.ts"), "utf8");
-    expect(source).toContain("replyTo(withinCeiling(loaded), event.data,");
+    expect(source).toContain("withinCeiling(loaded, deviceCeilingSeconds(event.data.window))");
   });
 });
 
@@ -435,6 +443,146 @@ describe("what the device can solve", () => {
     );
     expect(screen.getByTestId("available")).toHaveTextContent("false");
   });
+});
+
+describe("a longer window", () => {
+  // The site publishes the table without the weeks and the weeks beside it, naming the capture.
+  const { horizon: published, ...withoutWeeks } =
+    horizonFixture.document as unknown as DevicePlanDocument & {
+      horizon: HorizonInputs;
+    };
+  const table = withoutWeeks as DevicePlanDocument;
+  const weeks = { ...published, source_snapshot_id: table.source_snapshot_id } as HorizonInputs;
+  const windowEntry = horizonFixture.members[0]!.entry as unknown as DevicePlanEntry;
+  const windowSquad = (): EntrySquad => ({
+    ...mockEntrySquadEnvelopes[ENTRY_ID]!.payload,
+    source_snapshot_id: table.source_snapshot_id,
+    device_plan: windowEntry,
+  });
+  const windowRequest = (window: 3 | 5): AdviceRequest => ({
+    leagueId: table.league_id!,
+    entryId: ENTRY_ID,
+    strategy: "saf-puan",
+    window,
+  });
+
+  it.each([3, 5] as const)(
+    "reads the capture's weeks, solves the %i-week plan here and draws the service's document",
+    async (window) => {
+      const posted: DevicePlanRequest[] = [];
+      const solver = new InProcessSolver((request) => {
+        posted.push(request);
+        return { id: request.id, kind: "answer", answer: solveRequest(highs, request, () => 0) };
+      });
+      const asked: string[] = [];
+      const seen = { latest: { phase: "idle" } as DevicePlanPhase };
+      render(
+        withLeague(
+          <Harness
+            squad={windowSquad()}
+            request={windowRequest(window)}
+            loadDocument={async () => envelope(table)}
+            loadHorizon={async (capture) => {
+              asked.push(capture);
+              return weeks;
+            }}
+            solver={solver}
+            onState={(state) => {
+              seen.latest = state;
+            }}
+          />,
+        ),
+      );
+      expect(screen.getByTestId("available")).toHaveTextContent("true");
+      await act(async () => screen.getByText("run").click());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"), {
+        timeout: 30_000,
+      });
+      expect(asked).toEqual([table.source_snapshot_id]);
+      expect(posted).toHaveLength(1);
+      expect(posted[0]!.window).toBe(window);
+      const sent = posted[0]!.document as DevicePlanDocument & { horizon?: HorizonInputs };
+      expect(sent.horizon?.weeks).toHaveLength(weeks.weeks.length);
+      const latest = seen.latest;
+      if (latest.phase !== "done") throw new Error("no plan");
+      const payload = latest.envelope.payload;
+      expect(isAdvicePayload(payload)).toBe(true);
+      expect(payload.window).toBe(window);
+      expect(payload.plan_weeks?.map((week) => week.gameweek)).toEqual(
+        Array.from({ length: window }, (_, index) => table.gameweek + index),
+      );
+    },
+    60_000,
+  );
+
+  const noWeeks = async (): Promise<HorizonInputs | null> => null;
+  const otherWeeks = async (): Promise<HorizonInputs | null> => ({
+    ...weeks,
+    weeks: weeks.weeks.map((week, index) =>
+      index === 0
+        ? {
+            ...week,
+            players: week.players.map((p) => ({ ...p, expected_points: p.expected_points + 1 })),
+          }
+        : week,
+    ),
+  });
+  // Another capture's file is refused where it is read (`horizonFile.test.ts`).
+  it.each([
+    ["no weeks", noWeeks],
+    ["weeks that are not the table's", otherWeeks],
+  ] as const)(
+    "leaves a capture with %s to the service, and asks the worker nothing",
+    async (_, load) => {
+      const posted: DevicePlanRequest[] = [];
+      const solver = new InProcessSolver((request) => {
+        posted.push(request);
+        return { id: request.id, kind: "failed" };
+      });
+      render(
+        withLeague(
+          <Harness
+            squad={windowSquad()}
+            request={windowRequest(3)}
+            loadDocument={async () => envelope(table)}
+            loadHorizon={load}
+            solver={solver}
+            onState={() => {}}
+          />,
+        ),
+      );
+      await act(async () => screen.getByText("run").click());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("unpublished"));
+      expect(posted).toEqual([]);
+    },
+  );
+
+  it.each([3, 5] as const)(
+    "stops a %i-week solve at the window's own ceiling and a grace, and fails the run",
+    async (window) => {
+      const timers = new HandTimers();
+      render(
+        withLeague(
+          <Harness
+            squad={windowSquad()}
+            request={windowRequest(window)}
+            loadDocument={async () => envelope(table)}
+            loadHorizon={async () => weeks}
+            solver={new SilentSolver()}
+            timers={timers}
+            onState={() => {}}
+          />,
+        ),
+      );
+      await act(async () => screen.getByText("run").click());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("solving"));
+      expect([...timers.waiting.values()].map((timer) => timer.milliseconds)).toEqual([
+        (DEVICE_WINDOW_CEILING_SECONDS[window] + DEVICE_REPLY_GRACE_SECONDS) * 1000,
+      ]);
+      await act(async () => timers.fireAll());
+      await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("failed"));
+    },
+  );
 });
 
 describe("a solve on the device", () => {

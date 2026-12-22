@@ -13,24 +13,6 @@
   padding: var(--space-3) 0;
   margin: calc(-1 * var(--space-3)) 0;
 }
-.selector {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.selector select {
-  padding: 0.6rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-s);
-  font: inherit;
-}
-/* Under 16px, iPhone Safari zooms the page in when this control takes focus (tokens.css). */
-@media (max-width: 599.98px) {
-  .selector select {
-    font-size: max(16px, 1em);
-  }
-}
 .tableWrap {
   max-width: 100%;
   overflow-x: auto;
@@ -59,26 +41,10 @@
 .difference {
   font-size: var(--step-1);
 }
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-.facts dt {
-  color: var(--color-text-muted);
-  font-size: var(--step--1);
-}
-.facts dd {
-  margin: 0.4rem 0 0;
-}
 .position {
   display: block;
   font-weight: normal;
   color: var(--color-text-muted);
-}
-.plan summary {
-  cursor: pointer;
-  padding: var(--space-2) 0;
 }
 .overviewScroll {
   max-height: 28rem;
@@ -133,6 +99,10 @@
   z-index: 3;
   background: var(--color-surface-2);
 }
+/* A tap anywhere on a week's row opens the week. */
+.weekRow {
+  cursor: pointer;
+}
 .weekLink {
   border: 0;
   background: none;
@@ -145,6 +115,11 @@
   margin: -0.4rem calc(-1 * var(--space-2));
   text-decoration: underline;
   cursor: pointer;
+}
+/* The open week's name drops its underline: beside its row's shade, a second sign that it is
+   the week shown under the table. */
+.weekLink[aria-pressed="true"] {
+  text-decoration: none;
 }
 .rowStatus {
   display: block;
@@ -211,4 +186,10 @@
   .scores td {
     padding: 0.5rem;
   }
+}
+/* The open week's row, and on a phone its folded-out figures, stand on the header's shade. The
+   selectors outweigh the week column's own background on every screen. */
+.overviewTable tbody tr[data-chosen] > th,
+.overviewTable tbody tr[data-chosen] > td {
+  background: var(--color-surface-2);
 }

@@ -48,35 +48,35 @@ function view(
 }
 
 const tool = () => screen.getByRole("region", { name: COPY.duelTitle });
-const pressed = () =>
-  within(tool())
-    .getAllByRole("button", { pressed: true })
-    .map((button) => button.textContent);
+const picker = () =>
+  within(tool()).getByRole<HTMLSelectElement>("combobox", { name: COPY.duelPick });
+/** The rival the list shows, or "" while it stands empty. */
+const chosen = () => picker().selectedOptions[0]?.textContent ?? "";
 
 describe("the duel's page", () => {
   it("sets no rival beside the member until an address names one", () => {
     const { container } = view("", null);
-    expect(within(tool()).queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(chosen()).toBe("");
     expect(container.querySelector("[data-duel]")).toBeNull();
   });
 
   it("opens on an address that names a rival and sets the two elevens side by side", () => {
     const { container } = view("?duel=35249002");
-    expect(pressed()).toEqual(["Half Space"]);
+    expect(chosen()).toBe("Half Space");
     expect(container.querySelector("[data-duel]")).toHaveAttribute("data-duel", "35249002");
   });
 
-  it("changes the rival with one tap, and shows no board of the rival it left", () => {
+  it("changes the rival from the list, and shows no board of the rival it left", () => {
     const { container } = view("?duel=35249002");
-    fireEvent.click(within(tool()).getByRole("button", { name: "Late Flag FC" }));
-    expect(pressed()).toEqual(["Late Flag FC"]);
+    fireEvent.change(picker(), { target: { value: "35249003" } });
+    expect(chosen()).toBe("Late Flag FC");
     // The page holds the document of the rival it left until the new one is read.
     expect(container.querySelector("[data-duel]")).toBeNull();
   });
 
   it("ignores an id that is not one of the league's other human members", () => {
     const { container } = view(`?duel=${ENTRY}`);
-    expect(within(tool()).queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(chosen()).toBe("");
     expect(container.querySelector("[data-duel]")).toBeNull();
   });
 });

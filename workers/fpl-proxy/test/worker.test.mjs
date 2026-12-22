@@ -796,3 +796,159 @@ describe("the head-to-head routes", () => {
     assert.equal(fplCalls(upstream.calls).length, 2);
   });
 });
+
+describe("several seasons in one read", () => {
+  const entries = (...ids) => `/api/v1/fpl/seasons?entries=${ids.join(",")}`;
+  const history = (id) => fpl(upstreamPaths.history(id));
+  const world = (more = {}) => ({
+    [SCHEDULE_URL]: fixturesJson(),
+    [fpl(upstreamPaths.fixtures(9))]: fixturesAnswer(9, [[91, 1, 2, true]]),
+    [history(5001)]: historyAnswer({
+      weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      chips: [{ name: "bboost", event: 3 }],
+      transfers: { 4: 2 },
+      costs: { 4: 4 },
+    }),
+    [history(77)]: status(404),
+    [history(88)]: status(503),
+    ...more,
+  });
+
+  it("answers fpl_entry_seasons_v1 exactly as the committed example shows", async () => {
+    const examples = await contractFile("fpl_entry_seasons_v1.examples.json");
+    const schema = await contractFile("fpl_entry_seasons_v1.schema.json");
+    const { get, clock } = harness(world());
+    clock.set(Date.parse(examples.ok_missing_and_unavailable.source_time));
+    const { response, body, text } = await get(entries(5001, 77, 88));
+    assert.equal(response.status, 200);
+    assertJsonAndMarked(response, "seasons");
+    assert.equal(response.headers.get(CACHE_HEADER), "miss");
+    assert.deepEqual(problems(schema, body), []);
+    assert.deepEqual(body, examples.ok_missing_and_unavailable);
+    assert.ok(!text.includes(MARKER));
+    // Each season in it is the season route's own document, to the byte.
+    const alone = await get("/api/v1/fpl/entry/5001/season");
+    assert.equal(alone.response.headers.get(CACHE_HEADER), "hit");
+    assert.equal(alone.text, JSON.stringify(body.seasons[0].season));
+  });
+
+  it("shares the season route's copies both ways, and keeps none of its own", async () => {
+    const { get, cache, upstream } = harness(world({ [history(5002)]: historyAnswer({ weeks: [9] }) }));
+    await get("/api/v1/fpl/entry/5001/season");
+    const asked = fplCalls(upstream.calls).length;
+    const first = await get(entries(5001, 5002));
+    assert.deepEqual(
+      first.body.seasons.map((row) => [row.entry, row.status, row.copy]),
+      [[5001, "ok", "hit"], [5002, "ok", "miss"]],
+    );
+    assert.equal(first.response.headers.get(CACHE_HEADER), "miss");
+    // One history and one fixture list for the new entry; nothing again for the held one.
+    assert.equal(fplCalls(upstream.calls).length, asked + 2);
+    const again = await get(entries(5002, 5001));
+    assert.equal(again.response.headers.get(CACHE_HEADER), "hit");
+    assert.deepEqual(again.body.seasons.map((row) => row.copy), ["hit", "hit"]);
+    assert.equal(fplCalls(upstream.calls).length, asked + 2);
+    const keys = [...cache.stored.keys()].filter((key) => key.includes("/seasons"));
+    assert.deepEqual(keys, [], "the answer itself is not kept");
+  });
+
+  it("serves the last good copy of an entry FPL fails for, and leaves the others alone", async () => {
+    const { get, clock, upstream } = harness(world({ [history(5002)]: historyAnswer({ weeks: [9] }) }));
+    await get(entries(5001, 5002));
+    clock.set(deadlineMs(10) + 60_000);
+    upstream.answers[history(5001)] = status(429);
+    upstream.answers[fpl(upstreamPaths.fixtures(10))] = fixturesAnswer(10, [[101, 1, 2, false]]);
+    const { body } = await get(entries(5001, 5002));
+    assert.deepEqual(
+      body.seasons.map((row) => [row.entry, row.status, row.copy]),
+      [[5001, "ok", "last-good"], [5002, "ok", "miss"]],
+    );
+    assert.equal(body.seasons[0].season.weeks.length, 9);
+  });
+
+  it("serves what it holds when the site's fixture list cannot be read", async () => {
+    const { get, clock, cache, upstream } = harness(
+      world({ [history(5002)]: historyAnswer({ weeks: [9] }) }),
+    );
+    await get(entries(5001, 5002));
+    // The fixture list is gone with its copy: fresh copies answer as they are.
+    upstream.answers[SCHEDULE_URL] = status(500);
+    cache.stored.delete(SCHEDULE_CACHE_KEY);
+    const held = await get(entries(5001, 5002));
+    assert.deepEqual(held.body.seasons.map((row) => row.copy), ["hit", "hit"]);
+    // Once those have run out the last good ones do, and only an entry never read has none.
+    clock.set(deadlineMs(10) + 60_000);
+    const old = await get(entries(5001, 5002, 5003));
+    assert.deepEqual(
+      old.body.seasons.map((row) => [row.entry, row.status, row.copy]),
+      [
+        [5001, "ok", "last-good"],
+        [5002, "ok", "last-good"],
+        [5003, "unavailable", null],
+      ],
+    );
+  });
+
+  it("answers 503 only when no entry could be read at all", async () => {
+    const { get, lines } = harness(world({ [history(89)]: status(503) }));
+    const { response, body } = await get(entries(88, 89));
+    assert.equal(response.status, 503);
+    assert.equal(body.error, "upstream_unavailable");
+    assert.equal(response.headers.get("retry-after"), "60");
+    // A log line names the route and the failure, never an entry.
+    assert.ok(lines.every((line) => !JSON.stringify(line).includes("88")), JSON.stringify(lines));
+  });
+
+  it("stays under the Free plan's 50 subrequests for ten entries, cold, failing and held", async () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((id) => 6000 + id);
+    const count = (answers, held = []) => {
+      const clock = testClock(NOW_MS);
+      const cache = memoryCache(clock);
+      const upstream = fakeFetch(answers);
+      let operations = 0;
+      const counted = {
+        stored: cache.stored,
+        match: async (request) => {
+          operations += 1;
+          return cache.match(request);
+        },
+        put: async (request, response) => {
+          operations += 1;
+          return cache.put(request, response);
+        },
+      };
+      const worker = createWorker({
+        fetch: (input, init) => {
+          operations += 1;
+          return upstream.fetchImpl(input, init);
+        },
+        cache: counted,
+        now: clock.now,
+        log: () => {},
+      });
+      return {
+        read: async () => {
+          operations = 0;
+          const response = await worker.fetch(new Request(`${SITE}${entries(...ids)}`));
+          return { response, operations };
+        },
+        held,
+      };
+    };
+    const seasonsOf = (make) => Object.fromEntries(ids.map((id) => [history(id), make(id)]));
+    const cold = count(world(seasonsOf(() => historyAnswer({ weeks: [1, 2, 3] }))));
+    const first = await cold.read();
+    assert.equal(first.response.status, 200);
+    assert.ok(first.operations <= 45, `cold: ${first.operations}`);
+    const again = await cold.read();
+    assert.ok(again.operations <= 45, `held: ${again.operations}`);
+    const failing = count(world(seasonsOf(() => status(503))));
+    const failed = await failing.read();
+    assert.equal(failed.response.status, 503);
+    assert.ok(failed.operations <= 45, `failing: ${failed.operations}`);
+    const missing = count(world(seasonsOf(() => status(404))));
+    const none = await missing.read();
+    assert.equal(none.response.status, 200);
+    assert.ok(none.operations <= 45, `not found: ${none.operations}`);
+  });
+});

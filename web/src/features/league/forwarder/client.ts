@@ -15,6 +15,7 @@ import {
   MAX_STANDINGS_PAGE,
   readEntryBundle,
   readEntrySeason,
+  readEntrySeasons,
   readEvents,
   readH2hMatches,
   readH2hStandings,
@@ -31,6 +32,7 @@ import {
   type FplPlayers,
 } from "./documents";
 import { createRequestBudget, type RequestBudget, type RequestLane } from "./requestBudget";
+import { gatherSeasons } from "./seasonReads";
 
 /** The forwarder's routes, on the site's own origin. */
 export const FORWARDER_ROOT = "/api/v1/fpl";
@@ -133,7 +135,10 @@ export interface ForwarderClient {
     gameweek: number,
     options?: ForwarderReadOptions,
   ): Promise<ForwarderResult<WeekActivity, LiveReason>>;
-  /** One entry's season to date: each played week's points, totals, ranks and transfers. */
+  /**
+   * One entry's season to date: each played week's points, totals, ranks and transfers.
+   * Entries asked for in the same turn share their requests (`seasonReads.ts`).
+   */
   entrySeason(
     entry: number,
     options?: ForwarderReadOptions,
@@ -300,6 +305,26 @@ export function createForwarderClient({
     }
   }
 
+  const seasonOf = gatherSeasons({
+    one: (entry, options) =>
+      ask(
+        `/entry/${entry}/season`,
+        (value) => readEntrySeason(value, entry),
+        ["not_found", "entry_not_found"] as const,
+        options,
+        // A league's board reads every member's season: the reads that can wait.
+        "bulk",
+      ),
+    several: (entries, signal) =>
+      ask(
+        `/seasons?entries=${entries.join(",")}`,
+        (value) => readEntrySeasons(value, entries),
+        ["not_found"] as const,
+        { signal },
+        "bulk",
+      ),
+  });
+
   return {
     async standings(league, page, options) {
       if (!positiveId(league) || !inRange(page, 1, MAX_STANDINGS_PAGE)) {
@@ -343,14 +368,7 @@ export function createForwarderClient({
     },
     async entrySeason(entry, options) {
       if (!positiveId(entry)) return { ok: false, reason: "not_found" };
-      return ask(
-        `/entry/${entry}/season`,
-        (value) => readEntrySeason(value, entry),
-        ["not_found", "entry_not_found"] as const,
-        options,
-        // A scoreboard reads one season per member at once: the reads that can wait.
-        "bulk",
-      );
+      return seasonOf(entry, options);
     },
     async events(options) {
       return ask("/events", readEvents, ["not_found"] as const, options);

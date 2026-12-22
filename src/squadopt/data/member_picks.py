@@ -55,14 +55,17 @@ class EntryPicks:
     gameweek: int
     """The last gameweek whose picks are known (the squad held going into the next)."""
     squad: tuple[int, ...]
-    """The fifteen picks in the platform's order; ``squad[11:]`` is the bench in the
-    substitution order the platform walks when a starter plays no minutes (#262)."""
+    """The fifteen held at the next deadline, as the member named them for the last known
+    week: the platform's report of that week with its automatic substitutions undone
+    (``named_lineup``). ``squad[11:]`` is the bench in the substitution order the platform
+    walks when a starter plays no minutes (#262)."""
     starting_xi: tuple[int, ...]
     captain: int
-    """The captured captain flag; after autosubs this player can be on the bench.
+    """The captain the member named for that week, in the starting eleven once the week's
+    automatic substitutions are undone.
 
-    Such an observed lineup can supply the held squad for a future decision, but is
-    not itself a frozen pre-match decision suitable for replay scoring.
+    The lineup is the held squad for the next decision, not a frozen pre-match decision
+    suitable for replay scoring.
     """
     vice_captain: int
     """Who inherits the multiplier when the captain plays no minutes. Required rather than
@@ -147,6 +150,61 @@ class EntryPicksProvider(Protocol):
     """What the data side supplies: an entry's picks for a season and gameweek."""
 
     def picks(self, entry_id: int, season: str, gameweek: int) -> EntryPicks: ...
+
+
+def named_lineup(
+    squad: tuple[int, ...], substitutions: tuple[tuple[int, int], ...]
+) -> tuple[int, ...]:
+    """The fifteen in the order the member named them, before the week's automatic substitutions.
+
+    FPL scores a week with its automatic substitutions applied and reports the picks that
+    way: the substitute in the starter's place in the eleven, and the starter, a captain
+    included, in the substitute's place on the bench. The game keeps the member's own
+    selection for the following week, so the squad held at the next deadline is the named
+    one. Each ``(element_in, element_out)`` pair is undone, the last applied first, by
+    swapping the two back. A pair that does not fit the order it is undone in (either player
+    absent, the substitute not in the eleven or the starter not on the bench) is left as the
+    platform reported it rather than guessed at.
+    """
+
+    order = list(squad)
+    for element_in, element_out in reversed(substitutions):
+        if element_in not in order or element_out not in order:
+            continue
+        index_in, index_out = order.index(element_in), order.index(element_out)
+        if index_in >= 11 or index_out < 11:
+            continue
+        order[index_in], order[index_out] = order[index_out], order[index_in]
+    return tuple(order)
+
+
+def automatic_substitutions(
+    picks: bytes, *, entry_id: int, gameweek: int
+) -> tuple[tuple[int, int], ...]:
+    """The ``(element_in, element_out)`` pairs a picks document reports for this entry and week.
+
+    In the order the platform lists them. A row that is not a well-formed substitution of
+    this entry in this week is not one of them.
+    """
+
+    try:
+        document = json.loads(picks)
+    except (TypeError, ValueError):
+        return ()
+    rows = document.get("automatic_subs") if isinstance(document, dict) else None
+    if not isinstance(rows, list):
+        return ()
+    pairs: list[tuple[int, int]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if not all(
+            type(row.get(key)) is int for key in ("entry", "event", "element_in", "element_out")
+        ):
+            continue
+        if row["entry"] == entry_id and row["event"] == gameweek:
+            pairs.append((row["element_in"], row["element_out"]))
+    return tuple(pairs)
 
 
 def capture_element_codes(payloads: object) -> dict[int, int]:
@@ -450,12 +508,23 @@ class CapturePicksProvider:
         # bank from the basis week (the same record unless a Free Hit voided the captured
         # one), and so do the purchase prices, set above in the parser's place where the
         # rebuild held, as the free transfers are.
+        # The basis week as the member named it: the record keeps the platform's report of
+        # that week, its automatic substitutions applied, while the squad held at the next
+        # deadline is the member's own selection (``named_lineup``).
+        named = named_lineup(
+            basis.squad,
+            automatic_substitutions(
+                self._payloads[f"entry-{basis.entry_id}-picks-gw{basis.gameweek:02d}.json"],
+                entry_id=basis.entry_id,
+                gameweek=basis.gameweek,
+            ),
+        )
         return EntryPicks(
             entry_id=record.entry_id,
             season=record.season,
             gameweek=record.gameweek,
-            squad=tuple(self._code(player) for player in basis.squad),
-            starting_xi=tuple(self._code(player) for player in basis.starting_xi),
+            squad=tuple(self._code(player) for player in named),
+            starting_xi=tuple(self._code(player) for player in named[:11]),
             captain=self._code(basis.captain),
             vice_captain=self._code(basis.vice_captain),
             bank_tenths=basis.bank_tenths,

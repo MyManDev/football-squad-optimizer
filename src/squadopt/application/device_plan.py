@@ -39,7 +39,7 @@ from squadopt.application.top100_weight import TOP100_WEIGHTS, Top100Counts, wei
 from squadopt.contracts.league_tree import DEVICE_PLAN_FILE
 from squadopt.contracts.players import sort_players_by_id
 from squadopt.data.capture_inputs import InSeasonProjection
-from squadopt.data.errors import DataSourceError
+from squadopt.data.errors import DataError, DataSourceError
 from squadopt.data.payloads.fpl_live import element_prices, player_codes
 from squadopt.live.recommendation import (
     APPEARANCE_RETURN_MODEL_VERSIONS,
@@ -61,7 +61,11 @@ from squadopt.optimization.coefficients import (
     round_half_up,
     scale_expected_points,
 )
-from squadopt.planning import ProjectionHorizon, TransferPlanningValidationError
+from squadopt.planning import (
+    ProjectionHorizon,
+    TransferPlanningError,
+    TransferPlanningValidationError,
+)
 from squadopt.prediction.availability import (
     AVAILABILITY_RULE_CONTRACT_VERSION,
     AvailabilityRuleConfig,
@@ -73,8 +77,12 @@ DEVICE_PLAN_CONTRACT_VERSION: Final = "league_device_plan_v1"
 #: The per-capture table: one document per capture, no league in it.
 DEVICE_PLAN_TABLE_CONTRACT_VERSION: Final = "league_device_plan_v2"
 DEVICE_PLAN_HORIZON_CONTRACT_VERSION: Final = "league_device_horizon_v1"
-# The shared player table is also downloaded by LIVE pages. Enable when a device window is admitted.
-PUBLISH_DEVICE_HORIZON: Final[bool] = False
+# Whether a publication writes the capture's longer windows (``device_plan_horizon``) for a
+# device solve. They go in a file of their own beside the table (``device_horizon_path``),
+# never into the table, which LIVE pages and the chip calendar download too: only a member
+# who asks for a three- or five-week plan on the device reads them. The owner admitted both
+# windows on 18 December 2026, phones included, with the service as the fallback.
+PUBLISH_DEVICE_HORIZON: Final[bool] = True
 DEVICE_PLAN_DOCUMENT: Final = DEVICE_PLAN_FILE
 _LOG: Final = logging.getLogger(__name__)
 
@@ -281,8 +289,28 @@ def device_plan_horizon(
     Reuse the server's captured-calendar builder, never extrapolate from the device's
     one-week points. A capture without a valid future calendar retains its one-week
     inputs. The longest complete supported window carries all shorter windows too.
+
+    The weeks are optional, and the weekly publication builds them for every league it
+    writes: a calendar, a window policy or a table the builder refuses (any data or
+    planning error, or a malformed row) publishes the one-week inputs without them and
+    never fails the week's publication, as the service's own window path refuses one plan.
     """
 
+    try:
+        return _device_plan_horizon(inputs, projection, rules, builder, optimization=optimization)
+    except (DataError, TransferPlanningError, KeyError, ValueError) as error:
+        _log_unavailable_horizon(f"it could not be built ({type(error).__name__}: {error})")
+        return None
+
+
+def _device_plan_horizon(
+    inputs: RecommendationInputs,
+    projection: Projection,
+    rules: SeasonRules,
+    builder: Callable[[tuple[int, ...]], ProjectionHorizon] | None,
+    *,
+    optimization: OptimizationConfig | None,
+) -> dict[str, object] | None:
     if builder is None:
         return None
     first = int(inputs.deadline.gameweek)

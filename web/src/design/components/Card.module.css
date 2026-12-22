@@ -31,6 +31,11 @@
   text-wrap: balance;
 }
 
+/* A heading the page moves focus to shows a pointer no ring; a keyboard still sees one. */
+.title:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .aside {
   font-size: var(--step--2);
   line-height: 16px;

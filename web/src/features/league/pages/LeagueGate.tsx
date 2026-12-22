@@ -37,10 +37,10 @@ import { MemberGate } from "./MemberGate";
  * never twice.
  *
  * A league address the directory does not list is read from the FPL forwarder instead
- * (#983 step 4, `ForwardedLeagueGate`): a classic league that answers draws `forwarded`, the
- * forwarded page for that address, and is never chosen as the visitor's league. A listed
- * league never asks the forwarder anything, so it opens from the published tree whether
- * the forwarder answers or not.
+ * (#983 step 4, `ForwardedLeagueGate`): a league that answers draws `forwarded`, the
+ * forwarded page for that address, behind the same member step, and is chosen as the
+ * visitor's league as a listed one is. A listed league never asks the forwarder anything, so
+ * it opens from the published tree whether the forwarder answers or not.
  */
 
 export function LeagueGate({

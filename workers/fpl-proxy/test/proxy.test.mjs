@@ -12,6 +12,7 @@ import {
   CACHE_PREFIX,
   LAST_GOOD_EXTRA_SECONDS,
   LIVE_PLAYING_TTL_SECONDS,
+  MAX_SEASONS_PER_READ,
   MAX_STANDINGS_PAGE,
   MAX_TTL_SECONDS,
   SEASON_END_TTL_SECONDS,
@@ -589,6 +590,33 @@ describe("the season and events routes", () => {
       lastGood: `${SITE}${CACHE_PREFIX}last-good/events`,
     });
     assert.equal(upstreamPaths.bootstrap(), "bootstrap-static/");
+  });
+
+  it("reads 1 to 10 different entries from one seasons query, and refuses anything else", () => {
+    const ten = Array.from({ length: 10 }, (_, index) => index + 1).join(",");
+    assert.deepEqual(route("/api/v1/fpl/seasons?entries=7"), { kind: "seasons", entries: [7] });
+    assert.deepEqual(route("/api/v1/fpl/seasons?entries=9,7,8"), {
+      kind: "seasons",
+      entries: [9, 7, 8],
+    });
+    assert.equal(route(`/api/v1/fpl/seasons?entries=${ten}`).entries.length, MAX_SEASONS_PER_READ);
+    for (const path of [
+      "/api/v1/fpl/seasons",
+      "/api/v1/fpl/seasons?entries=",
+      `/api/v1/fpl/seasons?entries=${ten},11`,
+      "/api/v1/fpl/seasons?entries=7,7",
+      "/api/v1/fpl/seasons?entries=7,0",
+      "/api/v1/fpl/seasons?entries=7,,8",
+      "/api/v1/fpl/seasons?entries=7,abc",
+      "/api/v1/fpl/seasons?entries=7&entries=8",
+      "/api/v1/fpl/seasons?entries=7&page=1",
+      "/api/v1/fpl/seasons/7",
+    ]) {
+      assert.equal(route(path).status, 404, path);
+    }
+    assert.equal(route("/api/v1/fpl/seasons?entries=7", "POST").status, 405);
+    // The answer is put together from the season route's copies, so it has no key of its own.
+    assert.throws(() => cacheKeys({ kind: "seasons", entries: [7] }), TypeError);
   });
 
   it("trims a history to the season's weeks and chips, and drops everything else", () => {

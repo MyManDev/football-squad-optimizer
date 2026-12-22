@@ -23,7 +23,8 @@ import styles from "./ForwardedLeaguePage.module.css";
  * one, with the week's pairings above the table. Read from the FPL forwarder a page of fifty
  * at a time as the visitor requests a page; only that page is rendered, including in country
  * leagues. Each team opens its member page under the league. Where the gate stood the
- * league's tree above the page, its scoreboard and race are drawn as a listed league's are.
+ * league's tree above the page, its race and weekly scoreboard are drawn under the table as a
+ * listed league's are, and the page stands behind the member step (`ForwardedLeagueStep`).
  */
 export function ForwardedLeaguePage() {
   const [search] = useSearchParams();
@@ -62,9 +63,9 @@ function rememberPage(leagueId: number, page: number): void {
 }
 
 /**
- * The scoreboard and the race a listed league's pages show, read through the forwarded
- * league's tree: the members' seasons and the game's events, built on the device. Drawn only
- * where the gate stood a tree above the page.
+ * The race and the weekly scoreboard a listed league's League page shows under its table,
+ * read through the forwarded league's tree: the members' seasons and the game's events, built
+ * on the device. Drawn only where the gate stood a tree above the page.
  */
 function ForwardedLeagueCards() {
   const scoreboard = useLeagueScoreboard();
@@ -77,8 +78,8 @@ function ForwardedLeagueCards() {
       : null;
   return (
     <>
-      <ScoreboardSection played={played} />
       {race && view ? <LeagueRaceCard race={race} members={view.members} /> : null}
+      <ScoreboardSection played={played} />
     </>
   );
 }
@@ -135,7 +136,6 @@ function ForwardedLeagueTable() {
       <h1 className={styles.title} id="league-table-title">
         {name}
       </h1>
-      {tree !== null ? <ForwardedLeagueCards /> : null}
       {headToHead && tree !== null ? (
         <ForwardedPairings leagueId={league.leagueId} gameweek={tree.league.gameweek} />
       ) : null}
@@ -244,6 +244,9 @@ function ForwardedLeagueTable() {
           ))}
         </tbody>
       </table>
+      {/* Under the table, as on a published league's League page: the race, then the weekly
+          scoreboard. */}
+      {tree !== null ? <ForwardedLeagueCards /> : null}
     </div>
   );
 }

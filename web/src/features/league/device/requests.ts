@@ -11,6 +11,7 @@ import { solveAlternatives, transferDecisionId, type DeviceAlternative } from ".
 import { orderedBench, viceCaptain } from "./publication/rows";
 import { solveFifteens, type CalendarQuery } from "./chipCalendar/fifteens";
 import type { LpSolver } from "./lp/problem";
+import { solveHorizon } from "./solve/horizon";
 import { DevicePlanRefused, solvePlan } from "./solve/week";
 import { gainVsNoChip, weekPoints } from "./strategies/chips";
 import { solveTop100 } from "./strategies/top100";
@@ -34,6 +35,11 @@ export interface DevicePlanRequest {
    * calendar weighs. Absent asks for none.
    */
   calendar?: CalendarQuery;
+  /**
+   * A longer window: the plain plan over three or five weeks, on the weeks the document
+   * carries under `horizon` (`horizonFile.ts`). It combines with nothing else.
+   */
+  window?: 3 | 5;
 }
 
 /**
@@ -57,11 +63,27 @@ export function solveRequest(
     preferenceBundle,
     priorityReference,
     priorityMain,
+    window,
   }: Omit<DevicePlanRequest, "id">,
   now: () => number = () => performance.now(),
   onPlan?: (plan: DevicePlanAnswer) => void,
   onFifteen?: (done: number) => void,
 ): DevicePlanAnswer {
+  if (window !== undefined) {
+    if (
+      (window !== 3 && window !== 5) ||
+      chip !== null ||
+      top100Weight ||
+      calendar ||
+      preferences ||
+      preferenceBundle ||
+      alternatives ||
+      priorityReference ||
+      priorityMain
+    )
+      throw new DevicePlanRefused("unsupported horizon selection", "plan");
+    return solveHorizon(solver, document, entry, window, now);
+  }
   if (preferenceBundle) {
     if (
       alternatives ||
