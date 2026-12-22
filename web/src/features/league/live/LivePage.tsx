@@ -25,24 +25,18 @@ import {
   memo,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useParams, useSearchParams } from "react-router";
-
 import { recordUsage } from "../../../data/usage";
-import { useShellLayout } from "../../../design/shell/layout";
 import { useLanguage } from "../../../i18n/context";
-import { availableWeek, type WeekEvent } from "../../../lib/weekState";
-import { memberTopBar } from "../pages/memberWeekPolicy";
-import { TopWeek } from "../pages/MemberTopBar";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
-import { useFixtures } from "../../fixtures/useFixtures";
+import { availableWeek, type WeekEvent } from "../../../lib/weekState";
 import type { FixturesPayload } from "../../fixtures/types";
+import { useFixtures } from "../../fixtures/useFixtures";
 import { GoalMomentLayer } from "../../liveScore/GoalMoment";
 import {
   FOLLOW_INTERVAL_MS,
@@ -54,35 +48,18 @@ import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
 import { defaultRivalOf } from "../forwarded/forwardedTree";
 import { forwarder as siteForwarder } from "../forwarder/client";
 import { useClaimedEntry } from "../identity/useLeagueIdentity";
+import { TopWeek } from "../pages/MemberTopBar";
+import { memberTopBar } from "../pages/memberWeekPolicy";
 import { LEAGUE_READ, leagueKeys } from "../queries";
-import { useEntrySquad, useLeagueScoreboard } from "../useLeagueReads";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
-import { useCoverGone } from "../../liveScore/openingCover";
-import {
-  advanceRecap,
-  liveBoard,
-  lookedAt,
-  recapFrom,
-  recapItems,
-  type LiveBoard,
-  type LiveRecap,
-} from "./liveBoard";
-import { leagueTotalsBefore, liveDuel, type LiveDuel } from "./liveDuel";
+import { useEntrySquad, useLeagueScoreboard } from "../useLeagueReads";
+import { liveBoard } from "./liveBoard";
+import { leagueTotalsBefore, liveDuel } from "./liveDuel";
 import { createLiveLight, type LiveLight } from "./liveLight";
-import { keepLook, readLook } from "./liveLooks";
-import {
-  duelMotion,
-  lookKey,
-  lookOf,
-  planMotion,
-  sameDuel,
-  type DuelLook,
-  type LiveLook,
-  type MotionGate,
-  type MotionPlan,
-} from "./liveMotion";
+import styles from "./LivePage.module.css";
 import { addressedRival, chooseRival, h2hOpponent, rivalChoices } from "./liveRival";
+import { LiveShown } from "./LiveShown";
 import {
   bundleQuery,
   createLiveRecord,
@@ -93,21 +70,13 @@ import {
   tableQuery,
   type LiveForwarder,
 } from "./liveSources";
-import styles from "./LivePage.module.css";
-import {
-  LiveHeader,
-  LiveState,
-  LiveView,
-  LiveWaiting,
-  type HeldDuel,
-  type LiveRivalView,
-} from "./LiveView";
+import { LiveHeader, LiveState, LiveWaiting, type HeldDuel, type LiveRivalView } from "./LiveView";
 import { useBoardHold, useBoardMoments } from "./useBoardMoments";
-import { useReadAgain } from "./useReadAgain";
 import { useGoalReplay } from "./useGoalReplay";
 import { useLivePhase } from "./useLivePhase";
 import { useLiveWindow } from "./useLiveWindow";
 import { useMemberLiveScore } from "./useMemberLiveScore";
+import { useReadAgain } from "./useReadAgain";
 import { useWide } from "./useWide";
 
 /** The GOL board, drawn again only when its batch, source or wiring changes. */
@@ -526,279 +495,5 @@ function LiveMember({
         />
       )}
     </>
-  );
-}
-
-/**
- * The rival's side while the board holds the read before: the duel that read drew, or, for a
- * rival whose duel it did not draw (picked, or first read, while the board plays), its room out
- * of sight until the board has played out, so the duel never mixes two reads.
- */
-function heldRival(
-  rival: LiveRivalView,
-  settled: { rivalId: number | null; rivalBoard: LiveBoard | null; rivalDuel: LiveDuel | null },
-): LiveRivalView {
-  if (settled.rivalId === rival.entryId && settled.rivalDuel !== null) {
-    return { ...rival, board: settled.rivalBoard, duel: settled.rivalDuel, pending: null };
-  }
-  const room =
-    rival.duel !== null && rival.board !== null
-      ? { duel: rival.duel, rivalNet: rival.board.net }
-      : rival.pending;
-  return { ...rival, board: null, duel: null, pending: room };
-}
-
-/** What LIVE has told of a member's week: the board drawn, the recap, the look and its motion. */
-interface Told {
-  board: LiveBoard | null;
-  recap: LiveRecap | null;
-  look: LiveLook | null;
-  plan: MotionPlan | null;
-  /** The look the plan was made from: a duel drawn late for the same read moves from it. */
-  from: LiveLook | null;
-}
-
-const onVisibility = (listener: () => void) => {
-  document.addEventListener("visibilitychange", listener);
-  return () => document.removeEventListener("visibilitychange", listener);
-};
-const tabShown = () => document.visibilityState !== "hidden";
-
-/** Whether the tab is in view. */
-function useTabShown(): boolean {
-  return useSyncExternalStore(onVisibility, tabShown, () => true);
-}
-
-/**
- * Where LIVE starts for the board it opens on: from what the visitor last saw of the week, kept
- * in this browser, so a newer board moves what changed since and the recap tells it; from
- * nothing, where nothing was seen.
- */
-function toldAtOpen(board: LiveBoard): Told {
-  const kept = readLook(lookKey(board));
-  return kept === null
-    ? { board: null, recap: null, look: null, plan: null, from: null }
-    : { board: null, recap: recapFrom(kept.marks), look: kept.look, plan: null, from: null };
-}
-
-/**
- * `drawn` taken in: the recap advanced (cleared first when the visitor looked since), the look,
- * and the read's motion against the look before. A copy of the same read keeps the motion it
- * has; another week has none.
- */
-function tell(told: Told, drawn: LiveBoard, duel: DuelLook | null, clear: boolean): Told {
-  const recap = advanceRecap(clear ? lookedAt(told.recap) : told.recap, drawn);
-  const look = lookOf(drawn, duel);
-  const before = told.look;
-  const same = before !== null && before.key === look.key;
-  if (same && look.time > before.time) {
-    const plan = planMotion(before, look, recap.fresh, told.board === null);
-    return { board: drawn, recap, look, plan, from: plan === null ? null : before };
-  }
-  return same && look.time === before.time
-    ? { board: drawn, recap, look, plan: told.plan, from: told.from }
-    : { board: drawn, recap, look, plan: null, from: null };
-}
-
-/**
- * The duel drawn after its read (the rival answered after the member): the read's plan moves
- * it from the duel the plan's look had, as it moves the rows, where it has no duel yet.
- */
-function duelLate(told: Told, duel: DuelLook | null): MotionPlan | null {
-  const { plan, from } = told;
-  if (plan === null || plan.duel !== null || from === null) return plan;
-  const moves = duelMotion(from.rival, duel);
-  return moves === null ? plan : { ...plan, duel: moves };
-}
-
-/** The duel as drawn beside `board`, or null while none is: no rival, or one still read. */
-function duelLook(board: LiveBoard, rival: LiveRivalView | null): DuelLook | null {
-  if (rival === null || rival.entryId === null || rival.duel === null || rival.board === null) {
-    return null;
-  }
-  return {
-    rivalId: rival.entryId,
-    rivalNet: rival.board.net,
-    memberNet: board.net,
-    margin: rival.duel.margin,
-  };
-}
-
-/**
- * The board as it is shown. Its own part, so it takes the page's board, the hold and the
- * moments' wait once all three have settled for a read: while the GOL board brings a read's
- * moments, everything (the rows, the counts, the recap, the rival's side and the duel) stays as
- * the read before left it, so nothing moves or jumps under the board, and Canlı puan stands at
- * that read's total plus what the moments that have landed brought. The duel is drawn from that
- * one read whole (its Fark, its ends, Toplam fark and Farklar), so nothing in it disagrees.
- *
- * Each newer board drawn is told against the one before (`tell`): what it adds to the recap,
- * and how it moves (`liveMotion.ts`), which waits for the opening cover to go. What was drawn is
- * kept as the visitor's last look of the week (`liveLooks.ts`).
- */
-function LiveShown({
-  entryId,
-  board,
-  brought,
-  waiting,
-  team,
-  own,
-  rival,
-  refreshing,
-  reading,
-  refresh,
-  wide,
-  windowOpen,
-  windowKnown,
-  light,
-}: {
-  /** The member the page is for. */
-  entryId: number;
-  board: LiveBoard;
-  brought: number;
-  waiting: boolean;
-  team: string;
-  own: boolean;
-  rival: LiveRivalView | null;
-  refreshing: boolean;
-  /** A read is on its way: a refresh, or a followed one. */
-  reading: boolean;
-  refresh: () => void;
-  wide: boolean;
-  /** The follow window of the member's matches is open. */
-  windowOpen: boolean;
-  /**
-   * The window is told from the reads' own matches: on a first read they come a render after
-   * its board, and until then the window may stand closed.
-   */
-  windowKnown: boolean;
-  light: LiveLight;
-}) {
-  const rivalBoard = rival?.board ?? null;
-  const rivalDuel = rival?.duel ?? null;
-  const rivalId = rival?.entryId ?? null;
-  const [settled, setSettled] = useState({ board, rivalBoard, rivalDuel, rivalId });
-  if (
-    !waiting &&
-    (board !== settled.board ||
-      rivalBoard !== settled.rivalBoard ||
-      rivalDuel !== settled.rivalDuel ||
-      rivalId !== settled.rivalId)
-  ) {
-    setSettled({ board, rivalBoard, rivalDuel, rivalId });
-  }
-  const holding = waiting && settled.board.gameweek === board.gameweek;
-  const drawn = holding ? settled.board : board;
-  const drawnRival = useMemo(
-    () => (rival === null || !holding ? rival : heldRival(rival, settled)),
-    [rival, holding, settled],
-  );
-  const gained = holding ? brought : 0;
-  const drawnDuel = duelLook(drawn, drawnRival);
-  // A read's motion waits for the page to be seen: the opening cover gone and the tab in view.
-  const coverGone = useCoverGone();
-  const tabInView = useTabShown();
-  const gate: MotionGate = coverGone && tabInView ? "open" : "wait";
-
-  // What the reads since the visitor last looked brought the member: each newer board adds
-  // to it, and Yenile or a return to the page (the visitor looking again) clears it. A look
-  // clears it with the first newer board drawn after it, or, where no read is on its way, at
-  // once: the recap changes once for a look, never under the board.
-  const [told, setTold] = useState<Told>(() => toldAtOpen(drawn));
-  const [lookLater, setLookLater] = useState(false);
-  if (drawn !== told.board) {
-    const newer =
-      told.board === null ||
-      lookKey(drawn) !== lookKey(told.board) ||
-      Date.parse(drawn.sourceTime) > Date.parse(told.board.sourceTime);
-    const clear = lookLater && !holding && (newer || !reading);
-    if (clear) setLookLater(false);
-    setTold((current) => tell(current, drawn, drawnDuel, clear));
-  } else if (lookLater && !holding && !reading) {
-    setLookLater(false);
-    setTold((current) => ({ ...current, recap: lookedAt(current.recap) }));
-  } else if (!holding && told.look !== null && !sameDuel(told.look.rival, drawnDuel)) {
-    // The duel drawn changed without a read (the rival's first read, another rival): the next
-    // read moves the duel from where it now stands. The first duel drawn for the read the plan
-    // moves, late, moves with it; another rival never does.
-    setTold((current) =>
-      current.look === null
-        ? current
-        : {
-            ...current,
-            look: { ...current.look, rival: drawnDuel },
-            plan: current.look.rival === null ? duelLate(current, drawnDuel) : current.plan,
-          },
-    );
-  }
-  const look = useCallback(() => setLookLater(true), [setLookLater]);
-  // A board drawn while the tab was hidden has not been seen: coming back to it is its first
-  // sight, not a look again, so the recap stays and moves with it.
-  const unseen = useRef(false);
-  useLayoutEffect(() => {
-    if (document.visibilityState === "hidden") unseen.current = true;
-  }, [told.board]);
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      if (unseen.current) unseen.current = false;
-      else look();
-    };
-    const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) look();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pageshow", onShow);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pageshow", onShow);
-    };
-  }, [look]);
-  const onRefresh = useCallback(() => {
-    look();
-    refresh();
-  }, [look, refresh]);
-
-  // What was drawn is what the visitor last saw of the week, once the page is seen.
-  useEffect(() => {
-    if (gate === "open" && told.look !== null && told.recap !== null) {
-      keepLook(told.look, told.recap);
-    }
-  }, [gate, told.look, told.recap]);
-
-  // The heading's light: one of the member's own rows is being played in the board drawn. The
-  // follow window stays open longer, up to three hours from a kickoff FPL has not finished,
-  // only to time the reads; the board ends a match at its bound, as its groups and Maçlar do.
-  // It breathes for a newer read drawn, once the opening cover has gone.
-  const plan = told.plan;
-  const playing = windowOpen && drawn.rows.some((row) => row.phase === "playing");
-  // A read's breath is offered once its window is known: offered while the window only seems
-  // closed, it would be spent unlit.
-  const breath =
-    windowKnown && plan !== null && plan.playing && gate === "open" ? plan.token : null;
-  useEffect(() => light.set({ entryId, playing, breath }), [light, entryId, playing, breath]);
-  useEffect(() => () => light.set(null), [light]);
-
-  // Farklar: closed on a phone, open on a tablet and beside the page, until the member opens
-  // or closes it; that choice then stands, through a change of rival too.
-  const layout = useShellLayout();
-  const [open, setOpen] = useState<boolean | null>(null);
-  const recap = useMemo(() => recapItems(told.recap), [told.recap]);
-  return (
-    <LiveView
-      team={team}
-      board={drawn}
-      net={drawn.net + gained}
-      recap={recap}
-      own={own}
-      rival={drawnRival}
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-      wide={wide}
-      differentialsOpen={open ?? (wide || layout !== "phone")}
-      onDifferentialsToggle={setOpen}
-      plan={plan}
-      gate={gate}
-    />
   );
 }
