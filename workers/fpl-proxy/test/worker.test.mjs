@@ -13,6 +13,7 @@ import { describe, it } from "node:test";
 import entryPoint from "../src/index.js";
 import {
   BUNDLE_CONTRACT,
+  BUNDLE_PLAYING_TTL_SECONDS,
   CACHE_HEADER,
   EVENTS_TTL_SECONDS,
   LAST_GOOD_EXTRA_SECONDS,
@@ -28,6 +29,7 @@ import {
   STANDINGS_TTL_SECONDS,
   USER_AGENT,
   cacheKeys,
+  untilNextDeadline,
   upstreamPaths,
 } from "../src/proxy.js";
 import { createWorker } from "../src/worker.js";
@@ -42,6 +44,7 @@ import {
   bundleWorld,
   deadlineMs,
   fakeFetch,
+  fifteen,
   fixturesAnswer,
   fixturesJson,
   h2hMatchesPage,
@@ -50,6 +53,7 @@ import {
   fpl,
   liveWorld,
   memoryCache,
+  picksAnswer,
   standingsPage,
   status,
   testClock,
@@ -950,5 +954,203 @@ describe("several seasons in one read", () => {
     const none = await missing.read();
     assert.equal(none.response.status, 200);
     assert.ok(none.operations <= 45, `not found: ${none.operations}`);
+  });
+});
+
+describe("several entries' squads of one week in one read", () => {
+  const squads = (gameweek, ...ids) => `/api/v1/fpl/squads?gw=${gameweek}&entries=${ids.join(",")}`;
+  const picks = (id, week) => fpl(upstreamPaths.picks(id, week));
+  const squadOf = (id, week, base = 500) =>
+    picksAnswer(id, week, { named: fifteen(base), captain: base + 3, vice: base + 4 });
+  const world = (more = {}) => ({
+    [SCHEDULE_URL]: fixturesJson(),
+    [fpl(upstreamPaths.fixtures(9))]: fixturesAnswer(9, [[91, 1, 2, true]]),
+    [picks(5001, 9)]: picksAnswer(5001, 9, {
+      named: fifteen(500),
+      captain: 503,
+      vice: 504,
+      subs: [[502, 512]],
+    }),
+    [picks(77, 9)]: status(404),
+    [picks(88, 9)]: status(503),
+    ...more,
+  });
+  const freshKey = (entry, week) => `${SITE}/api/v1/fpl/.cache/v1/fresh/picks/${entry}/${week}`;
+
+  it("answers fpl_week_squads_v1 exactly as the committed example shows", async () => {
+    const examples = await contractFile("fpl_week_squads_v1.examples.json");
+    const schema = await contractFile("fpl_week_squads_v1.schema.json");
+    const { get, clock } = harness(world());
+    clock.set(Date.parse(examples.ok_missing_and_unavailable.source_time));
+    const { response, body, text } = await get(squads(9, 5001, 77, 88));
+    assert.equal(response.status, 200);
+    assertJsonAndMarked(response, "squads");
+    assert.equal(response.headers.get(CACHE_HEADER), "miss");
+    assert.deepEqual(problems(schema, body), []);
+    assert.deepEqual(body, examples.ok_missing_and_unavailable);
+    assert.ok(!text.includes(MARKER));
+  });
+
+  it("keeps each entry's picks of the week in a copy of its own, and none for the answer", async () => {
+    const { get, cache, upstream } = harness(world({ [picks(5002, 9)]: squadOf(5002, 9, 600) }));
+    const first = await get(squads(9, 5001, 5002));
+    assert.deepEqual(
+      first.body.squads.map((row) => [row.entry, row.status, row.copy]),
+      [
+        [5001, "ok", "miss"],
+        [5002, "ok", "miss"],
+      ],
+    );
+    const asked = fplCalls(upstream.calls).length;
+    const again = await get(squads(9, 5002, 5001));
+    assert.equal(again.response.headers.get(CACHE_HEADER), "hit");
+    assert.deepEqual(
+      again.body.squads.map((row) => [row.entry, row.copy]),
+      [
+        [5002, "hit"],
+        [5001, "hit"],
+      ],
+    );
+    assert.deepEqual(again.body.squads[1].picks, first.body.squads[0].picks);
+    assert.equal(fplCalls(upstream.calls).length, asked, "FPL is not asked again");
+    assert.ok(cache.stored.has(freshKey(5001, 9)));
+    const kept = [...cache.stored.keys()].filter((key) => key.includes("squads"));
+    assert.deepEqual(kept, [], "the answer itself is not kept");
+  });
+
+  it("keeps a settled week's picks until the next deadline, and the week being played ten minutes", async () => {
+    const { get, cache, upstream } = harness(
+      world({
+        // Week 9 is still being played: one of its fixtures is not finished.
+        [fpl(upstreamPaths.fixtures(9))]: fixturesAnswer(9, [
+          [91, 1, 2, true],
+          [92, 3, 4, false],
+        ]),
+        [picks(5001, 8)]: squadOf(5001, 8),
+      }),
+    );
+    await get(squads(8, 5001));
+    const fixtureReads = () =>
+      upstream.calls.filter((call) => call.url === fpl(upstreamPaths.fixtures(9))).length;
+    assert.equal(fixtureReads(), 0, "a week before the one being played needs no fixtures");
+    await get(squads(9, 5001));
+    assert.equal(fixtureReads(), 1);
+    assert.equal(cache.stored.get(freshKey(5001, 9)).maxAge, BUNDLE_PLAYING_TTL_SECONDS);
+    assert.equal(
+      cache.stored.get(freshKey(5001, 8)).maxAge,
+      untilNextDeadline(NOW_MS, deadlineMs(10)),
+    );
+  });
+
+  it("serves the last good copy of an entry FPL fails for, and leaves the others alone", async () => {
+    const { get, clock, upstream } = harness(world({ [picks(5002, 9)]: squadOf(5002, 9, 600) }));
+    await get(squads(9, 5001, 5002));
+    clock.set(deadlineMs(10) + 60_000);
+    upstream.answers[picks(5001, 9)] = status(429);
+    const { body } = await get(squads(9, 5001, 5002));
+    assert.deepEqual(
+      body.squads.map((row) => [row.entry, row.status, row.copy]),
+      [
+        [5001, "ok", "last-good"],
+        [5002, "ok", "miss"],
+      ],
+    );
+    assert.equal(body.squads[0].picks.picks.length, 15);
+  });
+
+  it("serves what it holds when the site's fixture list cannot be read", async () => {
+    const { get, clock, cache, upstream } = harness(
+      world({ [picks(5002, 9)]: squadOf(5002, 9, 600) }),
+    );
+    await get(squads(9, 5001, 5002));
+    upstream.answers[SCHEDULE_URL] = status(500);
+    cache.stored.delete(SCHEDULE_CACHE_KEY);
+    const held = await get(squads(9, 5001, 5002));
+    assert.deepEqual(
+      held.body.squads.map((row) => row.copy),
+      ["hit", "hit"],
+    );
+    clock.set(deadlineMs(10) + 60_000);
+    const old = await get(squads(9, 5001, 5002, 5003));
+    assert.deepEqual(
+      old.body.squads.map((row) => [row.entry, row.status, row.copy]),
+      [
+        [5001, "ok", "last-good"],
+        [5002, "ok", "last-good"],
+        [5003, "unavailable", null],
+      ],
+    );
+  });
+
+  it("refuses a week that has not started, and keeps nothing for it", async () => {
+    const { get, cache, upstream } = harness(world());
+    const { response, body } = await get(squads(10, 5001));
+    assert.equal(response.status, 404);
+    assertJsonAndMarked(response, "a week not started");
+    assert.equal(body.error, "not_found");
+    assert.match(body.detail, /from 1 to 9/);
+    assert.equal(fplCalls(upstream.calls).length, 0);
+    assert.deepEqual(
+      [...cache.stored.keys()].filter((key) => key.includes("/picks/")),
+      [],
+    );
+  });
+
+  it("answers 503 only when no entry could be read at all", async () => {
+    const { get, lines } = harness(world({ [picks(89, 9)]: status(503) }));
+    const { response, body } = await get(squads(9, 88, 89));
+    assert.equal(response.status, 503);
+    assert.equal(body.error, "upstream_unavailable");
+    assert.equal(response.headers.get("retry-after"), "60");
+    // A log line names the route and the failure, never an entry.
+    assert.ok(lines.every((line) => !JSON.stringify(line).includes("88")), JSON.stringify(lines));
+  });
+
+  it("stays under the Free plan's 50 subrequests for ten entries, cold, failing, unknown and held", async () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((id) => 6000 + id);
+    const count = (answers) => {
+      const clock = testClock(NOW_MS);
+      const cache = memoryCache(clock);
+      const upstream = fakeFetch(answers);
+      let operations = 0;
+      const counted = {
+        stored: cache.stored,
+        match: async (request) => {
+          operations += 1;
+          return cache.match(request);
+        },
+        put: async (request, response) => {
+          operations += 1;
+          return cache.put(request, response);
+        },
+      };
+      const worker = createWorker({
+        fetch: (input, init) => {
+          operations += 1;
+          return upstream.fetchImpl(input, init);
+        },
+        cache: counted,
+        now: clock.now,
+        log: () => {},
+      });
+      return async () => {
+        operations = 0;
+        const response = await worker.fetch(new Request(`${SITE}${squads(9, ...ids)}`));
+        return { response, operations };
+      };
+    };
+    const picksOf = (make) => Object.fromEntries(ids.map((id) => [picks(id, 9), make(id)]));
+    const cold = count(world(picksOf((id) => squadOf(id, 9))));
+    const first = await cold();
+    assert.equal(first.response.status, 200);
+    assert.equal(first.operations, 44, "cold");
+    const again = await cold();
+    assert.equal(again.operations, 10, "held");
+    const failed = await count(world(picksOf(() => status(503))))();
+    assert.equal(failed.response.status, 503);
+    assert.ok(failed.operations <= 44, `failing: ${failed.operations}`);
+    const none = await count(world(picksOf(() => status(404))))();
+    assert.equal(none.response.status, 200);
+    assert.ok(none.operations <= 44, `not found: ${none.operations}`);
   });
 });

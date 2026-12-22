@@ -30,6 +30,7 @@ export const LIVE_CONTRACT = "week_live_v1";
 export const ACTIVITY_CONTRACT = "week_activity_v1";
 export const SEASON_CONTRACT = "fpl_entry_season_v1";
 export const SEASONS_CONTRACT = "fpl_entry_seasons_v1";
+export const SQUADS_CONTRACT = "fpl_week_squads_v1";
 export const EVENTS_CONTRACT = "fpl_events_v1";
 export const H2H_STANDINGS_CONTRACT = "fpl_h2h_standings_v1";
 export const H2H_MATCHES_CONTRACT = "fpl_h2h_matches_v1";
@@ -52,6 +53,14 @@ export const PLAYER_STATUSES = Object.freeze(["a", "d", "i", "s", "u", "n"]);
  * the 50 subrequests the Free plan allows one request.
  */
 export const MAX_SEASONS_PER_READ = 10;
+
+/**
+ * How many entries one squads read may name. A read that finds no copy costs, per entry, its
+ * cache lookup, FPL's picks for the week and the two copies it keeps, and once for all of them
+ * the schedule (three operations at most) and, for the week being played, its fixtures:
+ * 4 x 10 + 4 = 44, under the 50 subrequests the Free plan allows one request.
+ */
+export const MAX_SQUADS_PER_READ = 10;
 
 /** A bounded page range for on-demand classic and country league standings. */
 export const MAX_STANDINGS_PAGE = 1000;
@@ -99,6 +108,7 @@ const BUNDLE_PATH = /^\/api\/v1\/fpl\/entry\/([^/]+)\/bundle$/;
 const LIVE_PATH = /^\/api\/v1\/fpl\/live\/([^/]+)$/;
 const SEASON_PATH = /^\/api\/v1\/fpl\/entry\/([^/]+)\/season$/;
 const SEASONS_PATH = /^\/api\/v1\/fpl\/seasons$/;
+const SQUADS_PATH = /^\/api\/v1\/fpl\/squads$/;
 const EVENTS_PATH = /^\/api\/v1\/fpl\/events$/;
 const PLAYERS_PATH = /^\/api\/v1\/fpl\/players$/;
 const H2H_STANDINGS_PATH = /^\/api\/v1\/fpl\/h2h\/([^/]+)\/standings$/;
@@ -126,10 +136,10 @@ function smallNumber(text, maximum) {
   return value <= maximum ? value : null;
 }
 
-/** 1 to MAX_SEASONS_PER_READ different entry ids, comma separated, or null. */
-function entryList(text) {
+/** 1 to `most` different entry ids, comma separated, or null. */
+function entryList(text, most) {
   const parts = text.split(",");
-  if (parts.length > MAX_SEASONS_PER_READ) return null;
+  if (parts.length > most) return null;
   const entries = parts.map(positiveId);
   return entries.includes(null) || new Set(entries).size !== entries.length ? null : entries;
 }
@@ -152,6 +162,8 @@ function onlyParameters(searchParams, names) {
  * - /api/v1/fpl/entry/{entry}/season gives { kind: "season", entry }
  * - /api/v1/fpl/seasons?entries={1 to 10 entry ids, comma separated} gives
  *   { kind: "seasons", entries }
+ * - /api/v1/fpl/squads?gw={1..38}&entries={1 to 10 entry ids, comma separated} gives
+ *   { kind: "squads", gameweek, entries }
  * - /api/v1/fpl/events gives { kind: "events" }
  * - /api/v1/fpl/players gives { kind: "players" }
  * - /api/v1/fpl/h2h/{league}/standings?page={1..1000} gives { kind: "h2hStandings", league, page }
@@ -165,6 +177,7 @@ export function routeFor(method, url) {
   const live = LIVE_PATH.exec(pathname);
   const season = SEASON_PATH.exec(pathname);
   const seasons = SEASONS_PATH.exec(pathname);
+  const squads = SQUADS_PATH.exec(pathname);
   const events = EVENTS_PATH.exec(pathname);
   const players = PLAYERS_PATH.exec(pathname);
   const h2hStandings = H2H_STANDINGS_PATH.exec(pathname);
@@ -175,6 +188,7 @@ export function routeFor(method, url) {
     live === null &&
     season === null &&
     seasons === null &&
+    squads === null &&
     events === null &&
     players === null &&
     h2hStandings === null &&
@@ -221,11 +235,23 @@ export function routeFor(method, url) {
     if (!onlyParameters(searchParams, ["entries"])) {
       return notFound("seasons take one query parameter, entries");
     }
-    const entries = entryList(searchParams.get("entries"));
+    const entries = entryList(searchParams.get("entries"), MAX_SEASONS_PER_READ);
     if (entries === null) {
       return notFound(`entries is 1 to ${MAX_SEASONS_PER_READ} different entry ids, comma separated`);
     }
     return { kind: "seasons", entries };
+  }
+  if (squads !== null) {
+    if (!onlyParameters(searchParams, ["gw", "entries"])) {
+      return notFound("squads take two query parameters, gw and entries");
+    }
+    const gameweek = smallNumber(searchParams.get("gw"), LAST_GAMEWEEK);
+    if (gameweek === null) return notFound(`gw is a whole number from 1 to ${LAST_GAMEWEEK}`);
+    const entries = entryList(searchParams.get("entries"), MAX_SQUADS_PER_READ);
+    if (entries === null) {
+      return notFound(`entries is 1 to ${MAX_SQUADS_PER_READ} different entry ids, comma separated`);
+    }
+    return { kind: "squads", gameweek, entries };
   }
   if (events !== null) {
     if (!onlyParameters(searchParams, [])) return notFound("the events take no query");
@@ -276,6 +302,8 @@ export function cacheKeys(route) {
   else if (route.kind === "live") {
     tail = `live/${route.gameweek}${route.view === "activity" ? "/activity" : ""}`;
   } else if (route.kind === "season") tail = `season/${route.entry}`;
+  // One entry's picks of one week, as a squads read keeps them (the answer itself is not kept).
+  else if (route.kind === "picks") tail = `picks/${route.entry}/${route.gameweek}`;
   else if (route.kind === "events") tail = "events";
   else if (route.kind === "players") tail = "players";
   else if (route.kind === "h2hStandings") tail = `h2h/${route.league}/standings/${route.page}`;
@@ -855,6 +883,21 @@ export function seasonDocument(raw, { entry, sourceTime }) {
  */
 export function seasonsDocument(rows, { sourceTime }) {
   return { contract_version: SEASONS_CONTRACT, source_time: sourceTime, seasons: rows };
+}
+
+/**
+ * Several entries' squads of one started week in one answer, in the order they were asked: each
+ * row is the entry's picks for that week trimmed as a bundle trims them (`picksPart`, `ok`), an
+ * entry FPL has no picks of for that week (`not_found`), or one FPL could not answer for and no
+ * copy holds (`unavailable`). `rows` come from the Worker as they are.
+ */
+export function squadsDocument(rows, { gameweek, sourceTime }) {
+  return {
+    contract_version: SQUADS_CONTRACT,
+    gameweek,
+    source_time: sourceTime,
+    squads: rows,
+  };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   LAST_GOOD_EXTRA_SECONDS,
   LIVE_PLAYING_TTL_SECONDS,
   MAX_SEASONS_PER_READ,
+  MAX_SQUADS_PER_READ,
   MAX_STANDINGS_PAGE,
   MAX_TTL_SECONDS,
   SEASON_END_TTL_SECONDS,
@@ -617,6 +618,46 @@ describe("the season and events routes", () => {
     assert.equal(route("/api/v1/fpl/seasons?entries=7", "POST").status, 405);
     // The answer is put together from the season route's copies, so it has no key of its own.
     assert.throws(() => cacheKeys({ kind: "seasons", entries: [7] }), TypeError);
+  });
+
+  it("reads one gameweek and 1 to 10 different entries from one squads query, and refuses anything else", () => {
+    const ten = Array.from({ length: 10 }, (_, index) => index + 1).join(",");
+    assert.deepEqual(route("/api/v1/fpl/squads?gw=9&entries=7"), {
+      kind: "squads",
+      gameweek: 9,
+      entries: [7],
+    });
+    assert.deepEqual(route("/api/v1/fpl/squads?entries=9,7,8&gw=38"), {
+      kind: "squads",
+      gameweek: 38,
+      entries: [9, 7, 8],
+    });
+    assert.equal(route(`/api/v1/fpl/squads?gw=1&entries=${ten}`).entries.length, MAX_SQUADS_PER_READ);
+    for (const path of [
+      "/api/v1/fpl/squads",
+      "/api/v1/fpl/squads?gw=9",
+      "/api/v1/fpl/squads?entries=7",
+      "/api/v1/fpl/squads?gw=0&entries=7",
+      "/api/v1/fpl/squads?gw=39&entries=7",
+      "/api/v1/fpl/squads?gw=09&entries=7",
+      "/api/v1/fpl/squads?gw=9&entries=",
+      `/api/v1/fpl/squads?gw=9&entries=${ten},11`,
+      "/api/v1/fpl/squads?gw=9&entries=7,7",
+      "/api/v1/fpl/squads?gw=9&entries=7,0",
+      "/api/v1/fpl/squads?gw=9&entries=7,abc",
+      "/api/v1/fpl/squads?gw=9&gw=8&entries=7",
+      "/api/v1/fpl/squads?gw=9&entries=7&page=1",
+      "/api/v1/fpl/squads/9",
+    ]) {
+      assert.equal(route(path).status, 404, path);
+    }
+    assert.equal(route("/api/v1/fpl/squads?gw=9&entries=7", "POST").status, 405);
+    // Each entry's picks of a week have a copy of their own; the answer has none.
+    assert.deepEqual(cacheKeys({ kind: "picks", entry: 7, gameweek: 9 }), {
+      fresh: `https://squadopt.mymandev.com${CACHE_PREFIX}fresh/picks/7/9`,
+      lastGood: `https://squadopt.mymandev.com${CACHE_PREFIX}last-good/picks/7/9`,
+    });
+    assert.throws(() => cacheKeys({ kind: "squads", gameweek: 9, entries: [7] }), TypeError);
   });
 
   it("trims a history to the season's weeks and chips, and drops everything else", () => {

@@ -1,0 +1,149 @@
+{
+  "ok_missing_and_unavailable": {
+    "contract_version": "fpl_week_squads_v1",
+    "gameweek": 9,
+    "source_time": "2026-10-19T17:30:00.000Z",
+    "squads": [
+      {
+        "entry": 5001,
+        "status": "ok",
+        "copy": "miss",
+        "picks": {
+          "active_chip": null,
+          "automatic_subs": [
+            {
+              "entry": 5001,
+              "event": 9,
+              "element_in": 512,
+              "element_out": 502
+            }
+          ],
+          "entry_history": {
+            "event": 9,
+            "bank": 5,
+            "value": 1003
+          },
+          "picks": [
+            {
+              "element": 501,
+              "position": 1,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 512,
+              "position": 2,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 503,
+              "position": 3,
+              "multiplier": 2,
+              "is_captain": true,
+              "is_vice_captain": false
+            },
+            {
+              "element": 504,
+              "position": 4,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": true
+            },
+            {
+              "element": 505,
+              "position": 5,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 506,
+              "position": 6,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 507,
+              "position": 7,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 508,
+              "position": 8,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 509,
+              "position": 9,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 510,
+              "position": 10,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 511,
+              "position": 11,
+              "multiplier": 1,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 502,
+              "position": 12,
+              "multiplier": 0,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 513,
+              "position": 13,
+              "multiplier": 0,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 514,
+              "position": 14,
+              "multiplier": 0,
+              "is_captain": false,
+              "is_vice_captain": false
+            },
+            {
+              "element": 515,
+              "position": 15,
+              "multiplier": 0,
+              "is_captain": false,
+              "is_vice_captain": false
+            }
+          ]
+        }
+      },
+      {
+        "entry": 77,
+        "status": "not_found",
+        "copy": null,
+        "picks": null
+      },
+      {
+        "entry": 88,
+        "status": "unavailable",
+        "copy": null,
+        "picks": null
+      }
+    ]
+  }
+}
