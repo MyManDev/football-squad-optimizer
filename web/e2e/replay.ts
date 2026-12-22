@@ -7,9 +7,11 @@
  *
  * Nothing leaves the page: a forwarder read or a published file the set holds is answered
  * from it, a members' seasons read the set holds in other groupings is answered from the
- * rows it holds, and anything else is answered as the forwarder and the static host answer
- * what they do not have, and is listed in `missed`: a spec that ends with a miss tells the
- * site has started reading something the set does not hold, and the set is recorded again.
+ * rows it holds, a week's live document the set holds only inside that week's activity view
+ * is answered from the view, and anything else is answered as the forwarder and the static
+ * host answer what they do not have, and is listed in `missed`: a spec that ends with a miss
+ * tells the site has started reading something the set does not hold, and the set is
+ * recorded again.
  */
 
 import { readFileSync } from "node:fs";
@@ -70,6 +72,21 @@ function seasonRows(set: ReplaySet): Map<number, unknown> {
 }
 
 /**
+ * A week's live document where the set holds only that week's activity view. The Worker
+ * builds the view around the same document (its `week`), from the same reads, so this is what
+ * the Worker answered at that moment. Pages share the week's points: the member page keeps
+ * the view's `week` for the others, so whether one of them reads the plain document itself
+ * depends on how long the walk took to reach it.
+ */
+function liveWeekFromActivity(set: ReplaySet, key: string): ReplayDocument | undefined {
+  if (!/^\/api\/v1\/fpl\/live\/\d+$/.test(key)) return undefined;
+  const view = set.documents[`${key}?view=activity`];
+  if (view === undefined || view.status !== 200) return undefined;
+  const { week } = JSON.parse(view.body) as { week?: unknown };
+  return week === undefined ? undefined : { ...view, body: JSON.stringify(week) };
+}
+
+/**
  * Answers the page's reads from the set, with the clock at the moment it was recorded and the
  * opening cover already seen. Returns the list of reads the set did not hold.
  */
@@ -96,7 +113,7 @@ export async function installReplay(
     // The advice service is not part of a replay, as it is not part of the mocked site.
     if (!url.pathname.startsWith("/api/v1/fpl/")) return route.abort("connectionrefused");
     const key = `${url.pathname}${url.search}`;
-    const held = set.documents[key];
+    const held = set.documents[key] ?? liveWeekFromActivity(set, key);
     if (held !== undefined) return answer(route, held);
     if (url.pathname === "/api/v1/fpl/seasons") {
       const wanted = (url.searchParams.get("entries") ?? "").split(",").map(Number);
