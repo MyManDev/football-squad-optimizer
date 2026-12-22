@@ -30,6 +30,7 @@ from squadopt.application.advice_record import (
 from squadopt.data import atomic
 from squadopt.data._long_paths import addressable
 from squadopt.live import ledger
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 
 WINDOWS_LIMIT = 260
 
@@ -75,7 +76,7 @@ def test_a_record_lands_when_only_its_staging_paths_pass_the_limit(tmp_path: Pat
     assert finished < WINDOWS_LIMIT <= staging
 
     record = _bare_record()
-    directory = record_member_advice(root, record)
+    directory = record_member_advice(root, record, advice_records=ADVICE_RECORDS)
 
     names = sorted(path.name for path in Path(addressable(directory)).iterdir())
     assert names == [RECORD_FILE, "manifest.json"]
@@ -86,7 +87,7 @@ def test_a_record_lands_when_only_its_staging_paths_pass_the_limit(tmp_path: Pat
     siblings = sorted(path.name for path in Path(addressable(directory.parent)).iterdir())
     assert siblings == [directory.name]
     # Written again from the same capture, it is the same record and not a second one.
-    assert record_member_advice(root, _bare_record()) == directory
+    assert record_member_advice(root, _bare_record(), advice_records=ADVICE_RECORDS) == directory
 
 
 def test_a_ledger_staging_directory_is_written_through_the_same_door(tmp_path: Path) -> None:
@@ -123,15 +124,15 @@ def test_a_record_past_the_limit_is_written_read_back_and_replayed(
     root = _deep_root(tmp_path, finished_length=finished_length)
     record = _bare_record()
 
-    directory = record_member_advice(root, record)
+    directory = record_member_advice(root, record, advice_records=ADVICE_RECORDS)
 
     loaded = load_member_advice_record(
         root, record["season"], record["gameweek"], record["entry_id"], CAPTURE
     )
     assert loaded["told"] == record["told"]
-    assert record_member_advice(root, _bare_record()) == directory
+    assert record_member_advice(root, _bare_record(), advice_records=ADVICE_RECORDS) == directory
     with pytest.raises(AdviceRecordConflictError):
-        record_member_advice(root, _bare_record(advice="two"))
+        record_member_advice(root, _bare_record(advice="two"), advice_records=ADVICE_RECORDS)
 
 
 def test_a_stale_staging_directory_past_the_limit_is_still_swept(tmp_path: Path) -> None:
@@ -176,12 +177,12 @@ def test_a_record_that_cannot_land_leaves_nothing_behind_and_lands_on_the_next_t
     monkeypatch.setattr(atomic.os, "replace", refused)
     monkeypatch.setattr(atomic.time, "sleep", lambda _seconds: None)
     with pytest.raises(AdviceRecordNotLandedError, match="re-run the publish of this capture"):
-        record_member_advice(root, record)
+        record_member_advice(root, record, advice_records=ADVICE_RECORDS)
 
     week = Path(addressable(directory.parent))
     assert not Path(addressable(directory)).exists()
     assert list(week.iterdir()) == []
 
     monkeypatch.setattr(atomic.os, "replace", real_replace)
-    assert record_member_advice(root, record) == directory
+    assert record_member_advice(root, record, advice_records=ADVICE_RECORDS) == directory
     ledger.verify_manifest(directory)

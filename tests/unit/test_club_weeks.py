@@ -32,6 +32,8 @@ from squadopt.experiments.chip_week_choice import (
     MATCH_MULTIPLIER_FLOOR,
     club_signals,
 )
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 from squadopt.prediction.team_rating import fit_dixon_coles
 
@@ -290,13 +292,23 @@ def test_the_publication_puts_the_weeks_in_both_tables(
         return [json.loads(path.read_bytes())["payload"] for path in paths]
 
     # The world is in its second gameweek, too young for a rating: the tables say nothing.
-    league_publication.publish_league(request, league_documents=LEAGUE_DOCUMENTS)
+    league_publication.publish_league(
+        request,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
+        capture_reader=FILE_CAPTURE_READER,
+    )
     plain = tables()
     assert all("club_weeks" not in table for table in plain)
 
     monkeypatch.setattr(league_publication, "club_weeks", stated)
     shutil.rmtree(request.out_dir)
-    league_publication.publish_league(request, league_documents=LEAGUE_DOCUMENTS)
+    league_publication.publish_league(
+        request,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
+        capture_reader=FILE_CAPTURE_READER,
+    )
     assert asked == [2]
     for table, before in zip(tables(), plain, strict=True):
         assert table.pop("club_weeks") == weeks

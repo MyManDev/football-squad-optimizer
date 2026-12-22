@@ -11,6 +11,8 @@ from squadopt.application import league_publication
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.fpl_live import FIXTURES_PAYLOAD
 from squadopt.live import read_projection_handoff, write_projection_handoff
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 
@@ -52,7 +54,12 @@ def test_device_horizon_is_its_own_file_at_publication(
             lambda *args: pytest.fail("Disabled device horizons must not be built."),
         )
 
-    league_publication.publish_league(request, league_documents=LEAGUE_DOCUMENTS)
+    league_publication.publish_league(
+        request,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
+        capture_reader=FILE_CAPTURE_READER,
+    )
     data = request.out_dir / "data"
     tree = data / "leagues" / str(request.league_id)
     shared = json.loads((data / "device" / request.snapshot_id / "device-plan.json").read_bytes())
@@ -85,6 +92,7 @@ def test_device_horizon_is_its_own_file_at_publication(
             request.snapshot_id,
             {key: value for key, value in horizon.items() if key != "source_snapshot_id"},
             generated_at_utc="2099-01-01T00:00:00Z",
+            league_documents=LEAGUE_DOCUMENTS,
         )
         assert horizon_file.stat().st_mtime_ns == before
     else:

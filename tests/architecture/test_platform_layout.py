@@ -164,6 +164,8 @@ def test_each_unit_has_its_package_file_and_its_registered_modules() -> None:
     moved = {f"squadopt.platform.storage.{path.stem}" for path in storage}
     assert moved - {
         "squadopt.platform.storage.__init__",
+        "squadopt.platform.storage.advice_records",
+        "squadopt.platform.storage.capture_reader",
         "squadopt.platform.storage.league_documents",
     } == {new for new, _ in MOVED.values()}
 

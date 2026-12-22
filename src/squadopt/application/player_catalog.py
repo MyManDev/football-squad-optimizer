@@ -3,11 +3,11 @@
 import json
 from typing import Any
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, FPL_LIVE_SOURCE
 from squadopt.data.player_catalog import POSITIONS
 from squadopt.data.player_catalog import validate_catalog as validate_catalog
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.live import infer_season
 
 

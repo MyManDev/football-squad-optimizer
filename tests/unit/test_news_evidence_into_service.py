@@ -48,6 +48,7 @@ from squadopt.live.football_artifact import (
 from squadopt.platform import advice_switches as switches
 from squadopt.platform.football_bundle import seal_football_bundle
 from squadopt.platform.football_minute_basis import load_football_minute_basis
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 CLUB = "Club 1"
 NEWS_COMPLETED = "2026-09-22T11:00:00Z"
@@ -94,6 +95,7 @@ def export_news(case, mode: str, *, completed: str = NEWS_COMPLETED) -> tuple[Pa
             club_news_snapshot=news.snapshot_id,
         ),
         repository_commit="0" * 40,
+        capture_reader=FILE_CAPTURE_READER,
     )
     return case["snapshot_root"] / news.snapshot_id, outputs
 

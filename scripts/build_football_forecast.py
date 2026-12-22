@@ -19,6 +19,7 @@ from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
 from squadopt.live import infer_season, read_inputs
 from squadopt.platform.football_publication import publish_football_artifacts
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _flag_pairs(
@@ -175,6 +176,7 @@ def main() -> None:
             args.rotation_evidence,
             club_news_source=args.club_news_source,
             snapshot_root=args.snapshot_root,
+            capture_reader=FILE_CAPTURE_READER,
         )
         if args.rotation_evidence
         else None

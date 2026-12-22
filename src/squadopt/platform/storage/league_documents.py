@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 from squadopt.contracts.league_list import LeagueListError, parse_league_list_text
 from squadopt.contracts.league_tree import (
@@ -19,6 +20,8 @@ from squadopt.contracts.league_tree import (
     parse_league_directory,
     parse_legacy_tree_league_id,
 )
+from squadopt.data._long_paths import addressable
+from squadopt.data.atomic import document_bytes, replace_retrying
 
 if TYPE_CHECKING:
     from squadopt.application.ports.league_documents import LeagueDocuments
@@ -179,6 +182,20 @@ class FileLeagueDocuments:
 
     def find_league_tree(self, site_data_root: Path, league_id: int) -> Path | None:
         return find_league_tree(site_data_root, league_id)
+
+    def write_text(self, path: Path, text: str) -> None:
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+    def replace_tree(self, source: Path, destination: Path) -> None:
+        replace_retrying(source, destination)
+
+    def write_identity(self, target: Path, record: Mapping[str, object]) -> None:
+        temporary = target.with_name(target.name + ".tmp-" + uuid4().hex)
+        try:
+            Path(addressable(temporary)).write_bytes(document_bytes(record))
+            replace_retrying(temporary, target)
+        finally:
+            Path(addressable(temporary)).unlink(missing_ok=True)
 
 
 LEAGUE_DOCUMENTS: LeagueDocuments = FileLeagueDocuments()

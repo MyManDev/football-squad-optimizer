@@ -47,6 +47,7 @@ from squadopt.application.league_views import (
 from squadopt.application.manager_words import ManagerWords, load_manager_words
 from squadopt.application.player_figures import player_figures
 from squadopt.application.player_names import game_names, with_game_short_names
+from squadopt.application.ports.advice_records import AdviceRecordFiles
 from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.publication_history import explicit_archive_seasons
 from squadopt.application.top100_weight import (
@@ -74,7 +75,7 @@ from squadopt.contracts.league_tree import (
     league_tree_dir,
     player_figures_path,
 )
-from squadopt.data.atomic import replace_retrying
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -88,7 +89,6 @@ from squadopt.data.payloads.fpl_live import (
     gameweek_matches_are_over,
     scored_gameweeks,
 )
-from squadopt.data.snapshots import CapturedSnapshot, list_snapshot_ids, read_snapshot
 from squadopt.data.sources.vaastav import build_panel
 from squadopt.live import (
     Projection,
@@ -179,7 +179,7 @@ class TrackedBaselines:
 def prepare_tracked_baselines(
     requests: Sequence[LeaguePublicationRequest],
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> TrackedBaselines:
     """Solve distinct entries before league rendering; page writers reuse these controls."""
     if not requests:
@@ -200,7 +200,7 @@ def prepare_tracked_baselines(
     ):
         raise DataError("Tracked baselines require one capture, projection and season.")
     prepared = [
-        prepare_league_publication(request, read_capture=read_capture) for request in requests
+        prepare_league_publication(request, capture_reader=capture_reader) for request in requests
     ]
     context = prepared[0]
     snapshot, inputs, season = context.snapshot, context.inputs, context.season
@@ -390,7 +390,9 @@ def published_standings(
     return scored, scores, places
 
 
-def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
+def resolve_live_snapshot_id(
+    root: Path, requested: str | None, *, capture_reader: CaptureReader
+) -> str:
     """The capture to read: the one named, or the most recent *live* one held.
 
     Only a live capture can serve the league tree; Top-100 and elite-picks captures share
@@ -399,10 +401,10 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
     """
 
     if requested:
-        if requested not in list_snapshot_ids(root):
+        if requested not in capture_reader.list_snapshot_ids(root):
             raise DataError(f"No snapshot {requested!r} under {root}.")
         return requested
-    live = list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
+    live = capture_reader.list_snapshot_ids(root, source=FPL_LIVE_SOURCE)
     if not live:
         raise DataError(f"No {FPL_LIVE_SOURCE}-* snapshots under {root}; capture one first.")
     return live[-1]
@@ -411,11 +413,11 @@ def resolve_live_snapshot_id(root: Path, requested: str | None) -> str:
 def prepare_league_publication(
     request: LeaguePublicationRequest,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> PreparedLeaguePublication:
     """Read and validate the capture/registry without solving or writing a publication."""
 
-    snapshot = (read_capture or read_snapshot)(request.snapshot_root, request.snapshot_id)
+    snapshot = capture_reader.read_snapshot(request.snapshot_root, request.snapshot_id)
     season = request.season or infer_season(snapshot)
     if request.training_seasons is not None:
         explicit_archive_seasons(request.training_seasons, current_season=season)
@@ -482,16 +484,17 @@ def publish_league(
     request: LeaguePublicationRequest,
     *,
     league_documents: LeagueDocuments,
+    advice_records: AdviceRecordFiles,
     mapper: MemberMapper = map,
     on_prepared: Callable[[PreparedLeaguePublication], None] | None = None,
     beside: Sequence[PublishedLeague] = (),
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
     baselines: TrackedBaselines | None = None,
+    capture_reader: CaptureReader,
 ) -> LeaguePublicationResult:
     """Publish the existing contracts; callbacks observe progress without owning the work."""
 
-    prepared = prepare_league_publication(request, read_capture=read_capture)
+    prepared = prepare_league_publication(request, capture_reader=capture_reader)
     if on_stage is not None:
         on_stage("prepared")
     if on_prepared is not None:
@@ -500,22 +503,22 @@ def publish_league(
         prepared,
         mapper=mapper,
         beside=beside,
-        read_capture=read_capture,
         on_stage=on_stage,
         baselines=baselines,
         league_documents=league_documents,
+        advice_records=advice_records,
+        capture_reader=capture_reader,
     )
 
 
 def load_publication_manager_words(
     request: LeaguePublicationRequest,
     *,
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
+    capture_reader: CaptureReader,
 ) -> ManagerWords | None:
     """The manager's word for this publication, or ``None`` when it names no evidence.
 
-    ``read_capture`` is the publication's capture reader, so a weekly run's leagues read the
-    club-news and roster captures once between them rather than once per league.
+    A weekly run shares its capture reader across leagues for the club-news and roster reads.
     """
 
     if request.rotation_evidence is None and request.club_news_source is None:
@@ -529,7 +532,7 @@ def load_publication_manager_words(
         request.rotation_evidence,
         club_news_source=request.club_news_source,
         snapshot_root=request.snapshot_root,
-        read_capture=read_capture,
+        capture_reader=capture_reader,
     )
 
 
@@ -623,7 +626,7 @@ def adopt_legacy_tree(
         raise LeagueDirectoryError(f"{target} exists beside the legacy tree {legacy}.")
     target.parent.mkdir(parents=True, exist_ok=True)
     # The one rename helper: it waits out the handle Windows may still hold on the tree.
-    replace_retrying(legacy, target)
+    league_documents.replace_tree(legacy, target)
     return ("adopted", target)
 
 
@@ -758,6 +761,7 @@ def write_device_plan_table(
     snapshot_id: str,
     document: Mapping[str, object],
     *,
+    league_documents: LeagueDocuments,
     generated_at_utc: str,
     remedy: str,
 ) -> Path:
@@ -778,7 +782,7 @@ def write_device_plan_table(
         "payload": dict(document),
     }
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(envelope, indent=2), encoding="utf-8", newline="\n")
+    league_documents.write_text(target, json.dumps(envelope, indent=2))
     return target
 
 
@@ -787,6 +791,7 @@ def write_player_figures(
     snapshot_id: str,
     document: Mapping[str, object],
     *,
+    league_documents: LeagueDocuments,
     generated_at_utc: str,
 ) -> Path:
     """Write the capture's player figures beside its table, under ``data/device/<capture>/``.
@@ -813,7 +818,7 @@ def write_player_figures(
         "payload": dict(document),
     }
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(envelope, indent=2), encoding="utf-8", newline="\n")
+    league_documents.write_text(target, json.dumps(envelope, indent=2))
     return target
 
 
@@ -823,6 +828,7 @@ def write_device_horizon(
     horizon: Mapping[str, object],
     *,
     generated_at_utc: str,
+    league_documents: LeagueDocuments,
 ) -> Path:
     """Write the capture's longer windows beside its table, under ``data/device/<capture>/``.
 
@@ -849,7 +855,7 @@ def write_device_horizon(
         "payload": payload,
     }
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(envelope, separators=(",", ":")), encoding="utf-8", newline="\n")
+    league_documents.write_text(target, json.dumps(envelope, separators=(",", ":")))
     return target
 
 
@@ -935,11 +941,12 @@ def publish_prepared_league(
     prepared: PreparedLeaguePublication,
     *,
     league_documents: LeagueDocuments,
+    advice_records: AdviceRecordFiles,
     mapper: MemberMapper = map,
     beside: Sequence[PublishedLeague] = (),
-    read_capture: Callable[[Path, str], CapturedSnapshot] | None = None,
     on_stage: Callable[[str], None] | None = None,
     baselines: TrackedBaselines | None = None,
+    capture_reader: CaptureReader,
 ) -> LeaguePublicationResult:
     """Complete a prepared publication without rereading a possibly changing selector.
 
@@ -970,7 +977,7 @@ def publish_prepared_league(
     # or writes the league's path, so its histories carry over.
     legacy = settle_legacy_tree(site_data, (request.league_id,), league_documents=league_documents)
     out_dir = league_tree_dir(site_data, request.league_id)
-    manager_words = load_publication_manager_words(request, read_capture=read_capture)
+    manager_words = load_publication_manager_words(request, capture_reader=capture_reader)
     if manager_words is not None and (manager_words.season, manager_words.gameweek) != (
         season,
         int(inputs.deadline.gameweek),
@@ -1052,6 +1059,8 @@ def publish_prepared_league(
         short_names=short_names,
         device_horizon=device_horizon,
         club_weeks=coming_weeks,
+        league_documents=league_documents,
+        advice_records=advice_records,
     )
     if on_stage is not None:
         on_stage("members")
@@ -1066,7 +1075,9 @@ def publish_prepared_league(
                 **baselines.records[member.entry_id],
                 "generated_at_utc": report.generated_at_utc,
             }
-            directory = record_member_advice(request.baseline_record_root, record)
+            directory = record_member_advice(
+                request.baseline_record_root, record, advice_records=advice_records
+            )
             outputs.extend(path for path in directory.iterdir() if path.is_file())
     table_file = write_device_plan_table(
         site_data,
@@ -1074,6 +1085,7 @@ def publish_prepared_league(
         table_payload,
         generated_at_utc=report.generated_at_utc,
         remedy=BUILDER_TABLE_REMEDY,
+        league_documents=league_documents,
     )
     outputs.append(table_file)
     # The game's own figures for the capture's players (season points, ownership share),
@@ -1088,6 +1100,7 @@ def publish_prepared_league(
                 request.snapshot_id,
                 figures,
                 generated_at_utc=report.generated_at_utc,
+                league_documents=league_documents,
             )
         )
     # The longer windows a member may ask the device for, in their own file: the members'
@@ -1099,6 +1112,7 @@ def publish_prepared_league(
                 request.snapshot_id,
                 device_horizon,
                 generated_at_utc=report.generated_at_utc,
+                league_documents=league_documents,
             )
         )
     if history_root is not None:
@@ -1114,8 +1128,8 @@ def publish_prepared_league(
                 entry_ids=[entry.entry_id for entry in prepared.registrations],
                 out_dir=out_dir,
                 published=shown,
-                read_capture=read_capture,
                 baseline_record_root=request.baseline_record_root,
+                capture_reader=capture_reader,
             )
         )
     if request.record_root is not None and request.menu == "full":
@@ -1152,7 +1166,9 @@ def publish_prepared_league(
     # The scoreboard stage completes and journals this record after its own write.
     # Keeping its intermediate bytes among the league outputs would invalidate the
     # completed journal when that later stage updates the retained scoreboard.
-    record_tree_identity(out_dir, source_snapshot_id=request.snapshot_id)
+    record_tree_identity(
+        out_dir, source_snapshot_id=request.snapshot_id, league_documents=league_documents
+    )
     if on_stage is not None:
         on_stage("publication")
     return LeaguePublicationResult(
