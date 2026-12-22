@@ -1,0 +1,27 @@
+/* A closed part of a page: a box under its name, which opens it on a tap. */
+.section {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.summary {
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.body {
+  padding: var(--space-4);
+}
+
+/* The box's padding is the space at its edges; its first and last parts add none. */
+.body > :first-child {
+  margin-top: 0;
+}
+
+.body > :last-child {
+  margin-bottom: 0;
+}

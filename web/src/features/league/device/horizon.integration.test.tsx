@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import fixture from "../../../fixtures/device-plan/horizons.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
-import { horizonAdviceEnvelope } from "./benchmark/horizonAdvice";
+import { horizonAdviceEnvelope } from "./horizonAdvice";
 import { horizonReply } from "./benchmark/horizonRequest";
 import { deviceComputable } from "./computable";
 import { deviceSelection } from "./selection";
@@ -67,12 +67,12 @@ describe.each(fixture.members)("member $entry_id presentation", (member) => {
   );
 });
 
-it("keeps longer windows on the service even if an experimental capture has a horizon", () => {
+it("solves a plain longer window on the device where the member block names it", () => {
   const squad = {
     ...mockEntrySquadEnvelopes[ENTRY]!.payload,
     device_plan: fixture.members[0]!.entry,
   };
-  expect(deviceComputable(squad)?.windows).toEqual([1]);
+  expect(deviceComputable(squad)?.windows).toEqual([1, 3, 5]);
   for (const window of [3, 5] as const) {
     const request = {
       leagueId: squad.league_id,
@@ -80,7 +80,19 @@ it("keeps longer windows on the service even if an experimental capture has a ho
       strategy: "saf-puan" as const,
       window,
     };
-    expect(deviceSelection(request, squad)).toBeNull();
+    expect(deviceSelection(request, squad)).toEqual({ kind: "horizon", window });
+    // A chip, a Top 100 weight, a rival or the club's word over a longer window is the service's.
+    for (const other of [
+      { chip: "3xc" as const },
+      { top100Weight: 10 },
+      { rivalEntryId: 2 },
+      { managersWord: true },
+      { model: "football" as const },
+    ])
+      expect(deviceSelection({ ...request, ...other }, squad)).toBeNull();
+    // A member block that names no window leaves it to the service.
+    const { horizon: _named, ...unnamed } = squad.device_plan;
+    expect(deviceSelection(request, { ...squad, device_plan: unnamed })).toBeNull();
     expect(
       horizonReply(highs, { id: 9, document, entry: squad.device_plan, window, chip: "3xc" }),
     ).toMatchObject({ id: 9, kind: "refused", stage: "plan" });

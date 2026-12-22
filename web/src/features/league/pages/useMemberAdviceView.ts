@@ -11,7 +11,7 @@ import {
   type AdviceJob,
   type ComputePhase,
 } from "../advice/useAdviceJob";
-import { useDevicePlan, type DevicePlan } from "../device/useDevicePlan";
+import { deviceEndedWithoutPlan, useDevicePlan, type DevicePlan } from "../device/useDevicePlan";
 import { deviceRequestFor, memberSelection } from "./memberSelection";
 
 /** The same attempt, without the earlier answer it carried. */
@@ -229,12 +229,15 @@ export function useMemberAdviceView(
     runOnDevice();
   }, [resetJob, runOnDevice]);
   const device: DevicePlan = { ...deviceJob, run: runOnDeviceAndDropJob };
+  // A device run that ended without a plan has no answer to drop: it stays as it ended, so
+  // this selection keeps going to the service rather than to the device again.
+  const deviceEnded = deviceEndedWithoutPlan(deviceJob.state);
   const computeAndDropDevice = useCallback(
     (asked: AdviceRequest) => {
-      resetDevice();
+      if (!deviceEnded) resetDevice();
       computeOnService(asked);
     },
-    [resetDevice, computeOnService],
+    [deviceEnded, resetDevice, computeOnService],
   );
   const jobForPanel: AdviceJob = { ...panelJob, compute: computeAndDropDevice };
   let shown: ShownAdvice | null = null;

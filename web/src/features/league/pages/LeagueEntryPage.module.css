@@ -111,18 +111,7 @@
   background: var(--color-surface);
 }
 
-.modeSwitch a {
-  display: grid;
-  place-items: center;
-  text-decoration: none;
-}
-.modeSwitch a:hover {
-  background: var(--color-board);
-  color: var(--color-board-text);
-}
-
-.modeSwitch button,
-.modeSwitch a {
+.modeSwitch button {
   min-height: 44px;
   border: 0;
   border-radius: var(--radius-s);

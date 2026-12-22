@@ -16,7 +16,7 @@ import { STANDINGS_EXAMPLES } from "../../../fixtures/forwarder";
 import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
-import { memberAddress } from "../../../lib/leagueAddresses";
+import { memberAddress, membersAddress } from "../../../lib/leagueAddresses";
 import { jsonResponse, stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import { claimIn, forgetIdentity } from "../../../testSupport/league";
 import { MAX_STANDINGS_PAGE, type FplLeagueStandings } from "../forwarder/documents";
@@ -152,7 +152,7 @@ describe.each(["tr", "en"] as const)("the league gate with the forwarder in %s",
     expect(readChosenLeague()).toBe(LISTED);
   });
 
-  it("opens an unlisted classic league from its standings, never choosing it", async () => {
+  it("opens an unlisted classic league from its standings, and chooses it", async () => {
     const fetcher = site(() => marked(FIRST));
     open(language, `/league/${FORWARDED}`);
     expect(await screen.findByRole("heading", { name: FIRST.league.name! })).toBeInTheDocument();
@@ -167,7 +167,9 @@ describe.each(["tr", "en"] as const)("the league gate with the forwarder in %s",
       memberAddress(FORWARDED, first.entry),
     );
     expect(forwarderReads(fetcher)).toEqual([`/api/v1/fpl/standings/${FORWARDED}?page=1`]);
-    expect(readChosenLeague()).toBeNull();
+    // FPL answered for it, so it is the visitor's league now, as a listed league reached by
+    // its address is.
+    expect(readChosenLeague()).toBe(FORWARDED);
     // Nothing published is read for it: no members, no scoreboard, no advice.
     expect(fetcher.mock.calls.map(([url]) => url)).not.toContain(
       expect.stringContaining(`leagues/${FORWARDED}`),
@@ -235,10 +237,11 @@ describe.each(["tr", "en"] as const)("the league gate with the forwarder in %s",
     expect(await screen.findByText(copy.headToHead(FORWARDED))).toBeInTheDocument();
   });
 
-  it("names an id FPL has no league for", async () => {
+  it("names an id FPL has no league for, and never chooses it", async () => {
     site(() => marked({ error: "league_not_found" }, 404));
     open(language, `/league/${FORWARDED}`);
     expect(await screen.findByText(copy.unknownLeague(FORWARDED))).toBeInTheDocument();
+    expect(readChosenLeague()).toBeNull();
   });
 
   it.each([
@@ -253,9 +256,10 @@ describe.each(["tr", "en"] as const)("the league gate with the forwarder in %s",
       open(language, `/league/${FORWARDED}`);
       expect(await screen.findByText(copy.cannotOpen(FORWARDED))).toBeInTheDocument();
       const listed = screen.getByRole("navigation", { name: copy.listedLeagues });
+      // A listed league opens at its League page.
       expect(
         within(listed).getByRole("link", { name: published.payload.league_name }),
-      ).toHaveAttribute("href", `/league/${LISTED}`);
+      ).toHaveAttribute("href", membersAddress(LISTED));
       // Read again on request, once the forwarder answers.
       down = false;
       await userEvent.setup().click(screen.getByRole("button", { name: copy.retry }));

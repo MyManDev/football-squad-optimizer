@@ -1,7 +1,7 @@
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { useLeagueId } from "../useLeague";
 import { Link } from "react-router";
-import { Fragment, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useShellLayout } from "../../../design/shell/layout";
@@ -16,6 +16,7 @@ import { useChipsLeft, type ChipsLeft } from "../chips/useChipsLeft";
 import { SECOND_CHIPS_FROM } from "../chipShape";
 import { MoveArrow } from "../components/memberIcons";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
+import { ScoreboardSection } from "../components/ScoreboardCard";
 import { useOpenRows } from "../components/useOpenRows";
 import { leagueRace } from "../race/leagueRace";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";
@@ -37,6 +38,7 @@ import { memberWeekPolicy, topBarWeek } from "./memberWeekPolicy";
 import { useTableNow, type TableNow } from "./tableNow";
 import { betweenDeadlines } from "./betweenDeadlines";
 import { playedBoard } from "./playedBoard";
+import { usePlayedBoard } from "./usePlayedBoard";
 import barStyles from "./LeagueMemberPage.module.css";
 import styles from "./LeagueMembersPage.module.css";
 
@@ -51,8 +53,10 @@ export function LeagueMembersPage() {
   // the bank and the free transfers. The member page shares the read.
   const viewerSquad = useEntrySquad(viewer?.entryId, viewer !== null);
   const fixtures = useFixtures();
-  // The scoreboard the league race is drawn from; a missing or failed read draws no race.
+  // The scoreboard the league race is drawn from; a missing or failed read draws no race. The
+  // weekly scoreboard at the bottom of the page reads it too, with the week being played.
   const scoreboard = useLeagueScoreboard();
+  const played = usePlayedBoard(scoreboard.data?.payload ?? null);
   // Re-read once a minute and at the week policy's next boundary (a deadline, a kickoff, the
   // end of a match's window), so an open page notices its deadline passing, and its top bar
   // moves on with LIVE, at the moment they come.
@@ -118,14 +122,17 @@ export function LeagueMembersPage() {
       chipsLeft={teams.length > 0 ? chipsLeft : null}
       scoreboard={scoreboard.isError ? null : (scoreboard.data?.payload ?? null)}
       tableNow={tableNow}
-    />
+    >
+      <ScoreboardSection played={played} />
+    </LeagueMembersView>
   );
 }
 
 /**
  * The league table, as D-Lig draws it: the gameweek and its deadline in the top bar (with
  * the viewer's score bug), the league's name over the table as the page's one focal point,
- * the chips each team still has in it, and under it the member right behind the viewer.
+ * the chips each team still has in it, and under it the member right behind the viewer, then
+ * the league race and the weekly scoreboard.
  *
  * Every figure is a published one or arithmetic on published ones: the week net of that
  * week's hit, and the gap to the leader's total. An unknown number is a dash, never 0.
@@ -187,6 +194,7 @@ export function LeagueMembersView({
   scoreboard = null,
   tableNow = null,
   now,
+  children,
 }: {
   envelope: LeagueViewEnvelope<LeagueMembers>;
   /** The game's table laid over the published rows, while the week is being played. */
@@ -201,6 +209,8 @@ export function LeagueMembersView({
   now?: number;
   /** The chips each team has left, by entry id; null where the season's chips are not known. */
   chipsLeft?: ChipsLeft | null;
+  /** What closes the page under the race: the weekly scoreboard, where the page reads it. */
+  children?: ReactNode;
 }) {
   const { language, locale, messages } = useLanguage();
   const leagueId = useLeagueId();
@@ -443,10 +453,12 @@ export function LeagueMembersView({
             <LeagueRaceCard
               race={race}
               members={view.members}
-              initialEntry={viewerRow?.entry_id ?? null}
+              viewerEntry={viewerRow?.entry_id ?? null}
             />
           </div>
         ) : null}
+
+        {children}
       </div>
     </div>
   );

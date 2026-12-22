@@ -8,9 +8,10 @@
 import standingsExamples from "../../../docs/contracts/fpl_league_standings_v1.examples.json" with { type: "json" };
 import bundleExamples from "../../../docs/contracts/fpl_entry_bundle_v1.examples.json" with { type: "json" };
 import liveExamples from "../../../docs/contracts/week_live_v1.examples.json" with { type: "json" };
+import seasonsExamples from "../../../docs/contracts/fpl_entry_seasons_v1.examples.json" with { type: "json" };
 import deviceInstances from "./device-plan/instances.json" with { type: "json" };
 import type { FixturesPayload } from "../features/fixtures/types";
-import type { FplEntryBundle } from "../features/league/forwarder/documents";
+import type { FplEntryBundle, FplEntrySeasons } from "../features/league/forwarder/documents";
 import type { DevicePlanDocument } from "../features/league/device/types";
 import type { MemberWeek, WeekLive } from "../features/liveScore/weekLive";
 
@@ -19,6 +20,10 @@ export const BUNDLE_EXAMPLES = bundleExamples as unknown as Record<
   "free_hit_walk_back" | "late_joiner",
   FplEntryBundle
 >;
+
+/** Three entries in one read: a season, a team FPL does not have, and one it did not answer for. */
+export const SEASONS_EXAMPLE =
+  seasonsExamples.ok_missing_and_unavailable as unknown as FplEntrySeasons;
 
 export type LiveExample = keyof typeof liveExamples;
 

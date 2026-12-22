@@ -10,6 +10,10 @@ import { OpeningMark } from "../design/shell/OpeningMark";
 // suspense fallback it showed was held for React's throttle (about 300 ms) before the gate
 // could mount and ask for the directory. Its graph is loaded on every such visit anyway.
 import { LeagueGate } from "../features/league/pages/LeagueGate";
+import {
+  ForwardedLeagueHome,
+  ForwardedLeagueStep,
+} from "../features/league/forwarded/ForwardedLeagueStep";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import {
@@ -19,17 +23,16 @@ import {
   isLLMOptAddress,
 } from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
+import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
+import { OwnPageAddress } from "./OwnPageAddress";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { UsageBehaviour } from "./UsageBehaviour";
 import { UsagePageOpen } from "./UsagePageOpen";
 
 const LeagueEntryPage = lazy(() =>
   import("../features/league/pages/LeagueEntryPage").then((m) => ({ default: m.LeagueEntryPage })),
-);
-const LeaguePage = lazy(() =>
-  import("../features/league/pages/LeaguePage").then((m) => ({ default: m.LeaguePage })),
 );
 const LeagueMembersPage = lazy(() =>
   import("../features/league/pages/LeagueMembersPage").then((m) => ({
@@ -197,30 +200,54 @@ function LocalizedApp({ basename }: { basename: string }) {
                 {/* Every league address names its league; the old shape without the
                     number goes through the gate, which rewrites it to the current league.
                     The gate then asks who the visitor is before the page is drawn. A
-                    classic league the site does not publish opens from the FPL forwarder
-                    instead, as its standings (#983 step 4). */}
-                {["/league", "/league/:leagueId"].map((root) => (
+                    league the site does not publish opens from the FPL forwarder instead
+                    (#983 step 4), behind the same member step wherever the league's own tree
+                    stands above it; one longer than the step's names keeps its open table
+                    for a visitor who did not come to say who they are. */}
+                {["/league", "/league/members", "/league/:leagueId/members"].map((root) => (
                   <Route
                     key={root}
                     path={root}
                     element={
-                      <LeagueGate forwarded={<ForwardedLeaguePage />}>
-                        <LeaguePage />
-                      </LeagueGate>
-                    }
-                  />
-                ))}
-                {["/league/members", "/league/:leagueId/members"].map((root) => (
-                  <Route
-                    key={root}
-                    path={root}
-                    element={
-                      <LeagueGate forwarded={<ForwardedLeaguePage />}>
+                      <LeagueGate
+                        forwarded={
+                          <ForwardedLeagueStep
+                            withoutTree={<ForwardedLeaguePage />}
+                            openTable={<ForwardedLeaguePage />}
+                          >
+                            <ForwardedLeagueHome table={<ForwardedLeaguePage />}>
+                              <LeagueMembersPage />
+                            </ForwardedLeagueHome>
+                          </ForwardedLeagueStep>
+                        }
+                      >
                         <LeagueMembersPage />
                       </LeagueGate>
                     }
                   />
                 ))}
+                {/* A league's own address opens its League page once the member step is
+                    taken, published or not: a published league's was its League Analysis
+                    page, whose weekly scoreboard the League page now holds. An unpublished
+                    league without a tree of its own, or longer than the step's names, keeps
+                    its table here. */}
+                <Route
+                  path="/league/:leagueId"
+                  element={
+                    <LeagueGate
+                      forwarded={
+                        <ForwardedLeagueStep
+                          withoutTree={<ForwardedLeaguePage />}
+                          openTable={<ForwardedLeaguePage />}
+                        >
+                          <FormerAnalysisAddress />
+                        </ForwardedLeagueStep>
+                      }
+                    >
+                      <FormerAnalysisAddress />
+                    </LeagueGate>
+                  }
+                />
                 {/* A member's page and each of their tools: one route with the tool as an
                     optional last segment, so moving between them keeps the page mounted and
                     a plan the device computed stays. The history's own address ranks above
@@ -245,6 +272,10 @@ function LocalizedApp({ basename }: { basename: string }) {
                     }
                   />
                 ))}
+                {/* The weekly suggestion history and, below, the member against the system's
+                    suggestion week by week: both read the suggestions the site recorded, which
+                    a league it does not publish has none of, so there they open the member's
+                    own page. */}
                 {[
                   "/league/members/:entryId/history",
                   "/league/:leagueId/members/:entryId/history",
@@ -253,32 +284,19 @@ function LocalizedApp({ basename }: { basename: string }) {
                     key={root}
                     path={root}
                     element={
-                      <LeagueGate
-                        forwarded={
-                          <ForwardedMemberGate>
-                            <LeagueMemberHistoryPage />
-                          </ForwardedMemberGate>
-                        }
-                      >
+                      <LeagueGate forwarded={<OwnPageAddress />}>
                         <LeagueMemberHistoryPage />
                       </LeagueGate>
                     }
                   />
                 ))}
-                {/* The member against the system's suggestion, week by week. */}
                 {["/league/members/:entryId/vs", "/league/:leagueId/members/:entryId/vs"].map(
                   (root) => (
                     <Route
                       key={root}
                       path={root}
                       element={
-                        <LeagueGate
-                          forwarded={
-                            <ForwardedMemberGate>
-                              <LeagueMemberVsPage />
-                            </ForwardedMemberGate>
-                          }
-                        >
+                        <LeagueGate forwarded={<OwnPageAddress />}>
                           <LeagueMemberVsPage />
                         </LeagueGate>
                       }

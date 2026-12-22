@@ -159,9 +159,9 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
   const findLeague = page.getByRole("button", { name: "Ligi bul", exact: true });
   await leagueField.fill("123");
   await findLeague.click();
-  // Not published: its own address, where the gate asks the FPL forwarder (not the advice
-  // backend), which this preview does not run.
-  await expect(page).toHaveURL("/league/123");
+  // Not published: its members list, as for a published league, where the gate asks the FPL
+  // forwarder (not the advice backend), which this preview does not run.
+  await expect(page).toHaveURL("/league/123/members");
   await expect(page.getByRole("status")).toHaveText("123 numaralı lig şu anda açılamıyor.");
   // The directory (the absent list, then the legacy tree's record), read by the form and
   // again by the gate, then page 1 of league 123's standings; nothing of the backend.

@@ -6,7 +6,6 @@ import { crossfade } from "../../../design/viewTransition";
 import {
   entryAddress,
   FIND_YOURSELF,
-  leagueAddress,
   leagueIdInAddress,
   legacyLeagueAddress,
   membersAddress,
@@ -40,15 +39,15 @@ const REFUSAL_STATE: Record<LeagueRefusal, State> = {
 /** A positive whole number as the field holds it, or null. */
 
 /**
- * The league number, the first of the two steps in front of every league page. A
- * connected league opens its members list, where the second step asks who the visitor is
- * and then opens their own page. A league the site does not publish opens at its own
- * address, where the league gate reads it from the FPL forwarder (#983 step 4). Team mode
+ * The league number, the first of the two steps in front of every league page. Any league
+ * opens its members list, where the second step asks who the visitor is and then opens
+ * their own page: a connected league from the published tree, one the site does not
+ * publish from the FPL forwarder, read by the league gate there (#983 step 4). Team mode
  * opens one team's page on its own.
  *
- * `inPlace`: the gate rendered this form at a league address. A connected league then
- * opens the page the address named under that league (an address from before the number
- * is rewritten with it), or the members list where the address named another league.
+ * `inPlace`: the gate rendered this form at a league address. The league given then opens
+ * the page the address named under that league (an address from before the number is
+ * rewritten with it), or the members list where the address named another league.
  *
  * `unopened`: the gate read the league in the address from the forwarder and it did not
  * open. The form says why, offers the leagues the site lists (`listed`) when the forwarder
@@ -109,38 +108,45 @@ export function LeagueEntryPage({
     try {
       const result = await lookupPublishedLeague(leagueId);
       if (!active.current) return;
-      if (result.status === "connected") {
-        const arrival = new Promise<void>((resolve) => {
-          arrived.current = resolve;
-        });
-        crossfade(
-          () => {
-            const here = inPlace ? legacyLeagueAddress(location.pathname, leagueId) : null;
-            if (here !== null) {
-              // An address from before the number, rewritten with it: the member step is asked
-              // there, and its state puts focus on the picker as on the other path. The
-              // gate at the new address chooses the league it names, as it does for any league
-              // reached by its address. Choosing it here first would let the gate rewrite the
-              // old address on its own before this navigation lands, without the step state.
-              navigate(`${here}${location.search}${location.hash}`, {
-                replace: true,
-                state: PICK_HERE,
-              });
-              return;
-            }
-            chooseLeague(leagueId);
-            navigate(membersAddress(leagueId), { replace: inPlace, state: FIND_YOURSELF });
-          },
-          () => arrival,
-        );
-      } else if (onRetry !== undefined && leagueIdInAddress(location.pathname) === leagueId) {
+      const connected = result.status === "connected";
+      if (
+        !connected &&
+        onRetry !== undefined &&
+        leagueIdInAddress(location.pathname) === leagueId
+      ) {
         // The league this address names, asked for again: the gate reads it once more.
         setState(unopened === null ? "idle" : REFUSAL_STATE[unopened.refusal]);
         onRetry();
-      } else {
-        // Not published: its own address, where the gate reads it from the forwarder.
-        crossfade(() => navigate(leagueAddress(leagueId), { replace: inPlace }));
+        return;
       }
+      // Published or not, the league takes the same two steps: its members list, where the
+      // gate asks who the visitor is. One the site does not publish is read there from the
+      // forwarder, and the gate says so in place if it cannot be opened.
+      const arrival = new Promise<void>((resolve) => {
+        arrived.current = resolve;
+      });
+      crossfade(
+        () => {
+          const here = inPlace ? legacyLeagueAddress(location.pathname, leagueId) : null;
+          if (here !== null) {
+            // An address from before the number, rewritten with it: the member step is asked
+            // there, and its state puts focus on the picker as on the other path. The
+            // gate at the new address chooses the league it names, as it does for any league
+            // reached by its address. Choosing it here first would let the gate rewrite the
+            // old address on its own before this navigation lands, without the step state.
+            navigate(`${here}${location.search}${location.hash}`, {
+              replace: true,
+              state: PICK_HERE,
+            });
+            return;
+          }
+          // A league from the forwarder is chosen by its gate once FPL answers for it, so a
+          // number FPL does not have is never remembered.
+          if (connected) chooseLeague(leagueId);
+          navigate(membersAddress(leagueId), { replace: inPlace, state: FIND_YOURSELF });
+        },
+        () => arrival,
+      );
     } catch (error) {
       if (active.current) setState(error instanceof LeagueDataMissing ? "missing" : "failed");
     }
@@ -180,7 +186,6 @@ export function LeagueEntryPage({
         <button type="button" aria-pressed={mode === "entry"} onClick={() => setMode("entry")}>
           {copy.entryMode}
         </button>
-        {!inPlace && unopened === null ? <Link to={leagueAddress(239)}>{copy.turkey}</Link> : null}
       </div>
       {mode === "league" ? (
         <form
@@ -235,7 +240,7 @@ export function LeagueEntryPage({
               <ul>
                 {others.map((league) => (
                   <li key={league.leagueId}>
-                    <Link to={leagueAddress(league.leagueId)}>{league.leagueName}</Link>
+                    <Link to={membersAddress(league.leagueId)}>{league.leagueName}</Link>
                   </li>
                 ))}
               </ul>

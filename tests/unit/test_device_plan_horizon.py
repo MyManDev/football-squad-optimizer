@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -29,7 +30,7 @@ from squadopt.application.device_plan import (
 from squadopt.application.entries import EntryPicks, EntryRegistration
 from squadopt.application.horizon_plans import HorizonPlanRequest, plan_horizon
 from squadopt.application.league_views import build_league_views
-from squadopt.data.errors import DataSourceError
+from squadopt.data.errors import DataSourceError, InvalidValueError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.live import HeldSquad, read_inputs, read_season_rules
@@ -37,6 +38,7 @@ from squadopt.live.recommendation import InSeasonProjection, project, write_proj
 from squadopt.live.transfers import member_planning_policy, member_window_policy
 from squadopt.optimization import OptimizationConfig, SolverStatus
 from squadopt.optimization.coefficients import objective_coefficients
+from squadopt.planning import TransferPlanningConfigurationError
 from squadopt.planning import optimizer as server_model
 from squadopt.planning.native_highs import native_window_executor
 from squadopt.platform.native_windows import execute_native_window
@@ -343,6 +345,33 @@ def test_horizon_does_not_remove_one_week_inputs_when_future_calendar_is_missing
         raise DataSourceError("missing captured calendar")
 
     assert device_plan_horizon(inputs, projection, rules, missing) is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        InvalidValueError("a fixture row the calendar refuses"),
+        TransferPlanningConfigurationError("a window policy the rules refuse"),
+        KeyError("team_h"),
+        ValueError("a malformed number"),
+    ],
+    ids=["data", "planning", "key", "value"],
+)
+def test_a_horizon_the_builder_refuses_never_fails_the_publication(
+    tmp_path: Path, error: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The weekly publication builds the weeks for every league it writes, so any data or
+    planning error the builder raises leaves the one-week inputs as they are."""
+
+    world = horizon_world(tmp_path)
+    inputs, projection, rules = (world[key] for key in ("inputs", "projection", "rules"))
+
+    def refused(_weeks):
+        raise error
+
+    with caplog.at_level(logging.WARNING):
+        assert device_plan_horizon(inputs, projection, rules, refused) is None
+    assert "Skipping device horizon" in caplog.text
 
 
 @pytest.mark.parametrize("window", [3, 5])

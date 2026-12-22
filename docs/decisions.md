@@ -218,6 +218,46 @@ claimed complete, and their original records are retained.
 Source: the owner's 6 November instruction to calculate on demand and deploy now; #1326
 tracks the Turkey/server/device launch and #978 tracks the existing league's transition.
 
+## 2026-12-18: The pages are made plainer by the owner's survey
+
+Decision: the owner answered fifty questions, each on a picture of a part of the site, and the
+site follows his answers.
+
+- Every page: the phone bar has no Fikstür button, since Fikstür is in the menu, and so a phone
+  no longer draws the member page's fixture panel. The figures behind the page are fainter, each
+  colour halfway to the page's. The menu opens with Bu hafta, then DecisionOPT, then LIVE while
+  the live week is played, then Lig, VS SQUADOPT, Haftalık geçmiş, Rakiple yan yana, Lig
+  Röntgeni, Çip takvimi and Fikstür. The top bar's LIVE is there only on match days, from the
+  live week's first kickoff until its last match's window ends.
+- Bu hafta: the last week's card keeps the net, the suggestion's score, the rank's movement
+  (only when the rank moved) and the league's mean; the difference from the mean, the game's
+  average and the card's link to the history go, and so does the link under the bench. The Top
+  100 setting's explanation is one short sentence.
+- Lig: the race chart has no member choice and no week arrows and shows the last eight weeks;
+  the list of changed ranks and the week-by-week rank table go; the weekly scoreboard moves to
+  the bottom of the League page and has no page of its own.
+- Lig Röntgeni: a player shows his price and the game's ownership only.
+- Rakiple yan yana: the rival is chosen from a list.
+- Haftalık geçmiş: a week opens from its row of the overview table, with no separate week list;
+  a week shows the net points and the difference only, and its suggested players are closed
+  until opened.
+- VS SQUADOPT: the member's transfers are closed when there are more than three, and SquadOpt's
+  squad table is closed until opened.
+- DecisionOPT: in the menu right under Bu hafta. Its rule area becomes a choice of ready rules;
+  that waits for the owner to approve a drawing of it first.
+- Kept as they are, by his answer: the team strip, the move card's settings line, two decimals
+  on a plate's expected points, the plate's opponent and venue, the bench's prices, the plan
+  settings card, the seven Top 100 weights, the manager's word and the chip choice in the
+  advanced settings, the player window, the podium, the rank arrows, the chip badges, the
+  managers' names, the chaser line, the scoreboard's columns, the X-ray's tabs and filters,
+  the duel's two elevens and its words, the played chips, the season report, the VS week bars
+  and its breakdown chart, the fixtures cells and the calendar button, and the reminder page's
+  drawings.
+
+Reason: the owner wants the pages plainer and asked to see each part before choosing.
+
+Source: the owner's survey answers of 18 December.
+
 ## 2026-12-18: FPL's stated chance of playing shows as a percentage
 
 Decision: where a page quotes the chance of playing FPL states for a player (the information
@@ -232,4 +272,22 @@ words "yüzde" and "percentage" and a per cent sign may stand. The standing rule
 publishing a chance of our own stands.
 
 Source: the owner's message of 18 December.
+
+## 2026-12-18: The member's device solves the three- and five-week plans
+
+Decision: a member who asks for the plain pure-points plan over three or five weeks has it
+solved on their own device, phones included, from the capture's weeks published beside its
+table (`data/device/<capture>/horizon.json`). The device gets 60 seconds for three weeks and
+90 for five; a device that does not prove the plan within that, or finds no weeks for the
+capture, hands the request to the service at once, and the page says the plan is coming from
+the server. A chip, a Top 100 weight, the club's word or the football model over a longer
+window stays the service's.
+
+Reason: the owner chose both windows on the device, with the service as the fallback, and
+chose to open phones at once rather than after a trial on his own phone. The three-week reading
+on a slowed desktop finished 90 runs of 90 under 60 seconds
+(`docs/research/device_window_admission_w3.md`); five weeks and phones were not measured, and
+the fallback covers a device that is too slow.
+
+Source: the owner's answers of 18 December.
 

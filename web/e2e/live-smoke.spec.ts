@@ -476,13 +476,18 @@ test("published league and member journey works without submitting a solve", asy
       "en",
     );
     await expect(page.locator("[data-member-picker]")).toHaveCount(0);
+    // The league's own address opens its League page, with the weekly scoreboard at its
+    // bottom: the scoreboard's table stands once a week has finished.
     await page.goto(`/league/${league}`);
+    await expect(page).toHaveURL(new RegExp(`/league/${league}/members$`));
     await expect(page.locator("main h1")).toBeVisible();
-    // The scoreboard is the page's one table, and it stands once a week has finished.
+    const scoreboard = page.locator("section", {
+      has: page.getByRole("heading", { level: 2, name: MESSAGES.en.leagueScoreboard.title }),
+    });
     await expect(
-      page
-        .locator("main table")
-        .or(page.getByText(MESSAGES.en.leagueScoreboard.noGameweek, { exact: true })),
+      scoreboard
+        .locator("table")
+        .or(scoreboard.getByText(MESSAGES.en.leagueScoreboard.noGameweek, { exact: true })),
     ).toBeVisible();
     stage = "member decision page checks";
     await page.goto(`/league/${league}/members/${entryId}`);
@@ -589,9 +594,16 @@ test("published league and member journey works without submitting a solve", asy
       payload: { weeks: { gameweek: number }[] };
     };
     if (history.payload.weeks.length) {
-      await expect(page.getByRole("combobox")).toContainText(
-        MESSAGES.en.suggestionHistory.gameweek(history.payload.weeks[0]!.gameweek),
-      );
+      // Every week has a row in the overview, and the row's button opens the week.
+      const gameweek = history.payload.weeks[0]!.gameweek;
+      await expect(
+        page
+          .getByRole("region", { name: MESSAGES.en.suggestionHistory.overview, exact: true })
+          .getByRole("button", {
+            name: `${MESSAGES.en.common.gameweekShort(gameweek)}, ${MESSAGES.en.suggestionHistory.gameweek(gameweek)}`,
+            exact: true,
+          }),
+      ).toBeVisible();
       await expect(page.getByRole("table").first()).toBeVisible();
     } else {
       await expect(

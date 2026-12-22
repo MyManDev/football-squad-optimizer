@@ -1,14 +1,9 @@
-import {
-  memberHistoryAddress,
-  memberToolAddress,
-  type MemberTool,
-} from "../../../lib/leagueAddresses";
+import { memberToolAddress, type MemberTool } from "../../../lib/leagueAddresses";
 import { useLeague } from "../useLeague";
 import { NewInformationNotice } from "../advice/OfficialInformationCard";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { recordUsage } from "../../../data/usage";
 import type { UsageZone } from "../../../data/usageBehaviour";
@@ -458,27 +453,28 @@ function LeagueMemberContent({
   const arrival = useRef<HTMLDivElement>(null);
   useWeekArrival(arrival, !adviceLoading && shown != null);
   // One fixture rail: its own column from 1180 px (and on a page rendered without the
-  // shell), beside the squad on a tablet, and a sheet over the page on a phone.
-  const railPlacement: RailPlacement = !shell
+  // shell), beside the squad on a tablet. A phone has none: Fikstür is in its menu.
+  const railPlacement: RailPlacement | null = !shell
     ? "column"
     : layout === "phone"
-      ? "sheet"
+      ? null
       : layout === "tablet"
         ? "flow"
         : "column";
   const railWeek = closed ? state.weeks.memberRail : state.weeks.plan;
-  const rail = (
-    <MemberFixtureRail
-      placement={railPlacement}
-      fixtures={railWeek === null ? null : fixtures}
-      pending={railWeek !== null && fixturesPending}
-      season={view.season}
-      gameweek={railWeek ?? view.gameweek}
-      moves={closed ? [] : (plan?.moves ?? [])}
-      eleven={onPitch.eleven}
-      codes={codes}
-    />
-  );
+  const rail =
+    railPlacement === null ? null : (
+      <MemberFixtureRail
+        placement={railPlacement}
+        fixtures={railWeek === null ? null : fixtures}
+        pending={railWeek !== null && fixturesPending}
+        season={view.season}
+        gameweek={railWeek ?? view.gameweek}
+        moves={closed ? [] : (plan?.moves ?? [])}
+        eleven={onPitch.eleven}
+        codes={codes}
+      />
+    );
   const squadArea = (
     <div className={styles.squadArea}>
       <div className={styles.squadGrid}>
@@ -645,7 +641,7 @@ function LeagueMemberContent({
   return (
     <>
       {goalMoments}
-      <div ref={arrival} className={styles.layout} data-rail={railPlacement}>
+      <div ref={arrival} className={styles.layout} data-rail={railPlacement ?? undefined}>
         <div className={styles.page} data-closed-week={closed ? view.gameweek : undefined}>
           <MemberTopBar
             squad={squad}
@@ -679,15 +675,7 @@ function LeagueMemberContent({
             closed week's page is about the week being played, so a week before it stays out:
             two weeks' results on one page read as one. */}
           {lastWeek && !(closed && lastWeek.gameweek < view.gameweek) ? (
-            <LastWeekCard
-              result={lastWeek}
-              barWeek={barWeek}
-              historyHref={
-                lastWeek.suggested !== null && view.league_id === leagueId && leagueId > 0
-                  ? memberHistoryAddress(leagueId, entryId)
-                  : null
-              }
-            />
+            <LastWeekCard result={lastWeek} barWeek={barWeek} />
           ) : null}
 
           <section aria-labelledby="entry-advice-title" className={styles.adviceSection}>
@@ -801,14 +789,6 @@ function LeagueMemberContent({
               />
             )}
             {squadArea}
-            {/* One team on its own (league 0) has no league address for its history. */}
-            {view.league_id === leagueId && leagueId > 0 ? (
-              <p className={styles.historyLink}>
-                <Link className="tap-target" to={memberHistoryAddress(leagueId, entryId)}>
-                  {messages.suggestionHistory.title}
-                </Link>
-              </p>
-            ) : null}
             {!adviceLoading && shown && !closed ? (
               <>
                 {/* It names the compute button, which a closed week does not have. */}
@@ -825,7 +805,6 @@ function LeagueMemberContent({
           {closed ? null : planSettings}
         </div>
         {railPlacement === "column" ? rail : null}
-        {railPlacement === "sheet" ? createPortal(rail, document.body) : null}
       </div>
     </>
   );

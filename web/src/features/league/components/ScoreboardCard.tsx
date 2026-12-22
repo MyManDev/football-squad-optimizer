@@ -12,8 +12,8 @@ import { PlayedWeekMark } from "./PlayedWeekMark";
 import styles from "./ScoreboardCard.module.css";
 
 /**
- * The scoreboard as the `/league` page shows it: read, or say why not. A missing file is
- * the normal state before the first weekly run that writes it, so it reads as "not
+ * The scoreboard as the League page shows it at its bottom: read, or say why not. A missing
+ * file is the normal state before the first weekly run that writes it, so it reads as "not
  * published yet" rather than as an error; anything else is an error.
  */
 export function ScoreboardSection({ played = null }: { played?: PlayedBoard | null }) {

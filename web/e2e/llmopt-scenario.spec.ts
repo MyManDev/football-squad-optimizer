@@ -227,7 +227,7 @@ for (const [kind, vNext] of [
       await expect(baseline.getByText(signing.name, { exact: true })).toBeVisible();
       expect(posts.map(({ branch }) => branch)).toEqual(["baseline"]);
 
-      // Revise keeps the computed plan to compare against. The form has no scenario, so the
+      // Revise keeps the computed plan to compare against. The cards have no scenario, so the
       // assumption comes from the tab's saved session.
       await baseline.first().getByRole("button", { name: "Revise this plan" }).click();
       await restoreSession(page, (saved) => ({

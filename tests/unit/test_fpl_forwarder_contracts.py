@@ -27,6 +27,8 @@ BUNDLE = _load("fpl_entry_bundle_v1.schema.json")
 BUNDLE_EXAMPLES = _load("fpl_entry_bundle_v1.examples.json")
 SEASON = _load("fpl_entry_season_v1.schema.json")
 SEASON_EXAMPLES = _load("fpl_entry_season_v1.examples.json")
+SEASONS = _load("fpl_entry_seasons_v1.schema.json")
+SEASONS_EXAMPLES = _load("fpl_entry_seasons_v1.examples.json")
 EVENTS = _load("fpl_events_v1.schema.json")
 EVENTS_EXAMPLES = _load("fpl_events_v1.examples.json")
 WEEK_LIVE = _load("week_live_v1.schema.json")
@@ -310,3 +312,39 @@ def test_h2h_matches_schema_refuses_the_rest_of_the_pairing(damage):
     damage(example)
     with pytest.raises(ValidationError):
         _validator(H2H_MATCHES).validate(example)
+
+
+@pytest.mark.parametrize("name", sorted(SEASONS_EXAMPLES))
+def test_seasons_examples_match_the_schema(name):
+    example = SEASONS_EXAMPLES[name]
+    _validator(SEASONS).validate(example)
+    for row in example["seasons"]:
+        assert (row["status"] == "ok") == (row["season"] is not None) == (row["copy"] is not None)
+        if row["season"] is not None:
+            assert row["season"]["entry_id"] == row["entry"]
+
+
+def test_a_season_inside_the_batch_is_the_season_document():
+    """The batch carries the season route's own document, so the two shapes cannot drift."""
+
+    alone = {k: v for k, v in SEASON.items() if k not in ("$schema", "title", "$defs")}
+    assert SEASONS["$defs"]["season"] == alone
+    for name, definition in SEASON["$defs"].items():
+        assert SEASONS["$defs"][name] == definition, name
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda item: item["seasons"][0].update(season=None),
+        lambda item: item["seasons"][1].update(copy="hit"),
+        lambda item: item["seasons"][2].update(status="ok"),
+        lambda item: item.update(seasons=[]),
+        lambda item: item.update(seasons=item["seasons"] * 4),
+    ],
+)
+def test_a_damaged_batch_is_refused(damage):
+    example = copy.deepcopy(SEASONS_EXAMPLES["ok_missing_and_unavailable"])
+    damage(example)
+    with pytest.raises(ValidationError):
+        _validator(SEASONS).validate(example)
