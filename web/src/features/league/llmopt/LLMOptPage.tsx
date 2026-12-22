@@ -1,44 +1,29 @@
-import { PlanPathGroups } from "./PlanPathGroups";
-import { useComputedPlans } from "./useComputedPlans";
-import {
-  addHistory,
-  planContent,
-  retainedPlan,
-  selectHistory,
-  type PlanHistory,
-} from "./planHistory";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams } from "react-router";
-
 import { withRequestDeadline } from "../../../data/request";
 import { EmptyState } from "../../../design/components/EmptyState";
 import { PageLoading } from "../../../design/components/PageLoading";
 import { useLanguage } from "../../../i18n/context";
 import { money } from "../../../lib/format";
 import { entryAddress, memberAddress } from "../../../lib/leagueAddresses";
-import { openPlanWeek, weekState } from "../../../lib/weekState";
+import { weekState } from "../../../lib/weekState";
 import { useFixtures } from "../../fixtures/useFixtures";
 import { capabilitiesForPage, llmoptEnabledForWindow } from "../advice/adviceCapabilities";
 import { createAdviceClient } from "../advice/adviceClient";
-import { deviceAdviceClient } from "../device/adviceClient";
-import { shownPriorityReference } from "../device/priorityWitness";
-import { confirmationProblem, prepareConfirmedRun } from "./releaseRun";
+import type { ComputePhase } from "../advice/adviceJob";
 import { gameweekDeadline } from "../advice/deadline";
 import { useDeadlineClock } from "../advice/useDeadlineClock";
-import type { ComputePhase } from "../advice/adviceJob";
-import { priorityOutcomes } from "../advice/preferenceBundle";
+import { deviceAdviceClient } from "../device/adviceClient";
+import { shownPriorityReference } from "../device/priorityWitness";
 import { LEAGUE_READ } from "../queries";
-import { useEntrySquad, useRestoredPlanCapabilities } from "../useLeagueReads";
 import type { EntryAdvice, EntrySquad } from "../types";
 import { useLeague } from "../useLeague";
-import { combinedCandidates, prepareCombined } from "./combinedPlan";
+import { useEntrySquad, useRestoredPlanCapabilities } from "../useLeagueReads";
+import { ORIGIN } from "./adviceOrigin";
 import { CombinedRules } from "./CombinedRules";
-import { LLMOPT_COPY, ruleLabel } from "./copy";
+import { LLMOPT_COPY } from "./copy";
 import { InfeasibilityResult } from "./InfeasibilityResult";
-import { VerifiedRuleRepairs } from "./VerifiedRuleRepairs";
-import { ruleRepairChoices, type RepairChoice } from "./ruleRepairChoices";
-import type { RepairRun } from "./repairComputation";
 import {
   EMPTY_DRAFT,
   needsThreeWeeks,
@@ -48,15 +33,19 @@ import {
   type Constraint,
   type PlanDraft,
 } from "./intent";
-import { PlanResult, type PreferencePrice } from "./PlanResult";
-import { expectedNet, samePlan } from "./planComparison";
+import styles from "./LLMOptPage.module.css";
 import { explainDraftConflict } from "./planConflicts";
-import { planResults, preferencePrice } from "./planResults";
+import { deadlineOpen, deadlinePolicy } from "./planDeadline";
 import {
-  preferenceExecution,
-  preferencePlanProblem,
-  preferenceStates,
-} from "./preferenceExecution";
+  addHistory,
+  planContent,
+  retainedPlan,
+  selectHistory,
+  type PlanHistory,
+} from "./planHistory";
+import { PlanPathGroups } from "./PlanPathGroups";
+import { PlanResult } from "./PlanResult";
+import { planResults } from "./planResults";
 import { summarizeRevision, type PlanRevision } from "./planRevision";
 import {
   baseDraft,
@@ -64,7 +53,6 @@ import {
   restoreRun,
   type BaseTitle,
   type ExplicitTitle,
-  type PlanRequest,
   type PlanRun,
 } from "./planRun";
 import { frozenForDraft, matchingScenarioReference, scenarioLabel } from "./planScenario";
@@ -76,21 +64,19 @@ import {
   type PlanSessionContext,
   type PlanSessionMemory,
 } from "./planSession";
-import {
-  ALTERNATIVE_SLOTS,
-  alternativeStates,
-  followupRequests,
-  isWorking,
-  restoredSlot,
-  type JobControls,
-} from "./planSlots";
-import { usePlanJobs } from "./usePlanJobs";
+import { ALTERNATIVE_SLOTS, isWorking } from "./planSlots";
+import { preferenceExecution, preferenceStates } from "./preferenceExecution";
+import { confirmationProblem, prepareConfirmedRun } from "./releaseRun";
+import type { RepairRun } from "./repairComputation";
 import { RevisionComparison } from "./RevisionComparison";
 import { RuleEditor } from "./RuleEditor";
+import type { RepairChoice } from "./ruleRepairChoices";
 import { ScenarioComparison } from "./ScenarioComparison";
-import styles from "./LLMOptPage.module.css";
-
-const ORIGIN = (import.meta.env.VITE_ADVICE_API_ORIGIN ?? "").replace(/\/$/, "");
+import { useComputedPlans } from "./useComputedPlans";
+import { usePlanJobs } from "./usePlanJobs";
+import { useRunDriver } from "./useRunDriver";
+import { VerifiedRuleRepairs } from "./VerifiedRuleRepairs";
+import { capabilityState, priceState, repairState } from "./workspaceState";
 
 function squadBasis(squad: EntrySquad) {
   return JSON.stringify([
@@ -107,18 +93,6 @@ function squadBasis(squad: EntrySquad) {
     squad.purchase_prices_known,
     [...squad.starting_xi, ...squad.bench].map(({ player_id }) => player_id).sort((a, b) => a - b),
   ]);
-}
-
-function deadlinePolicy(gameweek: number, deadline: string | null, now: number) {
-  const time = deadline === null ? NaN : Date.parse(deadline);
-  if (!Number.isSafeInteger(time) || !Number.isSafeInteger(now))
-    return { open: false, closed: false };
-  const open = openPlanWeek([{ gameweek, deadline: BigInt(time) }], BigInt(now)) === gameweek;
-  return { open, closed: !open };
-}
-
-function deadlineOpen(deadline: string | null, gameweek: number, now = Date.now()) {
-  return deadlinePolicy(gameweek, deadline, now).open;
 }
 
 function Session({
@@ -468,23 +442,15 @@ function Workspace({
     session.save({ draft, reference, confirmation: answered });
   }, [settled, session, draft, reference]);
   const baseState = states.base;
-  const restoreMode = capabilitiesForPage(restoreCapabilities.data, {
-    leagueId: squad.league_id,
-    season: squad.season,
-    gameweek: squad.gameweek,
-    snapshotId: squad.source_snapshot_id,
-  });
-  const currentCapabilities =
-    restoreCapabilities.isFetchedAfterMount && !restoreCapabilities.isError ? restoreMode : null;
-  const vNext = llmoptEnabledForWindow(currentCapabilities, plans.window);
-  const prioritiesEnabled =
-    vNext &&
-    (currentCapabilities?.preferenceBundles === true ||
-      (plans.window === 1 && currentCapabilities?.devicePreferenceBundles === true));
-  const incompatiblePriorities =
-    restoreCapabilities.isFetchedAfterMount &&
-    !!restoreMode &&
-    confirmationProblem(draft, plans.window, restoreMode) === "individualLimitsOnly";
+  const { incompatiblePriorities, vNext, currentCapabilities, canContinue, prioritiesEnabled } =
+    capabilityState({
+      restoreCapabilities,
+      squad,
+      plans,
+      draft,
+      run,
+      restoredRun,
+    });
   const refetchGrant = restoreCapabilities.refetch;
   useEffect(() => {
     if (!incompatiblePriorities) return;
@@ -498,66 +464,31 @@ function Workspace({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [incompatiblePriorities, refetchGrant]);
-  const canContinue =
-    (run !== restoredRun && !run?.inputs.request.run) ||
-    (!!currentCapabilities &&
-      llmoptEnabledForWindow(currentCapabilities, run?.inputs.request.window ?? plans.window) ===
-        !!run?.inputs.request.run &&
-      (!run?.inputs.request.deviceRun || currentCapabilities.devicePreferenceBundles === true) &&
-      (!run?.inputs.paths3w || currentCapabilities.threeWeekPaths === true) &&
-      (!run?.inputs.bundleMode ||
-        (run.inputs.request.deviceRun
-          ? currentCapabilities.devicePreferenceBundles === true
-          : currentCapabilities.preferenceBundles === true))) ||
-    // Older confirmations can retry their identity-free requests after a failed capability read.
-    (run === restoredRun &&
-      !run?.inputs.request.run &&
-      !run?.inputs.bundleMode &&
-      restoreCapabilities.isFetchedAfterMount &&
-      (restoreCapabilities.isError || restoreCapabilities.data === null));
-  const repairsEnabled = vNext && currentCapabilities?.verifiedRepairs === true;
-  const oldSearch = savedRun?.repairSearch;
-  const failure =
-    baseState.phase === "failed" || baseState.phase === "unavailable" ? baseState : null;
-  const failureCode = failure?.reason ?? oldSearch?.failureCode;
-  const failureDetails = failure?.phase === "failed" ? failure.infeasibility : oldSearch?.diagnosis;
-  const diagnosedRequest =
-    failure?.request ??
-    run?.baseRequest ??
-    (oldSearch?.diagnosis && savedRun
-      ? restoreRun(
-          { draft, reference, confirmation: { ...savedRun, repairSearch: undefined } },
-          held,
-          (window) => requestFor(squad, publicTeams, window),
-        )?.baseRequest
-      : undefined);
-  const heldChipsForRepair = currentCapabilities?.chipsByEntry?.[String(squad.entry.entry_id)];
-  const repairAnalysis =
-    currentCapabilities && (repairsEnabled || oldSearch) && !draft.scenario
-      ? ruleRepairChoices(draft, {
-          ...conflictContext,
-          language,
-          heldChips: heldChipsForRepair ?? (oldSearch && savedRun.wildcardNotHeld ? [] : null),
-          freeTransfers: squad.free_transfers_known ? squad.free_transfers : null,
-          heldClubs: new Map(
-            [...squad.starting_xi, ...squad.bench].map((player) => [player.player_id, player.team]),
-          ),
-          bankTenths: squad.bank_tenths,
-          request: diagnosedRequest ?? undefined,
-          failureCode,
-          diagnosis: failureDetails,
-        })
-      : null;
-  const analysis = repairsEnabled ? repairAnalysis : null;
-  const savedConflict =
-    oldSearch && currentCapabilities && !repairsEnabled
-      ? repairAnalysis?.status === "conflict"
-        ? repairAnalysis.sentence
-        : copy.repairs.conflict
-      : null;
-  const retryRunId =
-    failure && analysis && analysis.status !== "conflict" ? failure.request.run?.run_id : undefined;
-  const mainBlocked = !!analysis && !retryRunId;
+  const {
+    failure,
+    heldChipsForRepair,
+    failureDetails,
+    failureCode,
+    repairsEnabled,
+    mainBlocked,
+    retryRunId,
+    savedConflict,
+    analysis,
+  } = repairState({
+    vNext,
+    currentCapabilities,
+    savedRun,
+    baseState,
+    run,
+    draft,
+    reference,
+    held,
+    squad,
+    publicTeams,
+    conflictContext,
+    language,
+    copy,
+  });
   async function repairData() {
     if (!deadlineOpen(deadline, squad.gameweek)) throw new Error("RUN_CONTEXT_CHANGED");
     const [fresh, grant] = await Promise.all([
@@ -633,167 +564,6 @@ function Workspace({
         change={applyRepair}
       />
     ) : undefined;
-  useEffect(() => {
-    if (!run || run !== restoredRun || (!!ORIGIN && !restoreCapabilities.isFetchedAfterMount))
-      return;
-    let active = true;
-    // A reload can land before a started job's id was stored, which leaves nothing to resume.
-    // Such a slot asks again while the deadline is open: the service answers a computed request
-    // from its cache and joins a request still running to its open job.
-    const askAgain =
-      canContinue &&
-      restored?.confirmation?.sending === true &&
-      deadlineOpen(deadline, squad.gameweek);
-    const restore = (request: PlanRequest, job: JobControls) => {
-      if (job.resume?.(request)) return;
-      if (askAgain) job.compute(request);
-      else job.readCached?.(request);
-    };
-    // React can replay mount effects. Wait until their cleanup has completed before resuming.
-    queueMicrotask(() => {
-      if (!active) return;
-      if (run.baseRequest) restore(run.baseRequest, controls.base);
-      if (!run.inputs.request.run) {
-        ALTERNATIVE_SLOTS.forEach((name, index) => {
-          const request = restoredSlot(run, index, restored?.confirmation?.followups?.[index]);
-          if (request && !(run.scenario && savedReplayProof)) restore(request, controls[name]);
-        });
-        if (restored?.confirmation?.combined?.length) {
-          const { request } = prepareCombined(run, restored.confirmation.combined);
-          if (request) restore(request, controls.combined);
-        }
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [
-    run,
-    restoredRun,
-    restored,
-    savedReplayProof,
-    deadline,
-    squad.gameweek,
-    controls,
-    restoreCapabilities.isFetchedAfterMount,
-    canContinue,
-  ]);
-
-  useEffect(() => {
-    if (
-      !run?.inputs.request.run ||
-      execution ||
-      incompleteRun ||
-      baseState.phase !== "done" ||
-      baseState.request !== run.baseRequest
-    )
-      return;
-    const confirmed = session.confirmation;
-    const restoring = run === restoredRun;
-    const restore = (request: PlanRequest, slot: JobControls) => {
-      if (slot.resume?.(request)) return;
-      if (canContinue && confirmed?.sending && deadlineOpen(deadline, squad.gameweek))
-        slot.compute(request);
-      else slot.readCached?.(request);
-    };
-    ALTERNATIVE_SLOTS.forEach((name, index) => {
-      const slot = run.slots[index];
-      if (restoring) {
-        const request = restoredSlot(run, index, confirmed?.followups?.[index]);
-        if (request && !(run.scenario && savedReplayProof)) restore(request, controls[name]);
-      } else if (canContinue && slot?.kind === "explicit" && slot.request)
-        controls[name].compute(slot.request);
-    });
-    if (restoring && confirmed?.combined?.length) {
-      const { request } = prepareCombined(run, confirmed.combined);
-      if (request) restore(request, controls.combined);
-    }
-  }, [
-    run,
-    restoredRun,
-    baseState,
-    session,
-    savedReplayProof,
-    deadline,
-    squad.gameweek,
-    controls,
-    incompleteRun,
-    execution,
-    canContinue,
-  ]);
-
-  useEffect(() => {
-    if (
-      !execution ||
-      !run ||
-      incompleteRun ||
-      baseState.phase !== "done" ||
-      baseState.request !== run.baseRequest ||
-      bundleState.phase !== "idle"
-    )
-      return;
-    if (run === restoredRun) {
-      if (controls.first.resume?.(execution)) return;
-      if (canContinue && session.confirmation?.sending && deadlineOpen(deadline, squad.gameweek))
-        controls.first.compute(execution);
-      else controls.first.readCached?.(execution);
-    } else if (canContinue) controls.first.compute(execution);
-  }, [
-    execution,
-    run,
-    restoredRun,
-    incompleteRun,
-    baseState,
-    bundleState,
-    controls,
-    session,
-    deadline,
-    squad.gameweek,
-    canContinue,
-  ]);
-
-  useEffect(() => {
-    const confirmed = session.confirmation;
-    if (
-      !canContinue ||
-      !run?.automaticBasis ||
-      execution ||
-      incompleteRun ||
-      baseState.phase !== "done" ||
-      baseState.request !== run.baseRequest ||
-      !confirmed ||
-      confirmed.followups !== undefined
-    )
-      return;
-    if (!deadlineOpen(deadline, squad.gameweek)) return;
-    const followups = followupRequests(run, baseState.envelope.payload);
-    session.save({
-      draft,
-      reference,
-      confirmation: {
-        ...confirmed,
-        followups: followups.map((followup) => followup?.alternative ?? null),
-        ...(followups.some(Boolean) ? { sending: true as const } : {}),
-      },
-    });
-    ALTERNATIVE_SLOTS.forEach((slot, index) => {
-      const followup = followups[index];
-      if (followup) controls[slot].compute(followup.request);
-    });
-  }, [
-    baseState,
-    run,
-    deadline,
-    squad.gameweek,
-    controls,
-    session,
-    draft,
-    reference,
-    incompleteRun,
-    execution,
-    canContinue,
-  ]);
-
   async function compute() {
     if (
       busy ||
@@ -940,131 +710,57 @@ function Workspace({
     }
   }
 
-  const baseAnswer = baseState.phase === "done" ? baseState.envelope.payload : undefined;
-  const alternatives = alternativeStates({ ...jobs, states });
-  const priceReview =
-    run?.prices.map((target) => {
-      const price = preferencePrice(
-        target,
-        ruleLabel(target.rule, players, copy),
-        baseState,
-        alternatives,
-        !closed && (run !== restoredRun || restored?.confirmation?.followups === undefined),
-      );
-      if (target.outcome === "conflict")
-        price.detail = explainDraftConflict(
-          { ...draft, hard: [...draft.hard, target.rule] },
-          conflictContext,
-        );
-      return { outcome: target.outcome, price };
-    }) ?? [];
-  // The plan with all preferences starts once the base and every single price are in, so no
-  // more than three jobs run at once and a run makes at most four.
-  const answered = (state: ComputePhase) =>
-    state.phase === "done" || state.phase === "failed" || state.phase === "unavailable";
-  const singlesIn =
-    !!run &&
-    !run.scenario &&
-    run.prices.length > 0 &&
-    baseState.phase === "done" &&
-    baseState.request === run.baseRequest &&
-    !computing &&
-    run.slots.every((slot, index) => !slot.request || answered(alternatives[index]!));
-  const combinedChoice = run && singlesIn ? combinedCandidates(run, priceReview) : null;
-  useEffect(() => {
-    const confirmed = session.confirmation;
-    if (
-      !run ||
-      execution ||
-      incompleteRun ||
-      !canContinue ||
-      !singlesIn ||
-      !confirmed ||
-      confirmed.followups === undefined ||
-      confirmed.combined !== undefined ||
-      !deadlineOpen(deadline, squad.gameweek)
-    )
-      return;
-    const plan = combinedChoice
-      ? prepareCombined(run, combinedChoice)
-      : { applied: [], request: null };
-    session.save({
-      draft,
-      reference,
-      confirmation: {
-        ...confirmed,
-        combined: plan.applied,
-        ...(plan.request ? { sending: true as const } : {}),
-      },
-    });
-    if (plan.request) controls.combined.compute(plan.request);
-  }, [
-    run,
+  const {
     singlesIn,
     combinedChoice,
+    alternatives,
+    priceReview,
+    baseAnswer,
+    combinedState,
+    priceRows,
+    priorityResult,
+    problem,
+    combined,
+    combinedRules,
+    combinedCost,
+  } = priceState({
+    baseState,
+    jobs,
+    states,
+    run,
+    players,
+    copy,
+    closed,
+    restoredRun,
+    restored,
+    draft,
+    conflictContext,
+    computing,
+    execution,
+    bundleResult,
+    savedRun,
+    bundleState,
+  });
+  useRunDriver({
+    run,
+    restoredRun,
+    restoreCapabilities,
+    canContinue,
+    restored,
     deadline,
-    squad.gameweek,
+    squad,
     controls,
+    savedReplayProof,
+    execution,
+    incompleteRun,
+    baseState,
     session,
+    bundleState,
     draft,
     reference,
-    incompleteRun,
-    execution,
-    canContinue,
-  ]);
-  // A rule with no slot of its own is priced in the plan with all preferences, or named as
-  // left out of it.
-  const program = execution?.preferenceBundle?.program;
-  const combined =
-    bundleResult?.selected?.status === "done"
-      ? bundleResult.applied
-      : run && savedRun?.combined
-        ? prepareCombined(run, savedRun.combined).applied
-        : undefined;
-  const combinedPending =
-    !closed &&
-    (isWorking(baseState.phase) ||
-      (baseState.phase === "done" &&
-        (computing || singlesIn || savedRun?.followups === undefined)));
-  const priceRows = priceReview.map(({ outcome, price }, index): PreferencePrice => {
-    if (outcome !== "skipped") return price;
-    const { key, label, ceiling } = price;
-    if (combined)
-      return { key, label, ceiling, status: combined.includes(index) ? "combined" : "leftOut" };
-    return combinedPending ? { key, label, ceiling, status: "pending" } : price;
+    singlesIn,
+    combinedChoice,
   });
-  const softRules = run?.inputs.draft.soft ?? [];
-  const combinedState = states.combined;
-  const priorityResult =
-    combinedState.phase === "done"
-      ? combinedState.envelope.payload.priority_preferences
-      : undefined;
-  const outcomes =
-    program && priorityResult ? priorityOutcomes(priorityResult, program) : undefined;
-  const combinedRules = softRules.map((rule, index) => ({
-    label: ruleLabel(rule, players, copy),
-    outcome: program
-      ? outcomes?.[index]
-      : combined?.includes(index)
-        ? ("applied" as const)
-        : ("left-out" as const),
-  }));
-  if (!program)
-    combinedRules.sort(
-      (a, b) => Number(a.outcome === "left-out") - Number(b.outcome === "left-out"),
-    );
-  const problem = program ? preferencePlanProblem(bundleState) : undefined;
-  const combinedNet =
-    combinedState.phase === "done" ? expectedNet(combinedState.envelope.payload) : null;
-  const baseNet = baseAnswer ? expectedNet(baseAnswer) : null;
-  const combinedCost =
-    combinedState.phase === "done" && combinedState.envelope.payload.priority_preferences
-      ? combinedState.envelope.payload.priority_preferences.total_cost
-      : combinedNet === null || baseNet === null
-        ? undefined
-        : samePlan(baseState, combinedState)
-          ? 0
-          : Math.max(0, baseNet - combinedNet);
   const showPaths = vNext && run?.inputs.paths3w === true;
   const { results, same } = run
     ? planResults({

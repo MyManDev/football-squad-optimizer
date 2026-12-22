@@ -2,7 +2,7 @@ import type { FrozenPlanWeek, PlanWeekNumber } from "../advice/decisionPreferenc
 import { ruleLabel, type LLMOptCopy } from "./copy";
 import type { CatalogPlayer, Constraint, PlanDraft } from "./intent";
 
-interface ConflictContext {
+export interface ConflictContext {
   gameweek: number;
   window: 1 | 3;
   held: ReadonlySet<number>;
