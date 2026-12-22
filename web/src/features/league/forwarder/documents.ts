@@ -20,6 +20,7 @@ export const BUNDLE_CONTRACT = "fpl_entry_bundle_v1";
 export const LIVE_CONTRACT = "week_live_v1";
 export const SEASON_CONTRACT = "fpl_entry_season_v1";
 export const SEASONS_CONTRACT = "fpl_entry_seasons_v1";
+export const SQUADS_CONTRACT = "fpl_week_squads_v1";
 export const EVENTS_CONTRACT = "fpl_events_v1";
 export const PLAYERS_CONTRACT = "fpl_players_v1";
 
@@ -161,6 +162,28 @@ export interface FplWeekPicks {
     is_captain: boolean;
     is_vice_captain: boolean;
   }[];
+}
+
+/** How many entries one `fpl_week_squads_v1` read may name. */
+export const MAX_SQUADS_PER_READ = 10;
+
+/** One entry of a several-squads read: its picks of the week, or why there are none. */
+export type FplSquadRow =
+  | {
+      entry: number;
+      status: "ok";
+      copy: "miss" | "hit" | "last-good";
+      picks: FplWeekPicks;
+    }
+  | { entry: number; status: "not_found" | "unavailable"; copy: null; picks: null };
+
+export interface FplWeekSquads {
+  contract_version: typeof SQUADS_CONTRACT;
+  /** The started week the squads are of. */
+  gameweek: number;
+  source_time: string;
+  /** One row per entry asked for, in the order asked. */
+  squads: FplSquadRow[];
 }
 
 export interface FplEntryBundle {
@@ -410,6 +433,35 @@ export function readEntrySeasons(
       }
     });
     return document as unknown as FplEntrySeasons;
+  });
+}
+
+/**
+ * Several entries' squads of one week, when it is the week asked for and there is one row for
+ * each entry asked for, in that order, each row's picks of that week.
+ */
+export function readWeekSquads(
+  value: unknown,
+  entries: readonly number[],
+  gameweek: number,
+): FplWeekSquads | null {
+  return readOrNull(() => {
+    const document = record(value);
+    need(document.contract_version === SQUADS_CONTRACT && sourceTime(document.source_time));
+    need(document.gameweek === gameweek);
+    const rows = list(document.squads).map(record);
+    need(rows.length === entries.length);
+    rows.forEach((row, index) => {
+      need(row.entry === entries[index]);
+      if (row.status === "ok") {
+        need(row.copy === "miss" || row.copy === "hit" || row.copy === "last-good");
+        need(readWeekPicks(row.picks) === gameweek);
+      } else {
+        need(row.status === "not_found" || row.status === "unavailable");
+        need(row.copy === null && row.picks === null);
+      }
+    });
+    return document as unknown as FplWeekSquads;
   });
 }
 

@@ -10,7 +10,6 @@
 
 import type { Position } from "../../liveScore/weekLive";
 import type { DevicePlanDocument, DevicePlanRules } from "../device/types";
-import type { FplEntryBundle } from "../forwarder/documents";
 import type { PlayerFigures } from "./playerFigures";
 
 export const POSITIONS: readonly Position[] = ["GK", "DEF", "MID", "FWD"];
@@ -32,8 +31,6 @@ export const LARGE_LEAGUE_TEAMS = 20;
 export const NICHE_CARDS = 20;
 /** The members a large league's niche ranking draws before the viewer's own row. */
 export const NICHE_RANKS = 10;
-/** The last gameweek a bundle can be asked for as its table gameweek. */
-const LAST_TABLE_GAMEWEEK = 38;
 
 export interface XrayPlayer {
   /** The season's element id, as the picks and the live points name the player. */
@@ -71,23 +68,6 @@ export interface OwnershipRow {
   gameOwnedTenths: number | null;
   /** In the viewer's own fifteen. */
   mine: boolean;
-}
-
-/** The table gameweek whose bundle holds the picks of `week`. */
-export function bundleGameweek(week: number): number {
-  return Math.min(week + 1, LAST_TABLE_GAMEWEEK);
-}
-
-/**
- * The fifteen a bundle names for `week`: the picks frozen at that week's deadline, or the
- * member's current week when it is that week. Null where the bundle holds neither, as for a
- * member who joined later.
- */
-export function squadOfWeek(bundle: FplEntryBundle, week: number): number[] | null {
-  const picks = bundle.picks.find((document) => document.entry_history.event === week);
-  if (picks !== undefined) return picks.picks.map((pick) => pick.element);
-  const current = bundle.current_week;
-  return current !== null && current.gameweek === week ? [...current.pick_order] : null;
 }
 
 /** The capture's table by element id; null for the tree's copy, which names no element ids. */

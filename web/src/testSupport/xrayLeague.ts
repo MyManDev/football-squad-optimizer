@@ -24,6 +24,7 @@ import type { FixturesPayload } from "../features/fixtures/types";
 import type { DevicePlanDocument } from "../features/league/device/types";
 import type { ForwarderClient } from "../features/league/forwarder/client";
 import type { FplEntryBundle } from "../features/league/forwarder/documents";
+import { squadFromBundle } from "../features/league/forwarder/squadReads";
 import type { Position, WeekLive } from "../features/liveScore/weekLive";
 import { mockLeagueMembersEnvelope } from "../fixtures/league";
 
@@ -227,14 +228,20 @@ export function xrayFigures() {
   };
 }
 
-/** The forwarder's two routes the page reads, answering from the documents above. */
-export function xrayForwarder(): Pick<ForwarderClient, "entryBundle" | "liveWeek"> {
+/**
+ * The forwarder's reads the page makes, answering from the documents above. Squads are read
+ * through the bundles, one member at a time, as a Worker without the squads route serves
+ * them; a test that spies on `entryBundle` gives `weekSquad` its spy (`squadFromBundle`).
+ */
+export function xrayForwarder(): Pick<ForwarderClient, "entryBundle" | "weekSquad" | "liveWeek"> {
+  const entryBundle: ForwarderClient["entryBundle"] = async (entryId, gameweek) => ({
+    ok: true,
+    copy: null,
+    document: xrayBundle(entryId, gameweek),
+  });
   return {
-    entryBundle: async (entryId, gameweek) => ({
-      ok: true,
-      copy: null,
-      document: xrayBundle(entryId, gameweek),
-    }),
+    entryBundle,
+    weekSquad: squadFromBundle(entryBundle),
     liveWeek: async (gameweek) => ({ ok: true, copy: null, document: xrayLive(gameweek) }),
   };
 }

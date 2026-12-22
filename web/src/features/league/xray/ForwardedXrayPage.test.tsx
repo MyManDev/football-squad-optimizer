@@ -26,6 +26,7 @@ import { ForwardedLeagueContext } from "../forwarded/ForwardedLeagueContext";
 import { ForwardedTreeProvider } from "../forwarded/ForwardedTreeProvider";
 import { forwardedKeys } from "../forwarded/reads";
 import type { FplLeagueStandings } from "../forwarder/documents";
+import { squadFromBundle } from "../forwarder/squadReads";
 import { leagueKeys } from "../queries";
 import { ForwardedXrayPage } from "./ForwardedXrayPage";
 import { XRAY_COPY } from "./xrayCopy";
@@ -49,7 +50,12 @@ afterEach(() => {
 
 function mount({ tree = true }: { tree?: boolean } = {}) {
   const base = xrayForwarder();
-  const forwarder = { entryBundle: vi.fn(base.entryBundle), liveWeek: vi.fn(base.liveWeek) };
+  const entryBundle = vi.fn(base.entryBundle);
+  const forwarder = {
+    entryBundle,
+    weekSquad: vi.fn(squadFromBundle(entryBundle)),
+    liveWeek: vi.fn(base.liveWeek),
+  };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(leagueKeys.directory(), { leagues: [] });
   client.setQueryData(forwardedKeys.standings(LEAGUE, 1), FIRST);

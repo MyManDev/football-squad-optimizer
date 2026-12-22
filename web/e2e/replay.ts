@@ -8,16 +8,18 @@
  * Nothing leaves the page: a forwarder read or a published file the set holds is answered
  * from it, a members' seasons read the set holds in other groupings is answered from the
  * rows it holds, a week's live document the set holds only inside that week's activity view
- * is answered from the view, and anything else is answered as the forwarder and the static
- * host answer what they do not have, and is listed in `missed`: a spec that ends with a miss
- * tells the site has started reading something the set does not hold, and the set is
- * recorded again.
+ * is answered from the view, a week's squads read is answered from the members' bundles the
+ * set holds, and anything else is answered as the forwarder and the static host answer what
+ * they do not have, and is listed in `missed`: a spec that ends with a miss tells the site
+ * has started reading something the set does not hold, and the set is recorded again.
  */
 
 import { readFileSync } from "node:fs";
 
 import type { Page, Route } from "@playwright/test";
 
+import type { FplEntryBundle } from "../src/features/league/forwarder/documents";
+import { bundleGameweek } from "../src/features/league/forwarder/squadReads";
 import type { Language } from "../src/i18n/messages";
 
 interface ReplayDocument {
@@ -87,6 +89,30 @@ function liveWeekFromActivity(set: ReplaySet, key: string): ReplayDocument | und
 }
 
 /**
+ * A week's squads as the forwarder's squads route answers them (`fpl_week_squads_v1`), from the
+ * bundles the set holds of the table gameweek after it: each entry's picks of that week, or
+ * that the game has none. Null when the set holds no bundle answer for one of the entries.
+ */
+function squadsFromBundles(set: ReplaySet, gameweek: number, entries: readonly number[]) {
+  const rows = entries.map((entry) => {
+    const held = set.documents[`/api/v1/fpl/entry/${entry}/bundle?gw=${bundleGameweek(gameweek)}`];
+    if (held === undefined) return null;
+    const none = { entry, status: "not_found", copy: null, picks: null };
+    if (held.status !== 200) return none;
+    const bundle = JSON.parse(held.body) as FplEntryBundle;
+    const picks = bundle.picks.find((week) => week.entry_history.event === gameweek);
+    return picks === undefined ? none : { entry, status: "ok", copy: "hit", picks };
+  });
+  if (rows.some((row) => row === null)) return null;
+  return {
+    contract_version: "fpl_week_squads_v1",
+    gameweek,
+    source_time: set.recorded_at,
+    squads: rows,
+  };
+}
+
+/**
  * Answers the page's reads from the set, with the clock at the moment it was recorded and the
  * opening cover already seen. Returns the list of reads the set did not hold.
  */
@@ -126,6 +152,18 @@ export async function installReplay(
             source_time: set.recorded_at,
             seasons: wanted.map((entry) => rows.get(entry)),
           }),
+        });
+      }
+    }
+    if (url.pathname === "/api/v1/fpl/squads") {
+      const gameweek = Number(url.searchParams.get("gw"));
+      const wanted = (url.searchParams.get("entries") ?? "").split(",").map(Number);
+      const squads = squadsFromBundles(set, gameweek, wanted);
+      if (squads !== null) {
+        return route.fulfill({
+          status: 200,
+          headers: { "content-type": "application/json; charset=utf-8", ...MARK },
+          body: JSON.stringify(squads),
         });
       }
     }
