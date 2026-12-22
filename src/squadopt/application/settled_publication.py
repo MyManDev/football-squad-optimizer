@@ -38,6 +38,7 @@ from jsonschema.exceptions import best_match
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import check_tree_identity, record_tree_identity
 from squadopt.application.league_views import MemberStanding, _rank_movement
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.scoreboard import scoreboard_payload
 from squadopt.application.site import build_site
 from squadopt.application.weekly_suggestion_eval import (
@@ -599,7 +600,7 @@ def _check_candidate(
 def publish_settled(
     request: SettledPublicationRequest,
     *,
-    find_tree: FindLeagueTree,
+    league_documents: LeagueDocuments,
     capture_reader: CaptureReader,
     league_tree_check: LeagueTreeCheck | None = None,
 ) -> SettledPublicationResult:
@@ -609,6 +610,7 @@ def publish_settled(
     candidate, before the candidate is written. The command line passes
     ``scripts.check_league_tree``, which this package cannot import.
     """
+    find_tree = league_documents.find_league_tree
     accepted, members, snapshot, scores = _preflight(
         request, find_tree=find_tree, capture_reader=capture_reader
     )
@@ -701,6 +703,7 @@ def publish_settled(
             record_tree_identity(
                 candidate / _tree_name(request, find_tree=find_tree),
                 source_snapshot_id=prior_identity["source_snapshot_id"],
+                league_documents=league_documents,
             )
         proposed = _files(candidate)
         changed = tuple(

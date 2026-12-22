@@ -22,6 +22,7 @@ from squadopt.data.errors import DataSourceError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.data.sources import vaastav
 from squadopt.platform import publication_workers
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
@@ -122,7 +123,10 @@ def test_parent_and_worker_only_open_selected_synthetic_archive_files(
         monkeypatch.setattr(league_publication, "build_league_views", stop)
         with pytest.raises(ReachedBoundary):
             league_publication.publish_league(
-                request, league_documents=LEAGUE_DOCUMENTS, capture_reader=FILE_CAPTURE_READER
+                request,
+                league_documents=LEAGUE_DOCUMENTS,
+                advice_records=ADVICE_RECORDS,
+                capture_reader=FILE_CAPTURE_READER,
             )
     assert opened == {
         f"{season}/{name}"

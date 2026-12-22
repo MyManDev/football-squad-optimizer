@@ -34,6 +34,7 @@ from squadopt.data.sources.club_news_coding import (
 )
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.platform import weekly_operations as weekly
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
@@ -269,7 +270,7 @@ def test_reused_capture_preserves_scoreboard_and_history_bytes(tmp_path: Path) -
     assert cached_score == plain_score
 
     records, snapshots = tmp_path / "records", tmp_path / "snapshots"
-    record_member_advice(records, recorded())
+    record_member_advice(records, recorded(), advice_records=ADVICE_RECORDS)
     snapshot(snapshots, captured="2026-09-13T09:00:00Z", finished=False, checked=False)
     anchor = snapshot(snapshots)
     outputs = []

@@ -67,7 +67,9 @@ from squadopt.live import (
     write_projection_handoff,
 )
 from squadopt.platform.publication_workers import league_mapper
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 #: The precision a handoff's fingerprint keeps. A rebuild on another run of the same code
 #: differs from the published file by floating-point noise far below it, and that is not
@@ -118,6 +120,8 @@ def _solve(
                 snapshot, season=season, panel=panel, in_season=in_season
             ),
             chip_forecast_source=forecast_source(snapshot),
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
         )
     documents: dict[str, dict[str, Any]] = {}
     for path in sorted((league / "advice").glob("*/saf-puan/**/*.json")):

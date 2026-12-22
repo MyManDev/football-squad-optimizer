@@ -79,6 +79,7 @@ def _solve(arguments: argparse.Namespace) -> int:
 
 def _record(arguments: argparse.Namespace) -> int:
     from squadopt.application.advice_record import mark_rebuilt_baseline, record_member_advice
+    from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 
     document = json.loads(arguments.input.read_text(encoding="utf-8"))
     if document.get("snapshot_id") != arguments.shown_capture:
@@ -103,7 +104,7 @@ def _record(arguments: argparse.Namespace) -> int:
         )
     # Every record is checked before the first one is written.
     for record in marked:
-        print(record_member_advice(arguments.root, record))
+        print(record_member_advice(arguments.root, record, advice_records=ADVICE_RECORDS))
     print(f"recorded {len(marked)} rebuilt baselines")
     return 0
 

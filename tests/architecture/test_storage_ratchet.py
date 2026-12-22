@@ -50,14 +50,11 @@ SOURCE_REVISION = (
 #: storage ports: every one of 2026-10-13 except `advice_record` reaching `source_revision`.
 STORAGE_PORT_EDGES: tuple[str, ...] = (
     "squadopt.application.advice_record -> squadopt.data._long_paths",
-    "squadopt.application.advice_record -> squadopt.data.atomic",
     "squadopt.application.commands -> squadopt.data.sources.vaastav",
     "squadopt.application.football_live -> squadopt.data.sources.football_history",
     "squadopt.application.football_live -> squadopt.data.sources.fpl_set_pieces",
-    "squadopt.application.league_publication -> squadopt.data.atomic",
     "squadopt.application.league_publication -> squadopt.data.sources.vaastav",
     "squadopt.application.league_tree_identity -> squadopt.data._long_paths",
-    "squadopt.application.league_tree_identity -> squadopt.data.atomic",
     "squadopt.application.manager_words -> squadopt.data._long_paths",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news_capture",
@@ -106,7 +103,7 @@ BASELINE: dict[str, str] = {
 
 #: The size of `BASELINE` by source package. Lower a count when an entry leaves; raising one
 #: is the growth the ratchet refuses, so it cannot happen by adding an entry to both lists.
-BASELINE_SIZE = {"application": 35, "live": 2, "features": 10}
+BASELINE_SIZE = {"application": 32, "live": 2, "features": 10}
 
 
 def _contract(name: str) -> dict[str, Any]:

@@ -36,11 +36,16 @@ import pytest
 
 import squadopt.application.ports as ports_home
 import squadopt.platform.storage as storage_home
+from squadopt.application.advice_record import RECORD_FILE
+from squadopt.application.ports.advice_records import AdviceRecordFiles
 from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.contracts.league_tree import LEGACY_TREE, PublishedLeague
+from squadopt.data.atomic import document_bytes, replace_retrying
 from squadopt.data.capture import CaptureReader
 from squadopt.data.snapshots import list_snapshot_ids, read_snapshot, write_snapshot
+from squadopt.live.ledger import verify_manifest
 from squadopt.platform.storage import league_documents as files
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -110,6 +115,49 @@ def _list_captures(tmp_path: Path) -> Arguments:
     return (tmp_path,), {"source": "synthetic"}
 
 
+def _text(path: Path, text: str) -> None:
+    assert path.read_bytes() == text.encode("utf-8")
+
+
+def _tree(tmp_path: Path) -> Arguments:
+    source = tmp_path / "old"
+    source.mkdir()
+    (source / "document").write_bytes(b"complete")
+    return ((source, tmp_path / "new"), {})
+
+
+def _moved_tree(source: Path, destination: Path) -> None:
+    assert not source.exists()
+    assert (destination / "document").read_bytes() == b"complete"
+    replace_retrying(destination, source)
+
+
+def _identity(target: Path, record: Mapping[str, object]) -> None:
+    assert target.read_bytes() == document_bytes(record)
+    assert list(target.parent.iterdir()) == [target]
+
+
+def _advice(tmp_path: Path) -> Arguments:
+    path = tmp_path / "2099-00/gw01/entry-7/capture"
+    record = {"season": "2099-00", "gameweek": 1, "entry_id": 7}
+
+    def check_existing(existing: bytes) -> None:
+        assert existing == b"frozen"
+
+    return ((path, record, b"frozen", check_existing), {})
+
+
+def _record(
+    directory: Path,
+    record: Mapping[str, object],
+    payload: bytes,
+    check_existing: Callable[[bytes], None],
+) -> None:
+    verify_manifest(directory)
+    assert (directory / RECORD_FILE).read_bytes() == payload
+    ADVICE_RECORDS.write_record(directory, record, payload, check_existing)
+
+
 LEAGUE_CALLS = tuple(
     Registration(LeagueDocuments, files.LEAGUE_DOCUMENTS, method.__name__, method, sample)
     for method, sample in (
@@ -120,12 +168,32 @@ LEAGUE_CALLS = tuple(
         (files.find_league_tree, _tree_lookup),
     )
 )
+#: The tree writes wrap no `data` function of their own: the sample call's effect is read back.
+TREE_WRITES = (
+    Registration(
+        LeagueDocuments,
+        files.LEAGUE_DOCUMENTS,
+        "write_text",
+        _text,
+        lambda root: ((root / "text", "bir\niki"), {}),
+    ),
+    Registration(LeagueDocuments, files.LEAGUE_DOCUMENTS, "replace_tree", _moved_tree, _tree),
+    Registration(
+        LeagueDocuments,
+        files.LEAGUE_DOCUMENTS,
+        "write_identity",
+        _identity,
+        lambda root: ((root / "identity", {"b": 2, "a": 1}), {}),
+    ),
+)
 REGISTRY = (
     *LEAGUE_CALLS,
+    *TREE_WRITES,
     Registration(CaptureReader, FILE_CAPTURE_READER, "read_snapshot", read_snapshot, _read_capture),
     Registration(
         CaptureReader, FILE_CAPTURE_READER, "list_snapshot_ids", list_snapshot_ids, _list_captures
     ),
+    Registration(AdviceRecordFiles, ADVICE_RECORDS, "write_record", _record, _advice),
 )
 
 #: The shared durable-state primitives `platform.storage` holds beside the adapters (ADR 0011,

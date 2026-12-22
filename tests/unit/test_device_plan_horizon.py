@@ -42,7 +42,9 @@ from squadopt.planning import TransferPlanningConfigurationError
 from squadopt.planning import optimizer as server_model
 from squadopt.planning.native_highs import native_window_executor
 from squadopt.platform.native_windows import execute_native_window
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 FIXTURE = Path(__file__).resolve().parents[2] / "web/src/fixtures/device-plan/horizons.json"
 SEASON = "2026-27"
@@ -504,6 +506,8 @@ def test_horizon_inputs_change_only_the_device_document_in_the_built_tree(tmp_pa
             now=datetime(2026, 9, 2, 10, tzinfo=UTC),
             device_only=True,
             device_horizon=horizon,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
         )
     before = tmp_path / "before" / "league"
     after = tmp_path / "after" / "league"

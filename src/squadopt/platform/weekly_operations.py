@@ -82,6 +82,7 @@ from squadopt.platform.requested_suggestion_history import (
 )
 from squadopt.platform.runlog import RunLog, configure_run_logging
 from squadopt.platform.storage._queue_lock import QueueFileLock
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS, read_league_directory
 from squadopt.platform.storage.projection_retention import (
@@ -1046,6 +1047,7 @@ class WeeklyOperations:
                     on_stage=on_stage,
                     baselines=baselines,
                     league_documents=LEAGUE_DOCUMENTS,
+                    advice_records=ADVICE_RECORDS,
                     capture_reader=self._publication_reader,
                 )
             if result.published is not None:
@@ -1086,7 +1088,11 @@ class WeeklyOperations:
                     out_dir=tree,
                 )
                 outputs.extend(requested_outputs)
-                record_tree_identity(tree, source_snapshot_id=self._capture_id())
+                record_tree_identity(
+                    tree,
+                    source_snapshot_id=self._capture_id(),
+                    league_documents=LEAGUE_DOCUMENTS,
+                )
             leagues[str(league_id)] = {
                 "menu": request.menu,
                 "timings": timings,

@@ -79,6 +79,7 @@ from squadopt.platform.publication_workers import (
 from squadopt.platform.publication_workers import (
     pool_mapper as pool_mapper,
 )
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
@@ -323,6 +324,7 @@ def main() -> int:
                 mapper=mapper,
                 beside=beside,
                 league_documents=LEAGUE_DOCUMENTS,
+                advice_records=ADVICE_RECORDS,
                 capture_reader=FILE_CAPTURE_READER,
             )
         report = result.report

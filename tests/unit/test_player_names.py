@@ -21,6 +21,7 @@ from squadopt.application.player_names import (
     with_full_name_accents,
     with_game_short_names,
 )
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
@@ -177,6 +178,8 @@ def test_the_short_names_move_every_label_in_the_tree_and_nothing_else(
             out_dir=out,
             now=datetime(2026, 8, 23, 9, tzinfo=UTC),
             **extra,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
         )
         return _tree(out)
 
@@ -210,7 +213,12 @@ def test_the_publication_names_the_tree_and_the_capture_table_from_the_bootstrap
 
     monkeypatch.setattr(league_publication, "game_names", with_web_names)
     request = publication_world(tmp_path)
-    publish_league(request, league_documents=LEAGUE_DOCUMENTS, capture_reader=FILE_CAPTURE_READER)
+    publish_league(
+        request,
+        league_documents=LEAGUE_DOCUMENTS,
+        advice_records=ADVICE_RECORDS,
+        capture_reader=FILE_CAPTURE_READER,
+    )
     data = request.out_dir / "data"
 
     shared = json.loads(

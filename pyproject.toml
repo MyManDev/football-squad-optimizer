@@ -400,7 +400,7 @@ allow_indirect_imports = true
 # or source module", that an inner ring reaches the storage and source modules of `data` only
 # through an outer one, is broken today by `application`, `live` and `features`, so this
 # contract states it for them with today's imports as its baseline. Each `ignore_imports`
-# entry is one direct import edge, from one module to one module, that exists today: 47 edges
+# entry is one direct import edge, from one module to one module, that exists today: 44 edges
 # from 19 modules. A new edge fails the gate, and so does an entry whose edge is gone, because
 # import-linter refuses an entry that matches no import; the entry then leaves this list. The
 # list may only shrink: `tests/architecture/test_storage_ratchet.py` holds it to a frozen copy
@@ -426,17 +426,14 @@ forbidden_modules = [
     "squadopt.data._long_paths",
 ]
 ignore_imports = [
-    # application: 35 edges from 15 modules
+    # application: 32 edges from 15 modules
     "squadopt.application.advice_record -> squadopt.data._long_paths",
-    "squadopt.application.advice_record -> squadopt.data.atomic",
     "squadopt.application.advice_record -> squadopt.data.source_revision",
     "squadopt.application.commands -> squadopt.data.sources.vaastav",
     "squadopt.application.football_live -> squadopt.data.sources.football_history",
     "squadopt.application.football_live -> squadopt.data.sources.fpl_set_pieces",
-    "squadopt.application.league_publication -> squadopt.data.atomic",
     "squadopt.application.league_publication -> squadopt.data.sources.vaastav",
     "squadopt.application.league_tree_identity -> squadopt.data._long_paths",
-    "squadopt.application.league_tree_identity -> squadopt.data.atomic",
     "squadopt.application.manager_words -> squadopt.data._long_paths",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news",
     "squadopt.application.manager_words -> squadopt.data.sources.club_news_capture",

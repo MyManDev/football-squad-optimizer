@@ -22,6 +22,7 @@ from squadopt.application.advice_record import (
 from squadopt.application.entries import EntryError
 from squadopt.data.errors import DataError, DataSourceError
 from squadopt.platform import publication_workers, weekly_operations
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
 from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
@@ -237,6 +238,7 @@ def test_a_batch_the_publication_cannot_bind_is_refused_before_any_solve(
             request,
             baselines=batch,
             league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
             capture_reader=FILE_CAPTURE_READER,
         )
     assert not list(operation.paths.out.rglob("members.json"))

@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
                 gameweek=args.gameweek,
             ),
             league_tree_check=league_tree_findings,
-            find_tree=LEAGUE_DOCUMENTS.find_league_tree,
+            league_documents=LEAGUE_DOCUMENTS,
             capture_reader=FILE_CAPTURE_READER,
         )
     except (DataError, ValueError, OSError, KeyError, TypeError) as error:

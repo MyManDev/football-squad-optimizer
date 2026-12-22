@@ -155,7 +155,8 @@ store probe, handoff retention and the backup command.
 | Module | What it does |
 | --- | --- |
 | `storage/__init__.py` | Names the adapter groups and their contracts. |
-| `storage/league_documents.py` | Reads the operator league list, published directory, device digest and legacy member identity. Writes the directory and supplies the `LEAGUE_DOCUMENTS` adapter to publication and settlement. |
+| `storage/league_documents.py` | Reads the operator league list, published directory, device digest and legacy member identity, and writes the published tree: the directory, rendered documents, an adopted legacy tree and the identity file. Supplies the `LEAGUE_DOCUMENTS` adapter. |
+| `storage/advice_records.py` | Lands an immutable member advice record under a lock, through a staging sibling and one rename, and never overwrites one. Supplies the `ADVICE_RECORDS` adapter. The API does not import it, because the record's rules load the planning modules. |
 | `storage/capture_reader.py` | Filesystem adapter for the verified capture reader. |
 | `storage/_queue_lock.py` | Short metadata transactions under an OS lock that is released when its process dies; also used by `weekly_journal` and `benchmark_capture`. |
 | `storage/store_probe.py` | Proves that the shared store provides what the adapters rely on before the backend serves. |
