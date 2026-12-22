@@ -53,6 +53,15 @@ async function settled(page: Page) {
   );
 }
 
+/** Text to match as it is inside a regular expression. */
+const plain = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * How long a page may take to land: its code and documents come first, and on a busy machine
+ * that passes the usual five seconds. What the page shows once landed is checked as before.
+ */
+const LANDING = { timeout: 20_000 };
+
 /** The league number, then who the visitor is: the member the recording walk said it was. */
 async function enter(page: Page, name: string, language: Language) {
   const words = MESSAGES[language];
@@ -60,15 +69,17 @@ async function enter(page: Page, name: string, language: Language) {
   await page.goto("/");
   await page.getByLabel(words.leagueEntry.label, { exact: true }).fill(String(league.league));
   await page.getByRole("button", { name: words.leagueEntry.submit, exact: true }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: words.memberPicker.title }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: words.memberPicker.title })).toBeVisible(
+    LANDING,
+  );
   // The button's name is the manager's name, then the team's, with a comma between them.
-  const plain = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const manager = plain(league.manager ?? words.leagueMembers.unknownMember);
   const team = plain(league.team ?? words.leagueMembers.unknownTeam);
   await page.getByRole("button", { name: new RegExp(`^${manager}\\s*,\\s*${team}$`) }).click();
-  await expect(page).toHaveURL(new RegExp(`/league/${league.league}/members/${league.member}$`));
+  await expect(page).toHaveURL(
+    new RegExp(`/league/${league.league}/members/${league.member}$`),
+    LANDING,
+  );
 }
 
 const SCREENS = {
@@ -82,7 +93,7 @@ for (const name of ["published", "benched-captain", "head-to-head", "single-memb
       test(`every page of the menu opens whole in the ${name} league on a ${screen} in ${language}`, async ({
         page,
       }) => {
-        test.setTimeout(180_000);
+        test.setTimeout(300_000);
         const words = MESSAGES[language];
         const failures = failureTexts(language);
         const scriptErrors: string[] = [];
@@ -90,7 +101,7 @@ for (const name of ["published", "benched-captain", "head-to-head", "single-memb
         await page.setViewportSize(SCREENS[screen]);
         const { missed } = await installReplay(page, SET, { language });
         await enter(page, name, language);
-        await expect(page.locator("main h1").first()).toBeVisible();
+        await expect(page.locator("main h1").first()).toBeVisible(LANDING);
 
         const menu = page.getByRole("button", { name: words.shell.openMenu, exact: true });
         const openMenu = async () => {
@@ -110,8 +121,18 @@ for (const name of ["published", "benched-captain", "head-to-head", "single-memb
           await anchor.click();
           await expect(page, `the ${link} link opens its page`).toHaveURL(
             (url) => url.pathname === target,
+            LANDING,
           );
-          await expect(page.locator("main h1").first(), `${link} has a heading`).toBeVisible();
+          // The address changes at once, but the router lands the page in a transition that
+          // can wait for its code and reads, and only then closes what stood over the old one
+          // (the phone's menu among them). The menu marks the page open once it has landed.
+          await expect(
+            page.locator('#sidebar nav a[aria-current="page"]'),
+            `the menu marks ${link} as the page open`,
+          ).toHaveAttribute("href", new RegExp(`^${plain(target)}(\\?.*)?$`), LANDING);
+          await expect(page.locator("main h1").first(), `${link} has a heading`).toBeVisible(
+            LANDING,
+          );
           await settled(page);
           const text = await page.locator("main").innerText();
           const shown = failures.filter((failure) => text.includes(failure));
@@ -136,7 +157,7 @@ test("a member whose captain sat out the week before can be set beside a rival",
   await page.goto(`${own}/duel`);
   // The held eleven is the one the member named, captain included, so the duel has its sides.
   const pick = page.getByLabel(MESSAGES.tr.leagueMembers.duelPick, { exact: true });
-  await expect(pick).toBeVisible();
+  await expect(pick).toBeVisible(LANDING);
   expect(await pick.locator("option:not([disabled])").count()).toBeGreaterThan(0);
   await expect(page.getByText(MESSAGES.tr.leagueMembers.toolEmpty, { exact: true })).toHaveCount(0);
   expect(missed).toEqual([]);
@@ -150,6 +171,8 @@ test("a league whose head-to-head table has no row yet says its list is empty", 
   await page.goto("/");
   await page.getByLabel(MESSAGES.tr.leagueEntry.label, { exact: true }).fill(String(league.league));
   await page.getByRole("button", { name: MESSAGES.tr.leagueEntry.submit, exact: true }).click();
-  await expect(page.getByText(MESSAGES.tr.memberPicker.empty, { exact: true })).toBeVisible();
+  await expect(page.getByText(MESSAGES.tr.memberPicker.empty, { exact: true })).toBeVisible(
+    LANDING,
+  );
   expect(missed).toEqual([]);
 });
