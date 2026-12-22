@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, use, useEffect } from "react";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router";
+import { Suspense } from "react";
+import { BrowserRouter, Route, Routes } from "react-router";
 
 import { EmptyState } from "../design/components/EmptyState";
 import { PageLoading } from "../design/components/PageLoading";
@@ -16,158 +16,30 @@ import {
 } from "../features/league/forwarded/ForwardedLeagueStep";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import {
-  CHIP_FINDER_ADDRESS,
-  formerRulesAddress,
-  HALF_TIME_ADDRESS,
-  isLLMOptAddress,
-} from "../lib/leagueAddresses";
+import { CHIP_FINDER_ADDRESS, HALF_TIME_ADDRESS } from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
 import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
-import { OwnPageAddress } from "./OwnPageAddress";
+import { MEMBER_PAGES, memberRoutes } from "./memberRoutes";
+import {
+  ChipFinderPage,
+  ContributePage,
+  FixturesPage,
+  ForwardedLeaguePage,
+  ForwardedXrayPage,
+  HalfTimePage,
+  LeagueEntryPage,
+  LeagueMembersPage,
+  PrivacyPage,
+  ReminderPage,
+  RoutePreload,
+  UsageAdminPage,
+  XrayPage,
+} from "./pages";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { UsageBehaviour } from "./UsageBehaviour";
 import { UsagePageOpen } from "./UsagePageOpen";
-
-const LeagueEntryPage = lazy(() =>
-  import("../features/league/pages/LeagueEntryPage").then((m) => ({ default: m.LeagueEntryPage })),
-);
-const LeagueMembersPage = lazy(() =>
-  import("../features/league/pages/LeagueMembersPage").then((m) => ({
-    default: m.LeagueMembersPage,
-  })),
-);
-type MemberPageModule = typeof import("../features/league/pages/LeagueMemberPage");
-let memberPage: Promise<MemberPageModule> | null = null;
-
-/**
- * The member page's code, loaded once. `RoutePreload` starts it as the address arrives; the
- * page component below reads it with `use`, which returns a settled promise's value at once.
- * `lazy` would suspend on its first render even with the module already here, and the
- * suspense fallback that then shows is held for React's throttle, about 300 ms, before the
- * page is let in: measured as the gap between the directory resolving and the page's first
- * read, on the live site and in the end-to-end preview alike.
- */
-function loadLeagueMemberPage(): Promise<MemberPageModule> {
-  if (memberPage === null) {
-    const loading = import("../features/league/pages/LeagueMemberPage");
-    memberPage = loading;
-    // The settled state React's `use` reads synchronously (the thenable protocol): a
-    // promise with `status: "fulfilled"` and its `value` is returned without suspending.
-    void loading.then((module) => {
-      Object.assign(loading, { status: "fulfilled", value: module });
-    });
-  }
-  return memberPage;
-}
-
-function LeagueMemberPage() {
-  const module = use(loadLeagueMemberPage());
-  return <module.LeagueMemberPage />;
-}
-
-type LivePageModule = typeof import("../features/league/live/LivePage");
-let livePage: Promise<LivePageModule> | null = null;
-
-/** LIVE's code, its own chunk, loaded once and read with `use` as the member page's is. */
-function loadLivePage(): Promise<LivePageModule> {
-  if (livePage === null) {
-    const loading = import("../features/league/live/LivePage");
-    livePage = loading;
-    void loading.then((module) => {
-      Object.assign(loading, { status: "fulfilled", value: module });
-    });
-  }
-  return livePage;
-}
-
-function LivePage() {
-  const module = use(loadLivePage());
-  return <module.LivePage />;
-}
-
-/**
- * A member page's code starts loading as its address arrives, in the same turn as the gate's,
- * instead of after the gate has read the directory: on a phone that was one round trip of
- * the five the page used to pay before anything of it was drawn. The member list is the
- * step before a member page, so its address starts the same code, and so does the chip
- * calendar's own address, where a team number is typed.
- */
-const MEMBER_PAGE_ADDRESS = /^\/league(?:\/\d+)?\/members(?:\/|$)/;
-/** A LIVE address starts LIVE's code instead, under a league or for one team on its own. */
-const LIVE_ADDRESS = /^\/(?:league(?:\/\d+)?\/members|entry)\/\d+\/live\/?$/;
-function RoutePreload() {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    if (LIVE_ADDRESS.test(pathname)) void loadLivePage();
-    else if (
-      pathname === CHIP_FINDER_ADDRESS ||
-      (MEMBER_PAGE_ADDRESS.test(pathname) &&
-        !isLLMOptAddress(pathname) &&
-        formerRulesAddress(pathname) === null)
-    )
-      void loadLeagueMemberPage();
-  }, [pathname]);
-  return null;
-}
-const ForwardedLeaguePage = lazy(() =>
-  import("../features/league/forwarded/ForwardedLeaguePage").then((m) => ({
-    default: m.ForwardedLeaguePage,
-  })),
-);
-const ForwardedMemberGate = lazy(() =>
-  import("../features/league/forwarded/ForwardedMemberGate").then((m) => ({
-    default: m.ForwardedMemberGate,
-  })),
-);
-const LeagueMemberVsPage = lazy(() =>
-  import("../features/league/pages/LeagueMemberVsPage").then((m) => ({
-    default: m.LeagueMemberVsPage,
-  })),
-);
-const LeagueMemberHistoryPage = lazy(() =>
-  import("../features/league/pages/LeagueMemberHistoryPage").then((m) => ({
-    default: m.LeagueMemberHistoryPage,
-  })),
-);
-const XrayPage = lazy(() =>
-  import("../features/league/xray/XrayPage").then((m) => ({ default: m.XrayPage })),
-);
-const ForwardedXrayPage = lazy(() =>
-  import("../features/league/xray/ForwardedXrayPage").then((m) => ({
-    default: m.ForwardedXrayPage,
-  })),
-);
-const LLMOptPage = lazy(() =>
-  import("../features/league/llmopt/LLMOptPage").then((m) => ({ default: m.LLMOptPage })),
-);
-
-const ReminderPage = lazy(() =>
-  import("../features/reminder/ReminderPage").then((m) => ({ default: m.ReminderPage })),
-);
-const ChipFinderPage = lazy(() =>
-  import("../features/league/chips/ChipFinderPage").then((m) => ({ default: m.ChipFinderPage })),
-);
-const HalfTimePage = lazy(() =>
-  import("../features/league/halfTime/HalfTimePage").then((m) => ({ default: m.HalfTimePage })),
-);
-const FixturesPage = lazy(() =>
-  import("../features/league/pages/FixtureCalendarPage").then((m) => ({
-    default: m.FixtureCalendarPage,
-  })),
-);
-const ContributePage = lazy(() =>
-  import("../features/contributions/ContributePage").then((m) => ({ default: m.ContributePage })),
-);
-const PrivacyPage = lazy(() =>
-  import("../features/privacy/PrivacyPage").then((m) => ({ default: m.PrivacyPage })),
-);
-// The usage record's admin page (ADR 0016): behind Cloudflare Access, in no navigation.
-const UsageAdminPage = lazy(() =>
-  import("../features/usageAdmin/UsageAdminPage").then((m) => ({ default: m.UsageAdminPage })),
-);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -248,102 +120,7 @@ function LocalizedApp({ basename }: { basename: string }) {
                     </LeagueGate>
                   }
                 />
-                {/* A member's page and each of their tools: one route with the tool as an
-                    optional last segment, so moving between them keeps the page mounted and
-                    a plan the device computed stays. The history's own address ranks above
-                    it, as a fixed segment does over a parameter. */}
-                {[
-                  "/league/members/:entryId/:tool?",
-                  "/league/:leagueId/members/:entryId/:tool?",
-                ].map((root) => (
-                  <Route
-                    key={root}
-                    path={root}
-                    element={
-                      <LeagueGate
-                        forwarded={
-                          <ForwardedMemberGate>
-                            <LeagueMemberPage />
-                          </ForwardedMemberGate>
-                        }
-                      >
-                        <LeagueMemberPage />
-                      </LeagueGate>
-                    }
-                  />
-                ))}
-                {/* The weekly suggestion history and, below, the member against the system's
-                    suggestion week by week: both read the suggestions the site recorded, which
-                    a league it does not publish has none of, so there they open the member's
-                    own page. */}
-                {[
-                  "/league/members/:entryId/history",
-                  "/league/:leagueId/members/:entryId/history",
-                ].map((root) => (
-                  <Route
-                    key={root}
-                    path={root}
-                    element={
-                      <LeagueGate forwarded={<OwnPageAddress />}>
-                        <LeagueMemberHistoryPage />
-                      </LeagueGate>
-                    }
-                  />
-                ))}
-                {["/league/members/:entryId/vs", "/league/:leagueId/members/:entryId/vs"].map(
-                  (root) => (
-                    <Route
-                      key={root}
-                      path={root}
-                      element={
-                        <LeagueGate forwarded={<OwnPageAddress />}>
-                          <LeagueMemberVsPage />
-                        </LeagueGate>
-                      }
-                    />
-                  ),
-                )}
-                {/* LIVE: the member's live week beside one rival, a fixed segment as the
-                    history's is, behind the same gates. */}
-                {["/league/members/:entryId/live", "/league/:leagueId/members/:entryId/live"].map(
-                  (root) => (
-                    <Route
-                      key={root}
-                      path={root}
-                      element={
-                        <LeagueGate
-                          forwarded={
-                            <ForwardedMemberGate>
-                              <LivePage />
-                            </ForwardedMemberGate>
-                          }
-                        >
-                          <LivePage />
-                        </LeagueGate>
-                      }
-                    />
-                  ),
-                )}
-                {[
-                  "/league/members/:entryId/decisionopt",
-                  "/league/:leagueId/members/:entryId/decisionopt",
-                ].map((root) => (
-                  <Route
-                    key={root}
-                    path={root}
-                    element={
-                      <LeagueGate
-                        forwarded={
-                          <ForwardedMemberGate>
-                            <LLMOptPage />
-                          </ForwardedMemberGate>
-                        }
-                      >
-                        <LLMOptPage />
-                      </LeagueGate>
-                    }
-                  />
-                ))}
+                {MEMBER_PAGES.flatMap(memberRoutes)}
                 {/* Lig Röntgeni: who holds whom, behind the same two steps. A league the
                     site does not publish draws it from the first page of its table. */}
                 <Route
@@ -371,34 +148,6 @@ function LocalizedApp({ basename }: { basename: string }) {
                 {/* The half-time report: no gate and no member step, since the link is given to
                     the league's own group and anybody there may open anybody's. */}
                 <Route path={`${HALF_TIME_ADDRESS}/:entryId?`} element={<HalfTimePage />} />
-                {/* One FPL team on its own, from the forwarder's bundle: no league, so no
-                    gate and no member step. Its chip calendar is the same route, so a plan
-                    computed on either page is there on the other. */}
-                <Route
-                  path="/entry/:entryId/:tool?"
-                  element={
-                    <ForwardedMemberGate standalone>
-                      <LeagueMemberPage />
-                    </ForwardedMemberGate>
-                  }
-                />
-                {/* One team's live week on its own: no league, so no rival. */}
-                <Route
-                  path="/entry/:entryId/live"
-                  element={
-                    <ForwardedMemberGate standalone>
-                      <LivePage />
-                    </ForwardedMemberGate>
-                  }
-                />
-                <Route
-                  path="/entry/:entryId/decisionopt"
-                  element={
-                    <ForwardedMemberGate standalone>
-                      <LLMOptPage />
-                    </ForwardedMemberGate>
-                  }
-                />
                 {[
                   "/league/members/:entryId/llmopt",
                   "/league/:leagueId/members/:entryId/llmopt",

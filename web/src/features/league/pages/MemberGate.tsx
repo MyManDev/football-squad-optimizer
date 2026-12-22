@@ -97,9 +97,9 @@ export function MemberGate({ children }: { children: ReactNode }) {
   const warm = useCallback(
     (entry: RosterEntry) => {
       if (leaguePage) return;
-      prefetchMemberReads(queryClient, tree, entry.entryId, [], page, forwarded !== null);
+      prefetchMemberReads(queryClient, tree, entry.entryId, [], page);
     },
-    [queryClient, tree, page, forwarded, leaguePage],
+    [queryClient, tree, page, leaguePage],
   );
   const members = useLeagueMembers();
   const further = useFurtherMembers(

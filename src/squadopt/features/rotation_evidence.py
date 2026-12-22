@@ -41,6 +41,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.claim_identity import (
     ResolvedClaim,
     resolve_claim_player,
@@ -58,7 +59,6 @@ from squadopt.data.payloads.fpl_live import (
     team_codes,
     team_names,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.sources.club_news import (
     CLAIM_SPEAKERS,
     PUBLISHED_PRECISIONS,

@@ -42,6 +42,7 @@ from squadopt.planning import TransferPlanningConfigurationError
 from squadopt.planning import optimizer as server_model
 from squadopt.planning.native_highs import native_window_executor
 from squadopt.platform.native_windows import execute_native_window
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 FIXTURE = Path(__file__).resolve().parents[2] / "web/src/fixtures/device-plan/horizons.json"
 SEASON = "2026-27"
@@ -207,7 +208,7 @@ def build_horizon_fixture(root: Path, *, scale: bool = False) -> dict[str, Any]:
                 patch.object(server_model, "_build_model", side_effect=capture_model),
                 native_window_executor(execute_native_window) if scale else nullcontext(),
             ):
-                result = plan_horizon(request)
+                result = plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
             assert result.solver_status is SolverStatus.OPTIMAL
             primary = round(
                 result.plan.diagnostics["scaled_model_objective_value"]

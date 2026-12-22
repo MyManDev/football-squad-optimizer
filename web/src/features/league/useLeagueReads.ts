@@ -11,14 +11,14 @@ import { useLeague } from "./useLeague";
 export function useRestoredPlanCapabilities(
   client: AdviceClient,
   origin: string,
-  forwarded: boolean,
+  publicTeams: boolean,
   squad: EntrySquad,
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: leagueKeys.restoredPlanCapabilities(origin, forwarded, squad),
+    queryKey: leagueKeys.restoredPlanCapabilities(origin, publicTeams, squad),
     queryFn: async ({ signal }) =>
-      (forwarded
+      (publicTeams
         ? await client.readPublicCapabilities?.(squad.league_id, squad.entry.entry_id, { signal })
         : await client.readCapabilities?.(squad.league_id, { signal })) ?? null,
     enabled: !!origin && enabled,

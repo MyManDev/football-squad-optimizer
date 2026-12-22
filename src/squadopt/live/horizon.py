@@ -40,6 +40,7 @@ from typing import Final
 
 import pandas as pd
 
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataSourceError
 from squadopt.data.fixtures import aggregate_team_gameweek
 from squadopt.data.payloads.fpl_live import (
@@ -50,7 +51,6 @@ from squadopt.data.payloads.fpl_live import (
     team_codes,
     team_names,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.features.cross_season import CrossSeasonConfig
 from squadopt.live.recommendation import (
     InSeasonProjection,

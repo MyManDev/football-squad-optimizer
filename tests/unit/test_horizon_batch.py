@@ -18,6 +18,7 @@ from squadopt.application import (
     plan_horizon_batch,
 )
 from squadopt.data.errors import DataError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _batch_request(tmp_path: Path, *, horizons: tuple[int, ...] = (1, 3)) -> HorizonBatchRequest:
@@ -37,8 +38,8 @@ def _batch_request(tmp_path: Path, *, horizons: tuple[int, ...] = (1, 3)) -> Hor
 def test_batch_joins_control_and_shadow_without_publishing_local_paths(tmp_path: Path) -> None:
     request = _batch_request(tmp_path)
 
-    first = plan_horizon_batch(request)
-    second = plan_horizon_batch(request)
+    first = plan_horizon_batch(request, capture_reader=FILE_CAPTURE_READER)
+    second = plan_horizon_batch(request, capture_reader=FILE_CAPTURE_READER)
 
     assert isinstance(first, HorizonBatchResult)
     assert [plan.last_gameweek - plan.first_gameweek + 1 for plan in first.plans] == [1, 3]
@@ -74,10 +75,10 @@ def test_a_failed_shadow_leaves_reusable_evidence_but_no_batch_manifest(tmp_path
     def fail_second(single: HorizonPlanRequest) -> HorizonPlanResult:
         if single.gameweeks == 3:
             raise DataError("synthetic shadow failure")
-        return plan_horizon(single)
+        return plan_horizon(single, capture_reader=FILE_CAPTURE_READER)
 
     with pytest.raises(DataError, match="synthetic shadow failure"):
-        plan_horizon_batch(request, planner=fail_second)
+        plan_horizon_batch(request, planner=fail_second, capture_reader=FILE_CAPTURE_READER)
 
     assert list(request.artifact_root.rglob("transfer_horizon_*.json"))
     assert not list(request.artifact_root.rglob("horizon_batch_*.json"))
@@ -123,7 +124,7 @@ def test_batch_rejects_mixed_handoff_or_ledger_lineage(tmp_path: Path) -> None:
     request = _batch_request(tmp_path)
 
     def change_second_lineage(single: HorizonPlanRequest) -> HorizonPlanResult:
-        result = plan_horizon(single)
+        result = plan_horizon(single, capture_reader=FILE_CAPTURE_READER)
         if single.gameweeks == 3:
             return replace(
                 result,
@@ -132,7 +133,9 @@ def test_batch_rejects_mixed_handoff_or_ledger_lineage(tmp_path: Path) -> None:
         return result
 
     with pytest.raises(DataError, match="one projection handoff and initial ledger state"):
-        plan_horizon_batch(request, planner=change_second_lineage)
+        plan_horizon_batch(
+            request, planner=change_second_lineage, capture_reader=FILE_CAPTURE_READER
+        )
     assert not list(request.artifact_root.rglob("horizon_batch_*.json"))
 
 
@@ -140,11 +143,13 @@ def test_batch_refuses_a_result_for_the_wrong_horizon(tmp_path: Path) -> None:
     request = _batch_request(tmp_path)
 
     def wrong_second_horizon(single: HorizonPlanRequest) -> HorizonPlanResult:
-        result = plan_horizon(single)
+        result = plan_horizon(single, capture_reader=FILE_CAPTURE_READER)
         if single.gameweeks == 3:
             return replace(result, last_gameweek=result.last_gameweek + 1)
         return result
 
     with pytest.raises(DataError, match="returned horizon 4, expected 3"):
-        plan_horizon_batch(request, planner=wrong_second_horizon)
+        plan_horizon_batch(
+            request, planner=wrong_second_horizon, capture_reader=FILE_CAPTURE_READER
+        )
     assert not list(request.artifact_root.rglob("horizon_batch_*.json"))

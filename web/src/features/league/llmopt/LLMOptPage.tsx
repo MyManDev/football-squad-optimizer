@@ -133,7 +133,7 @@ function Session({
   memory: PlanSessionMemory;
 }) {
   const { messages } = useLanguage();
-  const { forwarded } = useLeague();
+  const { publicTeams } = useLeague().tree.holds;
   const publishedDeadline = gameweekDeadline(fixtures.data, squad.season, squad.gameweek);
   const roster = useQuery({
     queryKey: ["llmopt-roster", ORIGIN, squad.season, squad.source_snapshot_id],
@@ -142,7 +142,7 @@ function Session({
     ...LEAGUE_READ,
   });
   const context: PlanSessionContext = {
-    key: `squadopt.llmopt:${JSON.stringify([ORIGIN, forwarded === true, squad.league_id, squad.entry.entry_id])}`,
+    key: `squadopt.llmopt:${JSON.stringify([ORIGIN, publicTeams, squad.league_id, squad.entry.entry_id])}`,
     basis: squadBasis(squad),
     season: squad.season,
     gameweek: squad.gameweek,
@@ -259,7 +259,8 @@ function Workspace({
 }) {
   const { language, locale } = useLanguage();
   const copy = LLMOPT_COPY[language];
-  const { tree, forwarded } = useLeague();
+  const { tree } = useLeague();
+  const { publicTeams } = tree.holds;
   const now = useDeadlineClock(deadline);
   const closed = deadlinePolicy(squad.gameweek, deadline, now).closed;
   const owned = [...squad.starting_xi, ...squad.bench];
@@ -279,15 +280,9 @@ function Workspace({
   const { controls } = jobs;
   const [restored] = useState(() => checkedPlanSession(saved, players, squad.gameweek, squad));
   const [restoredRun] = useState(() =>
-    restoreRun(restored, held, (window) => requestFor(squad, forwarded, window)),
+    restoreRun(restored, held, (window) => requestFor(squad, publicTeams, window)),
   );
-  const restoreCapabilities = useRestoredPlanCapabilities(
-    client,
-    ORIGIN,
-    forwarded === true,
-    squad,
-    true,
-  );
+  const restoreCapabilities = useRestoredPlanCapabilities(client, ORIGIN, publicTeams, squad, true);
   const [draft, setDraft] = useState<PlanDraft>(restored?.draft ?? EMPTY_DRAFT);
   const [reference, setReference] = useState<PlanRevision | undefined>(restored?.reference);
   const [feedback, setFeedback] = useState(
@@ -533,7 +528,7 @@ function Workspace({
       ? restoreRun(
           { draft, reference, confirmation: { ...savedRun, repairSearch: undefined } },
           held,
-          (window) => requestFor(squad, forwarded, window),
+          (window) => requestFor(squad, publicTeams, window),
         )?.baseRequest
       : undefined);
   const heldChipsForRepair = currentCapabilities?.chipsByEntry?.[String(squad.entry.entry_id)];
@@ -885,7 +880,7 @@ function Workspace({
       const next = await prepareConfirmedRun(
         { draft, held, plans, frozenWeeks: frozen, reference },
         squad,
-        forwarded,
+        publicTeams,
         capabilities,
         runId,
         client.prepareDeviceRun,
@@ -1296,7 +1291,7 @@ function Workspace({
             client={client}
             squad={squad}
             window={plans.window}
-            forwarded={forwarded}
+            publicTeams={publicTeams}
             reference={reference}
             disabled={
               editingLocked ||
@@ -1413,7 +1408,7 @@ function Workspace({
           state={{
             phase: "done",
             source: "api-cache",
-            request: requestFor(squad, forwarded, computed.selected.plan.window as 1 | 3),
+            request: requestFor(squad, publicTeams, computed.selected.plan.window as 1 | 3),
             envelope: {
               contract_version: "provisional_league_ui_v1",
               generated_at_utc: "2000-01-01T00:00:00Z",

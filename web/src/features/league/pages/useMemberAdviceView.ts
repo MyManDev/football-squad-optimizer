@@ -39,7 +39,7 @@ export function useMemberAdviceView(
   searchParams: URLSearchParams,
 ) {
   const view = squad.payload;
-  const { tree, forwarded = false } = useLeague();
+  const { tree } = useLeague();
   const adviceClient = useMemo(
     () => client ?? createAdviceClient(tree.entryAdvice),
     [client, tree],
@@ -53,11 +53,11 @@ export function useMemberAdviceView(
     index,
     capabilities,
   });
-  // A forwarded league's member is a public team to the service: the request names it so,
-  // and the service fetches and pins that team's inputs only when the member asks.
+  // Where the service knows the members as FPL's public teams, the request names the member
+  // so, and the service fetches and pins that team's inputs only when the member asks.
   const resolve = (params: URLSearchParams) => {
     const resolved = resolveSelection(params);
-    return forwarded
+    return tree.holds.publicTeams
       ? { ...resolved, request: { ...resolved.request, publicEntry: true } }
       : resolved;
   };

@@ -127,20 +127,8 @@ the commands and expected values.
 After closing, cached answers keep their keys and are served with `plan_data_id`
 stripped. The store retains `cache/plan-provenance/` and `runs/ledger.json`.
 A member with a grouped draft sees a notice and a disabled **Compute plans** until
-they clear its priority and total-limit settings. Closed-window `REPLY_REFUSED`
-responses count with rejected replies. [Observation counts](research/llmopt_one_week_observation.md)
-
-`POST /api/v1/llmopt/prompt` takes the member's message, the draft and the players, and
-returns the call the browser sends to the member's provider: `system`, `user`, `schema`,
-`schema_name` and `max_output_tokens`. The `user` text carries a shortlist of the players,
-not the whole roster. `POST /api/v1/llmopt/check` takes `{"request": ..., "reply": ...}`,
-rebuilds the shortlist and validates the reply. It can return a draft, a clarification or,
-when plan conversation is available, a selection from the current catalogue. An invalid
-reply can produce 422 `REPLY_REFUSED`. An accepted selection reuses the displayed plan.
-
-Both routes refuse with 400 `CREDENTIAL_REFUSED` any request carrying an `Authorization`,
-`x-api-key` or `x-goog-api-key` header, and allow 20 requests a minute per visitor each.
-The counts are per API process and are not kept across a restart.
+they clear its priority and total-limit settings.
+[Observation counts](research/llmopt_one_week_observation.md)
 
 ### VM data root selection
 

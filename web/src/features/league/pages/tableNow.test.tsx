@@ -17,6 +17,7 @@ import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fix
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { EXAMPLE_LEAGUE, exampleTree, withLeague } from "../../../testSupport/league";
+import { FORWARDED_HOLDINGS } from "../forwarded/forwardedTree";
 import { eventsQuery, forwardedKeys } from "../forwarded/reads";
 import { forwarder } from "../forwarder/client";
 import { LEAGUE_READ, leagueKeys } from "../queries";
@@ -454,7 +455,7 @@ describe("reading the table", () => {
     render(
       <QueryClientProvider client={client}>
         <LeagueContext.Provider
-          value={{ league: EXAMPLE_LEAGUE, tree: exampleTree, forwarded: true }}
+          value={{ league: EXAMPLE_LEAGUE, tree: { ...exampleTree, holds: FORWARDED_HOLDINGS } }}
         >
           <Week />
         </LeagueContext.Provider>

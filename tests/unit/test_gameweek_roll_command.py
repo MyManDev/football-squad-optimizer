@@ -16,6 +16,7 @@ from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.live import load_entry, read_season_rules
 from squadopt.platform.cli import EXIT_KNOWN_FAILURE, EXIT_OK, CliServices, main
 from squadopt.platform.runlog import configure_run_logging
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 COMMIT = "a" * 40
 NOW = datetime(2026, 9, 16, 12, 0, tzinfo=UTC)
@@ -49,6 +50,7 @@ def _world(tmp_path: Path) -> dict[str, Any]:
             snapshot_id=opening.snapshot_id,
         ),
         panel_builder=lambda root: _panel(),
+        capture_reader=FILE_CAPTURE_READER,
     )
     return {
         "workspace": tmp_path,
@@ -73,7 +75,7 @@ def _request(world: dict[str, Any], gameweek: int, snapshot_id: str) -> RollRequ
 
 
 def test_roll_reads_the_cap_and_the_deadline_from_the_capture(world: dict[str, Any]) -> None:
-    result = roll(_request(world, 2, world["later_id"]))
+    result = roll(_request(world, 2, world["later_id"]), capture_reader=FILE_CAPTURE_READER)
 
     rules = read_season_rules(
         read_snapshot(world["snapshot_root"], world["later_id"]), season=SEASON
@@ -103,14 +105,14 @@ def test_roll_reads_the_cap_and_the_deadline_from_the_capture(world: dict[str, A
 
 def test_a_capture_taken_before_the_deadline_is_refused(world: dict[str, Any]) -> None:
     with pytest.raises(DataError, match="has not passed"):
-        roll(_request(world, 2, world["opening_id"]))
+        roll(_request(world, 2, world["opening_id"]), capture_reader=FILE_CAPTURE_READER)
 
     assert not (world["ledger_root"] / SEASON / "gw02").exists()
 
 
 def test_a_gameweek_the_capture_does_not_list_is_refused(world: dict[str, Any]) -> None:
     with pytest.raises(DataError, match="lists no gameweek 3"):
-        roll(_request(world, 3, world["later_id"]))
+        roll(_request(world, 3, world["later_id"]), capture_reader=FILE_CAPTURE_READER)
 
 
 def test_a_request_without_a_reason_is_refused(world: dict[str, Any]) -> None:

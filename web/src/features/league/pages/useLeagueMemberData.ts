@@ -40,7 +40,8 @@ import { memberSelection } from "./memberSelection";
 export function useLeagueMemberData(entryParam: string | undefined, searchParams: URLSearchParams) {
   const entryId = Number(entryParam);
   const validEntryId = Number.isSafeInteger(entryId) && entryId > 0;
-  const { league, tree, forwarded = false } = useLeague();
+  const { league, tree } = useLeague();
+  const { publicTeams } = tree.holds;
   const squad = useEntrySquad(entryId, validEntryId);
   const membersQuery = useLeagueMembers();
   // The index says which files the producer wrote for this member; a missing or unreadable
@@ -78,12 +79,11 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
   // for another capture leaves the page on the published tree, never an error.
   const client = useMemo(() => createAdviceClient(tree.entryAdvice), [tree]);
   // A published league's capabilities are asked for the league the address names, in the
-  // same turn as the squad read; a forwarded league's wait for the squad, whose chips and
-  // snapshot they are read against.
-  const leagueId = forwarded ? squad.data?.payload.league_id : league.leagueId;
+  // same turn as the squad read; where the service knows the members as FPL's public teams
+  // they wait for the squad, whose chips and snapshot they are read against.
+  const leagueId = publicTeams ? squad.data?.payload.league_id : league.leagueId;
   const canAsk = client.readCapabilities !== undefined;
-  // A forwarded league's member is a public team to the service: its capabilities come
-  // from the public route, or, where that route does not answer, from what the page knows
+  // A public team's capabilities come from the service's public route, or, where that route does not answer, from what the page knows
   // the route computes (`publicEntryCapabilities`). The team's held chips are named by the
   // service only once its inputs are pinned, so until then the squad's own chip block
   // stands in for them.
@@ -91,18 +91,18 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
     queryKey: [
       "advice-capabilities",
       leagueId,
-      forwarded,
-      forwarded ? squad.data?.payload.source_snapshot_id : null,
+      publicTeams,
+      publicTeams ? squad.data?.payload.source_snapshot_id : null,
     ],
     queryFn: async ({ signal }) => {
-      if (!forwarded) return client.readCapabilities!(leagueId!, { signal });
+      if (!publicTeams) return client.readCapabilities!(leagueId!, { signal });
       const own = squad.data!.payload;
       const served = client.readPublicCapabilities
         ? await client.readPublicCapabilities(leagueId!, entryId, { signal })
         : null;
       return withHeldChips(served ?? publicEntryCapabilities(own), own);
     },
-    enabled: validEntryId && canAsk && leagueId !== undefined && (!forwarded || !!squad.data),
+    enabled: validEntryId && canAsk && leagueId !== undefined && (!publicTeams || !!squad.data),
     ...CAPABILITIES_READ,
   });
   const capabilities = squad.data

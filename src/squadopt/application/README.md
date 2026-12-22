@@ -170,7 +170,7 @@ ARCHITECTURE.md measures and schedules these; this list says where they are.
 - **Storage imports.** Modules here import the storage half of `squadopt.data` (captures,
   atomic writes, loaders) directly. The remedy is storage ports declared in `ports/`, with
   file adapters in `squadopt.platform.storage` (ADR 0011, decision 1). The contract "Use cases, domain records and features
-  import no storage or source module" holds them to today's imports: 89 edges from 30 modules,
+  import no storage or source module" holds them to today's imports: 47 edges from 19 modules,
   each an `ignore_imports` entry that may only go.
 - **File access.** 24 modules here read or write files themselves, among them
   `league_publication.py`, `league_views.py` and `site.py` (the published trees),

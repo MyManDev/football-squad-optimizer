@@ -25,6 +25,7 @@ import type { FplEntryBundle, FplLeagueStandings } from "../forwarder/documents"
 import { assertAdviceIndex, assertMembers } from "../publicationShape";
 import {
   defaultRivalOf,
+  FORWARDED_HOLDINGS,
   forwardedTree,
   standingsMembers,
   type ForwardedSources,
@@ -89,6 +90,14 @@ function sources(overrides: Partial<ForwardedSources> = {}): ForwardedSources {
     ...overrides,
   };
 }
+
+describe("what the tree holds", () => {
+  it("holds none of the site's suggestions, a board counted now, and members known as public teams", () => {
+    const tree = forwardedTree({ league: LEAGUE, table: TABLE_ENVELOPE, fixtures: null });
+    expect(tree.holds).toBe(FORWARDED_HOLDINGS);
+    expect(tree.holds).toEqual({ suggestions: false, liveBoard: true, publicTeams: true });
+  });
+});
 
 describe("retrying transient forwarded failures", () => {
   it("evicts a failed history read, coalesces its retry and retains the recovered season", async () => {

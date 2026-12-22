@@ -40,11 +40,11 @@ export const HELD_READ = {
  * read; every key names the league, so two leagues' documents never share a cache entry.
  */
 export const leagueKeys = {
-  restoredPlanCapabilities: (origin: string, forwarded: boolean, squad: EntrySquad) =>
+  restoredPlanCapabilities: (origin: string, publicTeams: boolean, squad: EntrySquad) =>
     [
       "llmopt-release",
       origin,
-      forwarded,
+      publicTeams,
       squad.league_id,
       squad.entry.entry_id,
       squad.source_snapshot_id,

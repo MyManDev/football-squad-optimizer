@@ -31,6 +31,7 @@ Two steps, because the solve must run the code that published the week:
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import sys
 import tempfile
@@ -38,7 +39,7 @@ from pathlib import Path
 
 
 def _solve(arguments: argparse.Namespace) -> int:
-    # Only names the solving commit already has: this step runs that commit's code.
+    # The operator runs this script with the publishing commit first on PYTHONPATH.
     from squadopt.application.league_publication import (
         LeaguePublicationRequest,
         prepare_tracked_baselines,
@@ -57,7 +58,12 @@ def _solve(arguments: argparse.Namespace) -> int:
             handoff_path=arguments.handoff,
             menu="device",
         )
-        baselines = prepare_tracked_baselines((request,))
+        options = {}
+        if "capture_reader" in inspect.signature(prepare_tracked_baselines).parameters:
+            from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
+
+            options["capture_reader"] = FILE_CAPTURE_READER
+        baselines = prepare_tracked_baselines((request,), **options)
     document = {
         "snapshot_id": baselines.snapshot_id,
         "records": {str(entry): record for entry, record in sorted(baselines.records.items())},

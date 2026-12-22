@@ -17,8 +17,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from squadopt.application.views import LedgerView, PlayerView, _View
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD
-from squadopt.data.snapshots import CapturedSnapshot
 
 DIFFERENTIAL_OWNERSHIP_PERCENT = 10.0
 """At or below this ownership a starter is a differential: most of the field does not have him."""
