@@ -30,6 +30,7 @@ import { FIXTURES_QUERY } from "../../fixtures/data";
 import { createLeagueTree } from "../data";
 import type { PublishedLeague } from "../directory";
 import { forwardedKeys } from "../forwarded/reads";
+import { squadFromBundle } from "../forwarder/squadReads";
 import { LeagueContext } from "../LeagueContext";
 import { leagueKeys } from "../queries";
 import { readPlayerFigures } from "./playerFigures";
@@ -78,9 +79,14 @@ function screenWhere(matching: string) {
   });
 }
 
-function spied(forwarder = xrayForwarder()) {
+/** Squads are read through the bundle spy, one member at a time (`squadFromBundle`). */
+function spied(
+  forwarder: Pick<ReturnType<typeof xrayForwarder>, "entryBundle" | "liveWeek"> = xrayForwarder(),
+) {
+  const entryBundle = vi.fn(forwarder.entryBundle);
   return {
-    entryBundle: vi.fn(forwarder.entryBundle),
+    entryBundle,
+    weekSquad: vi.fn(squadFromBundle(entryBundle)),
     liveWeek: vi.fn(forwarder.liveWeek),
   };
 }
