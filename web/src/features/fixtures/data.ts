@@ -1,4 +1,4 @@
-import { type QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { discardBody, withRequestDeadline } from "../../data/request";
 import type { Fixture, FixtureGameweek, FixturesPayload } from "./types";
 
