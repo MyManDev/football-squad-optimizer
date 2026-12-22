@@ -293,3 +293,35 @@ The site's reader, a change of its own, takes this route where the Worker serves
 seasons one by one where an older Worker answers 404, so the two can be released in either
 order. The terms note (D4) is unchanged: every document is relayed per request and kept
 only as long as before, and no entry id is logged.
+
+## 2026-12-22: several squads of one week in one read
+
+Lig Röntgeni draws a league's squads for the week shown and the week before. A league the site
+does not publish reads each member's fifteen from a bundle (2026-11-07 above): two bundles per
+member, each six or more of FPL's documents, and on a full standings page a hundred requests
+that the zone's rate rule spreads over several of its ten-second windows, so a fifty-team league
+waited about twelve seconds for the page on 2026-12-06. The page needs only the fifteen of each
+week, so one GET route joins the allowlist under the same rules:
+
+| Route | Answers | Upstream reads |
+| --- | --- | --- |
+| `/api/v1/fpl/squads?gw={started week}&entries={1 to 10 ids}` | [`fpl_week_squads_v1`](../../contracts/fpl_week_squads_v1.md): each entry's picks of that week, trimmed as a bundle trims them, or that FPL has none, or that they could not be read | `entry/{entry}/event/{gw}/picks/` for each entry whose copy is not held, and the week's fixtures once when it is the week being played |
+
+As with seasons, the browser names the entries from the standings page it already read. Each
+entry's picks of a week are kept under a copy of their own (`picks/{entry}/{gw}`), with the
+bundle's lifetimes: until the next deadline once the week is settled, ten minutes while it is
+played, since FPL moves automatic substitutions into the picks until its fixtures are finished.
+A week that has not started is refused as a whole with `week_not_started`, a word of its own so
+the site never takes it for an older Worker's 404 for the route, and nothing is kept for it.
+FPL's 404 for a picks read is read defensively: the entry is read then, and only an entry FPL
+does not have, or one that joined after the week, is kept as having no squad; a 404 for a week
+the entry played is FPL failing, served from the last good copy or marked unavailable. Ten entries cost
+at most 44 of the 50 subrequests a Free plan request may make, counted by the node tests, and
+`MAX_SQUADS_PER_READ` is the one number to lower if the route's CPU comes near the plan's
+10 ms after its first deploy.
+
+A league of fifty then reads its two weeks of squads in ten requests instead of a hundred, all
+inside one window of the rule. The site's reader, a change of its own, takes the route where
+the Worker serves it and reads bundles one by one where an older Worker answers 404, so the two
+can be released in either order. The terms note (D4) is unchanged: every document is relayed
+per request and kept only as long as before, and no entry id is logged.

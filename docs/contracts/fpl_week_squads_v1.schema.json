@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FPL week squads v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "gameweek",
+    "source_time",
+    "squads"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "fpl_week_squads_v1"
+    },
+    "gameweek": {
+      "$ref": "#/$defs/gameweek"
+    },
+    "source_time": {
+      "$ref": "#/$defs/sourceTime"
+    },
+    "squads": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/held"
+          },
+          {
+            "$ref": "#/$defs/none"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "gameweek": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 38
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sourceTime": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$"
+    },
+    "picks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "active_chip",
+        "automatic_subs",
+        "entry_history",
+        "picks"
+      ],
+      "properties": {
+        "active_chip": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "automatic_subs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entry",
+              "event",
+              "element_in",
+              "element_out"
+            ],
+            "properties": {
+              "entry": {
+                "$ref": "#/$defs/id"
+              },
+              "event": {
+                "$ref": "#/$defs/gameweek"
+              },
+              "element_in": {
+                "$ref": "#/$defs/id"
+              },
+              "element_out": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        },
+        "entry_history": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event",
+            "bank",
+            "value"
+          ],
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/gameweek"
+            },
+            "bank": {
+              "$ref": "#/$defs/count"
+            },
+            "value": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        },
+        "picks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "element",
+              "position",
+              "multiplier",
+              "is_captain",
+              "is_vice_captain"
+            ],
+            "properties": {
+              "element": {
+                "$ref": "#/$defs/id"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "multiplier": {
+                "$ref": "#/$defs/count"
+              },
+              "is_captain": {
+                "type": "boolean"
+              },
+              "is_vice_captain": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "held": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry",
+        "status",
+        "copy",
+        "picks"
+      ],
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "copy": {
+          "enum": [
+            "miss",
+            "hit",
+            "last-good"
+          ]
+        },
+        "picks": {
+          "$ref": "#/$defs/picks"
+        }
+      }
+    },
+    "none": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry",
+        "status",
+        "copy",
+        "picks"
+      ],
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "not_found",
+            "unavailable"
+          ]
+        },
+        "copy": {
+          "type": "null"
+        },
+        "picks": {
+          "type": "null"
+        }
+      }
+    }
+  }
+}
