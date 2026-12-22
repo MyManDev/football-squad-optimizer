@@ -31,6 +31,7 @@ from squadopt.application.site_publication import (
 from squadopt.contracts.run_logs import LOG_ROOT_NAME
 from squadopt.data.errors import DataError
 from squadopt.live import LedgerError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HANDOFF_ROOT = REPOSITORY_ROOT / "data" / "handoffs"
@@ -83,7 +84,8 @@ def main() -> int:
                 include_status=not arguments.no_status,
                 include_league=not arguments.no_league,
                 horizon_manifest=arguments.horizon_manifest,
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
         report = result.report
     except SiteSeasonUnavailableError as error:

@@ -79,6 +79,7 @@ from squadopt.platform.publication_workers import (
 from squadopt.platform.publication_workers import (
     pool_mapper as pool_mapper,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -262,7 +263,9 @@ def main() -> int:
             "build writes none (the weekly run's --record-advice or --publish does)."
         )
         snapshot_root = Path(arguments.snapshot_root)
-        snapshot_id = resolve_live_snapshot_id(snapshot_root, arguments.snapshot_id)
+        snapshot_id = resolve_live_snapshot_id(
+            snapshot_root, arguments.snapshot_id, capture_reader=FILE_CAPTURE_READER
+        )
         request = LeaguePublicationRequest(
             snapshot_root=snapshot_root,
             snapshot_id=snapshot_id,
@@ -285,7 +288,7 @@ def main() -> int:
                 else None
             ),
         )
-        prepared = prepare_league_publication(request)
+        prepared = prepare_league_publication(request, capture_reader=FILE_CAPTURE_READER)
         _capture_note(prepared)
         if arguments.dry_run:
             print("Dry run: nothing written.")
@@ -316,7 +319,11 @@ def main() -> int:
             native_windows=not arguments.cp_sat_windows,
         ) as mapper:
             result = publish_prepared_league(
-                prepared, mapper=mapper, beside=beside, league_documents=LEAGUE_DOCUMENTS
+                prepared,
+                mapper=mapper,
+                beside=beside,
+                league_documents=LEAGUE_DOCUMENTS,
+                capture_reader=FILE_CAPTURE_READER,
             )
         report = result.report
         out_dir = league_tree_dir(request.out_dir / "data", request.league_id)

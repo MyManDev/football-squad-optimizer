@@ -38,6 +38,7 @@ from squadopt.evaluation.live_series import (
     read_live_series,
 )
 from squadopt.evaluation.models import EvaluationValidationError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SEASON = "2026-27"
 DEADLINE = "2026-09-12T10:00:00Z"
@@ -156,7 +157,7 @@ def _baseline(**kwargs: Any) -> dict[str, Any]:
     "fault",
     [
         pytest.param({"league_id": 352490}, id="league"),
-        pytest.param({"season": "2025-26"}, id="season"),
+        pytest.param({"season": "2024-25"}, id="season"),
         pytest.param({"gameweek": 5}, id="gameweek"),
         pytest.param({"entry_id": 102}, id="entry"),
         pytest.param({"player_id_space": "fpl_element_id"}, id="player-id-space"),
@@ -283,7 +284,9 @@ def test_a_second_league_walk_keeps_the_weeks_the_baseline_store_holds(tmp_path:
         entry_ids=[101],
         published={(101, 4): "capture-b"},
     )
-    weeks = review.review_member_weeks(**walk, baseline_record_root=baselines)[101]
+    weeks = review.review_member_weeks(
+        **walk, baseline_record_root=baselines, capture_reader=FILE_CAPTURE_READER
+    )[101]
     assert [(week.gameweek, week.status) for week in weeks] == [
         (4, "available"),
         (3, "unavailable"),
@@ -292,7 +295,7 @@ def test_a_second_league_walk_keeps_the_weeks_the_baseline_store_holds(tmp_path:
     assert weeks[1].reason == "no_pre_deadline_record"
     # Without the baseline store the only record is another league's, so the week is not
     # this league's at all.
-    assert review.review_member_weeks(**walk)[101] == ()
+    assert review.review_member_weeks(**walk, capture_reader=FILE_CAPTURE_READER)[101] == ()
 
 
 def test_a_baseline_directory_keeps_its_week_beside_another_leagues_record(
@@ -329,7 +332,10 @@ def test_a_baseline_directory_keeps_its_week_beside_another_leagues_record(
     )
     found: set[tuple[int, int]] = set()
     weeks = review.review_member_weeks(
-        **walk, baseline_record_root=baselines, other_league_weeks=found
+        **walk,
+        baseline_record_root=baselines,
+        other_league_weeks=found,
+        capture_reader=FILE_CAPTURE_READER,
     )[101]
     assert [(week.gameweek, week.status) for week in weeks] == [
         (4, "available"),
@@ -338,7 +344,12 @@ def test_a_baseline_directory_keeps_its_week_beside_another_leagues_record(
     assert weeks[1].reason == "no_pre_deadline_record"
     assert found == set()
     # Without the baseline store the only record of week 3 is another league's.
-    assert review.review_member_weeks(**walk, other_league_weeks=found)[101] == ()
+    assert (
+        review.review_member_weeks(
+            **walk, other_league_weeks=found, capture_reader=FILE_CAPTURE_READER
+        )[101]
+        == ()
+    )
     assert found == {(101, 3)}
 
 
@@ -631,6 +642,7 @@ def test_the_history_shows_the_published_record_and_no_record_the_site_never_car
         entry_ids=[101, 202],
         out_dir=league,
         published=review.published_advice_captures(league),
+        capture_reader=FILE_CAPTURE_READER,
     )
     weeks = {
         path.stem: json.loads(path.read_text(encoding="utf-8"))["payload"]["weeks"]
@@ -938,6 +950,7 @@ def test_publication_is_bounded_by_capture_and_never_mutates_inputs(tmp_path: Pa
         entry_ids=[101, 202],
         out_dir=tmp_path / "out",
         published={(101, 4): "capture-a"},
+        capture_reader=FILE_CAPTURE_READER,
     )
     member = json.loads(written[0].read_text())
     assert member["payload"]["weeks"][0]["status"] == "unsettled"
@@ -968,6 +981,7 @@ def test_invalid_league_identities_are_rejected(tmp_path: Path, league_id) -> No
             entry_ids=[101],
             out_dir=tmp_path / "out",
             published={},
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -985,6 +999,7 @@ def test_second_league_history_uses_its_own_record_identity(tmp_path: Path) -> N
         entry_ids=[101, 202],
         out_dir=tmp_path / "out",
         published={(101, 4): "capture-a"},
+        capture_reader=FILE_CAPTURE_READER,
     )
     first = json.loads(written[0].read_text())
     assert first["payload"]["league_id"] == 755941
@@ -1018,6 +1033,7 @@ def test_a_rerender_keeps_every_week_or_refuses_before_any_history_changes(tmp_p
             entry_ids=[101, 202],
             out_dir=tmp_path / "out",
             published=shown_everywhere((101, 202), (3, 4)),
+            capture_reader=FILE_CAPTURE_READER,
         )
     assert {path: path.read_bytes() for path in paths} == before
 
@@ -1041,6 +1057,7 @@ def test_a_week_published_before_the_check_is_replaced_by_its_checked_figures(
             entry_ids=[101],
             out_dir=tmp_path / "out",
             published=shown_everywhere((101,), (4,)),
+            capture_reader=FILE_CAPTURE_READER,
         )
         document = json.loads(path.read_text(encoding="utf-8"))
         jsonschema.validate(
@@ -1095,7 +1112,7 @@ def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_eit
         out_dir=tmp_path / "out",
         published=shown_everywhere((101, 202), (3, 4)),
     )
-    review.publish_suggestion_histories(**arguments)
+    review.publish_suggestion_histories(**arguments, capture_reader=FILE_CAPTURE_READER)
     assert {path: path.read_bytes() for path in paths} == before
     for entry in (101, 202):
         record_member_advice(
@@ -1111,7 +1128,7 @@ def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_eit
         tmp_path / "snapshots", events={3: True, 4: True, 5: False}
     )
     arguments["published"] = shown_everywhere((101, 202), (3, 4, 5))
-    outputs = review.publish_suggestion_histories(**arguments)
+    outputs = review.publish_suggestion_histories(**arguments, capture_reader=FILE_CAPTURE_READER)
     after = {path: path.read_bytes() for path in outputs}
     for entry in (101, 202):
         history = json.loads((tmp_path / f"out/history/{entry}.json").read_bytes())
@@ -1119,7 +1136,8 @@ def test_baseline_store_keeps_legacy_bytes_then_adds_a_week_without_dropping_eit
     # Losing the new store is as serious as losing an old archive week.
     with pytest.raises(review.SuggestionEvaluationError, match="history would drop"):
         review.publish_suggestion_histories(
-            **{**arguments, "baseline_record_root": tmp_path / "missing-baselines"}
+            **{**arguments, "baseline_record_root": tmp_path / "missing-baselines"},
+            capture_reader=FILE_CAPTURE_READER,
         )
     assert {path: path.read_bytes() for path in outputs} == after
 
@@ -1137,6 +1155,7 @@ def second_league(
         entry_ids=entry_ids,
         out_dir=tmp_path / "second",
         published=shown_everywhere(entry_ids, (3, 4)),
+        capture_reader=FILE_CAPTURE_READER,
     )
     payloads = [
         json.loads(path.read_text(encoding="utf-8"))["payload"]
@@ -1189,6 +1208,7 @@ def test_a_week_both_leagues_recorded_reads_each_leagues_own_record(tmp_path: Pa
             league_id=league_id,
             entry_ids=[101],
             published={(101, 4): capture},
+            capture_reader=FILE_CAPTURE_READER,
         )[101]
         assert (week.status, week.advice_snapshot_id) == ("available", capture)
         assert week.advice_sha256 == digest * 64
@@ -1221,6 +1241,7 @@ def test_a_record_unsound_beyond_its_league_keeps_its_week(
         season=SEASON,
         league_id=755941,
         entry_ids=[101],
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert [(week.gameweek, week.reason) for week in reviews[101]] == [(4, "invalid_record")]
 
@@ -1265,6 +1286,7 @@ def test_a_member_week_holding_no_record_is_the_recording_leagues_week(
         entry_ids=[101],
         published=shown_everywhere([101], (3, 4)),
         other_league_weeks=other_league_weeks,
+        capture_reader=FILE_CAPTURE_READER,
     )
     weeks = [(week.gameweek, week.status, week.reason) for week in reviews[101]]
     # The publisher's own rule decides which league records, so the two cannot drift apart.
@@ -1299,6 +1321,7 @@ def test_the_recording_league_and_the_readers_default_come_from_the_league_list(
                 league_id=league_id,
                 entry_ids=[101],
                 published=shown_everywhere([101], (3, 4)),
+                capture_reader=FILE_CAPTURE_READER,
             )[101]
         ]
         for league_id in (352490, 755941)
@@ -1584,6 +1607,7 @@ def reviewed(
         season=SEASON,
         league_id=352490,
         entry_ids=entry_ids,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
 
@@ -1643,6 +1667,7 @@ def test_the_record_as_it_stands_today_refuses_rather_than_reporting_zero(
         season=SEASON,
         league_id=352490,
         entry_ids=entry_ids,
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert isinstance(reading, NotYetEstimable)
     assert (reading.reason, reading.member_weeks, reading.weeks) == (
@@ -1677,6 +1702,7 @@ def test_the_published_document_is_the_reviews_it_serializes(tmp_path: Path) -> 
         entry_ids=[101, 202],
         out_dir=tmp_path / "out",
         published=shown_everywhere((101, 202), (3, 4)),
+        capture_reader=FILE_CAPTURE_READER,
     )
     assert [path.name for path in written] == ["101.json", "202.json", "series-horizon.json"]
     assert [week.gameweek for week in reviews[101]] == [4, 3]  # Newest week first.
@@ -1799,6 +1825,7 @@ def published(
         entry_ids=[101, 202],
         out_dir=tmp_path / "out",
         published=shown_everywhere((101, 202), (3, 4)) if shown is None else shown,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
 
@@ -1865,6 +1892,7 @@ def test_an_unsupportable_record_publishes_no_horizon_and_clears_a_stale_one(
         entry_ids=entry_ids,
         out_dir=out_dir,
         published=shown_everywhere(entry_ids, (4,)),
+        capture_reader=FILE_CAPTURE_READER,
     )
     # Publishing nothing is the true statement, and the page already renders "not yet" for an
     # absent document. A target measured on a record that no longer stands does not stay put.
@@ -2089,6 +2117,7 @@ def test_a_week_with_no_advice_gets_a_row_with_the_members_own_score(tmp_path: P
         league_id=352490,
         entry_ids=[101],
         published=shown_everywhere([101], (3, 5)),
+        capture_reader=FILE_CAPTURE_READER,
     )[101]
     assert [(week.gameweek, week.status, week.reason) for week in weeks] == [
         (5, "available", None),

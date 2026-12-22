@@ -9,6 +9,7 @@ from scripts._phase_e_shadow_live import make_live_shadow_hook
 
 from squadopt.application import DecideRequest, decide
 from squadopt.data import DataError
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.scenarios import ScenarioError
 
 
@@ -50,6 +51,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 mode="live",
             ),
             phase_e_shadow=hook,
+            capture_reader=FILE_CAPTURE_READER,
         )
     except (DataError, ScenarioError, ValueError, OSError) as error:
         print(f"E4 refused: {error}", file=sys.stderr)

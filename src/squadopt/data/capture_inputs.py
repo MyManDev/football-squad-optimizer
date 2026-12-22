@@ -24,6 +24,7 @@ from squadopt.contracts.handoff_versions import (
     IN_SEASON_MODEL_VERSION,
     PROJECTION_HANDOFF_CONTRACT_VERSION,
 )
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataSourceError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -33,7 +34,6 @@ from squadopt.data.payloads.fpl_live import (
     next_open_deadline,
     player_snapshot,
 )
-from squadopt.data.snapshots import CapturedSnapshot
 from squadopt.data.sources.fpl_information import FplInformation, captured_fpl_information
 from squadopt.data.timestamps import as_instant
 
