@@ -17,14 +17,14 @@ import {
 } from "../../../lib/leagueAddresses";
 import { useForwardedLeague, type ForwardedScoring } from "../forwarded/ForwardedLeagueContext";
 import { tableRows } from "../forwarder/documents";
-import { useForwardedStandings, useForwardedStandingsPages } from "../forwarded/reads";
+import { useForwardedStandings, useForwardedStandingsPages } from "../forwarded/useForwardedReads";
 import {
   useClaimedEntry,
   useLeagueIdentity,
   type Roster,
   type RosterEntry,
 } from "../identity/useLeagueIdentity";
-import { useLeagueMembers } from "../queries";
+import { useLeagueMembers } from "../useLeagueReads";
 import type { HumanEntryView, LeagueMembers } from "../types";
 import { prefetchMemberReads } from "../prefetch";
 import { useLeague } from "../useLeague";

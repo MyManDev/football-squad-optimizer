@@ -18,7 +18,7 @@ import { useMemo } from "react";
 
 import { clubCodesFromFixtures, type ClubCodes } from "../../../lib/clubs";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
 import { forwarder as siteForwarder } from "../forwarder/client";
 import { weekPoints, liveWeekQuery, ForwarderRefused } from "../forwarded/reads";

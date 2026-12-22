@@ -45,6 +45,16 @@ Runtime validators import only the shared errors and types, never the loader tha
 them. Shared page types use type-only imports. This keeps validation and type definitions
 from introducing a runtime cycle back to routing, requests or views.
 
+Two more layers are held the same way (`architecture.test.ts`, rules 5 and 6). A module that
+draws nothing (`.ts`) imports no module that draws (`.tsx`) other than as a type. A plain
+module that defines no hook imports no module that defines one other than as a type: the
+rules, reads and figures a page draws from stay plain functions, usable without React. Where
+a module held both a hook and the plain functions it is built on, the hook moved to a module
+of its own: `advice/useDeadlineClock.ts`, `advice/useAdviceJob.ts` (its plain half is
+`advice/adviceJob.ts`), `livePlayers/useLivePlayers.ts`, `llmopt/usePlanJobs.ts`,
+`useLeagueReads.ts` beside `queries.ts`, `forwarded/useForwardedReads.ts` beside
+`forwarded/reads.ts`, and `features/fixtures/useFixtures.ts` beside its loader.
+
 Existing tests retain their `LeagueMemberPage` / `LeagueMemberView` and data-error imports.
 The member, identity, index, advice, request, error, cost, lineup and window suites exercise
 those compatibility paths. Rendering and state/validator statements are also compared with

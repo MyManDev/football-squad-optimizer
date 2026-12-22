@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useLanguage } from "../../../i18n/context";
-import type { ComputePhase } from "../advice/useAdviceJob";
+import type { ComputePhase } from "../advice/adviceJob";
 import { LLMOPT_COPY } from "./copy";
 import { summarizeRevision, type PlanRevision } from "./planRevision";
 import { RevisionComparison } from "./RevisionComparison";

@@ -9,7 +9,7 @@ import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtu
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { stubTree, withLeague } from "../../../testSupport/league";
 import type { AdviceRequest } from "../advice/adviceClient";
-import type { ComputePhase } from "../advice/useAdviceJob";
+import type { ComputePhase } from "../advice/adviceJob";
 import { leagueKeys } from "../queries";
 import { FIXTURES_QUERY } from "../../fixtures/data";
 import { LLMOPT_COPY } from "./copy";

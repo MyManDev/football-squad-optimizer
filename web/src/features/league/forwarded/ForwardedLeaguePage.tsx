@@ -8,13 +8,14 @@ import { points } from "../../../lib/format";
 import { memberAddress } from "../../../lib/leagueAddresses";
 import { ScoreboardSection } from "../components/ScoreboardCard";
 import { LeagueContext } from "../LeagueContext";
-import { useLeagueMembers, useLeagueScoreboard } from "../queries";
+import { useLeagueMembers, useLeagueScoreboard } from "../useLeagueReads";
 import { leagueRace } from "../race/leagueRace";
 import { usePlayedBoard } from "../pages/usePlayedBoard";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";
 import { useForwardedLeague } from "./ForwardedLeagueContext";
 import { MAX_STANDINGS_PAGE, type FplH2hSide } from "../forwarder/documents";
-import { standingsPage, useForwardedMatches, useForwardedStandings } from "./reads";
+import { standingsPage } from "./reads";
+import { useForwardedMatches, useForwardedStandings } from "./useForwardedReads";
 import styles from "./ForwardedLeaguePage.module.css";
 
 /**

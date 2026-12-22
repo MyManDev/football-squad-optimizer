@@ -18,16 +18,18 @@ import { useLanguage } from "../../../i18n/context";
 import { money } from "../../../lib/format";
 import { entryAddress, memberAddress } from "../../../lib/leagueAddresses";
 import { openPlanWeek, weekState } from "../../../lib/weekState";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import { capabilitiesForPage, llmoptEnabledForWindow } from "../advice/adviceCapabilities";
 import { createAdviceClient } from "../advice/adviceClient";
 import { deviceAdviceClient } from "../device/adviceClient";
 import { shownPriorityReference } from "../device/priorityWitness";
 import { confirmationProblem, prepareConfirmedRun } from "./releaseRun";
-import { gameweekDeadline, useDeadlineClock } from "../advice/deadline";
-import type { ComputePhase } from "../advice/useAdviceJob";
+import { gameweekDeadline } from "../advice/deadline";
+import { useDeadlineClock } from "../advice/useDeadlineClock";
+import type { ComputePhase } from "../advice/adviceJob";
 import { priorityOutcomes } from "../advice/preferenceBundle";
-import { LEAGUE_READ, useEntrySquad, useRestoredPlanCapabilities } from "../queries";
+import { LEAGUE_READ } from "../queries";
+import { useEntrySquad, useRestoredPlanCapabilities } from "../useLeagueReads";
 import type { EntryAdvice, EntrySquad } from "../types";
 import { useLeague } from "../useLeague";
 import { combinedCandidates, prepareCombined } from "./combinedPlan";
@@ -80,9 +82,9 @@ import {
   followupRequests,
   isWorking,
   restoredSlot,
-  usePlanJobs,
   type JobControls,
 } from "./planSlots";
+import { usePlanJobs } from "./usePlanJobs";
 import { RevisionComparison } from "./RevisionComparison";
 import { RuleEditor } from "./RuleEditor";
 import { ScenarioComparison } from "./ScenarioComparison";

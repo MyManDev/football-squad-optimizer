@@ -41,7 +41,7 @@ import { availableWeek, type WeekEvent } from "../../../lib/weekState";
 import { memberTopBar } from "../pages/memberWeekPolicy";
 import { TopWeek } from "../pages/MemberTopBar";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import type { FixturesPayload } from "../../fixtures/types";
 import { GoalMomentLayer } from "../../liveScore/GoalMoment";
 import {
@@ -54,7 +54,8 @@ import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
 import { defaultRivalOf } from "../forwarded/forwardedTree";
 import { forwarder as siteForwarder } from "../forwarder/client";
 import { useClaimedEntry } from "../identity/useLeagueIdentity";
-import { LEAGUE_READ, leagueKeys, useEntrySquad, useLeagueScoreboard } from "../queries";
+import { LEAGUE_READ, leagueKeys } from "../queries";
+import { useEntrySquad, useLeagueScoreboard } from "../useLeagueReads";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
 import { useCoverGone } from "../../liveScore/openingCover";

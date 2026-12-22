@@ -7,9 +7,10 @@ import { EmptyState } from "../../../design/components/EmptyState";
 import { useShellLayout } from "../../../design/shell/layout";
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import type { FixturesPayload } from "../../fixtures/types";
-import { gameweekDeadline, useMinuteClock } from "../advice/deadline";
+import { gameweekDeadline } from "../advice/deadline";
+import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { ChipBoxes } from "../chips/ChipBoxes";
 import { CHIP_CALENDAR_COPY } from "../chips/chipCalendarCopy";
 import { useChipsLeft, type ChipsLeft } from "../chips/useChipsLeft";
@@ -22,7 +23,7 @@ import { leagueRace } from "../race/leagueRace";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";
 import { LeagueDataMissing } from "../data";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import { useEntrySquad, useLeagueMembers, useLeagueScoreboard } from "../queries";
+import { useEntrySquad, useLeagueMembers, useLeagueScoreboard } from "../useLeagueReads";
 import { follower, gapToLeader, leaderTotal, netWeekPoints } from "../standing";
 import type {
   EntrySquad,

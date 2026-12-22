@@ -4,8 +4,6 @@
  * bundle for that table's gameweek. Each spreads the league feature's read policy.
  */
 
-import { useQueries, useQuery } from "@tanstack/react-query";
-
 import type { WeekLive } from "../../liveScore/weekLive";
 import { loadDevicePlanTable } from "../data";
 import { loadLeagueDirectory, type DevicePlanTableRef, type LeagueDirectory } from "../directory";
@@ -13,21 +11,13 @@ import {
   entryBundle,
   entrySeason,
   events,
-  h2hMatches,
-  h2hStandings,
   liveWeek,
-  standings,
   type ForwarderClient,
   type ForwarderReason,
   type StandingsReason,
 } from "../forwarder/client";
-import {
-  MAX_STANDINGS_PAGE,
-  type ForwardedTable,
-  type FplH2hMatches,
-} from "../forwarder/documents";
-import type { ForwardedScoring } from "./ForwardedLeagueContext";
-import { LEAGUE_READ, leagueKeys } from "../queries";
+import { MAX_STANDINGS_PAGE } from "../forwarder/documents";
+import { leagueKeys } from "../queries";
 
 /** The forwarded reads' cache keys, each naming its league, entry or table. */
 export const forwardedKeys = {
@@ -74,53 +64,6 @@ export function leagueRefusal(reason: StandingsReason | ForwarderReason): League
 /** Why a read that failed failed, as a forwarder reason; `network` for anything else. */
 export function refusalOf(error: unknown): ForwarderReason {
   return error instanceof ForwarderRefused ? error.reason : "network";
-}
-
-/**
- * One requested page of a league's table. The gate and table share page 1; browsing never
- * downloads the intervening pages or every member of a large league. `leagueId` null reads
- * nothing. `scoring` names which table: the gate asks for "auto", the classic table first
- * and, where the forwarder names a head-to-head league, that league's own table.
- */
-export function useForwardedStandings(
-  leagueId: number | null,
-  page = 1,
-  scoring: ForwardedScoring | "auto" = "classic",
-) {
-  return useQuery({
-    queryKey: forwardedKeys.standings(leagueId ?? 0, page),
-    queryFn: async ({ signal }): Promise<ForwardedTable> => {
-      if (scoring !== "h2h") {
-        const classic = await standings(leagueId!, page, { signal });
-        if (classic.ok) return classic.document;
-        if (scoring === "classic" || classic.reason !== "head_to_head_league") {
-          throw new ForwarderRefused(classic.reason);
-        }
-      }
-      const cup = await h2hStandings(leagueId!, page, { signal });
-      // A head-to-head league whose own table the forwarder cannot serve yet is still named
-      // as head-to-head, so the entry form says what it always said of one.
-      if (!cup.ok)
-        throw new ForwarderRefused(scoring === "auto" ? "head_to_head_league" : cup.reason);
-      return cup.document;
-    },
-    enabled: leagueId !== null,
-    ...LEAGUE_READ,
-  });
-}
-
-/** One page of a head-to-head league's pairings for one gameweek; nothing for a null league. */
-export function useForwardedMatches(leagueId: number | null, gameweek: number | null, page = 1) {
-  return useQuery({
-    queryKey: forwardedKeys.matches(leagueId ?? 0, gameweek ?? 0, page),
-    queryFn: async ({ signal }): Promise<FplH2hMatches> => {
-      const read = await h2hMatches(leagueId!, gameweek!, page, { signal });
-      if (!read.ok) throw new ForwarderRefused(read.reason);
-      return read.document;
-    },
-    enabled: leagueId !== null && gameweek !== null,
-    ...LEAGUE_READ,
-  });
 }
 
 /** A URL/history page is bounded before it can become a forwarder request. */
@@ -246,50 +189,4 @@ export function eventsQuery(season: string, read: ForwarderClient["events"] = ev
 /** The per-player totals shown by the league X-ray and its forecast tab. */
 export function weekPoints(week: WeekLive) {
   return new Map(week.elements.map((row) => [row.element_id, row.points]));
-}
-
-/** The published directory, under the key the league gate reads it by. */
-export function useDirectory(enabled = true) {
-  return useQuery({ ...directoryQuery(), enabled, ...LEAGUE_READ });
-}
-
-/** The capture's own table a directory line names: null where it cannot be read as one. */
-export function useCaptureTable(table: DevicePlanTableRef | null) {
-  return useQuery({ ...captureTableQuery(table), enabled: table !== null, ...LEAGUE_READ });
-}
-
-/** One entry's bundle for the table's gameweek, as the forwarder answers it. */
-export function useEntryBundle(entryId: number, gameweek: number | null) {
-  return useQuery({
-    ...entryBundleQuery(entryId, gameweek),
-    enabled: gameweek !== null && Number.isSafeInteger(entryId) && entryId > 0,
-    ...LEAGUE_READ,
-  });
-}
-
-/**
- * The standings pages `pages` names, each under the key the single read uses, so a page the
- * gate or table already holds is not read again. The member step reads pages 2 onward this
- * way while a visitor looks for their name beyond page 1. Each page's read fails on its own.
- */
-export function useForwardedStandingsPages(
-  leagueId: number | null,
-  pages: readonly number[],
-  scoring: ForwardedScoring = "classic",
-) {
-  return useQueries({
-    queries: pages.map((page) => ({
-      queryKey: forwardedKeys.standings(leagueId ?? 0, page),
-      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ForwardedTable> => {
-        const read =
-          scoring === "h2h"
-            ? await h2hStandings(leagueId!, page, { signal })
-            : await standings(leagueId!, page, { signal });
-        if (!read.ok) throw new ForwarderRefused(read.reason);
-        return read.document;
-      },
-      enabled: leagueId !== null,
-      ...LEAGUE_READ,
-    })),
-  });
 }

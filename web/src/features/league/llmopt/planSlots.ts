@@ -1,16 +1,8 @@
-import { useMemo } from "react";
-
-import type { AdviceClient } from "../advice/adviceClient";
 import { checkedPreferences, holdsOpeningTransfers } from "../advice/decisionPreferences";
-import {
-  sameAdviceRequest,
-  useAdviceJob,
-  type AdviceJob,
-  type ComputePhase,
-} from "../advice/useAdviceJob";
+import { sameAdviceRequest, type AdviceJob, type ComputePhase } from "../advice/adviceJob";
 import type { EntryAdvice } from "../types";
-import { delayedBuyPreferences } from "./planPaths";
 import { openingAlternatives } from "./planComparison";
+import { delayedBuyPreferences } from "./planPaths";
 import type { PlanRequest, PlanRun } from "./planRun";
 import type { ALTERNATIVE_COUNT, StartedAlternative } from "./planSession";
 
@@ -18,7 +10,9 @@ import type { ALTERNATIVE_COUNT, StartedAlternative } from "./planSession";
 export const ALTERNATIVE_SLOTS = ["first", "second"] as const satisfies readonly string[] & {
   length: typeof ALTERNATIVE_COUNT;
 };
+
 export type AlternativeSlot = (typeof ALTERNATIVE_SLOTS)[number];
+
 /** The base plan, the alternatives, and the plan with all accepted preferences. */
 export type SlotName = "base" | AlternativeSlot | "combined";
 
@@ -32,46 +26,6 @@ export interface PlanJobs {
 
 export function isWorking(phase: ComputePhase["phase"]) {
   return phase === "requesting" || phase === "waiting";
-}
-
-function useControls({ compute, resume, readCached, reset }: AdviceJob): JobControls {
-  return useMemo(
-    () => ({ compute, resume, readCached, reset }),
-    [compute, resume, readCached, reset],
-  );
-}
-
-/**
- * One advice job per named slot, mounted in a fixed order: base, the alternatives, then the
- * plan with all preferences.
- */
-export function usePlanJobs(client: AdviceClient, snapshotId: string | null | undefined): PlanJobs {
-  const base = useAdviceJob(client, false, snapshotId, true);
-  const first = useAdviceJob(client, false, snapshotId, true);
-  const second = useAdviceJob(client, false, snapshotId, true);
-  const combined = useAdviceJob(client, false, snapshotId, true);
-  const baseControls = useControls(base);
-  const firstControls = useControls(first);
-  const secondControls = useControls(second);
-  const combinedControls = useControls(combined);
-  const controls = useMemo(
-    () => ({
-      base: baseControls,
-      first: firstControls,
-      second: secondControls,
-      combined: combinedControls,
-    }),
-    [baseControls, firstControls, secondControls, combinedControls],
-  );
-  return {
-    states: {
-      base: base.state,
-      first: first.state,
-      second: second.state,
-      combined: combined.state,
-    },
-    controls,
-  };
 }
 
 /** The states of the alternative slots, in slot order. */

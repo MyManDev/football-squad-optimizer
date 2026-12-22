@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-
 import { LanguageContext, type LanguageContextValue } from "./context";
+import { LANGUAGE_STORAGE_KEY } from "./languageStorage";
 import { MESSAGES, type Language } from "./messages";
-
-export const LANGUAGE_STORAGE_KEY = "squadopt.language";
 
 function readStoredLanguage(): Language {
   try {

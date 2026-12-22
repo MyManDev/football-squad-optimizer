@@ -18,7 +18,7 @@ import {
 } from "../history/historyData";
 import { summarizeHistory } from "../history/historySummary";
 import { usePlayedReview } from "../history/usePlayedReview";
-import { useSuggestionHistory } from "../queries";
+import { useSuggestionHistory } from "../useLeagueReads";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
 import { PlayedWeekMark } from "../components/PlayedWeekMark";

@@ -13,7 +13,7 @@ import {
   ANSWER_OTHER_CAPTURE,
   ANSWER_UNREADABLE,
   PATIENCE_EXHAUSTED,
-} from "./useAdviceJob";
+} from "./adviceJob";
 import { SERVICE_UNREACHABLE } from "./adviceClient";
 
 /** docs/architecture/backend.md, "Error contract": the advice routes and the job view. */
