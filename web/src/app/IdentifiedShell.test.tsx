@@ -12,6 +12,7 @@ import { readMemberClaim } from "../features/league/identity/memberClaim";
 import { writeChosenLeague } from "../features/league/identity/useChosenLeague";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { MESSAGES } from "../i18n/messages";
+import { jsonResponse, stubFetchByUrl } from "../testSupport/fetchByUrl";
 import { claimIn, forgetIdentity } from "../testSupport/league";
 import { askedPaths, PILL_ENTRY, pillCalendar, pillSite } from "../testSupport/livePillSite";
 import { IdentifiedShell } from "./IdentifiedShell";
@@ -96,6 +97,51 @@ describe("the identified shell", () => {
       "href",
       `${MEMBERS}/35249001/decisionopt`,
     );
+  });
+
+  it("lists VS SQUADOPT and the history only for a league the directory lists", async () => {
+    // The directory lists league 352490 and no other.
+    stubFetchByUrl([
+      [
+        "/data/leagues.json",
+        () =>
+          jsonResponse({
+            contract_version: "league_directory_v1",
+            generated_at_utc: "2026-10-16T08:00:00Z",
+            source_kind: "live",
+            payload: {
+              leagues: [
+                {
+                  league_id: 352490,
+                  league_name: "SquadOpt Classic League",
+                  season: "2026-27",
+                  gameweek: 7,
+                  path: "league",
+                },
+              ],
+            },
+          }),
+      ],
+    ]);
+    claimIn();
+    open(`${MEMBERS}/35249001`);
+    expect(await sidebar().findByRole("link", { name: TR.vsSquadopt })).toHaveAttribute(
+      "href",
+      `${MEMBERS}/35249001/vs`,
+    );
+    expect(sidebar().getByRole("link", { name: TR.history })).toBeInTheDocument();
+    cleanup();
+    claimIn(5001, 314);
+    open("/league/314/members/5001");
+    // The other pages are listed once the directory has said the league is not one of its own.
+    expect(await sidebar().findByRole("link", { name: TR.league })).toHaveAttribute(
+      "href",
+      "/league/314/members",
+    );
+    await vi.waitFor(() =>
+      expect(sidebar().queryByRole("link", { name: TR.vsSquadopt })).toBeNull(),
+    );
+    expect(sidebar().queryByRole("link", { name: TR.history })).toBeNull();
   });
 
   it("drops the claim on Değiştir and asks again in the same league", async () => {

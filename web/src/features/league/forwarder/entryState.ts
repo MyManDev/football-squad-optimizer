@@ -16,7 +16,7 @@ import {
   type TransferHistory,
 } from "../entryState/parsers";
 import { readTransfers, type EntryTransfer } from "../entryState/prices";
-import { heldSquadBasis } from "../entryState/rules";
+import { automaticSubstitutions, heldSquadBasis, namedLineup } from "../entryState/rules";
 import type { FplEntryBundle } from "./documents";
 import { bundleMatchesTable, type BundleTableRefusal } from "./identity";
 
@@ -29,7 +29,10 @@ export interface BundleEntryState {
   picks: ReadonlyMap<number, EntryPicks>;
   /** The picks frozen at the deadline before the table's: the table gameweek minus 1. */
   captured: EntryPicks;
-  /** The squad held at the table's deadline: the captured week's, or the one before a Free Hit. */
+  /**
+   * The squad held at the table's deadline: the captured week's, or the one before a Free
+   * Hit, in the order the member named it, before that week's automatic substitutions.
+   */
   held: EntryPicks;
   /** The gameweek 1 picks the purchase-price replay starts from; null for a late joiner. */
   opening: EntryPicks | null;
@@ -57,11 +60,15 @@ export function bundleEntryState(
       }),
     );
     const captured = picks.get(match.held_gameweek)!;
-    const held = heldSquadBasis(captured, (week) => {
+    const basis = heldSquadBasis(captured, (week) => {
       const read = picks.get(week);
       if (read === undefined) throw new EntryStateError("The bundle holds no Free Hit basis.");
       return read;
     });
+    // The week's picks report its automatic substitutions applied; the squad held at the next
+    // deadline is the member's own selection.
+    const document = bundle.picks.find((week) => week.entry_history.event === basis.gameweek);
+    const held = namedLineup(basis, automaticSubstitutions(document, entryId, basis.gameweek));
     return {
       ok: true,
       state: {

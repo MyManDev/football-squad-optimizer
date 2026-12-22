@@ -29,6 +29,7 @@ export const BUNDLE_CONTRACT = "fpl_entry_bundle_v1";
 export const LIVE_CONTRACT = "week_live_v1";
 export const ACTIVITY_CONTRACT = "week_activity_v1";
 export const SEASON_CONTRACT = "fpl_entry_season_v1";
+export const SEASONS_CONTRACT = "fpl_entry_seasons_v1";
 export const EVENTS_CONTRACT = "fpl_events_v1";
 export const H2H_STANDINGS_CONTRACT = "fpl_h2h_standings_v1";
 export const H2H_MATCHES_CONTRACT = "fpl_h2h_matches_v1";
@@ -43,6 +44,14 @@ export const EVENTS_TTL_SECONDS = 3600;
 export const PLAYERS_TTL_SECONDS = 600;
 /** The statuses FPL gives a player, as src/squadopt/prediction/availability.py declares them. */
 export const PLAYER_STATUSES = Object.freeze(["a", "d", "i", "s", "u", "n"]);
+
+/**
+ * How many entries one seasons read may name. A read that finds no copy costs, per entry, its
+ * cache lookup, FPL's history and the two copies it keeps, and once for all of them the
+ * schedule (three operations at most) and the current week's fixtures: 4 x 10 + 4 = 44, under
+ * the 50 subrequests the Free plan allows one request.
+ */
+export const MAX_SEASONS_PER_READ = 10;
 
 /** A bounded page range for on-demand classic and country league standings. */
 export const MAX_STANDINGS_PAGE = 1000;
@@ -89,6 +98,7 @@ const STANDINGS_PATH = /^\/api\/v1\/fpl\/standings\/([^/]+)$/;
 const BUNDLE_PATH = /^\/api\/v1\/fpl\/entry\/([^/]+)\/bundle$/;
 const LIVE_PATH = /^\/api\/v1\/fpl\/live\/([^/]+)$/;
 const SEASON_PATH = /^\/api\/v1\/fpl\/entry\/([^/]+)\/season$/;
+const SEASONS_PATH = /^\/api\/v1\/fpl\/seasons$/;
 const EVENTS_PATH = /^\/api\/v1\/fpl\/events$/;
 const PLAYERS_PATH = /^\/api\/v1\/fpl\/players$/;
 const H2H_STANDINGS_PATH = /^\/api\/v1\/fpl\/h2h\/([^/]+)\/standings$/;
@@ -116,6 +126,14 @@ function smallNumber(text, maximum) {
   return value <= maximum ? value : null;
 }
 
+/** 1 to MAX_SEASONS_PER_READ different entry ids, comma separated, or null. */
+function entryList(text) {
+  const parts = text.split(",");
+  if (parts.length > MAX_SEASONS_PER_READ) return null;
+  const entries = parts.map(positiveId);
+  return entries.includes(null) || new Set(entries).size !== entries.length ? null : entries;
+}
+
 /** The query must name exactly these parameters, each once, and nothing else. */
 function onlyParameters(searchParams, names) {
   const keys = [...searchParams.keys()];
@@ -132,6 +150,8 @@ function onlyParameters(searchParams, names) {
  * - /api/v1/fpl/entry/{entry}/bundle?gw={1..38} gives { kind: "bundle", entry, gameweek }
  * - /api/v1/fpl/live/{1..38} gives { kind: "live", gameweek }
  * - /api/v1/fpl/entry/{entry}/season gives { kind: "season", entry }
+ * - /api/v1/fpl/seasons?entries={1 to 10 entry ids, comma separated} gives
+ *   { kind: "seasons", entries }
  * - /api/v1/fpl/events gives { kind: "events" }
  * - /api/v1/fpl/players gives { kind: "players" }
  * - /api/v1/fpl/h2h/{league}/standings?page={1..1000} gives { kind: "h2hStandings", league, page }
@@ -144,6 +164,7 @@ export function routeFor(method, url) {
   const bundle = BUNDLE_PATH.exec(pathname);
   const live = LIVE_PATH.exec(pathname);
   const season = SEASON_PATH.exec(pathname);
+  const seasons = SEASONS_PATH.exec(pathname);
   const events = EVENTS_PATH.exec(pathname);
   const players = PLAYERS_PATH.exec(pathname);
   const h2hStandings = H2H_STANDINGS_PATH.exec(pathname);
@@ -153,6 +174,7 @@ export function routeFor(method, url) {
     bundle === null &&
     live === null &&
     season === null &&
+    seasons === null &&
     events === null &&
     players === null &&
     h2hStandings === null &&
@@ -194,6 +216,16 @@ export function routeFor(method, url) {
     if (entry === null) return notFound("an entry id is a positive integer");
     if (!onlyParameters(searchParams, [])) return notFound("a season takes no query");
     return { kind: "season", entry };
+  }
+  if (seasons !== null) {
+    if (!onlyParameters(searchParams, ["entries"])) {
+      return notFound("seasons take one query parameter, entries");
+    }
+    const entries = entryList(searchParams.get("entries"));
+    if (entries === null) {
+      return notFound(`entries is 1 to ${MAX_SEASONS_PER_READ} different entry ids, comma separated`);
+    }
+    return { kind: "seasons", entries };
   }
   if (events !== null) {
     if (!onlyParameters(searchParams, [])) return notFound("the events take no query");
@@ -814,6 +846,15 @@ export function seasonDocument(raw, { entry, sourceTime }) {
     weeks,
     chips: historyPart(raw).chips,
   };
+}
+
+/**
+ * Several entries' seasons in one answer, in the order they were asked: each row is the entry's
+ * own `fpl_entry_season_v1` (`ok`), an entry FPL does not have (`not_found`), or one FPL could
+ * not answer for and no copy holds (`unavailable`). `rows` come from the Worker as they are.
+ */
+export function seasonsDocument(rows, { sourceTime }) {
+  return { contract_version: SEASONS_CONTRACT, source_time: sourceTime, seasons: rows };
 }
 
 /**

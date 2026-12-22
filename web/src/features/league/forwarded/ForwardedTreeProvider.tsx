@@ -74,7 +74,6 @@ export function ForwardedTreeProvider({
             client.fetchQuery({ ...eventsQuery(league.season, sources?.events), ...LEAGUE_READ }),
         },
       }),
-      forwarded: true,
     };
   }, [client, leagueId, leagueName, tableRef, table, fixtures, pages, bundles, sources]);
   return <LeagueContext.Provider value={value}>{children}</LeagueContext.Provider>;

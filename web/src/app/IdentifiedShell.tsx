@@ -1,10 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { PageShell } from "../design/components/PageShell";
 import { useShellLayout } from "../design/shell/layout";
 import { NO_IDENTITY, type ShellIdentity } from "../design/shell/nav";
+import { findLeague, loadLeagueDirectory } from "../features/league/directory";
 import { useLeagueIdentity } from "../features/league/identity/useLeagueIdentity";
+import { LEAGUE_READ, leagueKeys } from "../features/league/queries";
 import {
   useLivePill,
   useLiveWeekOn,
@@ -33,6 +36,19 @@ export function IdentifiedShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { leagueId, member, change } = useLeagueIdentity(leagueIdInAddress(location.pathname));
   const standalone = location.pathname.startsWith("/entry/");
+  // The directory the league gate reads, under the same key: a league it lists keeps the site's
+  // weekly suggestions, one it does not list keeps none. Until it is read the league is taken
+  // to keep them, as before.
+  const directory = useQuery({
+    queryKey: leagueKeys.directory(),
+    queryFn: () => loadLeagueDirectory(),
+    enabled: leagueId !== null && !standalone,
+    ...LEAGUE_READ,
+  });
+  const records =
+    leagueId === null || directory.data === undefined
+      ? true
+      : findLeague(directory.data, leagueId) !== null;
 
   const identity = useMemo<ShellIdentity>(
     () =>
@@ -40,6 +56,7 @@ export function IdentifiedShell({ children }: { children: ReactNode }) {
         ? NO_IDENTITY
         : {
             leagueId,
+            records,
             member:
               member === null
                 ? null
@@ -52,7 +69,7 @@ export function IdentifiedShell({ children }: { children: ReactNode }) {
                     team: member.managerName !== null ? member.teamName : null,
                   },
           },
-    [leagueId, member, messages, standalone],
+    [leagueId, member, messages, standalone, records],
   );
 
   // Değiştir drops the claim and asks again in the same league; the next pick opens that

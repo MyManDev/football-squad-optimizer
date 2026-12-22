@@ -394,24 +394,28 @@ describe("the reads' share of the rate rule", () => {
 
   it("sends a scoreboard's seasons as bulk reads and keeps room for the page's own", async () => {
     const held = heldBudget(3, 2);
-    const transport = vi.fn<Transport>(async () => forwarded(404, { error: "entry_not_found" }));
+    const transport = vi.fn<Transport>(async () =>
+      forwarded(503, { error: "upstream_unavailable" }),
+    );
     const client = createForwarderClient({ fetch: transport, budget: held.budget });
-    const seasons = [1, 2, 3, 4].map((entry) => client.entrySeason(entry));
-    const page = client.standings(314, 1);
-    await page;
+    // Three reads of ten: two start, the third waits for the window, the page's read does not.
+    const entries = Array.from({ length: 30 }, (_, index) => index + 1);
+    const reads = [1, 11, 21].map(
+      (first) =>
+        `${FORWARDER_ROOT}/seasons?entries=${entries.slice(first - 1, first + 9).join(",")}`,
+    );
+    const seasons = entries.map((entry) => client.entrySeason(entry));
+    await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
+    await client.standings(314, 1);
     expect(transport.mock.calls.map(([url]) => url)).toEqual([
-      `${FORWARDER_ROOT}/entry/1/season`,
-      `${FORWARDER_ROOT}/entry/2/season`,
+      reads[0],
+      reads[1],
       `${FORWARDER_ROOT}/standings/314?page=1`,
     ]);
     held.release();
-    expect((await Promise.all(seasons)).map((read) => read.ok)).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect(transport).toHaveBeenCalledTimes(5);
+    expect((await Promise.all(seasons)).map((read) => read.ok)).toEqual(entries.map(() => false));
+    expect(transport).toHaveBeenCalledTimes(4);
+    expect(transport.mock.calls[3]![0]).toBe(reads[2]);
   });
 
   it("sends a read in the lane it asks for, whatever its route's own", async () => {

@@ -13,6 +13,7 @@ import {
   isLLMOptAddress,
   isXrayAddress,
   memberAddress,
+  membersAddress,
 } from "../../../lib/leagueAddresses";
 import { useForwardedLeague, type ForwardedScoring } from "../forwarded/ForwardedLeagueContext";
 import { tableRows } from "../forwarder/documents";
@@ -40,7 +41,8 @@ const MOST_PAGES = 40;
 /**
  * The further standings pages of a forwarded league, read one at a time as the member step
  * asks for them: the rows they add to the roster, whether the last page read says the league
- * goes on, whether a page is being read now, and the ask itself. A listed league reads none.
+ * goes on, whether a page is being read now, the ask itself, and whether the league's table
+ * goes on past its first page at all. A listed league reads none.
  */
 function useFurtherMembers(leagueId: number | null, scoring: ForwardedScoring) {
   const first = useForwardedStandings(leagueId, 1, scoring);
@@ -65,7 +67,8 @@ function useFurtherMembers(leagueId: number | null, scoring: ForwardedScoring) {
   const more =
     leagueId !== null && !reading && (last?.has_next ?? false) && wanted < MOST_PAGES - 1;
   const ask = useCallback(() => setWanted((count) => Math.min(count + 1, MOST_PAGES - 1)), []);
-  return { rows, more, reading, ask };
+  const longTable = leagueId !== null && first.data?.has_next === true;
+  return { rows, more, reading, ask, longTable };
 }
 
 /**
@@ -94,16 +97,16 @@ export function MemberGate({ children }: { children: ReactNode }) {
   const warm = useCallback(
     (entry: RosterEntry) => {
       if (leaguePage) return;
-      prefetchMemberReads(queryClient, tree, entry.entryId, [], page, forwarded !== null);
+      prefetchMemberReads(queryClient, tree, entry.entryId, [], page);
     },
-    [queryClient, tree, page, forwarded, leaguePage],
+    [queryClient, tree, page, leaguePage],
   );
   const members = useLeagueMembers();
   const further = useFurtherMembers(
     forwarded === null ? null : forwarded.leagueId,
     forwarded?.scoring ?? "classic",
   );
-  const { rows: furtherRows, more, reading, ask } = further;
+  const { rows: furtherRows, more, reading, ask, longTable } = further;
   const entries = useMemo<RosterEntry[] | undefined>(() => {
     if (!members.data) return undefined;
     const own = humanMembers(members.data.payload).map((member) => ({
@@ -157,6 +160,16 @@ export function MemberGate({ children }: { children: ReactNode }) {
     arrived.current();
     arrived.current = null;
   }, [status, ownPage]);
+  // In a forwarded league the visitor's own page has a gate of its own, so this step is gone
+  // before that page is drawn: the new picture is let go as this step leaves, rather than held
+  // until the transition's own limit.
+  useEffect(
+    () => () => {
+      arrived.current?.();
+      arrived.current = null;
+    },
+    [],
+  );
 
   // One step per choice: a second choice before the first transition's update has run
   // (two Enter presses in one frame) is ignored, so it neither starts a transition that
@@ -223,6 +236,9 @@ export function MemberGate({ children }: { children: ReactNode }) {
       onMore={ask}
       onConfirm={confirm}
       onWarm={warm}
+      // The step reads the first 2,000 names at most; in a longer league the open table is
+      // where a visitor further down finds their row, and is asked again on their own page.
+      table={forwarded !== null && longTable ? membersAddress(forwarded.leagueId) : null}
     />
   );
 }

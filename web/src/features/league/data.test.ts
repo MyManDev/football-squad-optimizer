@@ -17,6 +17,7 @@ import {
   LeagueDataError,
   LeagueDataMissing,
   lookupPublishedLeague,
+  PUBLISHED_HOLDINGS,
 } from "./data";
 import { DIRECTORY_CONTRACT_VERSION } from "./directory";
 
@@ -61,6 +62,13 @@ const published = {
   source_kind: "live",
   payload: { season: "2026-27", gameweeks: [], cumulative: { through_gameweek: null } },
 };
+
+describe("what a published league's tree holds", () => {
+  it("holds the site's suggestions and the published board, and its members are the service's own", () => {
+    expect(createLeagueTree(EXAMPLE_LEAGUE).holds).toBe(PUBLISHED_HOLDINGS);
+    expect(PUBLISHED_HOLDINGS).toEqual({ suggestions: true, liveBoard: false, publicTeams: false });
+  });
+});
 
 describe("tree.scoreboard", () => {
   it("refuses a measured row without a named scoring basis", async () => {

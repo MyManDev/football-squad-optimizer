@@ -83,11 +83,11 @@ function originalRules(draft: PlanDraft, reference?: PlanRevision) {
 
 export function candidateRequest(
   draft: PlanDraft,
-  basis: { squad: EntrySquad; window: 1 | 3; forwarded?: boolean; reference?: PlanRevision },
+  basis: { squad: EntrySquad; window: 1 | 3; publicTeams?: boolean; reference?: PlanRevision },
   run: RepairRun,
   stage: "base" | "repair",
 ): PlanRequest | null {
-  const { squad, window, forwarded, reference } = basis;
+  const { squad, window, publicTeams, reference } = basis;
   const held = new Set([...squad.starting_xi, ...squad.bench].map((p) => p.player_id));
   const fixedWindow = { ...draft, window };
   const frozenWeeks = frozenForDraft(fixedWindow, reference);
@@ -112,7 +112,7 @@ export function candidateRequest(
     compareOnly: reference?.compareOnly === true,
     bundleMode: draft.soft.length > 0,
     wildcardNotHeld: false,
-    request: requestFor(squad, forwarded, window, window === 1),
+    request: requestFor(squad, publicTeams, window, window === 1),
   });
   let request = prepared.baseRequest;
   if (request && draft.soft.length) {

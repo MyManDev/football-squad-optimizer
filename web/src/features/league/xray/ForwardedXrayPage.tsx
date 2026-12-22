@@ -7,26 +7,18 @@
  * squads could not be read.
  */
 
-import { useContext, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
-import { newestDeviceTable, useCaptureTable, useDirectory } from "../forwarded/reads";
-import { LeagueContext } from "../LeagueContext";
-import { MemberGate } from "../pages/MemberGate";
+import { ForwardedLeagueStep } from "../forwarded/ForwardedLeagueStep";
 import { XRAY_COPY } from "./xrayCopy";
 
 export function ForwardedXrayPage({ children }: { children: ReactNode }) {
-  const { language, messages } = useLanguage();
-  const tree = useContext(LeagueContext);
-  // The gate's own two reads, under the same keys: asked here only to tell a table still on
-  // its way from one the directory does not name.
-  const directory = useDirectory();
-  const tableRef = directory.data ? newestDeviceTable(directory.data) : null;
-  const table = useCaptureTable(tableRef);
-  if (tree !== null) return <MemberGate>{children}</MemberGate>;
-  if (directory.isPending || (tableRef !== null && table.isPending)) {
-    return <EmptyState title={messages.common.loading} />;
-  }
-  return <EmptyState page title={XRAY_COPY[language].unreadable} />;
+  const { language } = useLanguage();
+  return (
+    <ForwardedLeagueStep withoutTree={<EmptyState page title={XRAY_COPY[language].unreadable} />}>
+      {children}
+    </ForwardedLeagueStep>
+  );
 }

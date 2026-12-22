@@ -17,6 +17,7 @@ import { mockEntrySquadEnvelopes, mockLeagueMembersEnvelope } from "../../../fix
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { EXAMPLE_LEAGUE, exampleTree, withLeague } from "../../../testSupport/league";
+import { FORWARDED_HOLDINGS } from "../forwarded/forwardedTree";
 import { eventsQuery, forwardedKeys } from "../forwarded/reads";
 import { forwarder } from "../forwarder/client";
 import { LEAGUE_READ, leagueKeys } from "../queries";
@@ -30,7 +31,7 @@ import {
 import type { HumanEntryView, Scoreboard } from "../types";
 import { LeagueMembersPage, LeagueMembersView } from "./LeagueMembersPage";
 import { MemberTopBar } from "./MemberTopBar";
-import { membersWithTable, useTableNow } from "./tableNow";
+import { forwardedTableNow, membersWithTable, useTableNow } from "./tableNow";
 import { playedBoard } from "./playedBoard";
 
 afterEach(() => {
@@ -436,16 +437,104 @@ describe("reading the table", () => {
     expect(screen.getByRole("status")).toHaveTextContent("published");
   });
 
-  it("uses no table in a forwarded league, whose rows are the table's already", () => {
+  /** A forwarded league's page under a client holding the league's board, or none. */
+  function forwardedPage(closed: boolean, board: Scoreboard | null) {
+    const client = held();
+    if (board !== null) client.setQueryData(leagueKeys.scoreboard(LEAGUE), { payload: board });
+    function Week() {
+      const now = useTableNow(VIEW.members, VIEW, closed, CALENDAR, AFTER);
+      const own = now?.members.find((member) => member.entry_id === FIRST.entry_id);
+      return (
+        <output>
+          {own
+            ? `${now!.scored_gameweek}: ${own.gameweek_points} less ${own.transfer_cost}`
+            : "none"}
+        </output>
+      );
+    }
     render(
-      <QueryClientProvider client={held()}>
+      <QueryClientProvider client={client}>
         <LeagueContext.Provider
-          value={{ league: EXAMPLE_LEAGUE, tree: exampleTree, forwarded: true }}
+          value={{ league: EXAMPLE_LEAGUE, tree: { ...exampleTree, holds: FORWARDED_HOLDINGS } }}
         >
-          <Probe closed />
+          <Week />
         </LeagueContext.Provider>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("published");
+  }
+  const boardWith = (members: Scoreboard["gameweeks"][number]["members"]): Scoreboard => ({
+    ...raceScoreboard([{ ...raceWeek(gameweek, {}, false), members }]),
+    league_id: LEAGUE,
+    season,
+  });
+
+  it("takes a forwarded league's week from its board once the deadline has passed", () => {
+    forwardedPage(
+      true,
+      boardWith([
+        { entry_id: FIRST.entry_id, points: 29, hit_cost: 4, net: 25, total_points: 100 },
+      ]),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(`${gameweek}: 29 less 4`);
+  });
+
+  it("gives a forwarded league no week while its week is open, or before its board is read", () => {
+    forwardedPage(
+      false,
+      boardWith([
+        { entry_id: FIRST.entry_id, points: 29, hit_cost: 4, net: 25, total_points: 100 },
+      ]),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("none");
+    cleanup();
+    forwardedPage(true, null);
+    expect(screen.getByRole("status")).toHaveTextContent("none");
+  });
+});
+
+describe("a forwarded league's rows while its week is played", () => {
+  const week = (members: Scoreboard["gameweeks"][number]["members"]): Scoreboard => ({
+    ...raceScoreboard([{ ...raceWeek(gameweek, {}, false), members }]),
+    league_id: LEAGUE,
+    season,
+  });
+
+  it("keeps each row's rank, total and order, and takes the week and its hit from the board", () => {
+    const now = forwardedTableNow(
+      VIEW.members,
+      gameweek,
+      week([
+        { entry_id: FIRST.entry_id, points: 29, hit_cost: 4, net: 25, total_points: 100 },
+        { entry_id: SECOND.entry_id, points: 40, hit_cost: 0, net: 40, total_points: 120 },
+      ]),
+    )!;
+    expect(now.scored_gameweek).toBe(gameweek);
+    expect(now.members.map((member) => member.entry_id)).toEqual(
+      VIEW.members.map((member) => member.entry_id),
+    );
+    expect(now.members.find((member) => member.entry_id === FIRST.entry_id)).toMatchObject({
+      rank: FIRST.rank,
+      total_points: FIRST.total_points,
+      gameweek_points: 29,
+      transfer_cost: 4,
+    });
+    expect(now.members.find((member) => member.entry_id === SECOND.entry_id)).toMatchObject({
+      gameweek_points: 40,
+      transfer_cost: 0,
+    });
+    // The system's own row is not the board's and stays as it was.
+    expect(now.members.filter((member) => member.member_kind !== "human")).toEqual(
+      VIEW.members.filter((member) => member.member_kind !== "human"),
+    );
+  });
+
+  it("leaves a member the board has no row for as the row was", () => {
+    const now = forwardedTableNow(VIEW.members, gameweek, week([]))!;
+    expect(now.members.find((member) => member.entry_id === FIRST.entry_id)).toEqual(FIRST);
+  });
+
+  it("is none without a board, or with no row for the week", () => {
+    expect(forwardedTableNow(VIEW.members, gameweek, null)).toBeNull();
+    expect(forwardedTableNow(VIEW.members, gameweek + 1, week([]))).toBeNull();
   });
 });

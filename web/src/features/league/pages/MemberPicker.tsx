@@ -23,6 +23,9 @@ import { rowsMatching } from "./memberSearch";
  * it and the league has more (`more`), the picker asks for the next page (`onMore`) until a
  * row turns up or the pages run out.
  *
+ * Under the list, a forwarded league whose table goes on past the names the step reads links
+ * its open table (`table`), where a visitor further down finds their own row.
+ *
  * A view only: the member gate decides when it shows and what a choice does.
  */
 export function MemberPicker({
@@ -33,6 +36,7 @@ export function MemberPicker({
   onMore,
   onConfirm,
   onWarm,
+  table = null,
 }: {
   members: ReturnType<typeof useLeagueMembers>;
   /** The human members, once read; the system's own team is never among them. */
@@ -49,6 +53,8 @@ export function MemberPicker({
    * starts that member's reads then, so the page opens on documents already on their way.
    */
   onWarm?: (entry: RosterEntry) => void;
+  /** The league's open table, for a league longer than the names the step reads; or none. */
+  table?: string | null;
 }) {
   const { locale, messages } = useLanguage();
   const copy = messages.memberPicker;
@@ -183,6 +189,11 @@ export function MemberPicker({
         {copy.title}
       </h1>
       {body}
+      {table !== null ? (
+        <Link className={styles.other} to={table}>
+          {copy.findInTable}
+        </Link>
+      ) : null}
       <Link className={styles.other} to="/">
         {copy.otherLeague}
       </Link>
