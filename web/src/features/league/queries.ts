@@ -45,11 +45,11 @@ export const HELD_READ = {
  * read; every key names the league, so two leagues' documents never share a cache entry.
  */
 export const leagueKeys = {
-  restoredPlanCapabilities: (origin: string, forwarded: boolean, squad: EntrySquad) =>
+  restoredPlanCapabilities: (origin: string, publicTeams: boolean, squad: EntrySquad) =>
     [
       "llmopt-release",
       origin,
-      forwarded,
+      publicTeams,
       squad.league_id,
       squad.entry.entry_id,
       squad.source_snapshot_id,
@@ -87,14 +87,14 @@ export const leagueKeys = {
 export function useRestoredPlanCapabilities(
   client: AdviceClient,
   origin: string,
-  forwarded: boolean,
+  publicTeams: boolean,
   squad: EntrySquad,
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: leagueKeys.restoredPlanCapabilities(origin, forwarded, squad),
+    queryKey: leagueKeys.restoredPlanCapabilities(origin, publicTeams, squad),
     queryFn: async ({ signal }) =>
-      (forwarded
+      (publicTeams
         ? await client.readPublicCapabilities?.(squad.league_id, squad.entry.entry_id, { signal })
         : await client.readCapabilities?.(squad.league_id, { signal })) ?? null,
     enabled: !!origin && enabled,

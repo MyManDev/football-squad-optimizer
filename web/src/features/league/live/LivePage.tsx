@@ -226,7 +226,11 @@ function LiveMember({
 }) {
   const view = squad.payload;
   const entryId = view.entry.entry_id;
-  const { league, tree, forwarded = false } = useLeague();
+  const { league, tree } = useLeague();
+  // Where the site published the member's suggestions, the rival is the one its index names;
+  // elsewhere the index would be built on the device from the table, so LIVE takes the rival
+  // from the table itself.
+  const { suggestions } = tree.holds;
   const leagueId = league.leagueId;
   const standalone = leagueId <= 0;
   const headToHead = useForwardedLeague()?.scoring === "h2h";
@@ -352,7 +356,7 @@ function LiveMember({
   const index = useQuery({
     queryKey: leagueKeys.adviceIndex(leagueId, entryId),
     queryFn: () => tree.entryAdviceIndex(entryId),
-    enabled: !standalone && !forwarded && byAddress === null,
+    enabled: !standalone && suggestions && byAddress === null,
     ...LEAGUE_READ,
   });
   const waiting =
@@ -360,16 +364,16 @@ function LiveMember({
     (headToHead &&
       addressedRival(searchParams, "duel", choices) === null &&
       (week === null || opponent.isPending)) ||
-    (!forwarded && byAddress === null && index.isPending);
+    (suggestions && byAddress === null && index.isPending);
   const rivalId =
     standalone || waiting
       ? null
       : chooseRival({
           search: searchParams,
           opponent: opponent.data?.entryId ?? null,
-          fallback: forwarded
-            ? defaultRivalOf(held, entryId)
-            : (index.data?.payload.default_rival_entry_id ?? null),
+          fallback: suggestions
+            ? (index.data?.payload.default_rival_entry_id ?? null)
+            : defaultRivalOf(held, entryId),
           choices,
         });
   const rivalBundle = useQuery({

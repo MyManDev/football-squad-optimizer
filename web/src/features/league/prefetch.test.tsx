@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FIXTURES_QUERY } from "../fixtures/data";
 import { stubTree } from "../../testSupport/league";
 import { LeagueDataMissing } from "./dataErrors";
+import { FORWARDED_HOLDINGS } from "./forwarded/forwardedTree";
 import { entryIdInAddress, prefetchMemberReads } from "./prefetch";
 import { leagueKeys } from "./queries";
 
@@ -88,12 +89,13 @@ describe("prefetchMemberReads", () => {
 
   it("starts no index for LIVE in a league read through the forwarder, whose rival comes from its table", () => {
     const tree = stubTree({
+      holds: FORWARDED_HOLDINGS,
       members: vi.fn(async () => ({ payload: { members: [] } }) as never),
       entrySquad: vi.fn(async () => ({ payload: {} }) as never),
       entryAdviceIndex: vi.fn(async () => ({ payload: {} }) as never),
     });
     const client = new QueryClient();
-    prefetchMemberReads(client, tree, 35249001, [], "live", true);
+    prefetchMemberReads(client, tree, 35249001, [], "live");
     expect(tree.entrySquad).toHaveBeenCalledWith(35249001);
     expect(tree.entryAdviceIndex).not.toHaveBeenCalled();
     client.clear();

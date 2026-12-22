@@ -31,11 +31,48 @@ import type {
 export { LeagueDataError, LeagueDataMissing } from "./dataErrors";
 
 /**
+ * What a league's tree holds beyond the documents every league has (its members, their
+ * squads, its board). A page asks the tree what it holds, never where the league comes from:
+ * the site's own tree holds the suggestions it published and a board published with each
+ * capture; a tree the device builds from FPL's documents holds a board counted as FPL counts
+ * it now, and the advice service knows its members as FPL's teams.
+ */
+export interface LeagueHoldings {
+  /**
+   * The site published each member's suggestions: the advice index, with the rival it names,
+   * and the plans it lists. Where it did not, the index is built on the device from the
+   * league's own table, and none of the advice is there to read.
+   */
+  readonly suggestions: boolean;
+  /**
+   * The board is built on the device from one season per member, as FPL counts them now: its
+   * row of the week being played already holds that week's figures, and it is slow to arrive.
+   * Otherwise the board is the one published with the capture, and the week's figures come
+   * from the league's table read again after the deadline.
+   */
+  readonly liveBoard: boolean;
+  /**
+   * The advice service knows the league's members only as FPL's public teams: a compute
+   * request names its member so, and the service reads that team's inputs itself.
+   */
+  readonly publicTeams: boolean;
+}
+
+/** What the site's own tree of a league it publishes holds. */
+export const PUBLISHED_HOLDINGS: LeagueHoldings = {
+  suggestions: true,
+  liveBoard: false,
+  publicTeams: false,
+};
+
+/**
  * One league's published tree, read through its own path. Every page reads through the
  * tree the league gate hands it, so no document of one league is ever read as another's.
  */
 export interface LeagueTree {
   readonly league: LeagueRef;
+  /** What the tree holds beyond the documents every league has. */
+  readonly holds: LeagueHoldings;
   /**
    * The device's inputs for the capture the member's page shows (`source_snapshot_id`;
    * null, which names no table, where the page names none).
@@ -383,6 +420,7 @@ export function createLeagueTree(league: LeagueRef): LeagueTree {
 
   return {
     league,
+    holds: PUBLISHED_HOLDINGS,
     devicePlan: loadDevicePlan,
     members: loadLeagueMembers,
     entrySquad: loadEntrySquad,

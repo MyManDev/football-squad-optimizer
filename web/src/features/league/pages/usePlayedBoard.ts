@@ -16,7 +16,8 @@ const NONE: LeagueMembers["members"] = [];
 
 /** Join the member gate's list and the shell's calendar to the played week's scores. */
 export function usePlayedBoard(board: Scoreboard | null) {
-  const { league, tree, forwarded } = useLeague();
+  const { league, tree } = useLeague();
+  const { liveBoard } = tree.holds;
   const fixtures = useQuery({ ...FIXTURES_QUERY, ...HELD_READ, enabled: false }).data;
   const view = useQuery({
     queryKey: leagueKeys.members(league.leagueId),
@@ -42,17 +43,17 @@ export function usePlayedBoard(board: Scoreboard | null) {
     (board.cumulative.through_gameweek ?? 0) === view.gameweek - 1 &&
     betweenDeadlines(view, fixtures, now);
   const table = useTableNow(view?.members ?? NONE, view ?? null, active, fixtures, now);
-  const played = view ? playedBoard(board, view, table, active, forwarded) : null;
+  const played = view ? playedBoard(board, view, table, active, liveBoard) : null;
   const events = useQuery({
     ...eventsQuery(league.season),
     ...LEAGUE_READ,
-    enabled: played !== null && !forwarded,
+    enabled: played !== null && !liveBoard,
   });
   const start = deadlines[0];
   const document = events.isError ? undefined : events.data?.document;
   if (
     !played ||
-    forwarded ||
+    liveBoard ||
     !start ||
     !document ||
     Date.parse(document.source_time) < Date.parse(start)
