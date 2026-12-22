@@ -511,7 +511,8 @@ export function createWorker(options = {}) {
         latestStarted === 0
           ? "no gameweek has started, so no entry has picks yet"
           : `gw is a started gameweek, from 1 to ${latestStarted} now`;
-      throw new Refusal(404, { error: "not_found", detail }, 0);
+      // A word of its own, so a reader tells it from an older Worker's 404 for the whole route.
+      throw new Refusal(404, { error: "week_not_started", detail }, 0);
     }
     let settled = null;
     return {
@@ -521,28 +522,54 @@ export function createWorker(options = {}) {
     };
   }
 
-  /** One entry's picks of a started week, trimmed as a bundle trims them. FPL's 404: none. */
+  /** One entry's picks of a started week, trimmed as a bundle trims them. */
   async function buildPicks(entry, gameweek, { nextDeadlineMs, settled }) {
     let raw;
     try {
       raw = await upstream(upstreamPaths.picks(entry, gameweek));
     } catch (error) {
       if (!(error instanceof UpstreamNotFound)) throw error;
-      throw new Refusal(
-        404,
-        {
-          error: "entry_not_found",
-          entry,
-          detail: `FPL has no picks of entry ${entry} for gameweek ${gameweek}`,
-        },
-        NOT_FOUND_TTL_SECONDS,
-      );
+      throw await whyNoPicks(entry, gameweek);
     }
     const document = picksPart(raw, gameweek);
     return {
       document,
       seconds: bundleTtl({ settled: await settled(), nowMs: now(), nextDeadlineMs }),
     };
+  }
+
+  /**
+   * Why FPL answered 404 for an entry's picks of a week. FPL answers so for an entry it does not
+   * have, for a week before the entry joined, and for a week it has not opened yet although the
+   * site's schedule says it has started; only the entry tells them apart, so it is read then,
+   * and only then. The first two are kept as an entry without a squad that week (a refusal);
+   * the last is FPL failing, as a picks 404 is in a bundle, and nothing is kept for it. Returns
+   * the error to throw; a failed read of the entry throws its own.
+   */
+  async function whyNoPicks(entry, gameweek) {
+    let joined;
+    try {
+      joined = entryPart(await upstream(upstreamPaths.entry(entry)), entry).started_event;
+    } catch (error) {
+      if (!(error instanceof UpstreamNotFound)) throw error;
+      return new Refusal(
+        404,
+        { error: "entry_not_found", entry, detail: `FPL has no entry ${entry}` },
+        NOT_FOUND_TTL_SECONDS,
+      );
+    }
+    if (joined > gameweek) {
+      return new Refusal(
+        404,
+        {
+          error: "entry_not_found",
+          entry,
+          detail: `entry ${entry} joined in gameweek ${joined}, after gameweek ${gameweek}`,
+        },
+        NOT_FOUND_TTL_SECONDS,
+      );
+    }
+    return new Unavailable("FPL answered 404 for the picks of a week the entry has played", 404);
   }
 
   /** A squad row from a kept copy: the entry's picks, or that FPL had none for the week. */
@@ -573,7 +600,7 @@ export function createWorker(options = {}) {
       built = await buildPicks(entry, gameweek, await state());
     } catch (error) {
       // A week that has not started refuses the whole read, and nothing is kept for it.
-      if (error instanceof Refusal && error.body.error !== "entry_not_found") throw error;
+      if (error instanceof Refusal && error.body.error === "week_not_started") throw error;
       if (error instanceof Refusal) {
         await cachePut(keys.fresh, error.status, JSON.stringify(error.body), error.seconds);
         return noSquad(entry, "not_found");

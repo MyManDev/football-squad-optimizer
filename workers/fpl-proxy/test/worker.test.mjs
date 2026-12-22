@@ -43,6 +43,7 @@ import {
   bootstrapAnswer,
   bundleWorld,
   deadlineMs,
+  entryAnswer,
   fakeFetch,
   fifteen,
   fixturesAnswer,
@@ -960,6 +961,7 @@ describe("several seasons in one read", () => {
 describe("several entries' squads of one week in one read", () => {
   const squads = (gameweek, ...ids) => `/api/v1/fpl/squads?gw=${gameweek}&entries=${ids.join(",")}`;
   const picks = (id, week) => fpl(upstreamPaths.picks(id, week));
+  const entryOf = (id) => fpl(upstreamPaths.entry(id));
   const squadOf = (id, week, base = 500) =>
     picksAnswer(id, week, { named: fifteen(base), captain: base + 3, vice: base + 4 });
   const world = (more = {}) => ({
@@ -971,7 +973,9 @@ describe("several entries' squads of one week in one read", () => {
       vice: 504,
       subs: [[502, 512]],
     }),
+    // FPL has no entry 77: its picks and the entry itself are 404.
     [picks(77, 9)]: status(404),
+    [entryOf(77)]: status(404),
     [picks(88, 9)]: status(503),
     ...more,
   });
@@ -1082,17 +1086,57 @@ describe("several entries' squads of one week in one read", () => {
     );
   });
 
-  it("refuses a week that has not started, and keeps nothing for it", async () => {
+  it("refuses a week that has not started with a word of its own, and keeps nothing for it", async () => {
     const { get, cache, upstream } = harness(world());
     const { response, body } = await get(squads(10, 5001));
     assert.equal(response.status, 404);
     assertJsonAndMarked(response, "a week not started");
-    assert.equal(body.error, "not_found");
+    // Not an older Worker's "not_found" for the whole route, which a reader takes as no route.
+    assert.equal(body.error, "week_not_started");
     assert.match(body.detail, /from 1 to 9/);
     assert.equal(fplCalls(upstream.calls).length, 0);
     assert.deepEqual(
       [...cache.stored.keys()].filter((key) => key.includes("/picks/")),
       [],
+    );
+  });
+
+  it("reads the entry on a picks 404, and keeps only an entry FPL has not or that joined later", async () => {
+    const { get, cache, clock, upstream } = harness(
+      world({
+        // Joined in week 10: no picks of week 9, and none to come.
+        [picks(6001, 9)]: status(404),
+        [entryOf(6001)]: entryAnswer(6001, { started: 10 }),
+        // Played week 9, but FPL has not opened the week's picks yet.
+        [picks(6002, 9)]: status(404),
+        [entryOf(6002)]: entryAnswer(6002, { started: 1 }),
+      }),
+    );
+    const first = await get(squads(9, 77, 6001, 6002));
+    assert.deepEqual(
+      first.body.squads.map((row) => [row.entry, row.status, row.copy]),
+      [
+        [77, "not_found", null],
+        [6001, "not_found", null],
+        [6002, "unavailable", null],
+      ],
+    );
+    assert.equal(cache.stored.get(freshKey(77, 9)).status, 404);
+    assert.equal(cache.stored.get(freshKey(6001, 9)).status, 404);
+    assert.equal(cache.stored.has(freshKey(6002, 9)), false, "a week FPL has not opened is not kept");
+    // Once FPL opens the week, the next read has the squad.
+    upstream.answers[picks(6002, 9)] = squadOf(6002, 9, 600);
+    clock.advance(1_000);
+    const later = await get(squads(9, 6002));
+    assert.deepEqual(
+      later.body.squads.map((row) => [row.entry, row.status, row.copy]),
+      [[6002, "ok", "miss"]],
+    );
+    // An entry read for a 404 alone: never for an entry whose picks were answered.
+    const entryReads = upstream.calls.filter((call) => call.url.includes("/entry/") && !call.url.includes("/event/"));
+    assert.deepEqual(
+      entryReads.map((call) => call.url).sort(),
+      [entryOf(6001), entryOf(6002), entryOf(77)].sort(),
     );
   });
 
@@ -1149,7 +1193,8 @@ describe("several entries' squads of one week in one read", () => {
     const failed = await count(world(picksOf(() => status(503))))();
     assert.equal(failed.response.status, 503);
     assert.ok(failed.operations <= 44, `failing: ${failed.operations}`);
-    const none = await count(world(picksOf(() => status(404))))();
+    const unknown = Object.fromEntries(ids.map((id) => [entryOf(id), status(404)]));
+    const none = await count(world({ ...picksOf(() => status(404)), ...unknown }))();
     assert.equal(none.response.status, 200);
     assert.ok(none.operations <= 44, `not found: ${none.operations}`);
   });

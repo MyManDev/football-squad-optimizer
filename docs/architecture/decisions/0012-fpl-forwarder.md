@@ -311,7 +311,11 @@ As with seasons, the browser names the entries from the standings page it alread
 entry's picks of a week are kept under a copy of their own (`picks/{entry}/{gw}`), with the
 bundle's lifetimes: until the next deadline once the week is settled, ten minutes while it is
 played, since FPL moves automatic substitutions into the picks until its fixtures are finished.
-A week that has not started is refused as a whole and nothing is kept for it. Ten entries cost
+A week that has not started is refused as a whole with `week_not_started`, a word of its own so
+the site never takes it for an older Worker's 404 for the route, and nothing is kept for it.
+FPL's 404 for a picks read is read defensively: the entry is read then, and only an entry FPL
+does not have, or one that joined after the week, is kept as having no squad; a 404 for a week
+the entry played is FPL failing, served from the last good copy or marked unavailable. Ten entries cost
 at most 44 of the 50 subrequests a Free plan request may make, counted by the node tests, and
 `MAX_SQUADS_PER_READ` is the one number to lower if the route's CPU comes near the plan's
 10 ms after its first deploy.
