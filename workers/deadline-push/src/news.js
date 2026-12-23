@@ -66,10 +66,21 @@ const MONTHS = {
 
 const language = (subscriber) => (subscriber === "en" ? "en" : "tr");
 
+/** FPL's way of giving a percentage in its news line. */
+const CHANCE_IN_LINE = /(\d{1,3})% chance of playing/i;
+
+/** FPL's chance for a player: its own field, or else the percentage its news line gives. */
+function chanceOf(player) {
+  const chance = player.chance_of_playing_next_round;
+  if (Number.isSafeInteger(chance)) return chance;
+  const inLine = CHANCE_IN_LINE.exec(player.news);
+  return inLine === null ? null : Number(inLine[1]);
+}
+
 /** The Turkish detail of a news line: FPL's percentage, the expected return or the ban's end. */
 function turkishDetail(player) {
-  const chance = player.chance_of_playing_next_round;
-  if (player.status === "d" && Number.isSafeInteger(chance)) return `FPL oynama yüzdesi: %${chance}`;
+  const chance = chanceOf(player);
+  if (player.status === "d" && chance !== null) return `FPL oynama yüzdesi: %${chance}`;
   const back = /Expected back (\d{1,2}) ([A-Z][a-z]{2})/.exec(player.news);
   if (back !== null && Object.hasOwn(MONTHS, back[2])) {
     return `Dönüş: ${Number(back[1])} ${MONTHS[back[2]][0]}`;
@@ -83,13 +94,15 @@ function turkishDetail(player) {
   return null;
 }
 
-/** The English detail: FPL's percentage for a doubt, its own news line otherwise. */
+/**
+ * The English detail: FPL's percentage for a doubt, its own news line otherwise, a percentage in
+ * the line under the one label the site gives it.
+ */
 function englishDetail(player) {
-  const chance = player.chance_of_playing_next_round;
-  if (player.status === "d" && Number.isSafeInteger(chance)) {
-    return `FPL Playing Percentage: ${chance}%`;
-  }
-  return player.news !== "" ? player.news : null;
+  const chance = chanceOf(player);
+  if (player.status === "d" && chance !== null) return `FPL Playing Percentage: ${chance}%`;
+  if (player.news === "") return null;
+  return player.news.replace(new RegExp(CHANCE_IN_LINE.source, "gi"), "FPL Playing Percentage: $1%");
 }
 
 /** A player's status word and detail in `subscriber`'s language; no detail for a cleared one. */
