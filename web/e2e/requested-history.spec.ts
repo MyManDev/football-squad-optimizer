@@ -79,3 +79,53 @@ for (const [language, width, height] of [
     await expect(week.getByText(`${copy.difference}:`)).toContainText(/−2[,.]0/);
   });
 }
+
+test("the history page asks for a member's requested history only when the site's index lists it", async ({
+  page,
+}) => {
+  await installLeagueMocks(page);
+  await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
+  const copy = MESSAGES.tr.suggestionHistory;
+  let listed: number[] = [101];
+  await page.route("**/data/requested-histories.json", (route) =>
+    route.fulfill({
+      json: {
+        contract_version: "requested_history_index_v1",
+        generated_at_utc: "2026-12-23T02:01:05Z",
+        payload: { trees: [{ path: "league", entry_ids: listed }] },
+      },
+    }),
+  );
+  await page.route("**/data/league/history/101.json", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/data/league/history/requested/101.json", (route) =>
+    route.fulfill({ json: fixture }),
+  );
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes("/history/requested/")) asked.push(path);
+  });
+
+  // Listed: the page reads what the member asked for.
+  await page.goto("/league/352490/members/101/history");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.title);
+  await expect(page.getByText(copy.requested)).toBeVisible();
+  expect(asked).toEqual(["/data/league/history/requested/101.json"]);
+
+  // Not listed: the published history is read and nothing is asked for that is not there.
+  listed = [];
+  asked.length = 0;
+  await page.route("**/data/league/history/101.json", (route) =>
+    route.fulfill({ json: unrecorded }),
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.title);
+  await expect(
+    page.getByRole("button", {
+      name: `${MESSAGES.tr.common.gameweekShort(4)}, ${copy.gameweek(4)}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(copy.requested)).toHaveCount(0);
+  expect(asked).toEqual([]);
+});

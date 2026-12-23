@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import deviceInstances from "../../../fixtures/device-plan/instances.json";
+import { jsonResponse, stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import {
   bundleHolding,
   fixtureCaptureTable,
@@ -370,6 +371,38 @@ describe("the requested history", () => {
       expect(
         asked.some((url) => url.endsWith(`data/public/314/history/requested/${ENTRY}.json`)),
       ).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("is asked for only when the site's index lists the member in the league's public tree", async () => {
+    const index = "/data/requested-histories.json";
+    const file = `/data/public/314/history/requested/${ENTRY}.json`;
+    const history = { contract_version: "weekly_suggestion_history_v1", payload: { weeks: [] } };
+    const listing = (path: string) => ({
+      contract_version: "requested_history_index_v1",
+      generated_at_utc: "2026-12-23T02:01:05Z",
+      payload: { trees: [{ path, entry_ids: [ENTRY] }] },
+    });
+    const tree = () =>
+      forwardedTree({ league: LEAGUE, table: TABLE_ENVELOPE, fixtures: null, sources: sources() });
+    try {
+      let fetcher = stubFetchByUrl([
+        [index, () => jsonResponse(listing("public/314"))],
+        [file, () => jsonResponse(history)],
+      ]);
+      await expect(tree().raw(`history/requested/${ENTRY}.json`)).resolves.toEqual(history);
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual([index, file]);
+      // Listed under another tree only: this league's public tree has nothing to ask for.
+      fetcher = stubFetchByUrl([
+        [index, () => jsonResponse(listing("leagues/314"))],
+        [file, () => jsonResponse(history)],
+      ]);
+      await expect(tree().raw(`history/requested/${ENTRY}.json`)).rejects.toBeInstanceOf(
+        LeagueDataMissing,
+      );
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual([index]);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -451,6 +451,13 @@ def _build_requested_history(
         },
     }
     jsonschema.validate(document, history_schema())
+    _write_document(path, document)
+    return path
+
+
+def _write_document(path: Path, document: Mapping[str, Any]) -> None:
+    """Replace ``path`` with ``document``: written beside it, flushed, then moved over it."""
+
     raw = (json.dumps(document, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode()
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
@@ -462,7 +469,6 @@ def _build_requested_history(
         replace_retrying(Path(temporary), path)
     finally:
         Path(temporary).unlink(missing_ok=True)
-    return path
 
 
 def publish_requested_histories(
@@ -626,3 +632,66 @@ def publish_public_requested_histories(
         for team, weeks in sorted(weeks_by_team.items())
         if weeks
     )
+
+
+#: The site's index of the requested histories it publishes, under its ``data/``. Each row
+#: is a tree, by its path under ``data/`` (``leagues/<league>`` for a listed league,
+#: ``public/<league>`` for public teams), with the members whose
+#: ``history/requested/<entry>.json`` it holds. The page asks for a member's requested
+#: history only when the index lists the member, so a member who never asked costs no
+#: request that fails. A site without the index is read as before, one request per member.
+REQUESTED_HISTORY_INDEX = "requested-histories.json"
+REQUESTED_HISTORY_INDEX_VERSION = "requested_history_index_v1"
+
+#: One segment of a tree's path, in the characters the site's directory allows in a path.
+_TREE_PART = re.compile(r"[A-Za-z0-9_-]+")
+#: A member's requested history, named by its positive entry number.
+_ENTRY_FILE = re.compile(r"[1-9][0-9]*\.json")
+
+
+def requested_history_index(site_data_root: Path, *, generated_at_utc: str) -> dict[str, Any]:
+    """Every requested history under ``site_data_root``, by tree, read from the files there.
+
+    A tree is a directory one or two levels below ``data/`` that holds ``history/requested``:
+    ``leagues/<league>`` and ``public/<league>``, and the single tree of a site from before
+    the league directory. Only ``<entry>.json`` with a positive entry number is a member's
+    history. A tree without one is left out, and an index with no tree is still written, so
+    a page knows that nobody's requested history is published.
+    """
+
+    root = Path(site_data_root)
+    trees: dict[str, list[int]] = {}
+    for pattern in ("*/history/requested/*.json", "*/*/history/requested/*.json"):
+        for path in root.glob(pattern):
+            tree = path.parent.parent.parent.relative_to(root)
+            if (
+                path.is_file()
+                and _ENTRY_FILE.fullmatch(path.name) is not None
+                and all(_TREE_PART.fullmatch(part) is not None for part in tree.parts)
+            ):
+                trees.setdefault(tree.as_posix(), []).append(int(path.stem))
+    return {
+        "contract_version": REQUESTED_HISTORY_INDEX_VERSION,
+        "generated_at_utc": normalize_utc_timestamp(generated_at_utc, label="generated_at_utc"),
+        "payload": {
+            "trees": [
+                {"path": tree, "entry_ids": sorted(entries)}
+                for tree, entries in sorted(trees.items())
+            ]
+        },
+    }
+
+
+def write_requested_history_index(site_data_root: Path, *, generated_at_utc: str) -> Path:
+    """Write ``requested-histories.json`` from the requested files under ``site_data_root``.
+
+    The weekly league stage calls this after its last requested write, with or without a
+    store, so the index lists exactly the files the release carries, those an earlier run
+    left included.
+    """
+
+    path = Path(site_data_root) / REQUESTED_HISTORY_INDEX
+    _write_document(
+        path, requested_history_index(site_data_root, generated_at_utc=generated_at_utc)
+    )
+    return path
