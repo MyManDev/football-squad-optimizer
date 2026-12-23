@@ -19,6 +19,7 @@ self.addEventListener("push", (event) => {
     payload = null;
   }
   if (!payload || typeof payload.title !== "string") return;
+  const own = typeof payload.tag === "string" && payload.tag !== "" ? payload.tag : null;
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: typeof payload.body === "string" ? payload.body : "",
@@ -26,11 +27,13 @@ self.addEventListener("push", (event) => {
       icon: "/apple-touch-icon.png",
       // A player's news replaces his earlier one; a deadline's names its gameweek.
       tag:
-        typeof payload.tag === "string"
-          ? payload.tag
+        own !== null
+          ? own
           : typeof payload.gameweek === "number"
             ? `deadline-gw${payload.gameweek}`
             : "deadline",
+      // A player's later news, though it replaces the earlier one, sounds again.
+      renotify: own !== null,
       data: { url: typeof payload.url === "string" ? payload.url : "/" },
     }),
   );

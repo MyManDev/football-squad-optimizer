@@ -22,6 +22,7 @@ import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
 import { IdentifiedShell } from "./IdentifiedShell";
 import { MEMBER_PAGES, memberRoutes } from "./memberRoutes";
+import { OwnReminderPage } from "./OwnReminderPage";
 import {
   ChipFinderPage,
   ContributePage,
@@ -32,7 +33,6 @@ import {
   LeagueEntryPage,
   LeagueMembersPage,
   PrivacyPage,
-  ReminderPage,
   RoutePreload,
   UsageAdminPage,
   XrayPage,
@@ -141,7 +141,7 @@ function LocalizedApp({ basename }: { basename: string }) {
                     reads no league data, so no gate stands in front of it. */}
                 <Route
                   path="/league/:leagueId/members/:entryId/reminder"
-                  element={<ReminderPage />}
+                  element={<OwnReminderPage />}
                 />
                 {/* The chip calendar for anyone: a team number, and that team's calendar. */}
                 <Route path={CHIP_FINDER_ADDRESS} element={<ChipFinderPage />} />

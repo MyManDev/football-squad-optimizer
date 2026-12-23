@@ -14,9 +14,17 @@ import { useDeadlineReminder, useSquadNews } from "./useDeadlineReminder";
  * How notifications are received (ADR 0013): the switch, where it stands, and three steps with
  * their pictures: allow the browser's question, on an iPhone add the site to the home screen
  * first, and what arrives three hours before the deadline. The owner asked for this page to
- * explain simply, with pictures, so it is the one page that does.
+ * explain simply, with pictures, so it is the one page that does. `claimed` is the team the
+ * visitor has said is theirs in the address's league: the squad news follows that squad, so it
+ * is offered on that member's page only.
  */
-export function ReminderPage({ browser }: { browser?: ReminderBrowser }) {
+export function ReminderPage({
+  browser,
+  claimed = null,
+}: {
+  browser?: ReminderBrowser;
+  claimed?: number | null;
+}) {
   const { messages, language } = useLanguage();
   const { leagueId: leagueParam, entryId: entryParam } = useParams();
   const leagueId = Number(leagueParam);
@@ -26,20 +34,30 @@ export function ReminderPage({ browser }: { browser?: ReminderBrowser }) {
     /^[1-9]\d*$/.test(entryParam ?? "") &&
     Number.isSafeInteger(entryId);
   if (!valid) return <EmptyState page title={messages.leagueMembers.invalidEntry} />;
-  return <ReminderPageView target={{ leagueId, entryId, language }} browser={browser} />;
+  return (
+    <ReminderPageView
+      target={{ leagueId, entryId, language }}
+      browser={browser}
+      own={claimed === entryId}
+    />
+  );
 }
 
 export function ReminderPageView({
   target,
   browser,
+  own,
 }: {
   target: ReminderTarget;
   browser?: ReminderBrowser;
+  own: boolean;
 }) {
   const { messages } = useLanguage();
   const copy = messages.reminder;
   const { state } = useDeadlineReminder(target, browser);
-  const { state: news } = useSquadNews(target, browser);
+  const { state: squadNews } = useSquadNews(target, browser);
+  // Another member's page, a shared link say, offers no news of that member's squad.
+  const news = own ? squadNews : "hidden";
   const newsWords = useId();
   const status =
     state === "on"

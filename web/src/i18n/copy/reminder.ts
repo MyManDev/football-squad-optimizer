@@ -62,9 +62,10 @@ export const tr: MessageSchema<typeof en> = {
   sampleTitle: "GW11: son 3 saat",
   sampleBody: "Planın hazır.",
   newsLabel: "Kadro haberleri",
-  newsOn: "Açık. Kadrondaki bir oyuncuya sakatlık, ceza ya da dönüş haberi gelince bildirim gelir.",
+  newsOn:
+    "Açık. Kadrondaki bir oyuncu sakatlanınca, ceza alınca, şüpheli olunca ya da dönünce bildirim gelir.",
   newsOff:
-    "Kapalı. Kadrondaki bir oyuncuya sakatlık, ceza ya da dönüş haberi gelince duymak için aç.",
+    "Kapalı. Kadrondaki bir oyuncu sakatlanınca, ceza alınca, şüpheli olunca ya da dönünce haber almak için aç.",
   newsExampleTitle: "Kadro haberi örneği",
   newsExample: "Kadrondaki oyuncunun adı ve haberi; dokununca sayfan açılır.",
   newsSampleTitle: "Coyle sakat",

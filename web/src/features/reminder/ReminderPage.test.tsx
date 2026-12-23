@@ -22,6 +22,7 @@ const open = (
   browser: ReminderBrowser,
   language: "tr" | "en" = "tr",
   address = "/league/352490/members/35249001/reminder",
+  claimed: number | null = 35249001,
 ) =>
   render(
     <LanguageProvider initialLanguage={language}>
@@ -29,7 +30,7 @@ const open = (
         <Routes>
           <Route
             path="/league/:leagueId/members/:entryId/reminder"
-            element={<ReminderPage browser={browser} />}
+            element={<ReminderPage browser={browser} claimed={claimed} />}
           />
         </Routes>
       </MemoryRouter>
@@ -167,6 +168,16 @@ describe.each(["tr", "en"] as const)("the squad news on the page in %s", (langua
     await screen.findByRole("switch", { name: copy.label });
     expect(screen.queryByRole("switch", { name: copy.newsLabel })).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("is not offered on another member's page, a shared link say, nor before a team is claimed", async () => {
+    for (const claimed of [35249002, null]) {
+      open(fakeBrowser({ held: true }), language, undefined, claimed);
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(copy.statusOn));
+      expect(screen.queryByRole("switch", { name: copy.newsLabel })).toBeNull();
+      expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      cleanup();
+    }
   });
 
   it("is asked for from its own switch, says so, and shows what a news notification looks like", async () => {
