@@ -46,6 +46,10 @@
         "gameweek": { "type": "integer", "minimum": 1, "maximum": 38 },
         "name": { "enum": ["wildcard", "freehit", "bboost", "3xc"] }
       }
+    },
+    "squad_news": {
+      "type": "boolean",
+      "description": "Whether the member also asks to be told of the squad's news: a player's injury, ban, doubt or return. True asks, false stops it; absent keeps what the subscription holds, none for a new one."
     }
   }
 }

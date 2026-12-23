@@ -112,7 +112,12 @@ export async function vapidPair() {
  * A fetch that answers the site's fixture list and every push service POST, recording each
  * push. `pushStatus` may be a number or a function of the request.
  */
-export function fakeFetch({ fixtures = fixturesJson(), pushStatus = 201, fixturesStatus = 200 } = {}) {
+export function fakeFetch({
+  fixtures = fixturesJson(),
+  pushStatus = 201,
+  fixturesStatus = 200,
+  pages = {},
+} = {}) {
   const pushes = [];
   const calls = [];
   const fetchImpl = async (input, init = {}) => {
@@ -123,6 +128,11 @@ export function fakeFetch({ fixtures = fixturesJson(), pushStatus = 201, fixture
         ? Response.json(fixtures)
         : new Response("", { status: fixturesStatus });
     }
+    // The site's other documents a test serves, by path; an unserved one is the site's 404.
+    const path = request.url.startsWith(SITE) ? request.url.slice(SITE.length) : null;
+    if (path !== null && path.startsWith("/data/")) {
+      return Object.hasOwn(pages, path) ? Response.json(pages[path]) : new Response("", { status: 404 });
+    }
     if (request.url.startsWith(PUSH_SERVICE)) {
       const body = new Uint8Array(await request.arrayBuffer());
       pushes.push({ url: request.url, headers: Object.fromEntries(request.headers), body });
@@ -132,4 +142,75 @@ export function fakeFetch({ fixtures = fixturesJson(), pushStatus = 201, fixture
     throw new Error(`unexpected fetch ${request.url}`);
   };
   return { pushes, calls, fetchImpl };
+}
+
+/**
+ * The forwarder behind the squad news alert's binding: `players()` gives its players document
+ * now, `squads` each entry's element ids, recording each read.
+ */
+export function fakeForwarder({ players, squads }) {
+  const calls = [];
+  const forwarder = async (input) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    calls.push(`${url.pathname}${url.search}`);
+    if (url.pathname === "/api/v1/fpl/players") return Response.json(players());
+    if (url.pathname === "/api/v1/fpl/squads") {
+      const entries = url.searchParams.get("entries").split(",").map(Number);
+      return Response.json({
+        contract_version: "fpl_week_squads_v1",
+        gameweek: Number(url.searchParams.get("gw")),
+        source_time: "2026-12-23T12:00:00Z",
+        squads: entries.map((entry) =>
+          squads[entry]
+            ? { entry, status: "ok", copy: "hit", picks: { picks: squads[entry].map((element) => ({ element })) } }
+            : { entry, status: "not_found", copy: null, picks: null },
+        ),
+      });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  return { forwarder, calls };
+}
+
+/**
+ * A D1-shaped database (prepare, bind, run, all, first) over an in-memory SQLite with the
+ * Worker's migrations applied in order, so the D1 store's own SQL is run in the tests. Null
+ * where this Node has no SQLite.
+ */
+export async function sqliteD1() {
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = await import("node:sqlite"));
+  } catch {
+    return null;
+  }
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const folder = new URL("../migrations/", import.meta.url);
+  const sqlite = new DatabaseSync(":memory:");
+  for (const name of readdirSync(folder).filter((file) => file.endsWith(".sql")).sort()) {
+    sqlite.exec(readFileSync(new URL(name, folder), "utf8"));
+  }
+  const db = {
+    prepare(sql) {
+      let values = [];
+      const statement = {
+        bind(...args) {
+          values = args;
+          return statement;
+        },
+        async run() {
+          const result = sqlite.prepare(sql).run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        },
+        async all() {
+          return { results: sqlite.prepare(sql).all(...values) };
+        },
+        async first() {
+          return sqlite.prepare(sql).get(...values) ?? null;
+        },
+      };
+      return statement;
+    },
+  };
+  return { db, sqlite };
 }
