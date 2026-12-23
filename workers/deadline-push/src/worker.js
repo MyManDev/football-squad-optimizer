@@ -14,6 +14,7 @@ import {
   PUSH_TTL_SECONDS,
   RefusedError,
   SCHEDULE_URL,
+  SITE_ORIGIN,
   deadlinesFrom,
   endpointFrom,
   payloadFor,
@@ -22,21 +23,24 @@ import {
   windowGameweek,
 } from "./rules.js";
 import {
+  CATALOG_URL,
+  DIRECTORY_URL,
   FORWARDER_PLAYERS_URL,
   MAX_SQUADS_PER_READ,
   NEWS_BATCH,
   NEWS_SUBSCRIBERS,
   NEWS_TTL_SECONDS,
-  PLAYERS_URL,
+  RUN_BUDGET,
   isNews,
-  isOlder,
-  namesFrom,
-  newsKey,
+  namesFromCatalog,
+  namesFromTable,
+  newsMark,
   newsPayloadFor,
   playersFrom,
   squadsFrom,
   squadsUrl,
   standingGameweek,
+  tablePathFrom,
 } from "./news.js";
 import { d1Store } from "./store.js";
 import { importVapidKey, pushRequest } from "./webpush.js";
@@ -228,25 +232,46 @@ export function createWorker(options = {}) {
   }
 
   /**
-   * The squad news of one run (ADR 0013, amendment of 2026-12-23): for each subscription that
-   * asked for it, every player of the member's squad of the gameweek standing now whose status,
-   * chance or news line has changed since it was last told is told once, in a notification of
-   * his own. Null where no subscription asked, so such a run reads nothing more.
+   * The players' names and clubs: from the capture's table the site's directory names, which the
+   * weekly run writes each day, or from the site's catalog where the table cannot be read. Null
+   * where neither can; `reads` is the requests it took.
    */
-  async function tellNews(env, vapid, deadlines, nowMs) {
+  async function readNames() {
+    const path = tablePathFrom(await readJson(fetchImpl, DIRECTORY_URL));
+    if (path !== null) {
+      const table = namesFromTable(await readJson(fetchImpl, `${SITE_ORIGIN}/data/${path}`));
+      if (table !== null && table.size > 0) return { names: table, reads: 2 };
+    }
+    const catalog = namesFromCatalog(await readJson(fetchImpl, CATALOG_URL));
+    return { names: catalog, reads: path === null ? 2 : 3 };
+  }
+
+  /**
+   * The squad news of one run (ADR 0013, amendment of 2026-12-23): for each subscription that
+   * asked for it, every player of the member's squad of the gameweek standing now whose
+   * notification would now read otherwise than it last did is told once, in a notification of
+   * his own. A copy of the forwarder's players older than one a run has read is not read at all.
+   * What is told is written before it is sent, so a run cut short never tells it twice.
+   * `budget` is what the run may still spend of the plan's subrequests and database queries.
+   * Null where no subscription asked, so such a run reads nothing more.
+   */
+  async function tellNews(env, vapid, deadlines, nowMs, budget) {
     const store = storeOf(env);
+    let left = budget - 1;
     const subscribers = await store.newsSubscribers(NEWS_SUBSCRIBERS);
     if (subscribers.length === 0) return null;
-    const counts = { subscribers: subscribers.length, sent: 0, gone: 0, failed: 0, held: 0 };
+    const counts = { subscribers: subscribers.length, sent: 0, gone: 0, failed: 0, held: 0, deferred: 0 };
     const gameweek = standingGameweek(deadlines, nowMs);
     const forwarder = forwarderOf(env);
     if (gameweek === null) return { ...counts, skipped: "no_gameweek" };
     if (forwarder === null) return { ...counts, skipped: "no_forwarder" };
-    const [players, names] = await Promise.all([
-      readJson(forwarder, FORWARDER_PLAYERS_URL).then((document) => playersFrom(document)),
-      readJson(fetchImpl, PLAYERS_URL).then((document) => namesFrom(document)),
-    ]);
-    if (players === null || names === null) return { ...counts, skipped: "unreadable" };
+    const read = playersFrom(await readJson(forwarder, FORWARDER_PLAYERS_URL));
+    const last = await store.newsSource();
+    left -= 2;
+    if (read === null) return { ...counts, skipped: "unreadable" };
+    if (last !== null && Date.parse(read.sourceTime) < Date.parse(last)) {
+      return { ...counts, skipped: "older_copy" };
+    }
     const entries = [...new Set(subscribers.map((subscription) => subscription.entry_id))];
     const squads = new Map();
     for (let start = 0; start < entries.length; start += MAX_SQUADS_PER_READ) {
@@ -256,51 +281,87 @@ export function createWorker(options = {}) {
       )) {
         squads.set(entry, elements);
       }
+      left -= 1;
     }
     const told = await store.told(subscribers.map((subscription) => subscription.id));
+    left -= 1;
+    let named;
+    const nameOf = async (player) => {
+      if (named === undefined) {
+        named = await readNames();
+        left -= named.reads;
+      }
+      return named.names?.get(player.code) ?? null;
+    };
+    // Room is kept for the closing write of the source time.
     for (const subscription of subscribers) {
-      const marks = told.get(subscription.id) ?? new Map();
-      for (const element of squads.get(subscription.entry_id) ?? []) {
-        const player = players.get(element);
+      if (left < 4) {
+        counts.deferred += 1;
+        continue;
+      }
+      const squad = squads.get(subscription.entry_id);
+      // A squad the forwarder did not answer is read again next run; its record stays as it is.
+      if (squad === undefined) continue;
+      const before = told.get(subscription.id) ?? new Map();
+      // The record holds the squad's players only: one who left it is heard of afresh if he returns.
+      const marks = new Map();
+      const payloads = [];
+      let changed = false;
+      for (const element of squad) {
+        const player = read.players.get(element);
         if (player === undefined) continue;
-        const key = newsKey(player);
-        const previous = marks.get(player.code);
-        if (previous === key || isOlder(previous, player)) continue;
-        if (isNews(previous, player)) {
-          const named = names.get(player.code);
-          // A player the site has no name for yet is told once it has.
-          if (named === undefined) continue;
-          if (counts.sent + counts.failed >= NEWS_BATCH) {
-            counts.held += 1;
-            continue;
-          }
-          const answer = await push(
-            subscription,
-            newsPayloadFor(subscription, player, named),
-            vapid,
-            nowMs,
-            NEWS_TTL_SECONDS,
-          );
-          if (answer === "gone") {
-            await store.removeById(subscription.id);
-            counts.gone += 1;
-            break;
-          }
-          if (answer === "failed") {
-            counts.failed += 1;
-            continue;
-          }
-          counts.sent += 1;
+        const mark = newsMark(player, subscription.language);
+        const previous = before.get(player.code);
+        if (previous === mark) {
+          marks.set(player.code, mark);
+          continue;
         }
-        await store.setTold(subscription.id, player.code, key);
+        if (!isNews(previous, mark)) {
+          marks.set(player.code, mark);
+          changed = true;
+          continue;
+        }
+        // Room for this push, the names if not yet read, the record's write, the source time's
+        // write and a gone subscription's two deletes.
+        const names = named === undefined ? 3 : 0;
+        if (counts.sent + counts.failed + payloads.length >= NEWS_BATCH || left - payloads.length - names < 6) {
+          marks.set(player.code, previous);
+          counts.held += 1;
+          continue;
+        }
+        const name = await nameOf(player);
+        // A player with no name yet keeps his old mark, and is told once he has one.
+        if (name === null) {
+          marks.set(player.code, previous);
+          continue;
+        }
+        marks.set(player.code, mark);
+        changed = true;
+        payloads.push(newsPayloadFor(subscription, player, name));
+      }
+      if (!changed && [...before.keys()].every((code) => marks.has(code))) continue;
+      await store.setTold(subscription.id, marks);
+      left -= 1;
+      for (const payload of payloads) {
+        const answer = await push(subscription, payload, vapid, nowMs, NEWS_TTL_SECONDS);
+        left -= 1;
+        if (answer === "gone") {
+          await store.removeById(subscription.id);
+          left -= 2;
+          counts.gone += 1;
+          break;
+        }
+        if (answer === "failed") counts.failed += 1;
+        else counts.sent += 1;
       }
     }
+    await store.setNewsSource(read.sourceTime);
     return counts;
   }
 
   /**
-   * One scheduled run: the reminders, then the squad news. A run that sent reminders leaves
-   * the news to the next one, so one run never asks for more than the plan's subrequests.
+   * One scheduled run: the reminders, then the squad news with what the reminders left of the
+   * plan's subrequests and queries (the fixture list, the due rows, a push and a write for each).
    */
   async function run(env) {
     const nowMs = now();
@@ -308,8 +369,9 @@ export function createWorker(options = {}) {
     const deadlines = await readDeadlines();
     const counts = await remindWith(env, vapid, deadlines, nowMs);
     log("reminded", counts);
-    if (counts.sent + counts.gone + counts.failed > 0) return;
-    const news = await tellNews(env, vapid, deadlines, nowMs);
+    const budget = RUN_BUDGET - 2 - 2 * (counts.sent + counts.gone + counts.failed);
+    if (budget < 12) return;
+    const news = await tellNews(env, vapid, deadlines, nowMs, budget);
     if (news !== null) log("told_news", news);
   }
 

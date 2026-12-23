@@ -76,22 +76,29 @@ the news of a player of the member's squad, at once, in a notification of its ow
   the subscription request carries `squad_news: true` (`push_subscription_v1`, optional). The
   switch is offered only where the reminder is on, so one subscription and one permission serve
   both, and turning the reminder off ends the news too.
-- **What is read, and from where.** Each quarter-hour run that sent no reminders reads, for the
-  subscriptions that asked: the forwarder's players (status, FPL's chance, news line and its
-  time) and the squads of the gameweek whose deadline last passed, ten entries to a read, both
-  through a service binding to the forwarder Worker (a fetch to the forwarder's route on this
-  zone would reach the site); and the site's own `data/players.json` for each player's name and
-  club. No route reads FPL directly, and a run that sent reminders leaves the news to the next
-  run, so one run stays within the free plan's subrequests.
-- **What is kept.** For a subscription that asked, one row per player of its squad holds what
-  was last told of him (status, chance and the time of the news line), so each change is told
-  once. The first look at a player starts the record without a notification. A copy of FPL's
-  news older than the one told, which a run in another data centre can read, is ignored.
-  Turning the news off, or the subscription going, deletes the rows.
+- **What is read, and from where.** Each quarter-hour run reads, for the subscriptions that
+  asked (the oldest 30): the forwarder's players (status, FPL's chance and news line) and the
+  squads of the gameweek whose deadline last passed, ten entries to a read, both through a
+  service binding to the forwarder Worker (a fetch to the forwarder's route on this zone would
+  reach the site). Only when there is something to tell does it read names and clubs: from the
+  player table the weekly run publishes each day, which the site's `data/leagues.json` names,
+  or else from `data/players.json`. No route reads FPL directly. The run counts its requests and
+  database queries against a budget of 45, below the free plan's 50 of each: the reminders
+  spend first, and what they leave goes to the news, so a busy run leaves news to the next.
+- **What is kept.** For a subscription that asked, one row holds what was last told of each
+  player of its squad: the language, the status and the detail as the notification would read
+  them. A player is told when that reading changes, so a moved return date or a new
+  percentage is told and a line rewritten to read the same is not. The first look at a player,
+  a player newly bought, and a change of language start the record without a notification, and
+  a player sold leaves it. The row is written before the notifications go, so a run cut short
+  never tells a change twice; a push the service refuses is not sent again. The source time of
+  the newest copy of FPL's players a run has read is kept, and an older copy, which a run in
+  another data centre or a last-good answer can give, is not read at all. Turning the news off,
+  or the subscription going, deletes the row.
 - **What it says.** "Coyle sakat · Hull City · Dönüş: 29 Aralık", "Davis şüpheli · Ipswich Town
   · FPL oynama yüzdesi: %75", "Wissa cezalı · Newcastle · 30 Aralık'a kadar", "Virgil
   oynayabilir": the status in the member's language, the club, and the news line's percentage,
-  expected return or ban's end; in English FPL's own line. The percentage keeps the one label
+  expected return or ban's end; in English the percentage, or else FPL's own line. The percentage keeps the one label
   the site allows for it. Each player's notification replaces his earlier one (`tag`).
 - **Limits.** FPL's public picks are the squad held at the last deadline, so a player bought
   for the coming week is followed from that week's deadline on. The forwarder keeps FPL's news

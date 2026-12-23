@@ -96,30 +96,46 @@ export function d1Store(db) {
         .all();
       return results ?? [];
     },
-    /** What was last told of each player, by subscription id and then player code. */
+    /** What was last told of each player, by subscription id and then player code: one query. */
     async told(ids) {
       const told = new Map(ids.map((id) => [id, new Map()]));
-      for (let start = 0; start < ids.length; start += 50) {
-        const chunk = ids.slice(start, start + 50);
-        const marks = chunk.map((_, index) => `?${index + 1}`).join(", ");
-        const { results } = await db
-          .prepare(
-            `SELECT subscription_id, player_code, told FROM squad_news_told
-             WHERE subscription_id IN (${marks})`,
-          )
-          .bind(...chunk)
-          .all();
-        for (const row of results ?? []) told.get(row.subscription_id)?.set(row.player_code, row.told);
+      if (ids.length === 0) return told;
+      const marks = ids.map((_, index) => `?${index + 1}`).join(", ");
+      const { results } = await db
+        .prepare(`SELECT subscription_id, told FROM squad_news_told WHERE subscription_id IN (${marks})`)
+        .bind(...ids)
+        .all();
+      for (const row of results ?? []) {
+        try {
+          told.set(row.subscription_id, new Map(Object.entries(JSON.parse(row.told)).map(([code, mark]) => [Number(code), mark])));
+        } catch {
+          // An unreadable record starts again, silently, as a first look does.
+        }
       }
       return told;
     },
-    async setTold(id, code, value) {
+    /** What is now told of a subscription's squad, written whole: one query. */
+    async setTold(id, marks) {
       await db
         .prepare(
-          `INSERT INTO squad_news_told (subscription_id, player_code, told) VALUES (?1, ?2, ?3)
-           ON CONFLICT(subscription_id, player_code) DO UPDATE SET told = excluded.told`,
+          `INSERT INTO squad_news_told (subscription_id, told) VALUES (?1, ?2)
+           ON CONFLICT(subscription_id) DO UPDATE SET told = excluded.told`,
         )
-        .bind(id, code, value)
+        .bind(id, JSON.stringify(Object.fromEntries(marks)))
+        .run();
+    },
+    /** The source time of the newest players copy a run has read, or null. */
+    async newsSource() {
+      const row = await db.prepare("SELECT source_time FROM squad_news_source WHERE id = 1").first();
+      return row?.source_time ?? null;
+    },
+    async setNewsSource(sourceTime) {
+      await db
+        .prepare(
+          `INSERT INTO squad_news_source (id, source_time) VALUES (1, ?1)
+           ON CONFLICT(id) DO UPDATE SET source_time = excluded.source_time`,
+        )
+        .bind(sourceTime)
         .run();
     },
   };
@@ -130,9 +146,11 @@ export function memoryStore() {
   const rows = new Map();
   /** What was told, by subscription id, then player code. */
   const toldRows = new Map();
+  const source = { time: null };
   return {
     rows,
     toldRows,
+    source,
     async upsert(subscription, nowIso) {
       const id = await subscriptionId(subscription.endpoint);
       const before = rows.get(id);
@@ -185,9 +203,14 @@ export function memoryStore() {
     async told(ids) {
       return new Map(ids.map((id) => [id, new Map(toldRows.get(id) ?? [])]));
     },
-    async setTold(id, code, value) {
-      if (!toldRows.has(id)) toldRows.set(id, new Map());
-      toldRows.get(id).set(code, value);
+    async setTold(id, marks) {
+      toldRows.set(id, new Map(marks));
+    },
+    async newsSource() {
+      return source.time;
+    },
+    async setNewsSource(sourceTime) {
+      source.time = sourceTime;
     },
   };
 }

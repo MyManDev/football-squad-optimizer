@@ -116,7 +116,7 @@ export function fakeFetch({
   fixtures = fixturesJson(),
   pushStatus = 201,
   fixturesStatus = 200,
-  players = null,
+  pages = {},
 } = {}) {
   const pushes = [];
   const calls = [];
@@ -128,8 +128,10 @@ export function fakeFetch({
         ? Response.json(fixtures)
         : new Response("", { status: fixturesStatus });
     }
-    if (request.url === `${SITE}/data/players.json` && players !== null) {
-      return Response.json(players);
+    // The site's other documents a test serves, by path; an unserved one is the site's 404.
+    const path = request.url.startsWith(SITE) ? request.url.slice(SITE.length) : null;
+    if (path !== null && path.startsWith("/data/")) {
+      return Object.hasOwn(pages, path) ? Response.json(pages[path]) : new Response("", { status: 404 });
     }
     if (request.url.startsWith(PUSH_SERVICE)) {
       const body = new Uint8Array(await request.arrayBuffer());

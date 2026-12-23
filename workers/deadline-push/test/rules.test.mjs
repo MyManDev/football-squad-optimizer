@@ -146,11 +146,11 @@ describe("the notification", () => {
 describe("the squad news", async () => {
   const news = await import("../src/news.js");
   const player = (fields = {}) => ({
+    id: 7,
     code: 223094,
     status: "i",
     chance_of_playing_next_round: 0,
     news: "Concussion - Expected back 29 Dec",
-    news_added: "2026-12-23T12:00:06Z",
     ...fields,
   });
   const named = { name: "Coyle", club: "Hull City" };
@@ -182,24 +182,24 @@ describe("the squad news", async () => {
     assert.deepEqual(news.newsMessage(left, named, "tr"), { title: "Coyle kadro dışı", body: "Hull City" });
   });
 
-  it("tells a change once, and nothing for the first look at a player", () => {
-    const now = player();
+  it("marks a change as the notification would read it, and the first look as no news", () => {
+    const now = news.newsMark(player(), "tr");
     assert.equal(news.isNews(undefined, now), false);
-    assert.equal(news.isNews(news.newsKey(now), now), false);
-    const doubt = player({ status: "d", chance_of_playing_next_round: 75 });
-    assert.equal(news.isNews(news.newsKey(doubt), player({ status: "d", chance_of_playing_next_round: 50 })), true);
-    assert.equal(news.isNews(news.newsKey(now), player({ news_added: "2026-12-24T09:30:00Z" })), true);
+    assert.equal(news.isNews(now, now), false);
+    // A return date moved: FPL rewrote the line and kept its status, chance and time.
+    assert.equal(news.isNews(now, news.newsMark(player({ news: "Concussion - Expected back 02 Jan" }), "tr")), true);
+    // A line rewritten so that it reads the same in Turkish is no news; in English it is.
+    const same = player({ news: "Head injury - Expected back 29 Dec" });
+    assert.equal(news.isNews(now, news.newsMark(same, "tr")), false);
+    assert.equal(news.isNews(news.newsMark(player(), "en"), news.newsMark(same, "en")), true);
+    const doubt = (chance) => player({ status: "d", chance_of_playing_next_round: chance, news: "Knock" });
+    assert.equal(news.isNews(news.newsMark(doubt(75), "tr"), news.newsMark(doubt(50), "tr")), true);
     const fit = player({ status: "a", chance_of_playing_next_round: null, news: "" });
-    assert.equal(news.isNews(news.newsKey(now), fit), true);
+    assert.equal(news.isNews(now, news.newsMark(fit, "tr")), true);
+    // A member's change of language starts the record again; it is not news of the player.
+    assert.equal(news.isNews(news.newsMark(player(), "tr"), news.newsMark(player(), "en")), false);
     // A fit player whose blank line FPL stamps again is no news.
-    assert.equal(news.isNews(news.newsKey(fit), { ...fit, news_added: "2026-12-25T09:00:00Z" }), false);
-  });
-
-  it("knows an older copy of the news from the one last told, and keeps what was told", () => {
-    const told = news.newsKey(player({ news_added: "2026-12-24T09:30:00Z" }));
-    assert.equal(news.isOlder(told, player()), true);
-    assert.equal(news.isOlder(told, player({ news_added: "2026-12-24T10:00:00Z" })), false);
-    assert.equal(news.isOlder(undefined, player()), false);
+    assert.equal(news.isNews(news.newsMark(fit, "tr"), news.newsMark({ ...fit, news: "" }, "tr")), false);
   });
 
   it("opens the member's page, one notification per player, and reads squads of the standing week", () => {
@@ -223,17 +223,27 @@ describe("the squad news", async () => {
     );
   });
 
-  it("reads the forwarder's players, the site's names and the answered squads, and nothing else", () => {
-    const players = news.playersFrom({
+  it("reads the forwarder's players with their copy's time, the site's names and the answered squads", () => {
+    const read = news.playersFrom({
       contract_version: "fpl_players_v1",
       source_time: "2026-12-23T12:01:49.266Z",
       players: [{ id: 7, code: 223094, status: "i", chance_of_playing_next_round: 0, news: "x", news_added: null, now_cost: 50, cost_change_event: 0 }],
     });
-    assert.deepEqual(players.get(7), { code: 223094, status: "i", chance_of_playing_next_round: 0, news: "x", news_added: null });
-    assert.equal(news.playersFrom({ contract_version: "fpl_players_v2", players: [] }), null);
-    assert.equal(news.playersFrom({ contract_version: "fpl_players_v1", players: [{ id: 7 }] }), null);
-    const names = news.namesFrom({ payload: { players: [{ id: 223094, name: "Liam Coyle", short_name: "Coyle", team: "Hull City" }, { id: 5 }] } });
-    assert.deepEqual([...names], [[223094, { name: "Coyle", club: "Hull City" }]]);
+    assert.equal(read.sourceTime, "2026-12-23T12:01:49.266Z");
+    assert.deepEqual(read.players.get(7), { id: 7, code: 223094, status: "i", chance_of_playing_next_round: 0, news: "x" });
+    assert.equal(news.playersFrom({ contract_version: "fpl_players_v2", source_time: "2026-12-23T12:00:00Z", players: [] }), null);
+    assert.equal(news.playersFrom({ contract_version: "fpl_players_v1", players: [] }), null);
+    assert.equal(news.playersFrom({ contract_version: "fpl_players_v1", source_time: "2026-12-23T12:00:00Z", players: [{ id: 7 }] }), null);
+    assert.equal(
+      news.tablePathFrom({ payload: { leagues: [{ device_plan: "device/fpl-live-x/device-plan.json" }] } }),
+      "device/fpl-live-x/device-plan.json",
+    );
+    assert.equal(news.tablePathFrom({ payload: { leagues: [{ device_plan: "../x" }] } }), null);
+    const table = news.namesFromTable({ payload: { players: [{ id: 223094, element_id: 7, name: "Liam Coyle", short_name: "Coyle", team: "Hull City" }, { id: 5 }] } });
+    assert.deepEqual([...table], [[223094, { name: "Coyle", club: "Hull City" }]]);
+    const catalog = news.namesFromCatalog({ contract_version: "player_catalog_v1", players: [{ id: 223094, name: "Liam Coyle", short_name: "Coyle", team: "Hull City", team_id: 11 }] });
+    assert.deepEqual([...catalog], [[223094, { name: "Coyle", club: "Hull City" }]]);
+    assert.equal(news.namesFromCatalog({ payload: { players: [] } }), null);
     const squads = news.squadsFrom({
       contract_version: "fpl_week_squads_v1",
       squads: [

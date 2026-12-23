@@ -1,16 +1,19 @@
-// The squad news alert's rules, as plain functions with no I/O: what is told of a player, when a
-// change of his is worth a notification, and what the notification says. worker.js applies them
-// over the forwarder's players and squads and the site's own list of names; the tests hold them.
+// The squad news alert's rules, as plain functions with no I/O: what a player's notification
+// says, what of it marks a change, and how the forwarder's players and squads and the site's own
+// names are read. worker.js applies them; the tests hold them.
 //
 // See docs/architecture/decisions/0013-deadline-reminders.md (amendment of 2026-12-23).
 
 import { SITE_ORIGIN, targetPath } from "./rules.js";
 
-/** The site's list of the season's players: each one's name and club, by FPL's player code. */
-export const PLAYERS_URL = `${SITE_ORIGIN}/data/players.json`;
-
 /** The forwarder's players: status, FPL's chance and its news line, read through the binding. */
 export const FORWARDER_PLAYERS_URL = `${SITE_ORIGIN}/api/v1/fpl/players`;
+
+/** The site's league directory: it names the capture's player table, refreshed each day. */
+export const DIRECTORY_URL = `${SITE_ORIGIN}/data/leagues.json`;
+
+/** The site's player catalog, read for names only where the capture's table cannot be. */
+export const CATALOG_URL = `${SITE_ORIGIN}/data/players.json`;
 
 /** The forwarder answers up to this many entries' squads of one week in one read. */
 export const MAX_SQUADS_PER_READ = 10;
@@ -24,10 +27,13 @@ export function squadsUrl(gameweek, entries) {
 export const NEWS_BATCH = 20;
 
 /** At most this many subscribers' squads are read in one run. */
-export const NEWS_SUBSCRIBERS = 50;
+export const NEWS_SUBSCRIBERS = 30;
 
 /** A news notification the push service may hold undelivered for this long. */
 export const NEWS_TTL_SECONDS = 12 * 60 * 60;
+
+/** The plan's subrequests and database queries a run may spend, kept below its limit of 50. */
+export const RUN_BUDGET = 45;
 
 /** A player's status in each language, as the notification names it. */
 const STATUS_WORDS = {
@@ -58,52 +64,22 @@ const MONTHS = {
   Dec: ["Aralık", "a"],
 };
 
-/** What is told of a player: his status, FPL's chance and when FPL wrote its news line. */
-export function newsKey(player) {
-  return `${player.status}|${player.chance_of_playing_next_round ?? ""}|${player.news_added ?? ""}`;
-}
-
-/**
- * Whether a player's state `now` comes from an older copy of FPL's news than what was last told
- * of him: the forwarder keeps a copy per data centre, and a run in another may read an older
- * one. Such a state is neither news nor kept in place of what was told.
- */
-export function isOlder(told, now) {
-  if (told === undefined) return false;
-  const toldAt = told.split("|")[2] ?? "";
-  const nowAt = now.news_added ?? "";
-  return toldAt !== "" && nowAt !== "" && Date.parse(nowAt) < Date.parse(toldAt);
-}
-
-/**
- * Whether a player's state `now` is news against what was last told of him (`told`, a
- * `newsKey`). Nothing told yet is the start of the record, not news: a member who switches the
- * alert on hears of changes from then on. A new status or chance is news; so is a rewritten news
- * line of a player still flagged, and a flagged player cleared to play.
- */
-export function isNews(told, now) {
-  if (told === undefined) return false;
-  const [status, chance] = told.split("|");
-  if (status !== now.status) return true;
-  if (chance !== String(now.chance_of_playing_next_round ?? "")) return true;
-  return now.status !== "a" && told !== newsKey(now);
-}
+const language = (subscriber) => (subscriber === "en" ? "en" : "tr");
 
 /** The Turkish detail of a news line: FPL's percentage, the expected return or the ban's end. */
 function turkishDetail(player) {
   const chance = player.chance_of_playing_next_round;
   if (player.status === "d" && Number.isSafeInteger(chance)) return `FPL oynama yüzdesi: %${chance}`;
-  const news = typeof player.news === "string" ? player.news : "";
-  const back = /Expected back (\d{1,2}) ([A-Z][a-z]{2})/.exec(news);
+  const back = /Expected back (\d{1,2}) ([A-Z][a-z]{2})/.exec(player.news);
   if (back !== null && Object.hasOwn(MONTHS, back[2])) {
     return `Dönüş: ${Number(back[1])} ${MONTHS[back[2]][0]}`;
   }
-  const until = /Suspended until (\d{1,2}) ([A-Z][a-z]{2})/.exec(news);
+  const until = /Suspended until (\d{1,2}) ([A-Z][a-z]{2})/.exec(player.news);
   if (until !== null && Object.hasOwn(MONTHS, until[2])) {
     const [month, vowel] = MONTHS[until[2]];
     return `${Number(until[1])} ${month}'${vowel} kadar`;
   }
-  if (/unknown return date/i.test(news)) return "Dönüş tarihi belli değil";
+  if (/unknown return date/i.test(player.news)) return "Dönüş tarihi belli değil";
   return null;
 }
 
@@ -113,18 +89,47 @@ function englishDetail(player) {
   if (player.status === "d" && Number.isSafeInteger(chance)) {
     return `FPL Playing Percentage: ${chance}%`;
   }
-  return typeof player.news === "string" && player.news !== "" ? player.news : null;
+  return player.news !== "" ? player.news : null;
+}
+
+/** A player's status word and detail in `subscriber`'s language; no detail for a cleared one. */
+function said(player, subscriber) {
+  const words = STATUS_WORDS[language(subscriber)];
+  const status = Object.hasOwn(words, player.status) ? words[player.status] : words.n;
+  const detail =
+    player.status === "a"
+      ? null
+      : language(subscriber) === "en"
+        ? englishDetail(player)
+        : turkishDetail(player);
+  return { status, detail };
 }
 
 /**
- * What the notification says of a player, in the subscriber's language: his name and status,
- * then his club and the news line's detail. A cleared player is told as one who can play.
+ * What of a player's notification marks a change: the language, then its status and its detail
+ * as they read in it. A rewritten line that reads the same is no news; a return date moved, a
+ * chance changed, a ban, a doubt cleared are. Names and clubs are left out, so a change is found
+ * without them.
  */
-export function newsMessage(player, named, language) {
-  const words = STATUS_WORDS[language] ?? STATUS_WORDS.tr;
-  const status = Object.hasOwn(words, player.status) ? words[player.status] : words.n;
-  const detail =
-    player.status === "a" ? null : language === "en" ? englishDetail(player) : turkishDetail(player);
+export function newsMark(player, subscriber) {
+  const { status, detail } = said(player, subscriber);
+  return `${language(subscriber)}|${status}|${detail ?? ""}`;
+}
+
+/**
+ * Whether a player's mark `now` is news against what was last told of him (`told`). Nothing told
+ * yet is the start of the record, not news: a member who switches the alert on, or a player
+ * newly in the squad, is heard of from the next change on. A mark in the other language is the
+ * member's change of language, not news of the player, so the record starts again silently.
+ */
+export function isNews(told, now) {
+  if (told === undefined || told === now) return false;
+  return told.slice(0, 3) === now.slice(0, 3);
+}
+
+/** What the notification says of a player: his name and status, then his club and the detail. */
+export function newsMessage(player, named, subscriber) {
+  const { status, detail } = said(player, subscriber);
   return {
     title: `${named.name} ${status}`,
     body: detail === null ? named.club : `${named.club} · ${detail}`,
@@ -154,9 +159,15 @@ export function standingGameweek(deadlines, nowMs) {
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** The forwarder's players by element id: each one's code and the state the alert tells. */
+/**
+ * The forwarder's players by element id, each with its code and the state the alert tells, and
+ * the copy's source time; null for a document that is not `fpl_players_v1`.
+ */
 export function playersFrom(document) {
   if (!isObject(document) || document.contract_version !== "fpl_players_v1") return null;
+  if (typeof document.source_time !== "string" || !Number.isFinite(Date.parse(document.source_time))) {
+    return null;
+  }
   if (!Array.isArray(document.players)) return null;
   const players = new Map();
   for (const row of document.players) {
@@ -171,26 +182,56 @@ export function playersFrom(document) {
       return null;
     }
     players.set(row.id, {
+      id: row.id,
       code: row.code,
       status: row.status,
       chance_of_playing_next_round: row.chance_of_playing_next_round,
       news: row.news,
-      news_added: typeof row.news_added === "string" ? row.news_added : null,
     });
   }
-  return players;
+  return { sourceTime: document.source_time, players };
 }
 
-/** The site's names and clubs by FPL code, from its players.json. */
-export function namesFrom(document) {
+/** The capture's table the directory names, as its path under the site's `data/`. */
+export function tablePathFrom(directory) {
+  const leagues = isObject(directory) && isObject(directory.payload) ? directory.payload.leagues : null;
+  for (const line of Array.isArray(leagues) ? leagues : []) {
+    const path = isObject(line) ? line.device_plan : null;
+    if (typeof path === "string" && /^device\/[A-Za-z0-9._-]+\/device-plan\.json$/.test(path)) {
+      return path;
+    }
+  }
+  return null;
+}
+
+/** A name a notification gives a player: the game's short name, or the full one. */
+function named(row) {
+  const name = typeof row.short_name === "string" && row.short_name !== "" ? row.short_name : row.name;
+  return typeof name === "string" && typeof row.team === "string" ? { name, club: row.team } : null;
+}
+
+/** The names and clubs of the capture's table, by FPL code. */
+export function namesFromTable(document) {
   const players = isObject(document) && isObject(document.payload) ? document.payload.players : null;
   if (!Array.isArray(players)) return null;
   const names = new Map();
   for (const row of players) {
     if (!isObject(row) || !Number.isSafeInteger(row.id)) continue;
-    const name = typeof row.short_name === "string" && row.short_name !== "" ? row.short_name : row.name;
-    if (typeof name !== "string" || typeof row.team !== "string") continue;
-    names.set(row.id, { name, club: row.team });
+    const name = named(row);
+    if (name !== null) names.set(row.id, name);
+  }
+  return names;
+}
+
+/** The names and clubs of the site's player catalog (`player_catalog_v1`), by FPL code. */
+export function namesFromCatalog(document) {
+  if (!isObject(document) || document.contract_version !== "player_catalog_v1") return null;
+  if (!Array.isArray(document.players)) return null;
+  const names = new Map();
+  for (const row of document.players) {
+    if (!isObject(row) || !Number.isSafeInteger(row.id)) continue;
+    const name = named(row);
+    if (name !== null) names.set(row.id, name);
   }
   return names;
 }
