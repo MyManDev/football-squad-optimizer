@@ -2,7 +2,8 @@
  * The deadline reminder on the page (ADR 0013): whether this browser can hold one, and the
  * steps that turn it on and off. Turning it on registers the service worker, asks the
  * browser's permission, subscribes with the Worker's public key and sends the subscription as
- * `push_subscription_v1`; turning it off unsubscribes and asks the Worker to drop the row.
+ * `push_subscription_v1`; turning it off unsubscribes and asks the Worker to drop the row. Every
+ * request says whether the member also asked for squad news (ADR 0013, amendment of 2026-12-23).
  * Nothing here is React; the hook in useDeadlineReminder.ts drives it.
  */
 
@@ -33,6 +34,17 @@ export interface ReminderBrowser {
     | { permission: NotificationPermission; requestPermission(): Promise<NotificationPermission> }
     | undefined;
   fetch: typeof fetch;
+  /** Where this browser keeps the member's squad news choice; none where storage is refused. */
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+}
+
+/** The page's storage, or none where the browser refuses it (a private window may). */
+function pageStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined {
+  try {
+    return typeof localStorage === "undefined" ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
 }
 
 export function pageBrowser(): ReminderBrowser {
@@ -41,6 +53,7 @@ export function pageBrowser(): ReminderBrowser {
     pushManager: typeof window !== "undefined" && "PushManager" in window,
     notification: typeof Notification === "undefined" ? undefined : Notification,
     fetch: (input, init) => fetch(input, init),
+    storage: pageStorage(),
   };
 }
 
@@ -75,6 +88,7 @@ export function subscriptionBody(
   subscription: PushSubscription,
   target: ReminderTarget,
   chip: ReminderChip | null = null,
+  squadNews = false,
 ) {
   return {
     contract_version: SUBSCRIPTION_CONTRACT,
@@ -87,6 +101,7 @@ export function subscriptionBody(
     league_id: target.leagueId,
     entry_id: target.entryId,
     ...(chip === null ? {} : { chip }),
+    ...(squadNews ? { squad_news: true } : {}),
   };
 }
 
@@ -95,11 +110,12 @@ function keep(
   subscription: PushSubscription,
   target: ReminderTarget,
   chip: ReminderChip | null = null,
+  squadNews = false,
 ): Promise<Response> {
   return browser.fetch(SUBSCRIPTIONS_PATH, {
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(subscriptionBody(subscription, target, chip)),
+    body: JSON.stringify(subscriptionBody(subscription, target, chip, squadNews)),
   });
 }
 
@@ -119,6 +135,7 @@ export async function currentSubscription(
 export async function enableReminder(
   browser: ReminderBrowser,
   target: ReminderTarget,
+  squadNews = false,
 ): Promise<PushSubscription | null> {
   if (!browser.serviceWorker || !browser.notification) return null;
   const permission =
@@ -136,7 +153,7 @@ export async function enableReminder(
       userVisibleOnly: true,
       applicationServerKey: keyBytes(publicKey) as BufferSource,
     }));
-  const kept = await keep(browser, subscription, target);
+  const kept = await keep(browser, subscription, target, null, squadNews);
   if (!kept.ok) {
     await subscription.unsubscribe().catch(() => false);
     throw new Error(`subscribe ${kept.status}`);
@@ -144,14 +161,18 @@ export async function enableReminder(
   return subscription;
 }
 
-/** Tells the Worker the chip this week's notification names, or that it names none. */
+/**
+ * Tells the Worker the chip this week's notification names, or that it names none, and whether
+ * the member asked for squad news: a request is the whole row, so each one says both.
+ */
 export async function nameChip(
   browser: ReminderBrowser,
   target: ReminderTarget,
   chip: ReminderChip | null,
+  squadNews = false,
 ): Promise<boolean> {
   const subscription = await currentSubscription(browser);
-  return subscription !== null && (await keep(browser, subscription, target, chip)).ok;
+  return subscription !== null && (await keep(browser, subscription, target, chip, squadNews)).ok;
 }
 
 /** Turns the reminder off: the row at the Worker first, then the browser's subscription. */

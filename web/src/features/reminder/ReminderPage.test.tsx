@@ -158,3 +158,42 @@ describe("the address", () => {
     expect(screen.getByText(MESSAGES.tr.leagueMembers.invalidEntry)).toBeInTheDocument();
   });
 });
+
+describe.each(["tr", "en"] as const)("the squad news on the page in %s", (language) => {
+  const copy = MESSAGES[language].reminder;
+
+  it("is offered only once the reminder is on", async () => {
+    open(fakeBrowser(), language);
+    await screen.findByRole("switch", { name: copy.label });
+    expect(screen.queryByRole("switch", { name: copy.newsLabel })).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("is asked for from its own switch, says so, and shows what a news notification looks like", async () => {
+    const browser = fakeBrowser({ held: true });
+    const { container } = open(browser, language);
+    const news = await screen.findByRole("switch", { name: copy.newsLabel });
+    expect(news).toHaveAttribute("aria-checked", "false");
+    expect(news).toHaveAccessibleDescription(copy.newsOff);
+    await userEvent.click(news);
+    await waitFor(() => expect(news).toHaveAttribute("aria-checked", "true"));
+    expect(news).toHaveAccessibleDescription(copy.newsOn);
+    expect(browser.bodies.at(-1)).toMatchObject({ squad_news: true, entry_id: 35249001 });
+    // The reminder's own status stays the page's one status line.
+    expect(screen.getByRole("status")).toHaveTextContent(copy.statusOn);
+    const steps = screen.getAllByRole("listitem");
+    expect(steps.map((step) => step.querySelector("h2")?.textContent)).toEqual([
+      copy.step1Title,
+      copy.step2Title,
+      copy.step3Title,
+      copy.newsExampleTitle,
+    ]);
+    expect(steps[2]).toHaveTextContent(copy.step3WithNews);
+    expect(container.textContent).toContain(copy.newsSampleTitle);
+    expect(container.textContent).not.toMatch(AS_A_CHANCE);
+    // Off again: the next request asks for none.
+    await userEvent.click(news);
+    await waitFor(() => expect(news).toHaveAttribute("aria-checked", "false"));
+    expect(browser.bodies.at(-1)).not.toHaveProperty("squad_news");
+  });
+});

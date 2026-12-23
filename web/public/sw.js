@@ -24,7 +24,13 @@ self.addEventListener("push", (event) => {
       body: typeof payload.body === "string" ? payload.body : "",
       // A notification shows no SVG; the home-screen icon is the same mark as a PNG.
       icon: "/apple-touch-icon.png",
-      tag: typeof payload.gameweek === "number" ? `deadline-gw${payload.gameweek}` : "deadline",
+      // A player's news replaces his earlier one; a deadline's names its gameweek.
+      tag:
+        typeof payload.tag === "string"
+          ? payload.tag
+          : typeof payload.gameweek === "number"
+            ? `deadline-gw${payload.gameweek}`
+            : "deadline",
       data: { url: typeof payload.url === "string" ? payload.url : "/" },
     }),
   );

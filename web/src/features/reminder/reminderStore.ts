@@ -4,6 +4,10 @@
  * so a reminder turned on in one of them shows as on in the others. The browser's own
  * subscription is what counts: the store reads it, and turning the reminder on or off writes
  * the answer back. Nothing here is React; the hook in useDeadlineReminder.ts reads it.
+ *
+ * The squad news choice (ADR 0013, amendment of 2026-12-23) rides on the reminder: it can be
+ * changed only while the reminder is on, every request to the Worker carries it, this browser
+ * keeps it, and turning the reminder off turns it off.
  */
 
 import {
@@ -20,6 +24,12 @@ import {
 /** Off, on, or changing; null until the browser's subscription has been read. */
 export type Held = "off" | "on" | "busy";
 
+/** The squad news: off, on, or changing. */
+export type News = "off" | "on" | "busy";
+
+/** Where the browser keeps the member's squad news choice. */
+export const NEWS_KEY = "squadopt.squadNews";
+
 export interface ReminderStore {
   subscribe(listener: () => void): () => void;
   held(): Held | null;
@@ -32,6 +42,27 @@ export interface ReminderStore {
    * reminder is on or as soon as it is; with the reminder off nothing leaves the page.
    */
   tell(target: ReminderTarget, chip: ReminderChip | null): void;
+  /** Whether the member asked for squad news. */
+  news(): News;
+  /** Asks for squad news, or stops it; only while the reminder is on. */
+  setNews(target: ReminderTarget, on: boolean): void;
+}
+
+function readNews(browser: ReminderBrowser): boolean {
+  try {
+    return browser.storage?.getItem(NEWS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeNews(browser: ReminderBrowser, on: boolean): void {
+  try {
+    if (on) browser.storage?.setItem(NEWS_KEY, "1");
+    else browser.storage?.removeItem(NEWS_KEY);
+  } catch {
+    // A browser that refuses storage asks again on its next visit.
+  }
 }
 
 function createStore(browser: ReminderBrowser): ReminderStore {
@@ -41,15 +72,21 @@ function createStore(browser: ReminderBrowser): ReminderStore {
   // Counts the changes made here, so a read that began before one cannot overwrite its result.
   let turn = 0;
   let told: { target: ReminderTarget; chip: ReminderChip | null } | null = null;
+  // The member's squad news choice, as this browser keeps it, and a change on its way.
+  let news = readNews(browser);
+  let newsBusy = false;
   // What the Worker was told last, so the same answer is not sent on every page.
   let sent = "";
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
   const send = () => {
     if (held !== "on" || told === null) return;
-    const words = JSON.stringify(told);
+    const words = JSON.stringify({ ...told, news });
     if (words === sent) return;
     const before = sent;
     sent = words;
-    nameChip(browser, told.target, told.chip).then(
+    nameChip(browser, told.target, told.chip, news).then(
       (kept) => {
         if (!kept && sent === words) sent = before;
       },
@@ -61,7 +98,7 @@ function createStore(browser: ReminderBrowser): ReminderStore {
   const set = (next: Held) => {
     if (next === held) return;
     held = next;
-    for (const listener of listeners) listener();
+    notify();
     send();
   };
   return {
@@ -94,7 +131,7 @@ function createStore(browser: ReminderBrowser): ReminderStore {
       set("busy");
       // A fresh row names no chip yet.
       sent = "";
-      enableReminder(browser, target).then(
+      enableReminder(browser, target, news).then(
         (kept) => set(kept === null ? "off" : "on"),
         () => set("off"),
       );
@@ -104,13 +141,46 @@ function createStore(browser: ReminderBrowser): ReminderStore {
       turn += 1;
       set("busy");
       disableReminder(browser).then(
-        () => set("off"),
+        () => {
+          // The row is gone at the Worker, and the squad news with it.
+          news = false;
+          writeNews(browser, false);
+          set("off");
+        },
         () => set("on"),
       );
     },
     tell(target, chip) {
       told = { target, chip };
       send();
+    },
+    news: () => (newsBusy ? "busy" : news ? "on" : "off"),
+    setNews(target, on) {
+      if (held !== "on" || newsBusy || on === news) return;
+      newsBusy = true;
+      notify();
+      // The row is sent whole: the chip told for this member goes with the choice.
+      const same =
+        told !== null &&
+        told.target.leagueId === target.leagueId &&
+        told.target.entryId === target.entryId;
+      const chip = same ? told!.chip : null;
+      nameChip(browser, target, chip, on).then(
+        (kept) => {
+          newsBusy = false;
+          if (kept) {
+            news = on;
+            writeNews(browser, on);
+            told = { target, chip };
+            sent = JSON.stringify({ ...told, news });
+          }
+          notify();
+        },
+        () => {
+          newsBusy = false;
+          notify();
+        },
+      );
     },
   };
 }

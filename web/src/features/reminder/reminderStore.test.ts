@@ -173,3 +173,74 @@ describe("the chip of the week", () => {
     expect(chips(browser)).toEqual([chip]);
   });
 });
+
+describe("the squad news", () => {
+  const chip = { gameweek: 17, name: "freehit" as const };
+  const asked = (browser: ReturnType<typeof fakeBrowser>) =>
+    browser.bodies.map((body) => (body as { squad_news?: unknown }).squad_news ?? false);
+
+  it("is asked for while the reminder is on, with the chip told for the member, and kept", async () => {
+    const browser = fakeBrowser({ held: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.tell(TARGET, chip);
+    await settled();
+    store.setNews(TARGET, true);
+    expect(store.news()).toBe("busy");
+    await settled();
+    expect(store.news()).toBe("on");
+    expect(browser.bodies.at(-1)).toMatchObject({ chip, squad_news: true, entry_id: 35249001 });
+    expect(browser.kept.get("squadopt.squadNews")).toBe("1");
+    // The same chip told again sends nothing more; a new one carries the news with it.
+    store.tell(TARGET, chip);
+    store.tell(TARGET, { ...chip, gameweek: 18 });
+    await settled();
+    expect(asked(browser)).toEqual([false, true, true]);
+  });
+
+  it("asks nothing while the reminder is off", async () => {
+    const browser = fakeBrowser();
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.setNews(TARGET, true);
+    await settled();
+    expect(browser.requests).toEqual([]);
+    expect(store.news()).toBe("off");
+  });
+
+  it("stays off after an answer that did not keep it", async () => {
+    const browser = fakeBrowser({ held: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    vi.mocked(browser.fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+    store.setNews(TARGET, true);
+    await settled();
+    expect(store.news()).toBe("off");
+    expect(browser.kept.has("squadopt.squadNews")).toBe(false);
+  });
+
+  it("goes with the reminder when it is turned off", async () => {
+    const browser = fakeBrowser({ held: true, news: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    expect(store.news()).toBe("on");
+    store.disable();
+    await settled();
+    expect(store.news()).toBe("off");
+    expect(browser.kept.has("squadopt.squadNews")).toBe(false);
+  });
+
+  it("rides on the next visit's chip, as this browser kept it", async () => {
+    const browser = fakeBrowser({ held: true, news: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.tell(TARGET, chip);
+    await settled();
+    expect(browser.bodies).toEqual([expect.objectContaining({ chip, squad_news: true })]);
+  });
+});

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { reminderSupport, type ReminderBrowser, type ReminderTarget } from "./deadlineReminder";
-import { reminderStore, sharedPageBrowser } from "./reminderStore";
+import { reminderStore, sharedPageBrowser, type News } from "./reminderStore";
 
 /**
  * Where the reminder stands for this browser: not yet known, a browser that cannot hold one,
@@ -57,4 +57,24 @@ export function useDeadlineReminder(
   const disable = useCallback(() => store.disable(), [store]);
 
   return { state, enable, disable };
+}
+
+/**
+ * The squad news in this browser (ADR 0013, amendment of 2026-12-23): hidden while the reminder
+ * is not on, since it rides on the reminder's subscription; off, on or changing once it is.
+ * `toggle` asks for the news or stops it.
+ */
+export function useSquadNews(
+  target: ReminderTarget | null,
+  browser?: ReminderBrowser,
+): { state: "hidden" | News; toggle(): void } {
+  const page = browser ?? sharedPageBrowser();
+  const store = reminderStore(page);
+  const held = useSyncExternalStore(store.subscribe, store.held);
+  const news = useSyncExternalStore(store.subscribe, store.news);
+  const state = target === null || held !== "on" ? "hidden" : news;
+  const toggle = useCallback(() => {
+    if (target !== null && news !== "busy") store.setNews(target, news === "off");
+  }, [target, store, news]);
+  return { state, toggle };
 }

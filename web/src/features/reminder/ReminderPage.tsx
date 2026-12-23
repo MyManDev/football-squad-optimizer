@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Link, useParams } from "react-router";
 
 import { EmptyState } from "../../design/components/EmptyState";
@@ -6,8 +7,8 @@ import { memberAddress } from "../../lib/leagueAddresses";
 import type { ReminderBrowser, ReminderTarget } from "./deadlineReminder";
 import { HomeScreenPicture, NotificationPicture, PermissionPicture } from "./ReminderIllustrations";
 import styles from "./ReminderPage.module.css";
-import { ReminderSwitch } from "./ReminderSwitch";
-import { useDeadlineReminder } from "./useDeadlineReminder";
+import { ReminderSwitch, SquadNewsSwitch } from "./ReminderSwitch";
+import { useDeadlineReminder, useSquadNews } from "./useDeadlineReminder";
 
 /**
  * How notifications are received (ADR 0013): the switch, where it stands, and three steps with
@@ -38,6 +39,8 @@ export function ReminderPageView({
   const { messages } = useLanguage();
   const copy = messages.reminder;
   const { state } = useDeadlineReminder(target, browser);
+  const { state: news } = useSquadNews(target, browser);
+  const newsWords = useId();
   const status =
     state === "on"
       ? copy.statusOn
@@ -64,6 +67,14 @@ export function ReminderPageView({
         <p className={styles.status} role="status" data-reminder-status={state}>
           {status}
         </p>
+        {news === "hidden" ? null : (
+          <div className={styles.news} data-zone="reminder-news">
+            <SquadNewsSwitch target={target} browser={browser} describedBy={newsWords} />
+            <p id={newsWords} className={styles.status} data-squad-news-status={news}>
+              {news === "on" ? copy.newsOn : copy.newsOff}
+            </p>
+          </div>
+        )}
       </section>
       <ol className={styles.steps} data-zone="reminder-steps">
         <li className={styles.step}>
@@ -84,9 +95,18 @@ export function ReminderPageView({
           <NotificationPicture title={copy.sampleTitle} body={copy.sampleBody} />
           <div>
             <h2>{copy.step3Title}</h2>
-            <p>{copy.step3}</p>
+            <p>{news === "hidden" ? copy.step3 : copy.step3WithNews}</p>
           </div>
         </li>
+        {news === "hidden" ? null : (
+          <li className={styles.step} data-zone="reminder-news-example">
+            <NotificationPicture title={copy.newsSampleTitle} body={copy.newsSampleBody} />
+            <div>
+              <h2>{copy.newsExampleTitle}</h2>
+              <p>{copy.newsExample}</p>
+            </div>
+          </li>
+        )}
       </ol>
     </div>
   );
