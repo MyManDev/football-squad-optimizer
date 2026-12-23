@@ -68,7 +68,7 @@ export function ReminderPageView({
           {status}
         </p>
         {news === "hidden" ? null : (
-          <div className={styles.news} data-zone="reminder-news">
+          <div className={styles.news}>
             <SquadNewsSwitch target={target} browser={browser} describedBy={newsWords} />
             <p id={newsWords} className={styles.status} data-squad-news-status={news}>
               {news === "on" ? copy.newsOn : copy.newsOff}
@@ -99,7 +99,7 @@ export function ReminderPageView({
           </div>
         </li>
         {news === "hidden" ? null : (
-          <li className={styles.step} data-zone="reminder-news-example">
+          <li className={styles.step}>
             <NotificationPicture title={copy.newsSampleTitle} body={copy.newsSampleBody} />
             <div>
               <h2>{copy.newsExampleTitle}</h2>
