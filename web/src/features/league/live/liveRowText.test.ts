@@ -95,3 +95,91 @@ describe("a row's events", () => {
     expect(rowLabel(row, MESSAGES.tr, "tr-TR")).toContain(`${copy.goal} 1`);
   });
 });
+
+describe("a row's match once the read names the week's matches", () => {
+  const MATCHES = [
+    { id: 101, started: true, full_time: true, minute: 90, home_score: 2, away_score: 1 },
+    { id: 102, started: true, full_time: false, minute: 40, home_score: 0, away_score: 1 },
+    { id: 103, started: false, full_time: false, minute: 0, home_score: null, away_score: null },
+  ];
+  function rows(matches: typeof MATCHES | null = MATCHES) {
+    const input = testWeek({
+      sourceTime: "2026-11-21T15:40:00Z",
+      picks: testPicks().map((pick) =>
+        pick.id === 4
+          ? { ...pick, points: 1, minutes: 40 }
+          : pick.id === 3
+            ? { ...pick, points: 2, minutes: 90 }
+            : pick,
+      ),
+    });
+    const board = liveBoard({ ...input, matches });
+    return (id: number) => board!.rows.find((row) => row.elementId === id)!;
+  }
+
+  it("names the clubs and the score, the pick's side and the minute while it is played", () => {
+    const row = rows()(4);
+    expect(row.fixture?.score).toEqual({
+      home: "C3",
+      away: "C4",
+      homeGoals: 0,
+      awayGoals: 1,
+      own: "home",
+      minute: 40,
+    });
+    expect(subLine(row, copy, "tr-TR")).toBe(`C3 0-1 C4 · ${copy.matchMinute("40")}`);
+    expect(rowLabel(row, MESSAGES.tr, "tr-TR")).toContain(
+      `C3 0-1 C4, ${copy.matchMinuteSpoken("40")}`,
+    );
+  });
+
+  it("names his minutes after the final whistle, from the away side", () => {
+    const row = rows()(3);
+    expect(row.fixture?.score?.own).toBe("away");
+    expect(row.fixture?.score?.minute).toBeNull();
+    expect(subLine(row, copy, "tr-TR")).toBe(`C1 2-1 C2 · ${copy.minutes("90")}`);
+  });
+
+  it("leaves a match to come, and every match of a read without them, as the line was", () => {
+    expect(rows()(9).fixture?.score).toBeNull();
+    expect(subLine(rows()(9), copy, "tr-TR")).toBe(subLine(rows(null)(9), copy, "tr-TR"));
+    for (const id of [3, 4]) {
+      expect(rows(null)(id).fixture?.score).toBeNull();
+      expect(subLine(rows(null)(id), copy, "tr-TR")).not.toContain("-");
+    }
+  });
+});
+
+describe("a match FPL calls finished", () => {
+  it("shows no minute, whatever its full-time flag says", () => {
+    const input = testWeek({
+      sourceTime: "2026-11-21T15:40:00Z",
+      fixtures: testFixtures().map((fixture) =>
+        fixture.id === 102 ? { ...fixture, finished: true } : fixture,
+      ),
+      picks: testPicks().map((pick) =>
+        pick.id === 4 ? { ...pick, points: 2, minutes: 90 } : pick,
+      ),
+    });
+    const board = liveBoard({
+      ...input,
+      matches: [
+        { id: 101, started: true, full_time: true, minute: 90, home_score: 2, away_score: 1 },
+        { id: 102, started: true, full_time: false, minute: 93, home_score: 0, away_score: 1 },
+        {
+          id: 103,
+          started: false,
+          full_time: false,
+          minute: 0,
+          home_score: null,
+          away_score: null,
+        },
+      ],
+    });
+    const row = board!.rows.find((each) => each.elementId === 4)!;
+    expect(row.fixture?.score?.minute).toBeNull();
+    expect(subLine(row, copy, "tr-TR")).toBe(`C3 0-1 C4 · ${copy.minutes("90")}`);
+    // The name read aloud keeps the opponent first, then the score.
+    expect(rowLabel(row, MESSAGES.tr, "tr-TR")).toContain("C4, C3 0-1 C4");
+  });
+});

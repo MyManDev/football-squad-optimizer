@@ -68,6 +68,8 @@ it.each(["open", "later", "wrong", "failed"] as const)(
 it.each(["plain", "activity"] as const)(
   "takes the member page's %s points into history without a second live read",
   async (source) => {
+    // A forwarder from before the matches view: the activity view or the plain route answers.
+    vi.spyOn(forwarder, "liveMatches").mockResolvedValue({ ok: false, reason: "not_found" });
     const activity = vi.spyOn(forwarder, "liveActivity");
     const reads = openPlayedReview(<LeagueMemberHistoryPage />, "recorded", (inputs) => {
       activity.mockResolvedValue(

@@ -4,7 +4,7 @@
  */
 
 import type { Messages } from "../../../i18n/messages";
-import { rowPoints, type LiveRow } from "./liveBoard";
+import { rowPoints, type LiveRow, type LiveScore } from "./liveBoard";
 import { kickoffShort, wholePoints } from "./liveFormat";
 
 /**
@@ -14,8 +14,45 @@ import { kickoffShort, wholePoints } from "./liveFormat";
  */
 export function subLine(row: LiveRow, copy: Messages["live"], locale: string): string {
   if (row.fact === "noMatch" || row.fixture === null) return copy.noMatch;
+  const line = scoreLine(row, copy, locale);
+  if (line !== null) {
+    return [scoreText(line.score, locale), line.minute ?? line.tail]
+      .filter((part): part is string => part !== null)
+      .join(" · ");
+  }
   const time = row.fact === "didNotPlay" ? copy.didNotPlay : when(row, copy, locale);
   return [row.fixture.opponent, time].filter((part): part is string => part !== null).join(" · ");
+}
+
+/**
+ * A started match as its row names it: the score, then the match minute while it is played,
+ * or after the final whistle what the line said before (his minutes, or Oynamadı). Null where
+ * the read named no matches or the match has not started: the line is then as it was.
+ */
+export interface ScoreLine {
+  score: LiveScore;
+  minute: string | null;
+  tail: string | null;
+}
+
+export function scoreLine(row: LiveRow, copy: Messages["live"], locale: string): ScoreLine | null {
+  const score = row.fact === "noMatch" ? null : (row.fixture?.score ?? null);
+  if (score === null) return null;
+  if (score.minute !== null) {
+    return { score, minute: copy.matchMinute(wholePoints(score.minute, locale)), tail: null };
+  }
+  return {
+    score,
+    minute: null,
+    tail: row.fact === "didNotPlay" ? copy.didNotPlay : when(row, copy, locale),
+  };
+}
+
+/** Both clubs and the score, home first: "CHE 0-1 AVL". */
+export function scoreText(score: LiveScore, locale: string): string {
+  const home = wholePoints(score.homeGoals, locale);
+  const away = wholePoints(score.awayGoals, locale);
+  return `${score.home} ${home}-${away} ${score.away}`;
 }
 
 /** The kickoff before the match, or the minutes once it has started; null where neither is known. */
@@ -70,10 +107,21 @@ export function rowLabel(row: LiveRow, copy: Messages, locale: string): string {
               ? live.struggling
               : null;
   // Oynamadı and Maç yok are the row's state, said below, not its match.
+  const line = scoreLine(row, live, locale);
   const match =
     row.fact === "noMatch" || row.fixture === null
       ? []
-      : [row.fixture.opponent, row.fact === "didNotPlay" ? null : when(row, live, locale)];
+      : line !== null
+        ? [
+            row.fixture.opponent,
+            scoreText(line.score, locale),
+            line.score.minute !== null
+              ? live.matchMinuteSpoken(wholePoints(line.score.minute, locale))
+              : row.fact === "didNotPlay"
+                ? null
+                : when(row, live, locale),
+          ]
+        : [row.fixture.opponent, row.fact === "didNotPlay" ? null : when(row, live, locale)];
   return [
     row.name,
     ...roles,
