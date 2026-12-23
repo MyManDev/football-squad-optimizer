@@ -52,8 +52,16 @@ const JSON_HEADERS = {
   [MARKER_HEADER]: MARKER_VALUE,
 };
 
-/** How many subscribers one run reminds; the next run takes the rest. */
-export const BATCH = 500;
+/**
+ * What one run may spend on reminders of the plan's subrequests and database queries: the
+ * budget less the fixture list and the due rows. A reminder spends a push and its mark, or a
+ * push and two deletes when its subscription is gone; the run stops while it still has room
+ * for the dearest, and the next run, a quarter hour later, takes the rest.
+ */
+export const REMINDER_ROOM = RUN_BUDGET - 2;
+
+/** At most this many due rows are read in one run: as many as could all be sent. */
+export const REMINDERS_PER_RUN = Math.floor(REMINDER_ROOM / 2);
 
 /** The Worker gives up on a push service that does not answer in this time. */
 export const PUSH_TIMEOUT_MS = 10_000;
@@ -187,7 +195,14 @@ export function createWorker(options = {}) {
     if (due === null) return { gameweek: null, sent: 0, gone: 0, failed: 0 };
     const store = storeOf(env);
     const counts = { gameweek: due.gameweek, sent: 0, gone: 0, failed: 0 };
-    for (const subscription of await store.due(due.gameweek, BATCH)) {
+    let left = REMINDER_ROOM;
+    let deferred = 0;
+    for (const subscription of await store.due(due.gameweek, REMINDERS_PER_RUN)) {
+      if (left < 3) {
+        deferred += 1;
+        continue;
+      }
+      left -= 1;
       const answer = await push(
         subscription,
         payloadFor(due.gameweek, subscription),
@@ -197,15 +212,17 @@ export function createWorker(options = {}) {
       );
       if (answer === "sent") {
         await store.markSent(subscription.id, due.gameweek);
+        left -= 1;
         counts.sent += 1;
       } else if (answer === "gone") {
         await store.removeById(subscription.id);
+        left -= 2;
         counts.gone += 1;
       } else {
         counts.failed += 1;
       }
     }
-    return counts;
+    return deferred > 0 ? { ...counts, deferred } : counts;
   }
 
   /**

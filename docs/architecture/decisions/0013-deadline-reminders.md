@@ -89,6 +89,9 @@ the news of a player of the member's squad, at once, in a notification of its ow
   or else from `data/players.json`. No route reads FPL directly. The run counts its requests and
   database queries against a budget of 45, below the free plan's 50 of each: the reminders
   spend first, and what they leave goes to the news, so a busy run leaves news to the next.
+  The reminders keep to it too: a run sends as many as it has room for, 21 at most, and the
+  next run, a quarter hour later, sends the rest, so about 250 members are reminded inside the
+  three hours before a deadline.
 - **What is kept.** For a subscription that asked, one row holds what was last told of each
   player of its squad: the language, the status and the detail as the notification would read
   them. A player is told when that reading changes, so a moved return date or a new

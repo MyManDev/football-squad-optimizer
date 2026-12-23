@@ -182,6 +182,44 @@ describe("a scheduled run", () => {
     assert.equal(JSON.stringify(lines).includes("push.example.net"), false);
   });
 
+  it("reminds as many as one run has room for, and the rest the next run, each once", async () => {
+    const { send, worker, env, upstream, lines, clock } = await harness();
+    const members = [];
+    for (let index = 0; index < 30; index += 1) {
+      const member = await subscriber(`many-${index}`);
+      await send("PUT", "/api/v1/push/subscriptions", member.body);
+      members.push(member);
+    }
+    clock.advance(10 * 60_000 + 1);
+    await worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
+    // The fixture list, the due rows, and a push and a mark for each: 21 fit in the 45.
+    assert.deepEqual(lines.at(-1), { event: "reminded", gameweek: 11, sent: 21, gone: 0, failed: 0 });
+    clock.advance(15 * 60_000);
+    await worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
+    assert.deepEqual(lines.at(-1), { event: "reminded", gameweek: 11, sent: 9, gone: 0, failed: 0 });
+    const told = new Map();
+    for (const push of upstream.pushes) told.set(push.url, (told.get(push.url) ?? 0) + 1);
+    assert.deepEqual(
+      members.map((member) => told.get(member.body.endpoint) ?? 0),
+      members.map(() => 1),
+    );
+  });
+
+  it("stops while it has room for a subscription that is gone, and drops the rest later", async () => {
+    const { send, worker, env, store, lines, clock } = await harness({ pushStatus: 410 });
+    for (let index = 0; index < 20; index += 1) {
+      await send("PUT", "/api/v1/push/subscriptions", (await subscriber(`gone-${index}`)).body);
+    }
+    clock.advance(10 * 60_000 + 1);
+    await worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
+    // A gone one spends a push and two deletes: 14 fit, the other 6 wait.
+    assert.deepEqual(lines.at(-1), { event: "reminded", gameweek: 11, sent: 0, gone: 14, failed: 0, deferred: 6 });
+    assert.equal(store.rows.size, 6);
+    clock.advance(15 * 60_000);
+    await worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
+    assert.equal(store.rows.size, 0);
+  });
+
   it("says the chip the page sent last, and none once the page sends none", async () => {
     const { send, worker, env, upstream, clock } = await harness();
     const [plays, waits] = [await subscriber("plays"), await subscriber("waits")];
