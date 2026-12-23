@@ -369,25 +369,25 @@ describe("the shipped requested-history index", () => {
     return;
   }
 
-  /** Every requested history on disk, by its tree's path under `data/`, as the run lists it. */
+  /** Every requested history on disk, by its tree's path under `data/`, at any depth. */
   function published(): Record<string, number[]> {
     const trees: Record<string, number[]> = {};
-    const visit = (path: string) => {
-      const folder = join(data, ...path.split("/"), "history", "requested");
-      if (!existsSync(folder)) return;
-      const entries = readdirSync(folder, { withFileTypes: true })
-        .filter((entry) => entry.isFile() && /^[1-9][0-9]*\.json$/.test(entry.name))
-        .map((entry) => Number(entry.name.slice(0, -".json".length)))
-        .sort((a, b) => a - b);
-      if (entries.length > 0) trees[path] = entries;
-    };
-    for (const first of readdirSync(data, { withFileTypes: true })) {
-      if (!first.isDirectory()) continue;
-      visit(first.name);
-      for (const second of readdirSync(join(data, first.name), { withFileTypes: true })) {
-        if (second.isDirectory()) visit(`${first.name}/${second.name}`);
+    const visit = (parts: string[]) => {
+      for (const entry of readdirSync(join(data, ...parts), { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const tree = [...parts, entry.name];
+        const folder = join(data, ...tree, "history", "requested");
+        if (existsSync(folder)) {
+          const entries = readdirSync(folder, { withFileTypes: true })
+            .filter((file) => file.isFile() && /^[1-9][0-9]*\.json$/.test(file.name))
+            .map((file) => Number(file.name.slice(0, -".json".length)))
+            .sort((a, b) => a - b);
+          if (entries.length > 0) trees[tree.join("/")] = entries;
+        }
+        visit(tree);
       }
-    }
+    };
+    visit([]);
     return trees;
   }
 

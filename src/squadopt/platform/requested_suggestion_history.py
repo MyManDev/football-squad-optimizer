@@ -652,24 +652,25 @@ _ENTRY_FILE = re.compile(r"[1-9][0-9]*\.json")
 def requested_history_index(site_data_root: Path, *, generated_at_utc: str) -> dict[str, Any]:
     """Every requested history under ``site_data_root``, by tree, read from the files there.
 
-    A tree is a directory one or two levels below ``data/`` that holds ``history/requested``:
-    ``leagues/<league>`` and ``public/<league>``, and the single tree of a site from before
-    the league directory. Only ``<entry>.json`` with a positive entry number is a member's
-    history. A tree without one is left out, and an index with no tree is still written, so
-    a page knows that nobody's requested history is published.
+    A tree is any directory below ``data/`` that holds ``history/requested``, at whatever
+    depth the layout puts it: ``leagues/<league>`` and ``public/<league>`` today, and
+    ``league``, the single tree of a site from before the league directory. Only
+    ``<entry>.json`` with a positive entry number is a member's history. A tree without one
+    is left out, and an index with no tree is still written, so a page knows that nobody's
+    requested history is published.
     """
 
     root = Path(site_data_root)
     trees: dict[str, list[int]] = {}
-    for pattern in ("*/history/requested/*.json", "*/*/history/requested/*.json"):
-        for path in root.glob(pattern):
-            tree = path.parent.parent.parent.relative_to(root)
-            if (
-                path.is_file()
-                and _ENTRY_FILE.fullmatch(path.name) is not None
-                and all(_TREE_PART.fullmatch(part) is not None for part in tree.parts)
-            ):
-                trees.setdefault(tree.as_posix(), []).append(int(path.stem))
+    for path in root.glob("**/history/requested/*.json"):
+        tree = path.parent.parent.parent.relative_to(root)
+        if (
+            tree.parts
+            and path.is_file()
+            and _ENTRY_FILE.fullmatch(path.name) is not None
+            and all(_TREE_PART.fullmatch(part) is not None for part in tree.parts)
+        ):
+            trees.setdefault(tree.as_posix(), []).append(int(path.stem))
     return {
         "contract_version": REQUESTED_HISTORY_INDEX_VERSION,
         "generated_at_utc": normalize_utc_timestamp(generated_at_utc, label="generated_at_utc"),

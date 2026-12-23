@@ -394,11 +394,15 @@ def test_the_site_index_lists_each_tree_s_requested_histories_from_the_files(tmp
         "public/777/history/requested/303.json",
         # The single tree of a site from before the league directory.
         "league/history/requested/101.json",
-        # Names the page never asks for: not a member's requested history.
+        # A tree wherever a layout puts it.
+        "archive/leagues/239/history/requested/505.json",
+        # Names the page never asks for: not a member's requested history, or no tree's.
         "leagues/352490/history/requested/index.json",
         "leagues/352490/history/requested/0101.json",
         "leagues/352490/history/2199732.json",
         "leagues/239/history/101.json",
+        "history/requested/606.json",
+        "leagues/a b/history/requested/707.json",
     )
     (data / "public/888/history/requested/404.json").mkdir(parents=True)
 
@@ -410,6 +414,7 @@ def test_the_site_index_lists_each_tree_s_requested_histories_from_the_files(tmp
         "generated_at_utc": "2026-12-23T02:01:05Z",
         "payload": {
             "trees": [
+                {"path": "archive/leagues/239", "entry_ids": [505]},
                 {"path": "league", "entry_ids": [101]},
                 {"path": "leagues/352490", "entry_ids": [313686, 2199732]},
                 {"path": "public/777", "entry_ids": [303]},
