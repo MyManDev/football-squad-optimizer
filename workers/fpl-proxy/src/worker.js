@@ -44,6 +44,7 @@ import {
   historyPart,
   lastGoodTtl,
   liveActivityDocument,
+  liveMatchesDocument,
   liveDocument,
   liveTtl,
   liveWeekAllowed,
@@ -385,7 +386,13 @@ export function createWorker(options = {}) {
       part(upstreamPaths.live(gameweek)),
       part(upstreamPaths.fixtures(gameweek)),
     ]);
-    const document = (view === "activity" ? liveActivityDocument : liveDocument)({
+    const build =
+      view === "matches"
+        ? liveMatchesDocument
+        : view === "activity"
+          ? liveActivityDocument
+          : liveDocument;
+    const document = build({
       live: liveRaw,
       fixtures: fixturesRaw,
       season: plan.season,
@@ -393,7 +400,7 @@ export function createWorker(options = {}) {
       sourceTime: iso(now()),
     });
     const seconds = liveTtl({
-      finished: weekFinished(view === "activity" ? document.week.fixtures : document.fixtures),
+      finished: weekFinished(view === undefined ? document.fixtures : document.week.fixtures),
       nowMs: now(),
       nextDeadlineMs,
     });
