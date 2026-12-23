@@ -173,3 +173,170 @@ describe("the chip of the week", () => {
     expect(chips(browser)).toEqual([chip]);
   });
 });
+
+describe("the squad news", () => {
+  const chip = { gameweek: 17, name: "freehit" as const };
+  const asked = (browser: ReturnType<typeof fakeBrowser>) =>
+    browser.bodies.map((body) => (body as { squad_news?: unknown }).squad_news ?? false);
+
+  it("is asked for while the reminder is on, with the chip told for the member, and kept", async () => {
+    const browser = fakeBrowser({ held: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.tell(TARGET, chip);
+    await settled();
+    store.setNews(TARGET, true);
+    expect(store.news()).toBe("busy");
+    await settled();
+    expect(store.news()).toBe("on");
+    expect(browser.bodies.at(-1)).toMatchObject({ chip, squad_news: true, entry_id: 35249001 });
+    expect(browser.kept.get("squadopt.squadNews")).toBe("1");
+    // The same chip told again sends nothing more; a new one carries the news with it.
+    store.tell(TARGET, chip);
+    store.tell(TARGET, { ...chip, gameweek: 18 });
+    await settled();
+    expect(asked(browser)).toEqual([false, true, true]);
+  });
+
+  it("asks nothing while the reminder is off", async () => {
+    const browser = fakeBrowser();
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.setNews(TARGET, true);
+    await settled();
+    expect(browser.requests).toEqual([]);
+    expect(store.news()).toBe("off");
+  });
+
+  it("stays off after an answer that did not keep it", async () => {
+    const browser = fakeBrowser({ held: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    vi.mocked(browser.fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+    store.setNews(TARGET, true);
+    await settled();
+    expect(store.news()).toBe("off");
+    expect(browser.kept.has("squadopt.squadNews")).toBe(false);
+  });
+
+  it("goes with the reminder when it is turned off", async () => {
+    const browser = fakeBrowser({ held: true, news: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    expect(store.news()).toBe("on");
+    store.disable();
+    await settled();
+    expect(store.news()).toBe("off");
+    expect(browser.kept.has("squadopt.squadNews")).toBe(false);
+  });
+
+  it("is read afresh from what the browser keeps, so an old tab never sends its old choice", async () => {
+    const kept = new Map<string, string>();
+    const older = fakeBrowser({ held: true, kept });
+    const newer = fakeBrowser({ held: true, kept });
+    const first = reminderStore(older);
+    const second = reminderStore(newer);
+    first.read();
+    second.read();
+    await settled();
+    expect(first.news()).toBe("off");
+    // The newer tab asks for the news; the older one then tells a chip, and asks for it too.
+    second.setNews(TARGET, true);
+    await settled();
+    first.tell(TARGET, chip);
+    await settled();
+    expect(older.bodies.at(-1)).toMatchObject({ chip, squad_news: true });
+    expect(first.news()).toBe("on");
+    // Turned off in the older tab, the newer one asks for none on its next chip.
+    first.setNews(TARGET, false);
+    await settled();
+    second.tell(TARGET, { ...chip, gameweek: 18 });
+    await settled();
+    expect(newer.bodies.at(-1)).toMatchObject({ squad_news: false });
+  });
+
+  it("carries the chip the browser kept for the member, from a tab that told none", async () => {
+    const kept = new Map<string, string>();
+    const told = fakeBrowser({ held: true, kept });
+    const toldStore = reminderStore(told);
+    toldStore.read();
+    await settled();
+    toldStore.tell(TARGET, chip);
+    await settled();
+    const fresh = fakeBrowser({ held: true, kept });
+    const store = reminderStore(fresh);
+    store.read();
+    await settled();
+    store.setNews(TARGET, true);
+    await settled();
+    expect(fresh.bodies.at(-1)).toMatchObject({ chip, squad_news: true });
+    // A chip kept for another member is not this one's.
+    const chipOnly = new Map([["squadopt.reminderChip", kept.get("squadopt.reminderChip")!]]);
+    const other = fakeBrowser({ held: true, kept: chipOnly });
+    const otherStore = reminderStore(other);
+    otherStore.read();
+    await settled();
+    otherStore.setNews({ ...TARGET, entryId: 35249002 }, true);
+    await settled();
+    expect(other.bodies).toHaveLength(1);
+    expect(other.bodies.at(-1)).not.toHaveProperty("chip");
+  });
+
+  it("goes with a subscription the browser lost without the page turning it off", async () => {
+    const browser = fakeBrowser({ news: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    expect(store.news()).toBe("off");
+    expect(browser.kept.has("squadopt.squadNews")).toBe(false);
+    // Turned on again, the reminder asks for no news until the member does.
+    store.enable(TARGET);
+    await settled();
+    expect(browser.bodies.at(-1)).toMatchObject({ squad_news: false });
+  });
+
+  it("carries the chip the browser kept last, though this tab told an older one", async () => {
+    const kept = new Map<string, string>();
+    const older = fakeBrowser({ held: true, kept });
+    const newer = fakeBrowser({ held: true, kept });
+    const olderStore = reminderStore(older);
+    const newerStore = reminderStore(newer);
+    olderStore.read();
+    newerStore.read();
+    await settled();
+    olderStore.tell(TARGET, chip);
+    await settled();
+    newerStore.tell(TARGET, { ...chip, gameweek: 18 });
+    await settled();
+    olderStore.setNews(TARGET, true);
+    await settled();
+    expect(older.bodies.at(-1)).toMatchObject({
+      chip: { ...chip, gameweek: 18 },
+      squad_news: true,
+    });
+  });
+
+  it("is known for the page's life where the browser keeps nothing", async () => {
+    const browser = { ...fakeBrowser({ held: true }), storage: undefined };
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.setNews(TARGET, true);
+    await settled();
+    expect(store.news()).toBe("on");
+  });
+
+  it("rides on the next visit's chip, as this browser kept it", async () => {
+    const browser = fakeBrowser({ held: true, news: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    store.tell(TARGET, chip);
+    await settled();
+    expect(browser.bodies).toEqual([expect.objectContaining({ chip, squad_news: true })]);
+  });
+});
