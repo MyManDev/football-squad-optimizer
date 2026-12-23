@@ -21,6 +21,23 @@ import {
   subscriptionGone,
   windowGameweek,
 } from "./rules.js";
+import {
+  FORWARDER_PLAYERS_URL,
+  MAX_SQUADS_PER_READ,
+  NEWS_BATCH,
+  NEWS_SUBSCRIBERS,
+  NEWS_TTL_SECONDS,
+  PLAYERS_URL,
+  isNews,
+  isOlder,
+  namesFrom,
+  newsKey,
+  newsPayloadFor,
+  playersFrom,
+  squadsFrom,
+  squadsUrl,
+  standingGameweek,
+} from "./news.js";
 import { d1Store } from "./store.js";
 import { importVapidKey, pushRequest } from "./webpush.js";
 
@@ -85,6 +102,11 @@ export function createWorker(options = {}) {
   const log = options.log ?? ((event, fields) => console.log(JSON.stringify({ event, ...fields })));
   const randomness = options.randomness ?? crypto;
   const storeOf = (env) => options.store ?? d1Store(env.PUSH_DB);
+  // The forwarder Worker, through its service binding: a fetch to its route on this zone would
+  // reach the site rather than the forwarder.
+  const forwarderOf = (env) =>
+    options.forwarder ??
+    (env.FORWARDER ? (input, init) => env.FORWARDER.fetch(input, init) : null);
 
   async function handle(request, env) {
     const url = new URL(request.url);
@@ -124,50 +146,171 @@ export function createWorker(options = {}) {
     return deadlinesFrom(await response.json());
   }
 
-  /**
-   * One run: the due gameweek, if any, and one message to each subscriber not yet reminded of
-   * it. The signing key is read first, on every run, so a secret the Worker cannot use fails
-   * the next quarter-hour run in the log rather than the first deadline.
-   */
-  async function remind(env) {
-    const nowMs = now();
-    const vapid = {
+  /** The signing key, read on every run, so a secret the Worker cannot use fails each run. */
+  async function vapidOf(env) {
+    return {
       signingKey: await importVapidKey(env.VAPID_PRIVATE_KEY, env.VAPID_PUBLIC_KEY),
       publicKey: env.VAPID_PUBLIC_KEY,
       subject: env.VAPID_SUBJECT,
     };
-    const due = windowGameweek(await readDeadlines(), nowMs);
+  }
+
+  /** One push: "sent", "gone" (the push service has dropped the subscription), or "failed". */
+  async function push(subscription, payload, vapid, nowMs, ttlSeconds) {
+    try {
+      const request = await pushRequest({
+        subscription,
+        payload: JSON.stringify(payload),
+        vapid,
+        nowMs,
+        ttlSeconds,
+        randomness,
+      });
+      const response = await fetchImpl(request, { signal: AbortSignal.timeout(PUSH_TIMEOUT_MS) });
+      if (response.ok) return "sent";
+      if (subscriptionGone(response.status)) return "gone";
+      log("push_refused", { status: response.status });
+      return "failed";
+    } catch (error) {
+      log("push_failed", failure(error));
+      return "failed";
+    }
+  }
+
+  /** The due gameweek, if any, and one message to each subscriber not yet reminded of it. */
+  async function remindWith(env, vapid, deadlines, nowMs) {
+    const due = windowGameweek(deadlines, nowMs);
     if (due === null) return { gameweek: null, sent: 0, gone: 0, failed: 0 };
     const store = storeOf(env);
     const counts = { gameweek: due.gameweek, sent: 0, gone: 0, failed: 0 };
     for (const subscription of await store.due(due.gameweek, BATCH)) {
-      const payload = JSON.stringify(payloadFor(due.gameweek, subscription));
-      try {
-        const request = await pushRequest({
-          subscription,
-          payload,
-          vapid,
-          nowMs,
-          ttlSeconds: PUSH_TTL_SECONDS,
-          randomness,
-        });
-        const response = await fetchImpl(request, { signal: AbortSignal.timeout(PUSH_TIMEOUT_MS) });
-        if (response.ok) {
-          await store.markSent(subscription.id, due.gameweek);
-          counts.sent += 1;
-        } else if (subscriptionGone(response.status)) {
-          await store.removeById(subscription.id);
-          counts.gone += 1;
-        } else {
-          counts.failed += 1;
-          log("push_refused", { status: response.status });
-        }
-      } catch (error) {
+      const answer = await push(
+        subscription,
+        payloadFor(due.gameweek, subscription),
+        vapid,
+        nowMs,
+        PUSH_TTL_SECONDS,
+      );
+      if (answer === "sent") {
+        await store.markSent(subscription.id, due.gameweek);
+        counts.sent += 1;
+      } else if (answer === "gone") {
+        await store.removeById(subscription.id);
+        counts.gone += 1;
+      } else {
         counts.failed += 1;
-        log("push_failed", failure(error));
       }
     }
     return counts;
+  }
+
+  /**
+   * One run's reminders: the signing key first, so a secret the Worker cannot use fails the
+   * next quarter-hour run in the log rather than the first deadline.
+   */
+  async function remind(env) {
+    const nowMs = now();
+    const vapid = await vapidOf(env);
+    return remindWith(env, vapid, await readDeadlines(), nowMs);
+  }
+
+  /** A JSON document the forwarder or the site answers, or null for any failure. */
+  async function readJson(read, url) {
+    try {
+      const response = await read(url, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(SCHEDULE_TIMEOUT_MS),
+      });
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The squad news of one run (ADR 0013, amendment of 2026-12-23): for each subscription that
+   * asked for it, every player of the member's squad of the gameweek standing now whose status,
+   * chance or news line has changed since it was last told is told once, in a notification of
+   * his own. Null where no subscription asked, so such a run reads nothing more.
+   */
+  async function tellNews(env, vapid, deadlines, nowMs) {
+    const store = storeOf(env);
+    const subscribers = await store.newsSubscribers(NEWS_SUBSCRIBERS);
+    if (subscribers.length === 0) return null;
+    const counts = { subscribers: subscribers.length, sent: 0, gone: 0, failed: 0, held: 0 };
+    const gameweek = standingGameweek(deadlines, nowMs);
+    const forwarder = forwarderOf(env);
+    if (gameweek === null) return { ...counts, skipped: "no_gameweek" };
+    if (forwarder === null) return { ...counts, skipped: "no_forwarder" };
+    const [players, names] = await Promise.all([
+      readJson(forwarder, FORWARDER_PLAYERS_URL).then((document) => playersFrom(document)),
+      readJson(fetchImpl, PLAYERS_URL).then((document) => namesFrom(document)),
+    ]);
+    if (players === null || names === null) return { ...counts, skipped: "unreadable" };
+    const entries = [...new Set(subscribers.map((subscription) => subscription.entry_id))];
+    const squads = new Map();
+    for (let start = 0; start < entries.length; start += MAX_SQUADS_PER_READ) {
+      const chunk = entries.slice(start, start + MAX_SQUADS_PER_READ);
+      for (const [entry, elements] of squadsFrom(
+        await readJson(forwarder, squadsUrl(gameweek, chunk)),
+      )) {
+        squads.set(entry, elements);
+      }
+    }
+    const told = await store.told(subscribers.map((subscription) => subscription.id));
+    for (const subscription of subscribers) {
+      const marks = told.get(subscription.id) ?? new Map();
+      for (const element of squads.get(subscription.entry_id) ?? []) {
+        const player = players.get(element);
+        if (player === undefined) continue;
+        const key = newsKey(player);
+        const previous = marks.get(player.code);
+        if (previous === key || isOlder(previous, player)) continue;
+        if (isNews(previous, player)) {
+          const named = names.get(player.code);
+          // A player the site has no name for yet is told once it has.
+          if (named === undefined) continue;
+          if (counts.sent + counts.failed >= NEWS_BATCH) {
+            counts.held += 1;
+            continue;
+          }
+          const answer = await push(
+            subscription,
+            newsPayloadFor(subscription, player, named),
+            vapid,
+            nowMs,
+            NEWS_TTL_SECONDS,
+          );
+          if (answer === "gone") {
+            await store.removeById(subscription.id);
+            counts.gone += 1;
+            break;
+          }
+          if (answer === "failed") {
+            counts.failed += 1;
+            continue;
+          }
+          counts.sent += 1;
+        }
+        await store.setTold(subscription.id, player.code, key);
+      }
+    }
+    return counts;
+  }
+
+  /**
+   * One scheduled run: the reminders, then the squad news. A run that sent reminders leaves
+   * the news to the next one, so one run never asks for more than the plan's subrequests.
+   */
+  async function run(env) {
+    const nowMs = now();
+    const vapid = await vapidOf(env);
+    const deadlines = await readDeadlines();
+    const counts = await remindWith(env, vapid, deadlines, nowMs);
+    log("reminded", counts);
+    if (counts.sent + counts.gone + counts.failed > 0) return;
+    const news = await tellNews(env, vapid, deadlines, nowMs);
+    if (news !== null) log("told_news", news);
   }
 
   return {
@@ -180,11 +323,9 @@ export function createWorker(options = {}) {
       }
     },
     async scheduled(_event, env = {}, ctx) {
-      const run = remind(env)
-        .then((counts) => log("reminded", counts))
-        .catch((error) => log("run_failed", failure(error)));
-      if (ctx?.waitUntil) ctx.waitUntil(run);
-      await run;
+      const done = run(env).catch((error) => log("run_failed", failure(error)));
+      if (ctx?.waitUntil) ctx.waitUntil(done);
+      await done;
     },
     remind,
   };

@@ -22,6 +22,12 @@ routes = [
 crons = ["*/15 * * * *"]
 
 # The database the deploy workflow creates on first use; it writes the id in before deploying.
+# The FPL forwarder, for the squad news alert: its players and squads routes, called Worker to
+# Worker. A fetch to its route on this zone would reach the site and not the forwarder.
+[[services]]
+binding = "FORWARDER"
+service = "squadopt-fpl-proxy"
+
 [[d1_databases]]
 binding = "PUSH_DB"
 database_name = "squadopt-push"

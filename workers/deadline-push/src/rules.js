@@ -71,6 +71,7 @@ function chipFrom(value) {
  * endpoint must be an https address; the keys are the Push API's two base64url strings; the
  * language is one the site speaks; the league is 0 (a team on its own) or an FPL league id; a
  * chip, where the member's calendar plays one, is one of the game's four in one gameweek.
+ * `squad_news` asks for the squad news alert as well; anything but `true` asks for none.
  */
 export function subscriptionFrom(body) {
   if (!isObject(body)) throw new RefusedError("body_not_object");
@@ -107,6 +108,7 @@ export function subscriptionFrom(body) {
     entry_id: body.entry_id,
     chip_gameweek: chip?.gameweek ?? null,
     chip_name: chip?.name ?? null,
+    squad_news: body.squad_news === true,
   };
 }
 

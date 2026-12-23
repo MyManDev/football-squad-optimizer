@@ -15,6 +15,7 @@ import {
   SITE,
   decryptMessage,
   fakeFetch,
+  fakeForwarder,
   fixturesJson,
   subscriber,
   testClock,
@@ -243,6 +244,164 @@ describe("a scheduled run", () => {
     await worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
     assert.deepEqual(upstream.calls, [`${SITE}/data/fixtures.json`]);
     assert.deepEqual(fixturesJson().payload.gameweeks.map((w) => w.gameweek), [10, 11, 12]);
+  });
+});
+
+describe("the squad news", () => {
+  // 23 Dec 12:00Z: GW16's squads stand, and GW17's deadline is days away, so no reminder is due.
+  const START = Date.parse("2026-12-23T12:00:00Z");
+  const FIXTURES = fixturesJson({ 16: "2026-12-19T13:30:00Z", 17: "2026-12-26T11:00:00Z" });
+  const NAMES = {
+    contract_version: "player_figures_v1",
+    payload: {
+      players: [
+        { id: 223094, name: "Liam Coyle", short_name: "Coyle", team: "Hull City" },
+        { id: 1001, name: "Ola Okafor", short_name: "Okafor", team: "Ipswich Town" },
+      ],
+    },
+  };
+  const row = (id, code, fields) => ({
+    id,
+    code,
+    status: "a",
+    chance_of_playing_next_round: null,
+    news: "",
+    news_added: null,
+    now_cost: 50,
+    cost_change_event: 0,
+    ...fields,
+  });
+  const COYLE = row(7, 223094, {
+    status: "i",
+    chance_of_playing_next_round: 0,
+    news: "Concussion - Expected back 29 Dec",
+    news_added: "2026-12-23T12:00:06Z",
+  });
+
+  async function newsWorld() {
+    const clock = testClock(START);
+    const store = memoryStore();
+    const upstream = fakeFetch({ fixtures: FIXTURES, players: NAMES });
+    const state = { players: [COYLE, row(8, 1001)] };
+    const fpl = fakeForwarder({
+      players: () => ({ contract_version: "fpl_players_v1", source_time: "2026-12-23T12:01:00Z", players: state.players }),
+      squads: { 35249001: [7, 8] },
+    });
+    const lines = [];
+    const vapid = await vapidPair();
+    const env = { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: SITE };
+    const worker = createWorker({
+      fetch: upstream.fetchImpl,
+      forwarder: fpl.forwarder,
+      now: clock.now,
+      store,
+      log: (event, fields) => lines.push({ event, ...fields }),
+    });
+    const put = (body) =>
+      worker.fetch(
+        new Request(`${SITE}/api/v1/push/subscriptions`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+        env,
+      );
+    const run = () => worker.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil() {} });
+    return { clock, store, upstream, fpl, state, lines, put, run };
+  }
+
+  it("reads nothing more while no subscription asks for squad news", async () => {
+    const world = await newsWorld();
+    await world.put((await subscriber("plain")).body);
+    await world.run();
+    assert.deepEqual(world.upstream.calls, [SCHEDULE_URL]);
+    assert.deepEqual(world.fpl.calls, []);
+    assert.equal(world.lines.some((line) => line.event === "told_news"), false);
+  });
+
+  it("starts the record silently, then tells each change of a squad's player once", async () => {
+    const world = await newsWorld();
+    const asks = await subscriber("asks");
+    const plain = await subscriber("plain", { entry_id: 35249001 });
+    await world.put({ ...asks.body, squad_news: true });
+    await world.put(plain.body);
+    await world.run();
+    // The first look starts the record: Coyle's injury was already known, so nothing is sent.
+    assert.equal(world.upstream.pushes.length, 0);
+    assert.deepEqual(world.fpl.calls, ["/api/v1/fpl/players", "/api/v1/fpl/squads?gw=16&entries=35249001"]);
+    assert.deepEqual(world.lines.at(-1), { event: "told_news", subscribers: 1, sent: 0, gone: 0, failed: 0, held: 0 });
+
+    world.clock.advance(15 * 60_000);
+    world.state.players = [
+      COYLE,
+      row(8, 1001, {
+        status: "d",
+        chance_of_playing_next_round: 75,
+        news: "Illness - 75% chance of playing",
+        news_added: "2026-12-23T12:30:06Z",
+      }),
+    ];
+    await world.run();
+    assert.equal(world.upstream.pushes.length, 1);
+    const sent = world.upstream.pushes[0];
+    assert.equal(sent.url, asks.body.endpoint);
+    assert.equal(sent.headers.ttl, String(12 * 3600));
+    assert.deepEqual(JSON.parse((await decryptMessage(sent.body, asks)).text), {
+      title: "Okafor şüpheli",
+      body: "Ipswich Town · FPL oynama yüzdesi: %75",
+      url: `${SITE}/league/352490/members/35249001`,
+      tag: "squad-news-1001",
+    });
+
+    // Nothing new: nothing sent. An older copy from another data centre: nothing sent either,
+    // and what was told stands.
+    world.clock.advance(15 * 60_000);
+    await world.run();
+    world.state.players = [COYLE, row(8, 1001, { status: "a", news_added: "2026-12-22T08:00:00Z" })];
+    await world.run();
+    assert.equal(world.upstream.pushes.length, 1);
+    const id = [...world.store.rows.values()].find((each) => each.endpoint === asks.body.endpoint).id;
+    assert.match(world.store.toldRows.get(id).get(1001), /^d\|75\|/);
+    // No log line carries an endpoint.
+    assert.equal(JSON.stringify(world.lines).includes("push.example.net"), false);
+  });
+
+  it("forgets the squad's record when the member switches the news off", async () => {
+    const world = await newsWorld();
+    const asks = await subscriber("asks");
+    await world.put({ ...asks.body, squad_news: true });
+    await world.run();
+    assert.equal(world.store.toldRows.size, 1);
+    await world.put(asks.body);
+    assert.equal(world.store.toldRows.size, 0);
+    await world.run();
+    assert.equal(world.fpl.calls.length, 2);
+  });
+
+  it("drops a subscription the push service says is gone", async () => {
+    const world = await newsWorld();
+    const asks = await subscriber("asks");
+    await world.put({ ...asks.body, squad_news: true });
+    await world.run();
+    // Coyle is cleared to play: news, sent to a push service that says the subscription is gone.
+    world.state.players = [
+      { ...COYLE, status: "a", chance_of_playing_next_round: null, news: "", news_added: "2026-12-24T08:00:00Z" },
+      row(8, 1001),
+    ];
+    const fetchGone = fakeFetch({ fixtures: FIXTURES, players: NAMES, pushStatus: 410 });
+    const worker = createWorker({
+      fetch: fetchGone.fetchImpl,
+      forwarder: world.fpl.forwarder,
+      now: world.clock.now,
+      store: world.store,
+      log: () => {},
+    });
+    const vapid = await vapidPair();
+    const env = { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: SITE };
+    await worker.scheduled({}, env, { waitUntil() {} });
+    assert.equal(fetchGone.pushes.length, 1);
+    assert.equal(world.store.rows.size, 0);
+    assert.equal(world.store.toldRows.size, 0);
   });
 });
 

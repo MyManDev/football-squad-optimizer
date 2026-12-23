@@ -112,7 +112,12 @@ export async function vapidPair() {
  * A fetch that answers the site's fixture list and every push service POST, recording each
  * push. `pushStatus` may be a number or a function of the request.
  */
-export function fakeFetch({ fixtures = fixturesJson(), pushStatus = 201, fixturesStatus = 200 } = {}) {
+export function fakeFetch({
+  fixtures = fixturesJson(),
+  pushStatus = 201,
+  fixturesStatus = 200,
+  players = null,
+} = {}) {
   const pushes = [];
   const calls = [];
   const fetchImpl = async (input, init = {}) => {
@@ -123,6 +128,9 @@ export function fakeFetch({ fixtures = fixturesJson(), pushStatus = 201, fixture
         ? Response.json(fixtures)
         : new Response("", { status: fixturesStatus });
     }
+    if (request.url === `${SITE}/data/players.json` && players !== null) {
+      return Response.json(players);
+    }
     if (request.url.startsWith(PUSH_SERVICE)) {
       const body = new Uint8Array(await request.arrayBuffer());
       pushes.push({ url: request.url, headers: Object.fromEntries(request.headers), body });
@@ -132,4 +140,32 @@ export function fakeFetch({ fixtures = fixturesJson(), pushStatus = 201, fixture
     throw new Error(`unexpected fetch ${request.url}`);
   };
   return { pushes, calls, fetchImpl };
+}
+
+/**
+ * The forwarder behind the squad news alert's binding: `players()` gives its players document
+ * now, `squads` each entry's element ids, recording each read.
+ */
+export function fakeForwarder({ players, squads }) {
+  const calls = [];
+  const forwarder = async (input) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    calls.push(`${url.pathname}${url.search}`);
+    if (url.pathname === "/api/v1/fpl/players") return Response.json(players());
+    if (url.pathname === "/api/v1/fpl/squads") {
+      const entries = url.searchParams.get("entries").split(",").map(Number);
+      return Response.json({
+        contract_version: "fpl_week_squads_v1",
+        gameweek: Number(url.searchParams.get("gw")),
+        source_time: "2026-12-23T12:00:00Z",
+        squads: entries.map((entry) =>
+          squads[entry]
+            ? { entry, status: "ok", copy: "hit", picks: { picks: squads[entry].map((element) => ({ element })) } }
+            : { entry, status: "not_found", copy: null, picks: null },
+        ),
+      });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  return { forwarder, calls };
 }

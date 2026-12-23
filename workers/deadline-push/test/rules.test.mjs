@@ -34,11 +34,17 @@ describe("a subscription request", () => {
       entry_id: 35249001,
       chip_gameweek: null,
       chip_name: null,
+      squad_news: false,
     });
     // A team on its own: league 0.
     assert.equal(subscriptionFrom({ ...body, league_id: 0 }).league_id, 0);
     const played = subscriptionFrom({ ...body, chip: { gameweek: 17, name: "3xc" } });
     assert.deepEqual([played.chip_gameweek, played.chip_name], [17, "3xc"]);
+    // Squad news is asked for only by `true`.
+    assert.equal(subscriptionFrom({ ...body, squad_news: true }).squad_news, true);
+    for (const value of [false, "true", 1, null]) {
+      assert.equal(subscriptionFrom({ ...body, squad_news: value }).squad_news, false);
+    }
   });
 
   it("names the first thing wrong with a request", async () => {
@@ -134,5 +140,107 @@ describe("the notification", () => {
     assert.equal(subscriptionGone(410), true);
     assert.equal(subscriptionGone(429), false);
     assert.equal(subscriptionGone(500), false);
+  });
+});
+
+describe("the squad news", async () => {
+  const news = await import("../src/news.js");
+  const player = (fields = {}) => ({
+    code: 223094,
+    status: "i",
+    chance_of_playing_next_round: 0,
+    news: "Concussion - Expected back 29 Dec",
+    news_added: "2026-12-23T12:00:06Z",
+    ...fields,
+  });
+  const named = { name: "Coyle", club: "Hull City" };
+
+  it("says each status in the subscriber's language, with the club and the news line's detail", () => {
+    assert.deepEqual(news.newsMessage(player(), named, "tr"), {
+      title: "Coyle sakat",
+      body: "Hull City · Dönüş: 29 Aralık",
+    });
+    assert.deepEqual(news.newsMessage(player(), named, "en"), {
+      title: "Coyle injured",
+      body: "Hull City · Concussion - Expected back 29 Dec",
+    });
+    const doubt = player({ status: "d", chance_of_playing_next_round: 75, news: "Illness - 75% chance of playing" });
+    assert.equal(news.newsMessage(doubt, named, "tr").body, "Hull City · FPL oynama yüzdesi: %75");
+    assert.equal(news.newsMessage(doubt, named, "en").body, "Hull City · FPL Playing Percentage: 75%");
+    const ban = player({ status: "s", news: "Suspended until 30 Dec" });
+    assert.deepEqual(news.newsMessage(ban, named, "tr"), {
+      title: "Coyle cezalı",
+      body: "Hull City · 30 Aralık'a kadar",
+    });
+    const september = player({ status: "s", news: "Suspended until 02 Sep" });
+    assert.equal(news.newsMessage(september, named, "tr").body, "Hull City · 2 Eylül'e kadar");
+    const unknown = player({ news: "Thigh injury - Unknown return date" });
+    assert.equal(news.newsMessage(unknown, named, "tr").body, "Hull City · Dönüş tarihi belli değil");
+    const cleared = player({ status: "a", chance_of_playing_next_round: null, news: "" });
+    assert.deepEqual(news.newsMessage(cleared, named, "tr"), { title: "Coyle oynayabilir", body: "Hull City" });
+    const left = player({ status: "u", news: "Has joined Al Hilal permanently" });
+    assert.deepEqual(news.newsMessage(left, named, "tr"), { title: "Coyle kadro dışı", body: "Hull City" });
+  });
+
+  it("tells a change once, and nothing for the first look at a player", () => {
+    const now = player();
+    assert.equal(news.isNews(undefined, now), false);
+    assert.equal(news.isNews(news.newsKey(now), now), false);
+    const doubt = player({ status: "d", chance_of_playing_next_round: 75 });
+    assert.equal(news.isNews(news.newsKey(doubt), player({ status: "d", chance_of_playing_next_round: 50 })), true);
+    assert.equal(news.isNews(news.newsKey(now), player({ news_added: "2026-12-24T09:30:00Z" })), true);
+    const fit = player({ status: "a", chance_of_playing_next_round: null, news: "" });
+    assert.equal(news.isNews(news.newsKey(now), fit), true);
+    // A fit player whose blank line FPL stamps again is no news.
+    assert.equal(news.isNews(news.newsKey(fit), { ...fit, news_added: "2026-12-25T09:00:00Z" }), false);
+  });
+
+  it("knows an older copy of the news from the one last told, and keeps what was told", () => {
+    const told = news.newsKey(player({ news_added: "2026-12-24T09:30:00Z" }));
+    assert.equal(news.isOlder(told, player()), true);
+    assert.equal(news.isOlder(told, player({ news_added: "2026-12-24T10:00:00Z" })), false);
+    assert.equal(news.isOlder(undefined, player()), false);
+  });
+
+  it("opens the member's page, one notification per player, and reads squads of the standing week", () => {
+    const subscription = { language: "tr", league_id: 352490, entry_id: 35249001 };
+    assert.deepEqual(news.newsPayloadFor(subscription, player(), named), {
+      title: "Coyle sakat",
+      body: "Hull City · Dönüş: 29 Aralık",
+      url: "https://squadopt.mymandev.com/league/352490/members/35249001",
+      tag: "squad-news-223094",
+    });
+    const deadlines = [
+      { gameweek: 16, deadlineMs: Date.parse("2026-12-19T13:30:00Z") },
+      { gameweek: 17, deadlineMs: Date.parse("2026-12-26T11:00:00Z") },
+    ];
+    assert.equal(news.standingGameweek(deadlines, Date.parse("2026-12-23T12:00:00Z")), 16);
+    assert.equal(news.standingGameweek(deadlines, Date.parse("2026-12-26T11:00:00Z")), 17);
+    assert.equal(news.standingGameweek(deadlines, Date.parse("2026-12-01T00:00:00Z")), null);
+    assert.equal(
+      news.squadsUrl(16, [1, 2]),
+      "https://squadopt.mymandev.com/api/v1/fpl/squads?gw=16&entries=1,2",
+    );
+  });
+
+  it("reads the forwarder's players, the site's names and the answered squads, and nothing else", () => {
+    const players = news.playersFrom({
+      contract_version: "fpl_players_v1",
+      source_time: "2026-12-23T12:01:49.266Z",
+      players: [{ id: 7, code: 223094, status: "i", chance_of_playing_next_round: 0, news: "x", news_added: null, now_cost: 50, cost_change_event: 0 }],
+    });
+    assert.deepEqual(players.get(7), { code: 223094, status: "i", chance_of_playing_next_round: 0, news: "x", news_added: null });
+    assert.equal(news.playersFrom({ contract_version: "fpl_players_v2", players: [] }), null);
+    assert.equal(news.playersFrom({ contract_version: "fpl_players_v1", players: [{ id: 7 }] }), null);
+    const names = news.namesFrom({ payload: { players: [{ id: 223094, name: "Liam Coyle", short_name: "Coyle", team: "Hull City" }, { id: 5 }] } });
+    assert.deepEqual([...names], [[223094, { name: "Coyle", club: "Hull City" }]]);
+    const squads = news.squadsFrom({
+      contract_version: "fpl_week_squads_v1",
+      squads: [
+        { entry: 1, status: "ok", picks: { picks: [{ element: 7 }, { element: 8 }] } },
+        { entry: 2, status: "not_found", picks: null },
+      ],
+    });
+    assert.deepEqual([...squads], [[1, [7, 8]]]);
   });
 });

@@ -66,3 +66,34 @@ workflow, with no dependency and its own tests.
   database; dropping the rows is a separate decision.
 - Safari on iOS shows web notifications only for a site added to the home screen; the control
   is hidden where `PushManager` is absent, so those visitors see no promise the site cannot keep.
+
+## Amendment of 2026-12-23: squad news
+
+The owner asked for a second notification (23 Dec 2026), chosen from two drafts: each change in
+the news of a player of the member's squad, at once, in a notification of its own.
+
+- **Asked for with the reminder.** The reminder page gains a second switch, "Kadro haberleri";
+  the subscription request carries `squad_news: true` (`push_subscription_v1`, optional). The
+  switch is offered only where the reminder is on, so one subscription and one permission serve
+  both, and turning the reminder off ends the news too.
+- **What is read, and from where.** Each quarter-hour run that sent no reminders reads, for the
+  subscriptions that asked: the forwarder's players (status, FPL's chance, news line and its
+  time) and the squads of the gameweek whose deadline last passed, ten entries to a read, both
+  through a service binding to the forwarder Worker (a fetch to the forwarder's route on this
+  zone would reach the site); and the site's own `data/players.json` for each player's name and
+  club. No route reads FPL directly, and a run that sent reminders leaves the news to the next
+  run, so one run stays within the free plan's subrequests.
+- **What is kept.** For a subscription that asked, one row per player of its squad holds what
+  was last told of him (status, chance and the time of the news line), so each change is told
+  once. The first look at a player starts the record without a notification. A copy of FPL's
+  news older than the one told, which a run in another data centre can read, is ignored.
+  Turning the news off, or the subscription going, deletes the rows.
+- **What it says.** "Coyle sakat · Hull City · Dönüş: 29 Aralık", "Davis şüpheli · Ipswich Town
+  · FPL oynama yüzdesi: %75", "Wissa cezalı · Newcastle · 30 Aralık'a kadar", "Virgil
+  oynayabilir": the status in the member's language, the club, and the news line's percentage,
+  expected return or ban's end; in English FPL's own line. The percentage keeps the one label
+  the site allows for it. Each player's notification replaces his earlier one (`tag`).
+- **Limits.** FPL's public picks are the squad held at the last deadline, so a player bought
+  for the coming week is followed from that week's deadline on. The forwarder keeps FPL's news
+  for ten minutes, so a change reaches the member about 15 to 25 minutes after FPL writes it.
+  At most 20 news notifications go out a run, the rest in the next.
