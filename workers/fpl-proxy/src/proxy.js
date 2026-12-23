@@ -28,6 +28,7 @@ export const STANDINGS_CONTRACT = "fpl_league_standings_v1";
 export const BUNDLE_CONTRACT = "fpl_entry_bundle_v1";
 export const LIVE_CONTRACT = "week_live_v1";
 export const ACTIVITY_CONTRACT = "week_activity_v1";
+export const MATCHES_CONTRACT = "week_matches_v1";
 export const SEASON_CONTRACT = "fpl_entry_season_v1";
 export const SEASONS_CONTRACT = "fpl_entry_seasons_v1";
 export const SQUADS_CONTRACT = "fpl_week_squads_v1";
@@ -158,7 +159,8 @@ function onlyParameters(searchParams, names) {
  *
  * - /api/v1/fpl/standings/{league}?page={1..1000} gives { kind: "standings", league, page }
  * - /api/v1/fpl/entry/{entry}/bundle?gw={1..38} gives { kind: "bundle", entry, gameweek }
- * - /api/v1/fpl/live/{1..38} gives { kind: "live", gameweek }
+ * - /api/v1/fpl/live/{1..38} gives { kind: "live", gameweek }, and with view=activity or
+ *   view=matches gives { kind: "live", gameweek, view }
  * - /api/v1/fpl/entry/{entry}/season gives { kind: "season", entry }
  * - /api/v1/fpl/seasons?entries={1 to 10 entry ids, comma separated} gives
  *   { kind: "seasons", entries }
@@ -285,11 +287,12 @@ export function routeFor(method, url) {
   }
   const gameweek = smallNumber(live[1], LAST_GAMEWEEK);
   if (gameweek === null) return notFound(`a gameweek is a whole number from 1 to ${LAST_GAMEWEEK}`);
-  if (onlyParameters(searchParams, ["view"]) && searchParams.get("view") === "activity") {
-    return { kind: "live", gameweek, view: "activity" };
+  if (onlyParameters(searchParams, ["view"])) {
+    const view = searchParams.get("view");
+    if (view === "activity" || view === "matches") return { kind: "live", gameweek, view };
   }
   if (!onlyParameters(searchParams, [])) {
-    return notFound("a live week takes only the optional view=activity query");
+    return notFound("a live week takes only the optional view=activity or view=matches query");
   }
   return { kind: "live", gameweek };
 }
@@ -300,7 +303,7 @@ export function cacheKeys(route) {
   if (route.kind === "standings") tail = `standings/${route.league}/${route.page}`;
   else if (route.kind === "bundle") tail = `bundle/${route.entry}/${route.gameweek}`;
   else if (route.kind === "live") {
-    tail = `live/${route.gameweek}${route.view === "activity" ? "/activity" : ""}`;
+    tail = `live/${route.gameweek}${route.view === undefined ? "" : `/${route.view}`}`;
   } else if (route.kind === "season") tail = `season/${route.entry}`;
   // One entry's picks of one week, as a squads read keeps them (the answer itself is not kept).
   else if (route.kind === "picks") tail = `picks/${route.entry}/${route.gameweek}`;
@@ -787,6 +790,54 @@ export function liveActivityDocument(inputs) {
     // Missing event detail must never remove an otherwise valid score or invent activity.
   }
   return { contract_version: ACTIVITY_CONTRACT, week, activity };
+}
+
+/**
+ * The matches view: the activity view whole, and each of the week's fixtures as it stands now,
+ * its score and minute from the same fixtures document. A fixture list that cannot be read as
+ * matches never removes the score or the activity; the view then says it has no matches.
+ */
+export function liveMatchesDocument(inputs) {
+  const { week, activity } = liveActivityDocument(inputs);
+  let matches = null;
+  try {
+    matches = matchesFrom(inputs.fixtures, week);
+  } catch (error) {
+    if (!(error instanceof UnreadableError)) throw error;
+  }
+  return { contract_version: MATCHES_CONTRACT, week, activity, matches };
+}
+
+/**
+ * fixtures/?event={gw} as each match stands: started, over at the final whistle (FPL's
+ * `finished_provisional`, before its bonus is confirmed), the minute FPL gives, and the score
+ * once the match has started. One row for every fixture of the week, and no other.
+ */
+function matchesFrom(fixtures, week) {
+  const ids = new Set(week.fixtures.map((fixture) => fixture.id));
+  const rows = array(fixtures, "fixtures")
+    .filter((value) => object(value, "fixture").event === week.gameweek)
+    .map((row) => {
+      const id = integer(row.id, "fixture.id", 1);
+      const started = row.started === null ? false : flag(row.started, "fixture.started");
+      const fullTime = flag(row.finished_provisional, "fixture.finished_provisional");
+      const minute = integer(row.minutes, "fixture.minutes", 0);
+      const home = row.team_h_score === null ? null : integer(row.team_h_score, "team_h_score", 0);
+      const away = row.team_a_score === null ? null : integer(row.team_a_score, "team_a_score", 0);
+      if ((home === null) !== (away === null)) {
+        throw new UnreadableError("a fixture gives one side's score and not the other's");
+      }
+      if (!started && (home !== null || fullTime)) {
+        throw new UnreadableError("a fixture that has not started has a score or is over");
+      }
+      return { id, started, full_time: fullTime, minute, home_score: home, away_score: away };
+    })
+    .sort(byNumber("id"));
+  refuseRepeats(rows, "id", "fixture");
+  if (rows.length !== ids.size || rows.some((row) => !ids.has(row.id))) {
+    throw new UnreadableError("the matches are not the week's fixtures");
+  }
+  return rows;
 }
 
 function activityFrom(live, fixtures, week) {
