@@ -149,3 +149,37 @@ describe("a row's match once the read names the week's matches", () => {
     }
   });
 });
+
+describe("a match FPL calls finished", () => {
+  it("shows no minute, whatever its full-time flag says", () => {
+    const input = testWeek({
+      sourceTime: "2026-11-21T15:40:00Z",
+      fixtures: testFixtures().map((fixture) =>
+        fixture.id === 102 ? { ...fixture, finished: true } : fixture,
+      ),
+      picks: testPicks().map((pick) =>
+        pick.id === 4 ? { ...pick, points: 2, minutes: 90 } : pick,
+      ),
+    });
+    const board = liveBoard({
+      ...input,
+      matches: [
+        { id: 101, started: true, full_time: true, minute: 90, home_score: 2, away_score: 1 },
+        { id: 102, started: true, full_time: false, minute: 93, home_score: 0, away_score: 1 },
+        {
+          id: 103,
+          started: false,
+          full_time: false,
+          minute: 0,
+          home_score: null,
+          away_score: null,
+        },
+      ],
+    });
+    const row = board!.rows.find((each) => each.elementId === 4)!;
+    expect(row.fixture?.score?.minute).toBeNull();
+    expect(subLine(row, copy, "tr-TR")).toBe(`C3 0-1 C4 · ${copy.minutes("90")}`);
+    // The name read aloud keeps the opponent first, then the score.
+    expect(rowLabel(row, MESSAGES.tr, "tr-TR")).toContain("C4, C3 0-1 C4");
+  });
+});

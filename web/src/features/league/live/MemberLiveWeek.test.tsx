@@ -173,6 +173,22 @@ it("reads the activity view when the matches view cannot be read", async () => {
   expect(asked).toEqual([`/live/${WEEK}?view=matches`, `/live/${WEEK}?view=activity`]);
 });
 
+it.each(["rate_limited", "network"] as const)(
+  "does not ask the activity view after a matches view refused as %s, which it would wait on too",
+  async (reason) => {
+    const forwarder = {
+      ...forwarderAnswering(okBundle(), okLive("in_progress")),
+      liveMatches: vi.fn(async () => ({ ok: false, reason }) as const),
+      liveActivity: vi.fn(async () => ({ ok: false, reason: "not_found" }) as const),
+    };
+    show({ forwarder, loadTable: tableLoader() });
+    await waitFor(() => expect(forwarder.liveMatches).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(forwarder.liveActivity).not.toHaveBeenCalled();
+    expect(forwarder.liveWeek).not.toHaveBeenCalled();
+  },
+);
+
 it("asks the activity view, then the plain route, where an older Worker has no matches view", async () => {
   const forwarder = {
     ...forwarderAnswering(okBundle(), okLive("in_progress")),

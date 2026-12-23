@@ -31,7 +31,13 @@ import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
 import { liveWeekQuery } from "../forwarded/reads";
 import { LEAGUE_READ } from "../queries";
-import { sharedTable, type LiveReading, type LiveRecord } from "./liveSources";
+import {
+  ACTIVITY_FALLS_BACK,
+  MATCHES_FALL_BACK,
+  sharedTable,
+  type LiveReading,
+  type LiveRecord,
+} from "./liveSources";
 import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
 
 export interface MemberLiveDependencies {
@@ -85,7 +91,9 @@ interface Held {
  * The matches view holds the activity view, which holds the plain points: the newest the
  * forwarder answers is read, and its plain points are kept for the other league pages. A
  * forwarder without a view answers 404 for it, and the next view is asked. The matches only
- * name each row's match, so any answer of their view but a cancelled one falls back too.
+ * name each row's match, so an answer of their view that cannot be read, or an upstream the
+ * Worker could not reach for it, falls back too; a rate limit or a network failure does not,
+ * since the next view would wait on the same.
  */
 async function readLive(
   forwarder: NonNullable<MemberLiveDependencies["forwarder"]>,
@@ -98,10 +106,10 @@ async function readLive(
 ): Promise<LiveReading | null> {
   const query = liveWeekQuery(season, gameweek, forwarder.liveWeek.bind(forwarder));
   const views = [
-    { read: forwarder.liveMatches?.bind(forwarder), anyRefusal: true },
-    { read: forwarder.liveActivity?.bind(forwarder), anyRefusal: false },
+    { read: forwarder.liveMatches?.bind(forwarder), next: MATCHES_FALL_BACK },
+    { read: forwarder.liveActivity?.bind(forwarder), next: ACTIVITY_FALLS_BACK },
   ];
-  for (const { read, anyRefusal } of views) {
+  for (const { read, next } of views) {
     if (read === undefined) continue;
     const result = await read(gameweek, { signal });
     if (signal.aborted) return null;
@@ -114,8 +122,7 @@ async function readLive(
       const matches = "matches" in result.document ? result.document.matches : null;
       return { week, activity, matches };
     }
-    if (anyRefusal && result.reason !== "aborted") continue;
-    if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
+    if (!next.has(result.reason)) return null;
   }
   let week: WeekLive | null;
   if (client) {

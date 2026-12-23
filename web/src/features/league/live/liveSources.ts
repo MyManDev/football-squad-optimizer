@@ -43,6 +43,16 @@ export type LiveForwarder = Pick<
   "entryBundle" | "liveWeek" | "liveActivity" | "liveMatches" | "h2hMatches"
 >;
 
+/** The refusals of the activity view after which the plain route is asked: a view it lacks. */
+export const ACTIVITY_FALLS_BACK: ReadonlySet<string> = new Set(["not_found", "not_forwarder"]);
+
+/** The refusals of the matches view after which the activity view is asked. */
+export const MATCHES_FALL_BACK: ReadonlySet<string> = new Set([
+  ...ACTIVITY_FALLS_BACK,
+  "unreadable",
+  "upstream_unavailable",
+]);
+
 /** One live document as the page scores it. */
 export interface LiveReading {
   week: WeekLive;
@@ -231,8 +241,8 @@ export function liveSources({
   const activity = forwarder.liveActivity?.bind(forwarder);
   const matches = forwarder.liveMatches?.bind(forwarder);
   /**
-   * A recorded read. One a forwarder without the view refuses leaves the week to the next
-   * read; so does any refusal of the matches view (`fallsBack`), which the activity view follows.
+   * A recorded read. A refusal the next view follows (`fallsBack`) leaves the week to that
+   * read, which settles it; any other answer settles it here.
    */
   const recorded =
     <T extends LiveReading>(
@@ -240,7 +250,7 @@ export function liveSources({
         gameweek: number,
         options?: ForwarderReadOptions,
       ) => Promise<ForwarderResult<T, LiveReason>>,
-      fallsBack = false,
+      fallsBack: ReadonlySet<string>,
     ) =>
     async (
       gameweek: number,
@@ -249,13 +259,7 @@ export function liveSources({
       const answer = await read(gameweek, options);
       if (answer.ok) record.record(answer.document);
       // Older forwarders fall back to the next view; that later read settles the week.
-      if (
-        answer.ok ||
-        (!fallsBack &&
-          answer.reason !== "aborted" &&
-          answer.reason !== "not_found" &&
-          answer.reason !== "not_forwarder")
-      )
+      if (answer.ok || (answer.reason !== "aborted" && !fallsBack.has(answer.reason)))
         record.settle(gameweek);
       return answer;
     };
@@ -264,8 +268,8 @@ export function liveSources({
     forwarder: {
       entryBundle: cachedBundle(forwarder, client),
       liveWeek: forwarder.liveWeek.bind(forwarder),
-      ...(activity === undefined ? {} : { liveActivity: recorded(activity) }),
-      ...(matches === undefined ? {} : { liveMatches: recorded(matches, true) }),
+      ...(activity === undefined ? {} : { liveActivity: recorded(activity, ACTIVITY_FALLS_BACK) }),
+      ...(matches === undefined ? {} : { liveMatches: recorded(matches, MATCHES_FALL_BACK) }),
     },
     loadTable: async () => {
       const query = tableQuery(loadTable, leagueId, capture);

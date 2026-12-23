@@ -96,15 +96,16 @@ function seasonRows(set: ReplaySet): Map<number, unknown> {
 }
 
 /**
- * A week's live document where the set holds only that week's activity view. The Worker
- * builds the view around the same document (its `week`), from the same reads, so this is what
+ * A week's live document where the set holds only that week's activity view, or its matches
+ * view. The Worker builds each view around the same document (its `week`), from the same
+ * reads, so this is what
  * the Worker answered at that moment. Pages share the week's points: the member page keeps
  * the view's `week` for the others, so whether one of them reads the plain document itself
  * depends on how long the walk took to reach it.
  */
 function liveWeekFromActivity(set: ReplaySet, key: string): ReplayDocument | undefined {
   if (!/^\/api\/v1\/fpl\/live\/\d+$/.test(key)) return undefined;
-  const view = set.documents[`${key}?view=activity`];
+  const view = set.documents[`${key}?view=activity`] ?? set.documents[`${key}?view=matches`];
   if (view === undefined || view.status !== 200) return undefined;
   const { week } = JSON.parse(view.body) as { week?: unknown };
   return week === undefined ? undefined : { ...view, body: JSON.stringify(week) };

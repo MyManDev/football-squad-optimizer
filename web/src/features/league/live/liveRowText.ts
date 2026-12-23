@@ -113,6 +113,7 @@ export function rowLabel(row: LiveRow, copy: Messages, locale: string): string {
       ? []
       : line !== null
         ? [
+            row.fixture.opponent,
             scoreText(line.score, locale),
             line.score.minute !== null
               ? live.matchMinuteSpoken(wholePoints(line.score.minute, locale))

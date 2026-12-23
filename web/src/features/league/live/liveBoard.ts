@@ -144,7 +144,7 @@ export interface LiveBoardInput {
 /** A started match's score as the pick's row names it; null where either club has no name. */
 function scoreOf(
   match: LiveMatch | undefined,
-  fixture: { home_club: number; away_club: number },
+  fixture: { home_club: number; away_club: number; finished: boolean },
   club: number,
   codes: ReadonlyMap<number, string>,
 ): LiveScore | null {
@@ -166,7 +166,7 @@ function scoreOf(
     homeGoals: match.home_score,
     awayGoals: match.away_score,
     own: fixture.home_club === club ? "home" : "away",
-    minute: match.full_time ? null : match.minute,
+    minute: match.full_time || fixture.finished ? null : match.minute,
   };
 }
 
