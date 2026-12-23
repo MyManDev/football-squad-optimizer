@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 import scripts.build_league_site as build_league_site
+import scripts.rebuild_week_baselines as rebuild_week_baselines
 from tests.unit.test_weekly_operations import TWO, world
 
 from squadopt.application import advice, league_publication, league_views
@@ -21,6 +22,8 @@ from squadopt.application.advice_record import (
 from squadopt.application.entries import EntryError
 from squadopt.data.errors import DataError, DataSourceError
 from squadopt.platform import publication_workers, weekly_operations
+from squadopt.platform.storage.advice_records import ADVICE_RECORDS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 from squadopt.platform.storage.league_documents import LEAGUE_DOCUMENTS
 
 
@@ -203,7 +206,8 @@ def test_mixed_capture_batch_is_refused_before_solving(tmp_path, monkeypatch):
     monkeypatch.setattr(league_publication, "prepare_league_publication", unexpected)
     with pytest.raises(DataError, match="one capture"):
         league_publication.prepare_tracked_baselines(
-            [request, replace(request, snapshot_id="another-capture")]
+            [request, replace(request, snapshot_id="another-capture")],
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -231,7 +235,11 @@ def test_a_batch_the_publication_cannot_bind_is_refused_before_any_solve(
     monkeypatch.setattr(league_publication, "build_panel", unexpected)
     with pytest.raises(DataError, match="matching baseline batch and record root"):
         league_publication.publish_league(
-            request, baselines=batch, league_documents=LEAGUE_DOCUMENTS
+            request,
+            baselines=batch,
+            league_documents=LEAGUE_DOCUMENTS,
+            advice_records=ADVICE_RECORDS,
+            capture_reader=FILE_CAPTURE_READER,
         )
     assert not list(operation.paths.out.rglob("members.json"))
     assert not operation.paths.baselines.exists()
@@ -377,7 +385,9 @@ def test_a_pool_worker_receives_its_members_batch_control(tmp_path, monkeypatch)
     operation = world(tmp_path)
     operation.values["capture"] = {"snapshot_id": operation.request.snapshot_id}
     operation.values["handoff"] = {"path": str(operation.supplied_handoff)}
-    batch = league_publication.prepare_tracked_baselines([operation._league_request(352490, False)])
+    batch = league_publication.prepare_tracked_baselines(
+        [operation._league_request(352490, False)], capture_reader=FILE_CAPTURE_READER
+    )
     control = batch.controls[101]
     received = {}
 
@@ -498,3 +508,41 @@ def test_a_by_hand_rebuild_of_a_second_league_reads_the_baselines_and_writes_non
     printed = capsys.readouterr().out
     assert "League 7 writes no legacy advice record" in printed
     assert f"baseline records under {store}; a by-hand build writes none" in printed
+
+
+@pytest.mark.parametrize("uses_port", [False, True])
+def test_rebuild_uses_the_baseline_signature_of_the_solving_checkout(
+    tmp_path, monkeypatch, uses_port
+):
+    records = {101: {"source": "synthetic"}}
+
+    def historical(requests):
+        (request,) = requests
+        return league_publication.TrackedBaselines(request.snapshot_id, {}, records, {})
+
+    def current(requests, *, capture_reader):
+        assert capture_reader is FILE_CAPTURE_READER
+        return historical(requests)
+
+    monkeypatch.setattr(
+        league_publication, "prepare_tracked_baselines", current if uses_port else historical
+    )
+    output = tmp_path / "solved.json"
+    arguments = SimpleNamespace(
+        snapshots=tmp_path,
+        snapshot_id="synthetic",
+        archive=tmp_path,
+        registry=tmp_path / "registry.json",
+        handoff=tmp_path / "handoff.json",
+        league=1,
+        season="2099-00",
+        gameweek=2,
+        out=output,
+    )
+    result = rebuild_week_baselines._solve(arguments)
+    assert result == 0
+    assert json.loads(output.read_bytes()) == {
+        "snapshot_id": "synthetic",
+        "records": {"101": records[101]},
+        "refused": {},
+    }

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import { checkedPreferences } from "../advice/decisionPreferences";
-import type { ComputePhase } from "../advice/useAdviceJob";
+import type { ComputePhase } from "../advice/adviceJob";
 import type { AdvicePlanWeek, EntryAdvice } from "../types";
 import {
   meaningfulOpeningAlternative,

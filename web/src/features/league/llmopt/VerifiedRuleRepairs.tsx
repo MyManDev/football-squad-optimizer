@@ -39,7 +39,7 @@ export function VerifiedRuleRepairs({
   client,
   squad,
   window,
-  forwarded,
+  publicTeams,
   reference,
   disabled,
   begin,
@@ -50,7 +50,7 @@ export function VerifiedRuleRepairs({
   client: AdviceClient;
   squad: EntrySquad;
   window: 1 | 3;
-  forwarded?: boolean;
+  publicTeams?: boolean;
   reference?: PlanRevision;
   disabled: boolean;
   begin: (signal: AbortSignal) => Promise<RepairRun>;
@@ -112,7 +112,7 @@ export function VerifiedRuleRepairs({
         try {
           const request = candidateRequest(
             choice.draft,
-            { squad, window, forwarded, reference },
+            { squad, window, publicTeams, reference },
             run,
             stage,
           );

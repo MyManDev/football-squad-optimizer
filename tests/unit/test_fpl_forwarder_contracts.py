@@ -29,6 +29,8 @@ SEASON = _load("fpl_entry_season_v1.schema.json")
 SEASON_EXAMPLES = _load("fpl_entry_season_v1.examples.json")
 SEASONS = _load("fpl_entry_seasons_v1.schema.json")
 SEASONS_EXAMPLES = _load("fpl_entry_seasons_v1.examples.json")
+SQUADS = _load("fpl_week_squads_v1.schema.json")
+SQUADS_EXAMPLES = _load("fpl_week_squads_v1.examples.json")
 EVENTS = _load("fpl_events_v1.schema.json")
 EVENTS_EXAMPLES = _load("fpl_events_v1.examples.json")
 WEEK_LIVE = _load("week_live_v1.schema.json")
@@ -348,3 +350,39 @@ def test_a_damaged_batch_is_refused(damage):
     damage(example)
     with pytest.raises(ValidationError):
         _validator(SEASONS).validate(example)
+
+
+@pytest.mark.parametrize("name", sorted(SQUADS_EXAMPLES))
+def test_squads_examples_match_the_schema(name):
+    example = SQUADS_EXAMPLES[name]
+    _validator(SQUADS).validate(example)
+    for row in example["squads"]:
+        assert (row["status"] == "ok") == (row["picks"] is not None) == (row["copy"] is not None)
+        if row["picks"] is not None:
+            assert row["picks"]["entry_history"]["event"] == example["gameweek"]
+
+
+def test_a_squad_inside_the_batch_is_the_bundles_picks():
+    """The batch carries a bundle's own picks item, so the two shapes cannot drift."""
+
+    for name in ("id", "gameweek", "count", "sourceTime", "picks"):
+        assert SQUADS["$defs"][name] == BUNDLE["$defs"][name], name
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda item: item["squads"][0].update(picks=None),
+        lambda item: item["squads"][1].update(copy="hit"),
+        lambda item: item["squads"][2].update(status="ok"),
+        lambda item: item.update(squads=[]),
+        lambda item: item.update(squads=item["squads"] * 4),
+        lambda item: item.update(gameweek=39),
+        lambda item: item["squads"][0]["picks"]["picks"][0].update(raw_only="x"),
+    ],
+)
+def test_a_damaged_squads_answer_is_refused(damage):
+    example = copy.deepcopy(SQUADS_EXAMPLES["ok_missing_and_unavailable"])
+    damage(example)
+    with pytest.raises(ValidationError):
+        _validator(SQUADS).validate(example)

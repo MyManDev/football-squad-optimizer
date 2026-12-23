@@ -1,6 +1,6 @@
 import type { Language } from "../../../i18n/messages";
 import type { AdviceJobProgress } from "./adviceClient";
-import type { WaitingPhase } from "./useAdviceJob";
+import type { WaitingPhase } from "./adviceJob";
 
 /**
  * The compute service's copy, in both languages.

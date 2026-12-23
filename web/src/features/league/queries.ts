@@ -1,10 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-
-import type { AdviceClient } from "./advice/adviceClient";
 import type { PublishedAdviceSelection } from "./advice/adviceSelection";
-import { loadSuggestionHistory } from "./history/historyData";
 import type { EntrySquad } from "./types";
-import { useLeague } from "./useLeague";
 
 /**
  * How the league feature's own reads behave, written once. Every `useQuery` call inside
@@ -45,11 +40,11 @@ export const HELD_READ = {
  * read; every key names the league, so two leagues' documents never share a cache entry.
  */
 export const leagueKeys = {
-  restoredPlanCapabilities: (origin: string, forwarded: boolean, squad: EntrySquad) =>
+  restoredPlanCapabilities: (origin: string, publicTeams: boolean, squad: EntrySquad) =>
     [
       "llmopt-release",
       origin,
-      forwarded,
+      publicTeams,
       squad.league_id,
       squad.entry.entry_id,
       squad.source_snapshot_id,
@@ -82,68 +77,3 @@ export const leagueKeys = {
   suggestionHistory: (leagueId: number, entryId: number) =>
     ["suggestion-history", leagueId, entryId] as const,
 };
-
-/** Restoring unfinished work requires a current release decision, even with a warm cache. */
-export function useRestoredPlanCapabilities(
-  client: AdviceClient,
-  origin: string,
-  forwarded: boolean,
-  squad: EntrySquad,
-  enabled: boolean,
-) {
-  return useQuery({
-    queryKey: leagueKeys.restoredPlanCapabilities(origin, forwarded, squad),
-    queryFn: async ({ signal }) =>
-      (forwarded
-        ? await client.readPublicCapabilities?.(squad.league_id, squad.entry.entry_id, { signal })
-        : await client.readCapabilities?.(squad.league_id, { signal })) ?? null,
-    enabled: !!origin && enabled,
-    ...CAPABILITIES_READ,
-    refetchOnMount: "always",
-  });
-}
-
-export function useLeagueMembers() {
-  const { league, tree } = useLeague();
-  return useQuery({
-    queryKey: leagueKeys.members(league.leagueId),
-    queryFn: () => tree.members(),
-    ...LEAGUE_READ,
-  });
-}
-
-export function useLeagueScoreboard(enabled = true) {
-  const { league, tree } = useLeague();
-  return useQuery({
-    queryKey: leagueKeys.scoreboard(league.leagueId),
-    queryFn: () => tree.scoreboard(),
-    enabled,
-    ...LEAGUE_READ,
-  });
-}
-
-/**
- * One member's weekly suggestion history, as their history page reads it and as the member
- * page's latest-week card reads it: one key, so opening the one after the other reads the
- * document once.
- */
-export function useSuggestionHistory(entryId: number, enabled = true) {
-  const { league, tree } = useLeague();
-  return useQuery({
-    queryKey: leagueKeys.suggestionHistory(league.leagueId, entryId),
-    queryFn: ({ signal }) => loadSuggestionHistory(tree, entryId, { signal }),
-    enabled,
-    ...LEAGUE_READ,
-  });
-}
-
-/** One entry's squad document; nothing is read while there is no entry to read. */
-export function useEntrySquad(entryId: number | null | undefined, enabled = true) {
-  const { league, tree } = useLeague();
-  return useQuery({
-    queryKey: leagueKeys.entrySquad(league.leagueId, entryId),
-    queryFn: () => tree.entrySquad(entryId!),
-    enabled: enabled && entryId != null,
-    ...LEAGUE_READ,
-  });
-}

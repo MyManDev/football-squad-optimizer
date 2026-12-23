@@ -18,9 +18,10 @@ import { useMemo } from "react";
 
 import { clubCodesFromFixtures, type ClubCodes } from "../../../lib/clubs";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
 import { forwarder as siteForwarder } from "../forwarder/client";
+import { bundleGameweek } from "../forwarder/squadReads";
 import { weekPoints, liveWeekQuery, ForwarderRefused } from "../forwarded/reads";
 import { HELD_READ, LEAGUE_READ } from "../queries";
 import { useLeague } from "../useLeague";
@@ -38,7 +39,6 @@ import {
 } from "./forecastModel";
 import { forecastRecordKey, loadForecastRecord } from "./forecastRecord";
 import type { XrayDependencies } from "./useXrayWeek";
-import { bundleGameweek } from "./xrayModel";
 
 export interface Forecast {
   /**

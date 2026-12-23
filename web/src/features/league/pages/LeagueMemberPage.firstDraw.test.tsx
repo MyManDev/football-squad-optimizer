@@ -34,6 +34,7 @@ import { useLeague } from "../useLeague";
 import * as forwarder from "../forwarder/client";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "../../../testSupport/league";
 import { LeagueDataMissing, type LeagueTree } from "../data";
+import { FORWARDED_HOLDINGS } from "../forwarded/forwardedTree";
 import type { SuggestionHistory } from "../history/historyData";
 import { LeagueContext } from "../LeagueContext";
 import { LEAGUE_READ, leagueKeys } from "../queries";
@@ -185,7 +186,9 @@ function open({
       <LanguageProvider initialLanguage="tr">
         <MemoryRouter initialEntries={[path]}>
           {forwarded ? (
-            <LeagueContext.Provider value={{ league: EXAMPLE_LEAGUE, tree, forwarded: true }}>
+            <LeagueContext.Provider
+              value={{ league: EXAMPLE_LEAGUE, tree: { ...tree, holds: FORWARDED_HOLDINGS } }}
+            >
               {routes}
             </LeagueContext.Provider>
           ) : (

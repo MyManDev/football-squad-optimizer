@@ -22,9 +22,9 @@ import { useMemo } from "react";
 import type { FixturesPayload } from "../../fixtures/types";
 import { gameweekDeadline } from "../advice/deadline";
 import { movementOf } from "../forwarded/forwardedTree";
-import { useForwardedStandings } from "../forwarded/reads";
+import { useForwardedStandings } from "../forwarded/useForwardedReads";
 import { tableRows, type ForwardedTable } from "../forwarder/documents";
-import { useLeagueScoreboard } from "../queries";
+import { useLeagueScoreboard } from "../useLeagueReads";
 import type { EntryView, HumanEntryView, LeagueMembers, Scoreboard } from "../types";
 import { useLeague } from "../useLeague";
 
@@ -127,16 +127,17 @@ export function useTableNow(
   fixtures: FixturesPayload | null | undefined,
   now: number | undefined,
 ): TableNow | null {
-  const { league, forwarded = false } = useLeague();
+  const { league, tree } = useLeague();
+  const { liveBoard } = tree.holds;
   const next = week === null ? null : gameweekDeadline(fixtures, week.season, week.gameweek + 1);
   const gameweek = week?.gameweek ?? null;
   const scored = week?.scored_gameweek ?? null;
   const beforeNext = next === null || now === undefined || Date.parse(next) > now;
-  const wanted = closed && !forwarded && gameweek !== null && scored === gameweek - 1 && beforeNext;
+  const wanted = closed && !liveBoard && gameweek !== null && scored === gameweek - 1 && beforeNext;
   const table = useForwardedStandings(wanted ? league.leagueId : null, 1, "classic");
-  // A forwarded league's week is its board's, which its pages read for the race and the
-  // weekly scoreboard as well.
-  const played = closed && forwarded && gameweek !== null && beforeNext;
+  // Where the board is counted as FPL counts it now, the week is its board's, which the
+  // pages read for the race and the weekly scoreboard as well.
+  const played = closed && liveBoard && gameweek !== null && beforeNext;
   const board = useLeagueScoreboard(played);
   const boardRows = played && !board.isError ? (board.data?.payload ?? null) : null;
   const start = week === null ? null : gameweekDeadline(fixtures, week.season, week.gameweek);
@@ -144,11 +145,11 @@ export function useTableNow(
   const read =
     held && start !== null && Date.parse(held.source_time) >= Date.parse(start) ? held : undefined;
   return useMemo(() => {
-    if (forwarded) {
+    if (liveBoard) {
       return played && gameweek !== null ? forwardedTableNow(members, gameweek, boardRows) : null;
     }
     return read === undefined || gameweek === null
       ? null
       : membersWithTable(members, { gameweek, scored_gameweek: scored }, read);
-  }, [forwarded, played, boardRows, read, members, gameweek, scored]);
+  }, [liveBoard, played, boardRows, read, members, gameweek, scored]);
 }

@@ -148,10 +148,10 @@ const SOURCES: ForwardedSources = {
 
 /** What the page under the gate is handed: the league in context and its tree. */
 function Probe() {
-  const { league, tree, forwarded } = useLeague();
+  const { league, tree } = useLeague();
   return (
     <p data-testid="probe">
-      {`league ${league.leagueId} forwarded ${String(forwarded === true)} capture ${tree.league.devicePlan?.path.split("/")[1]}`}
+      {`league ${league.leagueId} public teams ${String(tree.holds.publicTeams)} capture ${tree.league.devicePlan?.path.split("/")[1]}`}
     </p>
   );
 }
@@ -200,7 +200,7 @@ describe("a member of a forwarded league", () => {
     await userEvent.click(option);
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent(
-        `league 314 forwarded true capture ${CAPTURE}`,
+        `league 314 public teams true capture ${CAPTURE}`,
       ),
     );
     expect(JSON.parse(sessionStorage.getItem("squadopt.member")!)).toMatchObject({
@@ -239,7 +239,7 @@ describe("a member of a forwarded league", () => {
     );
     open(`/league/314/members/${ENTRY}`);
     await waitFor(() =>
-      expect(screen.getByTestId("probe")).toHaveTextContent("league 314 forwarded true"),
+      expect(screen.getByTestId("probe")).toHaveTextContent("league 314 public teams true"),
     );
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(JSON.parse(sessionStorage.getItem("squadopt.member")!)).toMatchObject({
@@ -252,7 +252,7 @@ describe("a member of a forwarded league", () => {
     open(`/entry/${ENTRY}`);
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent(
-        `league 0 forwarded true capture ${CAPTURE}`,
+        `league 0 public teams true capture ${CAPTURE}`,
       ),
     );
     expect(screen.queryByRole("button", { name: new RegExp(ROW.entry_name) })).toBeNull();

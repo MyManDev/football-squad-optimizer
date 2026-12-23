@@ -20,10 +20,10 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
  * Lig Röntgeni over a synthetic league (`testSupport/xrayLeague.ts`): the published example
- * league's ten members, each one's fifteen from the forwarder's bundles and the week's points
- * from its live read. The page is opened from the sidebar, read on a desktop, on two
- * phones and on a tablet in both palettes: axe finds nothing, nothing scrolls sideways and
- * on a phone every control takes a thumb.
+ * league's ten members, each one's fifteen from the forwarder's squads route (ten to a
+ * request) and the week's points from its live read. The page is opened from the sidebar,
+ * read on a desktop, on two phones and on a tablet in both palettes: axe finds nothing,
+ * nothing scrolls sideways and on a phone every control takes a thumb.
  */
 
 const copy = XRAY_COPY.tr;
@@ -63,6 +63,28 @@ async function serve(page: Page, { figures = true } = {}) {
     if (bundle !== null && XRAY_ENTRIES.includes(Number(bundle[1]))) {
       const document = xrayBundle(Number(bundle[1]), Number(searchParams.get("gw")));
       return route.fulfill({ headers: MARKED, body: JSON.stringify(document) });
+    }
+    if (path === "/squads") {
+      // Each entry's picks of the week, as its bundle of the table gameweek after names them.
+      const gameweek = Number(searchParams.get("gw"));
+      const squads = searchParams
+        .get("entries")!
+        .split(",")
+        .map((entry) => ({
+          entry: Number(entry),
+          status: "ok",
+          copy: "hit",
+          picks: xrayBundle(Number(entry), gameweek + 1).picks[0],
+        }));
+      return route.fulfill({
+        headers: MARKED,
+        body: JSON.stringify({
+          contract_version: "fpl_week_squads_v1",
+          gameweek,
+          source_time: "2026-08-25T10:00:00Z",
+          squads,
+        }),
+      });
     }
     const live = path.match(/^\/live\/(\d+)$/);
     if (live !== null) {
@@ -114,13 +136,13 @@ test("the sidebar opens the page on the ownership list of the latest gameweek", 
   await expect(first).toContainText("Player 1");
   await expect(first).toContainText(copy.teamsOf(10, 10));
 
-  // Each member's fifteen of the week shown and of the week before, and the week's points.
+  // Each member's fifteen of the week shown and of the week before, the ten members in one
+  // request for each week, and the week's points.
   await expect
-    .poll(() => asked.filter((path) => path.endsWith(`bundle?gw=${XRAY_LATEST}`)).length)
-    .toBe(XRAY_ENTRIES.length);
-  expect(asked.filter((path) => path.endsWith(`bundle?gw=${XRAY_LATEST + 1}`))).toHaveLength(
-    XRAY_ENTRIES.length,
-  );
+    .poll(() => asked.filter((path) => path.startsWith(`/squads?gw=${XRAY_LATEST - 1}&`)).length)
+    .toBe(1);
+  expect(asked.filter((path) => path.startsWith(`/squads?gw=${XRAY_LATEST}&`))).toHaveLength(1);
+  expect(asked.filter((path) => path.includes("/bundle"))).toEqual([]);
   expect(asked.filter((path) => path.startsWith("/live/"))).toEqual([`/live/${XRAY_LATEST}`]);
 
   // A player outside the twenty is found by name, whatever the case or the accents.

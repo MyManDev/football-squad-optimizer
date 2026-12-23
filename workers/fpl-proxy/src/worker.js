@@ -55,6 +55,7 @@ import {
   scheduleFrom,
   seasonDocument,
   seasonsDocument,
+  squadsDocument,
   standingsDocument,
   transfersPart,
   upstreamPaths,
@@ -496,6 +497,141 @@ export function createWorker(options = {}) {
     return rows;
   }
 
+  /**
+   * The week a squads read asks for, worked out once per answer: refused unless it has
+   * started, with the next deadline and whether the week is settled, which decide how long a
+   * copy lives. A week before the one being played is settled; the one being played is settled
+   * once its fixtures are finished, since FPL moves its automatic substitutions into the picks
+   * until then.
+   */
+  async function squadState(gameweek) {
+    const { latestStarted, nextDeadlineMs } = weekState(await schedule(), now());
+    if (!liveWeekAllowed(gameweek, latestStarted)) {
+      const detail =
+        latestStarted === 0
+          ? "no gameweek has started, so no entry has picks yet"
+          : `gw is a started gameweek, from 1 to ${latestStarted} now`;
+      // A word of its own, so a reader tells it from an older Worker's 404 for the whole route.
+      throw new Refusal(404, { error: "week_not_started", detail }, 0);
+    }
+    let settled = null;
+    return {
+      nextDeadlineMs,
+      settled: () =>
+        gameweek < latestStarted ? Promise.resolve(true) : (settled ??= finished(latestStarted)),
+    };
+  }
+
+  /** One entry's picks of a started week, trimmed as a bundle trims them. */
+  async function buildPicks(entry, gameweek, { nextDeadlineMs, settled }) {
+    let raw;
+    try {
+      raw = await upstream(upstreamPaths.picks(entry, gameweek));
+    } catch (error) {
+      if (!(error instanceof UpstreamNotFound)) throw error;
+      throw await whyNoPicks(entry, gameweek);
+    }
+    const document = picksPart(raw, gameweek);
+    return {
+      document,
+      seconds: bundleTtl({ settled: await settled(), nowMs: now(), nextDeadlineMs }),
+    };
+  }
+
+  /**
+   * Why FPL answered 404 for an entry's picks of a week. FPL answers so for an entry it does not
+   * have, for a week before the entry joined, and for a week it has not opened yet although the
+   * site's schedule says it has started; only the entry tells them apart, so it is read then,
+   * and only then. The first two are kept as an entry without a squad that week (a refusal);
+   * the last is FPL failing, as a picks 404 is in a bundle, and nothing is kept for it. Returns
+   * the error to throw; a failed read of the entry throws its own.
+   */
+  async function whyNoPicks(entry, gameweek) {
+    let joined;
+    try {
+      joined = entryPart(await upstream(upstreamPaths.entry(entry)), entry).started_event;
+    } catch (error) {
+      if (!(error instanceof UpstreamNotFound)) throw error;
+      return new Refusal(
+        404,
+        { error: "entry_not_found", entry, detail: `FPL has no entry ${entry}` },
+        NOT_FOUND_TTL_SECONDS,
+      );
+    }
+    if (joined > gameweek) {
+      return new Refusal(
+        404,
+        {
+          error: "entry_not_found",
+          entry,
+          detail: `entry ${entry} joined in gameweek ${joined}, after gameweek ${gameweek}`,
+        },
+        NOT_FOUND_TTL_SECONDS,
+      );
+    }
+    return new Unavailable("FPL answered 404 for the picks of a week the entry has played", 404);
+  }
+
+  /** A squad row from a kept copy: the entry's picks, or that FPL had none for the week. */
+  async function squadFromCopy(entry, response, copy) {
+    if (response.status === 404) return noSquad(entry, "not_found");
+    try {
+      return { entry, status: "ok", copy, picks: JSON.parse(await response.text()) };
+    } catch (error) {
+      log("squad_copy_unreadable", failure(error));
+      return null;
+    }
+  }
+
+  const noSquad = (entry, status) => ({ entry, status, copy: null, picks: null });
+
+  /**
+   * One row of a squads read. Each entry's picks of a week have a copy of their own, so a squad
+   * read once is not asked of FPL again until that copy runs out. `state` is asked only for an
+   * entry without a fresh copy, so a held one needs nothing else to be read.
+   */
+  async function squadRow(entry, gameweek, state) {
+    const keys = cacheKeys({ kind: "picks", entry, gameweek });
+    const hit = await cacheGet(keys.fresh);
+    const held = hit === null ? null : await squadFromCopy(entry, hit, "hit");
+    if (held !== null) return held;
+    let built;
+    try {
+      built = await buildPicks(entry, gameweek, await state());
+    } catch (error) {
+      // A week that has not started refuses the whole read, and nothing is kept for it.
+      if (error instanceof Refusal && error.body.error === "week_not_started") throw error;
+      if (error instanceof Refusal) {
+        await cachePut(keys.fresh, error.status, JSON.stringify(error.body), error.seconds);
+        return noSquad(entry, "not_found");
+      }
+      if (!(error instanceof Unavailable || error instanceof UnreadableError)) throw error;
+      log("upstream_unavailable", { route: "squads", ...failure(error) });
+      const good = await cacheGet(keys.lastGood);
+      const last = good === null ? null : await squadFromCopy(entry, good, "last-good");
+      return last ?? noSquad(entry, "unavailable");
+    }
+    const text = JSON.stringify(built.document);
+    await cachePut(keys.fresh, 200, text, built.seconds);
+    await cachePut(keys.lastGood, 200, text, lastGoodTtl(built.seconds));
+    return { entry, status: "ok", copy: "miss", picks: built.document };
+  }
+
+  /**
+   * Several entries' squads of one started week at once, so Lig Röntgeni reads a league's
+   * members ten to a request instead of a bundle each. Every row stands on its own, as in a
+   * seasons read; a week that has not started refuses the whole read.
+   */
+  async function squads({ gameweek, entries }) {
+    let state = null;
+    const once = () => (state ??= squadState(gameweek));
+    const rows = await Promise.all(entries.map((entry) => squadRow(entry, gameweek, once)));
+    if (rows.every((row) => row.status === "unavailable")) {
+      throw new Unavailable("none of the squads could be read");
+    }
+    return rows;
+  }
+
   /** The season's gameweeks with the game's average and highest score, kept for an hour. */
   async function events() {
     const raw = await part(upstreamPaths.bootstrap());
@@ -616,8 +752,29 @@ export function createWorker(options = {}) {
     });
   }
 
+  /** A squads answer, put together from each entry's copy of its picks, as a seasons one is. */
+  async function serveSquads(route) {
+    let rows;
+    try {
+      rows = await squads(route);
+    } catch (error) {
+      if (error instanceof Refusal) return answer(error.status, error.body);
+      if (!(error instanceof Unavailable || error instanceof UnreadableError)) throw error;
+      log("upstream_unavailable", { route: route.kind, ...failure(error) });
+      return answer(
+        503,
+        { error: "upstream_unavailable", detail: error.message },
+        { "retry-after": "60" },
+      );
+    }
+    const copy = rows.every((row) => row.copy !== "miss") ? "hit" : "miss";
+    const document = squadsDocument(rows, { gameweek: route.gameweek, sourceTime: iso(now()) });
+    return answer(200, document, { [CACHE_HEADER]: copy });
+  }
+
   async function serve(route) {
     if (route.kind === "seasons") return serveSeasons(route);
+    if (route.kind === "squads") return serveSquads(route);
     const keys = cacheKeys(route);
     const hit = await cacheGet(keys.fresh);
     if (hit !== null) return answerText(hit.status, await hit.text(), { [CACHE_HEADER]: "hit" });

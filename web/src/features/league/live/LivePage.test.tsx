@@ -39,7 +39,8 @@ import { MODEL_POP } from "../advice/modelSwitch";
 import type { LivePhase } from "../../liveScore/liveWindow";
 import type { WeekActivity } from "../../liveScore/weekActivity";
 import type { MemberWeek } from "../../liveScore/weekLive";
-import type { LeagueTree } from "../data";
+import { PUBLISHED_HOLDINGS, type LeagueTree } from "../data";
+import { FORWARDED_HOLDINGS } from "../forwarded/forwardedTree";
 import { leagueKeys } from "../queries";
 import type { PublishedLeague } from "../directory";
 import { ForwardedLeagueContext, type ForwardedLeague } from "../forwarded/ForwardedLeagueContext";
@@ -284,6 +285,8 @@ function renderLive({
     }),
     members: vi.fn(async () => members),
     entryAdviceIndex: vi.fn(async (entryId: number) => mockEntryAdviceIndex(entryId)),
+    holds:
+      forwardedLeague !== null || league.leagueId === 0 ? FORWARDED_HOLDINGS : PUBLISHED_HOLDINGS,
   } as unknown as LeagueTree;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(FIXTURES_QUERY.queryKey, calendar);
@@ -301,15 +304,7 @@ function renderLive({
         {extra}
         <MemoryRouter initialEntries={[path]}>
           <ForwardedLeagueContext.Provider value={forwardedLeague}>
-            <LeagueContext.Provider
-              value={{
-                league,
-                tree,
-                ...(forwardedLeague !== null || league.leagueId === 0
-                  ? { forwarded: true as const }
-                  : {}),
-              }}
-            >
+            <LeagueContext.Provider value={{ league, tree }}>
               <Routes>
                 <Route path="/league/:leagueId/members/:entryId/live" element={element} />
                 <Route path="/entry/:entryId/live" element={element} />

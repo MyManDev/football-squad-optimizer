@@ -1,4 +1,4 @@
-import type { ComputePhase } from "../advice/useAdviceJob";
+import type { ComputePhase } from "../advice/adviceJob";
 import type { EntryAdvice } from "../types";
 import type { LLMOptCopy } from "./copy";
 import { constraintKey } from "./intent";

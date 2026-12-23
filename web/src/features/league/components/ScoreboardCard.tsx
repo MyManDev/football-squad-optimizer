@@ -5,7 +5,7 @@ import { points } from "../../../lib/format";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import { LeagueDataMissing } from "../data";
-import { useLeagueScoreboard } from "../queries";
+import { useLeagueScoreboard } from "../useLeagueReads";
 import type { BoardFigures, PlayedBoard } from "../pages/playedBoard";
 import type { LeagueViewEnvelope, Scoreboard } from "../types";
 import { PlayedWeekMark } from "./PlayedWeekMark";

@@ -9,7 +9,7 @@
  * (the default) sends nothing, and neither does a build with the variable set served from
  * anywhere else, such as a preview address or the end-to-end suite's local server.
  */
-import { LANGUAGE_STORAGE_KEY } from "../i18n/LanguageProvider";
+import { LANGUAGE_STORAGE_KEY } from "../i18n/languageStorage";
 import { CHIP_FINDER_ADDRESS, isMemberTool } from "../lib/leagueAddresses";
 import { isUsageAdmin } from "./usageAdminFlag";
 

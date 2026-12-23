@@ -8,11 +8,7 @@
  * says nothing, and the page then says nothing either: absent is not "still open".
  */
 
-import { useMinuteClock } from "../../../lib/useMinuteClock";
-import { useFixtures } from "../../fixtures/data";
 import type { FixturesPayload } from "../../fixtures/types";
-
-export { useMinuteClock };
 
 /** The stated deadline of `gameweek` in `season`, or null when the calendar does not say. */
 export function gameweekDeadline(
@@ -35,20 +31,4 @@ export function passedDeadline(deadlineUtc: string | null, now: number): string 
 export function minutesLeft(deadlineUtc: string, now: number): number | null {
   const left = Date.parse(deadlineUtc) - now;
   return left > 0 ? Math.floor(left / 60_000) : null;
-}
-
-/** A clock that updates at the stated deadline as well as once a minute. */
-export function useDeadlineClock(deadlineUtc: string | null): number {
-  return useMinuteClock(Date.now, deadlineUtc === null ? null : Date.parse(deadlineUtc));
-}
-
-/** The gameweek's deadline if it has passed. */
-export function useDeadlinePassed(
-  season: string | undefined,
-  gameweek: number | undefined,
-): string | null {
-  const { data } = useFixtures();
-  const deadline = gameweekDeadline(data, season, gameweek);
-  const now = useDeadlineClock(deadline);
-  return passedDeadline(deadline, now);
 }

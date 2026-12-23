@@ -17,7 +17,7 @@ import {
 } from "./decisionPreferences";
 import { adviceRequestKey } from "./adviceJobStore";
 import { checkedAdvice } from "./adviceResponse";
-import { sameAdviceRequest } from "./useAdviceJob";
+import { sameAdviceRequest } from "./adviceJob";
 import { resolvePublishedAdvice } from "./adviceSelection";
 import { HttpAdviceClient, StaticOnlyAdviceClient, type AdviceRequest } from "./adviceClient";
 

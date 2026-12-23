@@ -39,6 +39,7 @@ from squadopt.data.errors import DataError
 from squadopt.data.sources.club_news import (
     ClubNewsError,
 )
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 DEFAULT_SNAPSHOT_ROOT: Final = REPOSITORY_ROOT / "data" / "snapshots"
 
@@ -94,7 +95,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 1
     try:
-        result = _export(arguments, repository_commit=revision)
+        result = _export(arguments, repository_commit=revision, capture_reader=FILE_CAPTURE_READER)
     except (ClubNewsError, DataError, OSError, ValueError) as error:
         print(f"Refused: {error}")
         return 1

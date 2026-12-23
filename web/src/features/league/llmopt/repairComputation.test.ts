@@ -6,7 +6,7 @@ import fixture from "../../../fixtures/device-plan/instances.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { publicEntryCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
-import { PATIENCE_EXHAUSTED, QUEUE_PATIENCE_MS } from "../advice/useAdviceJob";
+import { PATIENCE_EXHAUSTED, QUEUE_PATIENCE_MS } from "../advice/adviceJob";
 import { deviceAdviceClient } from "../device/adviceClient";
 import type { LpSolver } from "../device/lp/problem";
 import { shownPriorityReference } from "../device/priorityWitness";

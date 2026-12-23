@@ -1,8 +1,8 @@
 {
   "contract_version": "fixtures_v1",
-  "generated_at_utc": "2026-12-22T09:28:46Z",
+  "generated_at_utc": "2026-12-23T02:12:17Z",
   "payload": {
-    "captured_at_utc": "2026-12-22T09:16:12.252673Z",
+    "captured_at_utc": "2026-12-23T02:01:05.183746Z",
     "current_gameweek": 17,
     "gameweeks": [
       {
@@ -4054,24 +4054,41 @@
         "gameweek": 23
       },
       {
-        "deadline_utc": "2027-02-06T13:30:00Z",
+        "deadline_utc": "2027-02-05T18:30:00Z",
         "fixtures": [
           {
             "away": {
-              "name": "Liverpool",
-              "short_name": "LIV",
-              "team_id": 14
+              "name": "Bournemouth",
+              "short_name": "BOU",
+              "team_id": 3
             },
             "away_score": null,
             "finished": false,
-            "fixture_id": 231,
+            "fixture_id": 237,
             "home": {
-              "name": "Arsenal",
-              "short_name": "ARS",
-              "team_id": 1
+              "name": "Leeds",
+              "short_name": "LEE",
+              "team_id": 13
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-06T15:00:00Z"
+            "kickoff_utc": "2027-02-05T20:00:00Z"
+          },
+          {
+            "away": {
+              "name": "Spurs",
+              "short_name": "TOT",
+              "team_id": 19
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 236,
+            "home": {
+              "name": "Ipswich Town",
+              "short_name": "IPS",
+              "team_id": 12
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-06T12:30:00Z"
           },
           {
             "away": {
@@ -4109,91 +4126,6 @@
           },
           {
             "away": {
-              "name": "Newcastle",
-              "short_name": "NEW",
-              "team_id": 17
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 234,
-            "home": {
-              "name": "Everton",
-              "short_name": "EVE",
-              "team_id": 9
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-06T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Man City",
-              "short_name": "MCI",
-              "team_id": 15
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 235,
-            "home": {
-              "name": "Fulham",
-              "short_name": "FUL",
-              "team_id": 10
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-06T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Spurs",
-              "short_name": "TOT",
-              "team_id": 19
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 236,
-            "home": {
-              "name": "Ipswich Town",
-              "short_name": "IPS",
-              "team_id": 12
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-06T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Bournemouth",
-              "short_name": "BOU",
-              "team_id": 3
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 237,
-            "home": {
-              "name": "Leeds",
-              "short_name": "LEE",
-              "team_id": 13
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-06T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Chelsea",
-              "short_name": "CHE",
-              "team_id": 6
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 238,
-            "home": {
-              "name": "Man Utd",
-              "short_name": "MUN",
-              "team_id": 16
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-06T15:00:00Z"
-          },
-          {
-            "away": {
               "name": "Brentford",
               "short_name": "BRE",
               "team_id": 4
@@ -4225,12 +4157,80 @@
             },
             "home_score": null,
             "kickoff_utc": "2027-02-06T15:00:00Z"
+          },
+          {
+            "away": {
+              "name": "Chelsea",
+              "short_name": "CHE",
+              "team_id": 6
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 238,
+            "home": {
+              "name": "Man Utd",
+              "short_name": "MUN",
+              "team_id": 16
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-06T17:30:00Z"
+          },
+          {
+            "away": {
+              "name": "Newcastle",
+              "short_name": "NEW",
+              "team_id": 17
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 234,
+            "home": {
+              "name": "Everton",
+              "short_name": "EVE",
+              "team_id": 9
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-07T14:00:00Z"
+          },
+          {
+            "away": {
+              "name": "Man City",
+              "short_name": "MCI",
+              "team_id": 15
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 235,
+            "home": {
+              "name": "Fulham",
+              "short_name": "FUL",
+              "team_id": 10
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-07T14:00:00Z"
+          },
+          {
+            "away": {
+              "name": "Liverpool",
+              "short_name": "LIV",
+              "team_id": 14
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 231,
+            "home": {
+              "name": "Arsenal",
+              "short_name": "ARS",
+              "team_id": 1
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-07T16:30:00Z"
           }
         ],
         "gameweek": 24
       },
       {
-        "deadline_utc": "2027-02-10T18:30:00Z",
+        "deadline_utc": "2027-02-09T18:00:00Z",
         "fixtures": [
           {
             "away": {
@@ -4247,24 +4247,7 @@
               "team_id": 2
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Liverpool",
-              "short_name": "LIV",
-              "team_id": 14
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 242,
-            "home": {
-              "name": "Coventry City",
-              "short_name": "COV",
-              "team_id": 7
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
+            "kickoff_utc": "2027-02-09T19:30:00Z"
           },
           {
             "away": {
@@ -4281,41 +4264,7 @@
               "team_id": 8
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Leeds",
-              "short_name": "LEE",
-              "team_id": 13
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 244,
-            "home": {
-              "name": "Everton",
-              "short_name": "EVE",
-              "team_id": 9
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Nott'm Forest",
-              "short_name": "NFO",
-              "team_id": 18
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 245,
-            "home": {
-              "name": "Fulham",
-              "short_name": "FUL",
-              "team_id": 10
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
+            "kickoff_utc": "2027-02-09T19:30:00Z"
           },
           {
             "away": {
@@ -4332,24 +4281,7 @@
               "team_id": 11
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Arsenal",
-              "short_name": "ARS",
-              "team_id": 1
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 247,
-            "home": {
-              "name": "Ipswich Town",
-              "short_name": "IPS",
-              "team_id": 12
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
+            "kickoff_utc": "2027-02-09T19:30:00Z"
           },
           {
             "away": {
@@ -4366,7 +4298,58 @@
               "team_id": 16
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
+            "kickoff_utc": "2027-02-09T20:15:00Z"
+          },
+          {
+            "away": {
+              "name": "Liverpool",
+              "short_name": "LIV",
+              "team_id": 14
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 242,
+            "home": {
+              "name": "Coventry City",
+              "short_name": "COV",
+              "team_id": 7
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-10T19:30:00Z"
+          },
+          {
+            "away": {
+              "name": "Leeds",
+              "short_name": "LEE",
+              "team_id": 13
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 244,
+            "home": {
+              "name": "Everton",
+              "short_name": "EVE",
+              "team_id": 9
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-10T19:30:00Z"
+          },
+          {
+            "away": {
+              "name": "Nott'm Forest",
+              "short_name": "NFO",
+              "team_id": 18
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 245,
+            "home": {
+              "name": "Fulham",
+              "short_name": "FUL",
+              "team_id": 10
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-10T19:30:00Z"
           },
           {
             "away": {
@@ -4383,7 +4366,7 @@
               "team_id": 17
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
+            "kickoff_utc": "2027-02-10T19:30:00Z"
           },
           {
             "away": {
@@ -4400,13 +4383,30 @@
               "team_id": 19
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-10T20:00:00Z"
+            "kickoff_utc": "2027-02-10T20:15:00Z"
+          },
+          {
+            "away": {
+              "name": "Arsenal",
+              "short_name": "ARS",
+              "team_id": 1
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 247,
+            "home": {
+              "name": "Ipswich Town",
+              "short_name": "IPS",
+              "team_id": 12
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-11T20:00:00Z"
           }
         ],
         "gameweek": 25
       },
       {
-        "deadline_utc": "2027-02-20T13:30:00Z",
+        "deadline_utc": "2027-02-20T11:00:00Z",
         "fixtures": [
           {
             "away": {
@@ -4423,7 +4423,7 @@
               "team_id": 1
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-20T15:00:00Z"
+            "kickoff_utc": "2027-02-20T12:30:00Z"
           },
           {
             "away": {
@@ -4455,23 +4455,6 @@
               "name": "Brentford",
               "short_name": "BRE",
               "team_id": 4
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-20T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Spurs",
-              "short_name": "TOT",
-              "team_id": 19
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 254,
-            "home": {
-              "name": "Brighton",
-              "short_name": "BHA",
-              "team_id": 5
             },
             "home_score": null,
             "kickoff_utc": "2027-02-20T15:00:00Z"
@@ -4512,17 +4495,17 @@
           },
           {
             "away": {
-              "name": "Hull City",
-              "short_name": "HUL",
-              "team_id": 11
+              "name": "Everton",
+              "short_name": "EVE",
+              "team_id": 9
             },
             "away_score": null,
             "finished": false,
-            "fixture_id": 257,
+            "fixture_id": 260,
             "home": {
-              "name": "Liverpool",
-              "short_name": "LIV",
-              "team_id": 14
+              "name": "Sunderland",
+              "short_name": "SUN",
+              "team_id": 20
             },
             "home_score": null,
             "kickoff_utc": "2027-02-20T15:00:00Z"
@@ -4542,7 +4525,24 @@
               "team_id": 15
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-20T15:00:00Z"
+            "kickoff_utc": "2027-02-20T17:30:00Z"
+          },
+          {
+            "away": {
+              "name": "Hull City",
+              "short_name": "HUL",
+              "team_id": 11
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 257,
+            "home": {
+              "name": "Liverpool",
+              "short_name": "LIV",
+              "team_id": 14
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-21T14:00:00Z"
           },
           {
             "away": {
@@ -4559,47 +4559,64 @@
               "team_id": 18
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-20T15:00:00Z"
+            "kickoff_utc": "2027-02-21T16:30:00Z"
           },
           {
             "away": {
-              "name": "Everton",
-              "short_name": "EVE",
-              "team_id": 9
+              "name": "Spurs",
+              "short_name": "TOT",
+              "team_id": 19
             },
             "away_score": null,
             "finished": false,
-            "fixture_id": 260,
+            "fixture_id": 254,
             "home": {
-              "name": "Sunderland",
-              "short_name": "SUN",
-              "team_id": 20
+              "name": "Brighton",
+              "short_name": "BHA",
+              "team_id": 5
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-20T15:00:00Z"
+            "kickoff_utc": "2027-02-22T20:00:00Z"
           }
         ],
         "gameweek": 26
       },
       {
-        "deadline_utc": "2027-02-27T13:30:00Z",
+        "deadline_utc": "2027-02-26T18:30:00Z",
         "fixtures": [
           {
             "away": {
-              "name": "Chelsea",
-              "short_name": "CHE",
-              "team_id": 6
+              "name": "Leeds",
+              "short_name": "LEE",
+              "team_id": 13
             },
             "away_score": null,
             "finished": false,
-            "fixture_id": 261,
+            "fixture_id": 265,
             "home": {
-              "name": "Aston Villa",
-              "short_name": "AVL",
-              "team_id": 2
+              "name": "Fulham",
+              "short_name": "FUL",
+              "team_id": 10
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-27T15:00:00Z"
+            "kickoff_utc": "2027-02-26T20:00:00Z"
+          },
+          {
+            "away": {
+              "name": "Man City",
+              "short_name": "MCI",
+              "team_id": 15
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 266,
+            "home": {
+              "name": "Hull City",
+              "short_name": "HUL",
+              "team_id": 11
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-27T12:30:00Z"
           },
           {
             "away": {
@@ -4654,40 +4671,6 @@
           },
           {
             "away": {
-              "name": "Leeds",
-              "short_name": "LEE",
-              "team_id": 13
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 265,
-            "home": {
-              "name": "Fulham",
-              "short_name": "FUL",
-              "team_id": 10
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-27T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Man City",
-              "short_name": "MCI",
-              "team_id": 15
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 266,
-            "home": {
-              "name": "Hull City",
-              "short_name": "HUL",
-              "team_id": 11
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-27T15:00:00Z"
-          },
-          {
-            "away": {
               "name": "Brighton",
               "short_name": "BHA",
               "team_id": 5
@@ -4699,23 +4682,6 @@
               "name": "Ipswich Town",
               "short_name": "IPS",
               "team_id": 12
-            },
-            "home_score": null,
-            "kickoff_utc": "2027-02-27T15:00:00Z"
-          },
-          {
-            "away": {
-              "name": "Arsenal",
-              "short_name": "ARS",
-              "team_id": 1
-            },
-            "away_score": null,
-            "finished": false,
-            "fixture_id": 268,
-            "home": {
-              "name": "Man Utd",
-              "short_name": "MUN",
-              "team_id": 16
             },
             "home_score": null,
             "kickoff_utc": "2027-02-27T15:00:00Z"
@@ -4752,7 +4718,41 @@
               "team_id": 19
             },
             "home_score": null,
-            "kickoff_utc": "2027-02-27T15:00:00Z"
+            "kickoff_utc": "2027-02-27T17:30:00Z"
+          },
+          {
+            "away": {
+              "name": "Chelsea",
+              "short_name": "CHE",
+              "team_id": 6
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 261,
+            "home": {
+              "name": "Aston Villa",
+              "short_name": "AVL",
+              "team_id": 2
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-28T14:00:00Z"
+          },
+          {
+            "away": {
+              "name": "Arsenal",
+              "short_name": "ARS",
+              "team_id": 1
+            },
+            "away_score": null,
+            "finished": false,
+            "fixture_id": 268,
+            "home": {
+              "name": "Man Utd",
+              "short_name": "MUN",
+              "team_id": 16
+            },
+            "home_score": null,
+            "kickoff_utc": "2027-02-28T16:30:00Z"
           }
         ],
         "gameweek": 27
@@ -6695,7 +6695,7 @@
       }
     ],
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261222T091612Z-8bc468f4cade",
+    "source_snapshot_id": "fpl-live-20261223T020105Z-2952b753f4e9",
     "unscheduled_count": 0
   }
 }

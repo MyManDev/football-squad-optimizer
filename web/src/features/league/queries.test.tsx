@@ -15,13 +15,8 @@ import {
 import { useLeagueMemberData } from "./pages/useLeagueMemberData";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "../../testSupport/league";
 import * as queries from "./queries";
-import {
-  CAPABILITIES_READ,
-  LEAGUE_READ,
-  leagueKeys,
-  useEntrySquad,
-  useLeagueScoreboard,
-} from "./queries";
+import { CAPABILITIES_READ, LEAGUE_READ, leagueKeys } from "./queries";
+import { useEntrySquad, useLeagueScoreboard } from "./useLeagueReads";
 
 afterEach(() => {
   cleanup();

@@ -11,7 +11,8 @@ import {
   type AdviceRequest,
 } from "./adviceClient";
 import { recallJob } from "./adviceJobStore";
-import { ANSWER_MISMATCH, ANSWER_UNREADABLE, useAdviceJob } from "./useAdviceJob";
+import { useAdviceJob } from "./useAdviceJob";
+import { ANSWER_MISMATCH, ANSWER_UNREADABLE } from "./adviceJob";
 
 const request: AdviceRequest = { leagueId: 352490, entryId: 101, strategy: "saf-puan", window: 1 };
 
