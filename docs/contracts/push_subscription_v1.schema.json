@@ -49,7 +49,7 @@
     },
     "squad_news": {
       "type": "boolean",
-      "description": "Whether the member also asks to be told of the squad's news: a player's injury, ban, doubt or return. Absent or false asks for none."
+      "description": "Whether the member also asks to be told of the squad's news: a player's injury, ban, doubt or return. True asks, false stops it; absent keeps what the subscription holds, none for a new one."
     }
   }
 }

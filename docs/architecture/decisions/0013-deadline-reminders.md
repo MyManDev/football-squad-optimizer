@@ -73,11 +73,15 @@ The owner asked for a second notification (23 Dec 2026), chosen from two drafts:
 the news of a player of the member's squad, at once, in a notification of its own.
 
 - **Asked for with the reminder.** The reminder page gains a second switch, "Kadro haberleri";
-  the subscription request carries `squad_news: true` (`push_subscription_v1`, optional). The
-  switch is offered only where the reminder is on, so one subscription and one permission serve
-  both, and turning the reminder off ends the news too.
-- **What is read, and from where.** Each quarter-hour run reads, for the subscriptions that
-  asked (the oldest 30): the forwarder's players (status, FPL's chance and news line) and the
+  the subscription request carries `squad_news`, true or false (`push_subscription_v1`,
+  optional); a request without it keeps what the subscription holds, so a page that does not
+  know the field never turns the news off. The switch is offered only where the reminder is on,
+  so one subscription and one permission serve both, and turning the reminder off ends the news
+  too. The news follows the visitor's own squad: it is offered on the reminder page of the team
+  the visitor has claimed only.
+- **What is read, and from where.** Each quarter-hour run reads, for up to 30 of the
+  subscriptions that asked, starting after the one the last run stopped at so that every member
+  has a turn: the forwarder's players (status, FPL's chance and news line) and the
   squads of the gameweek whose deadline last passed, ten entries to a read, both through a
   service binding to the forwarder Worker (a fetch to the forwarder's route on this zone would
   reach the site). Only when there is something to tell does it read names and clubs: from the
@@ -92,9 +96,10 @@ the news of a player of the member's squad, at once, in a notification of its ow
   a player newly bought, and a change of language start the record without a notification, and
   a player sold leaves it. The row is written before the notifications go, so a run cut short
   never tells a change twice; a push the service refuses is not sent again. The source time of
-  the newest copy of FPL's players a run has read is kept, and an older copy, which a run in
-  another data centre or a last-good answer can give, is not read at all. Turning the news off,
-  or the subscription going, deletes the row.
+  the newest copy of FPL's players a run has read is kept before anything is told, and an older
+  copy, which a run in another data centre or a last-good answer can give, is not read at all.
+  Turning the news off, or the subscription going, deletes the row, and a run's write that comes
+  after it keeps nothing.
 - **What it says.** "Coyle sakat · Hull City · Dönüş: 29 Aralık", "Davis şüpheli · Ipswich Town
   · FPL oynama yüzdesi: %75", "Wissa cezalı · Newcastle · 30 Aralık'a kadar", "Virgil
   oynayabilir": the status in the member's language, the club, and the news line's percentage,

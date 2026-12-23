@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 
 import entryPoint from "../src/index.js";
 import { KEY_CONTRACT, MARKER_HEADER, MARKER_VALUE, REMIND_BEFORE_MS, SCHEDULE_URL } from "../src/rules.js";
-import { memoryStore } from "../src/store.js";
+import { d1Store, memoryStore } from "../src/store.js";
 import { createWorker, routeFor } from "../src/worker.js";
 import {
   GW11_DEADLINE,
@@ -17,6 +17,7 @@ import {
   fakeFetch,
   fakeForwarder,
   fixturesJson,
+  sqliteD1,
   subscriber,
   testClock,
   vapidPair,
@@ -446,16 +447,75 @@ describe("the squad news", () => {
     assert.equal(world.upstream.pushes.length, 0);
   });
 
-  it("forgets the squad's record when the member switches the news off", async () => {
+  it("keeps the news for a request that does not name it, and forgets it when switched off", async () => {
     const world = await newsWorld();
     const asks = await subscriber("asks");
     await world.put({ ...asks.body, squad_news: true });
     await world.run();
     assert.equal(world.store.toldRows.size, 1);
+    // A page that does not know the field, an older one say, turns nothing off.
     await world.put(asks.body);
+    assert.equal(world.store.toldRows.size, 1);
+    assert.equal([...world.store.rows.values()][0].squad_news, true);
+    await world.put({ ...asks.body, squad_news: false });
     assert.equal(world.store.toldRows.size, 0);
     await world.run();
     assert.equal(world.fpl.calls.length, 2);
+    // A new subscription that does not name it asks for none.
+    await world.put((await subscriber("plain")).body);
+    assert.equal([...world.store.rows.values()].filter((row) => row.squad_news).length, 0);
+  });
+
+  it("gives every member a turn, many runs over, and tells each change once", async () => {
+    const world = await newsWorld();
+    const members = [];
+    for (let index = 0; index < 31; index += 1) {
+      const member = await subscriber(`member-${index}`);
+      await world.put({ ...member.body, squad_news: true });
+      members.push(member);
+    }
+    await world.run();
+    await world.run();
+    world.fplAt("2026-12-23T13:01:00Z", [COYLE, DOUBT]);
+    for (let run = 0; run < 6; run += 1) await world.run();
+    const told = new Map();
+    for (const push of world.upstream.pushes) told.set(push.url, (told.get(push.url) ?? 0) + 1);
+    assert.deepEqual(
+      members.map((member) => told.get(member.body.endpoint) ?? 0),
+      members.map(() => 1),
+    );
+  });
+
+  it("leaves no way back to an older copy when a run is cut short", async () => {
+    const world = await newsWorld();
+    const first = await subscriber("first");
+    const second = await subscriber("second");
+    await world.put({ ...first.body, squad_news: true });
+    await world.put({ ...second.body, squad_news: true });
+    await world.run();
+    // The next run tells the first member, then the database fails before the second.
+    const setTold = world.store.setTold;
+    let writes = 0;
+    world.store.setTold = async (...args) => {
+      writes += 1;
+      if (writes === 2) throw new Error("database unavailable");
+      return setTold.apply(world.store, args);
+    };
+    world.fplAt("2026-12-23T12:31:00Z", [COYLE, DOUBT]);
+    await world.run();
+    assert.equal(world.lines.at(-1).event, "run_failed");
+    world.store.setTold = setTold;
+    // Another data centre's copy from before the doubt is not read; the next fresh one is.
+    world.fplAt("2026-12-23T12:20:00Z", [COYLE, row(8, 1001)]);
+    await world.run();
+    assert.equal(world.lines.at(-1).skipped, "older_copy");
+    world.fplAt("2026-12-23T12:46:00Z", [COYLE, DOUBT]);
+    await world.run();
+    // Each member hears of the doubt once, and nobody hears it cleared.
+    assert.deepEqual(
+      world.upstream.pushes.map((push) => push.url).sort(),
+      [first.body.endpoint, second.body.endpoint].sort(),
+    );
   });
 
   it("drops a subscription the push service says is gone", async () => {
@@ -468,6 +528,73 @@ describe("the squad news", () => {
     assert.equal(world.upstream.pushes.length, 1);
     assert.equal(world.store.rows.size, 0);
     assert.equal(world.store.toldRows.size, 0);
+  });
+});
+
+describe("the database store, on SQLite with the migrations", async () => {
+  const database = await sqliteD1();
+  const skip = database === null ? "this Node has no SQLite" : false;
+  const row = (suffix, fields = {}) => ({
+    endpoint: `https://push.example.net/send/${suffix}`,
+    p256dh: "p256dh-key-of-sixteen",
+    auth: "auth-key-of-sixteen",
+    language: "tr",
+    league_id: 352490,
+    entry_id: 35249001,
+    chip_gameweek: null,
+    chip_name: null,
+    squad_news: null,
+    ...fields,
+  });
+
+  it("asks, keeps and forgets the squad news, and keeps the record only while asked", { skip }, async () => {
+    const store = d1Store(database.db);
+    const count = (sql) => database.sqlite.prepare(sql).get().n;
+    await store.upsert(row("a"), "2026-12-23T10:00:00.000Z");
+    assert.equal(count("SELECT COUNT(*) AS n FROM subscriptions WHERE squad_news = 1"), 0);
+    await store.upsert(row("a", { squad_news: true }), "2026-12-23T10:01:00.000Z");
+    const [{ id }] = await store.newsSubscribers(30, null);
+    await store.setTold(id, new Map([[223094, "tr|sakat|Dönüş: 29 Aralık"]]));
+    // A request that does not name the news keeps it, and its record.
+    await store.upsert(row("a"), "2026-12-23T10:02:00.000Z");
+    assert.equal((await store.newsSubscribers(30, null)).length, 1);
+    assert.deepEqual([...(await store.told([id])).get(id)], [[223094, "tr|sakat|Dönüş: 29 Aralık"]]);
+    await store.upsert(row("a", { squad_news: false }), "2026-12-23T10:03:00.000Z");
+    assert.equal(count("SELECT COUNT(*) AS n FROM squad_news_told"), 0);
+    // A run's write after the member stopped asking keeps nothing.
+    await store.setTold(id, new Map([[223094, "tr|sakat|"]]));
+    assert.equal(count("SELECT COUNT(*) AS n FROM squad_news_told"), 0);
+    await store.upsert(row("a", { squad_news: true }), "2026-12-23T10:04:00.000Z");
+    await store.setTold(id, new Map([[1, "tr|sakat|"]]));
+    assert.equal(await store.remove(row("a").endpoint), true);
+    assert.equal(count("SELECT COUNT(*) AS n FROM squad_news_told"), 0);
+  });
+
+  it("goes round the members from where the last run stopped, and keeps the newest copy's time", { skip }, async () => {
+    const store = d1Store(database.db);
+    for (const [suffix, time] of [["b", "10:00"], ["c", "10:01"], ["d", "10:02"]]) {
+      await store.upsert(row(suffix, { squad_news: true }), `2026-12-24T${time}:00.000Z`);
+    }
+    const endpoints = async (limit, cursor) =>
+      (await store.newsSubscribers(limit, cursor)).map((member) => member.endpoint.slice(-1));
+    assert.deepEqual(await endpoints(30, null), ["b", "c", "d"]);
+    const [, c] = await store.newsSubscribers(30, null);
+    assert.deepEqual(await endpoints(2, { createdAt: c.created_at, id: c.id }), ["d", "b"]);
+    assert.deepEqual(await store.newsSource(), { sourceTime: null, cursor: null });
+    await store.setNewsSource("2026-12-24T12:31:00.000Z");
+    await store.setNewsSource("2026-12-24T12:20:00.000Z");
+    await store.setNewsCursor({ createdAt: c.created_at, id: c.id });
+    assert.deepEqual(await store.newsSource(), {
+      sourceTime: "2026-12-24T12:31:00.000Z",
+      cursor: { createdAt: c.created_at, id: c.id },
+    });
+    // The reminder's own queries run on the migrated table.
+    const due = await store.due(17, 20);
+    assert.equal(due.length, 3);
+    await store.markSent(due[0].id, 17);
+    assert.equal((await store.due(17, 20)).length, 2);
+    await store.removeById(due[1].id);
+    assert.equal(await store.count(), 2);
   });
 });
 

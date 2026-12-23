@@ -34,16 +34,17 @@ describe("a subscription request", () => {
       entry_id: 35249001,
       chip_gameweek: null,
       chip_name: null,
-      squad_news: false,
+      squad_news: null,
     });
     // A team on its own: league 0.
     assert.equal(subscriptionFrom({ ...body, league_id: 0 }).league_id, 0);
     const played = subscriptionFrom({ ...body, chip: { gameweek: 17, name: "3xc" } });
     assert.deepEqual([played.chip_gameweek, played.chip_name], [17, "3xc"]);
-    // Squad news is asked for only by `true`.
+    // Squad news is asked for by `true` and stopped by `false`; anything else keeps it as it is.
     assert.equal(subscriptionFrom({ ...body, squad_news: true }).squad_news, true);
-    for (const value of [false, "true", 1, null]) {
-      assert.equal(subscriptionFrom({ ...body, squad_news: value }).squad_news, false);
+    assert.equal(subscriptionFrom({ ...body, squad_news: false }).squad_news, false);
+    for (const value of ["true", 1, null]) {
+      assert.equal(subscriptionFrom({ ...body, squad_news: value }).squad_news, null);
     }
   });
 
@@ -176,6 +177,12 @@ describe("the squad news", async () => {
     assert.equal(news.newsMessage(september, named, "tr").body, "Hull City · 2 Eylül'e kadar");
     const unknown = player({ news: "Thigh injury - Unknown return date" });
     assert.equal(news.newsMessage(unknown, named, "tr").body, "Hull City · Dönüş tarihi belli değil");
+    // A doubt whose chance FPL left empty takes the line's percentage, under the one label.
+    const unset = player({ status: "d", chance_of_playing_next_round: null, news: "Knock - 50% chance of playing" });
+    assert.equal(news.newsMessage(unset, named, "tr").body, "Hull City · FPL oynama yüzdesi: %50");
+    assert.equal(news.newsMessage(unset, named, "en").body, "Hull City · FPL Playing Percentage: 50%");
+    const odd = player({ status: "i", chance_of_playing_next_round: 0, news: "Knee injury - 0% chance of playing" });
+    assert.equal(news.newsMessage(odd, named, "en").body, "Hull City · Knee injury - FPL Playing Percentage: 0%");
     const cleared = player({ status: "a", chance_of_playing_next_round: null, news: "" });
     assert.deepEqual(news.newsMessage(cleared, named, "tr"), { title: "Coyle oynayabilir", body: "Hull City" });
     const left = player({ status: "u", news: "Has joined Al Hilal permanently" });
