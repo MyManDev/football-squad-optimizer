@@ -205,6 +205,6 @@ describe.each(["tr", "en"] as const)("the squad news on the page in %s", (langua
     // Off again: the next request asks for none.
     await userEvent.click(news);
     await waitFor(() => expect(news).toHaveAttribute("aria-checked", "false"));
-    expect(browser.bodies.at(-1)).not.toHaveProperty("squad_news");
+    expect(browser.bodies.at(-1)).toMatchObject({ squad_news: false });
   });
 });

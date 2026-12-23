@@ -101,7 +101,8 @@ export function subscriptionBody(
     league_id: target.leagueId,
     entry_id: target.entryId,
     ...(chip === null ? {} : { chip }),
-    ...(squadNews ? { squad_news: true } : {}),
+    // Said either way: the Worker keeps what a request without it does not name.
+    squad_news: squadNews,
   };
 }
 

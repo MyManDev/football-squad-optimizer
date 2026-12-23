@@ -173,7 +173,11 @@ function createStore(browser: ReminderBrowser): ReminderStore {
       const began = turn;
       currentSubscription(browser)
         .then((subscription) => {
-          if (began === turn) set(subscription === null ? "off" : "on");
+          if (began !== turn) return;
+          // A subscription gone without this page turning it off, a permission reset say,
+          // takes the squad news with it, as turning the reminder off does.
+          if (subscription === null) keepNews(false);
+          set(subscription === null ? "off" : "on");
         })
         .catch(() => {
           // A read that fails leaves what is known; a first read that fails shows off.
@@ -217,13 +221,14 @@ function createStore(browser: ReminderBrowser): ReminderStore {
       if (held !== "on" || newsBusy || on === newsNow()) return;
       newsBusy = true;
       notify();
-      // The row is sent whole: the chip told for this member goes with the choice, from this
-      // tab or as the browser keeps it.
+      // The row is sent whole: the chip last told for this member goes with the choice, as the
+      // browser keeps it (any tab's latest), or else as this tab told it.
       const same =
         told !== null &&
         told.target.leagueId === target.leagueId &&
         told.target.entryId === target.entryId;
-      const chip = same ? told!.chip : (readChip(browser, target) ?? null);
+      const kept = readChip(browser, target);
+      const chip = kept !== undefined ? kept : same ? told!.chip : null;
       nameChip(browser, target, chip, on).then(
         (kept) => {
           newsBusy = false;

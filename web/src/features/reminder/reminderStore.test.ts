@@ -256,7 +256,7 @@ describe("the squad news", () => {
     await settled();
     second.tell(TARGET, { ...chip, gameweek: 18 });
     await settled();
-    expect(newer.bodies.at(-1)).not.toHaveProperty("squad_news");
+    expect(newer.bodies.at(-1)).toMatchObject({ squad_news: false });
   });
 
   it("carries the chip the browser kept for the member, from a tab that told none", async () => {
@@ -284,6 +284,40 @@ describe("the squad news", () => {
     await settled();
     expect(other.bodies).toHaveLength(1);
     expect(other.bodies.at(-1)).not.toHaveProperty("chip");
+  });
+
+  it("goes with a subscription the browser lost without the page turning it off", async () => {
+    const browser = fakeBrowser({ news: true });
+    const store = reminderStore(browser);
+    store.read();
+    await settled();
+    expect(store.news()).toBe("off");
+    expect(browser.kept.has("squadopt.squadNews")).toBe(false);
+    // Turned on again, the reminder asks for no news until the member does.
+    store.enable(TARGET);
+    await settled();
+    expect(browser.bodies.at(-1)).toMatchObject({ squad_news: false });
+  });
+
+  it("carries the chip the browser kept last, though this tab told an older one", async () => {
+    const kept = new Map<string, string>();
+    const older = fakeBrowser({ held: true, kept });
+    const newer = fakeBrowser({ held: true, kept });
+    const olderStore = reminderStore(older);
+    const newerStore = reminderStore(newer);
+    olderStore.read();
+    newerStore.read();
+    await settled();
+    olderStore.tell(TARGET, chip);
+    await settled();
+    newerStore.tell(TARGET, { ...chip, gameweek: 18 });
+    await settled();
+    olderStore.setNews(TARGET, true);
+    await settled();
+    expect(older.bodies.at(-1)).toMatchObject({
+      chip: { ...chip, gameweek: 18 },
+      squad_news: true,
+    });
   });
 
   it("is known for the page's life where the browser keeps nothing", async () => {
