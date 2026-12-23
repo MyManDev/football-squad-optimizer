@@ -17,41 +17,40 @@
  * state carries how the wait is going, each part as the service last said it.
  */
 
-import { cancellableDelay, isTimeoutError, withRequestDeadline } from "../../../data/request";
 import { useCallback, useEffect, useRef, useState } from "react";
-
+import { cancellableDelay, isTimeoutError, withRequestDeadline } from "../../../data/request";
 import type { WindowSize } from "../../../lib/decisionVocabulary";
-import type {
-  AdviceClient,
-  AdviceJobProgress,
-  AdviceJobWorkers,
-  AdviceRequest,
-  AdviceSource,
-} from "./adviceClient";
+import type { EntryAdvice, LeagueViewEnvelope } from "../types";
+import type { AdviceClient, AdviceJobProgress, AdviceRequest } from "./adviceClient";
 import { AdviceApiError, newIdempotencyKey } from "./adviceClient";
+import type { AdviceJob, ComputePhase, WaitingPhase } from "./adviceJob";
 import {
-  adviceRequestKey,
-  forgetJob,
-  recallJob,
-  rememberJob,
-  type StoredAdviceJob,
-} from "./adviceJobStore";
+  ANSWER_MISMATCH,
+  ANSWER_OTHER_CAPTURE,
+  ANSWER_UNREADABLE,
+  PATIENCE_EXHAUSTED,
+  PATIENCE_MS,
+  QUEUE_PATIENCE_MS,
+  REFUSAL_PAUSE_CEILING_MS,
+  sameAdviceRequest,
+} from "./adviceJob";
+import { forgetJob, recallJob, rememberJob, type StoredAdviceJob } from "./adviceJobStore";
 import { AdviceContextError, AdviceResponseError, checkedAdvice } from "./adviceResponse";
 import type { PlanInfeasibility } from "./planInfeasibility";
-import type { EntryAdvice, LeagueViewEnvelope } from "../types";
 
 const POLL_INTERVAL_MS = 2000;
+
 // A long solve is asked about less often once its first minute has passed.
 const SLOW_POLL_INTERVAL_MS = 5000;
+
 const SLOW_POLL_AFTER_MS = 60_000;
+
 /**
  * A poll the service refused for now (too many asks, or not available this moment) is not
  * the job's end: the wait backs off and keeps the job. Anything the service said it no
  * longer knows, 404 or 410, still ends it.
  */
 const TEMPORARY_REFUSALS = new Set([408, 425, 429, 503]);
-/** The longest one refused poll waits, whatever the service's `Retry-After` asks. */
-export const REFUSAL_PAUSE_CEILING_MS = 60_000;
 
 function pollInterval(startedAt: number, now: number): number {
   return now - startedAt < SLOW_POLL_AFTER_MS ? POLL_INTERVAL_MS : SLOW_POLL_INTERVAL_MS;
@@ -68,9 +67,7 @@ function refusalPause(retryAfterSeconds: number | null, interval: number, refusa
       : Math.max(retryAfterSeconds * 1000, interval);
   return Math.min(asked, REFUSAL_PAUSE_CEILING_MS);
 }
-/** How long the solver has after this client first sees it running, per window. */
-export const PATIENCE_MS: Record<WindowSize, number> = { 1: 180_000, 3: 360_000, 5: 600_000 };
-export const QUEUE_PATIENCE_MS = 15 * 60_000;
+
 // Bound each network read or write, including custom clients that ignore cancellation.
 const REQUEST_ALLOWANCE_MS = 30_000;
 
@@ -78,103 +75,6 @@ function waitDeadline(job: StoredAdviceJob, window: WindowSize): number {
   return job.runningSince === undefined
     ? job.startedAt + QUEUE_PATIENCE_MS
     : job.runningSince + (PATIENCE_MS[window] ?? PATIENCE_MS[1]);
-}
-
-/** The page's own reasons for a failure, beside the service's codes. */
-export const PATIENCE_EXHAUSTED = "PATIENCE_EXHAUSTED";
-export const ANSWER_UNREADABLE = "ANSWER_UNREADABLE";
-export const ANSWER_MISMATCH = "ANSWER_MISMATCH";
-export const ANSWER_OTHER_CAPTURE = "ANSWER_OTHER_CAPTURE";
-
-/**
- * The answer a selection already received, carried by a later attempt for that same
- * selection while it runs and after it fails or is refused. Pressing Compute again replaces
- * the state with the new attempt, and an attempt with no answer of its own would otherwise
- * take the plan off the page because a second request did not succeed.
- */
-export interface EarlierAnswer {
-  envelope: LeagueViewEnvelope<EntryAdvice>;
-  source: AdviceSource;
-}
-
-export interface WaitingPhase {
-  phase: "waiting";
-  request: AdviceRequest;
-  jobId: string;
-  /** Where the job stands, as the service said it; null until it has, after a reload. */
-  status: "queued" | "running" | null;
-  fallback: LeagueViewEnvelope<EntryAdvice> | null;
-  earlier?: EarlierAnswer | null;
-  /** The job's place in line while it is queued; absent until the service says it. */
-  queuePosition?: number;
-  /** The documents solved while it runs; absent until the service says it. */
-  progress?: AdviceJobProgress;
-  /** The workers at work; absent until the service says it. */
-  workers?: AdviceJobWorkers;
-  /** How many times the service has answered this wait, so the page can mark each answer. */
-  answers?: number;
-}
-
-export type ComputePhase =
-  | { phase: "idle" }
-  | { phase: "requesting"; request: AdviceRequest; earlier?: EarlierAnswer | null }
-  | WaitingPhase
-  | {
-      phase: "done";
-      request: AdviceRequest;
-      envelope: LeagueViewEnvelope<EntryAdvice>;
-      source: AdviceSource;
-      deviceAlternativesPending?: boolean;
-    }
-  | {
-      phase: "unavailable";
-      request: AdviceRequest;
-      reason?: string | null;
-      earlier?: EarlierAnswer | null;
-    }
-  | {
-      phase: "failed";
-      request: AdviceRequest;
-      /** A service code or one of the page's own; the panel turns it into a sentence. */
-      reason?: string | null;
-      retryAfterSeconds?: number | null;
-      infeasibility?: PlanInfeasibility;
-      terminalJobId?: string;
-      earlier?: EarlierAnswer | null;
-    };
-
-export interface AdviceJob {
-  state: ComputePhase;
-  compute: (request: AdviceRequest) => void;
-  /** Pick up a wait this tab began before a reload; false when there is none to pick up. */
-  resume?: (request: AdviceRequest) => boolean;
-  /** Read once without starting a job; an absent, stale or unreadable answer stays silent. */
-  readCached?: (request: AdviceRequest) => void;
-  reset: () => void;
-}
-
-/** Whether two requests ask the same question: same member, strategy, window, rival and switches. */
-export function sameAdviceRequest(left: AdviceRequest, right: AdviceRequest): boolean {
-  return (
-    adviceRequestKey(left) === adviceRequestKey(right) &&
-    left.run?.run_id === right.run?.run_id &&
-    left.run?.stage === right.run?.stage &&
-    (left.deviceAlternatives ?? false) === (right.deviceAlternatives ?? false) &&
-    (left.deviceRun ?? false) === (right.deviceRun ?? false) &&
-    left.priorityMain === right.priorityMain &&
-    JSON.stringify(left.shownDeviceMain) === JSON.stringify(right.shownDeviceMain) &&
-    left.leagueId === right.leagueId &&
-    left.entryId === right.entryId &&
-    left.strategy === right.strategy &&
-    left.window === right.window &&
-    left.season === right.season &&
-    left.gameweek === right.gameweek &&
-    (left.rivalEntryId ?? null) === (right.rivalEntryId ?? null) &&
-    (left.top100Weight ?? 0) === (right.top100Weight ?? 0) &&
-    (left.managersWord ?? false) === (right.managersWord ?? false) &&
-    (left.chip ?? null) === (right.chip ?? null) &&
-    (left.model ?? "current") === (right.model ?? "current")
-  );
 }
 
 /**

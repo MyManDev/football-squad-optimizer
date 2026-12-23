@@ -31,6 +31,7 @@ import { FIXTURES_QUERY } from "../../fixtures/data";
 import { createLeagueTree } from "../data";
 import type { PublishedLeague } from "../directory";
 import { forwardedKeys } from "../forwarded/reads";
+import { squadFromBundle } from "../forwarder/squadReads";
 import { LeagueContext } from "../LeagueContext";
 import { leagueKeys } from "../queries";
 import { forecastRecordKey, readForecastRecord, type ForecastRecord } from "./forecastRecord";
@@ -84,8 +85,10 @@ function spied(over: Partial<Forwarder> = {}) {
     copy: null,
     document: xrayLive(gameweek),
   });
+  const bundles = vi.fn(over.entryBundle ?? entryBundle);
   return {
-    entryBundle: vi.fn(over.entryBundle ?? entryBundle),
+    entryBundle: bundles,
+    weekSquad: vi.fn(over.weekSquad ?? squadFromBundle(bundles)),
     liveWeek: vi.fn(over.liveWeek ?? liveWeek),
   };
 }

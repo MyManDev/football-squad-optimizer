@@ -5,7 +5,7 @@
  *
  * Every production module under `src` (anything that is not a test, `test/` or
  * `testSupport/`) is parsed with the TypeScript compiler, its relative imports are resolved
- * to files, and four rules are held at zero:
+ * to files, and six rules are held at zero:
  *
  * 1. The lower zones (`design/`, `lib/`, `i18n/`, `data/`) import nothing from `features/`
  *    or `app/`, not even a type.
@@ -20,6 +20,13 @@
  *    a type: pages, gates and the shell read identity through `useLeagueIdentity`, so a
  *    later sign-in replaces the identity module alone. The claim's storage key is spelled
  *    in its store only.
+ * 5. A module that draws nothing (`.ts`) imports no module that draws (`.tsx`) other than
+ *    as a type, not even later: what a page shows depends on the plain modules, never the
+ *    other way round.
+ * 6. A plain module (`.ts`) that defines no hook imports no module that defines one other
+ *    than as a type: the rules, reads and figures a page draws from stay plain functions,
+ *    testable and usable without React, and a module that holds both a hook and the plain
+ *    functions it is built on is split, the hook into a module of its own (`use*.ts`).
  *
  * An edge is a type edge when the build erases it: `import type`, `export type`,
  * `import("x").T`, and an `export { type A } from` whose every name is a type. An
@@ -139,6 +146,32 @@ const isLoader = (path: string): boolean => /^features\/[^/]+\/data\.ts$/.test(p
 const IDENTITY = "features/league/identity/";
 const IDENTITY_PRIVATE = [`${IDENTITY}memberClaim.ts`, `${IDENTITY}useChosenLeague.ts`];
 
+/** A module defines a hook when it exports a function or a constant named `use` and a capital. */
+function definesHook(path: string): boolean {
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(`${SRC}${path}`, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const exported = (node: ts.Node): boolean =>
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+  const hook = (name: string | undefined): boolean => name !== undefined && /^use[A-Z]/.test(name);
+  return source.statements.some(
+    (statement) =>
+      exported(statement) &&
+      ((ts.isFunctionDeclaration(statement) && hook(statement.name?.text)) ||
+        (ts.isVariableStatement(statement) &&
+          statement.declarationList.declarations.some(
+            (declaration) => ts.isIdentifier(declaration.name) && hook(declaration.name.text),
+          ))),
+  );
+}
+
+const HOOKS = new Set(PRODUCTION.filter(definesHook));
+
 /** Strongly connected components of more than one module (or a module importing itself). */
 function valueCycles(edges: readonly Edge[]): string[][] {
   const next = new Map<string, string[]>();
@@ -232,5 +265,26 @@ describe("web architecture", () => {
       readFileSync(`${SRC}${path}`, "utf8").includes("squadopt.member"),
     );
     expect(spelled).toEqual([`${IDENTITY}memberClaim.ts`]);
+  });
+
+  it("keeps every module that draws nothing free of the modules that draw", () => {
+    const drawn = EDGES.filter(
+      ({ from, to, kind }) => kind !== "type" && from.endsWith(".ts") && to.endsWith(".tsx"),
+    );
+    expect(drawn.map(show)).toEqual([]);
+  });
+
+  it("finds the modules that define hooks", () => {
+    expect(HOOKS.has("features/league/useLeague.ts")).toBe(true);
+    expect(HOOKS.has("features/league/advice/useAdviceJob.ts")).toBe(true);
+    expect(HOOKS.has("features/league/advice/deadline.ts")).toBe(false);
+  });
+
+  it("keeps every plain module without a hook free of the modules that define hooks", () => {
+    const hooked = EDGES.filter(
+      ({ from, to, kind }) =>
+        kind !== "type" && from.endsWith(".ts") && !HOOKS.has(from) && HOOKS.has(to),
+    );
+    expect(hooked.map(show)).toEqual([]);
   });
 });

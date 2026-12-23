@@ -34,6 +34,7 @@ from squadopt.application.manager_words import (
 from squadopt.data.errors import DataError
 from squadopt.data.sources.club_news import ROTATION_DISPOSITIONS
 from squadopt.features.rotation_evidence import ROTATION_EVIDENCE_COLUMNS
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 FIXTURE = Path(__file__).resolve().parents[2] / "data" / "sample" / "club_news_v1.fixture.json"
 
@@ -121,7 +122,7 @@ def test_the_words_are_cut_from_the_bytes_that_hash_to_the_citation(
     """The span is resolved against the document whose digest the claim cites; a digest
     no held document produces resolves to no words rather than to different ones."""
 
-    documents, kind, label = documents_from_source(FIXTURE)
+    documents, kind, label = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     assert kind == SOURCE_SYNTHETIC_FIXTURE and label == FIXTURE.name
     arsenal = next(document for document in documents if document.club == "Arsenal")
     sentence = b"Havertz will not travel."
@@ -161,6 +162,7 @@ def test_the_words_are_cut_from_the_bytes_that_hash_to_the_citation(
         documents=documents,
         source_kind=kind,
         source_label=label,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert words.season == "2026-27" and words.gameweek == 5
@@ -194,7 +196,7 @@ def test_covered_is_what_the_capture_recorded_and_not_what_was_read(
     news when that club's coding failed and nothing it said survived.
     """
 
-    documents, kind, label = documents_from_source(FIXTURE)
+    documents, kind, label = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     assert {document.club for document in documents} == {"Arsenal", "Man Utd"}
     table = pd.DataFrame(
         [
@@ -218,6 +220,7 @@ def test_covered_is_what_the_capture_recorded_and_not_what_was_read(
         documents=documents,
         source_kind=kind,
         source_label=label,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert words.clubs_covered == ("Arsenal",)
@@ -229,7 +232,7 @@ def test_a_table_that_arrives_without_its_coverage_is_refused(
 ) -> None:
     """Not guessed from the documents, which is the mistake this refusal replaces."""
 
-    documents, kind, label = documents_from_source(FIXTURE)
+    documents, kind, label = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     table = pd.DataFrame(
         [
             {
@@ -251,12 +254,13 @@ def test_a_table_that_arrives_without_its_coverage_is_refused(
             documents=documents,
             source_kind=kind,
             source_label=label,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
 def test_a_source_that_is_neither_fixture_nor_capture_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ManagerWordsError, match="No club-news source"):
-        documents_from_source(tmp_path / "nowhere")
+        documents_from_source(tmp_path / "nowhere", capture_reader=FILE_CAPTURE_READER)
 
 
 def test_evidence_and_its_source_travel_together_or_not_at_all(tmp_path: Path) -> None:
@@ -268,18 +272,28 @@ def test_evidence_and_its_source_travel_together_or_not_at_all(tmp_path: Path) -
         out_dir=tmp_path / "out",
         league_id=352490,
     )
-    assert load_publication_manager_words(LeaguePublicationRequest(**base)) is None
+    assert (
+        load_publication_manager_words(
+            LeaguePublicationRequest(**base), capture_reader=FILE_CAPTURE_READER
+        )
+        is None
+    )
     with pytest.raises(DataError, match="one without the other"):
         load_publication_manager_words(
-            LeaguePublicationRequest(**base, rotation_evidence=tmp_path / "table.csv")
+            LeaguePublicationRequest(**base, rotation_evidence=tmp_path / "table.csv"),
+            capture_reader=FILE_CAPTURE_READER,
         )
     with pytest.raises(DataError, match="one without the other"):
-        load_publication_manager_words(LeaguePublicationRequest(**base, club_news_source=FIXTURE))
+        load_publication_manager_words(
+            LeaguePublicationRequest(**base, club_news_source=FIXTURE),
+            capture_reader=FILE_CAPTURE_READER,
+        )
     with pytest.raises(ManagerWordsError, match="No manifest beside"):
         load_publication_manager_words(
             LeaguePublicationRequest(
                 **base, rotation_evidence=tmp_path / "table.csv", club_news_source=FIXTURE
-            )
+            ),
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -309,7 +323,7 @@ def test_a_quote_with_a_figure_the_site_never_publishes_is_withheld_with_its_rea
     about what a member page shows covers every sentence on it, so the words are withheld
     and the status says why; legacy unscoped wording cannot constrain a decision."""
 
-    documents, kind, label = documents_from_source(FIXTURE)
+    documents, kind, label = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     sentence = b'Asked about the captain, he said: "Odegaard is at 80% and we will see."'
     table = _cited_table(documents, sentence, "stated_rotation_risk")
     monkeypatch.setattr(module, "read_rotation_evidence_artifact", lambda *_: table)
@@ -320,6 +334,7 @@ def test_a_quote_with_a_figure_the_site_never_publishes_is_withheld_with_its_rea
         documents=documents,
         source_kind=kind,
         source_label=label,
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     (word,) = words.words
@@ -368,7 +383,7 @@ def test_a_source_that_does_not_hold_the_cited_documents_is_refused(
     """A different week's fixture or capture would put its label and links beside claims it
     never made; the manifest's digests say which documents the claims cite."""
 
-    documents, kind, label = documents_from_source(FIXTURE)
+    documents, kind, label = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     table = _cited_table(documents, b"Havertz will not travel.", "stated_expected_absent")
     table.attrs["document_sha256s"] = ("f" * 64,)
     monkeypatch.setattr(module, "read_rotation_evidence_artifact", lambda *_: table)
@@ -380,6 +395,7 @@ def test_a_source_that_does_not_hold_the_cited_documents_is_refused(
             documents=documents,
             source_kind=kind,
             source_label=label,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
     del table.attrs["document_sha256s"]
@@ -390,6 +406,7 @@ def test_a_source_that_does_not_hold_the_cited_documents_is_refused(
             documents=documents,
             source_kind=kind,
             source_label=label,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
 
@@ -404,7 +421,7 @@ def test_a_table_with_no_claims_is_reported_as_unchecked_and_logged_not_passed(
     table that does cite documents reports that they were all held.
     """
 
-    documents, kind, label = documents_from_source(FIXTURE)
+    documents, kind, label = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     quiet = pd.DataFrame(
         [
             {
@@ -429,6 +446,7 @@ def test_a_table_with_no_claims_is_reported_as_unchecked_and_logged_not_passed(
             documents=documents,
             source_kind=kind,
             source_label=label,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
     assert words.source_check == SOURCE_CHECK_NOTHING_CITED
@@ -451,6 +469,7 @@ def test_a_table_with_no_claims_is_reported_as_unchecked_and_logged_not_passed(
             documents=documents,
             source_kind=kind,
             source_label=label,
+            capture_reader=FILE_CAPTURE_READER,
         )
 
     assert checked.source_check == SOURCE_CHECK_CITED_DOCUMENTS_HELD
@@ -501,7 +520,7 @@ def test_unresolved_or_partial_provenance_cannot_claim_a_verified_span():
 
 
 def test_a_byte_span_cutting_through_utf8_is_not_verified():
-    documents, _, _ = documents_from_source(FIXTURE)
+    documents, _, _ = documents_from_source(FIXTURE, capture_reader=FILE_CAPTURE_READER)
     source = replace(documents[0], content="é".encode(), readable="é".encode(), byte_length=2)
     digest = hashlib.sha256(source.readable).hexdigest()
     document, words, whole_sentence, reason = module._resolve((source,), digest, 0, 1)

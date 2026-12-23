@@ -4,7 +4,7 @@ import {
   holdsOpeningTransfers,
   type DecisionPreferences,
 } from "../advice/decisionPreferences";
-import type { ComputePhase } from "../advice/useAdviceJob";
+import type { ComputePhase } from "../advice/adviceJob";
 import type { AdvicePlanWeek, EntryAdvice } from "../types";
 
 /** A full starting eleven and bench, with both armbands on distinct starters. */

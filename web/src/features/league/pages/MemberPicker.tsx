@@ -7,7 +7,7 @@ import { useLanguage } from "../../../i18n/context";
 import { arrivedToPick } from "../../../lib/leagueAddresses";
 import { LeagueDataMissing } from "../data";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
-import type { useLeagueMembers } from "../queries";
+import type { useLeagueMembers } from "../useLeagueReads";
 import styles from "./MemberPicker.module.css";
 import { rowsMatching } from "./memberSearch";
 

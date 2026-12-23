@@ -64,6 +64,7 @@ from squadopt.planning import (
     optimize_transfer_plan,
 )
 from squadopt.platform.storage.league_documents import (
+    LEAGUE_DOCUMENTS,
     device_plan_sha256,
     read_league_directory,
     single_league_tree,
@@ -239,7 +240,12 @@ def add_device_plan_inputs(
     )
     table = device_plan_path(snapshot_id)
     write_device_plan_table(
-        site_data_root, snapshot_id, table_document, generated_at_utc=stamp, remedy=remedy
+        site_data_root,
+        snapshot_id,
+        table_document,
+        generated_at_utc=stamp,
+        remedy=remedy,
+        league_documents=LEAGUE_DOCUMENTS,
     )
     written.append(table.as_posix())
     lines = read_league_directory(site_data_root)

@@ -23,6 +23,7 @@ import {
   readLiveWeek,
   readPlayers,
   readStandings,
+  readWeekSquads,
   type FplEntryBundle,
   type FplLeagueStandings,
   type FplEntrySeason,
@@ -33,6 +34,7 @@ import {
 } from "./documents";
 import { createRequestBudget, type RequestBudget, type RequestLane } from "./requestBudget";
 import { gatherSeasons } from "./seasonReads";
+import { gatherSquads, type WeekSquad } from "./squadReads";
 
 /** The forwarder's routes, on the site's own origin. */
 export const FORWARDER_ROOT = "/api/v1/fpl";
@@ -65,6 +67,8 @@ export function isForwarderRefusal(
  * - `not_found`: the forwarder's 404 for an id, page or gameweek it does not serve now;
  * - `head_to_head_league`, `league_not_found`, `page_not_found`, `entry_not_found`: its 404s
  *   for what FPL does not have as asked;
+ * - `week_not_started`: the squads route's 404 for a week that has not started by the
+ *   forwarder's own clock, as when the device's clock runs ahead across a deadline;
  * - `upstream_unavailable`: its 503, when FPL failed and it holds no last good copy;
  * - `not_forwarder`: an answer without the forwarder's mark, such as the site's HTML shell;
  * - `unreadable`: the forwarder's mark on an answer this client does not read: not JSON,
@@ -80,6 +84,7 @@ export type ForwarderReason =
   | "league_not_found"
   | "page_not_found"
   | "entry_not_found"
+  | "week_not_started"
   | "upstream_unavailable"
   | "not_forwarder"
   | "unreadable"
@@ -125,6 +130,15 @@ export interface ForwarderClient {
     gameweek: number,
     options?: ForwarderReadOptions,
   ): Promise<ForwarderResult<FplEntryBundle, BundleReason>>;
+  /**
+   * One entry's fifteen at a started week's deadline, 1 to 38, in the order FPL lists them.
+   * Squads of one week asked for in the same turn share their requests (`squadReads.ts`).
+   */
+  weekSquad(
+    entry: number,
+    gameweek: number,
+    options?: ForwarderReadOptions,
+  ): Promise<ForwarderResult<WeekSquad, BundleReason>>;
   /** One week's live points, 1 to 38. */
   liveWeek(
     gameweek: number,
@@ -305,6 +319,33 @@ export function createForwarderClient({
     }
   }
 
+  async function entryBundle(
+    entry: number,
+    gameweek: number,
+    options?: ForwarderReadOptions,
+  ): Promise<ForwarderResult<FplEntryBundle, BundleReason>> {
+    if (!positiveId(entry) || !inRange(gameweek, 2, LAST_GAMEWEEK)) {
+      return { ok: false, reason: "not_found" };
+    }
+    return ask(
+      `/entry/${entry}/bundle?gw=${gameweek}`,
+      (value) => readEntryBundle(value, entry, gameweek),
+      ["not_found", "entry_not_found"] as const,
+      options,
+    );
+  }
+
+  const squadOf = gatherSquads({
+    bundle: entryBundle,
+    several: (entries, gameweek, { signal, lane }) =>
+      ask(
+        `/squads?gw=${gameweek}&entries=${entries.join(",")}`,
+        (value) => readWeekSquads(value, entries, gameweek),
+        ["not_found", "week_not_started"] as const,
+        { signal, lane },
+      ),
+  });
+
   const seasonOf = gatherSeasons({
     one: (entry, options) =>
       ask(
@@ -337,16 +378,12 @@ export function createForwarderClient({
         options,
       );
     },
-    async entryBundle(entry, gameweek, options) {
-      if (!positiveId(entry) || !inRange(gameweek, 2, LAST_GAMEWEEK)) {
+    entryBundle,
+    async weekSquad(entry, gameweek, options) {
+      if (!positiveId(entry) || !inRange(gameweek, 1, LAST_GAMEWEEK)) {
         return { ok: false, reason: "not_found" };
       }
-      return ask(
-        `/entry/${entry}/bundle?gw=${gameweek}`,
-        (value) => readEntryBundle(value, entry, gameweek),
-        ["not_found", "entry_not_found"] as const,
-        options,
-      );
+      return squadOf(entry, gameweek, options);
     },
     async liveWeek(gameweek, options) {
       if (!inRange(gameweek, 1, LAST_GAMEWEEK)) return { ok: false, reason: "not_found" };

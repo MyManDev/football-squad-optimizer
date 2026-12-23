@@ -6,7 +6,8 @@ import { FIXTURES_QUERY } from "../../fixtures/data";
 import { checkedAdvice } from "../advice/adviceResponse";
 import { resolvePublishedAdvice } from "../advice/adviceSelection";
 import { gameweekDeadline } from "../advice/deadline";
-import { useCaptureTable, useEntryBundle, liveWeekQuery } from "../forwarded/reads";
+import { liveWeekQuery } from "../forwarded/reads";
+import { useCaptureTable, useEntryBundle } from "../forwarded/useForwardedReads";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
 import type { SuggestionHistory, WeekReview } from "./historyData";
@@ -17,7 +18,7 @@ const ONE_WEEK = new URLSearchParams("window=1");
 
 /** A display-only comparison between consecutive deadlines. The published row remains the fallback. */
 export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
-  const { league, tree, forwarded } = useLeague();
+  const { league, tree } = useLeague();
   const { gameweek, season, leagueId } = league;
   const { entry_id: entryId, weeks } = history.payload;
   const row = weeks.find((week) => week.gameweek === gameweek);
@@ -25,7 +26,7 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
   const [boundary, setBoundary] = useState(recordedDeadline);
   const now = useMinuteClock(Date.now, boundary);
   const candidate =
-    !forwarded &&
+    tree.holds.suggestions &&
     league.devicePlan !== undefined &&
     history.payload.season === season &&
     history.payload.league_id === leagueId &&

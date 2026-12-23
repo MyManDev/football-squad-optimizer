@@ -1,6 +1,6 @@
 import type { AdviceRequest } from "../advice/adviceClient";
 import { checkedPreferences, type FrozenPlanWeek } from "../advice/decisionPreferences";
-import { sameAdviceRequest } from "../advice/useAdviceJob";
+import { sameAdviceRequest } from "../advice/adviceJob";
 import type { EntrySquad } from "../types";
 import { isDevicePlanEntry } from "../device/types";
 import { needsThreeWeeks, preparePlans, type Constraint, type PlanDraft } from "./intent";
@@ -54,7 +54,8 @@ export interface RunInputs {
 /** The advice request for this member and window, before any rule is applied. */
 export function requestFor(
   squad: EntrySquad,
-  forwarded: boolean | undefined,
+  /** The service knows the member as FPL's public team (`LeagueHoldings.publicTeams`). */
+  publicTeams: boolean | undefined,
   window: AdviceRequest["window"],
   allowDevice = false,
 ): AdviceRequest {
@@ -62,7 +63,7 @@ export function requestFor(
   return {
     deviceRun: device,
     deviceAlternatives: device,
-    publicEntry: forwarded,
+    publicEntry: publicTeams ? true : undefined,
     leagueId: squad.league_id,
     entryId: squad.entry.entry_id,
     strategy: "saf-puan",

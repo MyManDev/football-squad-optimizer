@@ -24,6 +24,7 @@ from squadopt.data.snapshots import write_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, FIXTURES_PAYLOAD
 from squadopt.optimization import SolverStatus
 from squadopt.planning import TransferPlanningConfig, TransferPlanResult
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 
 def _world(tmp_path: Path) -> dict[str, Any]:
@@ -76,6 +77,7 @@ def _world(tmp_path: Path) -> dict[str, Any]:
             archive_root=tmp_path / "archive",
         ),
         panel_builder=lambda _root: transfer_world._panel(),
+        capture_reader=FILE_CAPTURE_READER,
     )
     world["handoff"] = transfer_world._handoff(world)
     return world
@@ -96,8 +98,8 @@ def test_plan_horizon_returns_a_structured_replay_safe_result(tmp_path: Path) ->
     world = _world(tmp_path)
     request = _request(world, tmp_path)
 
-    first = plan_horizon(request)
-    second = plan_horizon(request)
+    first = plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
+    second = plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
 
     assert isinstance(first, HorizonPlanResult)
     assert first.solver_status is SolverStatus.OPTIMAL
@@ -134,7 +136,10 @@ def test_native_counter_noise_does_not_change_artifact_identity(
         ), config
 
     monkeypatch.setattr(horizon_service, "plan_transfer_horizon", noisy)
-    first, second = plan_horizon(request), plan_horizon(request)
+    first, second = (
+        plan_horizon(request, capture_reader=FILE_CAPTURE_READER),
+        plan_horizon(request, capture_reader=FILE_CAPTURE_READER),
+    )
     assert first.created and not second.created
     assert first.artifact_fingerprint == second.artifact_fingerprint
     assert first.document == second.document
@@ -207,10 +212,12 @@ def test_feasible_output_requires_an_explicit_shadow_request(
     monkeypatch.setattr(horizon_service, "plan_transfer_horizon", feasible_plan)
 
     with pytest.raises(DataError, match="allow_feasible_shadow=True"):
-        plan_horizon(request)
+        plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
     assert not request.artifact_root.exists()
 
-    shadow = plan_horizon(replace(request, allow_feasible_shadow=True))
+    shadow = plan_horizon(
+        replace(request, allow_feasible_shadow=True), capture_reader=FILE_CAPTURE_READER
+    )
     assert shadow.publication_status == "shadow_only"
     assert shadow.document["decision_role"] == "research_shadow"
     assert shadow.document["solver_proof_status"] == "unproven"
@@ -230,7 +237,7 @@ def test_horizon_rejects_an_unpromoted_handoff_model(
     )
 
     with pytest.raises(DataError, match="not a promoted in-season control"):
-        plan_horizon(request)
+        plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
     assert not request.artifact_root.exists()
 
 
@@ -267,7 +274,7 @@ def test_horizon_does_not_write_an_artifact_without_a_complete_plan(
     monkeypatch.setattr(horizon_service, "plan_transfer_horizon", incomplete_plan)
 
     with pytest.raises(DataError, match=f"returned {status.name}"):
-        plan_horizon(request)
+        plan_horizon(request, capture_reader=FILE_CAPTURE_READER)
     assert not request.artifact_root.exists()
 
 
@@ -279,7 +286,8 @@ def test_five_week_horizon_remains_a_shadow_artifact(tmp_path: Path) -> None:
             gameweeks=5,
             solver_deterministic_time_limit=100.0,
             allow_feasible_shadow=True,
-        )
+        ),
+        capture_reader=FILE_CAPTURE_READER,
     )
 
     assert (result.first_gameweek, result.last_gameweek) == (2, 6)

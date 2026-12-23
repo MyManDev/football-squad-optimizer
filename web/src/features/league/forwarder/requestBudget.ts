@@ -1,10 +1,10 @@
 /**
  * How many forwarder requests one tab may start in a short window. The zone's rate-limiting
  * rule counts every request under `/api/v1/` per visitor address: 50 in 10 seconds, then a
- * block of 10 seconds (ADR 0012, section 8). A forwarded league's Lig Röntgeni reads two
- * bundles per member of the standings page, up to 100 at once, and its scoreboard one season
- * per member where the Worker does not serve several together, so without a budget one page
- * could spend the whole allowance by itself and have the backend's polls refused with it.
+ * block of 10 seconds (ADR 0012, section 8). Where the Worker does not serve several together,
+ * a forwarded league's Lig Röntgeni reads two bundles per member of the standings page, up to
+ * 100 at once, and its scoreboard one season per member, so without a budget one page could
+ * spend the whole allowance by itself and have the backend's polls refused with it.
  *
  * Two lanes share one window. A page read (a table, a bundle, a live week) starts while fewer
  * than `pageLimit` requests started in the window. A bulk read (the members' seasons for the

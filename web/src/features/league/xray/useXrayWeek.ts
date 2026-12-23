@@ -3,13 +3,15 @@
  * prices, element ids) come from the league's tree, the calendar from the site's fixture
  * list. A published league's tree lists every member; a league the site does not publish
  * lists the first page of its table, fifty teams at most, and the viewer is counted with
- * them wherever in the table they stand. A league whose two weeks of squads do not fit one
- * window of the forwarder's request budget reads most of them in its bulk lane, a window's
- * share at a time (`squadLane`), so the zone's rate rule does not refuse the page. A week's squads are not published, so each member's fifteen is read from the FPL
- * forwarder's bundle (ADR 0012): the picks frozen at that week's deadline, one read per
- * member, and the week before's the same way for the change in each count. A week's points
- * come from the forwarder's live week. A player's season points and his share of all the
- * game's teams come from the capture's player figures, where the site publishes them.
+ * them wherever in the table they stand. A week's squads are not published, so each member's
+ * fifteen is read from the FPL forwarder (ADR 0012): the picks frozen at that week's
+ * deadline, asked for one member at a time and read ten to a request (`squadReads.ts`), and
+ * the week before's the same way for the change in each count. Where the forwarder reads
+ * them from bundles one by one instead, a league whose two weeks of squads do not fit one
+ * window of its request budget reads most of them in the bulk lane, a window's share at a
+ * time (`squadLane`), so the zone's rate rule does not refuse the page. A week's points come
+ * from the forwarder's live week. A player's season points and his share of all the game's
+ * teams come from the capture's player figures, where the site publishes them.
  *
  * A fifteen frozen at a deadline does not change, so it is read once and kept for the visit;
  * a week is read only when the viewer steps to it. The live week's points are read again
@@ -22,13 +24,15 @@ import { useMemo } from "react";
 
 import { clubCodesFromFixtures, type ClubCodes } from "../../../lib/clubs";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
-import { useFixtures } from "../../fixtures/data";
+import { useFixtures } from "../../fixtures/useFixtures";
 import { FOLLOW_INTERVAL_MS, liveWindow } from "../../liveScore/liveWindow";
 import type { DevicePlanRules } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
 import { BULK_READ_LIMIT, PAGE_READ_LIMIT, type RequestLane } from "../forwarder/requestBudget";
-import { weekPoints, liveWeekQuery, ForwarderRefused, useCaptureTable } from "../forwarded/reads";
-import { HELD_READ, LEAGUE_READ, useLeagueMembers } from "../queries";
+import { weekPoints, liveWeekQuery, ForwarderRefused } from "../forwarded/reads";
+import { useCaptureTable } from "../forwarded/useForwardedReads";
+import { HELD_READ, LEAGUE_READ } from "../queries";
+import { useLeagueMembers } from "../useLeagueReads";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { HumanEntryView } from "../types";
 import { useLeague } from "../useLeague";
@@ -38,18 +42,14 @@ import {
   playerFiguresPath,
   type PlayerFigures,
 } from "./playerFigures";
-import {
-  bundleGameweek,
-  playersByElement,
-  squadOfWeek,
-  type WeekSquads,
-  type XrayMember,
-  type XrayPlayer,
-} from "./xrayModel";
+import { playersByElement, type WeekSquads, type XrayMember, type XrayPlayer } from "./xrayModel";
 
 export interface XrayDependencies {
-  /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
-  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek">;
+  /**
+   * The forwarder's squad, bundle and live reads (the forecast reads the viewer's bundle); the
+   * site's own client unless a test injects one.
+   */
+  forwarder?: Pick<ForwarderClient, "weekSquad" | "entryBundle" | "liveWeek">;
   /** The clock; the page's own unless a test injects one. */
   now?: () => number;
   /** The read of the capture's player figures; the site's own unless a test injects one. */
@@ -157,8 +157,8 @@ export function useXrayWeek(
   const squadQuery = (entryId: number, of: number, enabled: boolean, lane: RequestLane) => ({
     queryKey: ["xray-squad", entryId, of] as const,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const answer = await forwarder.entryBundle(entryId, bundleGameweek(of), { signal, lane });
-      if (answer.ok) return squadOfWeek(answer.document, of);
+      const answer = await forwarder.weekSquad(entryId, of, { signal, lane });
+      if (answer.ok) return answer.document;
       // A team the game no longer has is a member without a squad, not a page that failed.
       if (answer.reason === "entry_not_found" || answer.reason === "not_found") return null;
       throw new ForwarderRefused(answer.reason);

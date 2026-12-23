@@ -4,7 +4,7 @@ import { CHIP_NAMES } from "../chipShape";
 import { HttpAdviceClient, StaticOnlyAdviceClient, type AdviceRequest } from "./adviceClient";
 import { adviceRequestKey } from "./adviceJobStore";
 import { checkedAdvice } from "./adviceResponse";
-import { sameAdviceRequest } from "./useAdviceJob";
+import { sameAdviceRequest } from "./adviceJob";
 
 const plain: AdviceRequest = {
   leagueId: 352490,

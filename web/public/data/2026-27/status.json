@@ -1,6 +1,6 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-12-22T09:28:46Z",
+  "generated_at_utc": "2026-12-23T02:12:17Z",
   "payload": {
     "actions": [
       {
@@ -19,11 +19,11 @@
         "gameweek": 17,
         "handoff_path": null,
         "kind": "wait",
-        "reason": "gameweek 17 deadline in 97.5 h; capture opens 3 h before it",
+        "reason": "gameweek 17 deadline in 80.8 h; capture opens 3 h before it",
         "reason_code": "before_window",
         "reason_params": {
           "gameweek": 17,
-          "hours_left": 97.5,
+          "hours_left": 80.8,
           "window_hours": 3.0
         },
         "snapshot_id": null
@@ -34,12 +34,12 @@
       4,
       5
     ],
-    "hours_to_deadline": 97.52,
+    "hours_to_deadline": 80.8,
     "is_idle": true,
-    "latest_capture": "fpl-live-20261222T091612Z-8bc468f4cade",
+    "latest_capture": "fpl-live-20261223T020105Z-2952b753f4e9",
     "next_deadline_utc": "2026-12-26T11:00:00Z",
     "next_gameweek": 17,
-    "now_utc": "2026-12-22T09:28:46Z",
+    "now_utc": "2026-12-23T02:12:17Z",
     "recent_events": [
       {
         "fields": {
@@ -47,8 +47,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:28:46.506+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:12:17.308+00:00"
       },
       {
         "fields": {
@@ -56,67 +56,67 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:28:46.505+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:12:17.307+00:00"
       },
       {
         "fields": {
-          "elapsed_seconds": 379.923976,
+          "elapsed_seconds": 365.383019,
           "league_id": 352490,
           "menu": "device",
           "stage": "publication"
         },
         "level": "INFO",
         "message": "tick.week.league.substage",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:27:38.386+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:11:06.408+00:00"
       },
       {
         "fields": {
-          "elapsed_seconds": 22.422708,
+          "elapsed_seconds": 18.337808,
           "league_id": 352490,
           "menu": "device",
           "stage": "members"
         },
         "level": "INFO",
         "message": "tick.week.league.substage",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:21:40.884+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:05:19.362+00:00"
       },
       {
         "fields": {
-          "elapsed_seconds": 12.829994,
+          "elapsed_seconds": 9.885721,
           "league_id": 352490,
           "menu": "device",
           "stage": "projection"
         },
         "level": "INFO",
         "message": "tick.week.league.substage",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:21:31.291+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:05:10.910+00:00"
       },
       {
         "fields": {
-          "elapsed_seconds": 3.537035,
+          "elapsed_seconds": 0.905468,
           "league_id": 352490,
           "menu": "device",
           "stage": "prepared"
         },
         "level": "INFO",
         "message": "tick.week.league.substage",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:21:21.999+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:05:01.930+00:00"
       },
       {
         "fields": {
-          "elapsed_seconds": 70.876253,
+          "elapsed_seconds": 62.49865,
           "entries": 15,
           "refused": {}
         },
         "level": "INFO",
         "message": "tick.week.baselines.prepared",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:21:18.455+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:05:00.997+00:00"
       },
       {
         "fields": {
@@ -124,8 +124,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:19:53.303+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:03:47.708+00:00"
       },
       {
         "fields": {
@@ -133,8 +133,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:19:52.869+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:03:47.480+00:00"
       },
       {
         "fields": {
@@ -142,8 +142,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:18:10.745+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:02:12.830+00:00"
       },
       {
         "fields": {
@@ -151,8 +151,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:18:10.743+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:02:12.829+00:00"
       },
       {
         "fields": {
@@ -160,8 +160,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:16:24.855+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:01:14.766+00:00"
       },
       {
         "fields": {
@@ -169,8 +169,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:16:24.855+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:01:14.764+00:00"
       },
       {
         "fields": {
@@ -178,8 +178,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:16:00.000+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:56.877+00:00"
       },
       {
         "fields": {
@@ -187,8 +187,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:15:59.999+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:56.877+00:00"
       },
       {
         "fields": {
@@ -196,8 +196,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:15:59.598+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:56.056+00:00"
       },
       {
         "fields": {
@@ -205,8 +205,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:15:59.597+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:56.056+00:00"
       },
       {
         "fields": {
@@ -214,8 +214,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:15:53.966+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:51.039+00:00"
       },
       {
         "fields": {
@@ -223,8 +223,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.done",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:15:53.966+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:51.039+00:00"
       },
       {
         "fields": {
@@ -232,8 +232,8 @@
         },
         "level": "INFO",
         "message": "tick.week.stage.start",
-        "run_id": "2026-27-gw17-tuesday-20261222T0915Z",
-        "ts": "2026-12-22T09:15:52.841+00:00"
+        "run_id": "2026-27-gw17-tuesday-20261223T0200Z",
+        "ts": "2026-12-23T02:00:50.185+00:00"
       }
     ],
     "season": "2026-27",

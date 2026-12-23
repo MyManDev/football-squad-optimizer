@@ -28,6 +28,7 @@ from squadopt.live import (
 )
 from squadopt.platform.cli import CliServices
 from squadopt.platform.cli import main as cli_main
+from squadopt.platform.storage.capture_reader import FILE_CAPTURE_READER
 
 SEASON = "2026-27"
 GW1_DEADLINE = "2026-08-21T17:30:00Z"
@@ -443,7 +444,9 @@ def test_the_tick_trusts_the_live_captures_calendar_not_whichever_name_sorts_las
     live = _capture(root, "2026-08-21T15:00:00Z")
     _cohort_capture(root, source="fpl-top100", captured_at="2026-08-21T12:00:00Z", bootstrap=None)
 
-    plan = plan_season_tick(_request(root, tmp_path, "2026-08-21T16:00:00Z"))
+    plan = plan_season_tick(
+        _request(root, tmp_path, "2026-08-21T16:00:00Z"), capture_reader=FILE_CAPTURE_READER
+    )
 
     assert plan.diagnostics["latest_capture"] == live.metadata.snapshot_id
     assert plan.season == SEASON
@@ -468,7 +471,9 @@ def test_the_captures_the_tick_holds_are_the_live_ones_it_can_act_on(tmp_path: P
         bootstrap=world_module._bootstrap(),
     )
 
-    plan = plan_season_tick(_request(root, tmp_path, "2026-08-21T16:00:00Z"))
+    plan = plan_season_tick(
+        _request(root, tmp_path, "2026-08-21T16:00:00Z"), capture_reader=FILE_CAPTURE_READER
+    )
 
     assert plan.diagnostics["captures_held"] == 1
     assert plan.diagnostics["latest_capture"] == live.metadata.snapshot_id

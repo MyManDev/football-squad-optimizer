@@ -14,14 +14,17 @@ export function useWeekPlan(
   index: EntryAdviceIndex | null,
   enabled: boolean,
 ) {
-  const { league, tree, forwarded } = useLeague();
+  const { league, tree } = useLeague();
   const entry = squad?.entry.entry_id ?? 0;
   const selected = resolvePublishedAdvice(ONE_WEEK, league.leagueId, entry, index, {
     season: league.season,
     gameweek: league.gameweek,
   });
   const ready =
-    enabled && !forwarded && selected.status === "ready" && selected.request.window === 1;
+    enabled &&
+    tree.holds.suggestions &&
+    selected.status === "ready" &&
+    selected.request.window === 1;
   const advice = useQuery({
     queryKey: leagueKeys.entryAdvice(selected, squad?.source_snapshot_id),
     queryFn: ({ signal }) => tree.entryAdvice(entry, "saf-puan", 1, null, { signal }),

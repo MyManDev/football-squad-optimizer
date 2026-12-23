@@ -3,7 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { useLanguage } from "./context";
-import { LanguageProvider, LANGUAGE_STORAGE_KEY } from "./LanguageProvider";
+import { LanguageProvider } from "./LanguageProvider";
+import { LANGUAGE_STORAGE_KEY } from "./languageStorage";
 import { LanguageToggle } from "./LanguageToggle";
 
 function Probe() {

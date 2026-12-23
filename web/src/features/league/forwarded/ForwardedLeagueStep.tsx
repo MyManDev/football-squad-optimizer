@@ -23,7 +23,8 @@ import { arrivedToPick } from "../../../lib/leagueAddresses";
 import { LeagueContext } from "../LeagueContext";
 import { MemberGate } from "../pages/MemberGate";
 import { useForwardedLeague } from "./ForwardedLeagueContext";
-import { newestDeviceTable, useCaptureTable, useDirectory, useForwardedStandings } from "./reads";
+import { newestDeviceTable } from "./reads";
+import { useCaptureTable, useDirectory, useForwardedStandings } from "./useForwardedReads";
 
 /**
  * Whether the forwarded league's table goes on past its first page, from the gate's own read

@@ -34,7 +34,7 @@ export function confirmationProblem(
 export async function prepareConfirmedRun(
   inputs: Pick<RunInputs, "draft" | "held" | "plans" | "frozenWeeks" | "reference">,
   squad: EntrySquad,
-  forwarded: boolean | undefined,
+  publicTeams: boolean | undefined,
   capabilities: AdviceCapabilities,
   runId: string | undefined,
   prepareDeviceRun: AdviceClient["prepareDeviceRun"],
@@ -58,7 +58,7 @@ export async function prepareConfirmedRun(
   const enabled = llmoptEnabledForWindow(capabilities, plans.window);
   const localBundle =
     enabled && plans.window === 1 && capabilities.devicePreferenceBundles === true;
-  const request = requestFor(squad, forwarded, plans.window, localBundle);
+  const request = requestFor(squad, publicTeams, plans.window, localBundle);
   if (!enabled) return prepareRun({ ...inputs, wildcardNotHeld, request });
   if (!runId) return null;
   request.run = { contract_version: "llmopt_run_v1", run_id: runId, stage: "base" };

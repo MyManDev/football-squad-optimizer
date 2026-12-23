@@ -8,9 +8,9 @@ from types import MappingProxyType
 from typing import Final
 
 from squadopt.contracts.advice_selection import CHIP_NAMES, EntryError
+from squadopt.data.capture import CapturedSnapshot
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import BOOTSTRAP_PAYLOAD, FREE_HIT_CHIP
-from squadopt.data.snapshots import CapturedSnapshot
 
 SEASON_RULES_CONTRACT_VERSION: Final = "season_rules_v1"
 

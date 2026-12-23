@@ -16,10 +16,10 @@ import {
   xraySquad,
   xrayTable,
 } from "../../../testSupport/xrayLeague";
+import { bundleGameweek, squadOfWeek } from "../forwarder/squadReads";
 import { foldedName } from "../pages/memberSearch";
 import { readPlayerFigures } from "./playerFigures";
 import {
-  bundleGameweek,
   elevenPoints,
   favouriteEleven,
   LARGE_LEAGUE_TEAMS,
@@ -34,7 +34,6 @@ import {
   OWNERSHIP_ROWS,
   ownershipRows,
   playersByElement,
-  squadOfWeek,
   teamCount,
   UNHELD_CARDS,
   unheldPlayers,

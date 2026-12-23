@@ -38,6 +38,7 @@ from jsonschema.exceptions import best_match
 from squadopt.application.entries import EntryRegistry
 from squadopt.application.league_tree_identity import check_tree_identity, record_tree_identity
 from squadopt.application.league_views import MemberStanding, _rank_movement
+from squadopt.application.ports.league_documents import LeagueDocuments
 from squadopt.application.scoreboard import scoreboard_payload
 from squadopt.application.site import build_site
 from squadopt.application.weekly_suggestion_eval import (
@@ -49,6 +50,7 @@ from squadopt.application.weekly_suggestion_eval import (
 from squadopt.contracts.league_publication_identity import IDENTITY_FILE
 from squadopt.contracts.league_tree import LEAGUE_DIRECTORY_FILE
 from squadopt.data.atomic import replace_retrying
+from squadopt.data.capture import CapturedSnapshot, CaptureReader
 from squadopt.data.errors import DataError
 from squadopt.data.payloads.fpl_live import (
     BOOTSTRAP_PAYLOAD,
@@ -58,7 +60,6 @@ from squadopt.data.payloads.fpl_live import (
     fpl_entry_history_points,
     scored_gameweeks,
 )
-from squadopt.data.snapshots import CapturedSnapshot, read_snapshot
 from squadopt.live import infer_season, load_ledger
 from squadopt.live.tick import HeldSnapshot, LedgerState, plan_tick
 
@@ -180,7 +181,10 @@ def _allowed(name: str, request: SettledPublicationRequest, *, find_tree: FindLe
 
 
 def _preflight(
-    request: SettledPublicationRequest, *, find_tree: FindLeagueTree
+    request: SettledPublicationRequest,
+    *,
+    capture_reader: CaptureReader,
+    find_tree: FindLeagueTree,
 ) -> tuple[dict[str, bytes], dict[str, Any], CapturedSnapshot, dict[int, EntryGameweekPoints]]:
     league = _approved_league()
     if (request.season, request.gameweek, request.league_id) != (
@@ -232,7 +236,7 @@ def _preflight(
             advice = _document(content, path)["payload"]
             if advice.get("gameweek") != request.gameweek:
                 raise DataError(f"Advice outside the accepted GW5 decision: {path}")
-    snapshot = read_snapshot(request.snapshot_root, request.snapshot_id)
+    snapshot = capture_reader.read_snapshot(request.snapshot_root, request.snapshot_id)
     if snapshot.metadata.source != FPL_LIVE_SOURCE or infer_season(snapshot) != request.season:
         raise DataError("Outcome capture must be fpl-live in the accepted season.")
     if request.gameweek not in scored_gameweeks(snapshot.payloads[BOOTSTRAP_PAYLOAD]):
@@ -281,6 +285,7 @@ def _preflight(
         published=published_advice_captures(
             request.accepted_dir / _tree_name(request, find_tree=find_tree)
         ),
+        capture_reader=capture_reader,
     )
     for entry_id, reviewed_weeks in reviews.items():
         if any(week.gameweek > request.gameweek for week in reviewed_weeks):
@@ -595,7 +600,8 @@ def _check_candidate(
 def publish_settled(
     request: SettledPublicationRequest,
     *,
-    find_tree: FindLeagueTree,
+    league_documents: LeagueDocuments,
+    capture_reader: CaptureReader,
     league_tree_check: LeagueTreeCheck | None = None,
 ) -> SettledPublicationResult:
     """Build a complete scratch candidate, or expose no candidate at all on refusal.
@@ -604,7 +610,10 @@ def publish_settled(
     candidate, before the candidate is written. The command line passes
     ``scripts.check_league_tree``, which this package cannot import.
     """
-    accepted, members, snapshot, scores = _preflight(request, find_tree=find_tree)
+    find_tree = league_documents.find_league_tree
+    accepted, members, snapshot, scores = _preflight(
+        request, find_tree=find_tree, capture_reader=capture_reader
+    )
     accepted_tree = request.accepted_dir / _tree_name(request, find_tree=find_tree)
     try:
         prior_identity = check_tree_identity(accepted_tree)
@@ -665,6 +674,7 @@ def publish_settled(
             published=published_advice_captures(
                 request.accepted_dir / _tree_name(request, find_tree=find_tree)
             ),
+            capture_reader=capture_reader,
         )
         members["generated_at_utc"] = stamp
         members["payload"]["scored_gameweek"] = request.gameweek
@@ -693,6 +703,7 @@ def publish_settled(
             record_tree_identity(
                 candidate / _tree_name(request, find_tree=find_tree),
                 source_snapshot_id=prior_identity["source_snapshot_id"],
+                league_documents=league_documents,
             )
         proposed = _files(candidate)
         changed = tuple(
