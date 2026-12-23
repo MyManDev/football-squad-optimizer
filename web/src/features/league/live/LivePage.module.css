@@ -743,6 +743,28 @@
   background: var(--color-out-panel);
 }
 
+/* A started match on a row's line: the pick's own club, and the minute while it is played. */
+.ownClub {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.matchMinute {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--color-good);
+  font-weight: 700;
+}
+
+.matchMinute::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
 .dot {
   flex: none;
   width: 8px;

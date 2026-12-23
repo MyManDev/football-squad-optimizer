@@ -122,6 +122,21 @@ describe("the live documents LIVE keeps", () => {
   });
 });
 
+describe("a read with its matches", () => {
+  it("is kept over the same read's copy without them, never the reverse", () => {
+    const record = createLiveRecord();
+    const time = "2026-11-21T15:30:00Z";
+    const matches = [
+      { id: 101, started: true, full_time: true, minute: 90, home_score: 2, away_score: 1 },
+    ];
+    record.record(reading(time, true));
+    record.record({ ...reading(time, true), matches });
+    record.record(reading(time, true));
+    record.record({ ...reading(time), matches: null });
+    expect(readingAt(record.snapshot(), TEST_WEEK, time)?.matches).toEqual(matches);
+  });
+});
+
 describe("the capture's table LIVE reads", () => {
   const REF: DevicePlanTableRef = {
     path: "device/capture-1/device-plan.json",

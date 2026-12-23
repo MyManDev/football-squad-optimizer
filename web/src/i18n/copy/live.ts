@@ -38,6 +38,9 @@ export const en = {
   shared: "Shared",
   players: (count: number) => `${count} ${count === 1 ? "Player" : "Players"}`,
   minutes: (minutes: string) => `${minutes} min`,
+  // A match's minute while it is played, as a row shows it and as it is read aloud.
+  matchMinute: (minute: string) => `${minute}'`,
+  matchMinuteSpoken: (minute: string) => `minute ${minute}`,
   // One point, signed or not, is singular: "1 point", "+1 point".
   points: (points: string) => `${points} ${/^[+−-]?1$/.test(points) ? "point" : "points"}`,
 } as const;
@@ -78,5 +81,7 @@ export const tr: MessageSchema<typeof en> = {
   shared: "Ortak",
   players: (count) => `${count} oyuncu`,
   minutes: (minutes) => `${minutes} dk`,
+  matchMinute: (minute) => `${minute}'`,
+  matchMinuteSpoken: (minute) => `${minute}. dakika`,
   points: (points) => `${points} puan`,
 };

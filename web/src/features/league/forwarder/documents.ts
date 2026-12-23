@@ -7,6 +7,7 @@
  */
 
 import { weekActivity, type WeekActivity } from "../../liveScore/weekActivity";
+import { weekMatches, type WeekMatches } from "../../liveScore/weekMatches";
 import {
   memberWeek,
   weekLive,
@@ -377,6 +378,15 @@ export function readLiveWeek(value: unknown, gameweek: number): WeekLive | null 
 export function readLiveActivity(value: unknown, gameweek: number): WeekActivity | null {
   return readOrNull(() => {
     const document = weekActivity(value);
+    need(readLiveWeek(document.week, gameweek) !== null);
+    return document;
+  });
+}
+
+/** The matches view of the week asked for: the activity view whole and each match's state. */
+export function readLiveMatches(value: unknown, gameweek: number): WeekMatches | null {
+  return readOrNull(() => {
+    const document = weekMatches(value);
     need(readLiveWeek(document.week, gameweek) !== null);
     return document;
   });

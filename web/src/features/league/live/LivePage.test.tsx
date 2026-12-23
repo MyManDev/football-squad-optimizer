@@ -602,6 +602,65 @@ describe("the LIVE page's reads", () => {
   });
 });
 
+describe("each row's match", () => {
+  /** The matches view of `live`: 12:30 over at 2-1, 15:00 at 40 minutes and 0-1, 17:30 to come. */
+  const withMatches = (document: WeekActivity) => ({
+    ok: true as const,
+    copy: null,
+    document: {
+      ...document,
+      contract_version: "week_matches_v1" as const,
+      matches: [
+        { id: 101, started: true, full_time: true, minute: 90, home_score: 2, away_score: 1 },
+        { id: 102, started: true, full_time: false, minute: 40, home_score: 0, away_score: 1 },
+        {
+          id: 103,
+          started: false,
+          full_time: false,
+          minute: 0,
+          home_score: null,
+          away_score: null,
+        },
+      ],
+    },
+  });
+
+  it("names the score with the pick's own club in weight, and the minute while it is played", async () => {
+    const forwarder = {
+      ...fakeForwarder([answered(live("2026-11-21T15:30:00Z"))]),
+      liveMatches: vi.fn(async () => withMatches(live("2026-11-21T15:30:00Z"))),
+    };
+    renderLive({ forwarder });
+    await rows();
+    const row = document.querySelector<HTMLElement>("[data-live-row='4']")!;
+    await vi.waitFor(() => expect(row.textContent).toContain("C3 0-1 C4"));
+    expect(row.querySelector("strong")?.textContent).toBe("C3");
+    expect(row.querySelector("[data-live-minute]")?.textContent).toBe(copy.live.matchMinute("40"));
+    expect(row).toHaveAccessibleName(
+      expect.stringContaining(`C3 0-1 C4, ${copy.live.matchMinuteSpoken("40")}`),
+    );
+    // A match to come keeps its kickoff; the activity view is not read beside the matches.
+    const later = document.querySelector<HTMLElement>("[data-live-row='9']")!;
+    expect(later.textContent).not.toMatch(/\d-\d/);
+    expect(forwarder.liveMatches).toHaveBeenCalledTimes(1);
+    expect(forwarder.liveActivity).not.toHaveBeenCalled();
+  });
+
+  it("keeps each row's line as it was where the forwarder has no matches view", async () => {
+    const forwarder = {
+      ...fakeForwarder([answered(live("2026-11-21T15:30:00Z"))]),
+      liveMatches: vi.fn(async () => ({ ok: false as const, reason: "not_found" as const })),
+    };
+    renderLive({ forwarder });
+    await rows();
+    const row = document.querySelector<HTMLElement>("[data-live-row='4']")!;
+    await vi.waitFor(() => expect(row.textContent).toContain("C4"));
+    expect(row.textContent).not.toMatch(/\d-\d/);
+    expect(forwarder.liveMatches).toHaveBeenCalledTimes(1);
+    expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the GOL board on LIVE", () => {
   it("rises for the member's goal, and Canlı puan takes its points when they land", async () => {
     vi.setSystemTime(Date.parse("2026-11-21T15:30:00Z"));

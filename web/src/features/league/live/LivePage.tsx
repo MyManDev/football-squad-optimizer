@@ -294,6 +294,7 @@ function LiveMember({
         ? liveBoard({
             live: reading.week,
             activity: reading.activity,
+            matches: reading.matches,
             member: memberWeek,
             table: table.data.payload,
             fixtures,
@@ -376,6 +377,7 @@ function LiveMember({
         ? liveBoard({
             live: reading.week,
             activity: reading.activity,
+            matches: reading.matches,
             member: rivalWeek,
             table: table.data.payload,
             fixtures,

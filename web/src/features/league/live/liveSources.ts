@@ -20,9 +20,16 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import type { LiveActivity } from "../../liveScore/weekActivity";
+import type { LiveMatch } from "../../liveScore/weekMatches";
 import type { WeekLive } from "../../liveScore/weekLive";
 import type { DevicePlanDocument } from "../device/types";
-import type { BundleReason, ForwarderClient, ForwarderResult } from "../forwarder/client";
+import type {
+  BundleReason,
+  ForwarderClient,
+  ForwarderReadOptions,
+  ForwarderResult,
+  LiveReason,
+} from "../forwarder/client";
 import type { FplEntryBundle } from "../forwarder/documents";
 import type { LeagueRef } from "../directory";
 import { captureTableQuery, entryBundleQuery, refusalOf } from "../forwarded/reads";
@@ -33,13 +40,23 @@ import type { MemberLiveDependencies } from "./useMemberLiveScore";
 /** The forwarder routes the LIVE page reads. */
 export type LiveForwarder = Pick<
   ForwarderClient,
-  "entryBundle" | "liveWeek" | "liveActivity" | "h2hMatches"
+  "entryBundle" | "liveWeek" | "liveActivity" | "liveMatches" | "h2hMatches"
 >;
 
 /** One live document as the page scores it. */
 export interface LiveReading {
   week: WeekLive;
   activity: LiveActivity | null;
+  /** Each match's score and minute, where the read came from the matches view and named them. */
+  matches?: readonly LiveMatch[] | null;
+}
+
+/** Whether `next` carries detail a kept copy of the same read lacks: its activity or its matches. */
+function richer(kept: LiveReading, next: LiveReading): boolean {
+  return (
+    (kept.activity === null && next.activity !== null) ||
+    ((kept.matches ?? null) === null && (next.matches ?? null) !== null)
+  );
 }
 
 /**
@@ -102,8 +119,9 @@ export function createLiveRecord(): LiveRecord {
       const gameweek = reading.week.gameweek;
       const key = readingKey(gameweek, reading.week.source_time);
       const kept = snapshot.readings.get(key);
-      // The same read with its event detail is kept over a copy without it, never the reverse.
-      if (kept !== undefined && !(kept.activity === null && reading.activity !== null)) return;
+      // The same read with its event detail or its matches is kept over a copy without them,
+      // never the reverse.
+      if (kept !== undefined && !richer(kept, reading)) return;
       const readings = new Map(snapshot.readings).set(key, reading);
       const week = [...readings.entries()]
         .filter(([, held]) => held.week.gameweek === gameweek)
@@ -211,28 +229,43 @@ export function liveSources({
   capture: string | null;
 }): MemberLiveDependencies {
   const activity = forwarder.liveActivity?.bind(forwarder);
+  const matches = forwarder.liveMatches?.bind(forwarder);
+  /**
+   * A recorded read. One a forwarder without the view refuses leaves the week to the next
+   * read; so does any refusal of the matches view (`fallsBack`), which the activity view follows.
+   */
+  const recorded =
+    <T extends LiveReading>(
+      read: (
+        gameweek: number,
+        options?: ForwarderReadOptions,
+      ) => Promise<ForwarderResult<T, LiveReason>>,
+      fallsBack = false,
+    ) =>
+    async (
+      gameweek: number,
+      options?: ForwarderReadOptions,
+    ): Promise<ForwarderResult<T, LiveReason>> => {
+      const answer = await read(gameweek, options);
+      if (answer.ok) record.record(answer.document);
+      // Older forwarders fall back to the next view; that later read settles the week.
+      if (
+        answer.ok ||
+        (!fallsBack &&
+          answer.reason !== "aborted" &&
+          answer.reason !== "not_found" &&
+          answer.reason !== "not_forwarder")
+      )
+        record.settle(gameweek);
+      return answer;
+    };
   return {
     record,
     forwarder: {
       entryBundle: cachedBundle(forwarder, client),
       liveWeek: forwarder.liveWeek.bind(forwarder),
-      ...(activity === undefined
-        ? {}
-        : {
-            liveActivity: async (gameweek: number, options?: { signal?: AbortSignal }) => {
-              const answer = await activity(gameweek, options);
-              if (answer.ok) record.record(answer.document);
-              // Older forwarders fall back to plain points; that later read settles the week.
-              if (
-                answer.ok ||
-                (answer.reason !== "aborted" &&
-                  answer.reason !== "not_found" &&
-                  answer.reason !== "not_forwarder")
-              )
-                record.settle(gameweek);
-              return answer;
-            },
-          }),
+      ...(activity === undefined ? {} : { liveActivity: recorded(activity) }),
+      ...(matches === undefined ? {} : { liveMatches: recorded(matches, true) }),
     },
     loadTable: async () => {
       const query = tableQuery(loadTable, leagueId, capture);
