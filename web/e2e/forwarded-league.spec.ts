@@ -148,6 +148,40 @@ test("a forwarded league's history and VS addresses open the member's own page",
   }
 });
 
+/** A team `serveSite` has no document for: the example squad under the row's own number. */
+async function serveTeam(page: Page, row: { entry: number; entry_name: string }) {
+  await page.route(`**/api/v1/fpl/entry/${row.entry}/bundle?*`, (route) =>
+    route.fulfill({
+      headers: MARKED,
+      json: {
+        ...BUNDLE,
+        entry_id: row.entry,
+        entry: { ...BUNDLE.entry, id: row.entry, name: row.entry_name },
+      },
+    }),
+  );
+}
+
+test("a visitor from page 1 is not asked again on a team opened from page 2", async ({ page }) => {
+  const theirs = LAST.results[0]!;
+  await serveSite(page, "up");
+  await serveTeam(page, theirs);
+  await typeLeague(page, LEAGUE);
+  await sayWhoYouAre(page);
+  await openFromSidebar(page, copy.shell.league);
+  await page.getByRole("button", { name: copy.forwarded.nextPage }).click();
+  await page.getByRole("link", { name: theirs.entry_name }).click();
+  const team = page.getByRole("heading", { level: 1, name: theirs.entry_name });
+  await expect(team).toBeVisible();
+  // Opened again, the page reads its league afresh, and the visitor is still the one they said.
+  await page.reload();
+  await expect(team).toBeVisible();
+  await expect(page.getByRole("heading", { name: copy.memberPicker.title })).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("squadopt.member"))).toContain(
+    `"entryId":${ENTRY}`,
+  );
+});
+
 test("a one-page league asks who you are, and its League page is the one a published league has", async ({
   page,
 }) => {
@@ -258,6 +292,15 @@ for (const width of [375, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await serveSite(page, "up");
+    // The visitor stands on the table's last page, far past the pages the step reads.
+    const far = {
+      ...FIRST.results[0]!,
+      entry: 920300,
+      entry_name: "Far Example Team",
+      player_name: "Far Example Manager",
+      rank: 20300,
+    };
+    await serveTeam(page, far);
     const pages: number[] = [];
     await page.route("**/api/v1/fpl/standings/239?*", (route) => {
       const number = Number(new URL(route.request().url()).searchParams.get("page"));
@@ -269,7 +312,7 @@ for (const width of [375, 1280]) {
           league: { ...FIRST.league, id: 239, name: "Turkey" },
           page: number,
           has_next: number < 406,
-          results: number === 1 ? FIRST.results : [{ ...FIRST.results[0], rank: 20300 }],
+          results: number === 1 ? FIRST.results : number === 406 ? [far] : [],
         }),
       });
     });
@@ -299,19 +342,30 @@ for (const width of [375, 1280]) {
       expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);
     }
-    // The visitor's own row on that page, then who they are, asked on their own page from the
-    // names of the page they came from.
-    await page.getByRole("link", { name: FIRST.results[0]!.entry_name }).click();
-    await sayWhoYouAre(page);
-    await expect(page).toHaveURL(`/league/239/members/${ENTRY}`);
+    // The visitor's own row on that page, then who they are, asked on their own page, whose
+    // list holds the names of the page they came from.
+    await page.getByRole("link", { name: far.entry_name }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: copy.memberPicker.title }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(far.entry_name) }).click();
+    const team = page.getByRole("heading", { level: 1, name: far.entry_name });
+    await expect(team).toBeVisible();
+    await expect(page).toHaveURL(`/league/239/members/${far.entry}`);
     await expectDevicePlan(page);
     // The sidebar's league link, as on a published league's page (behind the phone's menu
     // button); the table opens at the page the tab last read, with the visitor still named.
     await openFromSidebar(page, copy.shell.league);
     await expect(page).toHaveURL("/league/239/members?page=406");
     await expect(page.getByRole("cell", { name: "20300", exact: true })).toBeVisible();
+    // The menu's other pages stand behind the step too: it still knows the visitor there, and
+    // reads no page of the table to look for them.
+    await openFromSidebar(page, copy.shell.xray);
+    await expect(page.getByRole("heading", { level: 1, name: copy.shell.xray })).toBeVisible();
+    await openFromSidebar(page, copy.shell.thisWeek);
+    await expect(team).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem("squadopt.member"))).toContain(
-      `"entryId":${ENTRY}`,
+      `"entryId":${far.entry}`,
     );
     expect(pages).toEqual([1, 406]);
   });

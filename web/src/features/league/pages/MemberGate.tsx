@@ -17,7 +17,7 @@ import {
   membersAddress,
 } from "../../../lib/leagueAddresses";
 import { useForwardedLeague, type ForwardedScoring } from "../forwarded/ForwardedLeagueContext";
-import { tableRows } from "../forwarder/documents";
+import { tableRows, type ForwardedTable } from "../forwarder/documents";
 import { useForwardedStandings, useForwardedStandingsPages } from "../forwarded/useForwardedReads";
 import {
   useClaimedEntry,
@@ -40,36 +40,49 @@ function humanMembers(view: LeagueMembers): HumanEntryView[] {
 const MOST_PAGES = 40;
 
 /**
- * The further standings pages of a forwarded league, read one at a time as the member step
- * asks for them: the rows they add to the roster, whether the last page read says the league
- * goes on, whether a page is being read now, the ask itself, and whether the league's table
- * goes on past its first page at all. A listed league reads none.
+ * The standings pages of a forwarded league the step finds its visitor on: page 1, which the
+ * league's gate has read; `opened`, the page the team on screen was opened from, as that team's
+ * gate has read it; and the pages after page 1, read one at a time as a typed name asks for
+ * them. The first two are taken here because the member list holds only one of them: the league
+ * keeps one list, of whichever page was listed last. Returns the rows they add to the roster,
+ * whether the last page read says the league goes on, whether a page is being read now, the ask
+ * itself, and whether the league's table goes on past its first page (`longTable`) or is known
+ * to be all in the roster (`whole`). A listed league reads none, and its member list is whole.
  */
-function useFurtherMembers(leagueId: number | null, scoring: ForwardedScoring) {
-  const first = useForwardedStandings(leagueId, 1, scoring);
+function useFurtherMembers(
+  leagueId: number | null,
+  scoring: ForwardedScoring,
+  opened: ForwardedTable | undefined,
+) {
+  const first = useForwardedStandings(leagueId, 1, scoring).data;
   const [wanted, setWanted] = useState(0);
   const pages = useMemo(() => Array.from({ length: wanted }, (_, index) => index + 2), [wanted]);
   const further = useForwardedStandingsPages(leagueId, pages, scoring);
-  const rows = useMemo<RosterEntry[]>(
-    () =>
-      further.flatMap((read) =>
-        read.data
-          ? tableRows(read.data).map((row) => ({
-              entryId: row.entry,
-              managerName: row.player_name,
-              teamName: row.entry_name,
-            }))
-          : [],
-      ),
-    [further],
-  );
-  const last = further.at(-1)?.data ?? first.data;
+  const rows = useMemo<RosterEntry[]>(() => {
+    // A row repeated across pages keeps its first copy, as in the member list.
+    const byEntry = new Map<number, RosterEntry>();
+    for (const table of [first, opened, ...further.map((read) => read.data)]) {
+      for (const row of table ? tableRows(table) : []) {
+        if (byEntry.has(row.entry)) continue;
+        byEntry.set(row.entry, {
+          entryId: row.entry,
+          managerName: row.player_name,
+          teamName: row.entry_name,
+        });
+      }
+    }
+    return [...byEntry.values()];
+  }, [first, opened, further]);
+  const last = further.at(-1)?.data ?? first;
   const reading = further.some((read) => read.isPending);
   const more =
     leagueId !== null && !reading && (last?.has_next ?? false) && wanted < MOST_PAGES - 1;
-  const ask = useCallback(() => setWanted((count) => Math.min(count + 1, MOST_PAGES - 1)), []);
-  const longTable = leagueId !== null && first.data?.has_next === true;
-  return { rows, more, reading, ask, longTable };
+  // A new function for each page asked, so the picker asks on past a page already held too:
+  // the read of one is never seen pending.
+  const ask = useCallback(() => setWanted(Math.min(wanted + 1, MOST_PAGES - 1)), [wanted]);
+  const longTable = leagueId !== null && first?.has_next === true;
+  const whole = leagueId === null || first?.has_next === false;
+  return { rows, more, reading, ask, whole, longTable };
 }
 
 /**
@@ -80,15 +93,22 @@ function useFurtherMembers(leagueId: number | null, scoring: ForwardedScoring) {
  *
  * The member list is the same read the league pages share, so the step costs no extra
  * request on the members, member and history pages. A claim stands while the list is
- * still being read; one the list does not hold is dropped and the picker shows.
+ * still being read; one the whole list does not hold is dropped and the picker shows.
  */
-export function MemberGate({ children }: { children: ReactNode }) {
+export function MemberGate({
+  children,
+  opened,
+}: {
+  children: ReactNode;
+  /** The page of a forwarded league's table the team on screen was opened from, once read. */
+  opened?: ForwardedTable;
+}) {
   const { league, tree } = useLeague();
   // A row the finger lands on has its member's documents started before the tap confirms
   // it (prefetch.ts), so the page it opens finds them in the cache or on their way.
   const queryClient = useQueryClient();
-  // A forwarded league's roster is page 1 of its table; the pages after it are read as a
-  // name or a claim asks for them, never all at once.
+  // A forwarded league's roster is page 1 of its table and the page the team on screen was
+  // opened from; the others are read as a typed name asks for them, never all at once.
   const forwarded = useForwardedLeague();
   const { pathname } = useLocation();
   const page = isLiveAddress(pathname) ? "live" : isLLMOptAddress(pathname) ? "llmopt" : "member";
@@ -99,16 +119,20 @@ export function MemberGate({ children }: { children: ReactNode }) {
   const warm = useCallback(
     (entry: RosterEntry) => {
       if (leaguePage) return;
+      // This team's tree knows the standings of its own page of the table alone: a member of
+      // another page would be kept without their rank and points.
+      if (opened && !tableRows(opened).some((row) => row.entry === entry.entryId)) return;
       prefetchMemberReads(queryClient, tree, entry.entryId, [], page);
     },
-    [queryClient, tree, page, leaguePage],
+    [queryClient, tree, page, leaguePage, opened],
   );
   const members = useLeagueMembers();
   const further = useFurtherMembers(
     forwarded === null ? null : forwarded.leagueId,
     forwarded?.scoring ?? "classic",
+    opened,
   );
-  const { rows: furtherRows, more, reading, ask, longTable } = further;
+  const { rows: furtherRows, more, reading, ask, whole, longTable } = further;
   const entries = useMemo<RosterEntry[] | undefined>(() => {
     if (!members.data) return undefined;
     const own = humanMembers(members.data.payload).map((member) => ({
@@ -119,24 +143,15 @@ export function MemberGate({ children }: { children: ReactNode }) {
     const known = new Set(own.map((entry) => entry.entryId));
     return own.concat(furtherRows.filter((row) => !known.has(row.entryId)));
   }, [members.data, furtherRows]);
-  // A claim made on a later page is looked for there before the roster can drop it: the
-  // roster stays unread until the claimed member is found or the pages run out.
+  // Only the whole table can say that a claimed member is not in the league. In a longer one
+  // the rows are a part of it: where they do not hold the member the roster stays unread, so
+  // the claim stands, and no page is read to look for it.
   const claimedHere = useClaimedEntry(league.leagueId);
-  const seekingClaim =
-    claimedHere !== null &&
-    entries !== undefined &&
-    !entries.some((entry) => entry.entryId === claimedHere) &&
-    (more || reading);
-  useEffect(() => {
-    if (seekingClaim && more) ask();
-  }, [seekingClaim, more, ask]);
-  const roster = useMemo<Roster | undefined>(
-    () =>
-      entries !== undefined && !seekingClaim
-        ? { leagueName: league.leagueName, entries }
-        : undefined,
-    [entries, seekingClaim, league.leagueName],
-  );
+  const roster = useMemo<Roster | undefined>(() => {
+    if (entries === undefined) return undefined;
+    const held = claimedHere === null || entries.some((entry) => entry.entryId === claimedHere);
+    return held || whole ? { leagueName: league.leagueName, entries } : undefined;
+  }, [entries, claimedHere, whole, league.leagueName]);
   const { member, status, claimMember } = useLeagueIdentity(league.leagueId, roster);
   const location = useLocation();
   const navigate = useNavigate();

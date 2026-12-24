@@ -78,8 +78,9 @@ export function MemberPicker({
   }, [rows, locale]);
   const shown = useMemo(() => rowsMatching(sorted, sought), [sorted, sought]);
 
-  // A text none of the rows read so far carries asks for the next page, while there is one.
-  const seeking = sought !== null && shown.length === 0 && more;
+  // A text none of the rows read so far carries asks for the next page, while there is one;
+  // that nobody matches is said once the pages have run out, not while one is being read.
+  const seeking = sought !== null && shown.length === 0 && (more || reading);
   useEffect(() => {
     if (seeking && !reading) onMore?.();
   }, [seeking, reading, onMore]);
