@@ -429,6 +429,60 @@ describe("the live week", () => {
     assert.equal((await get("/api/v1/fpl/live/10?view=activity")).response.status, 404);
   });
 
+  it("adds each match's score and minute in the matches view, from the same two reads", async () => {
+    const world = liveWorld({
+      fixtures: [
+        [91, 1, 2, false],
+        [92, 3, 4, true],
+        [93, 5, 6, false],
+      ],
+    });
+    const [playing, over, later] = world[fpl(upstreamPaths.fixtures(9))];
+    Object.assign(playing, {
+      started: true,
+      finished_provisional: false,
+      minutes: 67,
+      team_h_score: 2,
+      team_a_score: 1,
+    });
+    Object.assign(over, { started: true, finished_provisional: true, minutes: 90 });
+    Object.assign(later, { started: false, finished_provisional: false, minutes: 0 });
+    const { get, upstream, cache } = harness(world);
+    const activity = await get("/api/v1/fpl/live/9?view=activity");
+    const reads = fplCalls(upstream.calls).length;
+    const matches = await get("/api/v1/fpl/live/9?view=matches");
+    assert.equal(matches.response.status, 200);
+    assert.equal(matches.body.contract_version, "week_matches_v1");
+    assert.deepEqual(matches.body.week, activity.body.week);
+    assert.deepEqual(matches.body.activity, activity.body.activity);
+    assert.deepEqual(matches.body.matches, [
+      { id: 91, started: true, full_time: false, minute: 67, home_score: 2, away_score: 1 },
+      { id: 92, started: true, full_time: true, minute: 90, home_score: 1, away_score: 0 },
+      { id: 93, started: false, full_time: false, minute: 0, home_score: null, away_score: null },
+    ]);
+    assert.deepEqual(
+      problems(await contractFile("week_matches_v1.schema.json"), matches.body),
+      [],
+    );
+    assert.ok(!matches.text.includes(MARKER));
+    // Its own copies: the activity view's are not read for it, and FPL is asked once more.
+    assert.equal(fplCalls(upstream.calls).length, reads + 2);
+    const keys = cacheKeys({ kind: "live", gameweek: 9, view: "matches" });
+    assert.ok(cache.stored.has(keys.fresh) && cache.stored.has(keys.lastGood));
+    await get("/api/v1/fpl/live/9?view=matches");
+    assert.equal(fplCalls(upstream.calls).length, reads + 2);
+  });
+
+  it("keeps the score and activity when the fixtures cannot be read as matches", async () => {
+    const { get } = harness(liveWorld());
+    const { response, body } = await get("/api/v1/fpl/live/9?view=matches");
+    assert.equal(response.status, 200);
+    assert.equal(body.contract_version, "week_matches_v1");
+    assert.equal(body.matches, null);
+    assert.equal(body.week.contract_version, "week_live_v1");
+    assert.equal((await get("/api/v1/fpl/live/10?view=matches")).response.status, 404);
+  });
+
   it("answers week_live_v1 in the trimmed source A form of the committed examples", async () => {
     const schema = await contractFile("week_live_v1.schema.json");
     const examples = await contractFile("week_live_v1.examples.json");

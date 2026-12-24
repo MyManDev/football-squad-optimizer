@@ -3,6 +3,8 @@
 Refs #1008. `GET /api/v1/fpl/live/{gw}?view=activity` returns
 `week_activity_v1`: the unchanged `week_live_v1` document in `week`, plus
 `activity`. The original route without a query still returns `week_live_v1`.
+`?view=matches` answers this view whole with each fixture's score and minute beside it
+([`week_matches_v1`](week_matches_v1.md)).
 Both views use the same two FPL inputs and separate fresh and last-good cache
 keys. Neither writes a result to the ledger. A page reads them on its own only
 while one of the member's players' matches is being played (`week_live_v1.md`);

@@ -16,7 +16,11 @@ export function fakeBrowser({
   pushManager = true,
   permission = "default" as NotificationPermission,
   granted = true,
-} = {}): ReminderBrowser & { requests: string[]; bodies: unknown[] } {
+  news = false,
+  kept: shared = undefined as Map<string, string> | undefined,
+} = {}): ReminderBrowser & { requests: string[]; bodies: unknown[]; kept: Map<string, string> } {
+  /** What the browser keeps: the squad news choice and the chip last told. Two tabs share it. */
+  const kept = shared ?? new Map<string, string>(news ? [["squadopt.squadNews", "1"]] : []);
   const subscription = (endpoint: string) =>
     ({
       endpoint,
@@ -44,6 +48,12 @@ export function fakeBrowser({
   return {
     requests,
     bodies,
+    kept,
+    storage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    },
     serviceWorker: {
       register: async () => registration,
       getRegistration: async () => registration,

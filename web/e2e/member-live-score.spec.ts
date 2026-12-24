@@ -65,13 +65,16 @@ async function forwarder(
       return route.fulfill({
         headers: MARKED,
         body: JSON.stringify(
-          search === "?view=activity"
-            ? {
-                contract_version: "week_activity_v1",
-                week,
-                activity,
-              }
-            : week,
+          // The deployed Worker's matches view: the activity view whole, here with no matches.
+          search === "?view=matches"
+            ? { contract_version: "week_matches_v1", week, activity, matches: null }
+            : search === "?view=activity"
+              ? {
+                  contract_version: "week_activity_v1",
+                  week,
+                  activity,
+                }
+              : week,
         ),
       });
     }
@@ -118,7 +121,7 @@ for (const language of ["tr", "en"] as const) {
       ),
     ).toBe(true);
     expect(asked.bundle).toEqual([`/api/v1/fpl/entry/${ENTRY}/bundle?gw=${gameweek}`]);
-    expect(asked.live).toEqual([`/api/v1/fpl/live/${gameweek}?view=activity`]);
+    expect(asked.live).toEqual([`/api/v1/fpl/live/${gameweek}?view=matches`]);
     const assertPlayerPoints = async (name: LiveExample) => {
       const table = exampleTable({ season, gameweek, capture: capture! });
       const week = forwardedLive(name, gameweek);
@@ -405,10 +408,13 @@ test("a goal of the week being played plays on the next week's open page", async
       week.source_time = new Date(Date.parse(week.source_time) + reads * 60_000).toISOString();
       const fixture = week.fixtures.find((row) => !row.finished)!;
       const scorer = week.elements.find((row) => row.minutes > 0)!;
+      // The deployed Worker's matches view: the activity view whole, with no matches.
+      const matches = new URL(route.request().url()).search === "?view=matches";
       return route.fulfill({
         headers: MARKED,
         body: JSON.stringify({
-          contract_version: "week_activity_v1",
+          contract_version: matches ? "week_matches_v1" : "week_activity_v1",
+          ...(matches ? { matches: null } : {}),
           week,
           activity: {
             in_play_fixtures: [fixture.id],

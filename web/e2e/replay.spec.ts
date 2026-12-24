@@ -26,3 +26,22 @@ test("the replay answers a week's live document from that week's activity view",
   expect(plain.body).toEqual(view.body.week);
   expect(missed).toEqual([]);
 });
+
+test("the replay answers a view its set predates as the forwarder of that day did", async ({
+  page,
+}) => {
+  const { missed } = await installReplay(page, SET);
+  await page.goto("/favicon.svg");
+  const answer = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/fpl/live/16?view=matches");
+    return {
+      status: response.status,
+      marked: response.headers.get("x-squadopt-fpl"),
+      body: await response.json(),
+    };
+  });
+  expect(answer.status).toBe(404);
+  expect(answer.marked).toBe("1");
+  expect(answer.body.error).toBe("not_found");
+  expect(missed).toEqual([]);
+});

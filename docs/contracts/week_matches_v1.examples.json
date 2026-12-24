@@ -1,0 +1,262 @@
+{
+  "in_progress": {
+    "contract_version": "week_matches_v1",
+    "week": {
+      "contract_version": "week_live_v1",
+      "season": "2026-27",
+      "gameweek": 9,
+      "source_time": "2026-10-31T16:00:00Z",
+      "fixtures": [
+        {
+          "id": 91,
+          "home_club": 1,
+          "away_club": 2,
+          "finished": false
+        },
+        {
+          "id": 92,
+          "home_club": 1,
+          "away_club": 3,
+          "finished": true
+        }
+      ],
+      "elements": [
+        {
+          "element_id": 1,
+          "points": 9,
+          "minutes": 130,
+          "card_shown": false
+        },
+        {
+          "element_id": 2,
+          "points": 1,
+          "minutes": 20,
+          "card_shown": false
+        }
+      ]
+    },
+    "activity": {
+      "in_play_fixtures": [91],
+      "appearances": [
+        {
+          "element_id": 1,
+          "fixture_id": 91,
+          "minutes": 40,
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "element_id": 1,
+          "fixture_id": 92,
+          "minutes": 90,
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "element_id": 2,
+          "fixture_id": 91,
+          "minutes": 20,
+          "goals": 0,
+          "assists": 0
+        }
+      ]
+    },
+    "matches": [
+      {
+        "id": 91,
+        "started": true,
+        "full_time": false,
+        "minute": 40,
+        "home_score": 1,
+        "away_score": 0
+      },
+      {
+        "id": 92,
+        "started": true,
+        "full_time": true,
+        "minute": 90,
+        "home_score": 2,
+        "away_score": 1
+      }
+    ]
+  },
+  "finished": {
+    "contract_version": "week_matches_v1",
+    "week": {
+      "contract_version": "week_live_v1",
+      "season": "2026-27",
+      "gameweek": 9,
+      "source_time": "2026-10-31T18:00:00Z",
+      "fixtures": [
+        {
+          "id": 91,
+          "home_club": 1,
+          "away_club": 2,
+          "finished": true
+        },
+        {
+          "id": 92,
+          "home_club": 1,
+          "away_club": 3,
+          "finished": true
+        }
+      ],
+      "elements": [
+        {
+          "element_id": 1,
+          "points": 9,
+          "minutes": 130,
+          "card_shown": false
+        },
+        {
+          "element_id": 2,
+          "points": 1,
+          "minutes": 20,
+          "card_shown": false
+        }
+      ]
+    },
+    "activity": {
+      "in_play_fixtures": [],
+      "appearances": [
+        {
+          "element_id": 1,
+          "fixture_id": 91,
+          "minutes": 40,
+          "goals": 1,
+          "assists": 0
+        },
+        {
+          "element_id": 1,
+          "fixture_id": 92,
+          "minutes": 90,
+          "goals": 0,
+          "assists": 1
+        },
+        {
+          "element_id": 2,
+          "fixture_id": 91,
+          "minutes": 20,
+          "goals": 0,
+          "assists": 0
+        }
+      ]
+    },
+    "matches": [
+      {
+        "id": 91,
+        "started": true,
+        "full_time": true,
+        "minute": 90,
+        "home_score": 1,
+        "away_score": 0
+      },
+      {
+        "id": 92,
+        "started": true,
+        "full_time": true,
+        "minute": 90,
+        "home_score": 2,
+        "away_score": 1
+      }
+    ]
+  },
+  "unavailable": {
+    "contract_version": "week_matches_v1",
+    "week": {
+      "contract_version": "week_live_v1",
+      "season": "2026-27",
+      "gameweek": 9,
+      "source_time": "2026-10-31T16:00:00Z",
+      "fixtures": [
+        {
+          "id": 91,
+          "home_club": 1,
+          "away_club": 2,
+          "finished": false
+        },
+        {
+          "id": 92,
+          "home_club": 1,
+          "away_club": 3,
+          "finished": true
+        }
+      ],
+      "elements": [
+        {
+          "element_id": 1,
+          "points": 9,
+          "minutes": 130,
+          "card_shown": false
+        },
+        {
+          "element_id": 2,
+          "points": 1,
+          "minutes": 20,
+          "card_shown": false
+        }
+      ]
+    },
+    "activity": null,
+    "matches": null
+  },
+  "before_kickoff": {
+    "contract_version": "week_matches_v1",
+    "week": {
+      "contract_version": "week_live_v1",
+      "season": "2026-27",
+      "gameweek": 9,
+      "source_time": "2026-10-31T16:00:00Z",
+      "fixtures": [
+        {
+          "id": 91,
+          "home_club": 1,
+          "away_club": 2,
+          "finished": false
+        },
+        {
+          "id": 92,
+          "home_club": 1,
+          "away_club": 3,
+          "finished": false
+        }
+      ],
+      "elements": [
+        {
+          "element_id": 1,
+          "points": 0,
+          "minutes": 0,
+          "card_shown": false
+        },
+        {
+          "element_id": 2,
+          "points": 0,
+          "minutes": 0,
+          "card_shown": false
+        }
+      ]
+    },
+    "activity": {
+      "in_play_fixtures": [],
+      "appearances": []
+    },
+    "matches": [
+      {
+        "id": 91,
+        "started": false,
+        "full_time": false,
+        "minute": 0,
+        "home_score": null,
+        "away_score": null
+      },
+      {
+        "id": 92,
+        "started": false,
+        "full_time": false,
+        "minute": 0,
+        "home_score": null,
+        "away_score": null
+      }
+    ]
+  }
+}

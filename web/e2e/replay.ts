@@ -62,6 +62,28 @@ export function scenario(set: ReplaySet, name: string): ReplayScenario {
 
 const MARK = { "x-squadopt-fpl": "1" };
 
+/**
+ * Views the forwarder gained after a set was recorded. A set recorded before one answers it as
+ * the forwarder then did, with its marked 404, so the page falls back to the view it had, as it
+ * does in production until the Worker is deployed.
+ */
+const LATER_VIEWS: readonly { key: RegExp; since: string; detail: string }[] = [
+  {
+    key: /^\/api\/v1\/fpl\/live\/\d+\?view=matches$/,
+    since: "2026-12-23T00:00:00Z",
+    detail: "a live week takes only the optional view=activity query",
+  },
+];
+
+/** The refusal a view the set predates got from the forwarder of its day, or null. */
+function laterView(set: ReplaySet, key: string): { detail: string } | null {
+  const view = LATER_VIEWS.find(
+    (candidate) =>
+      candidate.key.test(key) && Date.parse(set.recorded_at) < Date.parse(candidate.since),
+  );
+  return view === undefined ? null : { detail: view.detail };
+}
+
 /** Every member's season row the set holds, from whichever grouping it was read in. */
 function seasonRows(set: ReplaySet): Map<number, unknown> {
   const rows = new Map<number, unknown>();
@@ -74,15 +96,16 @@ function seasonRows(set: ReplaySet): Map<number, unknown> {
 }
 
 /**
- * A week's live document where the set holds only that week's activity view. The Worker
- * builds the view around the same document (its `week`), from the same reads, so this is what
+ * A week's live document where the set holds only that week's activity view, or its matches
+ * view. The Worker builds each view around the same document (its `week`), from the same
+ * reads, so this is what
  * the Worker answered at that moment. Pages share the week's points: the member page keeps
  * the view's `week` for the others, so whether one of them reads the plain document itself
  * depends on how long the walk took to reach it.
  */
 function liveWeekFromActivity(set: ReplaySet, key: string): ReplayDocument | undefined {
   if (!/^\/api\/v1\/fpl\/live\/\d+$/.test(key)) return undefined;
-  const view = set.documents[`${key}?view=activity`];
+  const view = set.documents[`${key}?view=activity`] ?? set.documents[`${key}?view=matches`];
   if (view === undefined || view.status !== 200) return undefined;
   const { week } = JSON.parse(view.body) as { week?: unknown };
   return week === undefined ? undefined : { ...view, body: JSON.stringify(week) };
@@ -166,6 +189,14 @@ export async function installReplay(
           body: JSON.stringify(squads),
         });
       }
+    }
+    const later = laterView(set, key);
+    if (later !== null) {
+      return route.fulfill({
+        status: 404,
+        headers: { "content-type": "application/json; charset=utf-8", ...MARK },
+        body: JSON.stringify({ error: "not_found", detail: later.detail }),
+      });
     }
     missed.push(key);
     return route.fulfill({

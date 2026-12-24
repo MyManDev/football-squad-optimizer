@@ -111,7 +111,7 @@ it("reads and refreshes through the real opt-in client without extra live reques
     const document = input.includes("/bundle")
       ? BUNDLE
       : {
-          contract_version: "week_activity_v1",
+          contract_version: "week_matches_v1",
           week: {
             ...live,
             source_time: new Date(Date.parse(live.source_time) + minute * 60_000).toISOString(),
@@ -126,8 +126,17 @@ it("reads and refreshes through the real opt-in client without extra live reques
               assists: 0,
             })),
           },
+          matches: live.fixtures.map((row) => ({
+            id: row.id,
+            started: true,
+            full_time: row.finished,
+            minute: row.finished ? 90 : 30 + minute,
+            home_score: row.finished ? 1 : goals,
+            away_score: 0,
+          })),
         };
-    if (!input.includes("/bundle")) expect(input).toContain("?view=activity");
+    // The newest view: the activity view whole, with each match's score and minute.
+    if (!input.includes("/bundle")) expect(input).toContain("?view=matches");
     return Response.json(document, { headers: { "x-squadopt-fpl": "1" } });
   });
   show({
@@ -146,6 +155,51 @@ it("reads and refreshes through the real opt-in client without extra live reques
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Yenile" })).not.toHaveAttribute("aria-disabled"),
   );
+});
+
+it("reads the activity view when the matches view cannot be read", async () => {
+  const live = forwardedLive("in_progress", WEEK);
+  const asked: string[] = [];
+  const transport = vi.fn(async (input: string) => {
+    if (!input.includes("/bundle")) asked.push(input.slice(input.indexOf("/live/")));
+    // Every view answered with the activity document: the matches view's own is unreadable.
+    const document = input.includes("/bundle")
+      ? BUNDLE
+      : { contract_version: "week_activity_v1", week: live, activity: null };
+    return Response.json(document, { headers: { "x-squadopt-fpl": "1" } });
+  });
+  show({ forwarder: createForwarderClient({ fetch: transport }), loadTable: tableLoader() });
+  await screen.findByText("Canlı puan", { exact: true });
+  expect(asked).toEqual([`/live/${WEEK}?view=matches`, `/live/${WEEK}?view=activity`]);
+});
+
+it.each(["rate_limited", "network"] as const)(
+  "does not ask the activity view after a matches view refused as %s, which it would wait on too",
+  async (reason) => {
+    const forwarder = {
+      ...forwarderAnswering(okBundle(), okLive("in_progress")),
+      liveMatches: vi.fn(async () => ({ ok: false, reason }) as const),
+      liveActivity: vi.fn(async () => ({ ok: false, reason: "not_found" }) as const),
+    };
+    show({ forwarder, loadTable: tableLoader() });
+    await waitFor(() => expect(forwarder.liveMatches).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(forwarder.liveActivity).not.toHaveBeenCalled();
+    expect(forwarder.liveWeek).not.toHaveBeenCalled();
+  },
+);
+
+it("asks the activity view, then the plain route, where an older Worker has no matches view", async () => {
+  const forwarder = {
+    ...forwarderAnswering(okBundle(), okLive("in_progress")),
+    liveMatches: vi.fn(async () => ({ ok: false, reason: "not_found" }) as const),
+    liveActivity: vi.fn(async () => ({ ok: false, reason: "not_found" }) as const),
+  };
+  show({ forwarder, loadTable: tableLoader() });
+  await screen.findByText("Canlı puan", { exact: true });
+  expect(forwarder.liveMatches).toHaveBeenCalledTimes(1);
+  expect(forwarder.liveActivity).toHaveBeenCalledTimes(1);
+  expect(forwarder.liveWeek).toHaveBeenCalledTimes(1);
 });
 
 it("uses the original score route when an older Worker has no activity view", async () => {

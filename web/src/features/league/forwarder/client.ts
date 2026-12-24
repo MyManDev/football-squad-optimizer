@@ -9,6 +9,7 @@
 
 import { discardBody, withRequestDeadline } from "../../../data/request";
 import type { WeekActivity } from "../../liveScore/weekActivity";
+import type { WeekMatches } from "../../liveScore/weekMatches";
 import type { WeekLive } from "../../liveScore/weekLive";
 import {
   LAST_GAMEWEEK,
@@ -20,6 +21,7 @@ import {
   readH2hMatches,
   readH2hStandings,
   readLiveActivity,
+  readLiveMatches,
   readLiveWeek,
   readPlayers,
   readStandings,
@@ -149,6 +151,11 @@ export interface ForwarderClient {
     gameweek: number,
     options?: ForwarderReadOptions,
   ): Promise<ForwarderResult<WeekActivity, LiveReason>>;
+  /** The event detail and each match's score and minute; a forwarder without it answers 404. */
+  liveMatches?(
+    gameweek: number,
+    options?: ForwarderReadOptions,
+  ): Promise<ForwarderResult<WeekMatches, LiveReason>>;
   /**
    * One entry's season to date: each played week's points, totals, ranks and transfers.
    * Entries asked for in the same turn share their requests (`seasonReads.ts`).
@@ -399,6 +406,15 @@ export function createForwarderClient({
       return ask(
         `/live/${gameweek}?view=activity`,
         (value) => readLiveActivity(value, gameweek),
+        ["not_found"] as const,
+        options,
+      );
+    },
+    async liveMatches(gameweek, options) {
+      if (!inRange(gameweek, 1, LAST_GAMEWEEK)) return { ok: false, reason: "not_found" };
+      return ask(
+        `/live/${gameweek}?view=matches`,
+        (value) => readLiveMatches(value, gameweek),
         ["not_found"] as const,
         options,
       );

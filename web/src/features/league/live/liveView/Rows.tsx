@@ -13,7 +13,30 @@ import {
 import { signedWhole, wholePoints } from "../liveFormat";
 import { LiveNumber } from "../LiveNumber";
 import styles from "../LivePage.module.css";
-import { rowLabel, subLine } from "../liveRowText";
+import { rowLabel, scoreLine, subLine, type ScoreLine } from "../liveRowText";
+
+/** A started match on a row's line: the pick's own club in weight, then the minute or his minutes. */
+function ScoreLineText({ line, locale }: { line: ScoreLine; locale: string }) {
+  const { score } = line;
+  const club = (code: string, own: boolean) =>
+    own ? <strong className={styles.ownClub}>{code}</strong> : code;
+  return (
+    <>
+      {club(score.home, score.own === "home")} {wholePoints(score.homeGoals, locale)}-
+      {wholePoints(score.awayGoals, locale)} {club(score.away, score.own === "away")}
+      {line.minute !== null ? (
+        <>
+          {" · "}
+          <span className={styles.matchMinute} data-live-minute="">
+            {line.minute}
+          </span>
+        </>
+      ) : line.tail !== null ? (
+        ` · ${line.tail}`
+      ) : null}
+    </>
+  );
+}
 
 /** An assist's mark: the red square with a white A. */
 const ASSIST_MARK = "🅰️";
@@ -93,6 +116,7 @@ function RowPart({ row }: { row: LiveRow }) {
   // state, neither in words nor in its edge and arrow.
   const state = row.counted ? row.state : null;
   const arrow = state === "up" ? "up" : state === "down" ? "down" : null;
+  const line = scoreLine(row, copy, locale);
   return (
     <li
       className={styles.row}
@@ -133,7 +157,13 @@ function RowPart({ row }: { row: LiveRow }) {
               <Glyphs goals={row.goals} assists={row.assists} card={row.card} marked />
             ) : null}
           </span>
-          <span className={styles.subLine}>{subLine(row, copy, locale)}</span>
+          <span className={styles.subLine}>
+            {line === null ? (
+              subLine(row, copy, locale)
+            ) : (
+              <ScoreLineText line={line} locale={locale} />
+            )}
+          </span>
         </span>
         <span className={styles.points} data-live-points="">
           {row.started ? (

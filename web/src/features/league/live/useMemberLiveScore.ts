@@ -31,14 +31,20 @@ import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
 import { liveWeekQuery } from "../forwarded/reads";
 import { LEAGUE_READ } from "../queries";
-import { sharedTable, type LiveReading, type LiveRecord } from "./liveSources";
+import {
+  ACTIVITY_FALLS_BACK,
+  MATCHES_FALL_BACK,
+  sharedTable,
+  type LiveReading,
+  type LiveRecord,
+} from "./liveSources";
 import { memberLiveScore, type MemberLiveScore } from "./memberLiveScore";
 
 export interface MemberLiveDependencies {
   /** Keeps the gameweek documents used by the LIVE page and its rival comparison. */
   record?: LiveRecord;
   /** The forwarder's bundle and live reads; the site's own client unless a test injects one. */
-  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity">;
+  forwarder?: Pick<ForwarderClient, "entryBundle" | "liveWeek" | "liveActivity" | "liveMatches">;
   /** Reads the capture's table; the tree's own read unless a test injects one. */
   loadTable?: (signal: AbortSignal) => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
 }
@@ -81,7 +87,14 @@ interface Held {
   table: DevicePlanDocument;
 }
 
-/** The activity view includes the plain points. Keep those available to the other league pages. */
+/**
+ * The matches view holds the activity view, which holds the plain points: the newest the
+ * forwarder answers is read, and its plain points are kept for the other league pages. A
+ * forwarder without a view answers 404 for it, and the next view is asked. The matches only
+ * name each row's match, so an answer of their view that cannot be read, or an upstream the
+ * Worker could not reach for it, falls back too; a rate limit or a network failure does not,
+ * since the next view would wait on the same.
+ */
 async function readLive(
   forwarder: NonNullable<MemberLiveDependencies["forwarder"]>,
   client: QueryClient | undefined,
@@ -92,8 +105,13 @@ async function readLive(
   record?: LiveRecord,
 ): Promise<LiveReading | null> {
   const query = liveWeekQuery(season, gameweek, forwarder.liveWeek.bind(forwarder));
-  if (forwarder.liveActivity) {
-    const result = await forwarder.liveActivity(gameweek, { signal });
+  const views = [
+    { read: forwarder.liveMatches?.bind(forwarder), next: MATCHES_FALL_BACK },
+    { read: forwarder.liveActivity?.bind(forwarder), next: ACTIVITY_FALLS_BACK },
+  ];
+  for (const { read, next } of views) {
+    if (read === undefined) continue;
+    const result = await read(gameweek, { signal });
     if (signal.aborted) return null;
     if (result.ok) {
       const { week, activity } = result.document;
@@ -101,9 +119,10 @@ async function readLive(
       client?.setQueryData<WeekLive>(query.queryKey, (held) =>
         held && Date.parse(held.source_time) > Date.parse(week.source_time) ? undefined : week,
       );
-      return { week, activity };
+      const matches = "matches" in result.document ? result.document.matches : null;
+      return { week, activity, matches };
     }
-    if (result.reason !== "not_found" && result.reason !== "not_forwarder") return null;
+    if (!next.has(result.reason)) return null;
   }
   let week: WeekLive | null;
   if (client) {
