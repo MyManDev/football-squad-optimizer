@@ -90,6 +90,7 @@ from squadopt.prediction.component_dataset import (
 )
 from squadopt.prediction.component_models import (
     COMPONENT_MODEL_VERSION,
+    FittedComponentModels,
     fit_component_models,
     predict_components,
 )
@@ -112,6 +113,11 @@ from squadopt.prediction.opening import build_opening_projection_from_snapshot
 
 DEFAULT_SNAPSHOT_ROOT: Final = Path("data/snapshots")
 DEFAULT_HANDOFF_ROOT: Final = Path("data/handoffs")
+# The component table's two columns for a club with no match in the target gameweek: what
+# one match of its next gameweek is worth to each of its players, and the chance of
+# appearing in it. Present only where some club has no match.
+NEXT_MATCH_POINTS: Final = "next_match_expected_points"
+NEXT_MATCH_CHANCE: Final = "next_match_appearance_probability"
 
 
 def _latest_snapshot_id(snapshot_root: Path, *, capture_reader: CaptureReader) -> str:
@@ -180,6 +186,111 @@ def _carried(components: pd.DataFrame) -> list[str]:
     ]
 
 
+def _next_match_venues(fixtures: pd.DataFrame, target: int) -> dict[int, bool]:
+    """Each club's next match after ``target``, by persistent club code: at home or not.
+
+    The next match is the first one of the club's next gameweek with a fixture, in kick-off
+    order. A fixture the game has not placed in a gameweek yet is not in the table, and a
+    club with no fixture left has no entry.
+    """
+
+    later = fixtures.loc[
+        fixtures["gameweek"].astype("int64").gt(int(target)),
+        ["team_id", "gameweek", "kickoff_time_utc", "fixture_id", "is_home"],
+    ].copy(deep=True)
+    if later.empty:
+        return {}
+    later["kickoff_time_utc"] = later["kickoff_time_utc"].astype("string")
+    ordered = later.sort_values(
+        ["team_id", "gameweek", "kickoff_time_utc", "fixture_id"],
+        kind="stable",
+        na_position="last",
+    )
+    first = ordered.drop_duplicates("team_id", keep="first")
+    return {
+        int(club): bool(home)
+        for club, home in zip(
+            first["team_id"].astype("int64").tolist(),
+            first["is_home"].astype("boolean").fillna(False).tolist(),
+            strict=True,
+        )
+    }
+
+
+def _next_match_rows(
+    models: FittedComponentModels,
+    scoring: pd.DataFrame,
+    *,
+    fixtures: pd.DataFrame,
+    bridge: pd.DataFrame,
+    target: int,
+    fallback_points: pd.Series,
+    provenance: PredictionProvenance,
+    captured_at_utc: str,
+    decision_context: Mapping[str, str],
+) -> pd.DataFrame | None:
+    """What one match of the next gameweek is worth to the players whose club does not play.
+
+    Their rows in ``scoring`` hold the decision point's recent minutes, points and price, and
+    fixture columns that say "no match". Only those columns are replaced, by one match at the
+    venue of the club's next fixture, and the rows are predicted by the models already fitted
+    and composed exactly as this week's rows are. The blank week is never read as a missed
+    match, because it is not in the history these rows were built from.
+
+    ``None`` when every club plays, or when no club without a match has a fixture left.
+    """
+
+    blank = scoring["fixture_count"].astype("int64").eq(0)
+    if not bool(blank.any()):
+        return None
+    venues = _next_match_venues(fixtures, target)
+    codes = {
+        str(name): int(code)
+        for name, code in zip(bridge["name"].tolist(), bridge["code"].tolist(), strict=True)
+    }
+    home = (
+        scoring.loc[blank, "team_id"]
+        .astype("string")
+        .map(lambda name: venues.get(codes.get(str(name), -1)))
+    )
+    placed = home.notna()
+    if not bool(placed.any()):
+        return None
+    swapped = scoring.loc[home.index[placed]].copy(deep=True)
+    at_home = home.loc[placed].astype(bool).astype("int64")
+    swapped["fixture_count"] = 1
+    swapped["home_fixture_count"] = at_home.to_numpy()
+    swapped["away_fixture_count"] = (1 - at_home).to_numpy()
+    predicted = predict_components(models, swapped, feature_columns=component_feature_columns())
+    rows = pd.DataFrame(
+        {
+            "player_id": swapped["player_id"].astype("int64"),
+            "fixture_count": swapped["fixture_count"].astype("int64"),
+            "appearance_probability": predicted["appearance_probability"],
+            "expected_minutes_if_appearance": predicted["expected_minutes_if_appearance"],
+            "expected_points_if_appearance": predicted["expected_points_if_appearance"],
+            "fallback_expected_points": swapped["player_id"]
+            .map(fallback_points)
+            .where(predicted["composition_route"].eq(DIRECT_CONTROL_ROUTE)),
+            "composition_route": predicted["composition_route"],
+            "evidence_status": predicted["evidence_status"],
+        }
+    )
+    composed = prepare_component_prediction(
+        rows,
+        provenance,
+        decision_timestamp_utc=captured_at_utc,
+        decision_context=decision_context,
+    ).table
+    return pd.DataFrame(
+        {
+            "player_id": composed["player_id"].astype("int64"),
+            NEXT_MATCH_POINTS: composed["expected_points"].astype("float64"),
+            NEXT_MATCH_CHANCE: composed["appearance_probability"].astype("float64"),
+        }
+    )
+
+
 def _component_table(
     archive_root: Path,
     *,
@@ -194,7 +305,21 @@ def _component_table(
     fallback: pd.DataFrame,
     include_components: bool = False,
     training_seasons: Sequence[str] | None = None,
+    next_match: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, object]]:
+    """The component projection of one deadline, and its diagnostics.
+
+    With ``next_match``, where some club has no match in the target gameweek, the table also
+    carries ``NEXT_MATCH_POINTS`` and ``NEXT_MATCH_CHANCE`` for that club's players
+    (``_next_match_rows``), missing for everyone else. The handoff's builder asks for them;
+    the sampler's paths do not.
+    """
+
+    if next_match and include_components:
+        raise ValueError(
+            "The sampler's component table carries no next-match columns; ask for one or the other."
+        )
+
     archives = (
         COMPONENT_TRAINING_SEASONS
         if training_seasons is None
@@ -242,10 +367,11 @@ def _component_table(
         snapshot_id=source_snapshot_id,
         captured_at_utc=captured_at_utc,
     )
+    bridge = _team_bridge(bootstrap, season)
     scoring = build_component_scoring_frame(
         current_panel,
         live_fixtures,
-        _team_bridge(bootstrap, season),
+        bridge,
         season=season,
         gameweek=target,
         config=COMPONENT_FEATURE_CONFIG,
@@ -278,16 +404,17 @@ def _component_table(
         training_cutoff=f"{last['season']}:GW{int(last['gameweek']):02d}",
         training_data_fingerprint=_frame_fingerprint(training),
     )
+    decision_context = {
+        "source_snapshot_id": source_snapshot_id,
+        "season": season,
+        "gameweek": str(target),
+        "deadline_utc": deadline_utc,
+    }
     snapshot = prepare_component_prediction(
         rows,
         provenance,
         decision_timestamp_utc=captured_at_utc,
-        decision_context={
-            "source_snapshot_id": source_snapshot_id,
-            "season": season,
-            "gameweek": str(target),
-            "deadline_utc": deadline_utc,
-        },
+        decision_context=decision_context,
     )
     diagnostics: dict[str, object] = {
         **dict(snapshot.diagnostics),
@@ -301,6 +428,21 @@ def _component_table(
     }
     carried = _carried(snapshot.table)
     table = snapshot.table.loc[:, ["player_id", "expected_points", *carried]]
+    if next_match:
+        stated = _next_match_rows(
+            models,
+            scoring,
+            fixtures=live_fixtures,
+            bridge=bridge,
+            target=target,
+            fallback_points=fallback_points,
+            provenance=provenance,
+            captured_at_utc=captured_at_utc,
+            decision_context=decision_context,
+        )
+        if stated is not None:
+            table = table.merge(stated, on="player_id", how="left", validate="one_to_one")
+            diagnostics["next_match_players"] = len(stated)
     if include_components:
         diagnostics["component_training_cutoff"] = provenance.training_cutoff
         diagnostics["component_training_data_fingerprint"] = provenance.training_data_fingerprint
@@ -359,6 +501,47 @@ def _appearance(projected: pd.DataFrame) -> dict[int, float] | None:
         for code, chance in zip(
             stated["player_id"].astype("int64").tolist(),
             stated["appearance_probability"].astype("float64").tolist(),
+            strict=True,
+        )
+    }
+
+
+def _split_next_match(projected: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame | None]:
+    """This week's table without the next-match columns, and those numbers on their own.
+
+    The numbers come back as a projection of their own (``player_id``, ``expected_points``
+    and ``appearance_probability``) for the players that have one, so the uplift and the
+    appearance mapping read them as they read this week's table. ``None`` where the table
+    carries none, which is every week in which every club plays.
+    """
+
+    if NEXT_MATCH_POINTS not in projected.columns:
+        return projected, None
+    table = projected.drop(
+        columns=[name for name in (NEXT_MATCH_POINTS, NEXT_MATCH_CHANCE) if name in projected]
+    )
+    stated = projected.loc[projected[NEXT_MATCH_POINTS].notna()]
+    if stated.empty:
+        return table, None
+    rows = pd.DataFrame(
+        {
+            "player_id": stated["player_id"].astype("int64").to_numpy(),
+            "expected_points": stated[NEXT_MATCH_POINTS].astype("float64").to_numpy(),
+        }
+    )
+    if NEXT_MATCH_CHANCE in stated.columns:
+        rows["appearance_probability"] = stated[NEXT_MATCH_CHANCE].astype("float64").to_numpy()
+    return table, rows
+
+
+def _points(projected: pd.DataFrame, column: str) -> dict[int, float]:
+    """A projection's column by player code."""
+
+    return {
+        int(code): float(points)
+        for code, points in zip(
+            projected["player_id"].astype("int64").tolist(),
+            projected[column].astype("float64").tolist(),
             strict=True,
         )
     }
@@ -543,6 +726,7 @@ def build(
                     deadline_utc=target_deadline.deadline_utc,
                     fallback=blend.table,
                     training_seasons=training_seasons,
+                    next_match=True,
                 )
             except IncompleteLiveHistoryError as error:
                 diagnostics.update(
@@ -558,6 +742,11 @@ def build(
                 diagnostics.update(component_diagnostics)
                 diagnostics["projection_selection"] = "phase_c_component_default"
 
+    # A club with no match this week: the component table says what one match of its next
+    # gameweek is worth to its players. Taken apart here so every step below treats this
+    # week's table as it always has, and given the same uplift where there is one.
+    projected_table, next_match = _split_next_match(projected_table)
+
     if evidence_table_path is not None and evidence_manifest_path is not None:
         evidence = read_player_evidence_artifact(evidence_table_path, evidence_manifest_path)
         adjusted = apply_elite_evidence(
@@ -569,6 +758,21 @@ def build(
             decision_captured_at_utc=captured_at,
         )
         projected_table = adjusted.table
+        if next_match is not None:
+            # The bounded relative uplift is a property of the player, not of the week: the
+            # same support lifts his next match by the same share.
+            lifted = apply_elite_evidence(
+                next_match,
+                evidence,
+                season=season,
+                target_gameweek=target,
+                deadline_timestamp_utc=target_deadline.deadline_utc,
+                decision_captured_at_utc=captured_at,
+            )
+            next_match = lifted.table
+            diagnostics["elite_evidence_next_match_players_uplifted"] = lifted.diagnostics[
+                "elite_evidence_players_uplifted"
+            ]
         on_component = model_version == COMPONENT_MODEL_VERSION
         model_version = (
             COMPONENT_ELITE_MODEL_VERSION if on_component else ELITE_EVIDENCE_MODEL_VERSION
@@ -608,6 +812,10 @@ def build(
         appearance_probability=_appearance(projected_table),
         evidence_fingerprint=evidence_fingerprint,
         diagnostics=diagnostics,
+        next_match_expected_points=(
+            None if next_match is None else _points(next_match, "expected_points")
+        ),
+        next_match_appearance_probability=(None if next_match is None else _appearance(next_match)),
     )
     if defensive_contribution:
         projection = served_handoff(snapshot, projection)

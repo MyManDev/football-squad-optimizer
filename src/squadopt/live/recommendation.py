@@ -21,6 +21,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final
 
 import pandas as pd
@@ -111,6 +112,12 @@ def write_projection_handoff(path: Path, projection: InSeasonProjection) -> Path
             str(player): value
             for player, value in sorted(projection.appearance_probability.items())
         }
+    for name, mapping in (
+        ("next_match_expected_points", projection.next_match_expected_points),
+        ("next_match_appearance_probability", projection.next_match_appearance_probability),
+    ):
+        if mapping is not None:
+            document[name] = {str(player): value for player, value in sorted(mapping.items())}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
@@ -159,6 +166,13 @@ class Projection:
     unprojected_players: tuple[int, ...] = ()
     """Roster players the projection had no number for and carries at zero; a decision
     that selects one of them is refused at verification."""
+    next_match_expected_points: Mapping[int, float] | None = None
+    """For a player whose club has no match in the decided gameweek, what one match of its
+    next gameweek is worth, after the same availability steps as the table's points.
+
+    ``None`` where the handoff states none. The decided week's table is not touched by it:
+    such a player is worth nothing this week, and a later week of a longer plan reads this
+    number instead of his zero."""
 
 
 def project(
@@ -292,6 +306,9 @@ def _project_in_season(
         decided = back.table
         returned = back.diagnostics
     return Projection(
+        next_match_expected_points=_decided_next_match(
+            inputs, handoff, availability_config=availability_config
+        ),
         table=decided,
         unavailable_players=adjusted.unavailable_players,
         diagnostics={
@@ -309,4 +326,56 @@ def _project_in_season(
             "projection_source": "in_season_handoff",
             **{f"handoff_{key}": value for key, value in handoff.diagnostics.items()},
         },
+    )
+
+
+def _decided_next_match(
+    inputs: RecommendationInputs,
+    handoff: InSeasonProjection,
+    *,
+    availability_config: AvailabilityRuleConfig | None,
+) -> Mapping[int, float] | None:
+    """The next-match points of the players whose club does not play, decided as this week's are.
+
+    The handoff states them before the availability rule, like its other numbers, so they
+    pass the same two steps here: the rule, with the capture's statuses, and the return of
+    what flagged players lose to their club's fit players where this version returns it. A
+    player ruled out now is ruled out of his next match too, as a later week of a club that
+    plays reads him at the zero this week's table gives him.
+
+    The return is taken within these players alone. A club that does not play has every one
+    of its players here, so each group it forms is whole.
+    """
+
+    stated = handoff.next_match_expected_points
+    if stated is None:
+        return None
+    players = inputs.players
+    codes_column = players["player_id"].astype("int64")
+    rows = players.loc[
+        codes_column.isin(list(stated)),
+        ["player_id", "name", "team_id", "position", "price_tenths"],
+    ].copy(deep=True)
+    if rows.empty:
+        return None
+    codes = [int(value) for value in rows["player_id"].tolist()]
+    rows["expected_points"] = [float(stated[code]) for code in codes]
+    chances = handoff.next_match_appearance_probability
+    if chances is not None:
+        rows["appearance_probability"] = pd.Series(
+            [chances.get(code) for code in codes], index=rows.index, dtype="float64"
+        )
+    adjusted = apply_availability(rows, inputs.availability, config=availability_config)
+    decided = adjusted.table
+    if handoff.model_version in APPEARANCE_RETURN_MODEL_VERSIONS and chances is not None:
+        decided = return_removed_appearances(rows, decided, adjusted.multiplier).table
+    return MappingProxyType(
+        {
+            int(code): float(points)
+            for code, points in zip(
+                decided["player_id"].astype("int64").tolist(),
+                decided["expected_points"].astype("float64").tolist(),
+                strict=True,
+            )
+        }
     )

@@ -172,7 +172,10 @@ def test_a_blank_week_is_zero_and_a_double_counts_both_matches() -> None:
         )
 
 
-def test_a_club_without_a_match_now_has_nothing_to_carry_on() -> None:
+def test_a_club_without_a_match_now_is_read_in_shares_of_one_match() -> None:
+    """Its players' points this week are zero, so its weeks are in shares of one match, what
+    their next-match points are multiplied by: the shares a club with one match now has."""
+
     calendar = _calendar()
     week = calendar.gameweeks[7]
     blank = replace(
@@ -183,8 +186,36 @@ def test_a_club_without_a_match_now_has_nothing_to_carry_on() -> None:
             *calendar.gameweeks[8:],
         ),
     )
-    shares = _shares(club_weeks(blank, gameweek=8))
-    assert all(values == [0.0] * 5 for values in shares["Club 3"].values())
+    idle = _shares(club_weeks(blank, gameweek=8))["Club 3"]
+    once = _shares(club_weeks(calendar, gameweek=8))["Club 3"]
+    for position in MATCH_SLOPES:
+        assert idle[position][0] == 0.0
+        assert idle[position][1:] == once[position][1:]
+        assert all(share > 0.0 for share in idle[position][1:])
+
+
+def test_a_club_without_a_match_now_or_later_has_nothing_to_share() -> None:
+    """Club 4 is taken out of every week from the one being decided: no match is left to read
+    its players from, and every share stays zero. Club 3, whose match now went with it, is read
+    from its next one."""
+
+    calendar = _calendar()
+    weeks = tuple(
+        replace(
+            week,
+            fixtures=tuple(
+                match for match in week.fixtures if CLUBS[4] not in (match.home, match.away)
+            ),
+        )
+        if week.gameweek >= 8
+        else week
+        for week in calendar.gameweeks
+    )
+    shares = _shares(club_weeks(replace(calendar, gameweeks=weeks), gameweek=8))
+    for position in MATCH_SLOPES:
+        assert shares["Club 4"][position] == [0.0] * 5
+        assert shares["Club 3"][position][0] == 0.0
+        assert all(share > 0.0 for share in shares["Club 3"][position][1:])
 
 
 def test_the_weeks_are_the_measured_rule_s() -> None:

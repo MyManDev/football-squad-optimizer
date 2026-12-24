@@ -810,6 +810,16 @@ WINDOW_FREE_PAIR_LIMIT = (
     "Wildcard and Free Hit weeks can rebuild the squad; the one-week plan has no such cap."
 )
 WINDOW_STATIC_PRICE_LIMIT = "Prices are held at the captured values; no price change is modelled."
+#: The window's first sentence for a projection that values a club with no fixture in the
+#: first week at its next match (``Projection.next_match_expected_points``). Any other
+#: projection keeps the first sentence below, word for word.
+WINDOW_NEXT_MATCH_LIMIT: str = (
+    "The first week's projection is repeated over the later weeks, rescaled by each "
+    "club's fixture count in that week relative to its count in the first week, from "
+    "the captured calendar; a club with no fixture in the first week is valued at one "
+    "match of its next gameweek times its fixture count in each later week, and the "
+    "later weeks are not projected separately."
+)
 WINDOW_STATED_LIMITS: tuple[str, ...] = (
     "The first week's projection is repeated over the later weeks, rescaled by each "
     "club's fixture count in that week relative to its count in the first week, from "
@@ -844,10 +854,18 @@ def window_stated_limits(projection: Projection) -> list[str]:
             "are zero only in that week. No future outcomes or injury updates are assumed.",
             *[sentence for sentence in WINDOW_STATED_LIMITS[1:] if sentence != WINDOW_TOP100_LIMIT],
         ]
+    # A club with no fixture in the first week stays at zero only where the projection
+    # gives it no next match to be read from.
+    first = (
+        WINDOW_NEXT_MATCH_LIMIT
+        if projection.next_match_expected_points is not None
+        else WINDOW_STATED_LIMITS[0]
+    )
     return [
+        first,
         *(
             sentence
-            for sentence in WINDOW_STATED_LIMITS
+            for sentence in WINDOW_STATED_LIMITS[1:]
             if carries_uplift or sentence != WINDOW_TOP100_LIMIT
         ),
         *forecast_stated_limits(projection),
@@ -2134,6 +2152,7 @@ __all__: tuple[str, ...] = (
     "NO_CHIP_LIMIT",
     "NO_DEFCON_LIMIT",
     "ONE_WEEK_STATED_LIMITS",
+    "WINDOW_NEXT_MATCH_LIMIT",
     "WINDOW_STATED_LIMITS",
     "WINDOW_TOP100_LIMIT",
     "AdviseEntryRequest",
