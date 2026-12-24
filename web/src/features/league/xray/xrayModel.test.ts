@@ -91,7 +91,7 @@ describe("a week's squad in a bundle", () => {
 });
 
 describe("the capture's table", () => {
-  it("names every player by element id, with the price", () => {
+  it("names every player by element id, with the price and the expected points", () => {
     expect(players.get(16)).toEqual({
       elementId: 16,
       name: "Işık Demir",
@@ -99,6 +99,7 @@ describe("the capture's table", () => {
       team: "Spurs",
       position: "DEF",
       priceTenths: 114,
+      expectedPoints: 2,
     });
   });
 
@@ -195,7 +196,7 @@ describe("the ownership rows", () => {
 
 describe("the list as drawn", () => {
   it("is the twenty most held, whatever the position", () => {
-    const listed = listedRows(rows, null, "", foldedName);
+    const listed = listedRows(rows, "all", "", foldedName);
     expect(listed).toHaveLength(OWNERSHIP_ROWS);
     expect(listed.some((held) => held.player.elementId === 35)).toBe(false);
   });
@@ -206,12 +207,10 @@ describe("the list as drawn", () => {
   });
 
   it("finds a held player outside the twenty by name, without case or accents", () => {
-    expect(
-      listedRows(rows, null, "QUILL", foldedName).map((held) => held.player.elementId),
-    ).toEqual([35]);
-    expect(listedRows(rows, null, "isik", foldedName).map((held) => held.player.elementId)).toEqual(
-      [16],
-    );
+    const found = (typed: string) =>
+      listedRows(rows, "all", typed, foldedName).map((held) => held.player.elementId);
+    expect(found("QUILL")).toEqual([35]);
+    expect(found("isik")).toEqual([16]);
     expect(listedRows(rows, "GK", "quill", foldedName)).toEqual([]);
   });
 });

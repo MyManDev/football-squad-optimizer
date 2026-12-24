@@ -291,3 +291,14 @@ the fallback covers a device that is too slow.
 
 Source: the owner's answers of 18 December.
 
+## 2026-12-23: Lig Röntgeni lists the points expected of a player
+
+Decision: the Sahiplik list also shows the points the capture's table expects of a player in the
+table's own gameweek, before his price and the game's ownership. This changes the line of 18
+December that a player shows those two only. The points he scored stay off the list. While that
+gameweek's deadline is ahead his price is FPL's newest one, as before a member's plan is solved,
+and no longer the morning's.
+
+Reason: the members are to see the forecast beside who holds whom, and make up their own minds.
+
+Source: the frontend owner's message of 23 December.

@@ -1,0 +1,44 @@
+/* A figure's heading orders the list by it. The mark shows the way on the column in use and
+   only on hover elsewhere, so the heading row stays as quiet as one that orders nothing. */
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.sort:hover,
+.sort[data-active] {
+  color: var(--color-text);
+}
+
+.sortMark {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0;
+}
+
+.sort:hover .sortMark,
+.sortMark[data-way] {
+  opacity: 1;
+}
+
+.sortMark[data-way="up"] {
+  transform: rotate(180deg);
+}
+
+/* Touch: every control is at least 44 px under 1180 px. */
+@media (max-width: 1179.98px) {
+  .sort {
+    min-height: 44px;
+  }
+}

@@ -154,8 +154,12 @@ test("the sidebar opens the page on the ownership list of the latest gameweek", 
   await expect(list.getByRole("heading", { name: copy.holders })).toBeVisible();
   await expect(list.getByRole("heading", { name: copy.notHolding })).toBeVisible();
 
-  // The capture's player figures: the share of the game's teams. A player's points are not
-  // listed here (the owner's choice of 2026-12-18), only his price and that share.
+  // What the table expects of him in its own gameweek, his price and, from the capture's
+  // player figures, the share of the game's teams. The points he scored are not listed here
+  // (the owner's choice of 2026-12-18).
+  const expected = `${copy.expected} ${shell.common.gameweekShort(XRAY_LATEST + 1)}`;
+  await expect(list.getByRole("columnheader", { name: expected })).toBeVisible();
+  await expect(found).toContainText("2,00");
   await expect(list.getByRole("columnheader", { name: copy.season })).toHaveCount(0);
   await expect(list.getByRole("columnheader", { name: copy.gameOwnership })).toBeVisible();
   await expect(found).toContainText("%11,2");

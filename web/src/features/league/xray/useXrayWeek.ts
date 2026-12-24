@@ -1,17 +1,21 @@
 /**
  * Lig Röntgeni's reads. The member list and the capture's table (names, clubs, positions,
- * prices, element ids) come from the league's tree, the calendar from the site's fixture
- * list. A published league's tree lists every member; a league the site does not publish
- * lists the first page of its table, fifty teams at most, and the viewer is counted with
- * them wherever in the table they stand. A week's squads are not published, so each member's
- * fifteen is read from the FPL forwarder (ADR 0012): the picks frozen at that week's
- * deadline, asked for one member at a time and read ten to a request (`squadReads.ts`), and
- * the week before's the same way for the change in each count. Where the forwarder reads
- * them from bundles one by one instead, a league whose two weeks of squads do not fit one
- * window of its request budget reads most of them in the bulk lane, a window's share at a
- * time (`squadLane`), so the zone's rate rule does not refuse the page. A week's points come
- * from the forwarder's live week. A player's season points and his share of all the game's
- * teams come from the capture's player figures, where the site publishes them.
+ * prices, expected points, element ids) come from the league's tree, the calendar from the
+ * site's fixture list. While the table's deadline is ahead, FPL's newest status and price of
+ * each player, one more read of the forwarder kept ten minutes, are laid over it
+ * (`usePlayerTable.ts`). A published league's tree lists every member; a league the site does
+ * not publish lists the first page of its table, fifty teams at most, and the viewer is counted
+ * with them wherever in the table they stand.
+ *
+ * A week's squads are not published, so each member's fifteen is read from the FPL forwarder
+ * (ADR 0012): the picks frozen at that week's deadline, asked for one member at a time and
+ * read ten to a request (`squadReads.ts`), and the week before's the same way for the change
+ * in each count. Where the forwarder reads them from bundles one by one instead, a league
+ * whose two weeks of squads do not fit one window of its request budget reads most of them in
+ * the bulk lane, a window's share at a time (`squadLane`), so the zone's rate rule does not
+ * refuse the page. A week's points come from the forwarder's live week. A player's season
+ * points and his share of all the game's teams come from the capture's player figures, where
+ * the site publishes them.
  *
  * A fifteen frozen at a deadline does not change, so it is read once and kept for the visit;
  * a week is read only when the viewer steps to it. The live week's points are read again
@@ -30,7 +34,11 @@ import type { DevicePlanRules } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
 import { BULK_READ_LIMIT, PAGE_READ_LIMIT, type RequestLane } from "../forwarder/requestBudget";
 import { weekPoints, liveWeekQuery, ForwarderRefused } from "../forwarded/reads";
-import { useCaptureTable } from "../forwarded/useForwardedReads";
+import {
+  usePlayerTable,
+  type PlayerTable,
+  type PlayerTableDependencies,
+} from "../livePlayers/usePlayerTable";
 import { HELD_READ, LEAGUE_READ } from "../queries";
 import { useLeagueMembers } from "../useLeagueReads";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
@@ -44,14 +52,12 @@ import {
 } from "./playerFigures";
 import { playersByElement, type WeekSquads, type XrayMember, type XrayPlayer } from "./xrayModel";
 
-export interface XrayDependencies {
+export interface XrayDependencies extends PlayerTableDependencies {
   /**
    * The forwarder's squad, bundle and live reads (the forecast reads the viewer's bundle); the
    * site's own client unless a test injects one.
    */
   forwarder?: Pick<ForwarderClient, "weekSquad" | "entryBundle" | "liveWeek">;
-  /** The clock; the page's own unless a test injects one. */
-  now?: () => number;
   /** The read of the capture's player figures; the site's own unless a test injects one. */
   figures?: typeof loadPlayerFigures;
 }
@@ -60,7 +66,7 @@ export interface XrayWeek {
   /**
    * `loading` while the page's first documents are read; `unavailable` where the tree names
    * no capture table with element ids or the calendar names no started week; `unreadable`
-   * where the member list or a member's squad could not be read; `ready` otherwise.
+   * where the table, the member list or a member's squad could not be read; `ready` otherwise.
    */
   status: "loading" | "unavailable" | "unreadable" | "ready";
   /** The latest gameweek whose deadline has passed. */
@@ -68,6 +74,8 @@ export interface XrayWeek {
   /** The week shown: the one asked for, or the latest. */
   week: number | null;
   members: XrayMember[];
+  /** The capture's table, of its own gameweek whichever week is shown. */
+  table: PlayerTable;
   players: ReadonlyMap<number, XrayPlayer>;
   rules: DevicePlanRules | null;
   squads: WeekSquads;
@@ -78,7 +86,7 @@ export interface XrayWeek {
   /** The capture's player figures; null until read and where the site publishes none. */
   figures: PlayerFigures | null;
   clubCodes: ClubCodes;
-  /** Reads the squads that could not be read again. */
+  /** Reads again what could not be read. */
   retry: () => void;
 }
 
@@ -126,7 +134,7 @@ export function useXrayWeek(
   } = dependencies;
   const { league } = useLeague();
   const memberList = useLeagueMembers();
-  const table = useCaptureTable(league.devicePlan ?? null);
+  const table = usePlayerTable(league.devicePlan ?? null, dependencies, reading);
   const fixtures = useFixtures();
   const now = useMinuteClock(clock);
 
@@ -145,7 +153,7 @@ export function useXrayWeek(
     if (viewerId === null || listed.some((member) => member.entryId === viewerId)) return listed;
     return [...listed, { entryId: viewerId, managerName: viewerManager, teamName: viewerTeam }];
   }, [memberList.data, viewerId, viewerManager, viewerTeam]);
-  const plan = table.data?.payload ?? null;
+  const plan = table.document;
   const players = useMemo(() => (plan === null ? null : playersByElement(plan)), [plan]);
   const clubCodes = useMemo(() => clubCodesFromFixtures(fixtures.data), [fixtures.data]);
 
@@ -221,6 +229,7 @@ export function useXrayWeek(
   );
 
   const retry = () => {
+    if (plan === null) table.retry();
     if (memberList.isError) void memberList.refetch();
     for (const read of [...shown, ...before]) if (read.isError) void read.refetch();
   };
@@ -228,6 +237,7 @@ export function useXrayWeek(
     latest,
     week,
     members,
+    table,
     players: players ?? NO_PLAYERS,
     rules: plan?.rules ?? null,
     figures: seasonFigures,
@@ -235,13 +245,14 @@ export function useXrayWeek(
     retry,
   };
   const none = { squads: NO_SQUADS, previous: null, weekPoints: null };
-  // A league whose line names no capture table reads none, and that read never answers.
-  const tablePending = league.devicePlan !== undefined && table.isPending;
-  if (memberList.isPending || tablePending || fixtures.isPending) {
+  if (memberList.isPending || table.pending || fixtures.isPending) {
     return { status: "loading", ...base, ...none };
   }
-  // A forwarded league's list is a read of its table, which can fail and be read again.
-  if (memberList.data === undefined) return { status: "unreadable", ...base, ...none };
+  // A forwarded league's list is a read of its table, which can fail and be read again. So is
+  // the capture's table, which each publication replaces.
+  const unread =
+    memberList.data === undefined || (plan === null && league.devicePlan !== undefined);
+  if (unread) return { status: "unreadable", ...base, ...none };
   if (!able) return { status: "unavailable", ...base, ...none };
   if (current === null) return { status: "loading", ...base, ...none };
   if (current.failed) return { status: "unreadable", ...base, ...none };
