@@ -24,6 +24,11 @@ multiplying by a later week's count alone would count the decision week's fixtur
 twice. That uncalibrated extrapolation remains explicit in the horizon's post-processing
 contract.
 
+A club with no match in the decision week has no per-fixture value in its zero. Where the
+handoff states what one match of its next gameweek is worth (``next_match_expected_points``,
+decided through the same availability steps), a later week reads that number times its own
+fixture count, and the contract names the rule that did so.
+
 **The horizon is not gate evidence.** The frozen evaluation objective is single-gameweek
 realized squad points, and this table does not measure a model. It will drift: expected
 minutes for gameweek t+3 are computed from what was known at t, so injuries, rotation and
@@ -76,12 +81,25 @@ FIXTURE_SCALING_RULE_VERSION: Final = "first_week_control_relative_fixture_scali
 HORIZON_POST_PROCESSING_CONTRACT_VERSION: Final = (
     f"{AVAILABILITY_RULE_CONTRACT_VERSION}+{FIXTURE_SCALING_RULE_VERSION}"
 )
+# The same rule, and a club with no match in the decision week read from its next match's
+# stated number in every later week. Named only on a horizon whose later weeks used such a
+# number, so a horizon the addition did not touch keeps the identity and the fingerprint it
+# always had.
+NEXT_MATCH_SCALING_RULE_VERSION: Final = "first_week_control_relative_fixture_scaling_v4"
+NEXT_MATCH_POST_PROCESSING_CONTRACT_VERSION: Final = (
+    f"{AVAILABILITY_RULE_CONTRACT_VERSION}+{NEXT_MATCH_SCALING_RULE_VERSION}"
+)
 
 _BASE_COLUMNS: Final = ("player_id", "name", "team_id", "position", "price_tenths")
+# A blank club's next-match points beside its zero, missing for everyone else. Read by the
+# later weeks and never published: the planner's columns are fixed.
+_NEXT_MATCH_COLUMN: Final = "_next_match_points"
 
 __all__ = [
     "FIXTURE_SCALING_RULE_VERSION",
     "HORIZON_POST_PROCESSING_CONTRACT_VERSION",
+    "NEXT_MATCH_POST_PROCESSING_CONTRACT_VERSION",
+    "NEXT_MATCH_SCALING_RULE_VERSION",
     "build_projection_horizon",
     "gameweek_fixture_fingerprints",
     "make_projection_horizon_builder",
@@ -240,6 +258,12 @@ def build_projection_horizon(
             f"The projected roster names teams the capture does not: {unknown!r}."
         )
     base["team_code"] = base["team_id"].astype("string").map(bridge).astype("int64")
+    next_match = projection.next_match_expected_points or {}
+    base[_NEXT_MATCH_COLUMN] = pd.Series(
+        [next_match.get(int(player)) for player in base["player_id"].tolist()],
+        index=base.index,
+        dtype="float64",
+    )
 
     decision_counts = _fixture_counts_by_team_code(calendar, gameweeks[0])
     frames = [
@@ -252,6 +276,10 @@ def build_projection_horizon(
         )
         for gameweek in gameweeks
     ]
+    # The rule is named only where a later week's number came from a next match: a club
+    # blank again, a next match past the window or a player ruled out of it leaves every
+    # number as it was, and then the identity stays too.
+    reads_next_match = any(_reads_next_match(frame, decision_counts) for frame in frames[1:])
     table = pd.concat(frames, ignore_index=True).loc[:, list(PROJECTION_HORIZON_COLUMNS)]
 
     return ProjectionHorizon(
@@ -263,7 +291,29 @@ def build_projection_horizon(
         feature_contract_version=_projection_identity(
             projection.diagnostics, "feature_contract_version"
         ),
-        post_processing_contract_version=HORIZON_POST_PROCESSING_CONTRACT_VERSION,
+        post_processing_contract_version=(
+            NEXT_MATCH_POST_PROCESSING_CONTRACT_VERSION
+            if reads_next_match
+            else HORIZON_POST_PROCESSING_CONTRACT_VERSION
+        ),
+    )
+
+
+def _reads_next_match(rows: pd.DataFrame, decision_fixture_counts: Mapping[int, int]) -> bool:
+    """Whether a later week's rows took a number from a blank club's next match.
+
+    A row reads it when its club has no match in the decision week, the week holds a match
+    of the club's, and the next-match number is above zero: anything else leaves the zero
+    the relative rule gave it.
+    """
+
+    decision_count = rows["team_code"].map(decision_fixture_counts).fillna(0).astype("int64")
+    return bool(
+        (
+            decision_count.eq(0)
+            & rows[_NEXT_MATCH_COLUMN].gt(0.0)
+            & rows["fixture_count"].astype("int64").gt(0)
+        ).any()
     )
 
 
@@ -302,6 +352,9 @@ def _gameweek_rows(
     zero fixtures and therefore zero points, and its players stay in the table. Dropping
     them would break the fixed player universe the planner reasons over and would also
     quietly turn "he cannot score this week" into "he does not exist this week".
+
+    ``base`` may carry a blank club's next-match points (``_NEXT_MATCH_COLUMN``); a later
+    week reads them for a club with no match in the decision week.
     """
 
     counts = calendar.loc[
@@ -331,14 +384,20 @@ def _gameweek_rows(
     #
     # A club blank in the decision week divides by one rather than by zero. Its base
     # points are exactly zero there (the guard above refuses any other value), so the
-    # ratio never matters: every later week stays at zero, because a zero base carries no
-    # per-fixture value to rescale. Its players keep their rows, nothing is dropped, and
-    # no NaN can reach the table. That understates such a club for the whole window, and
-    # the window's stated limits say so.
+    # ratio never matters: a zero base carries no per-fixture value to rescale. What one
+    # match is worth to its players comes from the handoff instead, where it states it: a
+    # later week is that number times the week's own fixture count, a double twice it and
+    # a blank nothing. Without it every later week stays at zero, as it always did. Either
+    # way its players keep their rows, nothing is dropped, and no NaN can reach the table.
     decision_count = rows["team_code"].map(decision_fixture_counts).fillna(0).astype("int64")
     scale = fixture_count.astype("float64").div(decision_count.clip(lower=1).astype("float64"))
+    relative = points.mul(scale)
+    if _NEXT_MATCH_COLUMN in rows.columns:
+        per_match = rows[_NEXT_MATCH_COLUMN].astype("float64")
+        from_next_match = decision_count.eq(0) & per_match.notna()
+        relative = relative.where(~from_next_match, per_match.mul(fixture_count.astype("float64")))
     rows["expected_points"] = (
-        points.clip(lower=0.0) if preserve_expected_points else points.mul(scale).clip(lower=0.0)
+        points.clip(lower=0.0) if preserve_expected_points else relative.clip(lower=0.0)
     )
     return rows
 

@@ -205,7 +205,10 @@ def main() -> int:
             "Blank rows project exactly zero; a later week scales linearly with its fixture "
             "count relative to the decision week's, under "
             "`first_week_control_relative_fixture_scaling_v3`. A club blank in the decision "
-            "week has no per-fixture value to rescale and stays at zero throughout.",
+            "week has no per-fixture value to rescale: where the handoff states what one "
+            "match of its next gameweek is worth, a later week is that number times its "
+            "fixture count (`first_week_control_relative_fixture_scaling_v4`), and "
+            "otherwise it stays at zero throughout.",
         ]
     lines += [
         "",

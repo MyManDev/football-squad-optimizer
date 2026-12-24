@@ -618,3 +618,49 @@ def test_the_per_capture_table_carries_the_capture_s_availability(world: dict[st
     plain = device_plan_capture_table(inputs, projection, rules, bootstrap=bootstrap)
     assert "availability" not in plain
     assert {k: v for k, v in table.items() if k != "availability"} == plain
+
+
+def test_the_table_carries_an_idle_club_s_next_match_and_the_number_stated_behind_it(
+    world: dict[str, Any],
+) -> None:
+    """A club with no match this week: each of its players' next-match points, decided as this
+    week's are, for the chip calendar, and as stated for a page that reads a newer status. The
+    rest of the table is the table without them."""
+
+    inputs, _, rules = _world_context(world)
+    published = read_projection_handoff(world_module._handoff(world))
+    # Two players whose club does not play this week: worth nothing in it.
+    handoff = replace(
+        published, expected_points={**published.expected_points, 1001: 0.0, 1013: 0.0}
+    )
+    stated = replace(
+        handoff,
+        next_match_expected_points={1001: 2.0, 1013: 3.0},
+        next_match_appearance_probability={1001: 0.8},
+    )
+    flagged = _flagged_inputs(inputs, {1013: ("d", 50)})
+    projection = project(flagged, in_season=stated)
+    assert dict(projection.next_match_expected_points or {}) == {1001: 2.0, 1013: 1.5}
+
+    block = captured_availability(flagged, projection, handoff=stated)
+    assert block["stated_next_match"] == {"1001": [2.0, 0.8], "1013": [3.0, None]}
+    bootstrap = _bootstrap_bytes(world)
+    table = device_plan_capture_table(
+        flagged, projection, rules, bootstrap=bootstrap, availability=block
+    )
+    carried = {
+        player["id"]: player["next_match_expected_points"]
+        for player in table["players"]
+        if "next_match_expected_points" in player
+    }
+    assert carried == {1001: 2.0, 1013: 1.5}
+
+    plain_projection = project(flagged, in_season=handoff)
+    plain = device_plan_capture_table(flagged, plain_projection, rules, bootstrap=bootstrap)
+    assert [
+        {key: value for key, value in player.items() if key != "next_match_expected_points"}
+        for player in table["players"]
+    ] == plain["players"]
+    assert "stated_next_match" not in captured_availability(
+        flagged, plain_projection, handoff=handoff
+    )
