@@ -18,6 +18,7 @@
 
 import type { Fixture, FixturesPayload } from "../../fixtures/types";
 import type { LiveActivity } from "../../liveScore/weekActivity";
+import type { LiveMatch } from "../../liveScore/weekMatches";
 import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import { clubIdsByName } from "../clubIds";
 import type { DevicePlanDocument } from "../device/types";
@@ -35,6 +36,19 @@ export type Multiplier = 0 | 1 | 2 | 3;
 
 export const LIVE_GROUPS: readonly LiveGroup[] = ["playing", "upcoming", "finished", "bench"];
 
+/**
+ * A started match as a row names it: both clubs' short names and the score, which side is the
+ * pick's own club, and the match minute while it is played (null once the final whistle has gone).
+ */
+export interface LiveScore {
+  home: string;
+  away: string;
+  homeGoals: number;
+  awayGoals: number;
+  own: "home" | "away";
+  minute: number | null;
+}
+
 /** One of a pick's fixtures, as his row names it. */
 export interface LiveFixture {
   id: number;
@@ -47,6 +61,8 @@ export interface LiveFixture {
   /** His goals and assists in this fixture: none where the read has no event detail. */
   goals: number;
   assists: number;
+  /** The match's score, where the read named its matches and the match has started. */
+  score: LiveScore | null;
 }
 
 export interface LiveRow {
@@ -118,9 +134,40 @@ export interface LiveBoard {
 export interface LiveBoardInput {
   live: WeekLive;
   activity: LiveActivity | null;
+  /** Each match as the read found it; none where the read came from an older view. */
+  matches?: readonly LiveMatch[] | null;
   member: MemberWeek;
   table: DevicePlanDocument;
   fixtures: FixturesPayload;
+}
+
+/** A started match's score as the pick's row names it; null where either club has no name. */
+function scoreOf(
+  match: LiveMatch | undefined,
+  fixture: { home_club: number; away_club: number; finished: boolean },
+  club: number,
+  codes: ReadonlyMap<number, string>,
+): LiveScore | null {
+  const home = codes.get(fixture.home_club);
+  const away = codes.get(fixture.away_club);
+  if (
+    match === undefined ||
+    !match.started ||
+    match.home_score === null ||
+    match.away_score === null ||
+    home === undefined ||
+    away === undefined
+  ) {
+    return null;
+  }
+  return {
+    home,
+    away,
+    homeGoals: match.home_score,
+    awayGoals: match.away_score,
+    own: fixture.home_club === club ? "home" : "away",
+    minute: match.full_time || fixture.finished ? null : match.minute,
+  };
 }
 
 /** What an appearance alone gives: none for no minutes, one under sixty, two from sixty. */
@@ -184,6 +231,7 @@ export function liveBoard(input: LiveBoardInput): LiveBoard | null {
   const calendar = calendarIndex(fixtures);
   const players = new Map(table.players.map((player) => [player.element_id, player]));
   const elements = new Map(live.elements.map((element) => [element.element_id, element]));
+  const matches = new Map((input.matches ?? []).map((match) => [match.id, match]));
   const appearances = new Map<string, { minutes: number; goals: number; assists: number }>();
   for (const row of activity?.appearances ?? []) {
     appearances.set(`${row.element_id}:${row.fixture_id}`, row);
@@ -224,6 +272,7 @@ export function liveBoard(input: LiveBoardInput): LiveBoard | null {
           minutes,
           goals: detail?.goals ?? 0,
           assists: detail?.assists ?? 0,
+          score: scoreOf(matches.get(fixture.id), fixture, club, calendar.codes),
         };
       })
       .sort(byKickoff);

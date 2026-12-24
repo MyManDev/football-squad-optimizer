@@ -21,8 +21,19 @@ export const en = {
   addWord: "Add",
   step3Title: "What Arrives",
   step3: "Three hours before each deadline, one notification. Tap it and your page opens.",
+  step3WithNews:
+    "Three hours before each deadline, one notification. With squad news on, one more whenever a player in your squad has news. Tap it and your page opens.",
   sampleTitle: "GW11: 3 Hours Left",
   sampleBody: "Your plan is ready.",
+  newsLabel: "Squad News",
+  newsOn:
+    "On. A notification comes when a player in your squad is injured, banned, doubtful or back.",
+  newsOff:
+    "Off. Switch on to hear when a player in your squad is injured, banned, doubtful or back.",
+  newsExampleTitle: "A Squad News Example",
+  newsExample: "The player's name and news; a tap opens your page.",
+  newsSampleTitle: "Coyle injured",
+  newsSampleBody: "Expected back 29 Dec",
 } as const;
 
 export const tr: MessageSchema<typeof en> = {
@@ -46,6 +57,17 @@ export const tr: MessageSchema<typeof en> = {
   addWord: "Ekle",
   step3Title: "Ne gelir",
   step3: "Her son tarihten 3 saat önce bir bildirim. Dokununca sayfan açılır.",
+  step3WithNews:
+    "Her son tarihten 3 saat önce bir bildirim. Kadro haberleri açıksa, kadrondaki bir oyuncu için haber çıktığında bir bildirim daha. Dokununca sayfan açılır.",
   sampleTitle: "GW11: son 3 saat",
   sampleBody: "Planın hazır.",
+  newsLabel: "Kadro haberleri",
+  newsOn:
+    "Açık. Kadrondaki bir oyuncu sakatlanınca, ceza alınca, şüpheli olunca ya da dönünce bildirim gelir.",
+  newsOff:
+    "Kapalı. Kadrondaki bir oyuncu sakatlanınca, ceza alınca, şüpheli olunca ya da dönünce haber almak için aç.",
+  newsExampleTitle: "Kadro haberi örneği",
+  newsExample: "Kadrondaki oyuncunun adı ve haberi; dokununca sayfan açılır.",
+  newsSampleTitle: "Coyle sakat",
+  newsSampleBody: "Dönüş: 29 Aralık",
 };

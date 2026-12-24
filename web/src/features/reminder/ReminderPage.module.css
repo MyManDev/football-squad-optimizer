@@ -162,3 +162,14 @@
   font-family: var(--font-body);
   font-size: 7px;
 }
+
+/* The squad news under the reminder's own switch, divided from it by a line and laid out as it is. */
+.news {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}

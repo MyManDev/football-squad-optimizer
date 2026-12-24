@@ -66,3 +66,49 @@ workflow, with no dependency and its own tests.
   database; dropping the rows is a separate decision.
 - Safari on iOS shows web notifications only for a site added to the home screen; the control
   is hidden where `PushManager` is absent, so those visitors see no promise the site cannot keep.
+
+## Amendment of 2026-12-23: squad news
+
+The owner asked for a second notification (23 Dec 2026), chosen from two drafts: each change in
+the news of a player of the member's squad, at once, in a notification of its own.
+
+- **Asked for with the reminder.** The reminder page gains a second switch, "Kadro haberleri";
+  the subscription request carries `squad_news`, true or false (`push_subscription_v1`,
+  optional); a request without it keeps what the subscription holds, so a page that does not
+  know the field never turns the news off. The switch is offered only where the reminder is on,
+  so one subscription and one permission serve both, and turning the reminder off ends the news
+  too. The news follows the visitor's own squad: it is offered on the reminder page of the team
+  the visitor has claimed only.
+- **What is read, and from where.** Each quarter-hour run reads, for up to 30 of the
+  subscriptions that asked, starting after the one the last run stopped at so that every member
+  has a turn: the forwarder's players (status, FPL's chance and news line) and the
+  squads of the gameweek whose deadline last passed, ten entries to a read, both through a
+  service binding to the forwarder Worker (a fetch to the forwarder's route on this zone would
+  reach the site). Only when there is something to tell does it read names and clubs: from the
+  player table the weekly run publishes each day, which the site's `data/leagues.json` names,
+  or else from `data/players.json`. No route reads FPL directly. The run counts its requests and
+  database queries against a budget of 45, below the free plan's 50 of each: the reminders
+  spend first, and what they leave goes to the news, so a busy run leaves news to the next.
+  The reminders keep to it too: a run sends as many as it has room for, 21 at most, and the
+  next run, a quarter hour later, sends the rest, so about 250 members are reminded inside the
+  three hours before a deadline.
+- **What is kept.** For a subscription that asked, one row holds what was last told of each
+  player of its squad: the language, the status and the detail as the notification would read
+  them. A player is told when that reading changes, so a moved return date or a new
+  percentage is told and a line rewritten to read the same is not. The first look at a player,
+  a player newly bought, and a change of language start the record without a notification, and
+  a player sold leaves it. The row is written before the notifications go, so a run cut short
+  never tells a change twice; a push the service refuses is not sent again. The source time of
+  the newest copy of FPL's players a run has read is kept before anything is told, and an older
+  copy, which a run in another data centre or a last-good answer can give, is not read at all.
+  Turning the news off, or the subscription going, deletes the row, and a run's write that comes
+  after it keeps nothing.
+- **What it says.** "Coyle sakat · Hull City · Dönüş: 29 Aralık", "Davis şüpheli · Ipswich Town
+  · FPL oynama yüzdesi: %75", "Wissa cezalı · Newcastle · 30 Aralık'a kadar", "Virgil
+  oynayabilir": the status in the member's language, the club, and the news line's percentage,
+  expected return or ban's end; in English the percentage, or else FPL's own line. The percentage keeps the one label
+  the site allows for it. Each player's notification replaces his earlier one (`tag`).
+- **Limits.** FPL's public picks are the squad held at the last deadline, so a player bought
+  for the coming week is followed from that week's deadline on. The forwarder keeps FPL's news
+  for ten minutes, so a change reaches the member about 15 to 25 minutes after FPL writes it.
+  At most 20 news notifications go out a run, the rest in the next.

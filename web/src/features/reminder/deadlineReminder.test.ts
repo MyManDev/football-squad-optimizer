@@ -118,6 +118,12 @@ describe("turning the reminder on", () => {
     });
   });
 
+  it("says the member's squad news choice only where they asked for it", () => {
+    const subscription = fakeSubscription("https://push.example.net/send/news");
+    expect(subscriptionBody(subscription, TARGET)).toMatchObject({ squad_news: false });
+    expect(subscriptionBody(subscription, TARGET, null, true)).toMatchObject({ squad_news: true });
+  });
+
   it("stops at a refused permission, sending nothing", async () => {
     const { made, calls } = browser({ granted: false });
     expect(await enableReminder(made, TARGET)).toBeNull();

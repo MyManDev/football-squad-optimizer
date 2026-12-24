@@ -52,6 +52,18 @@ const READ_AT = new Date(NOW - 60_000).toISOString();
 const LATER = new Date(NOW + 6 * 86_400_000).toISOString();
 const at = (minutes: number) => new Date(KICKOFF + minutes * 60_000).toISOString();
 
+/**
+ * The matches view of a context's activity view, as the deployed Worker answers it: the
+ * activity view whole and no matches, unless the context names the matches view itself.
+ */
+function matchesView(answers: Record<string, unknown>, path: string): unknown {
+  if (!path.endsWith("?view=matches")) return undefined;
+  const activity = answers[path.replace("?view=matches", "?view=activity")] as
+    { contract_version?: string } | undefined;
+  if (activity?.contract_version !== "week_activity_v1") return activity;
+  return { ...activity, contract_version: "week_matches_v1", matches: null };
+}
+
 /** The forwarder: each route the context answers, by path and query; anything else is 404. */
 async function forwarder(page: Page, answers: Record<string, unknown>) {
   const asked: string[] = [];
@@ -59,7 +71,8 @@ async function forwarder(page: Page, answers: Record<string, unknown>) {
     const { pathname, search } = new URL(route.request().url());
     const path = `${pathname.replace("/api/v1/fpl", "")}${search}`;
     asked.push(path);
-    const answer = answers[path] ?? answers[pathname.replace("/api/v1/fpl", "")];
+    const answer =
+      answers[path] ?? matchesView(answers, path) ?? answers[pathname.replace("/api/v1/fpl", "")];
     if (answer === undefined) {
       return route.fulfill({ status: 404, headers: MARKED, body: '{"error":"not_found"}' });
     }
@@ -323,7 +336,7 @@ for (const context of CONTEXTS) {
     await expect(page.getByRole("heading", { name: copy.live.groups.playing })).toBeVisible();
     // The live week only, read once: never the table's week when the next one is published.
     expect(asked.filter((path) => path.startsWith("/live/"))).toEqual([
-      `/live/${context.gameweek}?view=activity`,
+      `/live/${context.gameweek}?view=matches`,
     ]);
     const rivalBlock = page.locator("[data-live-rival]");
     if (context.rival === null) {
@@ -458,7 +471,7 @@ test("the pill and the light stay away, and LIVE reads once, while only another 
   await page.clock.fastForward(3 * 60_000);
   await expect(page.locator("[data-live-pill]")).toHaveCount(0);
   await expect(page.locator("[data-live-page] h1 [role='img']")).toHaveCount(0);
-  expect(asked.filter((path) => path.startsWith("/live/"))).toEqual(["/live/7?view=activity"]);
+  expect(asked.filter((path) => path.startsWith("/live/"))).toEqual(["/live/7?view=matches"]);
 });
 
 test("while the member's match is played LIVE reads by itself, and the goal's points wait on the GOL board", async ({
@@ -480,9 +493,15 @@ test("while the member's match is played LIVE reads by itself, and the goal's po
   second.week.elements.find((element) => element.element_id === 4)!.points += 6;
   const reads: string[] = [];
   await page.route("**/api/v1/fpl/live/**", (route) => {
-    reads.push(new URL(route.request().url()).pathname);
+    const url = new URL(route.request().url());
+    reads.push(url.pathname);
     const answer = reads.length === 1 ? first : second;
-    return route.fulfill({ headers: MARKED, body: JSON.stringify(answer) });
+    // The deployed Worker's matches view: the activity view whole, with no matches.
+    const document =
+      url.search === "?view=matches"
+        ? { ...answer, contract_version: "week_matches_v1", matches: null }
+        : answer;
+    return route.fulfill({ headers: MARKED, body: JSON.stringify(document) });
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/league/352490/members/${LISTED_ENTRY}/live`);
@@ -531,4 +550,57 @@ test("the address alone replays the week's goals on LIVE's GOL board", async ({ 
   await expect(page.locator("[data-goal-board='assist']")).toContainText("Player 6");
   await page.clock.fastForward(REPLAY_STEP_MS);
   await expect(page.locator("[data-goal-board='goal']")).toContainText("Player 4");
+});
+
+test("each row names its match's score, the pick's own club in weight, and the minute while it is played", async ({
+  page,
+}, testInfo) => {
+  await page.clock.install({ time: NOW });
+  await page.addInitScript(() => {
+    localStorage.setItem("squadopt.language", "tr");
+    sessionStorage.setItem("squadopt.openingShown", "1");
+  });
+  await listed(page);
+  // The deployed Worker's matches view: the week over where FPL has finished, 40 minutes in.
+  const activity = exampleActivity(LISTED.gameweek);
+  const matches = activity.week.fixtures.map((fixture) => ({
+    id: fixture.id,
+    started: true,
+    full_time: fixture.finished,
+    minute: fixture.finished ? 90 : 40,
+    home_score: fixture.finished ? 2 : 0,
+    away_score: 1,
+  }));
+  await page.route(`**/api/v1/fpl/live/${LISTED.gameweek}?view=matches`, (route) =>
+    route.fulfill({
+      headers: MARKED,
+      body: JSON.stringify({ ...activity, contract_version: "week_matches_v1", matches }),
+    }),
+  );
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/league/352490/members/${LISTED_ENTRY}/live`);
+    await expect(page.locator("[data-live-row]")).toHaveCount(15);
+    // A row of a match being played: both clubs and the score, its own club bold, the minute.
+    const playing = page
+      .locator("[data-live-row]")
+      .filter({ has: page.locator("[data-live-minute]") });
+    await expect(playing.first()).toBeVisible();
+    await expect(playing.first().locator("[data-live-minute]")).toHaveText(
+      copy.live.matchMinute("40"),
+    );
+    await expect(playing.first()).toContainText(/\S+ 0-1 \S+/);
+    await expect(playing.first().locator("strong")).toHaveCount(1);
+    expect(await playing.first().getAttribute("aria-label")).toContain(
+      copy.live.matchMinuteSpoken("40"),
+    );
+    await expectNoSidewaysOverflow(page);
+    await page.screenshot({
+      path: testInfo.outputPath(`live-row-scores-${width}.png`),
+      fullPage: true,
+    });
+  }
 });
