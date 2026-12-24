@@ -41,6 +41,13 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
       <path d="M9 5v8M6.5 6.5h5M5.5 9h7M6.5 11.5h5" />
     </>
   ),
+  // A player beside the lines of a list.
+  players: (
+    <>
+      <circle cx="5.5" cy="6" r="2.5" />
+      <path d="M1.5 14.5a4 4 0 0 1 8 0M12 5h4M12 9h4M12 13h4" />
+    </>
+  ),
   llmopt: (
     <>
       <path d="M14 3.5H4a1.5 1.5 0 0 0-1.5 1.5v6.5A1.5 1.5 0 0 0 4 13h1v2.5L8.5 13H14a1.5 1.5 0 0 0 1.5-1.5V5A1.5 1.5 0 0 0 14 3.5Z" />

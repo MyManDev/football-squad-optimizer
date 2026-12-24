@@ -86,6 +86,7 @@ describe("the sidebar's navigation with the member claimed", () => {
       ["history", `${OWN}/history`, false],
       ["duel", `${OWN}/duel`, false],
       ["xray", `/league/${LEAGUE}/xray`, false],
+      ["players", `/league/${LEAGUE}/players`, false],
       ["chips", `${OWN}/chips`, false],
       ["fixtures", "/fixtures", true],
       ["contribute", "/contribute", false],
@@ -111,18 +112,21 @@ describe("the sidebar's navigation with the member claimed", () => {
     }
   });
 
-  it("lists Lig Röntgeni in whichever league the member is claimed", () => {
-    const XRAY = `/league/${LEAGUE}/xray`;
-    expect(navItems(at(XRAY), CLAIMED).filter((item) => item.active)).toEqual([
-      { key: "xray", to: XRAY, active: true },
-    ]);
-    const elsewhere: ShellIdentity = { leagueId: 7, member: CLAIMED.member };
-    expect(
-      navItems(at("/league/7/members"), elsewhere).find((item) => item.key === "xray")?.to,
-    ).toBe("/league/7/xray");
-    // Before the visitor has said who they are, the league's pages are not listed at all.
-    expect(navItems(at(XRAY), CHOSEN).some((item) => item.key === "xray")).toBe(false);
-  });
+  it.each(["xray", "players"] as const)(
+    "lists the league's own page %s in whichever league the member is claimed",
+    (key) => {
+      const page = `/league/${LEAGUE}/${key}`;
+      expect(navItems(at(page), CLAIMED).filter((item) => item.active)).toEqual([
+        { key, to: page, active: true },
+      ]);
+      const elsewhere: ShellIdentity = { leagueId: 7, member: CLAIMED.member };
+      expect(
+        navItems(at("/league/7/members"), elsewhere).find((item) => item.key === key)?.to,
+      ).toBe(`/league/7/${key}`);
+      // Before the visitor has said who they are, the league's pages are not listed at all.
+      expect(navItems(at(page), CHOSEN).some((item) => item.key === key)).toBe(false);
+    },
+  );
 
   it("marks 'Bu hafta' on the own page, wherever on it the visitor reads", () => {
     const active = (place: Place) =>

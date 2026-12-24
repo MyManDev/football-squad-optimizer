@@ -117,6 +117,14 @@ export const ForwardedXrayPage = lazy(() =>
     default: m.ForwardedXrayPage,
   })),
 );
+export const PlayersPage = lazy(() =>
+  import("../features/league/players/PlayersPage").then((m) => ({ default: m.PlayersPage })),
+);
+export const ForwardedPlayersPage = lazy(() =>
+  import("../features/league/players/ForwardedPlayersPage").then((m) => ({
+    default: m.ForwardedPlayersPage,
+  })),
+);
 export const LLMOptPage = lazy(() =>
   import("../features/league/llmopt/LLMOptPage").then((m) => ({ default: m.LLMOptPage })),
 );

@@ -95,6 +95,10 @@ no tool, and its parts are the zones `xray-header`, `xray-tabs`, `xray-ownership
 list; until then it refuses the events that carry them, and the page is not affected. The page's
 forecast tab is the zone `xray-forecast`, taken the same way.
 
+*Amended 2026-12-23:* the Oyuncular page (`/league/{id}/players`) is the page word `players`,
+with no tool, and its parts are the zones `players-header`, `players-filters` and
+`players-table`, taken as Lig Röntgeni's words were.
+
 ### The dataset's columns
 
 `blob1` to `blob6` keep version 1's meaning (`page`, `tool`, `step`, `lang`, `device`,
