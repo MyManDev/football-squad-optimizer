@@ -5,6 +5,7 @@ import {
   formerRulesAddress,
   isLiveAddress,
   isLLMOptAddress,
+  isPlayersAddress,
   isXrayAddress,
   isMemberTool,
   isRetiredMemberTool,
@@ -14,6 +15,7 @@ import {
   MEMBER_TOOLS,
   memberAddress,
   membersAddress,
+  playersAddress,
   retiredMemberToolAddress,
   xrayAddress,
 } from "./leagueAddresses";
@@ -83,6 +85,21 @@ describe("the Lig Röntgeni page", () => {
     expect(isXrayAddress("/league/352490/members/35249001")).toBe(false);
     expect(isXrayAddress("/league/352490/members/35249001/xray")).toBe(false);
     expect(isXrayAddress("/league/xray")).toBe(false);
+  });
+});
+
+describe("the Oyuncular page", () => {
+  it("is a page of the league's own, under its number", () => {
+    expect(playersAddress(352490)).toBe("/league/352490/players");
+    expect(leagueIdInAddress(playersAddress(352490))).toBe(352490);
+  });
+
+  it("is told from the league's other pages by its address", () => {
+    expect(isPlayersAddress("/league/352490/players")).toBe(true);
+    expect(isPlayersAddress("/league/7/players/")).toBe(true);
+    expect(isPlayersAddress("/league/352490/xray")).toBe(false);
+    expect(isPlayersAddress("/league/352490/members/35249001/players")).toBe(false);
+    expect(isPlayersAddress("/league/players")).toBe(false);
   });
 });
 

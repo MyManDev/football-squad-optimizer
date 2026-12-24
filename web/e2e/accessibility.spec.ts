@@ -494,8 +494,8 @@ base(
       ...((await live.count()) > 0 ? [live] : []),
       navigation.getByRole("link", { name: "Lig", exact: true }),
       navigation.getByRole("link", { name: "VS SQUADOPT", exact: true }),
-      ...["Haftalık geçmiş", "Rakiple yan yana", "Lig Röntgeni", "Çip takvimi"].map((name) =>
-        navigation.getByRole("link", { name, exact: true }),
+      ...["Haftalık geçmiş", "Rakiple yan yana", "Lig Röntgeni", "Oyuncular", "Çip takvimi"].map(
+        (name) => navigation.getByRole("link", { name, exact: true }),
       ),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),
       ...(process.env.VITE_ADVICE_API_ORIGIN
@@ -591,6 +591,23 @@ test("the tablet rail names every icon and opens the sidebar over the page", asy
   expect(await blockingViolations(page)).toEqual([]);
   await page.locator("[class*=scrim]").click({ position: { x: 700, y: 400 } });
   await expect(drawer).toHaveCount(0);
+});
+
+test("no page of the tablet rail stands under its switches in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await installLeagueMocks(page);
+  await page.goto("/fixtures");
+  const links = page.locator("#sidebar nav a");
+  await expect(page.getByRole("link", { name: "Fikstür", exact: true })).toBeVisible();
+  const covered = await links.evaluateAll((all) =>
+    all.flatMap((link) => {
+      const { x, y, width, height } = link.getBoundingClientRect();
+      // Null below the window's edge, which the rail scrolls to.
+      const over = document.elementFromPoint(x + width / 2, y + height / 2);
+      return over === null || link.contains(over) ? [] : [link.getAttribute("aria-label")];
+    }),
+  );
+  expect(covered).toEqual([]);
 });
 
 test("the tablet rail keeps who you are and Değiştir, opening the sidebar on it", async ({

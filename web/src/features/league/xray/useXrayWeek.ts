@@ -21,6 +21,9 @@
  * a week is read only when the viewer steps to it. The live week's points are read again
  * once a minute while one of its matches is played and the page is in view, as LIVE reads
  * them.
+ *
+ * The Oyuncular page counts the league's teams from the same reads, and asks for the latest
+ * week's squads alone (`XrayReading`).
  */
 
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -40,7 +43,7 @@ import {
   type PlayerTableDependencies,
 } from "../livePlayers/usePlayerTable";
 import { HELD_READ, LEAGUE_READ } from "../queries";
-import { useLeagueMembers } from "../useLeagueReads";
+import { useCountedMembers } from "../useLeagueReads";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { HumanEntryView } from "../types";
 import { useLeague } from "../useLeague";
@@ -61,6 +64,13 @@ export interface XrayDependencies extends PlayerTableDependencies {
   /** The read of the capture's player figures; the site's own unless a test injects one. */
   figures?: typeof loadPlayerFigures;
 }
+
+/**
+ * What a page draws of the week: its squads with the change since the week before, the
+ * week's points and the players' figures (`week`), its squads alone (`squads`), or neither
+ * squads nor points (`none`).
+ */
+export type XrayReading = "week" | "squads" | "none";
 
 export interface XrayWeek {
   /**
@@ -122,8 +132,7 @@ function squadsOf(
 export function useXrayWeek(
   asked: number | null,
   dependencies: XrayDependencies = {},
-  /** Whether the squads and the week's points are read; a tab that draws neither asks for none. */
-  reading = true,
+  reading: XrayReading = "week",
   /** The claimed member: one of the league's teams even where its list does not reach them. */
   viewer: RosterEntry | null = null,
 ): XrayWeek {
@@ -133,8 +142,8 @@ export function useXrayWeek(
     figures: readFigures = loadPlayerFigures,
   } = dependencies;
   const { league } = useLeague();
-  const memberList = useLeagueMembers();
-  const table = usePlayerTable(league.devicePlan ?? null, dependencies, reading);
+  const memberList = useCountedMembers();
+  const table = usePlayerTable(league.devicePlan ?? null, dependencies, reading !== "none");
   const fixtures = useFixtures();
   const now = useMinuteClock(clock);
 
@@ -160,7 +169,8 @@ export function useXrayWeek(
   const played = liveWindow(fixtures.data ?? null, now);
   const latest = played.gameweek;
   const week = asked !== null && latest !== null && asked >= 1 && asked <= latest ? asked : latest;
-  const able = reading && players !== null && week !== null && members.length > 0;
+  const able = reading !== "none" && players !== null && week !== null && members.length > 0;
+  const whole = able && reading === "week";
 
   const squadQuery = (entryId: number, of: number, enabled: boolean, lane: RequestLane) => ({
     queryKey: ["xray-squad", entryId, of] as const,
@@ -189,19 +199,19 @@ export function useXrayWeek(
       ...squadQuery(
         member.entryId,
         (week ?? 1) - 1,
-        able && current !== null && week! > 1,
+        whole && current !== null && week! > 1,
         squadLane(members.length, at, false),
       ),
       ...HELD_READ,
     })),
   });
-  const earlier = able && current !== null && week! > 1 ? squadsOf(members, before) : null;
+  const earlier = whole && current !== null && week! > 1 ? squadsOf(members, before) : null;
 
   const following = week !== null && week === latest && played.open;
   const live = useQuery({
     ...liveWeekQuery(league.season, week, forwarder.liveWeek.bind(forwarder)),
     select: weekPoints,
-    enabled: able,
+    enabled: whole,
     ...LEAGUE_READ,
     refetchInterval: following ? FOLLOW_INTERVAL_MS : false,
   });
@@ -211,7 +221,7 @@ export function useXrayWeek(
   const figures = useQuery({
     queryKey: ["xray-player-figures", playerFiguresPath(figuresTable), figuresTable?.sha256],
     queryFn: ({ signal }) => readFigures(figuresTable!, { signal }),
-    enabled: playerFiguresPath(figuresTable) !== null,
+    enabled: reading !== "squads" && playerFiguresPath(figuresTable) !== null,
     ...LEAGUE_READ,
   });
 

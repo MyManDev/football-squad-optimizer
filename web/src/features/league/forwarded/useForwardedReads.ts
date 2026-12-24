@@ -5,7 +5,7 @@ import type { DevicePlanTableRef } from "../directory";
 import { h2hMatches, h2hStandings, standings } from "../forwarder/client";
 import type { ForwardedTable, FplH2hMatches } from "../forwarder/documents";
 import { LEAGUE_READ } from "../queries";
-import type { ForwardedScoring } from "./ForwardedLeagueContext";
+import { useForwardedLeague, type ForwardedScoring } from "./ForwardedLeagueContext";
 import {
   ForwarderRefused,
   captureTableQuery,
@@ -45,6 +45,16 @@ export function useForwardedStandings(
     enabled: leagueId !== null,
     ...LEAGUE_READ,
   });
+}
+
+/**
+ * Whether the forwarded league's table goes on past its first page, from the gate's own read
+ * of page 1 under the same key; false outside a forwarded league.
+ */
+export function useLongTable(): boolean {
+  const league = useForwardedLeague();
+  const first = useForwardedStandings(league?.leagueId ?? null, 1, league?.scoring ?? "classic");
+  return first.data?.has_next === true;
 }
 
 /** One page of a head-to-head league's pairings for one gameweek; nothing for a null league. */

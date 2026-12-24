@@ -1,10 +1,10 @@
 /**
  * The member step in front of a forwarded league's own pages (its League page, its own
- * address and Lig Röntgeni), as a published league has it. Where the forwarded league gate
- * stood the league's tree above the page, "Sen kimsin?" asks who the visitor is before the
- * page is drawn, at the same address, and a visitor who came from the league number is then
- * sent to their own page. While the tree is on its way the step waits. A league with no tree
- * (the directory names no capture's table) has no member page to send anyone to, so
+ * address, Lig Röntgeni and Oyuncular), as a published league has it. Where the forwarded
+ * league gate stood the league's tree above the page, "Sen kimsin?" asks who the visitor is
+ * before the page is drawn, at the same address, and a visitor who came from the league number
+ * is then sent to their own page. While the tree is on its way the step waits. A league with no
+ * tree (the directory names no capture's table) has no member page to send anyone to, so
  * `withoutTree` is drawn instead.
  *
  * The step lists the first 2,000 names of a league at most. A league whose table goes on past
@@ -24,17 +24,12 @@ import { LeagueContext } from "../LeagueContext";
 import { MemberGate } from "../pages/MemberGate";
 import { useForwardedLeague } from "./ForwardedLeagueContext";
 import { newestDeviceTable } from "./reads";
-import { useCaptureTable, useDirectory, useForwardedStandings } from "./useForwardedReads";
-
-/**
- * Whether the forwarded league's table goes on past its first page, from the gate's own read
- * of page 1 under the same key; false outside a forwarded league.
- */
-function useLongTable(): boolean {
-  const league = useForwardedLeague();
-  const first = useForwardedStandings(league?.leagueId ?? null, 1, league?.scoring ?? "classic");
-  return first.data?.has_next === true;
-}
+import {
+  useCaptureTable,
+  useDirectory,
+  useForwardedStandings,
+  useLongTable,
+} from "./useForwardedReads";
 
 export function ForwardedLeagueStep({
   children,

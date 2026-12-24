@@ -1,6 +1,6 @@
 /**
  * What narrows a list of players: the position, as radios, and a search by name. Lig Röntgeni's
- * lists draw it over their rows and hand in the page's own words.
+ * lists and Oyuncular draw it over their rows; each page hands in its own words.
  */
 
 import { useLanguage } from "../../../i18n/context";
@@ -15,6 +15,7 @@ export function PlayerListControls({
   onPosition,
   sought,
   onSought,
+  zone,
 }: {
   /** The radio group's name, its own on every list. */
   name: string;
@@ -24,10 +25,12 @@ export function PlayerListControls({
   /** The text typed in the search. */
   sought: string;
   onSought: (next: string) => void;
+  /** Names the row for the usage record's clicks (ADR 0015). */
+  zone?: string;
 }) {
   const { messages } = useLanguage();
   return (
-    <div className={styles.controls}>
+    <div className={styles.controls} data-zone={zone}>
       <FixtureChoice<PositionChoice>
         legend={copy.positionLegend}
         name={name}

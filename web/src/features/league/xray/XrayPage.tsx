@@ -43,7 +43,7 @@ export function XrayPage({ dependencies }: { dependencies?: XrayDependencies } =
   const [search, setSearch] = useSearchParams();
   const tab = tabIn(search.get("tab"));
   const [asked, setAsked] = useState<number | null>(null);
-  const data = useXrayWeek(asked, dependencies, tab !== "forecast", claimed);
+  const data = useXrayWeek(asked, dependencies, tab === "forecast" ? "none" : "week", claimed);
   const { week, latest } = data;
   const tableWeek = data.table.document?.gameweek ?? null;
 

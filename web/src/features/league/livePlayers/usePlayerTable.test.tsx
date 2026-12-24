@@ -18,7 +18,11 @@ const REFERENCE = { path: "device/synthetic/device-plan.json", sha256: "0".repea
 /** Taken before the word below, as a capture's name says it. */
 const CAPTURE = "fpl-live-20260825T020000Z-000000000000";
 
-const plan = (): DevicePlanDocument => ({ ...xrayTable(), source_snapshot_id: CAPTURE });
+const plan = (over: Partial<DevicePlanDocument> = {}): DevicePlanDocument => ({
+  ...xrayTable(),
+  source_snapshot_id: CAPTURE,
+  ...over,
+});
 
 /** FPL's word on element 16 alone: `code` is his number in the table's `id`. */
 const word = (row: Partial<FplPlayer>, source_time = "2026-08-25T11:00:00Z"): FplPlayers => ({
@@ -70,7 +74,8 @@ describe("the capture's player table", () => {
     // The published table stands until the word is read.
     expect(row(table.current.document).buy_tenths).toBe(114);
     await waitFor(() => expect(row(table.current.document).buy_tenths).toBe(117));
-    expect(table.current.pending).toBe(false);
+    expect(table.current.newest?.get(9016)?.now_cost).toBe(117);
+    expect(table.current).toMatchObject({ closed: false, matchesFrom: 3, pending: false });
   });
 
   it("carries the points expected of a player FPL has ruled out since the capture", async () => {
@@ -94,6 +99,7 @@ describe("the capture's player table", () => {
     const players = vi.fn(async () => word({ now_cost: 117 }));
     // Gameweek 3's deadline is 10:00 on the 29th.
     const table = read(plan(), { now: () => Date.parse("2026-08-29T10:00:00Z"), players });
+    expect(table.current).toMatchObject({ closed: true, newest: null, matchesFrom: 3 });
     expect(row(table.current.document).buy_tenths).toBe(114);
     expect(players).not.toHaveBeenCalled();
   });
@@ -104,11 +110,16 @@ describe("the capture's player table", () => {
       let now = Date.parse("2026-08-29T09:59:30Z");
       const table = read(plan(), {
         now: () => now,
-        players: async () => word({ now_cost: 117 }, "2026-08-29T09:00:00Z"),
+        players: async () =>
+          word(
+            { now_cost: 117, status: "i", chance_of_playing_next_round: 0 },
+            "2026-08-29T09:00:00Z",
+          ),
       });
-      await waitFor(() => expect(row(table.current.document).buy_tenths).toBe(117));
+      await waitFor(() => expect(table.current.newest?.get(9016)?.status).toBe("i"));
       now += 60_000;
       await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+      expect(table.current).toMatchObject({ closed: true, newest: null });
       expect(row(table.current.document).buy_tenths).toBe(114);
     } finally {
       vi.useRealTimers();
@@ -141,7 +152,14 @@ describe("the capture's player table", () => {
     await waitFor(() => expect(asked).toBe(1));
     // The answer has been drawn by the time it is looked at.
     await act(async () => undefined);
+    expect(table.current.newest).toBeNull();
     expect(row(table.current.document).buy_tenths).toBe(114);
+  });
+
+  it("names the week after its own for the matches once its own are over", () => {
+    // Gameweek 2's table, its one match kicked off on the 22nd; gameweek 3 is next.
+    const table = read(plan({ gameweek: 2 }), { now: () => XRAY_NOW, players: async () => null });
+    expect(table.current).toMatchObject({ closed: true, matchesFrom: 3 });
   });
 
   it("has no document where the capture's table cannot be read", () => {

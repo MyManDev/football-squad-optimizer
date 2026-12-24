@@ -3,20 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { XRAY_COPY } from "../src/features/league/xray/xrayCopy";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 import { MESSAGES } from "../src/i18n/messages";
-import {
-  XRAY_ENTRIES,
-  XRAY_LATEST,
-  XRAY_NOW,
-  xrayBundle,
-  xrayCalendar,
-  xrayFigures,
-  xrayLive,
-  xrayTable,
-} from "../src/testSupport/xrayLeague";
+import { XRAY_LATEST } from "../src/testSupport/xrayLeague";
 import { atRest } from "./atRest";
-import { axeViolations } from "./axeViolations";
-import { closedWeek, LISTED, MARKED } from "./liveWeek";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
+import { blocking, serveXrayLeague as serve } from "./xrayLeague";
 
 /**
  * Lig Röntgeni over a synthetic league (`testSupport/xrayLeague.ts`): the published example
@@ -30,80 +20,6 @@ const copy = XRAY_COPY.tr;
 const shell = MESSAGES.tr;
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const ADDRESS = `/league/${LEAGUE}/xray`;
-const BLOCKING = new Set(["critical", "serious"]);
-
-/**
- * The league, its calendar and table, the capture's player figures unless `figures` is
- * false, and the forwarder's two routes the page reads.
- */
-async function serve(page: Page, { figures = true } = {}) {
-  await page.clock.install({ time: XRAY_NOW });
-  await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
-  await closedWeek(page, xrayCalendar(), xrayTable());
-  if (figures) {
-    await page.route(/\/data\/device\/[^/]+\/player-figures\.json/, (route) =>
-      route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({
-          contract_version: "provisional_league_ui_v1",
-          generated_at_utc: "2026-08-24T08:00:00Z",
-          source_kind: "live",
-          // The directory names the table under the example league's capture.
-          payload: { ...xrayFigures(), source_snapshot_id: LISTED.source_snapshot_id },
-        }),
-      }),
-    );
-  }
-  const asked: string[] = [];
-  await page.route("**/api/v1/fpl/**", (route) => {
-    const { pathname, searchParams } = new URL(route.request().url());
-    const path = pathname.replace("/api/v1/fpl", "");
-    asked.push(`${path}${searchParams.size > 0 ? `?${searchParams}` : ""}`);
-    const bundle = path.match(/^\/entry\/(\d+)\/bundle$/);
-    if (bundle !== null && XRAY_ENTRIES.includes(Number(bundle[1]))) {
-      const document = xrayBundle(Number(bundle[1]), Number(searchParams.get("gw")));
-      return route.fulfill({ headers: MARKED, body: JSON.stringify(document) });
-    }
-    if (path === "/squads") {
-      // Each entry's picks of the week, as its bundle of the table gameweek after names them.
-      const gameweek = Number(searchParams.get("gw"));
-      const squads = searchParams
-        .get("entries")!
-        .split(",")
-        .map((entry) => ({
-          entry: Number(entry),
-          status: "ok",
-          copy: "hit",
-          picks: xrayBundle(Number(entry), gameweek + 1).picks[0],
-        }));
-      return route.fulfill({
-        headers: MARKED,
-        body: JSON.stringify({
-          contract_version: "fpl_week_squads_v1",
-          gameweek,
-          source_time: "2026-08-25T10:00:00Z",
-          squads,
-        }),
-      });
-    }
-    const live = path.match(/^\/live\/(\d+)$/);
-    if (live !== null) {
-      return route.fulfill({ headers: MARKED, body: JSON.stringify(xrayLive(Number(live[1]))) });
-    }
-    return route.fulfill({ status: 404, headers: MARKED, body: '{"error":"not_found"}' });
-  });
-  return asked;
-}
-
-async function blocking(page: Page) {
-  await atRest(page);
-  return (await axeViolations(page))
-    .filter((violation) => BLOCKING.has(violation.impact ?? ""))
-    .map((violation) => ({
-      id: violation.id,
-      targets: violation.nodes.slice(0, 3).map((node) => node.target.join(" ")),
-    }));
-}
 
 async function chooseTab(page: Page, name: string) {
   // The tab is kept in the address, so the radio is checked a turn after the click.
