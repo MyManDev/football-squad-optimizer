@@ -6,12 +6,14 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { STANDINGS_EXAMPLES } from "../../../fixtures/forwarder";
 import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
+import { stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import { claimIn, forgetIdentity } from "../../../testSupport/league";
 import {
   XRAY_CAPTURE,
@@ -63,7 +65,14 @@ function mount({ tree = true }: { tree?: boolean } = {}) {
   client.setQueryData(FIXTURES_QUERY.queryKey, xrayCalendar());
   const page = (
     <ForwardedXrayPage>
-      <XrayPage dependencies={{ forwarder, now: () => XRAY_NOW, figures: async () => null }} />
+      <XrayPage
+        dependencies={{
+          forwarder,
+          now: () => XRAY_NOW,
+          figures: async () => null,
+          players: async () => null,
+        }}
+      />
     </ForwardedXrayPage>
   );
   render(
@@ -113,9 +122,16 @@ describe("Lig Röntgeni in a league the site does not publish", () => {
     expect(forwarder.entryBundle).not.toHaveBeenCalled();
   });
 
-  it("says the squads cannot be read where no capture's table stands above the page", () => {
+  it("says the squads cannot be read where no capture's table stands above the page, and reads the directory again when asked", async () => {
+    const fetcher = stubFetchByUrl([]);
     const forwarder = mount({ tree: false });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(XRAY_COPY.tr.unreadable);
+    expect(fetcher).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Yeniden oku" }));
+    expect(fetcher.mock.calls.map(([url]) => url)).toContainEqual(
+      expect.stringMatching(/data\/leagues\.json$/),
+    );
     expect(forwarder.entryBundle).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

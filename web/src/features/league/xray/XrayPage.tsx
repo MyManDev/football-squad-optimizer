@@ -45,6 +45,7 @@ export function XrayPage({ dependencies }: { dependencies?: XrayDependencies } =
   const [asked, setAsked] = useState<number | null>(null);
   const data = useXrayWeek(asked, dependencies, tab !== "forecast", claimed);
   const { week, latest } = data;
+  const tableWeek = data.table.document?.gameweek ?? null;
 
   const chooseTab = (next: Tab) => {
     const params = new URLSearchParams(search);
@@ -117,10 +118,16 @@ export function XrayPage({ dependencies }: { dependencies?: XrayDependencies } =
             {messages.leagueMembers.retryPublishedRead}
           </button>
         </EmptyState>
-      ) : data.status === "unavailable" || week === null ? (
+      ) : data.status === "unavailable" || week === null || tableWeek === null ? (
         <EmptyState title={copy.unreadable} />
       ) : tab === "ownership" ? (
-        <OwnershipTab rows={rows} total={total} week={week} codes={data.clubCodes} />
+        <OwnershipTab
+          rows={rows}
+          total={total}
+          week={week}
+          tableWeek={tableWeek}
+          codes={data.clubCodes}
+        />
       ) : tab === "favourites" ? (
         <FavouritesTab
           rows={rows}

@@ -13,16 +13,31 @@ export function teamNumberIn(typed: string): number | null {
   return /^\d+$/.test(trimmed) && Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+/** The letters that carry no accent to take off, as a keyboard without them writes them. */
+const PLAIN: Readonly<Record<string, string>> = {
+  ı: "i",
+  ø: "o",
+  đ: "d",
+  ð: "d",
+  ł: "l",
+  ß: "ss",
+  æ: "ae",
+  œ: "oe",
+  þ: "th",
+};
+
 /**
- * A name as it is compared: without case, accents or doubled spaces, so "isik" finds "Işık"
- * and "ozgur" finds "Özgür" on a keyboard that has neither letter.
+ * A name as it is compared: without case, accents, apostrophes or doubled spaces, so "isik"
+ * finds "Işık", "ozgur" finds "Özgür" and "odegaard" finds "Ødegaard" on a keyboard that has
+ * none of these letters, and "O’Reilly" finds "O'Reilly" on a phone, which types the curly one.
  */
 export function foldedName(text: string): string {
   return text
-    .replace(/[ıİ]/g, "i")
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
+    .replace(/[ıøđðłßæœþ]/g, (letter) => PLAIN[letter]!)
+    .replace(/['‘’ʼ]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
