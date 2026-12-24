@@ -12,7 +12,8 @@
  *   points include it, the return of what the flagged players lose to the group's fit players
  *   (`src/squadopt/prediction/appearance_return.py`, restated in `returnedPoints`). A group no
  *   newer status changes keeps its published points. The solver's integers are derived from
- *   the new points by the server's own scaling and rounding.
+ *   the new points by the server's own scaling and rounding. A club with no match this week
+ *   has its players' next-match points taken again the same way, from their own stated pairs.
  * - A player whose price moved gets the new price; a held one gets the game's selling rule on
  *   what was paid where the block carries it, and otherwise never more than his price.
  *
@@ -41,6 +42,11 @@ export interface CapturedAvailability {
   players: Record<string, number>;
   /** Every player's stated points and appearance chance, before both steps; absent without a handoff. */
   stated?: Record<string, [number, number | null]>;
+  /**
+   * The same pair for the next-match points of each player whose club has no match this week;
+   * absent where no player has one.
+   */
+  stated_next_match?: Record<string, [number, number | null]>;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -69,18 +75,24 @@ export function capturedAvailability(document: DevicePlanDocument): CapturedAvai
     if (!share(multiplier) || multiplier >= 1) return null;
   }
   if (block.stated !== undefined) {
-    if (!record(block.stated)) return null;
-    for (const row of Object.values(block.stated)) {
-      if (
-        !Array.isArray(row) ||
-        row.length !== 2 ||
-        !points(row[0]) ||
-        !(row[1] === null || share(row[1]))
-      )
-        return null;
-    }
+    if (!pairs(block.stated)) return null;
   } else if (block.appearance_return) return null;
+  if (block.stated_next_match !== undefined && !pairs(block.stated_next_match)) return null;
   return block as unknown as CapturedAvailability;
+}
+
+/** Stated rows by player id: each a pair of points and a chance, the chance null where none. */
+function pairs(rows: unknown): boolean {
+  return (
+    record(rows) &&
+    Object.values(rows).every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length === 2 &&
+        points(row[0]) &&
+        (row[1] === null || share(row[1])),
+    )
+  );
 }
 
 /**
@@ -204,29 +216,64 @@ function groupOf(player: DevicePlanPlayer): string {
   return `${player.team}\u0000${player.position === "GK" ? "GK" : "outfield"}`;
 }
 
+/** The capture's multiplier of each player, and the one his newest status gives. */
+function multipliers(captured: CapturedAvailability, byCode: ReadonlyMap<number, FplPlayer>) {
+  const then = (player: DevicePlanPlayer) => captured.players[String(player.id)] ?? 1;
+  const now = (player: DevicePlanPlayer) => {
+    const row = byCode.get(player.id);
+    return row === undefined ? then(player) : availabilityShare(row, captured.multiplier_floor);
+  };
+  return { then, now };
+}
+
 /** Each player's points under the newest word, by index; undefined where they stand. */
 function newerPoints(
   document: DevicePlanDocument,
   captured: CapturedAvailability,
   byCode: ReadonlyMap<number, FplPlayer>,
 ): Array<number | undefined> {
-  const then = (player: DevicePlanPlayer) => captured.players[String(player.id)] ?? 1;
-  const now = (player: DevicePlanPlayer) => {
-    const row = byCode.get(player.id);
-    return row === undefined ? then(player) : availabilityShare(row, captured.multiplier_floor);
-  };
-  const result: Array<number | undefined> = document.players.map(() => undefined);
   const stated = captured.stated;
-  if (stated === undefined) {
-    // The opening week: no stated numbers, so the ratio of the two multipliers, and nothing
-    // for a player the capture ruled out.
-    document.players.forEach((player, index) => {
-      const before = then(player);
-      const after = now(player);
-      if (after !== before && before > 0) result[index] = (player.expected_points / before) * after;
-    });
-    return result;
-  }
+  if (stated !== undefined) return regrouped(document, captured, byCode, stated);
+  // The opening week: no stated numbers, so the ratio of the two multipliers, and nothing for a
+  // player the capture ruled out.
+  const { then, now } = multipliers(captured, byCode);
+  const result: Array<number | undefined> = document.players.map(() => undefined);
+  document.players.forEach((player, index) => {
+    const before = then(player);
+    const after = now(player);
+    if (after !== before && before > 0) result[index] = (player.expected_points / before) * after;
+  });
+  return result;
+}
+
+/**
+ * Each next-match number under the newest word, by index; undefined where it stands. Only a
+ * club with no match this week has them, and every one of its players.
+ */
+function newerNextMatch(
+  document: DevicePlanDocument,
+  captured: CapturedAvailability,
+  byCode: ReadonlyMap<number, FplPlayer>,
+): Array<number | undefined> {
+  const stated = captured.stated_next_match;
+  return stated === undefined
+    ? document.players.map(() => undefined)
+    : regrouped(document, captured, byCode, stated);
+}
+
+/**
+ * The numbers of every group the newest word changes, taken again from `stated` through the
+ * capture's two steps, by index; undefined in a group it leaves alone, and in a group not every
+ * player of which has a stated pair.
+ */
+function regrouped(
+  document: DevicePlanDocument,
+  captured: CapturedAvailability,
+  byCode: ReadonlyMap<number, FplPlayer>,
+  stated: Record<string, [number, number | null]>,
+): Array<number | undefined> {
+  const { then, now } = multipliers(captured, byCode);
+  const result: Array<number | undefined> = document.players.map(() => undefined);
   const changed = new Set(
     document.players.filter((player) => now(player) !== then(player)).map(groupOf),
   );
@@ -280,6 +327,8 @@ export function withLivePlayers(
   const byCode = new Map(word.players.map((row) => [row.code, row]));
   const captured = capturedAvailability(document);
   const recomputed = captured === null ? null : newerPoints(document, captured, byCode);
+  const nextMatch = captured === null ? null : newerNextMatch(document, captured, byCode);
+  let nextMoved = false;
   const prices = new Map<number, number>();
   const players = document.players.map((player, index) => {
     let next = player;
@@ -301,9 +350,21 @@ export function withLivePlayers(
       next = withPoints(next, value, document);
       changes.points.push(player.id);
     }
+    // This week's points of such a player stay nought; only the number his later weeks are
+    // read from moves, so he is not counted among this week's changes.
+    const later = nextMatch?.[index];
+    const published = player.next_match_expected_points;
+    if (
+      later !== undefined &&
+      published !== undefined &&
+      Math.abs(later - published) > 1e-9 * Math.max(1, Math.abs(published))
+    ) {
+      next = { ...next, next_match_expected_points: later };
+      nextMoved = true;
+    }
     return next;
   });
-  if (changes.points.length === 0 && changes.prices.length === 0) {
+  if (changes.points.length === 0 && changes.prices.length === 0 && !nextMoved) {
     return { document, entry, changes };
   }
   let sell = entry.sell_tenths;

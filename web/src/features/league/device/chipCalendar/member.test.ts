@@ -109,12 +109,23 @@ describe("what the calendar asks the device for", () => {
     });
   });
 
-  it("is nothing while a club has no match this week, or the list lacks one of the weeks", () => {
+  it("reads a club with no match this week from one match, by its matches in each week", () => {
     const blank = fixtures({ even: true });
     blank.gameweeks.find((week) => week.gameweek === 16)!.fixtures.pop();
-    expect(ask({ bboost: open(19) }, 16, blank)).toBeNull();
-    // The week after it can be asked about again.
-    expect(ask({ bboost: open(19) }, 17, blank)).not.toBeNull();
+    expect(ask({ bboost: open(19) }, 16, blank)).toEqual({
+      chips: ["bboost"],
+      weeks: [16, 17, 18, 19],
+      shares: { Gamma: [0, 1, 1, 1], Delta: [0, 1, 1, 1] },
+      idle: ["Gamma", "Delta"],
+    });
+    // The week after it is a week like any other.
+    expect(ask({ bboost: open(19) }, 17, blank)).toEqual({
+      chips: ["bboost"],
+      weeks: [17, 18, 19],
+    });
+  });
+
+  it("is nothing while the list lacks one of the weeks", () => {
     const short = fixtures({ even: true });
     short.gameweeks.pop();
     expect(ask({ bboost: open(19) }, 16, short)).toBeNull();
@@ -258,6 +269,75 @@ describe("a member's calendar", () => {
       )!.inputs.transfers.worth;
     expect([0, 1, 2, 5].map(worth({}))).toEqual([0, 0, 2.9, 2.9 + 2.48 + 2.11 + 1.65]);
     expect(worth({ banked_values_scaled: undefined })(5)).toBe(0);
+  });
+
+  it("reads a club with no match this week from its players' next match", () => {
+    const blank = fixtures({ even: true });
+    blank.gameweeks.find((week) => week.gameweek === 16)!.fixtures.pop();
+    const idleQuery: CalendarQuery = {
+      chips: ["3xc"],
+      weeks: [16, 17, 18, 19],
+      shares: { Gamma: [0, 1, 1, 1], Delta: [0, 1, 1, 1] },
+      idle: ["Gamma", "Delta"],
+    };
+    // Gamma and Delta are worth nothing this week, and their next match what they were.
+    const resting = {
+      ...table,
+      players: table.players.map((player) =>
+        ["Gamma", "Delta"].includes(player.team)
+          ? { ...player, expected_points: 0, next_match_expected_points: player.expected_points }
+          : player,
+      ),
+    } as DevicePlanDocument;
+    const way = wayTo(idleQuery);
+    const { inputs } = memberChipCalendar(
+      {
+        table: resting,
+        query: idleQuery,
+        fifteens: {
+          free: 1,
+          held: idleQuery.weeks.map((week) => ({
+            way: way(week, null, null),
+            fifteen: FIFTEEN,
+            paid: 0,
+            left: 1,
+          })),
+          freehit: [],
+          wildcard: [],
+          wildcardBoost: [],
+        },
+      },
+      blank,
+    )!;
+    const gamma = FIFTEEN.find((_, index) => index !== 8 && index % 3 === 1)!;
+    expect([16, 17, 18, 19].map((week) => inputs.points(gamma, week))).toEqual([0, 4, 4, 4]);
+    expect([16, 17].map((week) => inputs.forecast(gamma, week))).toEqual([0, 4]);
+    // A club that plays now keeps this week's points, as before.
+    expect([16, 17].map((week) => inputs.points(101, week))).toEqual([4, 4]);
+    // The table's own shares of an idle club are of one match too.
+    const rated = memberChipCalendar(
+      {
+        table: {
+          ...resting,
+          club_weeks: { gameweeks: [16, 17, 18, 19], clubs: { Gamma: { DEF: [0, 1.5, 1, 0.5] } } },
+        } as DevicePlanDocument,
+        query: idleQuery,
+        fifteens: {
+          free: 1,
+          held: idleQuery.weeks.map((week) => ({
+            way: way(week, null, null),
+            fifteen: FIFTEEN,
+            paid: 0,
+            left: 1,
+          })),
+          freehit: [],
+          wildcard: [],
+          wildcardBoost: [],
+        },
+      },
+      blank,
+    )!;
+    expect([16, 17, 18, 19].map((week) => rated.inputs.points(gamma, week))).toEqual([0, 6, 4, 2]);
   });
 
   it("is nothing without every one of its weeks, or with another season's fixtures", () => {

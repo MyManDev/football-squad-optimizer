@@ -5,9 +5,10 @@
  *
  * A player's forecast for a later week is this week's points times the matches his club plays
  * then against the matches it plays now, the rule the longer plans read later weeks by
- * (`squadopt/live/horizon.py`). What he is worth in it also weighs whom the club meets and
- * where, as the table's own `club_weeks` state it (`squadopt/application/club_weeks.py`); a
- * table without them counts the matches alone.
+ * (`squadopt/live/horizon.py`). A club with no match now is read from one match: its players'
+ * `next_match_expected_points` times its matches then. What he is worth in it also weighs whom
+ * the club meets and where, as the table's own `club_weeks` state it
+ * (`squadopt/application/club_weeks.py`); a table without them counts the matches alone.
  *
  * A first half's calendar starts once its last week is in reach, and gives every chip a week.
  * A second half's starts with the half: a chip can be kept for a week past its own
@@ -17,7 +18,7 @@
 import type { FixturesPayload } from "../../../fixtures/types";
 import { heldChips, LAST_GAMEWEEK } from "../../chipShape";
 import type { EntrySquad } from "../../types";
-import type { DevicePlanDocument } from "../types";
+import type { DevicePlanDocument, DevicePlanPlayer } from "../types";
 import {
   fifteenWorth,
   ratedPlans,
@@ -42,9 +43,9 @@ const MOST_SOLVES = 45;
  * What to ask the device for: every chip the member holds, over the weeks to place them in.
  * Null with no chip to place, while the last week to play them is further than a calendar
  * reaches and nothing is known to keep them for (placing them all inside its weeks would spend
- * chips the season still has time for), without a fixture list that holds every one of the
- * weeks, and while a club has no match this week: its players have no points now for a later
- * week to be read from.
+ * chips the season still has time for), and without a fixture list that holds every one of the
+ * weeks. A club with no match this week is `idle`: its players are worth nothing now, and a
+ * later week reads them from their next match, by the club's matches in it.
  */
 export function calendarQuery(
   squad: Pick<EntrySquad, "chips" | "gameweek" | "season">,
@@ -63,18 +64,20 @@ export function calendarQuery(
       return null;
     }
     const matches = [...clubMatches(fixtures, weeks)];
-    if (matches.some(([, counts]) => counts[0] === 0)) return null;
-    const uneven = matches.filter(([, counts]) => counts.some((count) => count !== counts[0]));
+    const idle = matches.filter(([, counts]) => counts[0] === 0);
+    const uneven = matches.filter(
+      ([, counts]) => counts[0] !== 0 && counts.some((count) => count !== counts[0]),
+    );
+    const shares = Object.fromEntries([
+      ...uneven.map(([club, counts]) => [club, counts.map((count) => count / counts[0]!)]),
+      // One match is what an idle club's players are read from, so its weeks are its matches.
+      ...idle.map(([club, counts]) => [club, [...counts]]),
+    ]) as Record<string, number[]>;
     return {
       chips: held.map((chip) => chip.name),
       weeks,
-      ...(uneven.length > 0
-        ? {
-            shares: Object.fromEntries(
-              uneven.map(([club, counts]) => [club, counts.map((count) => count / counts[0]!)]),
-            ),
-          }
-        : {}),
+      ...(Object.keys(shares).length > 0 ? { shares } : {}),
+      ...(idle.length > 0 ? { idle: idle.map(([club]) => club) } : {}),
       ...(closed.length > 0
         ? { opens: Object.fromEntries(closed.map(({ name, opens }) => [name, opens])) }
         : {}),
@@ -170,22 +173,30 @@ export function memberChipCalendar(
     : undefined;
   const ahead = weeks.map(({ gameweek }) => gameweek);
   const matches = clubMatches(fixtures, ahead);
-  /** A club's matches in a week over its matches now, as the device solved the calendar's own. */
+  const idle = new Set(query.idle ?? []);
+  /**
+   * A club's matches in a week over its matches now, as the device solved the calendar's own;
+   * an idle club's matches in it, since one match is what its players are read from.
+   */
   const shareOf = (club: string, gameweek: number): number => {
     const index = query.weeks.indexOf(gameweek);
     if (index >= 0) return query.shares?.[club]?.[index] ?? 1;
     const counts = matches.get(club);
+    if (idle.has(club)) return counts?.[ahead.indexOf(gameweek)] ?? 0;
     return counts?.[0] ? counts[ahead.indexOf(gameweek)]! / counts[0] : 0;
   };
+  /** What a share multiplies: this week's points, or an idle club's next match. */
+  const basis = (player: DevicePlanPlayer): number =>
+    idle.has(player.team) ? (player.next_match_expected_points ?? 0) : player.expected_points;
   const forecast: CalendarInputs["forecast"] = (id, gameweek) => {
     const player = players.get(id);
-    return player === undefined ? 0 : player.expected_points * shareOf(player.team, gameweek);
+    return player === undefined ? 0 : basis(player) * shareOf(player.team, gameweek);
   };
   const points: CalendarInputs["points"] = (id, gameweek) => {
     const player = players.get(id);
     const share =
       player && rated?.clubs[player.team]?.[player.position]?.[rated.gameweeks.indexOf(gameweek)];
-    return share === undefined ? forecast(id, gameweek) : player!.expected_points * share;
+    return share === undefined ? forecast(id, gameweek) : basis(player!) * share;
   };
   const positions = new Map(
     table.players.map((player) => [player.id, player.position as Position]),

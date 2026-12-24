@@ -313,7 +313,9 @@ that document and changes the shared table in two ways, and nothing else:
   changed player's `coefficients` and `top100_scaled` are derived from his new points by the
   server's scaling and rounding. Without `stated` (the opening week) a changed player's
   points are scaled by the ratio of the two multipliers, and a player the capture ruled out
-  stays at 0.
+  stays at 0. A player whose club has no match this week has his `next_match_expected_points`
+  taken again the same way from `stated_next_match`, in the groups a newer status changes; his
+  points this week stay 0, and he is not counted among the week's changed players.
 - A player's `buy_tenths` becomes his newer price, and a held player's sale price is the
   game's selling rule on `purchase_tenths` at that price where the block carries them.
 
