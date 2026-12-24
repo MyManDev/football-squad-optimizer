@@ -1,11 +1,11 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-23T02:05:16Z",
+  "generated_at_utc": "2026-12-24T02:05:24Z",
   "source_kind": "live",
   "payload": {
     "contract_version": "player_figures_v1",
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261223T020105Z-2952b753f4e9",
+    "source_snapshot_id": "fpl-live-20261224T020115Z-523233b38c87",
     "players": [
       {
         "element_id": 1,
@@ -25,7 +25,7 @@
       {
         "element_id": 4,
         "total_points": 85,
-        "selected_by_tenths": 308
+        "selected_by_tenths": 309
       },
       {
         "element_id": 5,
@@ -45,7 +45,7 @@
       {
         "element_id": 8,
         "total_points": 65,
-        "selected_by_tenths": 385
+        "selected_by_tenths": 382
       },
       {
         "element_id": 9,
@@ -70,7 +70,7 @@
       {
         "element_id": 13,
         "total_points": 67,
-        "selected_by_tenths": 116
+        "selected_by_tenths": 115
       },
       {
         "element_id": 14,
@@ -80,7 +80,7 @@
       {
         "element_id": 15,
         "total_points": 77,
-        "selected_by_tenths": 199
+        "selected_by_tenths": 200
       },
       {
         "element_id": 16,
@@ -135,7 +135,7 @@
       {
         "element_id": 26,
         "total_points": 65,
-        "selected_by_tenths": 69
+        "selected_by_tenths": 70
       },
       {
         "element_id": 27,
@@ -160,7 +160,7 @@
       {
         "element_id": 31,
         "total_points": 63,
-        "selected_by_tenths": 166
+        "selected_by_tenths": 165
       },
       {
         "element_id": 32,
@@ -260,17 +260,17 @@
       {
         "element_id": 51,
         "total_points": 10,
-        "selected_by_tenths": 6
+        "selected_by_tenths": 7
       },
       {
         "element_id": 52,
         "total_points": 73,
-        "selected_by_tenths": 33
+        "selected_by_tenths": 36
       },
       {
         "element_id": 53,
         "total_points": 75,
-        "selected_by_tenths": 85
+        "selected_by_tenths": 86
       },
       {
         "element_id": 54,
@@ -310,7 +310,7 @@
       {
         "element_id": 61,
         "total_points": 48,
-        "selected_by_tenths": 34
+        "selected_by_tenths": 33
       },
       {
         "element_id": 62,
@@ -345,12 +345,12 @@
       {
         "element_id": 68,
         "total_points": 84,
-        "selected_by_tenths": 350
+        "selected_by_tenths": 344
       },
       {
         "element_id": 69,
         "total_points": 41,
-        "selected_by_tenths": 21
+        "selected_by_tenths": 20
       },
       {
         "element_id": 70,
@@ -400,7 +400,7 @@
       {
         "element_id": 79,
         "total_points": 82,
-        "selected_by_tenths": 300
+        "selected_by_tenths": 294
       },
       {
         "element_id": 80,
@@ -415,12 +415,12 @@
       {
         "element_id": 82,
         "total_points": 63,
-        "selected_by_tenths": 60
+        "selected_by_tenths": 59
       },
       {
         "element_id": 83,
         "total_points": 0,
-        "selected_by_tenths": 1
+        "selected_by_tenths": 2
       },
       {
         "element_id": 84,
@@ -435,17 +435,17 @@
       {
         "element_id": 86,
         "total_points": 73,
-        "selected_by_tenths": 43
+        "selected_by_tenths": 44
       },
       {
         "element_id": 87,
         "total_points": 68,
-        "selected_by_tenths": 65
+        "selected_by_tenths": 66
       },
       {
         "element_id": 88,
         "total_points": 59,
-        "selected_by_tenths": 73
+        "selected_by_tenths": 74
       },
       {
         "element_id": 89,
@@ -480,7 +480,7 @@
       {
         "element_id": 95,
         "total_points": 68,
-        "selected_by_tenths": 42
+        "selected_by_tenths": 45
       },
       {
         "element_id": 96,
@@ -535,7 +535,7 @@
       {
         "element_id": 106,
         "total_points": 46,
-        "selected_by_tenths": 94
+        "selected_by_tenths": 99
       },
       {
         "element_id": 107,
@@ -550,7 +550,7 @@
       {
         "element_id": 109,
         "total_points": 90,
-        "selected_by_tenths": 286
+        "selected_by_tenths": 287
       },
       {
         "element_id": 110,
@@ -565,7 +565,7 @@
       {
         "element_id": 112,
         "total_points": 75,
-        "selected_by_tenths": 201
+        "selected_by_tenths": 199
       },
       {
         "element_id": 113,
@@ -580,7 +580,7 @@
       {
         "element_id": 115,
         "total_points": 105,
-        "selected_by_tenths": 550
+        "selected_by_tenths": 551
       },
       {
         "element_id": 116,
@@ -640,7 +640,7 @@
       {
         "element_id": 127,
         "total_points": 89,
-        "selected_by_tenths": 57
+        "selected_by_tenths": 60
       },
       {
         "element_id": 128,
@@ -715,7 +715,7 @@
       {
         "element_id": 142,
         "total_points": 3,
-        "selected_by_tenths": 29
+        "selected_by_tenths": 28
       },
       {
         "element_id": 143,
@@ -830,17 +830,17 @@
       {
         "element_id": 165,
         "total_points": 48,
-        "selected_by_tenths": 243
+        "selected_by_tenths": 250
       },
       {
         "element_id": 166,
         "total_points": 83,
-        "selected_by_tenths": 305
+        "selected_by_tenths": 303
       },
       {
         "element_id": 167,
         "total_points": 55,
-        "selected_by_tenths": 19
+        "selected_by_tenths": 20
       },
       {
         "element_id": 168,
@@ -870,7 +870,7 @@
       {
         "element_id": 173,
         "total_points": 50,
-        "selected_by_tenths": 61
+        "selected_by_tenths": 60
       },
       {
         "element_id": 174,
@@ -1120,7 +1120,7 @@
       {
         "element_id": 223,
         "total_points": 38,
-        "selected_by_tenths": 33
+        "selected_by_tenths": 32
       },
       {
         "element_id": 224,
@@ -1150,7 +1150,7 @@
       {
         "element_id": 229,
         "total_points": 58,
-        "selected_by_tenths": 110
+        "selected_by_tenths": 111
       },
       {
         "element_id": 230,
@@ -1295,7 +1295,7 @@
       {
         "element_id": 258,
         "total_points": 49,
-        "selected_by_tenths": 9
+        "selected_by_tenths": 8
       },
       {
         "element_id": 259,
@@ -1310,7 +1310,7 @@
       {
         "element_id": 261,
         "total_points": 51,
-        "selected_by_tenths": 10
+        "selected_by_tenths": 9
       },
       {
         "element_id": 262,
@@ -1325,7 +1325,7 @@
       {
         "element_id": 264,
         "total_points": 41,
-        "selected_by_tenths": 3
+        "selected_by_tenths": 2
       },
       {
         "element_id": 265,
@@ -1435,7 +1435,7 @@
       {
         "element_id": 286,
         "total_points": 70,
-        "selected_by_tenths": 66
+        "selected_by_tenths": 65
       },
       {
         "element_id": 287,
@@ -1480,7 +1480,7 @@
       {
         "element_id": 295,
         "total_points": 73,
-        "selected_by_tenths": 24
+        "selected_by_tenths": 23
       },
       {
         "element_id": 296,
@@ -1675,7 +1675,7 @@
       {
         "element_id": 334,
         "total_points": 85,
-        "selected_by_tenths": 153
+        "selected_by_tenths": 154
       },
       {
         "element_id": 335,
@@ -1735,7 +1735,7 @@
       {
         "element_id": 346,
         "total_points": 83,
-        "selected_by_tenths": 289
+        "selected_by_tenths": 291
       },
       {
         "element_id": 347,
@@ -1785,7 +1785,7 @@
       {
         "element_id": 356,
         "total_points": 56,
-        "selected_by_tenths": 120
+        "selected_by_tenths": 119
       },
       {
         "element_id": 357,
@@ -1815,7 +1815,7 @@
       {
         "element_id": 362,
         "total_points": 70,
-        "selected_by_tenths": 86
+        "selected_by_tenths": 88
       },
       {
         "element_id": 363,
@@ -1840,12 +1840,12 @@
       {
         "element_id": 367,
         "total_points": 58,
-        "selected_by_tenths": 54
+        "selected_by_tenths": 55
       },
       {
         "element_id": 368,
         "total_points": 57,
-        "selected_by_tenths": 166
+        "selected_by_tenths": 165
       },
       {
         "element_id": 369,
@@ -1900,7 +1900,7 @@
       {
         "element_id": 379,
         "total_points": 76,
-        "selected_by_tenths": 230
+        "selected_by_tenths": 227
       },
       {
         "element_id": 380,
@@ -1925,7 +1925,7 @@
       {
         "element_id": 384,
         "total_points": 49,
-        "selected_by_tenths": 63
+        "selected_by_tenths": 62
       },
       {
         "element_id": 385,
@@ -1945,7 +1945,7 @@
       {
         "element_id": 388,
         "total_points": 55,
-        "selected_by_tenths": 113
+        "selected_by_tenths": 112
       },
       {
         "element_id": 389,
@@ -2000,12 +2000,12 @@
       {
         "element_id": 399,
         "total_points": 60,
-        "selected_by_tenths": 181
+        "selected_by_tenths": 180
       },
       {
         "element_id": 400,
         "total_points": 44,
-        "selected_by_tenths": 31
+        "selected_by_tenths": 30
       },
       {
         "element_id": 401,
@@ -2135,12 +2135,12 @@
       {
         "element_id": 426,
         "total_points": 86,
-        "selected_by_tenths": 203
+        "selected_by_tenths": 205
       },
       {
         "element_id": 427,
         "total_points": 62,
-        "selected_by_tenths": 113
+        "selected_by_tenths": 112
       },
       {
         "element_id": 428,
@@ -2255,7 +2255,7 @@
       {
         "element_id": 450,
         "total_points": 14,
-        "selected_by_tenths": 1
+        "selected_by_tenths": 0
       },
       {
         "element_id": 451,
@@ -2270,7 +2270,7 @@
       {
         "element_id": 453,
         "total_points": 98,
-        "selected_by_tenths": 247
+        "selected_by_tenths": 248
       },
       {
         "element_id": 454,
@@ -2370,7 +2370,7 @@
       {
         "element_id": 473,
         "total_points": 10,
-        "selected_by_tenths": 11
+        "selected_by_tenths": 10
       },
       {
         "element_id": 474,
@@ -2405,7 +2405,7 @@
       {
         "element_id": 480,
         "total_points": 69,
-        "selected_by_tenths": 151
+        "selected_by_tenths": 149
       },
       {
         "element_id": 481,
@@ -2675,7 +2675,7 @@
       {
         "element_id": 534,
         "total_points": 62,
-        "selected_by_tenths": 25
+        "selected_by_tenths": 26
       },
       {
         "element_id": 535,
@@ -2900,7 +2900,7 @@
       {
         "element_id": 579,
         "total_points": 64,
-        "selected_by_tenths": 49
+        "selected_by_tenths": 48
       },
       {
         "element_id": 580,
@@ -3255,7 +3255,7 @@
       {
         "element_id": 650,
         "total_points": 44,
-        "selected_by_tenths": 4
+        "selected_by_tenths": 3
       },
       {
         "element_id": 651,
