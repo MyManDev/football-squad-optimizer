@@ -619,6 +619,9 @@ that move, using a browser GET and never submitting a solve.
 
 Both browser suites fulfill usage beacons with 204 inside the browser and block writes on
 every origin and path. Service workers are blocked so they cannot bypass the request fence.
+A page visited by the tour or the walk after a deploy has no `navigator.sendBeacon` at all:
+a page that closes sends its last usage readings that way, and no route sees a beacon at
+that moment, so the record would count the visit.
 The injected Cloudflare `POST /cdn-cgi/rum` is counted separately as blocked analytics; its
 transport is omitted from page-health checks because exercising it would write a record.
 It is never forwarded. Any other attempted write fails the check. LLMOPT stops at its empty
@@ -692,6 +695,38 @@ Run the same check from any machine with Node 22 when diagnosing a deployment. N
 ```console
 cd web
 npm run smoke:deployment -- https://deployment.example
+```
+
+## The walk of other leagues after a deploy
+
+The release's tour reads the published league only, and leaves every `/api/v1/` read out of its
+gate. A visitor from any other league reads the game through the forwarder, so
+`.github/workflows/site-walk.yml` walks such leagues after each production deploy (a successful
+dispatched `Deploy Pages` run on the default branch, 90 seconds after it ends) and once a day at
+05:40Z: `web/e2e/site-walk.spec.ts` under `web/playwright.walk.config.ts`, in Turkish on a 1280px
+desktop and in English on a 360px phone. It walks the first published league and two of the
+game's own public leagues, a club league and a country league; the repository secret
+`SITE_WALK_LEAGUES` (ids separated by commas) replaces those two. Before any page,
+`web/e2e/siteWalk.setup.ts` reads one member of each league from the data the site reads (the
+published member list, or the forwarder's first page of standings); a league whose member cannot
+be read fails one check and skips its pages. For each league the walk opens its first page with
+no claim (the "who are you" step, or the table of a league past one page), then every page of the
+tour that belongs to a league, the X-ray and the players page, with the tour's write fence, four
+seconds apart, so that the zone's 50 reads in 10 seconds are not reached. A forwarder answer that
+fails and is not one of its typed refusals or a 429 fails the page there; the week counts as
+closed when the page marks it so (`data-closed-week`); a page that passes on its second look
+does not fail.
+
+Its log is public, so no title or line names a member or a league: addresses lose their ids, each
+id of `SITE_WALK_LEAGUES` is masked, and the issue step keeps only the failing pages' titles,
+their kinds of check and their reasons, with any long number replaced. A walk that finds a
+failing page opens one `site-walk` issue, assigned to `BACKEND_ALERT_ASSIGNEE` when that names a
+login, and fails that run; a later walk whose failing pages or kinds of check differ comments and
+fails again, one that finds the same stays silent, and one that finds none closes it. Run it by
+hand from `web`, or dispatch the workflow, which changes no issue unless `dry_run` is off:
+
+```console
+LIVE_BASE_URL=https://squadopt.mymandev.com npx playwright test --config playwright.walk.config.ts
 ```
 
 ## Exact-artifact manual fallback
