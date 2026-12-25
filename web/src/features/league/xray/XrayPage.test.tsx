@@ -14,6 +14,7 @@ import { DESKTOP_QUERY, PHONE_QUERY } from "../../../design/shell/layout";
 import { mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import { LanguageContext } from "../../../i18n/context";
 import { MESSAGES } from "../../../i18n/messages";
+import { stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import { claimIn, forgetIdentity } from "../../../testSupport/league";
 import {
@@ -99,6 +100,7 @@ function mount({
   calendar = xrayCalendar(),
   now = () => XRAY_NOW,
   figures = async () => null,
+  players = async () => null,
   members = mockLeagueMembersEnvelope,
   viewer = XRAY_ENTRIES[0]!,
   table = xrayTable(),
@@ -111,20 +113,22 @@ function mount({
   now?: () => number;
   /** The read of the capture's player figures; a site that publishes none unless given. */
   figures?: NonNullable<XrayDependencies["figures"]>;
+  /** FPL's newest word on the players; none unless given. */
+  players?: NonNullable<XrayDependencies["players"]>;
   /** The league's member list as its tree answers it. */
   members?: typeof mockLeagueMembersEnvelope;
   /** The member the visitor said they are. */
   viewer?: number;
-  /** The capture's table; its gameweek is the week the capture's totals stop before. */
-  table?: ReturnType<typeof xrayTable>;
+  /** The capture's table, whose gameweek is the week its totals stop before; null: unreadable. */
+  table?: ReturnType<typeof xrayTable> | null;
 } = {}) {
   claimIn(viewer, league.leagueId);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(leagueKeys.members(league.leagueId), members);
-  client.setQueryData(forwardedKeys.table(TABLE), {
-    ...mockLeagueMembersEnvelope,
-    payload: table,
-  });
+  client.setQueryData(
+    forwardedKeys.table(TABLE),
+    table === null ? null : { ...mockLeagueMembersEnvelope, payload: table },
+  );
   client.setQueryData(FIXTURES_QUERY.queryKey, calendar);
   const view = render(
     <QueryClientProvider client={client}>
@@ -138,7 +142,7 @@ function mount({
       >
         <MemoryRouter initialEntries={[address]}>
           <LeagueContext.Provider value={{ league, tree: createLeagueTree(league) }}>
-            <XrayPage dependencies={{ forwarder, now, figures }} />
+            <XrayPage dependencies={{ forwarder, now, figures, players }} />
           </LeagueContext.Provider>
         </MemoryRouter>
       </LanguageContext.Provider>
@@ -175,13 +179,65 @@ describe("Lig Röntgeni", () => {
     expect(first.getByText("10/10")).toBeTruthy();
     expect(first.getByText("£12,9")).toBeTruthy();
     expect(within(rows[19]!).getByText("1/10")).toBeTruthy();
-    // His price, and no points of his (the owner's choice of 2026-12-18).
+    // What the table expects of him in its own gameweek and his price; the points he scored
+    // are not listed (the owner's choice of 2026-12-18).
+    expect(first.getByText("2,00")).toBeTruthy();
     expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
       "Oyuncu",
       "Takım",
       "Değişim",
+      "Beklenen OH3",
       "Fiyat",
     ]);
+  });
+
+  it("draws each player's own expected points, for the table's week whichever week is shown", async () => {
+    const user = userEvent.setup();
+    const table = xrayTable();
+    mount({
+      table: {
+        ...table,
+        players: table.players.map((player) => ({
+          ...player,
+          expected_points: player.element_id! / 8,
+        })),
+      },
+    });
+    await screen.findByRole("table");
+    const expectedOf = (name: string) =>
+      within(playerRows().find((row) => within(row).queryByText(name) !== null)!)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent);
+    // Element 16's 2, and element 11's 1.375 to two decimals.
+    expect(expectedOf("Demir")).toContain("2,00");
+    expect(expectedOf("Player 11")).toContain("1,38");
+    await user.click(screen.getByRole("button", { name: "Önceki hafta" }));
+    await screen.findByText("OH1", { selector: "span" });
+    await screen.findByRole("columnheader", { name: "Beklenen OH3" });
+    expect(expectedOf("Player 11")).toContain("1,38");
+  });
+
+  it("takes FPL's newest price while the table's deadline is ahead", async () => {
+    const dearer = async () => ({
+      contract_version: "fpl_players_v1" as const,
+      source_time: "2026-08-25T11:00:00Z",
+      players: [
+        {
+          id: 1,
+          code: 9001,
+          status: "a" as const,
+          chance_of_playing_next_round: null,
+          news: "",
+          news_added: null,
+          now_cost: 131,
+          cost_change_event: 2,
+        },
+      ],
+    });
+    mount({ players: dearer });
+    await screen.findByRole("table");
+    await waitFor(() => expect(within(playerRows()[0]!).getByText("£13,1")).toBeTruthy());
+    expect(within(playerRows()[0]!).queryByText("£12,9")).toBeNull();
   });
 
   it("draws the count as a bar as long as the teams holding the player", async () => {
@@ -253,14 +309,20 @@ describe("Lig Röntgeni", () => {
     expect(within(playerRows()[0]!).getByText(/0\.7%/)).toBeTruthy();
   });
 
-  it("carries the price and the game's share on a phone's card, and no points", async () => {
+  it("carries the expected points, the price and the game's share on a phone's card", async () => {
     screenWhere(PHONE_QUERY);
     const { container } = mount({ figures: published });
     const opener = await screen.findByRole("button", { name: /Demir/ });
     const card = within(opener.closest("li")!);
     await card.findByText("Oyun sahipliği");
     expect(card.getByText("%11,2")).toBeTruthy();
-    expect(card.getByText("Fiyat")).toBeTruthy();
+    expect(card.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Beklenen OH3",
+      "Fiyat",
+      "Oyun sahipliği",
+    ]);
+    expect(card.getByText("2,00")).toBeTruthy();
+    // The points he scored stay off the card.
     expect(card.queryByText("Sezon")).toBeNull();
     expect(card.queryByText("152")).toBeNull();
     expect(container.textContent).not.toMatch(AS_A_CHANCE);
@@ -461,6 +523,19 @@ describe("Lig Röntgeni", () => {
     expect(within(playerRows()[0]!).getByText("10/10")).toBeTruthy();
   });
 
+  it("says so where the capture's table could not be read, and reads it again on request", async () => {
+    const fetcher = stubFetchByUrl([]);
+    const forwarder = spied();
+    mount({ forwarder, table: null });
+    await screen.findByText(copy.unreadable);
+    expect(forwarder.entryBundle).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Yeniden oku" }));
+    expect(fetcher.mock.calls.map(([url]) => url)).toContainEqual(
+      expect.stringContaining(TABLE.path),
+    );
+    vi.unstubAllGlobals();
+  });
+
   it("does not count a member with no squad that week among the league's teams", async () => {
     const forwarder = spied();
     const real = xrayForwarder().entryBundle;
@@ -575,6 +650,7 @@ describe("Lig Röntgeni", () => {
       "Player",
       "Teams",
       "Change",
+      "Expected GW3",
       "Price",
     ]);
     expect(screen.getAllByRole("radio").map((radio) => radio.parentElement!.textContent)).toEqual([

@@ -1,0 +1,39 @@
+/* The position filter and the search: side by side where the row holds both, one under the
+   other where it does not. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.controls > fieldset {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 26rem;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+}
+
+/* The field's only visible name. Some browsers draw it half through, hence the opacity. */
+.search::placeholder {
+  color: var(--color-text-faint);
+  opacity: 1;
+}
+
+/* Under 16px, iPhone Safari zooms the page in when this control takes focus (tokens.css). */
+@media (max-width: 599.98px) {
+  .search {
+    font-size: max(16px, 1em);
+  }
+}

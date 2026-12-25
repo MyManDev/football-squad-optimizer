@@ -90,7 +90,7 @@ function MemberList({ title, members }: { title: string; members: readonly XrayM
 }
 
 /** Who holds a player and who does not, each by manager and team. */
-export function Holders({ row }: { row: OwnershipRow }) {
+export function Holders({ row }: { row: Pick<OwnershipRow, "holders" | "others"> }) {
   const copy = XRAY_COPY[useLanguage().language];
   return (
     <div className={styles.holders}>

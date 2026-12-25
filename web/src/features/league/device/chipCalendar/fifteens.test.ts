@@ -251,3 +251,41 @@ describe("weeks in which clubs play unlike matches", () => {
     expect(seen[0]).toBeCloseTo(whole.ObjectiveValue, 6);
   }, 60_000);
 });
+
+describe("a club with no match in the week being decided", () => {
+  const clubs = [...new Set(document.players.map((player) => player.team))];
+  const idle = new Set(clubs.slice(0, Math.floor(clubs.length / 2)));
+  const of = (id: number) => players.get(id)!;
+  /** Their players are worth nothing now, and their next match what the example says. */
+  const resting = {
+    ...document,
+    players: document.players.map((player) =>
+      idle.has(player.team)
+        ? {
+            ...player,
+            expected_points: 0,
+            coefficients: [0, 0, 0] as [number, number, number],
+            next_match_expected_points: player.expected_points,
+          }
+        : player,
+    ),
+  } as DevicePlanDocument;
+  const query: CalendarQuery = {
+    chips: ["freehit"],
+    weeks: [16, 17],
+    shares: Object.fromEntries([...idle].map((club) => [club, [0, 1]])),
+    idle: [...idle],
+  };
+
+  it("is read from its next match in the weeks after, and not before", () => {
+    const solved = solveFifteens(highs, resting, entry, query, held);
+    const free = new Map(solved.freehit);
+    const count = (week: number) => free.get(week)!.filter((id) => idle.has(of(id).team)).length;
+    // Nobody worth anything plays for them this week; the next week they are themselves again.
+    expect(count(17)).toBeGreaterThan(count(16));
+    // Without its next match an idle club stays at nothing in the week after too.
+    const unread = solveFifteens(highs, resting, entry, { ...query, idle: [] }, held);
+    const unreadCount = new Map(unread.freehit).get(17)!.filter((id) => idle.has(of(id).team));
+    expect(unreadCount.length).toBeLessThan(count(17));
+  }, 60_000);
+});

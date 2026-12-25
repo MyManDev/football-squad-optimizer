@@ -257,19 +257,19 @@ describe("the picker in front of LIVE", () => {
   });
 });
 
-describe("the picker in front of Lig Röntgeni", () => {
+describe.each(["xray", "players"])("the picker in front of the league's own page %s", (page) => {
   it("starts none of a member's reads for the name a finger lands on", async () => {
     const made = client();
     render(
       <QueryClientProvider client={made}>
         <LanguageProvider initialLanguage="tr">
-          <MemoryRouter initialEntries={[`/league/${LEAGUE}/xray`]}>
+          <MemoryRouter initialEntries={[`/league/${LEAGUE}/${page}`]}>
             <Routes>
               <Route
-                path="/league/:leagueId/xray"
+                path={`/league/:leagueId/${page}`}
                 element={withLeague(
                   <MemberGate>
-                    <h1>Lig Röntgeni</h1>
+                    <h1>{page}</h1>
                   </MemberGate>,
                 )}
               />

@@ -1,11 +1,13 @@
 /**
  * Sahiplik: the league's most-held players, most teams first. Each row is the player, the
- * bar and count of the teams holding him, the change since the week before, his price and,
- * where the capture's player figures are published, the share of all the game's teams that
- * hold him; a column whose figure was not read is not drawn. His points are not shown here
- * (the owner's choice of 2026-12-18). Pressing a player opens who holds him and who does
- * not. On a phone each player is a card, and on a tablet too, whose column is too narrow for
- * the table at its narrow end.
+ * bar and count of the teams holding him, the change since the week before, the points the
+ * table expects of him, his price and, where the capture's player figures are published, the
+ * share of all the game's teams that hold him; a column whose figure was not read is not
+ * drawn. The expected points (the frontend owner's choice of 2026-12-23) are for the table's
+ * own gameweek, so their heading names it: the week shown has been played. The points he
+ * scored are not shown here (the owner's choice of 2026-12-18). Pressing a player opens who
+ * holds him and who does not. On a phone each player is a card, and on a tablet too, whose
+ * column is too narrow for the table at its narrow end.
  */
 
 import { Fragment, useState } from "react";
@@ -13,24 +15,24 @@ import { Fragment, useState } from "react";
 import { useShellLayout } from "../../../design/shell/layout";
 import { useLanguage } from "../../../i18n/context";
 import type { ClubCodes } from "../../../lib/clubs";
-import { FixtureChoice } from "../../fixtures/FixtureChoice";
-import type { Position } from "../../liveScore/weekLive";
+import { points } from "../../../lib/format";
 import { DisclosureIcon } from "../components/memberIcons";
 import { priceText } from "../components/plateFacts";
+import { PlayerListControls } from "../components/PlayerListControls";
+import type { PositionChoice } from "../components/positions";
 import { useOpenRows } from "../components/useOpenRows";
 import { foldedName } from "../pages/memberSearch";
 import { ownedShare } from "./playerFigures";
 import { XRAY_COPY } from "./xrayCopy";
-import { listedRows, POSITIONS, type OwnershipRow } from "./xrayModel";
+import { listedRows, type OwnershipRow } from "./xrayModel";
 import { CountChange, Holders, PlayerName, TeamsBar } from "./XrayParts";
 import styles from "./XrayPage.module.css";
-
-type PositionChoice = Position | "all";
 
 export function OwnershipTab({
   rows,
   total,
   week,
+  tableWeek,
   codes,
 }: {
   /** Every held player of the week, most teams first. */
@@ -38,6 +40,8 @@ export function OwnershipTab({
   /** The league's teams that week. */
   total: number;
   week: number;
+  /** The gameweek the players' expected points are for. */
+  tableWeek: number;
   codes: ClubCodes;
 }) {
   const { language, locale, messages } = useLanguage();
@@ -46,12 +50,13 @@ export function OwnershipTab({
   const [position, setPosition] = useState<PositionChoice>("all");
   const [sought, setSought] = useState("");
   const fold = useOpenRows();
-  const listed = listedRows(rows, position === "all" ? null : position, sought, foldedName);
+  const listed = listedRows(rows, position, sought, foldedName);
   // A column stands when the week's rows carry its figure.
   const withChange = rows.some((row) => row.change !== null);
   const withGameOwned = rows.some((row) => row.gameOwnedTenths !== null);
   const weekLabel = messages.common.gameweekShort(week);
-  const columns = 3 + (withChange ? 1 : 0) + (withGameOwned ? 1 : 0);
+  const expectedLabel = `${copy.expected} ${messages.common.gameweekShort(tableWeek)}`;
+  const columns = 4 + (withChange ? 1 : 0) + (withGameOwned ? 1 : 0);
 
   const opener = (row: OwnershipRow, detailsId: string) => {
     const open = fold.isOpen(row.player.elementId);
@@ -72,35 +77,14 @@ export function OwnershipTab({
 
   return (
     <section className={styles.tab} aria-label={copy.ownership} data-zone="xray-ownership">
-      <div className={styles.controls}>
-        <FixtureChoice<PositionChoice>
-          legend={copy.positionLegend}
-          name="xray-position"
-          options={[
-            { value: "all", label: copy.allPositions },
-            ...POSITIONS.map((code) => ({
-              value: code,
-              label: messages.positionCodes[code],
-              title: messages.positions[code],
-            })),
-          ]}
-          value={position}
-          onChange={setPosition}
-        />
-        <input
-          type="search"
-          className={styles.search}
-          aria-label={copy.search}
-          placeholder={copy.search}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="search"
-          value={sought}
-          onChange={(event) => setSought(event.target.value)}
-        />
-      </div>
+      <PlayerListControls
+        name="xray-position"
+        copy={copy}
+        position={position}
+        onPosition={setPosition}
+        sought={sought}
+        onSought={setSought}
+      />
 
       {rows.some((row) => row.mine) ? (
         <p className={styles.legend}>
@@ -121,6 +105,10 @@ export function OwnershipTab({
                   {row.change !== null ? <CountChange change={row.change} /> : null}
                 </div>
                 <dl className={styles.cardFigures}>
+                  <div>
+                    <dt>{expectedLabel}</dt>
+                    <dd className="num">{points(row.player.expectedPoints, 2, locale)}</dd>
+                  </div>
                   <div>
                     <dt>{copy.price}</dt>
                     <dd className="num">{priceText(row.player.priceTenths, locale)}</dd>
@@ -155,11 +143,14 @@ export function OwnershipTab({
                   {copy.change}
                 </th>
               ) : null}
+              <th scope="col" className={styles.wideColumn}>
+                {expectedLabel}
+              </th>
               <th scope="col" className={styles.figureColumn}>
                 {copy.price}
               </th>
               {withGameOwned ? (
-                <th scope="col" className={styles.shareColumn}>
+                <th scope="col" className={styles.wideColumn}>
                   {copy.gameOwnership}
                 </th>
               ) : null}
@@ -180,11 +171,14 @@ export function OwnershipTab({
                         {row.change !== null ? <CountChange change={row.change} /> : null}
                       </td>
                     ) : null}
+                    <td className={`${styles.wideColumn} num`}>
+                      {points(row.player.expectedPoints, 2, locale)}
+                    </td>
                     <td className={`${styles.figureColumn} num`}>
                       {priceText(row.player.priceTenths, locale)}
                     </td>
                     {withGameOwned ? (
-                      <td className={`${styles.shareColumn} num`}>
+                      <td className={`${styles.wideColumn} num`}>
                         {row.gameOwnedTenths !== null ? (
                           <>
                             {/* The sign keeps its ownership label beside it in the page's words. */}

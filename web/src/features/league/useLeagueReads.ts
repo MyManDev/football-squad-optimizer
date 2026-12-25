@@ -36,6 +36,23 @@ export function useLeagueMembers() {
   });
 }
 
+/**
+ * The teams a league's own page counts: its list, or the first page of its table where the
+ * site does not publish the league. There the tree above a member's page lists the page his
+ * team was opened from, and `useLeagueMembers` keeps that list under the league's one key, so
+ * the first page is kept under a key of its own.
+ */
+export function useCountedMembers() {
+  const { league, tree } = useLeague();
+  return useQuery({
+    queryKey: tree.holds.publicTeams
+      ? leagueKeys.firstPage(league.leagueId)
+      : leagueKeys.members(league.leagueId),
+    queryFn: () => tree.members(),
+    ...LEAGUE_READ,
+  });
+}
+
 export function useLeagueScoreboard(enabled = true) {
   const { league, tree } = useLeague();
   return useQuery({

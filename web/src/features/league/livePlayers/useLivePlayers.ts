@@ -7,11 +7,12 @@ import { defaultRead, livePlayers } from "./livePlayers";
 
 /**
  * The players document for a page: null until the first read answers, then read again when the
- * tab comes back after the copy has aged out.
+ * tab comes back after the copy has aged out. Nothing is read while `enabled` is false.
  */
-export function useLivePlayers(read: Read = defaultRead): FplPlayers | null {
+export function useLivePlayers(read: Read = defaultRead, enabled = true): FplPlayers | null {
   const [document, setDocument] = useState<FplPlayers | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     const refresh = () => {
       void livePlayers(read).then((next) => {
@@ -28,6 +29,6 @@ export function useLivePlayers(read: Read = defaultRead): FplPlayers | null {
       alive = false;
       globalThis.document?.removeEventListener("visibilitychange", onVisible);
     };
-  }, [read]);
+  }, [read, enabled]);
   return document;
 }

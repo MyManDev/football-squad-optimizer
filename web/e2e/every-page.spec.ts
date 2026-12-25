@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { PLAYERS_COPY } from "../src/features/league/players/playersCopy";
 import { XRAY_COPY } from "../src/features/league/xray/xrayCopy";
 import { MESSAGES, type Language } from "../src/i18n/messages";
 import { installReplay, readReplay, scenario, type ReplaySet } from "./replay";
@@ -35,6 +36,7 @@ function failureTexts(language: Language): string[] {
   };
   walk(MESSAGES[language]);
   walk(XRAY_COPY[language]);
+  walk(PLAYERS_COPY[language]);
   return [...found];
 }
 

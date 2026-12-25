@@ -37,12 +37,13 @@ export function RowDetailsToggle({
 export function RowDetailsFigures({
   figures,
 }: {
-  figures: ReadonlyArray<{ label: string; value: ReactNode }>;
+  /** `wide`: the figure takes a line of its own. */
+  figures: ReadonlyArray<{ label: string; value: ReactNode; wide?: boolean }>;
 }) {
   return (
     <dl className={styles.figures}>
-      {figures.map(({ label, value }) => (
-        <div key={label}>
+      {figures.map(({ label, value, wide }) => (
+        <div key={label} data-wide={wide || undefined}>
           <dt>{label}</dt>
           <dd className="num">{value}</dd>
         </div>

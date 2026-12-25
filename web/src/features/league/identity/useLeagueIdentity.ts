@@ -66,8 +66,8 @@ export interface LeagueIdentity {
  */
 /**
  * The team number the visitor has claimed in `leagueId`, or null: the claim as stored, read
- * before any roster settles it, for a gate that must look for the member before it can say
- * the roster does not hold them.
+ * before any roster settles it, for a gate that must know whether its rows hold the member
+ * before it hands them over as the roster.
  */
 export function useClaimedEntry(leagueId: number): number | null {
   const claim = useSyncExternalStore(subscribeMemberClaim, readMemberClaim, () => null);

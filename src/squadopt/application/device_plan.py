@@ -234,6 +234,8 @@ def captured_availability(
       all his points.
     - ``stated``: with a handoff, every player's points and appearance chance as the producer
       stated them, the chance null where it modelled none.
+    - ``stated_next_match``: with a handoff that values a club with no match this week at its
+      next match, the same pair for each such player's next-match points; absent otherwise.
     - ``appearance_return``: whether the table's points include the return, exactly when the
       live path applied it.
 
@@ -273,6 +275,21 @@ def captured_availability(
             ]
             for code in codes
         }
+        # A club with no match this week: its next match as the producer stated it, before
+        # the same two steps, so a newer status reaches that number as it reaches this
+        # week's. A key of its own, because a page from before it reads `stated` rows as
+        # pairs and refuses any other length.
+        next_points = handoff.next_match_expected_points
+        if next_points is not None:
+            next_chances = handoff.next_match_appearance_probability or {}
+            block["stated_next_match"] = {
+                str(code): [
+                    float(next_points[code]),
+                    float(next_chances[code]) if code in next_chances else None,
+                ]
+                for code in codes
+                if code in next_points
+            }
     return block
 
 
@@ -416,6 +433,10 @@ def _table_body(
         ]
     )
     coefficients = objective_coefficients(table["expected_points"].tolist(), settings)
+    # A club with no match this week: what one match of its next gameweek is worth to each
+    # of its players, decided as this week's points are. The chip calendar reads a later
+    # week of such a club from it; no plan of this week is chosen on it.
+    next_match = projection.next_match_expected_points or {}
     policy = member_planning_policy(rules, int(inputs.deadline.gameweek))
     weights = tuple(weight for weight in TOP100_WEIGHTS if weight != 0)
     weighted_scaled: dict[int, dict[str, int]] = {}
@@ -500,6 +521,11 @@ def _table_body(
                 "expected_points": float(str(row.expected_points)),
                 # (squad, starter, captain): the server's exact integer coefficients.
                 "coefficients": list(coefficients[index]),
+                **(
+                    {"next_match_expected_points": float(next_match[int(str(row.player_id))])}
+                    if int(str(row.player_id)) in next_match
+                    else {}
+                ),
                 **(
                     {}
                     if top100 is None

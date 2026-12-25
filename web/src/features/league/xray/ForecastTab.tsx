@@ -16,9 +16,12 @@ import { useShellLayout } from "../../../design/shell/layout";
 import { useLanguage } from "../../../i18n/context";
 import { clubCode, type ClubCodes } from "../../../lib/clubs";
 import { points, signedPoints } from "../../../lib/format";
-import { FixtureChoice } from "../../fixtures/FixtureChoice";
-import type { Position } from "../../liveScore/weekLive";
 import { DisclosureIcon } from "../components/memberIcons";
+import { matchingRows } from "../components/matchingRows";
+import { MoreRows } from "../components/MoreRows";
+import { PlayerListControls } from "../components/PlayerListControls";
+import type { PositionChoice } from "../components/positions";
+import { SortHeading } from "../components/SortHeading";
 import { useOpenRows } from "../components/useOpenRows";
 import { foldedName } from "../pages/memberSearch";
 import { SeasonScatter, WeekLines } from "./ForecastCharts";
@@ -27,9 +30,7 @@ import {
   expectedTenths,
   FIRST_ORDER,
   FORECAST_ROWS,
-  listedSeasons,
   orderedSeasons,
-  pressedOrder,
   type Compared,
   type ComparedWeek,
   type ForecastColumn,
@@ -39,10 +40,7 @@ import own from "./ForecastTab.module.css";
 import { useForecast, type Forecast } from "./useForecast";
 import type { XrayDependencies } from "./useXrayWeek";
 import { XRAY_COPY } from "./xrayCopy";
-import { POSITIONS } from "./xrayModel";
 import styles from "./XrayPage.module.css";
-
-type PositionChoice = Position | "all";
 
 /** The row of the viewer's own team among the rows that open, which are players' codes. */
 const SQUAD_ROW = 0;
@@ -103,12 +101,11 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
     [copy.difference, <Difference key="difference" row={row} scale={scale} />],
   ];
 
-  const listed = listedSeasons(
+  const matching = matchingRows(
     orderedSeasons(forecast.players, order, scale),
-    position === "all" ? null : position,
+    position,
     sought,
     foldedName,
-    shown,
   );
   const rows: Row[] = [
     ...(forecast.squad === null
@@ -122,7 +119,7 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
             squad: true,
           },
         ]),
-    ...listed.rows.map((season) => ({
+    ...matching.slice(0, shown).map((season) => ({
       key: season.player.id,
       name: <PlayerLine player={season.player} codes={codes} />,
       label: season.player.name,
@@ -150,39 +147,19 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
     );
   };
   /** A figure's heading: pressing it orders the list by that figure. */
-  const heading = (column: ForecastColumn) => {
-    const active = order.column === column;
-    return (
-      <th
-        scope="col"
-        className={own.figureColumn}
-        aria-sort={active ? (order.descending ? "descending" : "ascending") : undefined}
-      >
-        <button
-          type="button"
-          className={own.sort}
-          data-active={active || undefined}
-          onClick={() => {
-            setOrder(pressedOrder(order, column));
-            setShown(FORECAST_ROWS);
-          }}
-        >
-          <svg
-            className={own.sortMark}
-            data-way={active ? (order.descending ? "down" : "up") : undefined}
-            viewBox="0 0 8 8"
-            width="8"
-            height="8"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M1 2.5 4 5.5 7 2.5" />
-          </svg>
-          {copy[column]}
-        </button>
-      </th>
-    );
-  };
+  const heading = (column: ForecastColumn) => (
+    <SortHeading
+      column={column}
+      order={order}
+      className={own.figureColumn}
+      onOrder={(next) => {
+        setOrder(next);
+        setShown(FORECAST_ROWS);
+      }}
+    >
+      {copy[column]}
+    </SortHeading>
+  );
 
   const weeks = (row: { label: string; weeks: readonly ComparedWeek[] }) => (
     <table className={own.weeks}>
@@ -257,41 +234,20 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
         </div>
 
         <div className={own.list}>
-          <div className={styles.controls}>
-            <FixtureChoice<PositionChoice>
-              legend={copy.positionLegend}
-              name="xray-forecast-position"
-              options={[
-                { value: "all", label: copy.allPositions },
-                ...POSITIONS.map((code) => ({
-                  value: code,
-                  label: messages.positionCodes[code],
-                  title: messages.positions[code],
-                })),
-              ]}
-              value={position}
-              onChange={(next) => {
-                setPosition(next);
-                setShown(FORECAST_ROWS);
-              }}
-            />
-            <input
-              type="search"
-              className={styles.search}
-              aria-label={copy.search}
-              placeholder={copy.search}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="search"
-              value={sought}
-              onChange={(event) => {
-                setSought(event.target.value);
-                setShown(FORECAST_ROWS);
-              }}
-            />
-          </div>
+          <PlayerListControls
+            name="xray-forecast-position"
+            copy={copy}
+            position={position}
+            onPosition={(next) => {
+              setPosition(next);
+              setShown(FORECAST_ROWS);
+            }}
+            sought={sought}
+            onSought={(next) => {
+              setSought(next);
+              setShown(FORECAST_ROWS);
+            }}
+          />
 
           {cards ? (
             <ul className={styles.cards}>
@@ -349,14 +305,11 @@ function ForecastView({ forecast }: { forecast: Forecast }) {
             </table>
           )}
 
-          {listed.more ? (
-            <button
-              type="button"
-              className={own.more}
-              onClick={() => setShown((count) => count + FORECAST_ROWS)}
-            >
-              {copy.more}
-            </button>
+          {matching.length > shown ? (
+            <MoreRows
+              label={copy.more}
+              onPress={() => setShown((count) => count + FORECAST_ROWS)}
+            />
           ) : null}
         </div>
       </div>

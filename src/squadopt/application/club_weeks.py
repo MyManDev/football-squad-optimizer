@@ -94,8 +94,10 @@ def club_weeks(fixtures: FixturesView | None, *, gameweek: int) -> dict[str, obj
     """Every club's coming weeks per position, in shares of its forecast; ``None`` without a basis.
 
     The forecast counts the club's matches this week, so one average match is a share of one
-    for a club that plays once now and of a half for one that plays twice. A blank week is zero,
-    and so is every week of a club that is blank now: its forecast has no match to carry on.
+    for a club that plays once now and of a half for one that plays twice. A blank week is zero.
+    A club that is blank now has no match in its forecast to share out, so its weeks are in
+    shares of one match: what its players' next-match points
+    (``next_match_expected_points``) are multiplied by.
 
     The weeks run to the season's last one: in its second half the calendar keeps a chip for a
     week past the ones it solves, and that week has its opponents too.
@@ -147,7 +149,10 @@ def _club_shares(
     names: Mapping[int, str],
     weeks: list[FixtureGameweekView],
 ) -> dict[str, list[float]]:
-    """One club's weeks per position, each over the matches its forecast for this week counts."""
+    """One club's weeks per position, each over the matches its forecast for this week counts.
+
+    Over one match where it counts none: a club blank this week is read from its next match.
+    """
 
     every = [
         _expected(rating, club, opponent, home=home)
@@ -170,12 +175,10 @@ def _club_shares(
         ]
         for week in weeks
     ]
-    forecast = len(played[0])
+    forecast = len(played[0]) or 1
     return {
         position: [
             round(sum(_match_worth(position, match, average) for match in matches) / forecast, 4)
-            if forecast
-            else 0.0
             for matches in played
         ]
         for position in MATCH_SLOPES

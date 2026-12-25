@@ -408,19 +408,16 @@
   color: var(--color-text);
 }
 
-/* Beside the page (open or as the rail), in a tall enough window, the footer stays at the
-   sidebar's foot, so the language switch is never cut off by the window's edge. In a shorter
-   window, and in the drawer, it stays in the flow. */
+/* Open beside the page, in a tall enough window, the footer stays at the sidebar's foot, so
+   the language switch is never cut off by the window's edge. In a shorter window, in the drawer
+   and in the rail, whose 44 px items would run under it, it stays in the flow. */
 @media (min-height: 800px) {
-  .sidebar:not([data-mode="drawer"]) .footer {
+  .sidebar[data-mode="open"] .footer {
     position: sticky;
     bottom: 0;
     z-index: 1;
-    background: var(--color-surface-2);
-  }
-
-  .sidebar[data-mode="open"] .footer {
     border-top: 1px solid var(--color-line);
+    background: var(--color-surface-2);
   }
 }
 

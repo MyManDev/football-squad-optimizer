@@ -291,3 +291,45 @@ def test_the_readings_candidate_is_decided_without_the_return(tmp_path: Path) ->
     assert table.loc[103, "expected_points"] == pytest.approx(4.0 + 0.6 * 2)
     assert table.loc[103, "appearance_probability"] == 0.6
     assert "appearance_return_contract_version" not in projection.diagnostics
+
+
+def test_the_term_of_one_match_is_added_to_the_next_match(tmp_path: Path) -> None:
+    """A club with no match this week: its next match is completed with the declared term
+    once, at the chance the base states for that match, and this week is unchanged."""
+
+    snapshot = capture(tmp_path)
+    # Three players worth nothing this week, as a club without a match is, with a chance of
+    # nought so the week's own term leaves them there.
+    idle = replace(
+        base(snapshot),
+        expected_points={101: 0.0, 102: 0.0, 103: 0.0, 104: 5.0},
+        appearance_probability={101: 0.0, 102: 0.0, 103: 0.0, 104: 0.7},
+    )
+    original = replace(
+        idle,
+        next_match_expected_points={101: 1.0, 102: 1.5, 103: 2.5},
+        next_match_appearance_probability={101: 0.9, 102: 0.4, 103: 0.6},
+    )
+
+    served = served_handoff(snapshot, original)
+    plain = served_handoff(snapshot, idle)
+
+    assert served.model_version == SERVED
+    assert served.next_match_expected_points is not None
+    # A goalkeeper earns no term.
+    assert served.next_match_expected_points[101] == 1.0
+    assert served.next_match_expected_points[102] == pytest.approx(1.5 + 0.4 * 2)
+    assert served.next_match_expected_points[103] == pytest.approx(2.5 + 0.6 * 2)
+    assert served.next_match_appearance_probability == original.next_match_appearance_probability
+    component: Any = served.diagnostics["defcon_component"]
+    assert component["next_match_term_total"] == pytest.approx(0.4 * 2 + 0.6 * 2)
+    assert dict(served.expected_points) == dict(plain.expected_points)
+    assert plain.next_match_expected_points is None
+    assert "next_match_term_total" not in plain.diagnostics["defcon_component"]  # type: ignore[operator]
+    # The candidate of the reading completes it the same way.
+    candidate = candidate_handoff(snapshot, original, declaration_sha256=DEFCON_DECLARATION_SHA256)
+    assert dict(candidate.next_match_expected_points or {}) == dict(
+        served.next_match_expected_points
+    )
+    terms: Any = candidate.diagnostics["defcon_component"]
+    assert terms["next_match_terms"] == pytest.approx({"101": 0.0, "102": 0.8, "103": 1.2})

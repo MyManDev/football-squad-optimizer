@@ -28,10 +28,12 @@ import {
   ContributePage,
   FixturesPage,
   ForwardedLeaguePage,
+  ForwardedPlayersPage,
   ForwardedXrayPage,
   HalfTimePage,
   LeagueEntryPage,
   LeagueMembersPage,
+  PlayersPage,
   PrivacyPage,
   RoutePreload,
   UsageAdminPage,
@@ -134,6 +136,22 @@ function LocalizedApp({ basename }: { basename: string }) {
                       }
                     >
                       <XrayPage />
+                    </LeagueGate>
+                  }
+                />
+                {/* Oyuncular: every player of the game beside the league, in front of and
+                    behind the same steps as Lig Röntgeni. */}
+                <Route
+                  path="/league/:leagueId/players"
+                  element={
+                    <LeagueGate
+                      forwarded={
+                        <ForwardedPlayersPage>
+                          <PlayersPage />
+                        </ForwardedPlayersPage>
+                      }
+                    >
+                      <PlayersPage />
                     </LeagueGate>
                   }
                 />

@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -27,6 +27,7 @@ import { jsonResponse, stubFetchByUrl, type FetchRoute } from "../../../testSupp
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { FplEntryBundle, FplLeagueStandings } from "../forwarder/documents";
 import { LeagueMemberPage } from "../pages/LeagueMemberPage";
+import { leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
 import { ForwardedLeagueContext } from "./ForwardedLeagueContext";
 import { ForwardedMemberGate } from "./ForwardedMemberGate";
@@ -157,7 +158,7 @@ function Probe() {
 }
 
 function open(
-  address: string,
+  address: string | { pathname: string; state: unknown },
   child: ReactNode = <Probe />,
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
@@ -225,26 +226,177 @@ describe("a member of a forwarded league", () => {
     });
   });
 
-  it("keeps a claim made on a later page, reading the table until the member is found", async () => {
-    site();
+  /** The roster has settled after this: a claim it drops is gone, and a page it asks for asked. */
+  const settled = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  const claim = (row: { entry: number; player_name: string; entry_name: string }) =>
     sessionStorage.setItem(
       "squadopt.member",
       JSON.stringify({
         leagueId: 314,
         leagueName: "Synthetic League",
-        entryId: LATER.entry,
-        managerName: LATER.player_name,
-        teamName: LATER.entry_name,
+        entryId: row.entry,
+        managerName: row.player_name,
+        teamName: row.entry_name,
       }),
     );
+
+  it("keeps a claim made on a later page, and reads no page to look for it", async () => {
+    const fetcher = site();
+    claim(LATER);
     open(`/league/314/members/${ENTRY}`);
     await waitFor(() =>
       expect(screen.getByTestId("probe")).toHaveTextContent("league 314 public teams true"),
     );
-    expect(screen.queryByRole("textbox")).toBeNull();
+    await settled();
+    expect(screen.getByTestId("probe")).toBeInTheDocument();
     expect(JSON.parse(sessionStorage.getItem("squadopt.member")!)).toMatchObject({
       entryId: LATER.entry,
     });
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes("page=2"))).toBe(false);
+  });
+
+  it("drops a claim that a table of one page does not hold", async () => {
+    site({
+      extra: [
+        [/\/api\/v1\/fpl\/standings\/314\?page=1$/, () => marked({ ...PAGE, has_next: false })],
+      ],
+    });
+    claim(LATER);
+    open(`/league/314/members/${ENTRY}`);
+    await screen.findByRole("button", { name: new RegExp(ROW.entry_name) });
+    expect(screen.queryByTestId("probe")).toBeNull();
+    expect(sessionStorage.getItem("squadopt.member")).toBeNull();
+  });
+
+  /** A team of page 2, opened from that page of the table. */
+  const OPENED_FROM_TWO = {
+    pathname: `/league/314/members/${LATER.entry}`,
+    state: { leaguePage: 2 },
+  };
+  const THEIR_BUNDLE: FetchRoute = [
+    `/api/v1/fpl/entry/${LATER.entry}/bundle?gw=${TABLE.gameweek}`,
+    () => marked({ ...BUNDLE, entry_id: LATER.entry, entry: { ...BUNDLE.entry, id: LATER.entry } }),
+  ];
+
+  /** `site` with every answer a moment away, so a page asked for again is seen being read. */
+  const slowSite = (options: Parameters<typeof site>[0]) => {
+    const fetcher = site(options);
+    vi.stubGlobal("fetch", async (url: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return fetcher(url);
+    });
+    return fetcher;
+  };
+
+  it("keeps a claim made on page 1 when the team was opened from a later page", async () => {
+    site({ extra: [THEIR_BUNDLE] });
+    claim(ROW);
+    open(OPENED_FROM_TWO);
+    await waitFor(() =>
+      expect(screen.getByTestId("probe")).toHaveTextContent("league 314 public teams true"),
+    );
+    await settled();
+    expect(screen.getByTestId("probe")).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem("squadopt.member")!)).toMatchObject({
+      entryId: ENTRY,
+    });
+  });
+
+  it("opens the team when the page it was opened from cannot be read, and asks for it once", async () => {
+    const fetcher = slowSite({
+      extra: [
+        THEIR_BUNDLE,
+        [
+          /\/api\/v1\/fpl\/standings\/314\?page=2$/,
+          () => marked({ error: "upstream_unavailable" }, 503),
+        ],
+      ],
+    });
+    claim(ROW);
+    open(OPENED_FROM_TWO);
+    await screen.findByTestId("probe");
+    await settled();
+    expect(screen.getByTestId("probe")).toBeInTheDocument();
+    expect(fetcher.mock.calls.filter(([url]) => String(url).includes("page=2"))).toHaveLength(1);
+  });
+
+  it("lists page 1 and the page the team was opened from, each name once", async () => {
+    site({ extra: [THEIR_BUNDLE] });
+    const names = () => screen.getAllByRole("listitem").map((row) => row.textContent);
+    const both = PAGE.results.length + PAGE_TWO.results.length;
+    // The league keeps one member list, of whichever page was listed last: page 2's here.
+    open(OPENED_FROM_TWO);
+    await waitFor(() => expect(names()).toHaveLength(both));
+    cleanup();
+    // Page 1's here, read under a team of page 1 a moment before.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    open(`/league/314/members/${ENTRY}`, <Probe />, client);
+    await waitFor(() => expect(names()).toHaveLength(PAGE.results.length));
+    cleanup();
+    open(OPENED_FROM_TWO, <Probe />, client);
+    await waitFor(() => expect(names()).toHaveLength(both));
+    // Looking for a name nobody has goes through page 2 again; its rows stay single.
+    await userEvent.type(screen.getByRole("textbox"), "nobody{Enter}");
+    await screen.findByText(copy.memberPicker.noMatch);
+    await userEvent.clear(screen.getByRole("textbox"));
+    expect(names()).toHaveLength(both);
+  });
+
+  it.each([
+    ["it already holds", () => marked({ ...PAGE_TWO, has_next: true })],
+    ["that cannot be read", () => marked({ error: "upstream_unavailable" }, 503)],
+  ])("looks for the name typed past a page %s", async (_, second) => {
+    const third = { ...LATER, entry: 5101, entry_name: "Example Team 101", rank: 101 };
+    slowSite({
+      extra: [
+        THEIR_BUNDLE,
+        [/\/api\/v1\/fpl\/standings\/314\?page=2$/, second],
+        [
+          /\/api\/v1\/fpl\/standings\/314\?page=3$/,
+          () => marked({ ...PAGE_TWO, page: 3, results: [third] }),
+        ],
+      ],
+    });
+    open(OPENED_FROM_TWO);
+    await userEvent.type(await screen.findByRole("textbox"), `${third.entry}{Enter}`);
+    expect(
+      await screen.findByRole("button", { name: new RegExp(third.entry_name) }),
+    ).toBeInTheDocument();
+  });
+
+  it("says it is looking while a page is read for the typed name, not that nobody matches", async () => {
+    const fetcher = site();
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("page=2")) await held;
+      return fetcher(url);
+    });
+    open(`/league/314/members/${ENTRY}`);
+    await userEvent.type(await screen.findByRole("textbox"), `${LATER.entry}{Enter}`);
+    await waitFor(() => expect(screen.getByRole("group")).toHaveAttribute("aria-busy", "true"));
+    expect(screen.queryByText(copy.memberPicker.noMatch)).toBeNull();
+    answer();
+    expect(
+      await screen.findByRole("button", { name: new RegExp(LATER.entry_name) }),
+    ).toBeInTheDocument();
+  });
+
+  it("starts no squad this team's page of the table has no standing for", async () => {
+    site({ extra: [THEIR_BUNDLE] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const started = (entry: number) => client.getQueryState(leagueKeys.entrySquad(314, entry));
+    open(OPENED_FROM_TWO, <Probe />, client);
+    const row = (name: string) => screen.findByRole("button", { name: new RegExp(name) });
+    fireEvent.pointerDown(await row(LATER.entry_name));
+    fireEvent.pointerDown(await row(ROW.entry_name));
+    expect(started(LATER.entry)).toBeDefined();
+    expect(started(ENTRY)).toBeUndefined();
   });
 
   it("opens straight away as a team on its own, under league 0", async () => {

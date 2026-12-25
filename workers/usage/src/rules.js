@@ -49,6 +49,7 @@ export const PAGES = new Set([
   "contribute",
   "llmopt",
   "xray",
+  "players",
   "other",
 ]);
 
@@ -168,6 +169,9 @@ export const ZONES = new Set([
   "xray-favourites",
   "xray-niche",
   "xray-forecast",
+  "players-header",
+  "players-filters",
+  "players-table",
   "reminder",
   "reminder-header",
   "reminder-switch",

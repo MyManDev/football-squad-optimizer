@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MemberWeek } from "../../liveScore/weekLive";
+import { pressedOrder } from "../components/columnOrder";
 import { readEntryBundle } from "../forwarder/documents";
 import {
   XRAY_ENTRIES,
@@ -21,10 +22,8 @@ import {
   expectedTenths,
   FIRST_ORDER,
   lineupsOf,
-  listedSeasons,
   orderedSeasons,
   playerSeasons,
-  pressedOrder,
   squadSeason,
   weekActuals,
   weekTotals,
@@ -35,7 +34,6 @@ import { readForecastRecord } from "./forecastRecord";
 const record = readForecastRecord(xrayForecastDocument())!;
 const livePoints = (week: number): WeekPoints =>
   new Map(xrayLive(week).elements.map((row) => [row.element_id, row.points]));
-const fold = (text: string) => text.toLowerCase();
 
 describe("a gameweek's points", () => {
   it("are the record's own where it holds them, and the live read's where it does not", () => {
@@ -113,18 +111,6 @@ describe("every player's season", () => {
     expect(expectedTenths(row, 1000)).toBe(20);
     expect(differenceTenths(row, 1000)).toBe(10);
     expect(differenceTenths({ expectedScaled: 3960, actual: 2 }, 1000)).toBe(-20);
-  });
-
-  it("lists a position's players whose name carries what is typed, a page at a time", () => {
-    expect(listedSeasons(seasons, null, "", fold, 5)).toMatchObject({ more: true });
-    expect(listedSeasons(seasons, null, "", fold, 5).rows).toHaveLength(5);
-    const keepers = listedSeasons(seasons, "GK", "", fold, 50);
-    expect(keepers.rows.map((row) => row.player.elementId)).toEqual([3, 2, 1]);
-    expect(keepers.more).toBe(false);
-    expect(
-      listedSeasons(seasons, null, "QUI", fold, 50).rows.map((row) => row.player.name),
-    ).toEqual(["Quill"]);
-    expect(listedSeasons(seasons, "GK", "qui", fold, 50).rows).toEqual([]);
   });
 
   it("orders by a figure as it is printed, highest first and then lowest", () => {
