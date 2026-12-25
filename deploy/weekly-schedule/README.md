@@ -144,6 +144,9 @@ deadlines from the public bootstrap and starts at most one weekly run
 - **One season at a time.** A run takes its gameweek from the bootstrap and its season from the
   site data in the checkout. While the two are for different seasons the gate refuses, names
   both and starts nothing; no option passes this ("The season's end").
+- **After the season's last deadline** the gate waits for the game's check of the last
+  gameweek and then takes the season-end capture itself, tried again after a failure; every
+  such tick exits 0 ("The season's end").
 - **Each run's duration and peak memory** go into `data/logs/weekly/measurements.jsonl`, one
   JSON line per run, and into the tick's journal.
 
@@ -482,12 +485,14 @@ account, and only the route commands need it.
 Each run's line in `data/logs/weekly/measurements.jsonl` holds its id, kind, gameweek,
 deadline, workers and cores, start, end, duration, exit code, the stage it stopped at, whether
 it was late, the peak memory and swap of the whole unit (its cgroup's `memory.peak`, which
-systemd reports as `MemoryPeak`, and `memory.swap.peak`) and the largest single process. The
-first week's lines are posted on #1243. The host moves to a Cloud VPS 8 (8 vCPU, 24 GB) when
+systemd reports as `MemoryPeak`, and `memory.swap.peak`) and the largest single process; a
+season-end attempt's line names no workers ("The season's end"). The first week's lines are
+posted on #1243. The host moves to a Cloud VPS 8 (8 vCPU, 24 GB) when
 the final run does not fit its 4 h lead (its line says `"late": true`: it ended less than
 1.75 h, GW8's release, before the deadline) or memory runs out (swap in use, or a worker
 killed). After the move, run `provision.sh` again: it sets `WEEKLY_WORKERS` to the new count
-of cores, and it turns the timer on, which between seasons stays off ("The season's end").
+of cores, and it turns the timer on, which between seasons stays off once the season-end capture
+is taken ("The season's end").
 
 ## Backups and alerts
 
@@ -518,9 +523,9 @@ FPL serves only the present, so a lost capture cannot be taken again.
   | `backend` | `/ready` has not answered 200 for 5 minutes. Read `docker ps` and `docker logs squadopt-api-1`. |
   | `disk` | The root file system is over 80 % full. Read `du -sh /root/squadopt/* /srv/squadopt/weekly/data/*`. |
   | `backup` | No backup in 36 hours, or none yet. Read `journalctl -u squadopt-backup`. |
-  | `run` | The newest weekly run ended with a non-zero exit; the alarm on #1093 names its stage. Read its log. While no cached deadline lies ahead, no later run can replace it, so the alert comes at default priority and once a week. |
-  | `timer` | `weekly-schedule.timer` has been off for 3 hours, so no run can start. Start it once no release by hand is running. While no cached deadline lies ahead, the alert says instead that the season is over, at default priority and once a week: leave the timer off until the next season's gameweek 1 is published by hand and its deadline has passed ("The season's end"). |
-  | `gate` | `weekly-schedule.service` failed, or its state could not be read: a refused tick, a failed pre-run hook or a failed run. Read `journalctl -u weekly-schedule`. After the season's last deadline every tick refuses: stop the timer ("The season's end"). |
+  | `run` | The newest weekly run ended with a non-zero exit; the alarm on #1093 names its stage. Read its log. While no cached deadline lies ahead, no later run can replace it, so the alert comes at default priority and once a week. After the season's last deadline a failed attempt at the season-end capture, or a check still missing three days after that deadline, comes as this alert too ("The season's end"). |
+  | `timer` | `weekly-schedule.timer` has been off for 3 hours, so no run can start. Start it once no release by hand is running. While no cached deadline lies ahead, the alert says instead that the season is over, at default priority and once a week: once the season-end capture is taken, leave the timer off until the next season's gameweek 1 is published by hand and its deadline has passed; before that, start it again, since the gate takes that capture ("The season's end"). |
+  | `gate` | `weekly-schedule.service` failed, or its state could not be read: a refused tick, a failed pre-run hook or a failed run. Read `journalctl -u weekly-schedule`. After the season's last deadline the gate's own ticks exit 0 ("The season's end"), so it then means a refusal or a failed pre-run hook. |
   | `capture` | A deadline is 3 hours away and nothing was captured since the deadline before, or the cached deadlines cannot be read. Check the gate's journal and bootstrap cache now: a missing capture cannot be taken after the deadline. |
 
 - **From outside**, healthchecks.io expects a ping from every watch pass and every backup, and
@@ -577,20 +582,44 @@ and copy back only what was lost, as the squadopt user. `restic find <name>` fin
 
 ## The season's end
 
-After the season's last deadline the gate has no gameweek to decide. Every tick, every 15
-minutes, prints `Refused: No gameweek deadline lies ahead of <now> in the bootstrap.` and exits
-2, which leaves `weekly-schedule.service` failed and sends #1093 the refused alarm once a UTC
-day. No run starts after that deadline, so no weekly capture holds the last gameweek's live
-document once the game has checked it, and the forecast record's last week stays unchecked.
-The scoreboard's nets, the league table's week, the advice history and the settled outcomes
-never take that gameweek's final score either; nothing here settles them. A person stops the
-timer, takes the season-end capture and settles the forecast record from it, in this order:
+After the season's last deadline the gate has no gameweek to decide. No run starts after that
+deadline, so no weekly capture holds the last gameweek's live document once the game has
+checked it, and the forecast record's last week stays unchecked until one capture taken after
+that check settles it. The scoreboard's nets, the league table's week, the advice history and
+the settled outcomes never take that gameweek's final score either; nothing here settles them.
+The game serves only its present season, so that capture can never be taken once the next
+season opens. The gate takes it; a person then stops the timer, checks the capture's copies
+and settles the forecast record from it, in this order:
 
-1. **Stop the timer once the last deadline has passed.** The gate has nothing left to start
-   this season. Left on, every tick refuses, and the watch's `gate` alert can come and clear
-   around each tick, since a watch pass that finds a tick running reads it as good. Stop the
-   ticks, wait until no tick is running (a running tick shows `activating` and goes on to its
-   end), then clear the failed state:
+1. **Let the gate take the season-end capture.** Leave the timer on after the last deadline.
+   The game checks the last gameweek many hours after its last match ("What a tick does"),
+   when the bootstrap's `finished` and `data_checked` flags for it turn true
+   ([Which days those two land on](../../docs/deployment_runbook.md#which-days-those-two-land-on)).
+   Until then every tick prints `season end: wait (the game does not yet call gameweek 38
+   finished and checked; ...)`, starts nothing and exits 0. The first tick after the check
+   takes the capture as it starts a run: the marker
+   `data/runtime/weekly-schedule/started/season-end-<season>-attempt-<stamp>.json` first, then
+   the checkout's fast-forward, then `python -m scripts.capture_season_end`, logged in
+   `data/logs/weekly/season-end-<season>-attempt-<stamp>.log`. A capture that succeeds leaves
+   `started/season-end-<season>.json` with its id and posts the id on #1093; every tick after
+   it prints `season end: taken` and starts nothing.
+
+   Every such tick exits 0. An attempt that fails posts its own alarm on #1093, naming its
+   log, and leaves a failed line in the measurements, so the watch's `run` alert comes (at
+   default priority between seasons) and ends once an attempt succeeds. The gate tries again
+   2 hours after each attempt, from the third with the game's own documents only
+   (`--without-members`), which are all the forecast record and the crowd transfer reading
+   read; after twelve attempts it tries no more, and says so on #1093 once a UTC day. A check
+   still missing three days after the last deadline is posted once a UTC day as well, and
+   measured as `season-end-<season>-overdue`: the game's answers may be failing, and the gate
+   then decides on the copy of the bootstrap it holds. Read the attempt's log; step 3 says
+   what its lines mean. Take the capture by hand once the gate has stopped trying, or when the
+   log shows that another attempt cannot help. A pre-run hook that fails
+   (`requested-history.conf`) stops a tick before the gate decides; that is the `gate` alert.
+2. **Stop the timer once the capture is taken.** The gate has nothing left to start this
+   season. Left on, its ticks rest until the game opens the next season, and from then every
+   tick refuses, naming both seasons. Stop the ticks, wait until no tick is running (a running
+   tick shows `activating` and goes on to its end), then clear any failed state:
 
    ```sh
    sudo systemctl disable --now weekly-schedule.timer
@@ -614,19 +643,14 @@ timer, takes the season-end capture and settles the forecast record from it, in 
    gate's cached bootstrap, and both alerts come as they do in a season: every day, at high
    priority, the `timer` alert asking for the timer. Until the next season's start below, leave
    the timer off all the same.
-2. **Wait for the check, and no longer.** The game checks the last gameweek many hours after
-   its last match ("What a tick does"), when the bootstrap's `finished` and `data_checked`
-   flags for it turn true
-   ([Which days those two land on](../../docs/deployment_runbook.md#which-days-those-two-land-on);
-   its `curl` check is for the PC, since the host has no bare `python`).
-   The command in step 3 is itself the check: until both flags are true it refuses with
-   `the game does not yet call gameweek 38 finished and checked` and writes nothing, so
-   running it early is harmless. Running it late is not: the game serves only its present
-   season, and once the next season's deadlines are in the bootstrap the command refuses for
-   good and no capture can hold this season's last gameweek. Take it the day the check lands.
-3. **Take the capture on this host.** Check that no tick is running (anything but `active` or
-   `activating`), bring the checkout to develop as the gate does before a run, note its
-   commit, and take the capture as `squadopt`:
+3. **By hand, only when the gate did not take it.** Stop the timer first, as step 2 says, so
+   that no attempt of the gate's runs beside yours. The command is itself the check: until the
+   last gameweek's two flags are true it refuses with `the game does not yet call gameweek 38
+   finished and checked` and writes nothing, so running it early is harmless. Running it late
+   is not: once the next season's deadlines are in the bootstrap the command refuses for good
+   and no capture can hold this season's last gameweek. Take it the day the check lands. Check
+   that no tick is running (anything but `active` or `activating`), bring the checkout to
+   develop as the gate does before a run, note its commit, and take the capture as `squadopt`:
 
    ```sh
    systemctl is-active weekly-schedule.service
@@ -657,10 +681,17 @@ timer, takes the season-end capture and settles the forecast record from it, in 
      document did not read.
 
    The capture does not reach the backend, which serves its release package ("The advice
-   backend").
-4. **Check the backup's copy** after a nightly backup (23:30Z) that started after the command
-   printed its `Season-end capture <id>` line, as root. It must list the capture's
-   `payloads` and `metadata.json`, which the capture writes first and last:
+   backend"). Leave the gate a record of a capture taken by hand, so that a timer started
+   again this season does not take another:
+
+   ```sh
+   printf '{"snapshot_id": "%s"}\n' <id> | sudo -u squadopt -H tee \
+     /srv/squadopt/weekly/data/runtime/weekly-schedule/started/season-end-<season>.json
+   ```
+4. **Check the backup's copy** after a nightly backup (23:30Z) that started after the capture
+   was taken (the time on its #1093 notice, or the `Season-end capture <id>` line of a capture
+   by hand), as root. It must list the capture's `payloads` and `metadata.json`, which the
+   capture writes first and last:
 
    ```sh
    set -a; . /etc/squadopt/backup.env; set +a
@@ -780,7 +811,7 @@ they use do not come with the pull, so see to both before that:
   cutover, the way back and a release by hand from the PC are a person's.
 - **A release that stopped**, as above, a backend move that stopped (its result names the
   step), and a final run the gate reports missed (an alarm on #1093, exit 3).
-- **The season's end and the next one's start**: stopping the timer after the last deadline,
-  the season-end capture and its copies, the forecast record's last settle and its release, the
-  next season's first gameweek and its leagues, and starting the timer again once that
-  gameweek's deadline has passed ("The season's end").
+- **The season's end and the next one's start**: a season-end capture the gate could not
+  take, stopping the timer once it is taken, the capture's copies, the forecast record's last
+  settle and its release, the next season's first gameweek and its leagues, and starting the
+  timer again once that gameweek's deadline has passed ("The season's end").
