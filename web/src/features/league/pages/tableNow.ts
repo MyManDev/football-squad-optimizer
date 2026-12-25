@@ -15,7 +15,8 @@
  * A forwarded league's rows are the game's table already: its rank, total and movement. The
  * one figure they cannot state is the week net of the hit taken, so the week is the league's
  * board's, built from each member's own season (`forwardedTableNow`): the week being played
- * once its deadline has passed, and before it the last week, as a published list states it.
+ * once its deadline has passed, and before it the last week, as a published list states it,
+ * once the game has checked that week.
  */
 
 import { useMemo } from "react";
@@ -122,10 +123,10 @@ export function forwardedTableNow(
 /**
  * The table for a league page: read once the page's week is `closed`, and never past the
  * next deadline. A published league's is the game's table laid over its rows; a forwarded
- * league's is its own rows with each member's week from its board, and while the page's week
- * is open, the last week from the same board, so its rows state that week net of its hit as a
- * published league's do. Null until it has been read and whenever it is not laid over the
- * rows.
+ * league's is its own rows with each member's week from its board, and before the page's
+ * deadline (as the calendar states it), the last week from the same board once the game has
+ * checked it, so its rows state that week net of its hit as a published league's do. Null
+ * until it has been read and whenever it is not laid over the rows.
  */
 export function useTableNow(
   members: readonly EntryView[],
@@ -136,6 +137,7 @@ export function useTableNow(
 ): TableNow | null {
   const { league, tree } = useLeague();
   const { liveBoard } = tree.holds;
+  const start = week === null ? null : gameweekDeadline(fixtures, week.season, week.gameweek);
   const next = week === null ? null : gameweekDeadline(fixtures, week.season, week.gameweek + 1);
   const gameweek = week?.gameweek ?? null;
   const scored = week?.scored_gameweek ?? null;
@@ -144,12 +146,13 @@ export function useTableNow(
   const table = useForwardedStandings(wanted ? league.leagueId : null, 1, "classic");
   // Where the board is counted as FPL counts it now, the week is its board's, which the
   // pages read for the race and the weekly scoreboard as well: the week being played, and
-  // while the page's week is open the last one, which the rows state gross with no hit.
+  // before the page's deadline the last one, which the rows state gross with no hit. Only a
+  // deadline the calendar states counts as open: an unread calendar is not before it.
   const played = closed && liveBoard && gameweek !== null && beforeNext;
-  const lastWeek = !closed && liveBoard && gameweek !== null && gameweek > 1;
+  const open = start !== null && now !== undefined && now < Date.parse(start);
+  const lastWeek = !closed && open && liveBoard && gameweek !== null && gameweek > 1;
   const board = useLeagueScoreboard(played || lastWeek);
   const boardRows = (played || lastWeek) && !board.isError ? (board.data?.payload ?? null) : null;
-  const start = week === null ? null : gameweekDeadline(fixtures, week.season, week.gameweek);
   const held = wanted && !table.isError ? table.data : undefined;
   const read =
     held && start !== null && Date.parse(held.source_time) >= Date.parse(start) ? held : undefined;
@@ -157,7 +160,10 @@ export function useTableNow(
     if (liveBoard) {
       if (gameweek === null) return null;
       if (played) return forwardedTableNow(members, gameweek, boardRows);
-      return lastWeek ? forwardedTableNow(members, gameweek - 1, boardRows) : null;
+      // The game's own history holds a week's automatic substitutions only after its check,
+      // so the last week is laid over only once the board has settled through it.
+      const checked = (boardRows?.cumulative.through_gameweek ?? 0) >= gameweek - 1;
+      return lastWeek && checked ? forwardedTableNow(members, gameweek - 1, boardRows) : null;
     }
     return read === undefined || gameweek === null
       ? null

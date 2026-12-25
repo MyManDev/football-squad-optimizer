@@ -332,7 +332,8 @@ function LeagueMemberContent({
   const livePlayers = useLivePlayers();
   // The member's latest finished week, from the scoreboard and their history; null leaves
   // the page without the card. It is called last week against the week the top bar names.
-  const settled = lastWeekResult(view, scoreboard, history);
+  // A forwarded league's rank movement for that week is its table's.
+  const settled = lastWeekResult(view, scoreboard, history, tableNow);
   const played = useMemo(
     () =>
       closed &&
