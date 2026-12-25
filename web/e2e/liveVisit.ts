@@ -1,0 +1,371 @@
+import { expect, type Page, type Request, type Response } from "@playwright/test";
+
+import {
+  FORWARDER_ROOT,
+  isForwarderRefusal,
+  MARKER_HEADER,
+} from "../src/features/league/forwarder/client";
+import { STORY_ANCHORS } from "../src/features/league/pages/storyPlan";
+import { MESSAGES, type Language } from "../src/i18n/messages";
+import {
+  entryAddress,
+  llmoptAddress,
+  memberAddress,
+  memberHistoryAddress,
+  memberLiveAddress,
+  memberToolAddress,
+  memberVsAddress,
+  membersAddress,
+  MEMBER_TOOLS,
+} from "../src/lib/leagueAddresses";
+import { safeAddress } from "./safeAddress";
+import { sidewaysOverflow } from "./sidewaysOverflow";
+
+export { safeAddress };
+
+/**
+ * One read-only visit of a live page, shared by the release's live tour (`live-tour.spec.ts`) and
+ * the walk of other leagues after a deploy (`site-walk.spec.ts`): the write fence, the request
+ * and console checks, and lines that name no member, since both print to logs.
+ */
+
+const baseURL = process.env.LIVE_BASE_URL;
+
+export const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export interface Publication {
+  leagueId: number;
+  entryId: number;
+  leagueName: string | null;
+  managerName: string | null;
+  teamName: string | null;
+  weekOpen: boolean;
+}
+
+export interface Issue {
+  check: "browser" | "request" | "content" | "empty-tool" | "decision" | "overflow" | "rule-form";
+  reason: string;
+}
+
+/**
+ * How a visit judges the service reads. The release's tour leaves every `/api/v1/` read out
+ * of its gate, since the backend moves after the site does. The walk after a deploy gates the
+ * forwarder's reads (`gateForwarder`), which is how any league other than a published one
+ * reads the game: a forwarder answer that fails and is not one of its typed refusals is an
+ * issue there, as a failed site file is.
+ */
+export interface VisitOptions {
+  gateForwarder?: boolean;
+  /** Open the league's first page with no claim made: its "who are you" step or, for a league
+   * past one page, its table, which must list members. */
+  memberStep?: boolean;
+  /** Take the week as open unless the page marks it closed (`data-closed-week`). */
+  weekFromPage?: boolean;
+}
+
+/** An address the visit leaves out of its gate: the backend's, unless the forwarder is gated. */
+function isUngatedAddress(raw: string, options: VisitOptions): boolean {
+  let pathname: string;
+  try {
+    pathname = new URL(raw).pathname;
+  } catch {
+    return false;
+  }
+  if (!pathname.startsWith("/api/v1/")) return false;
+  return !(options.gateForwarder === true && pathname.startsWith(`${FORWARDER_ROOT}/`));
+}
+
+/** A read the visit leaves out of its gate: a backend read, unless the forwarder's is gated. */
+function isUngatedRead(request: Request, options: VisitOptions): boolean {
+  return READ_METHODS.has(request.method()) && isUngatedAddress(request.url(), options);
+}
+
+export async function fenceWrites(
+  page: Page,
+  origin: string,
+  writes: string[],
+  beacons: string[],
+  telemetry: string[] = [],
+) {
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    // Answer the record locally: this visit must never enter the usage record.
+    if (url.origin === origin && url.pathname === "/api/v1/usage/events") {
+      beacons.push(request.method());
+      return route.fulfill({ status: 204 });
+    }
+    // The injected analytics script writes on a visit. Keep it blocked and reported;
+    // its transport cannot be a health check in a visit-only rehearsal.
+    if (url.origin === origin && url.pathname === "/cdn-cgi/rum" && request.method() === "POST") {
+      telemetry.push("POST /cdn-cgi/rum");
+      return route.abort("blockedbyclient");
+    }
+    // The guard covers all origins and paths, including future non-API submissions.
+    if (!READ_METHODS.has(request.method())) {
+      writes.push(`${request.method()} ${safeAddress(request.url())}`);
+      return route.abort("blockedbyclient");
+    }
+    return route.continue();
+  });
+}
+
+export const PAGES = [
+  { name: "members", address: (p: Publication) => membersAddress(p.leagueId) },
+  { name: "decision", address: (p: Publication) => memberAddress(p.leagueId, p.entryId) },
+  ...MEMBER_TOOLS.map((tool) => ({
+    name: tool,
+    address: (p: Publication) => memberToolAddress(p.leagueId, p.entryId, tool),
+  })),
+  { name: "history", address: (p: Publication) => memberHistoryAddress(p.leagueId, p.entryId) },
+  { name: "VS", address: (p: Publication) => memberVsAddress(p.leagueId, p.entryId) },
+  { name: "LIVE", address: (p: Publication) => memberLiveAddress(p.leagueId, p.entryId) },
+  { name: "fixtures", address: () => "/fixtures" },
+  { name: "entry", address: (p: Publication) => entryAddress(p.entryId) },
+  { name: "DecisionOPT", address: (p: Publication) => llmoptAddress(p.leagueId, p.entryId) },
+  { name: "contribute", address: () => "/contribute" },
+];
+
+export function watchServiceTransport(
+  page: Page,
+  origin: string,
+  publication: Pick<Publication, "leagueId" | "entryId">,
+  name: string,
+  issues: Issue[],
+  allowedAbsence: Set<string>,
+  diagnostics: string[] = [],
+  options: VisitOptions = {},
+) {
+  const serviceOrigins = new Set([origin]);
+  const capabilityPaths = new Set([
+    `/api/v1/leagues/${publication.leagueId}/capabilities`,
+    ...(name === "entry"
+      ? [`/api/v1/public/leagues/0/entries/${publication.entryId}/capabilities`]
+      : []),
+  ]);
+  const rememberService = (raw: string) => {
+    const url = new URL(raw);
+    if (capabilityPaths.has(url.pathname)) serviceOrigins.add(url.origin);
+  };
+  // Learn the backend before an answer: a refused capabilities connection has no response.
+  page.on("request", (request) => {
+    if (request.method() === "GET") rememberService(request.url());
+  });
+  page.on("requestfailed", (request) => {
+    const url = new URL(request.url());
+    if (isUngatedRead(request, options)) {
+      diagnostics.push(`transport ${safeAddress(request.url())}`);
+      allowedAbsence.add(request.url());
+      return;
+    }
+    if (
+      url.origin === origin &&
+      url.pathname === "/cdn-cgi/rum" &&
+      request.method() === "POST" &&
+      request.failure()?.errorText.startsWith("net::ERR_BLOCKED_BY_CLIENT")
+    ) {
+      allowedAbsence.add(request.url());
+      return;
+    }
+    if (serviceOrigins.has(url.origin))
+      issues.push({
+        check: "request",
+        reason: `${request.failure()?.errorText} ${safeAddress(request.url())}`,
+      });
+  });
+  page.on("response", (response) => {
+    if (isUngatedRead(response.request(), options) && response.status() >= 400) {
+      diagnostics.push(`HTTP ${response.status()} ${safeAddress(response.url())}`);
+      allowedAbsence.add(response.url());
+    }
+  });
+  return { serviceOrigins, rememberService };
+}
+
+export async function visit(
+  page: Page,
+  publication: Publication,
+  language: Language,
+  name: string,
+  address: string,
+  options: VisitOptions = {},
+) {
+  const started = Date.now();
+  const origin = new URL(address, baseURL).origin;
+  const logPrefix = origin === new URL(baseURL!).origin ? "" : "LOCAL_PROBE ";
+  const issues: Issue[] = [];
+  const writes: string[] = [];
+  const beacons: string[] = [];
+  const telemetry: string[] = [];
+  const journey: string[] = [];
+  const pending: Promise<void>[] = [];
+  const allowedAbsence = new Set<string>();
+  const diagnostics: string[] = [];
+  const consoleErrors: { url: string; resource: boolean; refused: string | null }[] = [];
+  const { serviceOrigins, rememberService } = watchServiceTransport(
+    page,
+    origin,
+    publication,
+    name,
+    issues,
+    allowedAbsence,
+    diagnostics,
+    options,
+  );
+  const record = (line: string) => journey.push(`${Date.now() - started}ms ${line}`);
+  const checkResponse = async (response: Response) => {
+    const url = new URL(response.url());
+    // The site is already published while the backend still serves the old tag.
+    // Backend transport, statuses and payloads are diagnostics, never a release gate.
+    if (isUngatedRead(response.request(), options)) return;
+    if (response.request().method() === "GET") rememberService(response.url());
+    if (!serviceOrigins.has(url.origin)) return;
+    record(`${response.status()} ${response.request().method()} ${safeAddress(response.url())}`);
+    if (response.status() < 400) return;
+    // The zone's 50 reads in 10 seconds answer a burst with 429, which the site's own client
+    // waits out and reads again: backpressure, not a fault of the page.
+    if (
+      options.gateForwarder === true &&
+      response.status() === 429 &&
+      url.pathname.startsWith("/api/v1/")
+    ) {
+      diagnostics.push(`HTTP 429 ${safeAddress(response.url())}`);
+      allowedAbsence.add(response.url());
+      return;
+    }
+    // These are typed absence, as in the smoke, never arbitrary successful responses.
+    if (
+      isForwarderRefusal(url.pathname, response.status(), response.headers()[MARKER_HEADER]) ||
+      (response.status() === 404 &&
+        url.pathname ===
+          `/data/leagues/${publication.leagueId}/history/requested/${publication.entryId}.json`)
+    ) {
+      allowedAbsence.add(response.url());
+      return;
+    }
+    issues.push({
+      check: "request",
+      reason: `HTTP ${response.status()} ${safeAddress(response.url())}`,
+    });
+  };
+  page.on("response", (response) => pending.push(checkResponse(response)));
+  page.on("pageerror", (error) =>
+    issues.push({ check: "browser", reason: `page error: ${error.name}` }),
+  );
+  page.on("console", (message) => {
+    if (message.type() === "error")
+      consoleErrors.push({
+        url: message.location().url,
+        resource: /^Failed to load resource:/.test(message.text()),
+        // A cross-origin read the browser refused names its address in the text, and the page's
+        // own address as its place: an answer from the edge without the backend's headers, such
+        // as a rate limit, is refused so. Only the address is kept, to judge it as its read is.
+        refused: /^Access to fetch at '([^']+)'/.exec(message.text())?.[1] ?? null,
+      });
+  });
+  await fenceWrites(page, origin, writes, beacons, telemetry);
+  await page.addInitScript(
+    ({ publication, language, claim }) => {
+      localStorage.setItem("squadopt.language", language);
+      localStorage.setItem("squadopt.league", String(publication.leagueId));
+      // The claim lives in this tab only; it is never submitted to a service.
+      if (claim) sessionStorage.setItem("squadopt.member", JSON.stringify(publication));
+      // A page that closes sends its last readings with sendBeacon, which no route sees at
+      // that moment, so the usage record would count the visit. A visit sends no beacon at all.
+      Object.defineProperty(navigator, "sendBeacon", { value: () => true, configurable: true });
+    },
+    { publication, language, claim: options.memberStep !== true },
+  );
+  try {
+    await page.goto(address, { waitUntil: "load" });
+    await expect(page.locator("main")).toBeVisible();
+    await expect(page.locator("main")).not.toHaveText("");
+    await page.waitForLoadState("networkidle", { timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    const main = page.locator("main");
+    const text = (await main.innerText()).trim();
+    const loading = [MESSAGES[language].common.loading, MESSAGES[language].leagueMembers.loading];
+    if (!text || loading.includes(text))
+      issues.push({ check: "content", reason: "main region has no settled page content" });
+    if (options.memberStep === true) {
+      // A league of one page asks who you are; a longer one opens on its table.
+      const listed =
+        (await page.locator("[data-member-picker] li button").count()) +
+        (await page.locator("main table tbody tr").count());
+      if (listed === 0)
+        issues.push({ check: "content", reason: "the league's first page lists no member" });
+    } else if (await page.locator("[data-member-picker]").count())
+      issues.push({ check: "content", reason: "member gate hid the requested page" });
+    // The walk takes the week as the page shows it: from a deadline until the next week is
+    // published a member's page closes its week and draws no plan, by design.
+    const weekOpen =
+      options.weekFromPage === true
+        ? (await page.locator("[data-closed-week]").count()) === 0
+        : publication.weekOpen;
+    if (
+      weekOpen &&
+      (text.includes(MESSAGES[language].leagueMembers.toolEmpty) ||
+        /\btoolEmpty\b|Nothing here for this week/.test(text))
+    )
+      issues.push({ check: "empty-tool", reason: "open week renders the empty-tool message" });
+    if ((name === "decision" || name === "entry") && weekOpen) {
+      const panel = page.locator('[data-mark="decision"]');
+      const planOrCompute = panel
+        .locator(
+          `#${STORY_ANCHORS.captain}, [data-decision-compute] button, [data-device-compute], [data-compute]`,
+        )
+        .filter({ visible: true });
+      if ((await panel.count()) === 0 || (await planOrCompute.count()) === 0)
+        issues.push({
+          check: "decision",
+          reason: "decision panel has neither a plan nor a compute button",
+        });
+    }
+    if (name === "DecisionOPT") {
+      const rules = page.locator('form[data-zone="llmopt-rules"]');
+      if ((await rules.count()) !== 1)
+        issues.push({ check: "rule-form", reason: "LLMOPT did not reach the rule form" });
+    }
+    // A live page's words can name people, so the lines leave them out.
+    const crossing = await sidewaysOverflow(page, { words: false });
+    if (crossing.length > 0)
+      issues.push({ check: "overflow", reason: `past the screen's edge: ${crossing.join("; ")}` });
+  } catch (error) {
+    issues.push({
+      check: "content",
+      reason: `page did not settle (${error instanceof Error ? error.name : "unknown error"})`,
+    });
+  }
+  await Promise.all(pending);
+  for (const error of consoleErrors) {
+    if (error.resource && allowedAbsence.has(error.url)) continue;
+    if (error.refused !== null && isUngatedAddress(error.refused, options)) {
+      diagnostics.push(`refused ${safeAddress(error.refused)}`);
+      continue;
+    }
+    issues.push({
+      check: "browser",
+      reason: `console error${error.url ? ` at ${safeAddress(error.url)}` : ""}`,
+    });
+  }
+  const viewport = page.viewportSize();
+  // The address names no member: these lines reach the walk's public log.
+  const label = `${name} ${safeAddress(new URL(address, baseURL).href)} ${language} ${viewport?.width}x${viewport?.height}`;
+  for (const issue of issues) record(`${logPrefix}FAIL ${label}: ${issue.check}: ${issue.reason}`);
+  record(
+    `${logPrefix}SUMMARY ${label}: ${Date.now() - started}ms, ${beacons.length} local beacons, ${telemetry.length} blocked analytics writes (transport omitted), ${writes.length} blocked service writes, ${issues.length} issues, ${diagnostics.length} backend diagnostics (not gated)`,
+  );
+  console.log(journey.filter((line) => /FAIL |SUMMARY /.test(line)).join("\n"));
+  // Detach before context disposal cancels its remaining reads.
+  page.removeAllListeners("request");
+  page.removeAllListeners("requestfailed");
+  page.removeAllListeners("response");
+  page.removeAllListeners("console");
+  page.removeAllListeners("pageerror");
+  return { issues, writes, journey, diagnostics };
+}
+
+export function assertVisitHealthy(result: { writes: string[]; issues: Issue[] }, reason: string) {
+  expect(result.writes, "no mutating request may leave the browser").toEqual([]);
+  expect(result.issues, reason).toEqual([]);
+}
