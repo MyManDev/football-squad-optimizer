@@ -94,6 +94,33 @@ export function xrayTable(): DevicePlanDocument {
   };
 }
 
+/**
+ * The same table with figures to put the players in order by: an eighth of a point expected for
+ * each unit of the element's id, and the id's last digit as the top hundred's count of him.
+ */
+export function xrayRankedTable(): DevicePlanDocument {
+  const table = xrayTable();
+  return {
+    ...table,
+    rules: {
+      ...table.rules,
+      top100: {
+        weights: [10],
+        cohort_size: 100,
+        cohort_snapshot_id: XRAY_CAPTURE,
+        picks_snapshot_id: XRAY_CAPTURE,
+        table_sha256: "0".repeat(64),
+        picks_gameweek: XRAY_LATEST,
+      },
+    },
+    players: table.players.map((player) => ({
+      ...player,
+      expected_points: player.element_id! / 8,
+      top100_count: player.element_id! % 10,
+    })),
+  };
+}
+
 const BASE = [1, 11, 12, 13, 14, 21, 22, 23, 24, 31, 32, 2, 15, 25, 33];
 
 function swapped(squad: readonly number[], swaps: Record<number, number>): number[] {

@@ -51,6 +51,8 @@ export const leagueKeys = {
     ] as const,
   directory: () => ["league-directory"] as const,
   members: (leagueId: number) => ["provisional-league-members", leagueId] as const,
+  /** The teams on the first page of a league's table, where the list is of one page of it. */
+  firstPage: (leagueId: number) => ["fpl-first-page-members", leagueId] as const,
   scoreboard: (leagueId: number) => ["provisional-league-scoreboard", leagueId] as const,
   entrySquad: (leagueId: number, entryId: number | null | undefined) =>
     ["provisional-entry-squad", leagueId, entryId ?? null] as const,

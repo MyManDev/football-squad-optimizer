@@ -39,7 +39,7 @@ from squadopt.prediction.component_dataset import (
 from squadopt.prediction.component_dataset import (
     FEATURE_CONTRACT_VERSION as COMPONENT_FEATURE_CONTRACT_VERSION,
 )
-from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION
+from squadopt.prediction.component_models import COMPONENT_MODEL_VERSION, fit_component_models
 from squadopt.prediction.defcon_component import DEFCON_SERVED_VERSIONS
 from squadopt.prediction.elite_evidence import (
     COMPONENT_ELITE_FEATURE_CONTRACT_VERSION,
@@ -51,6 +51,7 @@ from squadopt.prediction.in_season import (
     IN_SEASON_FEATURE_CONTRACT_VERSION,
     IN_SEASON_MODEL_VERSION,
 )
+from squadopt.prediction.integration import PredictionProvenance
 from squadopt.scenarios.components import COMPONENT_INPUT_COLUMNS
 
 SEASON = "2026-27"
@@ -1306,3 +1307,307 @@ def test_a_capture_without_every_played_week_keeps_the_calendar_count(
     assert report["in_season_minutes_denominator"] == "gameweeks_played"
     assert "players_listed_in_fewer_gameweeks" not in report
     assert "players_listed_in_no_gameweek" not in report
+
+
+# --- a club with no match in the target gameweek ------------------------------------------
+
+
+def test_the_next_match_is_the_first_of_the_club_s_next_gameweek_with_a_fixture() -> None:
+    """Gameweek order first, kick-off order inside it, an untimed match last; the target week
+    itself and a club with nothing left do not count."""
+
+    fixtures = pd.DataFrame(
+        [
+            {"team_id": 3, "gameweek": 5, "kickoff": "2026-09-01T14:00:00Z", "home": True},
+            {"team_id": 3, "gameweek": 4, "kickoff": "2026-09-20T14:00:00Z", "home": True},
+            {"team_id": 3, "gameweek": 4, "kickoff": "2026-09-17T19:00:00Z", "home": False},
+            {"team_id": 6, "gameweek": 3, "kickoff": "2026-09-10T14:00:00Z", "home": False},
+            {"team_id": 6, "gameweek": 6, "kickoff": None, "home": False},
+            {"team_id": 6, "gameweek": 6, "kickoff": "2026-10-01T14:00:00Z", "home": True},
+            {"team_id": 9, "gameweek": 2, "kickoff": "2026-08-28T14:00:00Z", "home": True},
+        ]
+    ).rename(columns={"kickoff": "kickoff_time_utc", "home": "is_home"})
+    fixtures["fixture_id"] = range(1, len(fixtures) + 1)
+
+    assert producer._next_match_venues(fixtures, 3) == {3: False, 6: True}
+
+
+def _component_world(
+    monkeypatch: pytest.MonkeyPatch, scoring: pd.DataFrame, fixtures: pd.DataFrame
+) -> list[pd.DataFrame]:
+    """The component table's inputs, with a predictor that says what it was asked."""
+
+    asked: list[pd.DataFrame] = []
+
+    def predict(_models: object, frame: pd.DataFrame, *, feature_columns: object) -> pd.DataFrame:
+        asked.append(frame.copy(deep=True))
+        played = frame["fixture_count"].astype("int64").gt(0)
+        home = frame["home_fixture_count"].astype("float64")
+        appearance = played.astype("float64") * 0.5
+        points = (4.0 + 2.0 * home).where(played, 0.0)
+        return pd.DataFrame(
+            {
+                "appearance_probability": appearance,
+                "q_start_given_appearance": pd.NA,
+                "start_probability": pd.NA,
+                "expected_minutes_if_appearance": pd.Series(60.0, index=frame.index).where(
+                    played, 0.0
+                ),
+                "raw_expected_points_if_appearance": points,
+                "expected_points_if_appearance": points,
+                "control_expected_points": appearance * points,
+                "composition_route": "component_model",
+                "evidence_status": "not_requested",
+            },
+            index=frame.index,
+        )
+
+    training = pd.DataFrame({"season": ["2024-25"], "gameweek": [1], "player_id": [1]})
+    monkeypatch.setattr(producer, "build_panel", lambda *_args, **_kwargs: pd.DataFrame())
+    monkeypatch.setattr(producer, "build_fixture_panel", lambda *_args, **_kwargs: pd.DataFrame())
+    monkeypatch.setattr(producer, "load_team_codes", lambda *_args: pd.DataFrame())
+    monkeypatch.setattr(
+        producer, "build_component_modelling_frame", lambda *_args, **_kwargs: training
+    )
+    monkeypatch.setattr(
+        producer,
+        "fit_component_models",
+        lambda *_args, **_kwargs: type(
+            "Fitted", (), {"appearance_rows": 1, "conditional_rows": 1}
+        )(),
+    )
+    monkeypatch.setattr(
+        producer, "build_live_player_history", lambda *_args, **_kwargs: (pd.DataFrame(), ())
+    )
+    monkeypatch.setattr(producer, "fixture_snapshot", lambda *_args, **_kwargs: fixtures)
+    monkeypatch.setattr(
+        producer,
+        "_team_bridge",
+        lambda *_args: pd.DataFrame(
+            {"season": SEASON, "name": ["Club 1", "Club 2"], "code": [3, 6]}
+        ),
+    )
+    monkeypatch.setattr(
+        producer, "build_component_scoring_frame", lambda *_args, **_kwargs: scoring
+    )
+    monkeypatch.setattr(producer, "predict_components", predict)
+    return asked
+
+
+def _two_clubs() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Club 1 (code 3) plays in gameweek 2; club 2 (code 6) does not, and is at home in 3."""
+
+    feature_columns = component_feature_columns()
+    scoring = pd.DataFrame(
+        [
+            {"player_id": 1001, "team_id": "Club 1", **dict.fromkeys(feature_columns, 2.0)},
+            {"player_id": 1002, "team_id": "Club 2", **dict.fromkeys(feature_columns, 3.0)},
+        ]
+    )
+    scoring["fixture_count"] = [1, 0]
+    scoring["home_fixture_count"] = [1, 0]
+    scoring["away_fixture_count"] = [0, 0]
+    fixtures = pd.DataFrame(
+        {
+            "team_id": [3, 6, 6],
+            "gameweek": [2, 3, 3],
+            "kickoff_time_utc": ["2026-08-29T14:00:00Z", "2026-09-05T14:00:00Z", None],
+            "fixture_id": [1, 2, 3],
+            "is_home": [True, True, False],
+        }
+    )
+    return scoring, fixtures
+
+
+def _table(tmp_path: Path, **kwargs: Any) -> tuple[pd.DataFrame, dict[str, object]]:
+    return producer._component_table(
+        tmp_path,
+        bootstrap=b"{}",
+        fixtures=b"[]",
+        event_payloads={1: b"{}"},
+        season=SEASON,
+        target=2,
+        source_snapshot_id="capture-v1",
+        captured_at_utc=GW2_CAPTURED_AT,
+        deadline_utc=EVENTS[1]["deadline_time"],
+        fallback=pd.DataFrame({"player_id": [1001, 1002], "expected_points": [3.0, 4.0]}),
+        **kwargs,
+    )
+
+
+def test_an_idle_club_is_valued_at_its_next_match_from_the_same_rows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    scoring, fixtures = _two_clubs()
+    asked = _component_world(monkeypatch, scoring, fixtures)
+
+    table, diagnostics = _table(tmp_path, next_match=True)
+
+    by_player = table.set_index("player_id")
+    # This week is what it always was: nothing for a club that does not play.
+    assert by_player.loc[1002, "expected_points"] == 0.0
+    assert by_player.loc[1001, "expected_points"] == pytest.approx(0.5 * 6.0)
+    # One match at home in gameweek 3, from the same recent minutes, points and price.
+    assert by_player.loc[1002, producer.NEXT_MATCH_POINTS] == pytest.approx(0.5 * 6.0)
+    assert by_player.loc[1002, producer.NEXT_MATCH_CHANCE] == pytest.approx(0.5)
+    assert pd.isna(by_player.loc[1001, producer.NEXT_MATCH_POINTS])
+    assert diagnostics["next_match_players"] == 1
+    assert len(asked) == 2
+    swapped = asked[1]
+    assert swapped["player_id"].tolist() == [1002]
+    row = swapped.iloc[0]
+    assert (row["fixture_count"], row["home_fixture_count"], row["away_fixture_count"]) == (1, 1, 0)
+    for column in component_feature_columns():
+        if column not in ("fixture_count", "home_fixture_count"):
+            assert row[column] == scoring.loc[1, column]
+
+
+def test_without_the_request_or_an_idle_club_the_table_is_unchanged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    scoring, fixtures = _two_clubs()
+    asked = _component_world(monkeypatch, scoring, fixtures)
+    table, diagnostics = _table(tmp_path)
+    assert list(table.columns) == ["player_id", "expected_points", "appearance_probability"]
+    assert "next_match_players" not in diagnostics
+    assert len(asked) == 1
+
+    everyone = scoring.assign(
+        fixture_count=[1, 1], home_fixture_count=[1, 0], away_fixture_count=[0, 1]
+    )
+    _component_world(monkeypatch, everyone, fixtures)
+    table, _ = _table(tmp_path, next_match=True)
+    assert list(table.columns) == ["player_id", "expected_points", "appearance_probability"]
+
+
+def test_the_handoff_states_the_next_match_and_lifts_it_as_it_lifts_the_week(
+    world: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identifier = _component_capture(world, monkeypatch)
+    idle = {1001: (2.5, 0.7), 1024: (3.5, 0.4)}
+
+    def fake_component(
+        *_args: object, fallback: pd.DataFrame, next_match: bool = False, **_kwargs: object
+    ) -> object:
+        assert next_match is True
+        table = fallback.loc[:, ["player_id", "expected_points"]].copy(deep=True)
+        resting = table["player_id"].isin(list(idle))
+        table.loc[resting, "expected_points"] = 0.0
+        table["appearance_probability"] = 0.6
+        table.loc[resting, "appearance_probability"] = 0.0
+        table[producer.NEXT_MATCH_POINTS] = table["player_id"].map(
+            {code: points for code, (points, _) in idle.items()}
+        )
+        table[producer.NEXT_MATCH_CHANCE] = table["player_id"].map(
+            {code: chance for code, (_, chance) in idle.items()}
+        )
+        return table, {"component_fingerprint": "a" * 64}
+
+    monkeypatch.setattr(producer, "_component_table", fake_component)
+
+    projection, written, _ = _build(world, snapshot_id=identifier)
+
+    assert dict(projection.next_match_expected_points or {}) == {1001: 2.5, 1024: 3.5}
+    assert dict(projection.next_match_appearance_probability or {}) == {1001: 0.7, 1024: 0.4}
+    assert projection.expected_points[1001] == 0.0
+    assert projection.appearance_probability is not None
+    assert projection.appearance_probability[1001] == 0.0
+    assert written is not None
+    reread = read_projection_handoff(written)
+    assert reread.fingerprint == projection.fingerprint
+    assert dict(reread.next_match_expected_points or {}) == {1001: 2.5, 1024: 3.5}
+
+    # The Top 100 uplift is the player's: the first eleven are at full support, the last at none.
+    table_path, manifest_path, ordered = _evidence_for(projection, tmp_path, monkeypatch)
+    assert ordered[0] == 1001 and ordered[-1] == 1024
+    lifted, _, _ = _build(
+        world,
+        snapshot_id=identifier,
+        evidence_table_path=table_path,
+        evidence_manifest_path=manifest_path,
+        dry_run=True,
+    )
+    assert lifted.next_match_expected_points is not None
+    assert lifted.next_match_expected_points[1001] == pytest.approx(2.5 * 1.05)
+    assert lifted.next_match_expected_points[1024] == pytest.approx(3.5)
+
+
+def test_the_sampler_s_table_and_the_next_match_are_not_asked_together(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="one or the other"):
+        _table(tmp_path, next_match=True, include_components=True)
+
+
+def test_an_idle_player_nobody_modelled_takes_the_blend_s_number_for_his_next_match() -> None:
+    """The real models on rows whose index is not a range: a player with every feature is
+    composed from the components, one with a feature missing is priced by the blend, as this
+    week's rows are, with no chance stated for him."""
+
+    feature_columns = component_feature_columns()
+    training = pd.DataFrame(
+        [
+            {
+                "season": "2024-25",
+                "gameweek": index // 24 + 1,
+                "player_id": index + 1,
+                "appearance_target": int(index % 3 != 0),
+                "minutes_target": 70 if index % 3 != 0 else pd.NA,
+                "points_target": 5 if index % 3 != 0 else pd.NA,
+                **{column: float(index % 7 + 1) for column in feature_columns},
+            }
+            for index in range(360)
+        ]
+    )
+    models = fit_component_models(training, feature_columns=feature_columns)
+    assert models is not None
+    scoring = pd.DataFrame(
+        [
+            {"player_id": 1003, "team_id": "Club 2", **dict.fromkeys(feature_columns, 2.0)},
+            {
+                "player_id": 1002,
+                "team_id": "Club 2",
+                **{
+                    column: (pd.NA if column == feature_columns[0] else 2.0)
+                    for column in feature_columns
+                },
+            },
+        ],
+        index=[7, 3],
+    )
+    scoring["fixture_count"] = [0, 0]
+    scoring["home_fixture_count"] = [0, 0]
+    scoring["away_fixture_count"] = [0, 0]
+    fixtures = pd.DataFrame(
+        {
+            "team_id": [6],
+            "gameweek": [3],
+            "kickoff_time_utc": ["2026-09-05T14:00:00Z"],
+            "fixture_id": [9],
+            "is_home": [False],
+        }
+    )
+
+    rows = producer._next_match_rows(
+        models,
+        scoring,
+        fixtures=fixtures,
+        bridge=pd.DataFrame({"season": SEASON, "name": ["Club 2"], "code": [6]}),
+        target=2,
+        fallback_points=pd.Series({1002: 4.0, 1003: 9.0}),
+        provenance=PredictionProvenance(
+            model_name=CONTROL_MODEL_NAME,
+            model_version=COMPONENT_MODEL_VERSION,
+            feature_contract_version=COMPONENT_FEATURE_CONTRACT_VERSION,
+            training_cutoff="2024-25:GW15",
+            training_data_fingerprint="a" * 64,
+        ),
+        captured_at_utc=GW2_CAPTURED_AT,
+        decision_context={"season": SEASON, "gameweek": "2"},
+    )
+
+    assert rows is not None
+    by_player = rows.set_index("player_id")
+    assert by_player.loc[1002, producer.NEXT_MATCH_POINTS] == 4.0
+    assert pd.isna(by_player.loc[1002, producer.NEXT_MATCH_CHANCE])
+    chance = by_player.loc[1003, producer.NEXT_MATCH_CHANCE]
+    assert 0.0 < chance < 1.0
+    assert by_player.loc[1003, producer.NEXT_MATCH_POINTS] == pytest.approx(chance * 5.0, abs=0.5)

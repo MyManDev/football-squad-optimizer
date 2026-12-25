@@ -6,8 +6,9 @@ Contract: `fpl_week_squads_v1`. The schema is
 
 The FPL forwarder ([ADR 0012](../architecture/decisions/0012-fpl-forwarder.md)) answers
 `GET /api/v1/fpl/squads?gw={gameweek}&entries={1 to 10 entry ids, comma separated}` with this
-document: the fifteen each entry asked for held at one started week's deadline. Lig Röntgeni
-reads a league's squads ten to a request with it, instead of one bundle per member and week.
+document: the fifteen each entry asked for held at one started week's deadline. Lig Röntgeni and
+Oyuncular read a league's squads ten to a request with it, instead of one bundle per member and
+week.
 
 ## Fields
 

@@ -291,3 +291,32 @@ the fallback covers a device that is too slow.
 
 Source: the owner's answers of 18 December.
 
+## 2026-12-23: Lig Röntgeni lists the points expected of a player
+
+Decision: the Sahiplik list also shows the points the capture's table expects of a player in the
+table's own gameweek, before his price and the game's ownership. This changes the line of 18
+December that a player shows those two only. The points he scored stay off the list. While that
+gameweek's deadline is ahead his price is FPL's newest one, as before a member's plan is solved,
+and no longer the morning's.
+
+Reason: the members are to see the forecast beside who holds whom, and make up their own minds.
+
+Source: the frontend owner's message of 23 December.
+
+## 2026-12-23: Every player has a row beside the league
+
+Decision: Oyuncular (`/league/{id}/players`) is a new page of every league. It lists every player
+of the capture's table with his expected points, his price, his expected points for each million
+of the price, how many of the league's teams hold him, how many of the game's top hundred started
+him and his club's next three matches. In the menu it stands between Lig Röntgeni and Çip takvimi,
+a new item in the order of 18 December.
+
+The points for each million are the page's own figure: no document publishes them. The page
+divides the expected points by the price and prints two decimals. The rule on which forecast
+figures a page may show (`web/src/testSupport/honesty.ts`) does not name it, so the pull request
+puts it to the owner; if he objects, that column goes and the rest stands.
+
+Reason: twenty-one of the fifty players with the most expected points on 23 December were in
+nobody's squad in the league, and no page listed players by the points expected of them next.
+
+Source: the frontend owner's messages of 23 December and his choice of the columns.

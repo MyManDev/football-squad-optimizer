@@ -401,6 +401,19 @@ class _Component:
     positions: Mapping[int, str]
     binding: Mapping[str, object]
     augmentation: str
+    next_terms: Mapping[int, float]
+    """The term of one match for each player the base states next-match points for: a club
+    with no match this week, at the base's chance of appearing in that match."""
+
+    def next_match(self, base: InSeasonProjection) -> Mapping[int, float] | None:
+        """The base's next-match points with the term of one match added, or nothing."""
+
+        if base.next_match_expected_points is None:
+            return None
+        return {
+            code: value + self.next_terms[code]
+            for code, value in base.next_match_expected_points.items()
+        }
 
 
 def _component(
@@ -439,8 +452,14 @@ def _component(
         element["code"]: {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}[element["element_type"]]
         for element in elements.values()
     }
+    next_points = base.next_match_expected_points or {}
+    next_chances = base.next_match_appearance_probability or {}
+    # A position is required where a term is owed: a player with a match this week, or one
+    # whose club has none and whose next match the base values.
     required = frozenset(
-        positions[code] for code in codes if positions[code] != "GK" and counts[code]
+        positions[code]
+        for code in codes
+        if positions[code] != "GK" and (counts[code] or code in next_points)
     )
     if required and base.appearance_probability is None:
         raise DefconMissingInputs("The legacy handoff has no published appearance mapping.")
@@ -485,6 +504,22 @@ def _component(
         )
         for code in sorted(codes)
     }
+    # One match, at the chance the base states for it: the declared arithmetic, once per
+    # fixture, for the fixture the next-match points are of. A player without a stated
+    # chance gets no term, as a direct-control row of this week gets none; an absent
+    # mapping is not refused as the week's is, because a handoff folds "no player was
+    # modelled" into the same absence and refusing would cost the whole week its term.
+    next_terms = {
+        code: expected_defcon_term(
+            player_code=code,
+            position=positions[code],
+            appearance_probability=next_chances.get(code),
+            fixture_count=1,
+            award_points=awards[positions[code]],
+            rates=rates,
+        )
+        for code in sorted(next_points)
+    }
     hashes = {
         name: snapshot.metadata.checksums[name]
         for name in (
@@ -516,6 +551,7 @@ def _component(
         positions=positions,
         binding=binding,
         augmentation=augmentation,
+        next_terms=next_terms,
     )
 
 
@@ -541,6 +577,7 @@ def candidate_handoff(
         base,
         model_version=component.version,
         expected_points={code: base.expected_points[code] + terms[code] for code in codes},
+        next_match_expected_points=component.next_match(base),
         augmentation_fingerprint=component.augmentation,
         diagnostics={
             **dict(base.diagnostics),
@@ -548,6 +585,15 @@ def candidate_handoff(
                 **component.binding,
                 "rates": component.rates.document(),
                 "terms": {str(code): terms[code] for code in sorted(codes)},
+                **(
+                    {
+                        "next_match_terms": {
+                            str(code): term for code, term in sorted(component.next_terms.items())
+                        }
+                    }
+                    if component.next_terms
+                    else {}
+                ),
                 "prior_minutes": {str(code): prior_minutes[code] for code in sorted(codes)},
                 "fixture_counts": {str(code): counts[code] for code in sorted(codes)},
                 "unmapped_history": {
@@ -616,6 +662,7 @@ def served_handoff(snapshot: CapturedSnapshot, base: InSeasonProjection) -> InSe
         expected_points={
             code: base.expected_points[code] + component.terms[code] for code in codes
         },
+        next_match_expected_points=component.next_match(base),
         augmentation_fingerprint=component.augmentation,
         diagnostics={
             **dict(base.diagnostics),
@@ -638,6 +685,11 @@ def served_handoff(snapshot: CapturedSnapshot, base: InSeasonProjection) -> InSe
                 ),
                 "term_total": sum(component.terms.values()),
                 "base_model_version": base.model_version,
+                **(
+                    {"next_match_term_total": sum(component.next_terms.values())}
+                    if component.next_terms
+                    else {}
+                ),
             },
         },
     )

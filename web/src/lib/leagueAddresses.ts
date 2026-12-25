@@ -40,6 +40,16 @@ export function isXrayAddress(pathname: string): boolean {
   return /^\/league\/\d+\/xray\/?$/.test(pathname);
 }
 
+/** Oyuncular: every player of the game beside the league, a page every league has. */
+export function playersAddress(leagueId: number): string {
+  return `${leagueAddress(leagueId)}/players`;
+}
+
+/** Whether a path is a league's Oyuncular page, with or without a closing slash. */
+export function isPlayersAddress(pathname: string): boolean {
+  return /^\/league\/\d+\/players\/?$/.test(pathname);
+}
+
 /** A member's decision page; `search` is a query string with its leading '?', or "". */
 export function memberAddress(leagueId: number, entryId: number | string, search = ""): string {
   return `${membersAddress(leagueId)}/${entryId}${search}`;

@@ -127,7 +127,7 @@ function mount({
       >
         <MemoryRouter initialEntries={[`/league/${LEAGUE.leagueId}/xray?tab=forecast`]}>
           <LeagueContext.Provider value={{ league: LEAGUE, tree: createLeagueTree(LEAGUE) }}>
-            <XrayPage dependencies={{ forwarder, now }} />
+            <XrayPage dependencies={{ forwarder, now, players: async () => null }} />
           </LeagueContext.Provider>
         </MemoryRouter>
       </LanguageContext.Provider>

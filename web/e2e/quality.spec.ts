@@ -64,6 +64,7 @@ test.describe("a visitor who has said who they are", () => {
       "/league/352490/members/35249001/history",
       "/league/352490/members/35249001/duel",
       "/league/352490/xray",
+      "/league/352490/players",
       "/league/352490/members/35249001/chips",
       "/fixtures",
       ...CONTRIBUTE,

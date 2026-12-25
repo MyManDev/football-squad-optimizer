@@ -8,11 +8,11 @@
  * taken, 'Bu hafta' leads the list and DecisionOPT follows it (the owner's order of
  * 2026-12-18), then LIVE while the live week is played, then the league and the member's
  * other pages. 'Bu hafta' always means their own decision page (on a rival's page too). 'Lig'
- * is the league's member list, 'Lig Röntgeni' is the league's page beside it, and each of
- * the member's tools (the duel and the chips) is a page of its own under their page, and so
- * are VS SQUADOPT and their weekly suggestion history, listed only for a league that keeps
- * the site's suggestions. The rule holds per league, so it stands unchanged with many leagues
- * published.
+ * is the league's member list, 'Lig Röntgeni' and 'Oyuncular' are the league's pages beside
+ * it, one under the other, and each of the member's tools (the duel and the chips) is a page of
+ * its own under their page, and so are VS SQUADOPT and their weekly suggestion history, listed
+ * only for a league that keeps the site's suggestions. The rule holds per league, so it stands
+ * unchanged with many leagues published.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
@@ -29,6 +29,7 @@ import {
   memberVsAddress,
   membersAddress,
   memberToolAddress,
+  playersAddress,
   xrayAddress,
   type IdentityStep,
   type MemberTool,
@@ -49,6 +50,7 @@ export type NavKey =
   | "live"
   | "league"
   | "xray"
+  | "players"
   | "llmopt"
   | ToolNavKey
   | "history"
@@ -193,6 +195,7 @@ export function navItems(
     const vs = memberVsAddress(leagueId, entryId);
     const llmopt = llmoptAddress(leagueId, entryId);
     const xray = xrayAddress(leagueId);
+    const players = playersAddress(leagueId);
     const tool = (name: MemberTool): NavItem => {
       const page = memberToolAddress(leagueId, entryId, name);
       return { key: TOOL_NAV[name], to: `${page}${plan}`, active: pathname === page };
@@ -211,6 +214,7 @@ export function navItems(
         : []),
       tool("duel"),
       { key: "xray", to: xray, active: pathname === xray },
+      { key: "players", to: players, active: pathname === players },
       tool("chips"),
     );
   }

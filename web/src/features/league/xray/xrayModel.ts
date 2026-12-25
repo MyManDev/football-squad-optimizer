@@ -1,18 +1,20 @@
 /**
  * Lig Röntgeni's arithmetic: who holds whom in the league in one gameweek, counted over each
- * member's fifteen, bench included. Every figure is a count of squads read as they are, or a
- * sum of the week's own points; nothing here is a forecast.
+ * member's fifteen, bench included. Every figure it works out is a count of squads read as
+ * they are, or a sum of the week's own points. The one forecast is a player's expected
+ * points, the table's own figure for the table's own gameweek, carried as it is.
  *
  * A squad is the fifteen element ids a member's picks name for the week. The capture's table
- * gives each element its name, club, position and price; an element the table does not name
- * is left out of the rows, and its holder still counts as a team of the league.
+ * gives each element its name, club, position, price and expected points; an element the
+ * table does not name is left out of the rows, and its holder still counts as a team of the
+ * league.
  */
 
 import type { Position } from "../../liveScore/weekLive";
+import { matchingRows } from "../components/matchingRows";
+import { POSITIONS, type PositionChoice } from "../components/positions";
 import type { DevicePlanDocument, DevicePlanRules } from "../device/types";
 import type { PlayerFigures } from "./playerFigures";
-
-export const POSITIONS: readonly Position[] = ["GK", "DEF", "MID", "FWD"];
 
 /** The most-held players the ownership list and the favourites show. */
 export const OWNERSHIP_ROWS = 20;
@@ -40,6 +42,8 @@ export interface XrayPlayer {
   team: string;
   position: Position;
   priceTenths: number;
+  /** The points the table expects of him in its own gameweek, not in the week shown. */
+  expectedPoints: number;
 }
 
 export interface XrayMember {
@@ -83,6 +87,7 @@ export function playersByElement(table: DevicePlanDocument): Map<number, XrayPla
       team: row.team,
       position: row.position as Position,
       priceTenths: row.buy_tenths,
+      expectedPoints: row.expected_points,
     });
   }
   return players;
@@ -96,7 +101,10 @@ function heldCounts(squads: WeekSquads): Map<number, number> {
   return counts;
 }
 
-/** Most teams first; among equals the dearer player, then the name, then the id. */
+/**
+ * Most teams first; among equals the dearer player at the price the page prints, then the name,
+ * then the id.
+ */
 function byCount(a: OwnershipRow, b: OwnershipRow): number {
   return (
     b.count - a.count ||
@@ -306,15 +314,10 @@ export function listedRanking(
  */
 export function listedRows(
   rows: readonly OwnershipRow[],
-  position: Position | null,
+  position: PositionChoice,
   sought: string,
   fold: (text: string) => string,
 ): OwnershipRow[] {
-  const inPosition =
-    position === null ? rows : rows.filter((row) => row.player.position === position);
-  const text = fold(sought);
-  if (text === "") return inPosition.slice(0, OWNERSHIP_ROWS);
-  return inPosition.filter(
-    (row) => fold(row.player.name).includes(text) || fold(row.player.shortName).includes(text),
-  );
+  const matching = matchingRows(rows, position, sought, fold);
+  return fold(sought) === "" ? matching.slice(0, OWNERSHIP_ROWS) : matching;
 }

@@ -79,6 +79,25 @@ class InSeasonProjection:
     Absent on existing producers, so their serialized bytes and fingerprints stay exact.
     This identity does not promote a model or replace its original evidence identity.
     """
+    next_match_expected_points: Mapping[int, float] | None = None
+    """What one match is worth to a player whose club has no match in this gameweek.
+
+    Such a player's ``expected_points`` are zero, because his club does not play, and a
+    later gameweek cannot be read from a zero. So the producer states, from the same
+    information state, his points in one match at the venue of his club's next fixture.
+    Only the fixture changes: his recent minutes, points and price are the ones this week's
+    number was made from.
+
+    ``None`` is a producer that states none: a week in which every club plays, a route that
+    does not estimate it, or a file from before the field. A player missing from a mapping
+    that is present has no number of this kind, because his club plays this week or has no
+    fixture left. Never a zero for "not stated". A player in it is worth exactly nothing
+    this week; any other is refused."""
+    next_match_appearance_probability: Mapping[int, float] | None = None
+    """The chance of appearing in that one match, where the producer modelled one.
+
+    It is to the next-match points what ``appearance_probability`` is to this week's: the
+    availability rule and the club appearance return read the two together."""
 
     def __post_init__(self) -> None:
         if self.contract_version != PROJECTION_HANDOFF_CONTRACT_VERSION:
@@ -175,6 +194,67 @@ class InSeasonProjection:
         object.__setattr__(self, "expected_points", MappingProxyType(points))
         object.__setattr__(self, "diagnostics", MappingProxyType(dict(self.diagnostics)))
         object.__setattr__(self, "appearance_probability", self._appearance())
+        object.__setattr__(self, "next_match_expected_points", self._next_match_points())
+        object.__setattr__(self, "next_match_appearance_probability", self._next_match_appearance())
+
+    def _next_match_points(self) -> Mapping[int, float] | None:
+        """Validate the optional next-match points, or leave them absent.
+
+        An empty mapping is read as no mapping: it states nothing, and keeping it apart from
+        ``None`` would give two handoffs that say the same thing two fingerprints. Points of
+        one match are finite and never negative; every number this handoff composes is.
+        """
+
+        if self.next_match_expected_points is None:
+            return None
+        values: dict[int, float] = {}
+        for player, value in dict(self.next_match_expected_points).items():
+            if isinstance(player, bool) or not isinstance(player, int):
+                raise DataSourceError("Projection handoff player ids must be integers.")
+            number = float(value)
+            if not math.isfinite(number) or number < 0.0:
+                raise DataSourceError(
+                    f"Projection handoff next-match points for {player} are {number!r}; the "
+                    "points of one match are a finite number that is not negative."
+                )
+            if int(player) not in self.expected_points:
+                raise DataSourceError(
+                    f"Projection handoff states next-match points for {player}, which it "
+                    "gives no expected points for. The two describe the same roster."
+                )
+            if self.expected_points[int(player)] != 0.0:
+                raise DataSourceError(
+                    f"Projection handoff states next-match points for {player}, who is worth "
+                    f"{self.expected_points[int(player)]!r} this week. Only a player whose "
+                    "club has no match, and so is worth nothing this week, has a next match "
+                    "to be read from."
+                )
+            values[int(player)] = number
+        return MappingProxyType(values) if values else None
+
+    def _next_match_appearance(self) -> Mapping[int, float] | None:
+        """Validate the optional next-match appearance chances, or leave them absent."""
+
+        if self.next_match_appearance_probability is None:
+            return None
+        chances: dict[int, float] = {}
+        stated = self.next_match_expected_points or {}
+        for player, value in dict(self.next_match_appearance_probability).items():
+            if isinstance(player, bool) or not isinstance(player, int):
+                raise DataSourceError("Projection handoff player ids must be integers.")
+            number = float(value)
+            if not math.isfinite(number) or not 0.0 <= number <= 1.0:
+                raise DataSourceError(
+                    f"Projection handoff next-match appearance_probability for {player} is "
+                    f"{number!r}; a chance lies in [0, 1]."
+                )
+            if int(player) not in stated:
+                raise DataSourceError(
+                    f"Projection handoff states a next-match appearance chance for {player}, "
+                    "which it gives no next-match points for."
+                )
+            chances[int(player)] = number
+        return MappingProxyType(chances) if chances else None
 
     def _appearance(self) -> Mapping[int, float] | None:
         """Validate the optional appearance mapping, or leave it absent.
@@ -234,6 +314,17 @@ class InSeasonProjection:
                 str(player): f"{value:.9f}"
                 for player, value in sorted(self.appearance_probability.items())
             }
+        # The same rule again: present only in a week some club does not play, so every
+        # other week's handoff keeps its fingerprint, and two handoffs that value a blank
+        # club's next match differently are two projections of its later weeks.
+        for name, mapping in (
+            ("next_match_expected_points", self.next_match_expected_points),
+            ("next_match_appearance_probability", self.next_match_appearance_probability),
+        ):
+            if mapping is not None:
+                payload[name] = {
+                    str(player): f"{value:.9f}" for player, value in sorted(mapping.items())
+                }
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
@@ -253,6 +344,22 @@ def _read_appearance(document: Mapping[str, object]) -> Mapping[int, float] | No
         raise DataSourceError(
             "Projection handoff appearance_probability must map player codes to chances."
         )
+    return {int(player): float(value) for player, value in rows.items()}
+
+
+def _read_next_match(document: Mapping[str, object], key: str) -> Mapping[int, float] | None:
+    """One of a handoff document's optional next-match mappings, or nothing.
+
+    Read as ``appearance_probability`` is: no key is a producer that states none, which is
+    also every file written before the key existed, and a key that is not an object is a
+    malformed document.
+    """
+
+    rows = document.get(key)
+    if rows is None:
+        return None
+    if not isinstance(rows, dict):
+        raise DataSourceError(f"Projection handoff {key} must map player codes to numbers.")
     return {int(player): float(value) for player, value in rows.items()}
 
 
@@ -282,6 +389,10 @@ def projection_handoff_from_text(path: Path, text: str) -> InSeasonProjection:
             diagnostics=dict(document.get("diagnostics") or {}),
             contract_version=str(document.get("contract_version", "")),
             augmentation_fingerprint=document.get("augmentation_fingerprint"),
+            next_match_expected_points=_read_next_match(document, "next_match_expected_points"),
+            next_match_appearance_probability=_read_next_match(
+                document, "next_match_appearance_probability"
+            ),
         )
     except (TypeError, ValueError) as error:
         raise DataSourceError(f"Projection handoff at {path} is malformed: {error}") from error

@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-24T02:05:24Z",
+  "generated_at_utc": "2026-12-25T02:04:51Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -42,7 +42,7 @@
         "position": "DEF",
         "team": "Arsenal",
         "price_tenths": 55,
-        "expected_points": 1.8962585433251937,
+        "expected_points": 1.8962021690302397,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -212,7 +212,7 @@
         "position": "DEF",
         "team": "Arsenal",
         "price_tenths": 65,
-        "expected_points": 2.309079192133592,
+        "expected_points": 2.309022796300666,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -225,8 +225,8 @@
         "short_name": "Konsa",
         "position": "DEF",
         "team": "Arsenal",
-        "price_tenths": 46,
-        "expected_points": 1.900343179214561,
+        "price_tenths": 45,
+        "expected_points": 1.8607788295264258,
         "event_points": null,
         "is_captain": false,
         "is_vice_captain": false,
@@ -313,9 +313,9 @@
     "squad_basis": "captured",
     "active_chip": null,
     "purchase_prices_known": true,
-    "squad_sell_value_tenths": 993,
-    "spendable_budget_tenths": 994,
-    "source_snapshot_id": "fpl-live-20261224T020115Z-523233b38c87",
+    "squad_sell_value_tenths": 992,
+    "spendable_budget_tenths": 993,
+    "source_snapshot_id": "fpl-live-20261225T020054Z-4477fea9b7ff",
     "squadopt_comparison": null,
     "data_quality": "complete",
     "missing_fields": [],
@@ -368,7 +368,7 @@
         "485055": 44,
         "177815": 64,
         "445122": 65,
-        "199798": 46
+        "199798": 45
       },
       "purchase_tenths": {
         "433969": 50,

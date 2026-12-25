@@ -118,7 +118,9 @@ export function ForwardedMemberGate({
     (tableRef !== null && table.isPending) ||
     (gameweek !== null && bundle.isPending) ||
     fixtures.isPending ||
-    (league !== null && standings.isPending)
+    // Waited for once: the team can be drawn without its table page, and the member step below
+    // may ask for that page again.
+    (league !== null && standings.isPending && !standings.isFetchedAfterMount)
   ) {
     return <MemberPageSkeleton />;
   }
@@ -175,7 +177,11 @@ export function ForwardedMemberGate({
       bundles={knownBundles}
       sources={sources}
     >
-      {standalone || league === null ? children : <MemberGate>{children}</MemberGate>}
+      {standalone || league === null ? (
+        children
+      ) : (
+        <MemberGate opened={leagueTable}>{children}</MemberGate>
+      )}
     </ForwardedTreeProvider>
   );
 }

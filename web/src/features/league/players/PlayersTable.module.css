@@ -1,0 +1,383 @@
+/*
+ * The Oyuncular list, on one panel so that the page's scene never runs behind its rows or
+ * under its headings, which stay in view while a long list scrolls. Every figure's column has
+ * a width of its own and the player takes the rest; a narrow screen draws fewer columns
+ * (`PlayersTable.tsx`), so nothing scrolls sideways at 320 px. The names, the opener and the
+ * club's code are drawn as on Lig Röntgeni's lists (`XrayPage.module.css`).
+ */
+
+.table {
+  --expected: 88px;
+  --price: 72px;
+  --per-million: 96px;
+  --league: 76px;
+  --top100: 80px;
+  --matches: 224px;
+  /* The columns after the player's: a press anywhere on the row opens it. */
+  --figures: calc(
+    var(--expected) + var(--price) + var(--per-million) + var(--league) + var(--top100) +
+      var(--matches)
+  );
+  width: 100%;
+  border: 1px solid var(--color-line);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  table-layout: fixed;
+}
+
+/* A column with nothing to show takes no width, so a row's press ends where the table does. */
+.table[data-missing~="league"] {
+  --league: 0px;
+}
+
+.table[data-missing~="top100"] {
+  --top100: 0px;
+}
+
+.table[data-missing~="matches"] {
+  --matches: 0px;
+}
+
+.table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-text-muted);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 16px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table > thead > tr > th:first-child {
+  padding-left: var(--space-3);
+  border-top-left-radius: var(--radius-m);
+}
+
+.table > thead > tr > th:last-child {
+  border-top-right-radius: var(--radius-m);
+}
+
+.table > thead > tr > .figure {
+  text-align: right;
+}
+
+.expected {
+  width: var(--expected);
+}
+
+.price {
+  width: var(--price);
+}
+
+.perMillion {
+  width: var(--per-million);
+}
+
+.league {
+  width: var(--league);
+}
+
+.top100 {
+  width: var(--top100);
+}
+
+.table > thead > tr > .matches {
+  width: var(--matches);
+}
+
+/* The name of a column and its gameweeks, a line to each. The names of all the columns, and
+   the mark of the order, stand on the first line. A column is as wide as its name and the mark
+   in the language that needs more; a name with no room runs to the left, never over the edge. */
+.table > thead button {
+  align-items: flex-start;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+.table > thead button > svg {
+  margin-top: 4px;
+}
+
+.heading {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.heading span {
+  white-space: nowrap;
+}
+
+/* ---- A row ---- */
+
+.table > tbody > tr > th,
+.table > tbody > tr > td {
+  height: 44px;
+  padding: 2px var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table > tbody > tr > th {
+  position: relative;
+  padding-block: 0;
+  padding-left: var(--space-3);
+}
+
+.table > tbody > tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table > tbody > tr[data-open] > * {
+  border-bottom: 0;
+}
+
+.table > tbody > tr > .figure {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+/* A player of the viewer's own squad: the row's edge in the viewer's colour. High contrast
+   draws no shadow, so the edge is a border there in the system's own colour. */
+.table > tbody > tr[data-mine] > th {
+  box-shadow: inset 4px 0 0 var(--color-chart-you);
+}
+
+@media (forced-colors: active) {
+  .table > tbody > tr[data-mine] > th {
+    padding-left: calc(var(--space-3) - 4px);
+    border-left: 4px solid Highlight;
+  }
+}
+
+/* Named with the table: Lig Röntgeni's own rules for the opener are of one class each, and
+   which page's styles load last is not ours to choose. */
+.table .opener {
+  justify-content: space-between;
+  min-height: 44px;
+  /* A row reached by the keyboard stands clear of the headings over the list. */
+  scroll-margin-top: 56px;
+}
+
+/* The whole row takes the press, under the name, whose title shows the full one. */
+.table .opener::before {
+  position: absolute;
+  inset: 0 calc(-1 * var(--figures)) 0 0;
+  content: "";
+}
+
+/* The dimming of a pressed button would make it, and not the row, the box that area is measured
+   from, and a press at the row's edge would miss it. */
+.table .opener:active {
+  filter: none;
+}
+
+.table .opener:focus-visible {
+  outline: none;
+}
+
+.table .opener:focus-visible::before {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
+}
+
+.name {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shortName {
+  line-height: 20px;
+}
+
+/* An open row has the whole of a name the column cuts. */
+tr[data-open] .shortName {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+}
+
+.flag {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: var(--step--2);
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.flag[data-level="doubt"] {
+  background: var(--color-flag-doubt);
+  color: var(--color-flag-doubt-text);
+}
+
+.flag[data-level="out"] {
+  background: var(--color-flag-out);
+  color: var(--color-flag-out-text);
+}
+
+.table > tbody > .details > td {
+  height: auto;
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ---- A club's matches ---- */
+
+.weeks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  max-width: var(--matches);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weeks li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.match,
+.blank {
+  min-height: 24px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.match[data-venue="home"] {
+  border-color: var(--color-surface-2);
+  background: var(--color-surface-2);
+}
+
+.blank {
+  border-color: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+}
+
+/* ---- A tablet: the matches are folded under the row ---- */
+
+@media (max-width: 1179.98px) {
+  .table {
+    --expected: 84px;
+    --price: 64px;
+    --per-million: 96px;
+    --league: 72px;
+    --top100: 76px;
+    --figures: calc(
+      var(--expected) + var(--price) + var(--per-million) + var(--league) + var(--top100)
+    );
+  }
+
+  /* The whole height of the heading takes the touch. */
+  .table > thead button {
+    margin-block: -6px;
+    padding-block: 6px;
+  }
+}
+
+/* ---- A small tablet, and a phone on its side ---- */
+
+@media (max-width: 719.98px) {
+  .table {
+    --expected: 76px;
+    --price: 52px;
+    --per-million: 88px;
+    --league: 68px;
+    --top100: 72px;
+  }
+
+  .table > thead > tr > .figure,
+  .table > tbody > tr > .figure {
+    padding-inline: var(--space-1);
+  }
+
+  .table > tbody > tr > .figure {
+    font-size: var(--step--1);
+  }
+
+  .table > thead > tr > th:last-child,
+  .table > tbody > tr > .figure:last-child {
+    padding-right: var(--space-2);
+  }
+
+  /* The arrow stands on the club's line and leaves the first to the name. */
+  .table > tbody > tr > th {
+    padding-right: var(--space-1);
+  }
+
+  .table .opener > svg {
+    position: absolute;
+    right: 0;
+    bottom: 6px;
+  }
+
+  .facts {
+    padding-right: 14px;
+  }
+}
+
+/* ---- A phone: the expected points, the price and the league's count ---- */
+
+@media (max-width: 599.98px) {
+  .table {
+    --figures: calc(var(--expected) + var(--price) + var(--league));
+  }
+
+  /* The price is the last column then, with the panel's edge beside it. */
+  .table[data-missing~="league"] {
+    --price: 56px;
+  }
+
+  /* Under the phone bar. */
+  .table > thead > tr > th {
+    top: 56px;
+  }
+}
+
+/* The narrowest phones: a smaller name, and the last column nearer to the panel's edge. */
+@media (max-width: 359.98px) {
+  .table {
+    --league: 56px;
+  }
+
+  .table > thead > tr > th:last-child,
+  .table > tbody > tr > .figure:last-child {
+    padding-right: var(--space-1);
+  }
+
+  .table .shortName {
+    font-size: var(--step--1);
+  }
+}

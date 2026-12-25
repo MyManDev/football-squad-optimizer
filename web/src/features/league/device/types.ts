@@ -45,6 +45,12 @@ export interface DevicePlanPlayer {
   element_id?: number;
   /** On the capture's table: his price at the season's first deadline, in tenths. */
   start_tenths?: number;
+  /**
+   * For a player whose club has no match in the week being decided (his `expected_points` are
+   * 0): what one match of the club's next gameweek is worth to him, decided as `expected_points`
+   * are. The chip calendar reads such a club's later weeks from it.
+   */
+  next_match_expected_points?: number;
 }
 
 export interface DevicePlanRules {

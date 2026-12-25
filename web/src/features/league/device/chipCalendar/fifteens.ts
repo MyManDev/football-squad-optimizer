@@ -33,10 +33,16 @@ export interface CalendarQuery {
   /** In order, from the gameweek being decided. */
   weeks: number[];
   /**
-   * By club, its matches in each of those weeks over its matches now. Absent where every club
-   * plays as many in every one of them.
+   * By club, its matches in each of those weeks over its matches now; for a club in `idle`, its
+   * matches in each week. Absent where every club plays as many in every one of them.
    */
   shares?: Record<string, number[]>;
+  /**
+   * The clubs with no match in the week being decided. Their players are worth nothing in it,
+   * and a later week reads them from their next match: `next_match_expected_points` times the
+   * club's matches in that week.
+   */
+  idle?: string[];
   /** The gameweek a chip opens in, where it has to wait for it. */
   opens?: Partial<Record<ChipName, number>>;
 }
@@ -126,17 +132,23 @@ export function calendarSolves(query: CalendarQuery): number {
   return waysOf(query).length - 1 + built;
 }
 
-/** The table with each player's points times his club's share, scaled as the server scales. */
+/**
+ * The table with each player's points times his club's share, scaled as the server scales. A
+ * player of an idle club is read from his next match instead of from this week's nothing.
+ */
 function tableTimes(
   document: DevicePlanDocument,
   share: (club: string) => number,
+  idle: ReadonlySet<string>,
 ): DevicePlanDocument {
   return {
     ...document,
     players: document.players.map((player) => {
       const times = share(player.team);
-      if (times === 1) return player;
-      const points = player.expected_points * times;
+      const resting = idle.has(player.team);
+      if (times === 1 && !resting) return player;
+      const points =
+        (resting ? (player.next_match_expected_points ?? 0) : player.expected_points) * times;
       const scaled = Math.round(points * document.rules.expected_points_scale);
       const bench = benchCoefficient(scaled);
       return { ...player, expected_points: points, coefficients: [bench, scaled - bench, scaled] };
@@ -218,13 +230,14 @@ export function solveFifteens(
   onSolve?: (done: number) => void,
 ): CalendarFifteens {
   const { chips, weeks, shares = {} } = query;
+  const idle = new Set(query.idle ?? []);
   const document = inSolverOrder(published);
   const { rules } = document;
   const has = (chip: ChipName) => chips.includes(chip);
   const first = firstAlike(query);
   const alike = first.every((index) => index === 0);
   const tables = weeks.map((_, index) =>
-    index === 0 ? document : tableTimes(document, (club) => shares[club]?.[index] ?? 1),
+    index === 0 ? document : tableTimes(document, (club) => shares[club]?.[index] ?? 1, idle),
   );
   let done = 0;
   const solve = (
@@ -285,11 +298,14 @@ export function solveFifteens(
           (has("wildcard") ? weeks : []).map((week, from): [week: number, fifteen: number[]] => [
             week,
             rebuild(
-              tableTimes(document, (club) =>
-                weeks.reduce(
-                  (sum, _, index) => sum + (index < from ? 0 : (shares[club]?.[index] ?? 1)),
-                  0,
-                ),
+              tableTimes(
+                document,
+                (club) =>
+                  weeks.reduce(
+                    (sum, _, index) => sum + (index < from ? 0 : (shares[club]?.[index] ?? 1)),
+                    0,
+                  ),
+                idle,
               ),
             ),
           ]);

@@ -245,6 +245,7 @@ describe("the app shell on a desktop", () => {
       TR.history,
       TR.duel,
       TR.xray,
+      TR.players,
       TR.chips,
       TR.fixtures,
       TR.contribute,

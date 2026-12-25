@@ -213,6 +213,12 @@ describe("the capture's availability block", () => {
     // A return without the stated numbers to undo it is not a block a page can apply.
     expect(capturedAvailability(table(bareBlock()))).toBeNull();
     expect(capturedAvailability(table(bareBlock({ appearance_return: false })))).not.toBeNull();
+    // A next match is stated in the same pairs.
+    const next = (stated_next_match: unknown) =>
+      capturedAvailability(table({ ...block(), stated_next_match }));
+    expect(next({ "5": [6, 0.7] })).not.toBeNull();
+    expect(next({ "5": [6] })).toBeNull();
+    expect(next({ "5": [-1, 0.7] })).toBeNull();
   });
 });
 
@@ -360,5 +366,36 @@ describe("a sale price at a newer price", () => {
     expect(saleAt(65, undefined, 60)).toBe(60);
     expect(saleAt(58, 55.5, 60)).toBe(58);
     expect(saleAt(58, undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("a club with no match this week", () => {
+  /** Rival is idle: player 5 is worth nothing now, and his next match is stated 6 at 0.7. */
+  function idleTable(): DevicePlanDocument {
+    const published = table(
+      block({ stated: { ...STATED, "5": [0, 0] }, stated_next_match: { "5": [6, 0.7] } }),
+    );
+    return {
+      ...published,
+      players: published.players.map((player) =>
+        player.id === 5
+          ? { ...row(0, { id: 5, team: "Rival" }), next_match_expected_points: 6 }
+          : player,
+      ),
+    };
+  }
+
+  it("has its next match taken through the same two steps when a newer word reaches it", () => {
+    const document = idleTable();
+    const players = asCaptured();
+    players[4] = fpl(5, { status: "d", chance_of_playing_next_round: 50 });
+    const latest = withLivePlayers(document, ENTRY, live(players));
+    const five = latest.document.players[4]!;
+    expect(five.next_match_expected_points).toBe(3);
+    // This week he is worth nothing either way, so he is not among the week's changes.
+    expect(five.expected_points).toBe(0);
+    expect(latest.changes).toEqual({ points: [], prices: [] });
+    // The capture's own word leaves the very same table.
+    expect(withLivePlayers(document, ENTRY, live(asCaptured())).document).toBe(document);
   });
 });

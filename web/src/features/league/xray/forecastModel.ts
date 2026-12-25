@@ -10,7 +10,7 @@
  * and a difference is taken from the rounded figure, so the three printed numbers add up.
  */
 
-import type { Position } from "../../liveScore/weekLive";
+import type { ColumnOrder } from "../components/columnOrder";
 import type { FplEntryBundle } from "../forwarder/documents";
 import type { ForecastPlayer, ForecastRecord } from "./forecastRecord";
 
@@ -205,20 +205,10 @@ export function squadSeason(
 export type ForecastColumn = "expected" | "actual" | "difference";
 
 /** The list's order: the figure, and whether the highest comes first. */
-export interface ForecastOrder {
-  column: ForecastColumn;
-  descending: boolean;
-}
+export type ForecastOrder = ColumnOrder<ForecastColumn>;
 
 /** The list's first order: the most points first, as `playerSeasons` leaves it. */
 export const FIRST_ORDER: ForecastOrder = { column: "actual", descending: true };
-
-/** The order after a figure's heading is pressed: highest first, and pressed again, lowest. */
-export function pressedOrder(order: ForecastOrder, column: ForecastColumn): ForecastOrder {
-  return order.column === column
-    ? { column, descending: !order.descending }
-    : { column, descending: true };
-}
 
 /**
  * The players in `order`, by the figure as the page prints it. Among equals they keep the
@@ -237,27 +227,6 @@ export function orderedSeasons(
         : differenceTenths(season, scale);
   const sign = order.descending ? -1 : 1;
   return [...seasons].sort((a, b) => sign * (figure(a) - figure(b)));
-}
-
-/**
- * The list as the page draws it: the players of the chosen position whose name carries what
- * is typed, the first `shown` of them, and whether more stand behind. `fold` is how a name is
- * compared.
- */
-export function listedSeasons(
-  seasons: readonly PlayerSeason[],
-  position: Position | null,
-  sought: string,
-  fold: (text: string) => string,
-  shown: number,
-): { rows: PlayerSeason[]; more: boolean } {
-  const text = fold(sought);
-  const matching = seasons.filter(
-    (season) =>
-      (position === null || season.player.position === position) &&
-      (text === "" || fold(season.player.name).includes(text)),
-  );
-  return { rows: matching.slice(0, shown), more: matching.length > shown };
 }
 
 /**
