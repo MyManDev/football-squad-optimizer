@@ -478,7 +478,7 @@ describe("reading the table", () => {
     expect(screen.getByRole("status")).toHaveTextContent(`${gameweek}: 29 less 4`);
   });
 
-  it("gives a forwarded league no week while its week is open, or before its board is read", () => {
+  it("gives a forwarded league no week while its week is open and its board holds none before it, or before its board is read", () => {
     forwardedPage(
       false,
       boardWith([
@@ -489,6 +489,31 @@ describe("reading the table", () => {
     cleanup();
     forwardedPage(true, null);
     expect(screen.getByRole("status")).toHaveTextContent("none");
+    cleanup();
+    forwardedPage(false, null);
+    expect(screen.getByRole("status")).toHaveTextContent("none");
+  });
+
+  it("takes a forwarded league's last week from its board while its week is open", () => {
+    forwardedPage(false, {
+      ...raceScoreboard([
+        {
+          ...raceWeek(gameweek - 1, {}),
+          members: [
+            { entry_id: FIRST.entry_id, points: 61, hit_cost: 4, net: 57, total_points: 900 },
+          ],
+        },
+        {
+          ...raceWeek(gameweek, {}, false),
+          members: [
+            { entry_id: FIRST.entry_id, points: 0, hit_cost: 0, net: 0, total_points: 900 },
+          ],
+        },
+      ]),
+      league_id: LEAGUE,
+      season,
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(`${gameweek - 1}: 61 less 4`);
   });
 });
 
@@ -536,5 +561,109 @@ describe("a forwarded league's rows while its week is played", () => {
   it("is none without a board, or with no row for the week", () => {
     expect(forwardedTableNow(VIEW.members, gameweek, null)).toBeNull();
     expect(forwardedTableNow(VIEW.members, gameweek + 1, week([]))).toBeNull();
+  });
+});
+
+describe("a forwarded league's last week before the deadline", () => {
+  // The game's table states last week gross with no hit and names no scored week, so a
+  // forwarded league's own rows hold no week figure: the board's row for that week does.
+  const forwarded = {
+    ...VIEW,
+    scored_gameweek: null,
+    members: VIEW.members.map((member) =>
+      member.member_kind === "human" ? { ...member, transfer_cost: null } : member,
+    ),
+  };
+  const board: Scoreboard = {
+    ...raceScoreboard([
+      {
+        ...raceWeek(gameweek - 1, {}),
+        members: [
+          { entry_id: FIRST.entry_id, points: 61, hit_cost: 4, net: 57, total_points: 900 },
+        ],
+      },
+    ]),
+    league_id: LEAGUE,
+    season,
+  };
+  const last = forwardedTableNow(forwarded.members, gameweek - 1, board)!;
+  const SQUAD = mockEntrySquadEnvelopes[FIRST.entry_id]!;
+  const squad = {
+    ...SQUAD,
+    payload: {
+      ...SQUAD.payload,
+      scored_gameweek: null,
+      entry: { ...SQUAD.payload.entry, transfer_cost: null },
+    },
+  };
+  const cells = () =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[data-zone="topbar"] dl > div')].map((cell) => [
+        cell.querySelector("dt")!.textContent,
+        cell.querySelector("dd")!.textContent,
+      ]),
+    );
+  const rowOf = (table: HTMLElement, team: string) =>
+    within(table)
+      .getAllByRole("row")
+      .find((row) => row.textContent?.includes(team))!;
+  const cellsOf = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+
+  it("lists last week net of its hit under last week's name", () => {
+    page(
+      <LeagueMembersView
+        envelope={{ ...mockLeagueMembersEnvelope, payload: forwarded }}
+        tableNow={last}
+      />,
+    );
+    const table = screen.getByRole("table");
+    const headers = within(table).getAllByRole("columnheader");
+    const column = headers.findIndex((header) =>
+      header.textContent?.includes(COPY.leagueMembers.lastWeekLabel),
+    );
+    expect(headers[column]).toHaveTextContent(
+      COPY.leagueMembers.gameweekNetPointsFor(gameweek - 1),
+    );
+    expect(cellsOf(rowOf(table, FIRST.team_name!))[column]).toBe("57");
+    // A member the board holds no row for keeps no week figure.
+    expect(cellsOf(rowOf(table, SECOND.team_name!))[column]).toBe("—");
+  });
+
+  it("lists no week figure without the board", () => {
+    page(<LeagueMembersView envelope={{ ...mockLeagueMembersEnvelope, payload: forwarded }} />);
+    const table = screen.getByRole("table");
+    const column = within(table)
+      .getAllByRole("columnheader")
+      .findIndex((header) => header.textContent?.includes(COPY.leagueMembers.gameweekNetPoints));
+    expect(column).toBeGreaterThan(-1);
+    expect(cellsOf(rowOf(table, FIRST.team_name!))[column]).toBe("—");
+  });
+
+  it("shows last week net of its hit on the member's top bar", () => {
+    page(
+      <MemberTopBar
+        squad={squad}
+        members={forwarded.members}
+        fixtures={null}
+        deadlinePassed={null}
+        tableNow={last}
+      />,
+    );
+    expect(cells()).toMatchObject({ [COPY.leagueMembers.lastWeekLabel]: "57" });
+  });
+
+  it("shows no week on the member's top bar without the board", () => {
+    page(
+      <MemberTopBar
+        squad={squad}
+        members={forwarded.members}
+        fixtures={null}
+        deadlinePassed={null}
+      />,
+    );
+    expect(cells()).not.toHaveProperty(COPY.leagueMembers.lastWeekLabel);
   });
 });

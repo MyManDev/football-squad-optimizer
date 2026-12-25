@@ -25,7 +25,8 @@ import styles from "./LeagueMemberPage.module.css";
  * and the free transfers. A cell whose number is absent is left out, never shown as 0. The
  * scored week is called last week only while it is the week before the one the bar names;
  * otherwise the cell names it by its own week. While the week is being played and the game's
- * table has been read (`tableNow`), the rank, the total and the week so far are the table's.
+ * table has been read (`tableNow`), the rank, the total and the week so far are the table's;
+ * before the deadline a forwarded league's member takes the last week from the league's board.
  *
  * The bar names the published week. Between the last match and publication it labels
  * the next week's deadline separately and continues counting down to it.
@@ -48,7 +49,10 @@ export function MemberTopBar({
 }: {
   squad: LeagueViewEnvelope<EntrySquad>;
   members: EntryView[];
-  /** The game's table laid over the published rows, while the week is being played. */
+  /**
+   * The game's table laid over the published rows while the week is being played, or a
+   * forwarded league's rows with the last week from its board before the deadline.
+   */
   tableNow?: TableNow | null;
   playedFunds?: Pick<FplSeasonWeek, "bank" | "value">;
   fixtures: FixturesPayload | null;
