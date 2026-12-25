@@ -46,9 +46,7 @@ function UpcomingWeeks({ weeks }: { weeks: AdvicePlanWeek[] }) {
         const chip = week.chip ? messages.leagueMembers.chipNames[week.chip] : null;
         return (
           <div key={week.gameweek} className={styles.laterWeek}>
-            <h5>
-              {copy.week} {week.gameweek}
-            </h5>
+            <h5>{copy.weekOf(week.gameweek)}</h5>
             <dl className={styles.figures}>
               {chip && (
                 <div>
