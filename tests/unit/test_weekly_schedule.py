@@ -1533,3 +1533,422 @@ def test_a_second_start_runs_the_week_once_club_news_answers(tmp_path: Path) -> 
     assert len(weekly) == 1
     assert "--rotation-capture" in weekly[0]
     assert "the final run for gameweek 9, with club news" in host.posted[-2]
+
+
+# The season's end: after the last deadline the gate waits for the game's check and then takes
+# the season-end capture itself, tried again after a failure, and rests once it is taken. Every
+# such tick exits 0; what fails reaches a person through #1093 and the measurements.
+AFTER_THE_LAST = "2027-05-24T09:15:00Z"
+SEASON_END_ID = "fpl-live-20270524T091600Z-0123456789ab"
+TAKEN_LINE = (
+    f"Season-end capture {SEASON_END_ID} of 2026-27: gameweek 38 finished and checked, the live "
+    "documents of gameweeks 1 to 38 read, the standings of 1 league(s)."
+)
+HAND = (
+    "The game serves only its present season, so the capture must be taken before the next "
+    'season opens: "The season\'s end" in deploy/weekly-schedule/README.md says how to take it '
+    "by hand."
+)
+DAILY = "This alarm is posted once a UTC day while it lasts."
+
+
+def _season_end(
+    now: str, markers: Collection[str] = (), settled: Collection[int] = (38,)
+) -> gate.SeasonEnd | None:
+    events = gate.schedule_events(_bootstrap(THIS_SEASON, settled))
+    return gate.plan_season_end(
+        events, datetime.fromisoformat(now), "2026-27", frozenset(markers), frozenset(settled)
+    )
+
+
+def _attempt(stamp: str) -> str:
+    return f"season-end-2026-27-attempt-{stamp}"
+
+
+def _log(stamp: str) -> str:
+    return f"data/logs/weekly/{_attempt(stamp)}.log"
+
+
+def test_the_season_end_waits_for_the_check_captures_once_and_then_rests() -> None:
+    # A deadline ahead: the season's ordinary ticks decide, and no bootstrap deadline at all is
+    # left to `decide`, which refuses it.
+    assert _season_end("2027-05-23T14:45:00Z") is None
+    assert (
+        gate.plan_season_end((), datetime.fromisoformat(AFTER_THE_LAST), "2026-27", [], []) is None
+    )
+
+    waiting = _season_end(AFTER_THE_LAST, settled=())
+    assert waiting is not None
+    assert (waiting.action, waiting.last) == ("wait", 38)
+    assert waiting.deadline == datetime.fromisoformat("2027-05-23T15:00:00Z")
+    assert waiting.reason.startswith("the game does not yet call gameweek 38 finished and checked")
+
+    first = _season_end(AFTER_THE_LAST)
+    assert first == gate.SeasonEnd(
+        "capture",
+        38,
+        datetime.fromisoformat("2027-05-23T15:00:00Z"),
+        "gameweek 38 is finished and checked: attempt 1 of 12 at the season-end capture",
+        marker=_attempt("20270524T0915Z"),
+    )
+
+    taken = _season_end("2027-06-02T10:00:00Z", ["season-end-2026-27", _attempt("20270524T0915Z")])
+    assert taken is not None and taken.action == "taken"
+    # Another season's capture or attempt says nothing about this one.
+    other = _season_end(AFTER_THE_LAST, ["season-end-2025-26", "season-end-2025-26-attempt-x"])
+    assert other == first
+
+
+def test_a_check_missing_three_days_after_the_last_deadline_is_overdue() -> None:
+    waiting = _season_end("2027-05-26T14:59:00Z", settled=())
+    assert waiting is not None and waiting.action == "wait"
+    overdue = _season_end("2027-05-26T15:00:00Z", settled=())
+    assert overdue is not None
+    assert (overdue.action, overdue.marker, overdue.first) == (
+        "overdue",
+        "season-end-2026-27-overdue",
+        True,
+    )
+    assert "still not finished and checked in the bootstrap the gate decides on, 72 h" in (
+        overdue.reason
+    )
+    later = _season_end("2027-05-27T15:00:00Z", ["season-end-2026-27-overdue"], settled=())
+    assert later is not None and (later.action, later.first) == ("overdue", False)
+    # Once the check lands the capture starts, however late.
+    late = _season_end("2027-06-03T15:00:00Z", ["season-end-2026-27-overdue"])
+    assert late is not None and late.action == "capture"
+
+
+def test_a_failed_season_end_capture_is_tried_every_two_hours_then_without_members() -> None:
+    one = [_attempt("20270524T0915Z")]
+    waiting = _season_end("2027-05-24T11:00:00Z", one)
+    assert waiting is not None and waiting.action == "retry"
+    assert waiting.reason == (
+        "the season-end capture from 2027-05-24T09:15Z failed; the next attempt from "
+        "2027-05-24T11:15Z"
+    )
+    second = _season_end("2027-05-24T11:15:00Z", one)
+    assert second is not None
+    assert (second.action, second.without_members) == ("capture", False)
+    assert second.marker == _attempt("20270524T1115Z")
+
+    third = _season_end("2027-05-24T13:15:00Z", [*one, _attempt("20270524T1115Z")])
+    assert third is not None and (third.action, third.without_members) == ("capture", True)
+    assert third.reason.endswith(
+        "attempt 3 of 12 at the season-end capture, with the game's own documents only"
+    )
+
+    stamps = [f"20270524T{hour:02d}15Z" for hour in range(0, 24, 2)]
+    spent = _season_end("2027-05-26T09:00:00Z", [_attempt(stamp) for stamp in stamps])
+    assert spent is not None and spent.action == "spent"
+    assert spent.marker == _attempt("20270524T2215Z")
+    assert spent.reason == (
+        "all 12 attempts at the season-end capture failed, the last from 2027-05-24T22:15Z; "
+        "the gate tries no more, so take it by hand"
+    )
+
+
+class _SeasonEndHost(_Host):
+    """The gate's host after the last deadline: the season-end command writes its success line
+    to its log when `capture_exit` is 0, naming `season`, as `capture_season_end` prints it."""
+
+    def __init__(
+        self,
+        capture_exit: int = 0,
+        *,
+        named: bool = True,
+        season: str = "2026-27",
+        pull_exit: int = 0,
+    ) -> None:
+        super().__init__(pull_exit=pull_exit)
+        self.capture_exit = capture_exit
+        self.named = named
+        self.season = season
+
+    def runner(self, arguments: Sequence[str], cwd: Path, log: Path) -> int:
+        self.commands.append(list(arguments))
+        if gate.SEASON_END_MODULE not in arguments:
+            return self.pull_exit
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write("forecast record: gameweek 38 read\n")
+            if self.capture_exit == 0 and self.named:
+                handle.write(TAKEN_LINE.replace("of 2026-27:", f"of {self.season}:") + "\n")
+        return self.capture_exit
+
+
+def _season_end_workspace(tmp_path: Path, settled: Collection[int] = (38,)) -> Path:
+    workspace = _workspace(tmp_path)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(THIS_SEASON, settled))
+    return workspace
+
+
+def _capture_command(workspace: Path, *extra: str) -> list[str]:
+    return [
+        sys.executable,
+        "-m",
+        "scripts.capture_season_end",
+        "--workspace",
+        str(workspace),
+        *extra,
+    ]
+
+
+def _measured(workspace: Path) -> list[dict[str, object]]:
+    path = workspace / gate.MEASUREMENTS
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def test_after_the_last_deadline_a_tick_waits_for_the_check_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path, settled=()), _SeasonEndHost()
+    assert _main(workspace, AFTER_THE_LAST, host) == 0
+    out = capsys.readouterr().out
+    assert out.splitlines() == [
+        "gate at 2027-05-24T09:15Z: 2026-27 is over, gameweek 38's deadline 2027-05-23T15:00Z "
+        "was its last",
+        "season end: wait (the game does not yet call gameweek 38 finished and checked; the "
+        "season-end capture waits for it)",
+    ]
+    assert (host.commands, host.posted) == ([], [])
+    assert not (workspace / "data").exists()
+
+
+def test_a_dry_run_names_the_capture_or_the_report_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost()
+    assert _main(workspace, AFTER_THE_LAST, host, "--dry-run") == 0
+    assert f"would run: {' '.join(_capture_command(workspace))}" in capsys.readouterr().out
+    late = _season_end_workspace(tmp_path / "late", settled=())
+    assert _main(late, "2027-05-27T09:15:00Z", host, "--dry-run") == 0
+    assert "season end: overdue (" in capsys.readouterr().out
+    assert (host.commands, host.posted) == ([], [])
+    assert not (workspace / "data").exists() and not (late / "data").exists()
+
+
+def test_the_gate_takes_the_season_end_capture_once_posts_its_id_and_then_rests(
+    tmp_path: Path,
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost()
+    started = workspace / gate.SCHEDULE_STATE / "started"
+    assert _main(workspace, AFTER_THE_LAST, host) == 0
+    assert host.commands == [["git", "pull", "-q", "--ff-only"], _capture_command(workspace)]
+    log = _log("20270524T0915Z")
+    taken = json.loads((started / "season-end-2026-27.json").read_text(encoding="utf-8"))
+    assert taken == {
+        "season": "2026-27",
+        "gameweek": 38,
+        "without_members": False,
+        "log": log,
+        "started_at_utc": "2027-05-24T09:15Z",
+        "ended_at_utc": "2027-05-24T10:59Z",
+        "exit_code": 0,
+        "snapshot_id": SEASON_END_ID,
+    }
+    attempt = started / f"{_attempt('20270524T0915Z')}.json"
+    assert json.loads(attempt.read_text(encoding="utf-8")) == taken
+    assert host.posted == [
+        f"Season-end capture `{SEASON_END_ID}` of 2026-27 taken by the gate at "
+        f"2027-05-24T10:59Z, with the members' documents and the listed leagues' standings (log "
+        f'`{log}`). Next, by a person, as "The season\'s end" in deploy/weekly-schedule/'
+        "README.md says: check the backup's copy after the next nightly backup, copy the capture "
+        "to the PC, settle the forecast record from it, and stop the gate's timer until the next "
+        "season."
+    ]
+    [measured] = _measured(workspace)
+    assert {key: measured[key] for key in ("run_id", "action", "exit_code", "stage")} == {
+        "run_id": _attempt("20270524T0915Z"),
+        "action": "season-end",
+        "exit_code": 0,
+        "stage": "",
+    }
+
+    # Every later tick rests: nothing runs and nothing more is posted or measured.
+    for now in ("2027-05-24T09:30:00Z", "2027-06-10T02:00:00Z"):
+        assert _main(workspace, now, host) == 0
+    assert len(host.commands) == 2 and len(host.posted) == 1 and len(_measured(workspace)) == 1
+
+
+def test_a_failed_attempt_posts_its_own_alarm_and_the_gate_tries_again(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost(capture_exit=1)
+    started = workspace / gate.SCHEDULE_STATE / "started"
+    assert _main(workspace, AFTER_THE_LAST, host) == 0
+    assert host.posted == [
+        "Alarm: the season-end capture of 2026-27 failed at stage `season end`. At "
+        "2027-05-24T09:15Z: attempt 1 of 12: the command exited 1; the gate tries again from "
+        f"2027-05-24T11:15Z. Read `{_log('20270524T0915Z')}` on the scheduled host. {HAND} "
+        f"{STAYS}"
+    ]
+    attempt = json.loads(
+        (started / f"{_attempt('20270524T0915Z')}.json").read_text(encoding="utf-8")
+    )
+    assert (attempt["exit_code"], "snapshot_id" in attempt) == (1, False)
+    assert not (started / "season-end-2026-27.json").exists()
+    assert [(line["exit_code"], line["stage"]) for line in _measured(workspace)] == [
+        (1, "season end")
+    ]
+
+    # Before the next attempt: the tick runs nothing and posts nothing, and still exits 0.
+    capsys.readouterr()
+    assert _main(workspace, "2027-05-24T10:00:00Z", host) == 0
+    assert "season end: retry (" in capsys.readouterr().out
+    assert len(host.commands) == 2 and len(host.posted) == 1
+
+    # Each attempt posts its own alarm; the third takes the game's own documents only.
+    assert _main(workspace, "2027-05-24T11:15:00Z", host) == 0
+    assert host.commands[-1] == _capture_command(workspace)
+    assert "attempt 2 of 12: the command exited 1" in host.posted[-1]
+    assert _main(workspace, "2027-05-24T13:15:00Z", host) == 0
+    assert host.commands[-1] == _capture_command(workspace, "--without-members")
+    assert "attempt 3 of 12: the command exited 1" in host.posted[-1]
+    assert _log("20270524T1315Z") in host.posted[-1]
+
+    # An attempt that succeeds ends it: its line is the newest, with exit 0.
+    host.capture_exit = 0
+    assert _main(workspace, "2027-05-24T15:15:00Z", host) == 0
+    assert host.commands[-1] == _capture_command(workspace, "--without-members")
+    taken = json.loads((started / "season-end-2026-27.json").read_text(encoding="utf-8"))
+    assert (taken["snapshot_id"], taken["without_members"]) == (SEASON_END_ID, True)
+    assert "with the game's own documents only" in host.posted[-1]
+    assert [line["exit_code"] for line in _measured(workspace)] == [1, 1, 1, 0]
+
+
+def test_after_twelve_failed_attempts_the_gate_stops_and_posts_once_a_day(
+    tmp_path: Path,
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost()
+    started = workspace / gate.SCHEDULE_STATE / "started"
+    started.mkdir(parents=True)
+    for hour in range(0, 24, 2):
+        (started / f"{_attempt(f'20270524T{hour:02d}15Z')}.json").write_text("{}", "utf-8")
+    assert _main(workspace, "2027-05-25T08:00:00Z", host) == 0
+    assert host.posted == [
+        "Alarm: the season-end capture of 2026-27 stopped at stage `season end`. At "
+        "2027-05-25T08:00Z: all 12 attempts at the season-end capture failed, the last from "
+        "2027-05-24T22:15Z; the gate tries no more, so take it by hand. Read "
+        f"`{_log('20270524T2215Z')}` on the scheduled host. {HAND} {DAILY} {STAYS}"
+    ]
+    assert _main(workspace, "2027-05-25T20:00:00Z", host) == 0
+    assert len(host.posted) == 1
+    assert _main(workspace, "2027-05-26T00:00:00Z", host) == 0
+    assert len(host.posted) == 2
+    assert host.commands == [] and _measured(workspace) == []
+
+
+def test_a_check_the_gate_never_sees_is_reported_from_the_copy_it_holds(tmp_path: Path) -> None:
+    """The game's answers fail for days: the gate decides on its last copy, which never shows
+    the check, and says so three days after the deadline instead of waiting in silence."""
+
+    workspace, host = _season_end_workspace(tmp_path, settled=()), _SeasonEndHost()
+    state = workspace / gate.SCHEDULE_STATE
+    state.mkdir(parents=True)
+    (state / "bootstrap.json").write_bytes(_bootstrap(THIS_SEASON))
+
+    def unreachable() -> bytes:
+        raise DataSourceError("Could not reach the game: timed out")
+
+    def tick(now: str) -> int:
+        return gate.main(
+            ["--workspace", str(workspace), "--now", now],
+            runner=host.runner,
+            acquire=host.acquire,
+            read_bootstrap=unreachable,
+            read_fixtures=lambda gameweek: pytest.fail("no fixture list is read"),
+            release=host.release,
+            notify=host.notify,
+            clock=host.clock,
+            peaks=host.peaks,
+        )
+
+    assert tick("2027-05-25T09:15:00Z") == 0
+    assert host.posted == []
+    assert tick("2027-05-27T09:15:00Z") == 0
+    overdue_log = "data/logs/weekly/season-end-2026-27-overdue.log"
+    assert host.posted == [
+        "Alarm: the season-end capture of 2026-27 is overdue at stage `season end`. At "
+        "2027-05-27T09:15Z: gameweek 38 is still not finished and checked in the bootstrap the "
+        "gate decides on, 90 h after its deadline, so the season-end capture cannot start; read "
+        "the game's bootstrap and the gate's journal (a read that fails leaves the gate on its "
+        f"last copy). Read `{overdue_log}` on the scheduled host. {HAND} {DAILY} {STAYS}"
+    ]
+    assert (workspace / overdue_log).read_text(encoding="utf-8").startswith("2027-05-27T09:15Z ")
+    [line] = _measured(workspace)
+    assert (line["run_id"], line["exit_code"]) == ("season-end-2026-27-overdue", 1)
+    assert tick("2027-05-27T21:15:00Z") == 0
+    assert tick("2027-05-28T00:15:00Z") == 0
+    assert len(host.posted) == 2 and len(_measured(workspace)) == 1
+    assert host.commands == []
+
+
+def test_a_record_the_gate_cannot_write_is_refused_and_posted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost()
+
+    def full(path: Path, document: dict[str, object]) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(gate, "write_document", full)
+    assert _main(workspace, AFTER_THE_LAST, host) == 2
+    assert host.commands == []
+    assert host.posted == [
+        "Alarm: the season-end capture of 2026-27 was refused at stage `season end`. At "
+        "2027-05-24T09:15Z: the gate could not write its records (No space left on device). "
+        f"{HAND} {DAILY} {STAYS}"
+    ]
+
+
+def test_a_taken_capture_is_posted_before_its_marker_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost()
+    write = gate.write_document
+
+    def full_at_the_taken_marker(path: Path, document: dict[str, object]) -> None:
+        if path.name == "season-end-2026-27.json":
+            raise OSError("No space left on device")
+        write(path, document)
+
+    monkeypatch.setattr(gate, "write_document", full_at_the_taken_marker)
+    assert _main(workspace, AFTER_THE_LAST, host) == 2
+    assert host.posted[0].startswith(f"Season-end capture `{SEASON_END_ID}` of 2026-27 taken")
+    assert "could not write its records" in host.posted[1]
+
+
+@pytest.mark.parametrize(
+    ("host", "failure"),
+    [
+        (
+            _SeasonEndHost(named=False),
+            "the command exited 0 but its log names no season-end capture",
+        ),
+        (
+            _SeasonEndHost(season="2025-26"),
+            "the command exited 0 but its log names no season-end capture",
+        ),
+        (_SeasonEndHost(capture_exit=-9), "the command exited -9"),
+    ],
+)
+def test_a_capture_that_names_no_id_of_this_season_or_dies_is_a_failed_attempt(
+    tmp_path: Path, host: _SeasonEndHost, failure: str
+) -> None:
+    workspace = _season_end_workspace(tmp_path)
+    assert _main(workspace, AFTER_THE_LAST, host) == 0
+    assert f"attempt 1 of 12: {failure}" in host.posted[0]
+    assert not (workspace / gate.SCHEDULE_STATE / "started" / "season-end-2026-27.json").exists()
+    assert _measured(workspace)[0]["exit_code"] != 0
+
+
+def test_a_checkout_that_does_not_move_is_a_failed_attempt_with_no_capture(tmp_path: Path) -> None:
+    workspace, host = _season_end_workspace(tmp_path), _SeasonEndHost(pull_exit=1)
+    assert _main(workspace, AFTER_THE_LAST, host) == 0
+    assert host.commands == [["git", "pull", "-q", "--ff-only"]]
+    assert "attempt 1 of 12: the checkout did not fast-forward" in host.posted[0]
+    [line] = _measured(workspace)
+    assert (line["exit_code"], line["stage"]) == (2, "checkout")
