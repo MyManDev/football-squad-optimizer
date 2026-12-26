@@ -195,6 +195,7 @@ const en = {
   lineupUnavailable: "The lineup for this plan is unavailable.",
   bench: "Bench",
   week: "GW",
+  weekOf: (week: number) => `GW ${week}`,
   rules: {
     hold_transfers: "Roll the transfer",
     no_hits: "No transfer hits",
@@ -280,28 +281,28 @@ const tr: typeof en = {
   hardConflict: "Kesin şartlar birbiriyle veya mevcut kadroyla çelişiyor.",
   variantConflict: "Bu alternatif kesin şartlarla veya mevcut kadroyla çelişiyor.",
   conflictingRules: (week: number, first: string, second: string) =>
-    `GW ${week} için “${first}” ile “${second}” çelişiyor. Kurallardan birini düzenle.`,
+    `OH${week} için “${first}” ile “${second}” çelişiyor. Kurallardan birini düzenle.`,
   frozenRuleConflict: (week: number, rule: string) =>
-    `GW ${week} önceki plana göre kilitli. “${rule}” kuralını düzenle veya haftanın kilidini kaldır.`,
+    `OH${week} önceki plana göre kilitli. “${rule}” kuralını düzenle veya haftanın kilidini kaldır.`,
   missingFrozenWeek: (week: number) =>
-    `GW ${week} için referans plan yok. Kilidi kaldır veya bu haftayı içeren bir plan seç.`,
+    `OH${week} için referans plan yok. Kilidi kaldır veya bu haftayı içeren bir plan seç.`,
   buyAlreadyHeld: (week: number, player: string) =>
-    `${player} GW ${week} için zaten kadroda. Oyuncuyu tutma kuralı kullan veya transfer kuralını kaldır.`,
+    `${player} OH${week} için zaten kadroda. Oyuncuyu tutma kuralı kullan veya transfer kuralını kaldır.`,
   keepUnowned: (player: string) =>
     `${player} kadroda değil. Transferini değerlendirmek için kadroya alma kuralını kullan.`,
   infeasibilityTitle: "Bu plan neden uygulanamıyor?",
   infeasibilityProof:
     "Tüm kuralları birlikte karşılayan bir plan yok. Bir kesin şartı düzenleyip tekrar hesapla.",
   bankAfterFinal: "Son haftanın sonunda",
-  bankAfterWeek: (week: number) => `GW ${week} sonunda`,
+  bankAfterWeek: (week: number) => `OH${week} sonunda`,
   bankShortfall: (when: string, required: string, reachable: string, difference: string) =>
     `${when} en az ${required} kalması gerekiyor. Bu plan en fazla ${reachable} bırakabiliyor. Eksik tutar ${difference}.`,
   lowerBankMinimum: (bank: string) => `Asgari kalan bütçeyi ${bank} olarak değiştir`,
   removeBankMinimum: "Asgari kalan bütçe kuralını kaldır",
   deferPurchase: (player: string, before: number, after: number) =>
-    `${player} transferini GW ${before} yerine GW ${after} haftasına al`,
+    `${player} transferini OH${before} yerine OH${after} haftasına al`,
   releasePurchase: (player: string, week: number) =>
-    `GW ${week} için ${player} transfer kuralını kaldır`,
+    `OH${week} için ${player} transfer kuralını kaldır`,
   applyRepair: "Önerilen kuralları uygula",
   repairApplied: "Önerilen kurallar seçildi. Kontrol edip yeniden hesapla.",
   repairs: {
@@ -319,14 +320,14 @@ const tr: typeof en = {
       `“${before}” kuralını “${after}” olarak değiştir`,
     removeRule: (name: string) => `“${name}” kuralını kaldır`,
     bank: (amount: string, week: number) =>
-      `Bu kurallarla GW ${week} sonunda kasada ${amount} kalamıyor.`,
-    frozen: (week: number) => `GW ${week} için kilitlenen karar mevcut kurallarla uyuşmuyor.`,
-    unlock: (week: number) => `GW ${week} kilidini kaldır`,
-    wildcard: (week: number) => `Bu kadro GW ${week} için bu kurallarla Wildcard kullanamıyor.`,
+      `Bu kurallarla OH${week} sonunda kasada ${amount} kalamıyor.`,
+    frozen: (week: number) => `OH${week} için kilitlenen karar mevcut kurallarla uyuşmuyor.`,
+    unlock: (week: number) => `OH${week} kilidini kaldır`,
+    wildcard: (week: number) => `Bu kadro OH${week} için bu kurallarla Wildcard kullanamıyor.`,
     noHits: (week: number) =>
-      `GW ${week} için gereken transferler puan cezası getiriyor ve kuralların buna izin vermiyor.`,
+      `OH${week} için gereken transferler puan cezası getiriyor ve kuralların buna izin vermiyor.`,
     hitLimit: (week: number, limit: number) =>
-      `GW ${week} için gereken transferler ${limit} puanlık ceza sınırını aşıyor.`,
+      `OH${week} için gereken transferler ${limit} puanlık ceza sınırını aşıyor.`,
     club: (name: string) => `“${name}” kuralı diğer kadro şartlarıyla uyuşmuyor.`,
   },
   wildcardUnavailable: "Bu takım bu hafta Wildcard kullanamıyor.",
@@ -380,9 +381,9 @@ const tr: typeof en = {
   scenarioOptimized: "Yeniden hesaplanan plan",
   scenarioRule: "Senaryo",
   scenarioPrice: (player: string, increase: string, week: number) =>
-    `GW ${week} itibarıyla ${player} fiyatı ${increase} artıyor`,
+    `OH${week} itibarıyla ${player} fiyatı ${increase} artıyor`,
   scenarioUnavailable: (player: string, week: number) =>
-    `${player} GW ${week} haftasında oynayamıyor`,
+    `${player} OH${week} haftasında oynayamıyor`,
   scenarioReferenceRequired:
     "Senaryoyu karşılaştırmadan önce bu süre için bir referans plan hesapla.",
   scenarioFeasible: "Önceki transferler bu senaryoda uygulanabilir.",
@@ -395,9 +396,9 @@ const tr: typeof en = {
   revisedPlan: "Yeni plan",
   revisePlan: "Bu planı revize et",
   revisionRules: "Revizyon kuralları",
-  frozenWeek: (week: number) => `GW ${week} için önceki planı koru`,
+  frozenWeek: (week: number) => `OH${week} için önceki planı koru`,
   minimumBank: (amount: string) => `Son hafta sonunda en az ${amount} kalsın`,
-  minimumWeekBank: (amount: string, week: number) => `GW ${week} sonunda en az ${amount} kalsın`,
+  minimumWeekBank: (amount: string, week: number) => `OH${week} sonunda en az ${amount} kalsın`,
   noPlayers: "—",
   outgoing: "Giden transferler",
   captain: "Kaptan",
@@ -405,11 +406,12 @@ const tr: typeof en = {
   lineup: "İlk 11 ve yedekler",
   lineupUnavailable: "Bu planın kadrosu gösterilemiyor.",
   bench: "Yedekler",
-  week: "GW",
+  week: "OH",
+  weekOf: (week: number) => `OH${week}`,
   rules: {
     hold_transfers: "Transferi sakla",
     no_hits: "Puan cezası alma",
-    save_chips: "Chipleri sakla",
+    save_chips: "Çipleri sakla",
     wildcard: "Wildcard kullan",
     keep_player: "Oyuncuyu tut",
     include_player: "Oyuncuyu kadroya al",

@@ -66,9 +66,7 @@ for (const language of ["en", "tr"] as const) {
         bank: /budget.*2\.6|bütçe.*2,6/i,
         hit: /Remove.*No transfer hits|Puan cezası alma.*kaldır/i,
         frozen: new RegExp(
-          language === "tr"
-            ? `GW ${squad.gameweek} kilidini kaldır`
-            : `Unlock GW ${squad.gameweek}`,
+          language === "tr" ? `OH${squad.gameweek} kilidini kaldır` : `Unlock GW ${squad.gameweek}`,
         ),
         chip: /Remove.*Wildcard|Wildcard.*kaldır/i,
       };
@@ -76,8 +74,8 @@ for (const language of ["en", "tr"] as const) {
         club: /Club 1.*3.*(conflict|uyuşmuyor)/,
         bank: /3\.0m.*bank|kasada 3,0m/,
         hit: /incur a hit your rules do not allow|puan cezası getiriyor ve kuralların buna izin vermiyor/,
-        frozen: /locked decision for GW|GW \d+ için kilitlenen karar/,
-        chip: /Wildcard.*GW|GW.*Wildcard/,
+        frozen: /locked decision for GW|OH\d+ için kilitlenen karar/,
+        chip: /Wildcard.*GW|GW.*Wildcard|OH\d+ için bu kurallarla Wildcard/,
       };
       let posts = 0,
         workers = 0;
