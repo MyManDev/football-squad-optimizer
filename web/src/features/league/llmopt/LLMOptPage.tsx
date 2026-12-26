@@ -175,7 +175,7 @@ function PageHeader({ squad }: { squad: EntrySquad }) {
       <h1>{copy.title}</h1>
       <p>
         {team ? `${team} · ` : ""}
-        {copy.week} {state.weeks.plan}
+        {state.weeks.plan === null ? copy.week : copy.weekOf(state.weeks.plan)}
       </p>
     </header>
   );

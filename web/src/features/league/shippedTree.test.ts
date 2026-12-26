@@ -28,13 +28,14 @@ import {
   devicePlanTableProblems,
   shippedDevicePlanLines,
 } from "../../testSupport/shippedDevicePlanTables";
-import { shippedTrees } from "../../testSupport/shippedTrees";
+import { PUBLIC_ROOT, shippedTrees } from "../../testSupport/shippedTrees";
 import { resolvePublishedAdvice } from "./advice/adviceSelection";
 import { isAdvicePayload } from "./advice/adviceShape";
 import { TOP100_WEIGHTS, top100TargetPath } from "./advice/top100";
 import { checkedHistory } from "./history/historyData";
 import { isDevicePlanEntry } from "./device/types";
 import { assertAdviceIndex, assertEnvelope, assertMembers, assertSquad } from "./publicationShape";
+import { REQUESTED_HISTORY_INDEX, parseRequestedHistoryIndex } from "./requestedHistoryIndex";
 import type {
   EntryAdviceIndex,
   EntrySquad,
@@ -355,4 +356,47 @@ describe("the shipped device-plan tables", () => {
       expect(devicePlanTableProblems(line)).toEqual([]);
     },
   );
+});
+
+describe("the shipped requested-history index", () => {
+  // The page asks for a member's requested history only when this index lists the member,
+  // so a file it leaves out is never read and a member it names must have one. Vacuous until
+  // a publish writes the index; a site without it is read as before.
+  const data = join(PUBLIC_ROOT, "data");
+  const index = join(data, REQUESTED_HISTORY_INDEX);
+  if (!existsSync(index)) {
+    it.skip("is not checked: the site publishes no index yet", () => {});
+    return;
+  }
+
+  /** Every requested history on disk, by its tree's path under `data/`, at any depth. */
+  function published(): Record<string, number[]> {
+    const trees: Record<string, number[]> = {};
+    const visit = (parts: string[]) => {
+      for (const entry of readdirSync(join(data, ...parts), { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const tree = [...parts, entry.name];
+        const folder = join(data, ...tree, "history", "requested");
+        if (existsSync(folder)) {
+          const entries = readdirSync(folder, { withFileTypes: true })
+            .filter((file) => file.isFile() && /^[1-9][0-9]*\.json$/.test(file.name))
+            .map((file) => Number(file.name.slice(0, -".json".length)))
+            .sort((a, b) => a - b);
+          if (entries.length > 0) trees[tree.join("/")] = entries;
+        }
+        visit(tree);
+      }
+    };
+    visit([]);
+    return trees;
+  }
+
+  it("is read by the page and lists exactly the requested histories the site publishes", () => {
+    const trees = parseRequestedHistoryIndex(JSON.parse(readFileSync(index, "utf-8")));
+    expect(trees, "the page cannot read the index").not.toBeNull();
+    const listed = Object.fromEntries(
+      [...trees!].map(([path, entries]) => [path, [...entries].sort((a, b) => a - b)]),
+    );
+    expect(listed).toEqual(published());
+  });
 });

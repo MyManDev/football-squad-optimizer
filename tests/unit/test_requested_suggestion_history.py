@@ -9,6 +9,7 @@ from scripts.build_requested_history import build_requested_history
 from scripts.export_requested_history import requested_history
 from tests.unit import test_weekly_suggestion_eval as legacy
 
+from squadopt.data.errors import DataSourceError
 from squadopt.data.snapshots import read_snapshot, write_snapshot
 from squadopt.platform.advice_cache import FileAdviceCache, advice_cache_key
 from squadopt.platform.advice_job_spec import AdviceJobSpec, FileAdviceJobSpecStore
@@ -16,8 +17,10 @@ from squadopt.platform.advice_queue import FileJobQueue
 from squadopt.platform.advice_read import AdviceRequestContext
 from squadopt.platform.jobs_contract import AdviceJob
 from squadopt.platform.requested_suggestion_history import (
+    REQUESTED_HISTORY_INDEX,
     publish_requested_histories,
     requested_week,
+    write_requested_history_index,
 )
 
 
@@ -373,3 +376,67 @@ def test_public_teams_outside_listed_leagues_get_their_requested_weeks_published
             out_dir=out,
         )
     assert paths[0].read_bytes() == before
+
+
+def _touch(root, *names):
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("{}", encoding="utf-8")
+
+
+def test_the_site_index_lists_each_tree_s_requested_histories_from_the_files(tmp_path):
+    """The page asks for a member's requested history only when this index lists it."""
+    data = tmp_path / "data"
+    _touch(
+        data,
+        "leagues/352490/history/requested/2199732.json",
+        "leagues/352490/history/requested/313686.json",
+        "public/777/history/requested/303.json",
+        # The single tree of a site from before the league directory.
+        "league/history/requested/101.json",
+        # A tree wherever a layout puts it.
+        "archive/leagues/239/history/requested/505.json",
+        # Names the page never asks for: not a member's requested history, or no tree's.
+        "leagues/352490/history/requested/index.json",
+        "leagues/352490/history/requested/0101.json",
+        "leagues/352490/history/2199732.json",
+        "leagues/239/history/101.json",
+        "history/requested/606.json",
+        "leagues/a b/history/requested/707.json",
+    )
+    (data / "public/888/history/requested/404.json").mkdir(parents=True)
+
+    path = write_requested_history_index(data, generated_at_utc="2026-12-23T02:01:05+00:00")
+
+    assert path == data / REQUESTED_HISTORY_INDEX
+    assert json.loads(path.read_bytes()) == {
+        "contract_version": "requested_history_index_v1",
+        "generated_at_utc": "2026-12-23T02:01:05Z",
+        "payload": {
+            "trees": [
+                {"path": "archive/leagues/239", "entry_ids": [505]},
+                {"path": "league", "entry_ids": [101]},
+                {"path": "leagues/352490", "entry_ids": [313686, 2199732]},
+                {"path": "public/777", "entry_ids": [303]},
+            ]
+        },
+    }
+
+
+def test_the_site_index_follows_the_files_and_is_written_when_none_is_published(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    path = write_requested_history_index(data, generated_at_utc="2026-12-23T02:01:05Z")
+    assert json.loads(path.read_bytes())["payload"] == {"trees": []}
+    _touch(data, "leagues/239/history/requested/101.json")
+    write_requested_history_index(data, generated_at_utc="2026-12-24T02:01:05Z")
+    assert json.loads(path.read_bytes())["payload"]["trees"] == [
+        {"path": "leagues/239", "entry_ids": [101]}
+    ]
+    (data / "leagues/239/history/requested/101.json").unlink()
+    write_requested_history_index(data, generated_at_utc="2026-12-25T02:01:05Z")
+    assert json.loads(path.read_bytes())["payload"]["trees"] == []
+    before = path.read_bytes()
+    with pytest.raises(DataSourceError, match="timezone"):
+        write_requested_history_index(data, generated_at_utc="2026-12-26T02:01:05")
+    assert path.read_bytes() == before

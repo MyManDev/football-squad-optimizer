@@ -23,7 +23,7 @@ from squadopt.data.sources.fpl_live import (
     live_payload,
 )
 from squadopt.data.timestamps import as_instant, normalize_utc_timestamp
-from squadopt.platform import fpl_capture
+from squadopt.platform import fpl_capture, weekly_schedule
 
 #: The host's league list names one league with the device menu; the second has the default.
 LEAGUE_LIST = [
@@ -254,6 +254,9 @@ def test_the_season_end_capture_holds_every_live_document_and_every_league(
     snapshots = workspace / "data" / "snapshots"
     identifier = _only_capture(snapshots)
     assert f"Season-end capture {identifier} of {SEASON}: " in out
+    # The weekly gate takes this capture itself and knows it by this line alone.
+    taken = [match[1] for match in weekly_schedule.SEASON_END_TAKEN.finditer(out)]
+    assert taken == [identifier]
     assert "gameweek 38 finished and checked" in out
     assert "the live documents of gameweeks 1 to 38 read" in out
     assert "the standings of 2 league(s)." in out

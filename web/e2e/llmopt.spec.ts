@@ -420,8 +420,8 @@ test("a Turkish plan holds now, buys next week and caps three weeks of hits", as
   await expect(plan.locator("[data-player-motion]")).toHaveCount(15);
   await expect(plan.getByText("Toplam beklenen net puan", { exact: true })).toBeVisible();
   const later = plan.getByRole("region", { name: "Önümüzdeki haftalar" });
-  await expect(later.getByRole("heading", { name: `GW ${squad.gameweek + 1}` })).toBeVisible();
-  await expect(later.getByRole("heading", { name: `GW ${squad.gameweek + 2}` })).toBeVisible();
+  await expect(later.getByRole("heading", { name: `OH${squad.gameweek + 1}` })).toBeVisible();
+  await expect(later.getByRole("heading", { name: `OH${squad.gameweek + 2}` })).toBeVisible();
   await expect(later.getByText(incoming.name, { exact: true })).toBeVisible();
 });
 

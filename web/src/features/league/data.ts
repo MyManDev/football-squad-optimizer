@@ -9,6 +9,7 @@ import {
 } from "./directory";
 import { fetchPublishedBytes, fetchPublishedJson } from "./publishedJson";
 import { assertAdviceIndex, assertEnvelope, assertMembers, assertSquad } from "./publicationShape";
+import { requestedHistoryEntry, requestedHistoryListed } from "./requestedHistoryIndex";
 import { chipPath, isMemberChip } from "./advice/chipChoice";
 import {
   DEVICE_PLAN_CONTRACT_VERSION,
@@ -418,6 +419,21 @@ export function createLeagueTree(league: LeagueRef): LeagueTree {
     return envelope;
   }
 
+  /**
+   * A document outside the envelope shape. A member's requested history is asked for only
+   * when the site's index lists the member in this tree, or when the site has no index.
+   */
+  async function readRaw(relative: string, options?: RequestOptions): Promise<unknown> {
+    const requested = requestedHistoryEntry(relative);
+    if (
+      requested !== null &&
+      (await requestedHistoryListed(league.path, requested, options)) === false
+    ) {
+      throw new LeagueDataMissing(relative);
+    }
+    return fetchPublishedJson(base, relative, options);
+  }
+
   return {
     league,
     holds: PUBLISHED_HOLDINGS,
@@ -430,7 +446,7 @@ export function createLeagueTree(league: LeagueRef): LeagueTree {
     entryAdviceTop100: loadEntryAdviceTop100,
     entryAdviceIndex: loadEntryAdviceIndex,
     scoreboard: loadScoreboard,
-    raw: (relative, options) => fetchPublishedJson(base, relative, options),
+    raw: readRaw,
   };
 }
 

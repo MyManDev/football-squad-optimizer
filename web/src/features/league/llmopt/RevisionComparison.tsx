@@ -126,7 +126,7 @@ export function RevisionComparison({
             <tbody key={gameweek} className={styles.revisionWeek}>
               <tr>
                 <th scope="rowgroup" colSpan={4}>
-                  {copy.week} {gameweek}
+                  {copy.weekOf(gameweek)}
                 </th>
               </tr>
               {planContextEnabled && (
