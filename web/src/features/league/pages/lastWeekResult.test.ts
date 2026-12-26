@@ -18,6 +18,7 @@ import { memberLiveScore } from "../live/memberLiveScore";
 import type { SuggestionHistory } from "../history/historyData";
 import type { EntrySquad, RankMovement, Scoreboard, ScoreboardGameweek } from "../types";
 import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
+import type { TableNow } from "./tableNow";
 
 const ENTRY = 35249001;
 const SQUAD = mockEntrySquadEnvelopes[ENTRY]!.payload;
@@ -163,6 +164,31 @@ describe("the latest finished week", () => {
   ])("says the movement %s %s (scored week %s) as %j", (movement, places, scored, expected) => {
     const result = lastWeekResult(standing(movement, places, scored), board([week(1)]), null);
     expect(result?.movement).toEqual(expected);
+  });
+
+  it("takes a forwarded league's movement from its table's row for the same week", () => {
+    // A forwarded league's squad document scores no week; its table's row states the game's
+    // movement for the week the table is of.
+    const forwarded: EntrySquad = {
+      ...SQUAD,
+      scored_gameweek: null,
+      entry: { ...SQUAD.entry, movement: "unknown", movement_places: null },
+    };
+    const table = (scored: number, movement: RankMovement, places: number | null): TableNow => ({
+      scored_gameweek: scored,
+      members: [{ ...SQUAD.entry, movement, movement_places: places }],
+    });
+    const at = (squad: EntrySquad, held: TableNow | null) =>
+      lastWeekResult(squad, board([week(1)]), null, held)?.movement;
+    expect(at(forwarded, table(1, "up", 3))).toEqual({ movement: "up", places: 3 });
+    // Another week's table, or none, says nothing of this week's movement.
+    expect(at(forwarded, table(2, "up", 3))).toBeNull();
+    expect(at(forwarded, null)).toBeNull();
+    // A squad document that scored this week states it itself.
+    expect(at(standing("down", 1, 1), table(1, "up", 3))).toEqual({
+      movement: "down",
+      places: 1,
+    });
   });
 
   it("takes the suggestion's net only from the member's own settled week", () => {
