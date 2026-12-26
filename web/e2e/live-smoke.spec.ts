@@ -12,8 +12,9 @@ import { MESSAGES } from "../src/i18n/messages";
 import { pickMember } from "./identity";
 import { figure } from "../src/lib/format";
 
-// Documents whose 404 is absence: the league directory on a site from before it.
-const OPTIONAL_DOCUMENTS = new Set(["/data/leagues.json"]);
+// Documents whose 404 is absence: the league directory and the requested-history index on a
+// site from before each.
+const OPTIONAL_DOCUMENTS = new Set(["/data/leagues.json", "/data/requested-histories.json"]);
 
 // Normal offline smoke discovery skips this file; only the live config runs it.
 test.skip(!process.env.LIVE_BASE_URL || Boolean(process.env.CI), "Manual live release check only.");
@@ -357,13 +358,14 @@ test("published league and member journey works without submitting a solve", asy
       const url = new URL(request.url());
       // Leaving a member cancels its polling, its device-input prefetch and, when the edge is
       // slow enough that it is still on its way, the history document the next page reads again
-      // (with every response 300 ms later this failed both profiles, 9 Nov). Other failures
-      // stay red.
+      // with the requested-history index read beside it (with every response 300 ms later this
+      // failed both profiles, 9 Nov). Other failures stay red.
       const cancelledRead =
         request.method() === "GET" &&
         request.failure()?.errorText === "net::ERR_ABORTED" &&
         (/^\/api\/v1\/fpl\/live\/\d+$/.test(url.pathname) ||
           /^\/data\/device\/[^/]+\/device-plan\.json$/.test(url.pathname) ||
+          url.pathname === "/data/requested-histories.json" ||
           /^\/data\/(?:leagues\/\d+|league)\/history\/(?:requested\/)?\d+\.json$/.test(
             url.pathname,
           ));

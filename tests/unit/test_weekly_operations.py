@@ -218,6 +218,14 @@ def test_weekly_requested_history_is_generated_for_two_leagues_and_journalled(
         assert "history/requested/101.json" in check_tree_identity(tree)["files"]
         assert league["value"]["leagues"][str(league_id)]["requested_history_entries"] == [101]
         outputs.append((path, path.read_bytes()))
+    # The site's index lists each tree's requested member, and is journalled with the stage.
+    index = operation.paths.out / "data" / "requested-histories.json"
+    assert json.loads(index.read_bytes())["payload"]["trees"] == [
+        {"path": tree, "entry_ids": [101]}
+        for tree in sorted(f"leagues/{league_id}" for league_id in TWO)
+    ]
+    assert str(index) in [row["path"] for row in league["outputs"]]
+    outputs.append((index, index.read_bytes()))
     if use_receipt:
         newer = snapshot_requested_history(store, tmp_path / "history-copies")
         assert newer.store != selected_store
@@ -295,6 +303,15 @@ def test_a_run_over_several_leagues_renders_each_tree_and_lists_them_all(
     assert "league_id" not in json.loads(baselines[0].read_bytes())
     assert league["baselines"]["entries"] == 1
     data = operation.paths.out / "data"
+    # Without a store nobody's requested history is published, and the site's index says so.
+    index = data / "requested-histories.json"
+    assert json.loads(index.read_bytes())["payload"] == {"trees": []}
+    assert str(index) in [
+        row["path"]
+        for stage in doc["stages"]
+        if stage["name"] == "league"
+        for row in stage["outputs"]
+    ]
     directory = json.loads((data / "leagues.json").read_bytes())
     assert [row["league_id"] for row in directory["payload"]["leagues"]] == [7, 352490]
     assert [row["path"] for row in directory["payload"]["leagues"]] == [

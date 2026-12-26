@@ -81,6 +81,36 @@ Requested rows are labelled “İstek üzerine” / “On request”. The origin
 advice archives and research horizon remain unchanged. Missing requested files are normal
 for deployments that have not produced them yet; malformed evidence is not silently hidden.
 
+## Site index
+
+The weekly league stage writes `data/requested-histories.json` (`requested_history_index_v1`)
+on every run, with or without a store, after its last requested write. It is read from the
+files on disk, so it lists exactly the requested histories the release carries, including
+those an earlier run left:
+
+```json
+{
+  "contract_version": "requested_history_index_v1",
+  "generated_at_utc": "2026-12-23T02:01:05Z",
+  "payload": {
+    "trees": [{ "path": "leagues/352490", "entry_ids": [313686, 2199732] }]
+  }
+}
+```
+
+Each row names a tree by its path under `data/` (`leagues/<league>` for a listed league,
+`public/<league>` for public teams, `league` for a site from before the league directory)
+and, in ascending order, the members whose `history/requested/<entry>.json` it holds. A tree
+with none is left out, so an index with no rows says that nobody's requested history is
+published. `generated_at_utc` is the run's capture time.
+
+The page asks for a member's requested file only when the index lists the member in that
+tree, so a member who never asked costs no request that fails. A site without the index, or
+with one the page cannot read, is read as before: the page asks for the member's file, and
+a missing file is no requested history. The single-entry builder above does not refresh the
+index; the next weekly run lists its file. The shipped-tree test of the website holds a
+committed index to the files on disk.
+
 ## Preparing a snapshot from the running backend
 
 ```sh

@@ -123,6 +123,10 @@ export async function installLeagueMocks(
   // the directory fallback reads. The 404 keeps that fallback deterministic whatever the
   // preview server answers for an unpublished path.
   await page.route("**/data/leagues.json", missing);
+  // Nor an index of requested histories, which that site also predates: the history page then
+  // asks for a member's requested file, and a test routes the one it means. The preview would
+  // serve the committed index, which names the shipped tree's own path and not `league`.
+  await page.route("**/data/requested-histories.json", missing);
   await page.route("**/data/league/members.json", (route) =>
     fulfill(route, mockLeagueMembersEnvelope),
   );
