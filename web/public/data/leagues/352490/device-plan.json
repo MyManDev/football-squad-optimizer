@@ -1,13 +1,13 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-25T02:04:51Z",
+  "generated_at_utc": "2026-12-26T03:05:59Z",
   "source_kind": "live",
   "payload": {
     "contract_version": "league_device_plan_v1",
     "league_id": 352490,
     "season": "2026-27",
     "gameweek": 17,
-    "source_snapshot_id": "fpl-live-20261225T020054Z-4477fea9b7ff",
+    "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1",
     "policy_id": "member_planning_policy_v3",
     "rules": {
       "squad_size": 15,
@@ -63,9 +63,9 @@
           50
         ],
         "cohort_size": 100,
-        "cohort_snapshot_id": "fpl-top100-20261225T020044Z-5613ce97a95c",
-        "picks_snapshot_id": "fpl-elite-picks-20261225T020048Z-5cdcc9b148ed",
-        "table_sha256": "a0f54c39ce7302a9ad9e0f74b46859ebeac8b88ff85b4e20abbe453c0190e891",
+        "cohort_snapshot_id": "fpl-top100-20261226T030127Z-e50b91c8163e",
+        "picks_snapshot_id": "fpl-elite-picks-20261226T030133Z-47c8febb0ee2",
+        "table_sha256": "0a3b3b1e8c7b4b3a886b40570e5178279c0cf2abe86f1ce6f880c816e4ab2b6d",
         "picks_gameweek": 16
       }
     },
@@ -468,20 +468,20 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 39,
-        "expected_points": 0.17054921498508513,
+        "expected_points": 0.17046763588438318,
         "coefficients": [
           17,
-          154,
-          171
+          153,
+          170
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 171,
-          "10": 171,
-          "20": 171,
-          "30": 171,
-          "40": 171,
-          "50": 171
+          "5": 170,
+          "10": 170,
+          "20": 170,
+          "30": 170,
+          "40": 170,
+          "50": 170
         }
       },
       {
@@ -629,7 +629,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 48,
-        "expected_points": 1.4683337845019868,
+        "expected_points": 1.468135506181326,
         "coefficients": [
           147,
           1321,
@@ -1181,7 +1181,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 59,
-        "expected_points": 3.2577738941497936,
+        "expected_points": 3.2577137763760557,
         "coefficients": [
           326,
           2932,
@@ -1296,20 +1296,20 @@
         "team": "Newcastle",
         "position": "DEF",
         "buy_tenths": 48,
-        "expected_points": 0.33851149921257057,
+        "expected_points": 0.33835952918517936,
         "coefficients": [
           34,
-          305,
-          339
+          304,
+          338
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 339,
-          "10": 339,
-          "20": 339,
-          "30": 339,
-          "40": 339,
-          "50": 339
+          "5": 338,
+          "10": 338,
+          "20": 338,
+          "30": 338,
+          "40": 338,
+          "50": 338
         }
       },
       {
@@ -1388,20 +1388,20 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 53,
-        "expected_points": 3.2515285816804997,
+        "expected_points": 3.2514786348093825,
         "coefficients": [
           325,
-          2927,
-          3252
+          2926,
+          3251
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 3252,
-          "10": 3252,
-          "20": 3252,
-          "30": 3252,
-          "40": 3252,
-          "50": 3252
+          "5": 3251,
+          "10": 3251,
+          "20": 3251,
+          "30": 3251,
+          "40": 3251,
+          "50": 3251
         }
       },
       {
@@ -1549,7 +1549,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 44,
-        "expected_points": 1.9539472378272957,
+        "expected_points": 1.9536744666573633,
         "coefficients": [
           195,
           1759,
@@ -2055,7 +2055,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 47,
-        "expected_points": 0.9373893336115909,
+        "expected_points": 0.9371101677809494,
         "coefficients": [
           94,
           843,
@@ -2239,7 +2239,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 54,
-        "expected_points": 2.997073228003614,
+        "expected_points": 2.997011772489028,
         "coefficients": [
           300,
           2697,
@@ -2400,20 +2400,20 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 40,
-        "expected_points": 1.3436844092916405,
+        "expected_points": 1.343413404797892,
         "coefficients": [
           134,
-          1210,
-          1344
+          1209,
+          1343
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 1344,
-          "10": 1344,
-          "20": 1344,
-          "30": 1344,
-          "40": 1344,
-          "50": 1344
+          "5": 1343,
+          "10": 1343,
+          "20": 1343,
+          "30": 1343,
+          "40": 1343,
+          "50": 1343
         }
       },
       {
@@ -2423,7 +2423,7 @@
         "team": "Aston Villa",
         "position": "FWD",
         "buy_tenths": 55,
-        "expected_points": 0.4932793431657348,
+        "expected_points": 0.4930609575613839,
         "coefficients": [
           49,
           444,
@@ -2653,7 +2653,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 54,
-        "expected_points": 2.7781563459093612,
+        "expected_points": 2.77801897482112,
         "coefficients": [
           278,
           2500,
@@ -2699,7 +2699,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 48,
-        "expected_points": 0.16058396160414912,
+        "expected_points": 0.16055734685064854,
         "coefficients": [
           16,
           145,
@@ -2837,7 +2837,7 @@
         "team": "Brentford",
         "position": "DEF",
         "buy_tenths": 47,
-        "expected_points": 2.4188783047428184,
+        "expected_points": 2.4187596517079957,
         "coefficients": [
           242,
           2177,
@@ -2847,7 +2847,7 @@
         "top100_scaled": {
           "5": 2421,
           "10": 2424,
-          "20": 2429,
+          "20": 2428,
           "30": 2433,
           "40": 2438,
           "50": 2443
@@ -2928,21 +2928,21 @@
         "short_name": "Buend\u00eda",
         "team": "Aston Villa",
         "position": "MID",
-        "buy_tenths": 57,
-        "expected_points": 2.9734732189521575,
+        "buy_tenths": 56,
+        "expected_points": 2.9314633038295956,
         "coefficients": [
-          297,
-          2676,
-          2973
+          293,
+          2638,
+          2931
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 2973,
-          "10": 2973,
-          "20": 2973,
-          "30": 2973,
-          "40": 2973,
-          "50": 2973
+          "5": 2931,
+          "10": 2931,
+          "20": 2931,
+          "30": 2931,
+          "40": 2931,
+          "50": 2931
         }
       },
       {
@@ -2952,7 +2952,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 52,
-        "expected_points": 2.822116266019551,
+        "expected_points": 2.8220140443946793,
         "coefficients": [
           282,
           2540,
@@ -3021,7 +3021,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 43,
-        "expected_points": 2.618066699320484,
+        "expected_points": 2.6179963651675395,
         "coefficients": [
           262,
           2356,
@@ -3067,7 +3067,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 50,
-        "expected_points": 2.015288367543997,
+        "expected_points": 2.0150613453588053,
         "coefficients": [
           202,
           1813,
@@ -3251,7 +3251,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 66,
-        "expected_points": 4.812267332715699,
+        "expected_points": 4.812202867374751,
         "coefficients": [
           481,
           4331,
@@ -3389,7 +3389,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 50,
-        "expected_points": 2.9467487709770546,
+        "expected_points": 2.9467084667872845,
         "coefficients": [
           295,
           2652,
@@ -3412,7 +3412,7 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 39,
-        "expected_points": 0.16869456354101625,
+        "expected_points": 0.16861387157894425,
         "coefficients": [
           17,
           152,
@@ -3596,7 +3596,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 54,
-        "expected_points": 1.6989238627894874,
+        "expected_points": 1.6988850521021042,
         "coefficients": [
           170,
           1529,
@@ -3664,21 +3664,21 @@
         "short_name": "Gu\u00e9hi",
         "team": "Man City",
         "position": "DEF",
-        "buy_tenths": 59,
-        "expected_points": 3.4941789111785884,
+        "buy_tenths": 58,
+        "expected_points": 3.4515847780181024,
         "coefficients": [
-          349,
-          3145,
-          3494
+          345,
+          3107,
+          3452
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 3494,
-          "10": 3494,
-          "20": 3494,
-          "30": 3494,
-          "40": 3494,
-          "50": 3494
+          "5": 3452,
+          "10": 3452,
+          "20": 3452,
+          "30": 3452,
+          "40": 3452,
+          "50": 3452
         }
       },
       {
@@ -3711,7 +3711,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 67,
-        "expected_points": 1.8021457194817168,
+        "expected_points": 1.8020283129263583,
         "coefficients": [
           180,
           1622,
@@ -3802,7 +3802,7 @@
         "short_name": "Awoniyi",
         "team": "Coventry City",
         "position": "FWD",
-        "buy_tenths": 54,
+        "buy_tenths": 53,
         "expected_points": 0.0,
         "coefficients": [
           0,
@@ -3987,7 +3987,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 45,
-        "expected_points": 0.8948433264487401,
+        "expected_points": 0.8945436138512506,
         "coefficients": [
           90,
           805,
@@ -4056,7 +4056,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 62,
-        "expected_points": 3.689917041610301,
+        "expected_points": 3.6898838631872666,
         "coefficients": [
           369,
           3321,
@@ -4286,7 +4286,7 @@
         "team": "Coventry City",
         "position": "FWD",
         "buy_tenths": 47,
-        "expected_points": 0.23782579848901686,
+        "expected_points": 0.23771793237448474,
         "coefficients": [
           24,
           214,
@@ -4401,7 +4401,7 @@
         "team": "Newcastle",
         "position": "DEF",
         "buy_tenths": 50,
-        "expected_points": 1.669943315935663,
+        "expected_points": 1.6696094440461242,
         "coefficients": [
           167,
           1503,
@@ -4746,7 +4746,7 @@
         "team": "Man City",
         "position": "FWD",
         "buy_tenths": 159,
-        "expected_points": 8.241812948214205,
+        "expected_points": 8.241803670219578,
         "coefficients": [
           824,
           7418,
@@ -4999,20 +4999,20 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 49,
-        "expected_points": 2.893664826661654,
+        "expected_points": 2.8934968657332205,
         "coefficients": [
           289,
-          2605,
-          2894
+          2604,
+          2893
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 2894,
-          "10": 2894,
-          "20": 2894,
-          "30": 2894,
-          "40": 2894,
-          "50": 2894
+          "5": 2893,
+          "10": 2893,
+          "20": 2893,
+          "30": 2893,
+          "40": 2893,
+          "50": 2893
         }
       },
       {
@@ -5022,7 +5022,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 52,
-        "expected_points": 3.431024069773305,
+        "expected_points": 3.4309303901554284,
         "coefficients": [
           343,
           3088,
@@ -5160,7 +5160,7 @@
         "team": "Coventry City",
         "position": "FWD",
         "buy_tenths": 50,
-        "expected_points": 3.0077160775259806,
+        "expected_points": 3.0075996240371308,
         "coefficients": [
           301,
           2707,
@@ -5183,7 +5183,7 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 45,
-        "expected_points": 3.42898591142706,
+        "expected_points": 3.428849262968867,
         "coefficients": [
           343,
           3086,
@@ -5436,7 +5436,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 48,
-        "expected_points": 3.1734878698666047,
+        "expected_points": 3.1734150262105536,
         "coefficients": [
           317,
           2856,
@@ -5666,7 +5666,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 52,
-        "expected_points": 1.4303990574454464,
+        "expected_points": 1.4301265155383989,
         "coefficients": [
           143,
           1287,
@@ -5758,7 +5758,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 55,
-        "expected_points": 2.194936973932307,
+        "expected_points": 2.1948038993504495,
         "coefficients": [
           220,
           1975,
@@ -6034,7 +6034,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 50,
-        "expected_points": 1.046195055162665,
+        "expected_points": 1.0461282686067552,
         "coefficients": [
           105,
           941,
@@ -6080,7 +6080,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 44,
-        "expected_points": 2.9983092918050946,
+        "expected_points": 2.9982420772084697,
         "coefficients": [
           300,
           2698,
@@ -6103,7 +6103,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 45,
-        "expected_points": 3.2287808879380324,
+        "expected_points": 3.228732768471312,
         "coefficients": [
           323,
           2906,
@@ -6264,7 +6264,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 74,
-        "expected_points": 3.6402382746797106,
+        "expected_points": 3.6402018614504303,
         "coefficients": [
           364,
           3276,
@@ -6287,7 +6287,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 57,
-        "expected_points": 2.9500825981425907,
+        "expected_points": 2.950046607881872,
         "coefficients": [
           295,
           2655,
@@ -6402,7 +6402,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 47,
-        "expected_points": 0.8453354718998832,
+        "expected_points": 0.8450782563617516,
         "coefficients": [
           85,
           760,
@@ -6908,7 +6908,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 81,
-        "expected_points": 3.2122334418269514,
+        "expected_points": 3.212182102198123,
         "coefficients": [
           321,
           2891,
@@ -7069,7 +7069,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 52,
-        "expected_points": 2.475458636445078,
+        "expected_points": 2.475419171918928,
         "coefficients": [
           248,
           2227,
@@ -7092,7 +7092,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 56,
-        "expected_points": 2.8571992210177783,
+        "expected_points": 2.8571575899914015,
         "coefficients": [
           286,
           2571,
@@ -7207,7 +7207,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 44,
-        "expected_points": 3.4537183911970883,
+        "expected_points": 3.4536674588215073,
         "coefficients": [
           345,
           3109,
@@ -7368,7 +7368,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 59,
-        "expected_points": 3.2488577268194017,
+        "expected_points": 3.2488253127407494,
         "coefficients": [
           325,
           2924,
@@ -7437,7 +7437,7 @@
         "team": "Brentford",
         "position": "DEF",
         "buy_tenths": 49,
-        "expected_points": 3.211089800465981,
+        "expected_points": 3.211049057701327,
         "coefficients": [
           321,
           2890,
@@ -7447,7 +7447,7 @@
         "top100_scaled": {
           "5": 3213,
           "10": 3214,
-          "20": 3218,
+          "20": 3217,
           "30": 3221,
           "40": 3224,
           "50": 3227
@@ -7598,7 +7598,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 68,
-        "expected_points": 3.934491956763228,
+        "expected_points": 3.9344542184776263,
         "coefficients": [
           393,
           3541,
@@ -7667,7 +7667,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 51,
-        "expected_points": 0.2574862214341616,
+        "expected_points": 0.25743403311139545,
         "coefficients": [
           26,
           231,
@@ -7758,21 +7758,21 @@
         "short_name": "Elanga",
         "team": "Newcastle",
         "position": "MID",
-        "buy_tenths": 60,
-        "expected_points": 2.4366378109380555,
+        "buy_tenths": 59,
+        "expected_points": 2.3942333061851886,
         "coefficients": [
-          244,
-          2193,
-          2437
+          239,
+          2155,
+          2394
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 2437,
-          "10": 2437,
-          "20": 2437,
-          "30": 2437,
-          "40": 2437,
-          "50": 2437
+          "5": 2394,
+          "10": 2394,
+          "20": 2394,
+          "30": 2394,
+          "40": 2394,
+          "50": 2394
         }
       },
       {
@@ -7851,7 +7851,7 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 38,
-        "expected_points": 2.646418358009092,
+        "expected_points": 2.646273116396395,
         "coefficients": [
           265,
           2381,
@@ -8104,20 +8104,20 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 39,
-        "expected_points": 3.2805485199380553,
+        "expected_points": 3.2804055559516834,
         "coefficients": [
           328,
-          2953,
-          3281
+          2952,
+          3280
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 3281,
-          "10": 3281,
-          "20": 3281,
-          "30": 3281,
-          "40": 3281,
-          "50": 3281
+          "5": 3280,
+          "10": 3280,
+          "20": 3280,
+          "30": 3280,
+          "40": 3280,
+          "50": 3280
         }
       },
       {
@@ -8449,7 +8449,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 59,
-        "expected_points": 2.3392272558039515,
+        "expected_points": 2.3391022247569944,
         "coefficients": [
           234,
           2105,
@@ -8472,7 +8472,7 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 39,
-        "expected_points": 0.16869456354101625,
+        "expected_points": 0.16861387157894425,
         "coefficients": [
           17,
           152,
@@ -8518,7 +8518,7 @@
         "team": "Newcastle",
         "position": "DEF",
         "buy_tenths": 49,
-        "expected_points": 3.882719966591007,
+        "expected_points": 3.882633581762858,
         "coefficients": [
           388,
           3495,
@@ -8564,7 +8564,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 55,
-        "expected_points": 2.9180840000353907,
+        "expected_points": 2.917976486061391,
         "coefficients": [
           292,
           2626,
@@ -8633,7 +8633,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 74,
-        "expected_points": 2.810605606162585,
+        "expected_points": 2.8105325919285438,
         "coefficients": [
           281,
           2530,
@@ -8794,7 +8794,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 52,
-        "expected_points": 0.23738823481787283,
+        "expected_points": 0.23727736427632437,
         "coefficients": [
           24,
           213,
@@ -8978,7 +8978,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 61,
-        "expected_points": 2.3658220945770196,
+        "expected_points": 2.3657312993127664,
         "coefficients": [
           237,
           2129,
@@ -9093,7 +9093,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 42,
-        "expected_points": 0.17899690183630146,
+        "expected_points": 0.1789599291592627,
         "coefficients": [
           18,
           161,
@@ -9116,7 +9116,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 55,
-        "expected_points": 3.159703656580929,
+        "expected_points": 3.159657129332348,
         "coefficients": [
           316,
           2844,
@@ -9691,7 +9691,7 @@
         "team": "Newcastle",
         "position": "DEF",
         "buy_tenths": 52,
-        "expected_points": 4.429759729871342,
+        "expected_points": 4.429680469540647,
         "coefficients": [
           443,
           3987,
@@ -9714,7 +9714,7 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 43,
-        "expected_points": 0.4044704050620744,
+        "expected_points": 0.40428270495240576,
         "coefficients": [
           40,
           364,
@@ -10105,7 +10105,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 56,
-        "expected_points": 0.5428687429509347,
+        "expected_points": 0.5426294390825932,
         "coefficients": [
           54,
           489,
@@ -10772,7 +10772,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 48,
-        "expected_points": 2.780733260699962,
+        "expected_points": 2.7806233689630093,
         "coefficients": [
           278,
           2503,
@@ -10818,7 +10818,7 @@
         "team": "Brentford",
         "position": "FWD",
         "buy_tenths": 79,
-        "expected_points": 3.9697666163514715,
+        "expected_points": 3.9697231516363196,
         "coefficients": [
           397,
           3573,
@@ -10979,7 +10979,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 46,
-        "expected_points": 1.5783915963099961,
+        "expected_points": 1.5783430946187849,
         "coefficients": [
           158,
           1420,
@@ -11185,21 +11185,21 @@
         "short_name": "Schade",
         "team": "Brentford",
         "position": "MID",
-        "buy_tenths": 58,
-        "expected_points": 2.1042849554414427,
+        "buy_tenths": 57,
+        "expected_points": 2.063219665516878,
         "coefficients": [
-          210,
-          1894,
-          2104
+          206,
+          1857,
+          2063
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 2104,
-          "10": 2104,
-          "20": 2104,
-          "30": 2104,
-          "40": 2104,
-          "50": 2104
+          "5": 2063,
+          "10": 2063,
+          "20": 2063,
+          "30": 2063,
+          "40": 2063,
+          "50": 2063
         }
       },
       {
@@ -11232,7 +11232,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 52,
-        "expected_points": 2.8981953552353263,
+        "expected_points": 2.8981548038160865,
         "coefficients": [
           290,
           2608,
@@ -11347,7 +11347,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 48,
-        "expected_points": 0.41911291683111357,
+        "expected_points": 0.418922001986594,
         "coefficients": [
           42,
           377,
@@ -11416,7 +11416,7 @@
         "team": "Aston Villa",
         "position": "FWD",
         "buy_tenths": 70,
-        "expected_points": 4.265059065140249,
+        "expected_points": 4.265023868628244,
         "coefficients": [
           427,
           3838,
@@ -11424,12 +11424,12 @@
         ],
         "top100_count": 26,
         "top100_scaled": {
-          "5": 4321,
+          "5": 4320,
           "10": 4376,
           "20": 4487,
           "30": 4598,
           "40": 4709,
-          "50": 4820
+          "50": 4819
         }
       },
       {
@@ -11669,11 +11669,11 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 64,
-        "expected_points": 3.862532907752814,
+        "expected_points": 3.8624904668210736,
         "coefficients": [
           386,
-          3477,
-          3863
+          3476,
+          3862
         ],
         "top100_count": 1,
         "top100_scaled": {
@@ -11922,20 +11922,20 @@
         "team": "Newcastle",
         "position": "FWD",
         "buy_tenths": 58,
-        "expected_points": 2.13556700925564,
+        "expected_points": 2.1353600302724036,
         "coefficients": [
           214,
-          1922,
-          2136
+          1921,
+          2135
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 2136,
-          "10": 2136,
-          "20": 2136,
-          "30": 2136,
-          "40": 2136,
-          "50": 2136
+          "5": 2135,
+          "10": 2135,
+          "20": 2135,
+          "30": 2135,
+          "40": 2135,
+          "50": 2135
         }
       },
       {
@@ -11968,20 +11968,20 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 38,
-        "expected_points": 0.5396581223960385,
+        "expected_points": 0.5394479744974497,
         "coefficients": [
           54,
-          486,
-          540
+          485,
+          539
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 540,
-          "10": 540,
-          "20": 540,
-          "30": 540,
-          "40": 540,
-          "50": 540
+          "5": 539,
+          "10": 539,
+          "20": 539,
+          "30": 539,
+          "40": 539,
+          "50": 539
         }
       },
       {
@@ -12037,7 +12037,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 50,
-        "expected_points": 0.173994272517494,
+        "expected_points": 0.17396553675335016,
         "coefficients": [
           17,
           157,
@@ -12267,7 +12267,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 55,
-        "expected_points": 3.6061187277062645,
+        "expected_points": 3.6060414844283417,
         "coefficients": [
           361,
           3245,
@@ -12750,7 +12750,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 39,
-        "expected_points": 0.15993863224656044,
+        "expected_points": 0.15990540773895526,
         "coefficients": [
           16,
           144,
@@ -13003,7 +13003,7 @@
         "team": "Coventry City",
         "position": "DEF",
         "buy_tenths": 40,
-        "expected_points": 3.156178938430054,
+        "expected_points": 3.1560344864197605,
         "coefficients": [
           316,
           2840,
@@ -13072,20 +13072,20 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 40,
-        "expected_points": 0.3625117123361757,
+        "expected_points": 0.3623417119650939,
         "coefficients": [
           36,
-          327,
-          363
+          326,
+          362
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 363,
-          "10": 363,
-          "20": 363,
-          "30": 363,
-          "40": 363,
-          "50": 363
+          "5": 362,
+          "10": 362,
+          "20": 362,
+          "30": 362,
+          "40": 362,
+          "50": 362
         }
       },
       {
@@ -13095,7 +13095,7 @@
         "team": "Brentford",
         "position": "DEF",
         "buy_tenths": 44,
-        "expected_points": 0.15930645119073514,
+        "expected_points": 0.15927987067877822,
         "coefficients": [
           16,
           143,
@@ -13463,20 +13463,20 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 42,
-        "expected_points": 0.3305709236104755,
+        "expected_points": 0.33041697250187935,
         "coefficients": [
           33,
-          298,
-          331
+          297,
+          330
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 331,
-          "10": 331,
-          "20": 331,
-          "30": 331,
-          "40": 331,
-          "50": 331
+          "5": 330,
+          "10": 330,
+          "20": 330,
+          "30": 330,
+          "40": 330,
+          "50": 330
         }
       },
       {
@@ -13578,7 +13578,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 53,
-        "expected_points": 2.585355161855036,
+        "expected_points": 2.5852331710219256,
         "coefficients": [
           259,
           2326,
@@ -13601,7 +13601,7 @@
         "team": "Newcastle",
         "position": "DEF",
         "buy_tenths": 40,
-        "expected_points": 0.24770917608538418,
+        "expected_points": 0.24759573011112937,
         "coefficients": [
           25,
           223,
@@ -13923,7 +13923,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 44,
-        "expected_points": 0.16903183773788805,
+        "expected_points": 0.1689970612834917,
         "coefficients": [
           17,
           152,
@@ -14061,7 +14061,7 @@
         "team": "Newcastle",
         "position": "FWD",
         "buy_tenths": 45,
-        "expected_points": 0.23681444222113054,
+        "expected_points": 0.23670729608109745,
         "coefficients": [
           24,
           213,
@@ -14291,7 +14291,7 @@
         "team": "Brentford",
         "position": "DEF",
         "buy_tenths": 45,
-        "expected_points": 2.896116835288782,
+        "expected_points": 2.896074948311461,
         "coefficients": [
           290,
           2606,
@@ -14406,7 +14406,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 56,
-        "expected_points": 0.8790877641906729,
+        "expected_points": 0.8787972794476607,
         "coefficients": [
           88,
           791,
@@ -14498,20 +14498,20 @@
         "team": "Brentford",
         "position": "DEF",
         "buy_tenths": 40,
-        "expected_points": 0.13550369940270807,
+        "expected_points": 0.13548094872281102,
         "coefficients": [
           14,
-          122,
-          136
+          121,
+          135
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 136,
-          "10": 136,
-          "20": 136,
-          "30": 136,
-          "40": 136,
-          "50": 136
+          "5": 135,
+          "10": 135,
+          "20": 135,
+          "30": 135,
+          "40": 135,
+          "50": 135
         }
       },
       {
@@ -14544,7 +14544,7 @@
         "team": "Newcastle",
         "position": "FWD",
         "buy_tenths": 58,
-        "expected_points": 3.235988158069005,
+        "expected_points": 3.235875793319558,
         "coefficients": [
           324,
           2912,
@@ -14567,7 +14567,7 @@
         "team": "Brentford",
         "position": "DEF",
         "buy_tenths": 44,
-        "expected_points": 1.4370824182037516,
+        "expected_points": 1.437044108040835,
         "coefficients": [
           144,
           1293,
@@ -14590,7 +14590,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 62,
-        "expected_points": 4.1372901172067085,
+        "expected_points": 4.137239388132387,
         "coefficients": [
           414,
           3723,
@@ -14728,7 +14728,7 @@
         "team": "Man City",
         "position": "DEF",
         "buy_tenths": 44,
-        "expected_points": 0.19598752742566913,
+        "expected_points": 0.19594720513253797,
         "coefficients": [
           20,
           176,
@@ -14751,20 +14751,20 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 43,
-        "expected_points": 0.15951076877712572,
+        "expected_points": 0.1594778856245586,
         "coefficients": [
           16,
-          144,
-          160
+          143,
+          159
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 160,
-          "10": 160,
-          "20": 160,
-          "30": 160,
-          "40": 160,
-          "50": 160
+          "5": 159,
+          "10": 159,
+          "20": 159,
+          "30": 159,
+          "40": 159,
+          "50": 159
         }
       },
       {
@@ -14866,7 +14866,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 60,
-        "expected_points": 0.39524145566284125,
+        "expected_points": 0.39516742355153983,
         "coefficients": [
           40,
           355,
@@ -14889,7 +14889,7 @@
         "team": "Brentford",
         "position": "MID",
         "buy_tenths": 45,
-        "expected_points": 0.14176081012351682,
+        "expected_points": 0.1417371956838171,
         "coefficients": [
           14,
           128,
@@ -14935,7 +14935,7 @@
         "team": "Coventry City",
         "position": "FWD",
         "buy_tenths": 50,
-        "expected_points": 1.7532862542360743,
+        "expected_points": 1.7531683237129925,
         "coefficients": [
           175,
           1578,
@@ -15096,7 +15096,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 47,
-        "expected_points": 1.447868298484155,
+        "expected_points": 1.4476888994074022,
         "coefficients": [
           145,
           1303,
@@ -15142,7 +15142,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 46,
-        "expected_points": 0.26226403268793264,
+        "expected_points": 0.2621456746654023,
         "coefficients": [
           26,
           236,
@@ -15165,7 +15165,7 @@
         "team": "Man City",
         "position": "MID",
         "buy_tenths": 55,
-        "expected_points": 2.381378400125611,
+        "expected_points": 2.381327794735823,
         "coefficients": [
           238,
           2143,
@@ -15211,7 +15211,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 60,
-        "expected_points": 3.0442668798033954,
+        "expected_points": 3.0442180768063176,
         "coefficients": [
           304,
           2740,
@@ -15280,7 +15280,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 43,
-        "expected_points": 0.35109400311232647,
+        "expected_points": 0.35093107306339477,
         "coefficients": [
           35,
           316,
@@ -15418,7 +15418,7 @@
         "team": "Aston Villa",
         "position": "MID",
         "buy_tenths": 51,
-        "expected_points": 3.606920492003207,
+        "expected_points": 3.606876696369786,
         "coefficients": [
           361,
           3246,
@@ -15427,7 +15427,7 @@
         "top100_count": 1,
         "top100_scaled": {
           "5": 3609,
-          "10": 3611,
+          "10": 3610,
           "20": 3614,
           "30": 3618,
           "40": 3621,
@@ -15441,7 +15441,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 45,
-        "expected_points": 0.2597646578654348,
+        "expected_points": 0.25964712795405676,
         "coefficients": [
           26,
           234,
@@ -15556,20 +15556,20 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 46,
-        "expected_points": 1.1286175680582708,
+        "expected_points": 1.1283362788096045,
         "coefficients": [
           113,
-          1016,
-          1129
+          1015,
+          1128
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 1129,
-          "10": 1129,
-          "20": 1129,
-          "30": 1129,
-          "40": 1129,
-          "50": 1129
+          "5": 1128,
+          "10": 1128,
+          "20": 1128,
+          "30": 1128,
+          "40": 1128,
+          "50": 1128
         }
       },
       {
@@ -15579,7 +15579,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 45,
-        "expected_points": 0.2597646578654348,
+        "expected_points": 0.25964712795405676,
         "coefficients": [
           26,
           234,
@@ -15602,20 +15602,20 @@
         "team": "Aston Villa",
         "position": "DEF",
         "buy_tenths": 45,
-        "expected_points": 0.4316015526334929,
+        "expected_points": 0.4314027109537191,
         "coefficients": [
           43,
-          389,
-          432
+          388,
+          431
         ],
         "top100_count": 0,
         "top100_scaled": {
-          "5": 432,
-          "10": 432,
-          "20": 432,
-          "30": 432,
-          "40": 432,
-          "50": 432
+          "5": 431,
+          "10": 431,
+          "20": 431,
+          "30": 431,
+          "40": 431,
+          "50": 431
         }
       },
       {
@@ -15625,7 +15625,7 @@
         "team": "Newcastle",
         "position": "MID",
         "buy_tenths": 45,
-        "expected_points": 0.2597646578654348,
+        "expected_points": 0.25964712795405676,
         "coefficients": [
           26,
           234,
@@ -15671,7 +15671,7 @@
         "team": "Coventry City",
         "position": "MID",
         "buy_tenths": 42,
-        "expected_points": 0.1657953764924901,
+        "expected_points": 0.16571647037884762,
         "coefficients": [
           17,
           149,
@@ -15694,7 +15694,7 @@
         "team": "Aston Villa",
         "position": "FWD",
         "buy_tenths": 53,
-        "expected_points": 1.5370323446193943,
+        "expected_points": 1.5367372441321836,
         "coefficients": [
           154,
           1383,
