@@ -6,7 +6,7 @@
  * and the picks again.
  */
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useLanguage } from "../../../i18n/context";
 import type { FixturesPayload } from "../../fixtures/types";
@@ -15,6 +15,7 @@ import type { EntryView } from "../types";
 import { liveBoard, type LiveBoard } from "./liveBoard";
 import { wholePoints } from "./liveFormat";
 import { leagueRace, type RaceMember } from "./leagueRace";
+import type { LiveLight } from "./liveLight";
 import type { LiveReading } from "./liveSources";
 import { LeagueRaceView } from "./liveView/LeagueRace";
 import styles from "./liveView/LeagueRace.module.css";
@@ -33,12 +34,12 @@ export function LiveSides({
 }) {
   const { messages } = useLanguage();
   const copy = messages.live;
+  // Two pressed buttons, not tabs: each is reached and pressed as any button is.
   const tab = (name: LiveSide, label: string) => (
     <button
       type="button"
-      role="tab"
       className={styles.tab}
-      aria-selected={side === name}
+      aria-pressed={side === name}
       onClick={() => onSelect(name)}
       data-live-side={name}
     >
@@ -46,7 +47,7 @@ export function LiveSides({
     </button>
   );
   return (
-    <div className={styles.tabs} role="tablist" aria-label={copy.title} data-live-sides="">
+    <div className={styles.tabs} role="group" aria-label={copy.title} data-live-sides="">
       {tab("mine", copy.mySquad)}
       {tab("league", copy.league)}
     </div>
@@ -68,6 +69,11 @@ export function LiveLeague({
   unnamed,
   refreshing,
   refresh,
+  classic,
+  holding,
+  pageLoading,
+  light,
+  windowOpen,
 }: {
   forwarder: LeagueWeekForwarder;
   /** The members the page holds. */
@@ -87,6 +93,15 @@ export function LiveLeague({
   unnamed: string;
   refreshing: boolean;
   refresh: () => void;
+  /** A classic league: its table is by total points, so a week can move a member in it. */
+  classic: boolean;
+  /** The GOL board is bringing a read's moments: the race stays on the read before. */
+  holding: boolean;
+  /** The page's own reads are still on their way. */
+  pageLoading: boolean;
+  light: LiveLight;
+  /** The follow window of the member's matches is open. */
+  windowOpen: boolean;
 }) {
   const { locale, messages } = useLanguage();
   const copy = messages.live;
@@ -96,7 +111,13 @@ export function LiveLeague({
   );
   const entries = useMemo(() => humans.map((member) => member.entry_id!), [humans]);
   const league = useLeagueWeeks(forwarder, entries, season, gameweek, true);
-  const race = useMemo(() => {
+  // While the GOL board plays a read's moments the race stays on the read before, as the
+  // member's own side does, so no lane states points the board has not yet brought.
+  const [settled, setSettled] = useState(reading);
+  if (!holding && reading !== settled) setSettled(reading);
+  const drawn = holding && settled !== null ? settled : reading;
+  const scoredRace = useMemo(() => {
+    const reading = drawn;
     if (reading === null || table === null || fixtures === null) return null;
     const scored: RaceMember[] = [];
     for (const member of humans) {
@@ -119,14 +140,23 @@ export function LiveLeague({
       });
     }
     return leagueRace(scored);
-  }, [reading, table, fixtures, humans, league.weeks, unnamed]);
+  }, [drawn, table, fixtures, humans, league.weeks, unnamed]);
+  // The race is drawn once every member's reads have answered: a race of the first ten to
+  // land would number them, and state their mean, as if they were the league.
+  const race = league.pending ? null : scoredRace;
+  // The heading's light, as the member's own side sets it: one of their matches is on.
+  const playing = windowOpen && board !== null && board.rows.some((row) => row.phase === "playing");
+  useEffect(
+    () => light.set({ entryId: viewerEntry, playing, breath: null }),
+    [light, viewerEntry, playing],
+  );
+  useEffect(() => () => light.set(null), [light]);
   const readPicks = league.refresh;
   const onRefresh = useCallback(() => {
     refresh();
     readPicks();
   }, [refresh, readPicks]);
-  const waiting =
-    race === null && (membersPending || league.pending || reading === null || table === null);
+  const waiting = race === null && (membersPending || league.pending || pageLoading);
   return (
     <div className={styles.league} data-live-league>
       {race !== null && board !== null ? (
@@ -147,7 +177,7 @@ export function LiveLeague({
         <Freshness board={board} refreshing={refreshing} onRefresh={onRefresh} />
       ) : null}
       {race !== null ? (
-        <LeagueRaceView race={race} viewerEntry={viewerEntry} own={own} />
+        <LeagueRaceView race={race} viewerEntry={viewerEntry} own={own} moves={classic} />
       ) : (
         <p className={styles.state} role="status">
           {waiting ? messages.common.loading : messages.leagueMembers.toolEmpty}

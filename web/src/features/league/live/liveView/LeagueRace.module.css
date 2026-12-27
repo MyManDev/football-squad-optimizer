@@ -31,7 +31,7 @@
   cursor: pointer;
 }
 
-.tab[aria-selected="true"] {
+.tab[aria-pressed="true"] {
   background: var(--color-board);
   color: var(--color-board-text);
 }
@@ -42,6 +42,16 @@
   gap: var(--space-4);
   min-width: 0;
   max-width: 720px;
+}
+
+/* The row clips its corners, so the ring is drawn inside the button. */
+.tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.tab[aria-pressed="true"]:focus-visible {
+  outline-color: var(--color-board-text);
 }
 
 .facts {
@@ -124,11 +134,14 @@
   cursor: pointer;
 }
 
+/* On the narrowest phones what is left to play takes a line of its own before the name gives
+   way. */
 .laneHead {
   display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   min-width: 0;
 }
 
@@ -142,7 +155,8 @@
 }
 
 .team {
-  min-width: 0;
+  flex: 0 1 auto;
+  min-width: 7ch;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;

@@ -29,7 +29,12 @@ export interface LeagueWeeks {
   weeks: ReadonlyMap<number, LeagueMemberWeek>;
   /** A first read is still on its way. */
   pending: boolean;
-  /** Reads the picks again; the seasons are read again when they are next stale. */
+  /**
+   * Reads again what a member is still missing: a picks read that failed or left an entry
+   * unanswered, and a season that failed or does not hold the week yet. Picks that were
+   * answered are not read again: a started week's picks change only by the substitutions
+   * FPL makes, which are undone before scoring.
+   */
   refresh: () => void;
 }
 
@@ -108,9 +113,19 @@ export function useLeagueWeeks(
   const pending =
     on && (picks.some((query) => query.isPending) || seasons.some((query) => query.isPending));
   const refresh = useCallback(() => {
-    for (const query of picks) void query.refetch();
-    // The reads are the same while the parts are.
+    if (!on) return;
+    for (const query of picks) {
+      const rows = query.data?.squads;
+      if (rows === undefined || rows.some((row) => row.status !== "ok")) void query.refetch();
+    }
+    for (const query of seasons) {
+      const answer = query.data;
+      const held = answer?.ok === true && seasonWeek(answer.document, gameweek) !== null;
+      // An entry the game does not have stays so; anything else without the week is read again.
+      if (!held && (answer === undefined || answer.ok)) void query.refetch();
+    }
+    // The queries are read through `read`, which changes when one of their documents does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parts, on]);
+  }, [parts, on, gameweek, read]);
   return { weeks, pending, refresh };
 }

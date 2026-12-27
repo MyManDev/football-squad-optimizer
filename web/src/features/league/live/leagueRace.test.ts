@@ -155,6 +155,12 @@ describe("the race", () => {
     ]);
   });
 
+  it("names nobody as moved where every member stood level before the week", () => {
+    const race = leagueRace([member(1, 20, 0), member(2, 47, 0), member(3, 31, 0)])!;
+    expect(race.moved).toEqual([]);
+    expect(race.lanes.map((lane) => lane.placeNow)).toEqual([1, 2, 3]);
+  });
+
   it("is none with no member scored, and a bar never leaves its track", () => {
     expect(leagueRace([])).toBeNull();
     expect(barShare(25, 50)).toBe(0.5);

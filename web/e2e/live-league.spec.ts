@@ -21,7 +21,7 @@ async function openLeagueSide(page: Page) {
   await page.getByRole("button", { name: new RegExp(`^${league.manager}`) }).click();
   await expect(page).toHaveURL(new RegExp(`/members/${league.member}$`), { timeout: 20_000 });
   await page.goto(`/league/${league.league}/members/${league.member}/live`);
-  await page.getByRole("tab", { name: words.live.league }).click();
+  await page.getByRole("button", { name: words.live.league, exact: true }).click();
   await expect(page.locator("[data-race-lane]").first()).toBeVisible({ timeout: 20_000 });
   return { league, replay };
 }
@@ -39,6 +39,7 @@ test("the league's side races every member, best first, and opens a member's fif
   const { league } = await openLeagueSide(page);
   await expect(page).toHaveURL(/view=league/);
   const lanes = page.locator("[data-race-lane]");
+  // Every member the set holds a week for has a lane.
   expect(await lanes.count()).toBeGreaterThan(5);
   const week = await nets(page);
   expect(week).toEqual([...week].sort((a, b) => b - a));
@@ -57,7 +58,7 @@ test("the league's side races every member, best first, and opens a member's fif
   await expect(lanes.first().getByRole("listitem")).toHaveCount(15);
   await expect(lanes.first().getByText(words.live.groups.bench)).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await page.getByRole("tab", { name: words.live.mySquad }).click();
+  await page.getByRole("button", { name: words.live.mySquad, exact: true }).click();
   await expect(page.locator("[data-live-total]")).toHaveText(own);
 });
 

@@ -163,13 +163,15 @@ export function leagueRace(members: readonly RaceMember[]): LeagueRace | null {
     // Level on the week, the one higher in the league's totals stands first.
     .sort((a, b) => b.net - a.net || b.total - a.total || a.entryId - b.entryId);
   const best = Math.max(0, ...lanes.map((lane) => lane.net));
+  // Where every member stood level before the week (its first week), nobody has moved.
+  const stoodApart = new Set(members.map((member) => member.totalBefore)).size > 1;
   return {
     gameweek: lanes[0]!.board.gameweek,
     lanes,
     mean: Math.round(lanes.reduce((sum, lane) => sum + lane.net, 0) / lanes.length),
     scale: Math.max(10, Math.ceil(best / 10) * 10),
     moved: lanes
-      .filter((lane) => lane.placeBefore !== lane.placeNow)
+      .filter((lane) => stoodApart && lane.placeBefore !== lane.placeNow)
       .sort((a, b) => a.placeNow - b.placeNow || b.total - a.total),
   };
 }

@@ -513,7 +513,12 @@ function LiveMember({
           own={claimed === entryId}
           unnamed={unnamed}
           refreshing={live.refreshing}
-          refresh={refreshBoth}
+          refresh={live.refresh}
+          classic={classic}
+          holding={hold.waiting}
+          pageLoading={loading}
+          light={light}
+          windowOpen={liveMatch.open}
         />
       ) : board === null ? (
         <LiveState kind={loading ? "loading" : "empty"} />

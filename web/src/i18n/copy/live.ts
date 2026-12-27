@@ -49,7 +49,7 @@ export const en = {
   leagueMean: "League Average",
   meanShort: "avg",
   leftToPlay: (count: number) => `${count} Left to Play`,
-  tableMoves: "Moves in the Table",
+  tableMoves: "Moves in the League Table",
   placeChange: (from: number, to: number) => `${from} → ${to}`,
 } as const;
 
@@ -97,6 +97,6 @@ export const tr: MessageSchema<typeof en> = {
   leagueMean: "Lig ortalaması",
   meanShort: "ort.",
   leftToPlay: (count) => `${count} oyuncu kaldı`,
-  tableMoves: "Genel sırada değişenler",
+  tableMoves: "Lig sıralamasında değişenler",
   placeChange: (from, to) => `${from}. → ${to}.`,
 };

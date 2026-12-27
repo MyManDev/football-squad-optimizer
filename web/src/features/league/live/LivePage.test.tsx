@@ -1907,7 +1907,11 @@ describe("the league's side", () => {
   );
 
   /** Every member holds the test fifteen; each second one captains 7, and `hit` took four. */
-  function leagueForwarder({ hit = 35249003, missing = [] as number[] } = {}) {
+  function leagueForwarder({
+    hit = 35249003,
+    missing = [] as number[],
+    totals = {} as Record<number, number>,
+  } = {}) {
     const base = fakeForwarder([answered(live("2026-11-21T15:30:00Z"))]);
     const weekPicks = vi.fn(async (entries: readonly number[], gameweek: number) => ({
       ok: true as const,
@@ -1953,7 +1957,7 @@ describe("the league's side", () => {
           event,
           points: 50,
           // The totals before the week fall by ten a member, in the members' order.
-          total_points: 600 - HUMANS.indexOf(entry) * 10,
+          total_points: totals[entry] ?? 600 - HUMANS.indexOf(entry) * 10,
           rank: null,
           overall_rank: null,
           event_transfers: 0,
@@ -1975,13 +1979,13 @@ describe("the league's side", () => {
     const forwarder = leagueForwarder();
     const { user } = renderLive({ forwarder });
     expect(await rows()).toHaveLength(15);
-    const mine = screen.getByRole("tab", { name: copy.live.mySquad });
-    const league = screen.getByRole("tab", { name: copy.live.league });
-    expect(mine).toHaveAttribute("aria-selected", "true");
+    const mine = screen.getByRole("button", { name: copy.live.mySquad });
+    const league = screen.getByRole("button", { name: copy.live.league });
+    expect(mine).toHaveAttribute("aria-pressed", "true");
     // Nothing of the league is read until its side is opened.
     expect(forwarder.weekPicks).not.toHaveBeenCalled();
     await user.click(league);
-    expect(league).toHaveAttribute("aria-selected", "true");
+    expect(league).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("location")).toHaveTextContent("view=league");
     await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
     await user.click(mine);
@@ -1997,7 +2001,7 @@ describe("the league's side", () => {
       league: { ...LEAGUE, leagueId: 0 },
     });
     expect(await rows()).toHaveLength(15);
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("button", { name: copy.live.league })).toBeNull();
   });
 
   it("races every member on the read the member's own side shows, ten squads to a read", async () => {
@@ -2068,5 +2072,56 @@ describe("the league's side", () => {
     });
     expect(await screen.findByText(copy.leagueMembers.toolEmpty)).toBeInTheDocument();
     expect(lanes()).toHaveLength(0);
+  });
+
+  it("names the members a classic league's week has moved in its table, and none in a head-to-head league", async () => {
+    // 35249003 led 35249005 by a point before the week and took a hit of four on the same picks.
+    const totals = { 35249003: 500, 35249005: 499 };
+    renderLive({
+      forwarder: leagueForwarder({ totals }),
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    const moved = document.querySelector<HTMLElement>("[data-live-moved]")!;
+    expect(within(moved).getByRole("heading", { name: copy.live.tableMoves })).toBeInTheDocument();
+    expect(within(moved).getAllByRole("listitem")).toHaveLength(2);
+    cleanup();
+    renderLive({
+      forwarder: leagueForwarder({ totals }),
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+      page: squad(TEST_WEEK + 1),
+      forwardedLeague: { leagueId: LEAGUE.leagueId, leagueName: null, scoring: "h2h" },
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    expect(document.querySelector("[data-live-moved]")).toBeNull();
+  });
+
+  it("reads the live week again on Yenile, and no picks that were answered", async () => {
+    const forwarder = leagueForwarder();
+    const { user } = renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    const picksReads = forwarder.weekPicks.mock.calls.length;
+    const seasonReads = forwarder.entrySeason.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: copy.live.refresh }));
+    await vi.waitFor(() => expect(forwarder.liveActivity).toHaveBeenCalledTimes(2));
+    expect(forwarder.weekPicks).toHaveBeenCalledTimes(picksReads);
+    expect(forwarder.entrySeason).toHaveBeenCalledTimes(seasonReads);
+  });
+
+  it("reads again on Yenile the picks of a member that were not answered", async () => {
+    const forwarder = leagueForwarder({ missing: [35249004] });
+    const { user } = renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length - 1));
+    const picksReads = forwarder.weekPicks.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: copy.live.refresh }));
+    await vi.waitFor(() =>
+      expect(forwarder.weekPicks.mock.calls.length).toBeGreaterThan(picksReads),
+    );
   });
 });

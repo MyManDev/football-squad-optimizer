@@ -150,12 +150,15 @@ function LeagueRacePart({
   race,
   viewerEntry,
   own,
+  moves,
 }: {
   race: LeagueRace;
   /** The member the page is for: their lane is drawn in the member's colour. */
   viewerEntry: number;
   /** The page is the visitor's own: their lane reads "Sen". */
   own: boolean;
+  /** The league's table is by total points: the members who moved in it are named. */
+  moves: boolean;
 }) {
   const { locale, messages } = useLanguage();
   const copy = messages.live;
@@ -188,7 +191,7 @@ function LeagueRacePart({
           ))}
         </ol>
       </section>
-      {race.moved.length > 0 ? <Moved lanes={race.moved} /> : null}
+      {moves && race.moved.length > 0 ? <Moved lanes={race.moved} /> : null}
     </>
   );
 }
