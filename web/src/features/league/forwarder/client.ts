@@ -33,6 +33,8 @@ import {
   type FplH2hMatches,
   type FplH2hStandings,
   type FplPlayers,
+  type FplWeekSquads,
+  MAX_SQUADS_PER_READ,
 } from "./documents";
 import { createRequestBudget, type RequestBudget, type RequestLane } from "./requestBudget";
 import { gatherSeasons } from "./seasonReads";
@@ -141,6 +143,15 @@ export interface ForwarderClient {
     gameweek: number,
     options?: ForwarderReadOptions,
   ): Promise<ForwarderResult<WeekSquad, BundleReason>>;
+  /**
+   * The picks of one to ten entries at a started week's deadline, whole: their order, the
+   * armband and the chip (`fpl_week_squads_v1`). A forwarder without the route answers 404.
+   */
+  weekPicks?(
+    entries: readonly number[],
+    gameweek: number,
+    options?: ForwarderReadOptions,
+  ): Promise<ForwarderResult<FplWeekSquads, LiveReason>>;
   /** One week's live points, 1 to 38. */
   liveWeek(
     gameweek: number,
@@ -391,6 +402,23 @@ export function createForwarderClient({
         return { ok: false, reason: "not_found" };
       }
       return squadOf(entry, gameweek, options);
+    },
+    async weekPicks(entries, gameweek, options) {
+      if (
+        entries.length < 1 ||
+        entries.length > MAX_SQUADS_PER_READ ||
+        new Set(entries).size !== entries.length ||
+        !entries.every(positiveId) ||
+        !inRange(gameweek, 1, LAST_GAMEWEEK)
+      ) {
+        return { ok: false, reason: "not_found" };
+      }
+      return ask(
+        `/squads?gw=${gameweek}&entries=${entries.join(",")}`,
+        (value) => readWeekSquads(value, entries, gameweek),
+        ["not_found", "week_not_started"] as const,
+        options,
+      );
     },
     async liveWeek(gameweek, options) {
       if (!inRange(gameweek, 1, LAST_GAMEWEEK)) return { ok: false, reason: "not_found" };
