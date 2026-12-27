@@ -18,7 +18,7 @@ export interface GamesCopy {
   /** The one sentence on the quiz's card: the season and how many questions the bank holds. */
   quizLine: (season: string, questions: number) => string;
   statQuestions: string;
-  statOptions: string;
+  statFormats: string;
   statSeconds: string;
   best: string;
   start: string;
@@ -68,7 +68,7 @@ const en: GamesCopy = {
   quizLine: (season, questions) =>
     `${questions} questions from the ${season} season. Each round brings 10.`,
   statQuestions: "questions",
-  statOptions: "options",
+  statFormats: "question types",
   statSeconds: "seconds",
   best: "Your best score",
   start: "Start",
@@ -122,7 +122,7 @@ const tr: GamesCopy = {
   quizName: "PL QUIZ",
   quizLine: (season, questions) => `${season} sezonundan ${questions} soru. Her elde 10'u gelir.`,
   statQuestions: "soru",
-  statOptions: "şık",
+  statFormats: "soru tipi",
   statSeconds: "saniye",
   best: "En iyi skorun",
   start: "Başla",

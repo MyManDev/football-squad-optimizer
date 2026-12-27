@@ -191,7 +191,12 @@ export function QuizRound({
             ))}
           </ol>
         ) : null}
-        <p ref={questionText} tabIndex={-1} className={styles.question} data-quiz-question>
+        <p
+          ref={questionText}
+          tabIndex={-1}
+          className={styles.question}
+          data-quiz-question={question.id}
+        >
           {words.question}
         </p>
       </section>

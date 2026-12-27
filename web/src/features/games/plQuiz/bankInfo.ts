@@ -4,4 +4,4 @@
  * `questions.json`, so a new bank changes these two lines with it.
  */
 export const BANK_SEASON = "2026-27";
-export const BANK_QUESTION_COUNT = 100;
+export const BANK_QUESTION_COUNT = 880;

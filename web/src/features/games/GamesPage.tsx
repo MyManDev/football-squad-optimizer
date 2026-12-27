@@ -6,7 +6,7 @@ import { PL_QUIZ_ADDRESS } from "../../lib/leagueAddresses";
 import { GAMES_COPY } from "./gamesCopy";
 import styles from "./GamesPage.module.css";
 import { BANK_QUESTION_COUNT, BANK_SEASON } from "./plQuiz/bankInfo";
-import { OPTION_COUNT, QUESTION_SECONDS, ROUND_SIZE } from "./plQuiz/quizRules";
+import { QUESTION_FORMATS, QUESTION_SECONDS, ROUND_SIZE } from "./plQuiz/quizRules";
 import { readBest } from "./plQuiz/quizStorage";
 
 /** How many locked cards stand for the games still to come. */
@@ -49,8 +49,8 @@ export function GamesPage() {
             {copy.statQuestions}
           </li>
           <li>
-            <b>{OPTION_COUNT.choice}</b>
-            {copy.statOptions}
+            <b>{QUESTION_FORMATS.length}</b>
+            {copy.statFormats}
           </li>
           <li>
             <b>{QUESTION_SECONDS}</b>

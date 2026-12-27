@@ -55,8 +55,11 @@ const steps = (page: Page) =>
 async function openQuestion(page: Page, language: Language) {
   await expect(question(page)).toBeVisible();
   const words = await question(page).innerText();
-  const found = bank.questions.find((entry) => entry[language].question === words);
-  expect(found, `the bank holds "${words}"`).toBeDefined();
+  // A riddle's words are the same every time, so the page names the question it shows.
+  const id = await question(page).getAttribute("data-quiz-question");
+  const found = bank.questions.find((entry) => entry.id === id);
+  expect(found, `the bank holds ${id}`).toBeDefined();
+  expect(found![language].question).toBe(words);
   return found!;
 }
 

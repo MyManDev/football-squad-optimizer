@@ -39,7 +39,7 @@ describe.each(["tr", "en"] as const)("the games page in %s", (language) => {
     expect(board.getByText(copy.quizLine(BANK_SEASON, BANK_QUESTION_COUNT))).toBeInTheDocument();
     expect(board.getAllByRole("listitem").map((figure) => figure.textContent)).toEqual([
       `10${copy.statQuestions}`,
-      `4${copy.statOptions}`,
+      `5${copy.statFormats}`,
       `15${copy.statSeconds}`,
     ]);
     expect(board.getByRole("link", { name: copy.start })).toHaveAttribute("href", "/games/pl-quiz");

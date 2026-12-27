@@ -33,8 +33,12 @@ describe("the shipped question bank", () => {
     expect(twice(bank.questions.map((question) => question.id))).toEqual([]);
   });
 
+  // A riddle's question is the same words every time ("Kim bu oyuncu?"): its clues tell it apart.
   it.each(LANGUAGES)("asks every question once in %s", (language) => {
-    expect(twice(bank.questions.map((question) => question[language].question.trim()))).toEqual([]);
+    const asked = bank.questions.map((question) =>
+      [question[language].question.trim(), ...question[language].clues].join(" | "),
+    );
+    expect(twice(asked)).toEqual([]);
   });
 
   it("has no empty text, and the options each format takes, in both languages", () => {
