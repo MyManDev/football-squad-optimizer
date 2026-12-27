@@ -195,9 +195,12 @@ describe.each(["tr", "en"] as const)("a round of PL QUIZ in %s", (language) => {
       const options = optionButtons();
       const list = screen.getByRole("list", { name: copy.optionsLabel });
       if (question.format === "true_false" || question.format === "versus") {
-        // Two options, side by side, in the order the bank wrote them.
+        // Two options in the order the bank wrote them; true and false side by side.
         expect(options.map(optionWords)).toEqual(words.options);
-        expect(list).toHaveAttribute("data-layout", "pair");
+        expect(list).toHaveAttribute(
+          "data-layout",
+          question.format === "true_false" ? "pair" : "rows",
+        );
       } else {
         expect(options).toHaveLength(4);
         expect(options.map(optionWords).sort()).toEqual([...words.options].sort());

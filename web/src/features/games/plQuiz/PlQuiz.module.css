@@ -228,7 +228,7 @@
   outline: none;
 }
 
-/* The options: large rows, each with its letter in a box. Two-option questions stand side by
+/* The options: large rows, each with its letter in a box. True and false stand side by
    side. */
 .options {
   display: grid;

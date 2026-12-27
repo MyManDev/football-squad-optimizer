@@ -5,7 +5,6 @@ import { GAMES_COPY, type GamesCopy } from "../gamesCopy";
 import styles from "./PlQuiz.module.css";
 import { keyAction, optionLetter } from "./quizKeys";
 import { QuizResult } from "./QuizResult";
-import { keepsWrittenOrder } from "./quizRules";
 import { keepBest, readBest, writeSeen } from "./quizStorage";
 import { QuizSteps } from "./QuizSteps";
 import { QuizTop } from "./QuizTop";
@@ -154,7 +153,9 @@ export function QuizRound({
     );
   }
 
-  const pair = keepsWrittenOrder(question.format);
+  // True and false stand side by side. A comparison's two sides can be long names, so they
+  // stand one under the other like any other options.
+  const pair = question.format === "true_false";
   const seconds = secondsLeft(state.remainingMs);
   const said = announcement(question, state.picked, words.options[question.answer]!, copy);
   const last = index === total - 1;
