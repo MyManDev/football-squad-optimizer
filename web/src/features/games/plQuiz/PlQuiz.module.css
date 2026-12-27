@@ -1,0 +1,511 @@
+/* PL QUIZ: a question on a dark board with its clock, the options as large rows under it, and
+   the result on a board of its own. One narrow column, set for a phone and no wider on a
+   desktop. Right and wrong are the palette's good and bad colours, tinted into the page's
+   own colour, so both read by day and at night. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+
+/* The top row: back to the games, the quiz's name, the right answers so far. */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-1);
+  min-height: 44px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.name {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.score {
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* The round's ten segments. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-line);
+}
+
+.steps [data-step="right"] {
+  background: var(--color-good);
+}
+
+.steps [data-step="wrong"] {
+  background: var(--color-bad);
+}
+
+.steps [data-step="now"] {
+  background: var(--color-text);
+}
+
+/* The boards, dark in both palettes. Their edge shows where they end on the night page, and
+   the focus ring on them is the mark's colour, since the page's ink would not show. */
+.board,
+.final {
+  --color-focus: var(--color-mark);
+
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-board-edge);
+  border-radius: var(--radius-m);
+  background: var(--color-board);
+  color: var(--color-board-text);
+}
+
+.board {
+  gap: var(--space-3);
+  padding: 14px var(--space-4) 18px;
+}
+
+.boardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.count {
+  margin: 0;
+}
+
+/* The question's number in the mark's colour, like a scoreboard's lit digits. */
+.led {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-mark);
+}
+
+.led small {
+  font-family: var(--font-poster);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--board-muted);
+  text-transform: uppercase;
+}
+
+.led i {
+  margin-left: -6px;
+  font-size: 18px;
+  font-style: normal;
+  color: var(--board-faint);
+}
+
+/* The clock: a ring that empties as the time runs, with the seconds left inside it. The
+   page sets --left, the share of the time still there. */
+.timer {
+  --left: 1;
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-mark) calc(var(--left) * 360deg), var(--board-line) 0);
+}
+
+.timer b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-board);
+  font-family: var(--font-mono);
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+
+/* With motion turned down the ring stands still and the number alone counts. */
+@media (prefers-reduced-motion: reduce) {
+  .timer {
+    background: var(--board-line);
+  }
+}
+
+.tag {
+  align-self: flex-start;
+  padding: 3px var(--space-2);
+  border-radius: 6px;
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-family: var(--font-poster);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* A who question's clues, numbered, above the question. */
+.clues {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: clue;
+}
+
+.clues li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 7px 10px;
+  border: 1px solid var(--board-line);
+  border-radius: var(--radius-s);
+  background: var(--board-surface);
+  color: var(--board-muted);
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  counter-increment: clue;
+}
+
+.clues li::before {
+  content: counter(clue);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-mark);
+}
+
+.question {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* Focus put on the words by the page draws no ring unless the keyboard is in use. */
+.question:focus:not(:focus-visible),
+.big:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* The options: large rows, each with its letter in a box. Two-option questions stand side by
+   side. */
+.options {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.options[data-layout="pair"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 14px 10px var(--space-3);
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-ui-fast) var(--motion-ease);
+}
+
+.options[data-layout="pair"] .option {
+  grid-template-columns: 34px minmax(0, 1fr);
+  padding-right: var(--space-3);
+}
+
+.option:not([aria-disabled="true"]):hover {
+  border-color: var(--color-text-faint);
+}
+
+.option[aria-disabled="true"] {
+  cursor: default;
+}
+
+.letter {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-s);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.optionText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.verdict {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.option svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A locked question: the right option green, a wrong pick red, the rest stepped back. */
+.option[data-state="good"] {
+  border-color: var(--color-good);
+  background: color-mix(in srgb, var(--color-good) 10%, var(--color-bg));
+}
+
+.option[data-state="good"] .letter {
+  background: var(--color-in-panel);
+  color: var(--color-board-text);
+}
+
+.option[data-state="good"] .verdict {
+  color: var(--color-good);
+}
+
+.option[data-state="bad"] {
+  border-color: var(--color-bad);
+  background: color-mix(in srgb, var(--color-bad) 10%, var(--color-bg));
+}
+
+.option[data-state="bad"] .letter {
+  background: var(--color-out-panel);
+  color: var(--color-board-text);
+}
+
+.option[data-state="bad"] .verdict {
+  color: var(--color-bad);
+}
+
+.option[data-state="dim"] {
+  opacity: 0.5;
+}
+
+/* The way on, and the result's first button: the board's colour in both palettes. */
+.next,
+.again {
+  padding: 14px;
+  border: 1px solid var(--color-board-edge);
+  border-radius: var(--radius-s);
+  background: var(--color-board);
+  color: var(--color-board-text);
+  cursor: pointer;
+}
+
+.next {
+  min-height: 54px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.again {
+  font-family: var(--font-poster);
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The result's board. */
+.final {
+  align-items: center;
+  gap: 10px;
+  padding: 18px var(--space-4);
+  text-align: center;
+}
+
+.final .tag {
+  align-self: center;
+}
+
+.big {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 104px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-mark);
+}
+
+.big i {
+  font-size: 44px;
+  font-style: normal;
+  letter-spacing: 0;
+  color: var(--board-faint);
+}
+
+.rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-poster);
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The captain's C, on the mark. */
+.armband {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.final .steps {
+  width: 100%;
+}
+
+.final .steps li {
+  height: 8px;
+  background: var(--board-line);
+}
+
+.final .steps [data-step="right"] {
+  background: var(--board-good);
+}
+
+.final .steps [data-step="wrong"] {
+  background: var(--board-bad);
+}
+
+.best {
+  margin: 0;
+  font-size: var(--step--1);
+}
+
+.best b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-mark);
+}
+
+/* The four titles, the reached one marked. */
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ladder li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+}
+
+.ladder b {
+  flex: none;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.ladder [aria-current="true"] {
+  border-color: var(--color-text);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.share {
+  padding: 13px;
+  border: 1.5px solid var(--color-text);
+  border-radius: var(--radius-s);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--step-0);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The bank could not be read: one control to ask again. */
+.retry {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 600;
+  cursor: pointer;
+}

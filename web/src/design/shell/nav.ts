@@ -12,7 +12,8 @@
  * it, one under the other, and each of the member's tools (the duel and the chips) is a page of
  * its own under their page, and so are VS SQUADOPT and their weekly suggestion history, listed
  * only for a league that keeps the site's suggestions. The rule holds per league, so it stands
- * unchanged with many leagues published.
+ * unchanged with many leagues published. The fixtures and the games need no league, so both
+ * are listed for every visitor, after whatever the identity lists.
  *
  * Nothing here reads or writes browser storage; the identity is handed in.
  */
@@ -20,6 +21,8 @@ import {
   entryAddress,
   entryLiveAddress,
   FIND_YOURSELF,
+  GAMES_ADDRESS,
+  isGamesAddress,
   isMemberTool,
   leagueIdInAddress,
   llmoptAddress,
@@ -55,6 +58,7 @@ export type NavKey =
   | ToolNavKey
   | "history"
   | "fixtures"
+  | "games"
   | "contribute";
 
 export interface NavItem {
@@ -220,6 +224,8 @@ export function navItems(
   }
 
   items.push({ key: "fixtures", to: "/fixtures", active: pathname === "/fixtures" });
+  // A game is a page under the games page, so the item stays marked while one is played.
+  items.push({ key: "games", to: GAMES_ADDRESS, active: isGamesAddress(pathname) });
   if (import.meta.env.VITE_ADVICE_API_ORIGIN) {
     items.push({ key: "contribute", to: "/contribute", active: pathname === "/contribute" });
   }

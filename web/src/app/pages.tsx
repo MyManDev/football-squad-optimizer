@@ -143,6 +143,14 @@ export const FixturesPage = lazy(() =>
     default: m.FixtureCalendarPage,
   })),
 );
+// The games page and its first game are a chunk each; the quiz's question bank is a third,
+// asked for by the quiz itself.
+export const GamesPage = lazy(() =>
+  import("../features/games/GamesPage").then((m) => ({ default: m.GamesPage })),
+);
+export const PlQuizPage = lazy(() =>
+  import("../features/games/plQuiz/PlQuizPage").then((m) => ({ default: m.PlQuizPage })),
+);
 export const ContributePage = lazy(() =>
   import("../features/contributions/ContributePage").then((m) => ({ default: m.ContributePage })),
 );
