@@ -79,6 +79,7 @@ from squadopt.platform.requested_history_snapshot import read_history_snapshot
 from squadopt.platform.requested_suggestion_history import (
     publish_public_requested_histories,
     publish_requested_histories,
+    write_requested_history_index,
 )
 from squadopt.platform.runlog import RunLog, configure_run_logging
 from squadopt.platform.storage._queue_lock import QueueFileLock
@@ -1137,6 +1138,17 @@ class WeeklyOperations:
                 out_dir=self.paths.out / "data",
             )
             outputs.extend(public_requested)
+        # Which members' requested histories the site holds, by tree, from the files on
+        # disk: the page asks for a member's requested history only when this lists it.
+        # Written on every run, with or without a store, after the last requested write.
+        outputs.append(
+            write_requested_history_index(
+                self.paths.out / "data",
+                generated_at_utc=self._capture_for_publication(
+                    self.paths.snapshots, self._capture_id()
+                ).metadata.captured_at_utc,
+            )
+        )
         # The publication receipt names whether any rendered member was recorded.
         recorded_any = any(bool(row["advice_recorded"]) for row in leagues.values())
         if record and not recorded_any and getattr(self, "log", None) is not None:

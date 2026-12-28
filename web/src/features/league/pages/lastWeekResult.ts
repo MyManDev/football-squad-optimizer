@@ -104,7 +104,8 @@ export function playedWeekResult(
 /**
  * The member's latest finished gameweek, from the documents the page holds: the scoreboard
  * (the week, the member's net, the league's mean net and the game's average), the member's
- * own squad document (the rank movement, only when its scored week is that week) and the
+ * own squad document (the rank movement, only when its scored week is that week; else the
+ * member's row of the league's table, only when the table's week is that week) and the
  * member's suggestion history (what the published suggestion scored, only for a week the
  * history settled). Null when there is no finished week, when the scoreboard is another
  * league's or season's, or when it states no net for this member: a card about the member's
@@ -114,6 +115,7 @@ export function lastWeekResult(
   squad: EntrySquad,
   scoreboard: Scoreboard | null,
   history: SuggestionHistory | null,
+  table: TableNow | null = null,
 ): LastWeekResult | null {
   if (
     scoreboard === null ||
@@ -142,8 +144,20 @@ export function lastWeekResult(
 
   // The standing's movement compares the game's current and previous ranks; it is this
   // week's only when the squad document scored this week, and a week not yet data-checked
-  // is not the one it scored.
-  const moved = squad.scored_gameweek === week.gameweek ? movementOf(squad.entry) : null;
+  // is not the one it scored. A forwarded league's squad document scores no week: the
+  // league's table states the movement in the member's row while its week is this one.
+  const tabled =
+    table?.scored_gameweek === week.gameweek
+      ? table.members.find(
+          (member) => member.member_kind === "human" && member.entry_id === entryId,
+        )
+      : undefined;
+  const moved =
+    squad.scored_gameweek === week.gameweek
+      ? movementOf(squad.entry)
+      : tabled
+        ? movementOf(tabled)
+        : null;
 
   // Only a week the history settled: the publisher scores the suggestion, and calls the week
   // available, only once the gameweek is finished and data-checked in a capture taken after

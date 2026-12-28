@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import type { Language } from "../../../i18n/messages";
+import { MESSAGES, type Language } from "../../../i18n/messages";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import { LLMOPT_COPY } from "./copy";
 
@@ -60,6 +60,22 @@ describe("the LLMOPT copy", () => {
       .filter(([, text]) => /(chat|sohbet|model|API|anahtar|key|provider|sağlayıcı)/i.test(text))
       .map(([path, text]) => `${path}: ${text}`);
     expect(offenders).toEqual([]);
+  });
+
+  it("writes the week and the chips in Turkish as the rest of the site does", () => {
+    const texts = new Map<string, string>();
+    strings(LLMOPT_COPY.tr, "tr", texts);
+    const offenders = [...texts]
+      .filter(([, text]) => /\bGW\b|\bchip/i.test(text))
+      .map(([path, text]) => `${path}: ${text}`);
+    expect(offenders).toEqual([]);
+    expect(LLMOPT_COPY.tr.weekOf(18)).toBe(MESSAGES.tr.common.gameweekShort(18));
+    expect(LLMOPT_COPY.tr.rules.save_chips).toBe("Çipleri sakla");
+  });
+
+  it("keeps the English week as it was", () => {
+    expect(LLMOPT_COPY.en.weekOf(18)).toBe("GW 18");
+    expect(LLMOPT_COPY.en.week).toBe("GW");
   });
 
   it("keeps the same keys in both languages", () => {

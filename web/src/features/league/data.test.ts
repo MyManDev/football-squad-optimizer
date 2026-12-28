@@ -475,3 +475,63 @@ describe("published member document shapes", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a member's requested history in a published tree", () => {
+  const INDEX = "/data/requested-histories.json";
+  const MEMBER = "/data/leagues/352490/history/requested/2199732.json";
+  const history = { contract_version: "weekly_suggestion_history_v1", payload: { weeks: [] } };
+  const tree = () => createLeagueTree({ ...EXAMPLE_LEAGUE, path: "leagues/352490" });
+  const index = (trees: unknown) => ({
+    contract_version: "requested_history_index_v1",
+    generated_at_utc: "2026-12-23T02:01:05Z",
+    payload: { trees },
+  });
+  const asked = (fetcher: ReturnType<typeof stubFetchByUrl>) =>
+    fetcher.mock.calls.map(([url]) => url);
+
+  it("is read when the site's index lists the member in this tree", async () => {
+    const fetcher = stubFetchByUrl([
+      [INDEX, () => jsonResponse(index([{ path: "leagues/352490", entry_ids: [2199732] }]))],
+      [MEMBER, () => jsonResponse(history)],
+    ]);
+    await expect(tree().raw("history/requested/2199732.json")).resolves.toEqual(history);
+    expect(asked(fetcher)).toEqual([INDEX, MEMBER]);
+  });
+
+  it("is missing without a request when the index does not list the member in this tree", async () => {
+    const fetcher = stubFetchByUrl([
+      [
+        INDEX,
+        () =>
+          jsonResponse(
+            index([
+              { path: "leagues/352490", entry_ids: [101] },
+              { path: "public/352490", entry_ids: [2199732] },
+            ]),
+          ),
+      ],
+      [MEMBER, () => jsonResponse(history)],
+    ]);
+    await expect(tree().raw("history/requested/2199732.json")).rejects.toBeInstanceOf(
+      LeagueDataMissing,
+    );
+    expect(asked(fetcher)).toEqual([INDEX]);
+  });
+
+  it("is asked for as before on a site published without the index", async () => {
+    const fetcher = stubFetchByUrl([[MEMBER, () => jsonResponse(history)]]);
+    await expect(tree().raw("history/requested/2199732.json")).resolves.toEqual(history);
+    expect(asked(fetcher)).toEqual([INDEX, MEMBER]);
+    stubFetchByUrl([]);
+    await expect(tree().raw("history/requested/2199732.json")).rejects.toBeInstanceOf(
+      LeagueDataMissing,
+    );
+  });
+
+  it("leaves the tree's other documents to their own read", async () => {
+    const own = "/data/leagues/352490/history/2199732.json";
+    const fetcher = stubFetchByUrl([[own, () => jsonResponse(history)]]);
+    await expect(tree().raw("history/2199732.json")).resolves.toEqual(history);
+    expect(asked(fetcher)).toEqual([own]);
+  });
+});

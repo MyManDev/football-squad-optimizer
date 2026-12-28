@@ -72,10 +72,32 @@ figures on its end line on #1093. Under systemd the peak is the tick's whole uni
 its cgroup (``memory.peak``, the number systemd reports as ``MemoryPeak``, and
 ``memory.swap.peak``); on any POSIX host the largest single process is read as well.
 
+After the season's last deadline no gameweek is left to decide, and the gate takes the
+season-end capture instead (``scripts/capture_season_end.py``). The forecast record and the
+crowd transfer reading take the last gameweek's checked outcome from that one capture, and
+the game serves only its present season, so a capture not taken before the next season opens
+can never be taken. Each tick starts nothing until the bootstrap calls the last gameweek
+finished and checked; then it takes the capture as it starts a run: the marker
+``started/season-end-<season>-attempt-<stamp>.json`` first, then the checkout's
+fast-forward, then the command, logged under ``data/logs/weekly``. A capture that succeeds
+leaves ``started/season-end-<season>.json`` with its id and posts the id on #1093, and the
+ticks after it start nothing. An attempt that fails posts its own alarm there, naming its log,
+and the gate tries again `SEASON_END_AGAIN_HOURS` after it, with the game's own documents
+only after `SEASON_END_FULL_ATTEMPTS` attempts; after `SEASON_END_ATTEMPTS` it stops trying,
+posts that once a UTC day, and a person takes the capture by hand
+(``deploy/weekly-schedule/README.md``, "The season's end"). A check still missing
+`SEASON_END_WAIT_HOURS` after the last deadline, as when the game's answers fail and the gate
+decides on an old copy, is posted once a UTC day too. Each attempt, and the first overdue
+tick, leaves its line in the measurements like a run, so the host's watch sends its ``run``
+alert for one that failed and stops once an attempt succeeds. Every season-end tick exits 0:
+a tick that failed would leave the service failed, and the watch's ``gate`` alert would come
+and clear around each tick.
+
 ``--dry-run`` prints the decision and the command it would run, and writes and posts nothing.
-The exit code is 0 for a decision (starting nothing is one), the weekly command's own when one
-ran (with ``--release``, the release's after a run that exited 0), 3 when the final run's
-window was missed, and 2 for a refusal before the weekly command ran.
+The exit code is 0 for a decision (starting nothing is one, as is every tick after the
+season's last deadline), the weekly command's own when one ran (with ``--release``, the
+release's after a run that exited 0), 3 when the final run's window was missed, and 2 for a
+refusal before the weekly command ran, or a season-end tick whose records cannot be written.
 """
 
 from __future__ import annotations
@@ -90,7 +112,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -159,7 +181,29 @@ MEASUREMENTS: Final = WEEKLY_LOGS / "measurements.jsonl"
 BOOTSTRAP_MAX_AGE: Final = timedelta(hours=1)
 SETTINGS_VARIABLE: Final = "SQUADOPT_CLUB_NEWS_SETTINGS"
 
+#: The season-end capture after an attempt that failed: tried again 2 h later; from the third
+#: attempt with the game's own documents only (``--without-members``), since one member's or
+#: one league's document can fail every full capture and the record and the crowd reading read
+#: neither; and not tried after the twelfth, a day of attempts, so failures cannot fill the disk.
+SEASON_END_AGAIN_HOURS: Final = 2.0
+SEASON_END_FULL_ATTEMPTS: Final = 2
+SEASON_END_ATTEMPTS: Final = 12
+#: The game checks the last gameweek within a day of its last match. Three days after its
+#: deadline a missing check is reported: the game's answers may be failing, and the gate then
+#: decides on the copy it holds, which never shows the check.
+SEASON_END_WAIT_HOURS: Final = 72.0
+SEASON_END: Final = "season-end-"
+SEASON_END_ATTEMPT: Final = "-attempt-"
+SEASON_END_OVERDUE: Final = "-overdue"
+SEASON_END_MODULE: Final = "scripts.capture_season_end"
+#: The line the season-end command prints on success: the capture's id and the season.
+SEASON_END_TAKEN: Final = re.compile(r"^Season-end capture (\S+) of (\S+):", re.MULTILINE)
+
 Action = Literal["morning", "final", "missed", "none"]
+#: A tick after the season's last deadline: wait for the check, or report it overdue; take
+#: the season-end capture; nothing more once it is taken; wait for the next attempt after one
+#: that failed; or, all attempts spent, report that a person must take it.
+SeasonEndAction = Literal["wait", "overdue", "capture", "taken", "retry", "spent"]
 #: Runs one command (its arguments, working directory and log) and answers its exit code.
 Runner = Callable[[Sequence[str], Path, Path], int]
 #: The club-news command's `main`: its arguments in, its exit code out, its lines printed.
@@ -220,6 +264,25 @@ class Decision:
     reason: str
     #: The gameweek before, when it was not over: what a morning or a final run waited for.
     unfinished: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SeasonEnd:
+    """What one tick after the season's last deadline does, and why.
+
+    `last` is the season's last gameweek and `deadline` its deadline. `marker` names the
+    attempt a ``capture`` leaves, the last attempt for ``spent``, and the overdue check's own
+    for ``overdue``; `without_members` says whether a ``capture`` takes the game's own
+    documents only, and `first` whether an ``overdue`` tick is the first to find it so.
+    """
+
+    action: SeasonEndAction
+    last: int
+    deadline: datetime
+    reason: str
+    marker: str = ""
+    without_members: bool = False
+    first: bool = False
 
 
 def utc_text(instant: datetime) -> str:
@@ -397,6 +460,99 @@ def decide(
             f"the final run starts at {utc_text(final_start)}, before a morning run could finish",
         )
     return chosen("morning", f"today's morning run for gameweek {gameweek}", morning)
+
+
+def season_end_marker(season: str) -> str:
+    """The marker a taken season-end capture of `season` leaves, its attempts' prefix too."""
+
+    return f"{SEASON_END}{season}"
+
+
+def season_end_attempts(markers: Collection[str], season: str) -> list[datetime]:
+    """When each season-end capture of `season` was started, from its markers, oldest first."""
+
+    prefix = f"{season_end_marker(season)}{SEASON_END_ATTEMPT}"
+    stamps = []
+    for marker in markers:
+        if marker.startswith(prefix):
+            with contextlib.suppress(ValueError):
+                stamps.append(datetime.strptime(marker[len(prefix) :], NEWS_STAMP))
+    return sorted(stamp.replace(tzinfo=UTC) for stamp in stamps)
+
+
+def plan_season_end(
+    events: Sequence[tuple[int, datetime]],
+    now: datetime,
+    season: str,
+    markers: Collection[str],
+    settled: Collection[int],
+) -> SeasonEnd | None:
+    """Pure: this tick once every deadline of the season has passed; None while one lies ahead.
+
+    None too for a bootstrap that states no deadline at all, which `decide` refuses. An
+    attempt with no taken capture after it failed or was stopped: a tick starts no second one
+    while one runs.
+    """
+
+    if not events or any(deadline > now for _, deadline in events):
+        return None
+    last, deadline = max(events)
+    done = season_end_marker(season)
+    if done in markers:
+        return SeasonEnd("taken", last, deadline, f"{season}'s season-end capture was taken")
+    if last not in settled:
+        waited = now - deadline
+        if waited < timedelta(hours=SEASON_END_WAIT_HOURS):
+            return SeasonEnd(
+                "wait",
+                last,
+                deadline,
+                f"the game does not yet call gameweek {last} finished and checked; the "
+                "season-end capture waits for it",
+            )
+        overdue = f"{done}{SEASON_END_OVERDUE}"
+        return SeasonEnd(
+            "overdue",
+            last,
+            deadline,
+            f"gameweek {last} is still not finished and checked in the bootstrap the gate "
+            f"decides on, {math.floor(waited.total_seconds() / 3600)} h after its deadline, so "
+            "the season-end capture cannot start; read the game's bootstrap and the gate's "
+            "journal (a read that fails leaves the gate on its last copy)",
+            marker=overdue,
+            first=overdue not in markers,
+        )
+    attempts = season_end_attempts(markers, season)
+    stamp = NEWS_STAMP
+    if len(attempts) >= SEASON_END_ATTEMPTS:
+        return SeasonEnd(
+            "spent",
+            last,
+            deadline,
+            f"all {len(attempts)} attempts at the season-end capture failed, the last from "
+            f"{utc_text(attempts[-1])}; the gate tries no more, so take it by hand",
+            marker=f"{done}{SEASON_END_ATTEMPT}{attempts[-1].strftime(stamp)}",
+        )
+    again = timedelta(hours=SEASON_END_AGAIN_HOURS)
+    if attempts and now < attempts[-1] + again:
+        return SeasonEnd(
+            "retry",
+            last,
+            deadline,
+            f"the season-end capture from {utc_text(attempts[-1])} failed; the next attempt "
+            f"from {utc_text(attempts[-1] + again)}",
+        )
+    without = len(attempts) >= SEASON_END_FULL_ATTEMPTS
+    return SeasonEnd(
+        "capture",
+        last,
+        deadline,
+        f"gameweek {last} is finished and checked: attempt {len(attempts) + 1} of "
+        f"{SEASON_END_ATTEMPTS} at the season-end capture"
+        + (", with the game's own documents only" if without else ""),
+        marker=f"{done}{SEASON_END_ATTEMPT}{now.astimezone(UTC).strftime(stamp)}",
+        without_members=without,
+    )
 
 
 def run_kind(action: Action, morning_kind: str = MORNING_KIND) -> str:
@@ -1075,6 +1231,259 @@ def run_and_release(
     return Outcome(0, released=True)
 
 
+def season_end_command(workspace: Path, without_members: bool) -> list[str]:
+    """The season-end command on the gate's checkout, as the runbook runs it by hand."""
+
+    command = [sys.executable, "-m", SEASON_END_MODULE, "--workspace", str(workspace)]
+    return [*command, "--without-members"] if without_members else command
+
+
+def taken_capture(log: Path, season: str) -> str | None:
+    """The capture id the season-end command's success line names in `log`, if it printed one."""
+
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    named = [match[1] for match in SEASON_END_TAKEN.finditer(text) if match[2] == season]
+    return named[-1] if named else None
+
+
+def write_document(path: Path, document: dict[str, object]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+
+def season_end_alarm(
+    season: str, now: datetime, subject: str, reason: str, log: str = "", daily: bool = False
+) -> str:
+    where = f" Read `{log}` on the scheduled host." if log else ""
+    again = " This alarm is posted once a UTC day while it lasts." if daily else ""
+    return alarm_text(
+        f"the season-end capture of {season}",
+        subject,
+        "season end",
+        f"At {utc_text(now)}: {reason}.{where} The game serves only its present season, so the "
+        'capture must be taken before the next season opens: "The season\'s end" in '
+        f"deploy/weekly-schedule/README.md says how to take it by hand.{again}",
+    )
+
+
+def season_end_text(season: str, attempt: Mapping[str, object]) -> str:
+    held = (
+        "the game's own documents only"
+        if attempt["without_members"]
+        else "the members' documents and the listed leagues' standings"
+    )
+    return (
+        f"Season-end capture `{attempt['snapshot_id']}` of {season} taken by the gate at "
+        f"{attempt['ended_at_utc']}, with {held} (log `{attempt['log']}`). Next, by a person, "
+        "as \"The season's end\" in deploy/weekly-schedule/README.md says: check the backup's "
+        "copy after the next nightly backup, copy the capture to the PC, settle the forecast "
+        "record from it, and stop the gate's timer until the next season."
+    )
+
+
+def season_end_measurement(
+    plan: SeasonEnd,
+    *,
+    started_at: datetime,
+    ended_at: datetime,
+    code: int,
+    stage: str,
+    measured: MemoryPeaks,
+) -> dict[str, object]:
+    """A season-end attempt's line, or an overdue check's, in the measurements runs write.
+
+    The host's watch reads its newest line for its ``run`` alert, so a failed attempt reaches
+    a person as a failed run does, and the next one that succeeds ends the alert.
+    """
+
+    return {
+        "run_id": plan.marker,
+        "action": "season-end",
+        "kind": "season-end",
+        "gameweek": plan.last,
+        "deadline_utc": utc_text(plan.deadline),
+        "workers": None,
+        "cores": os.cpu_count(),
+        "started_at_utc": utc_text(started_at),
+        "ended_at_utc": utc_text(ended_at),
+        "duration_seconds": round((ended_at - started_at).total_seconds()),
+        "exit_code": code,
+        "stage": stage,
+        "late": False,
+        "memory_peak_bytes": measured.unit,
+        "swap_peak_bytes": measured.swap,
+        "largest_process_bytes": measured.largest,
+    }
+
+
+def season_end(
+    workspace: Path,
+    season: str,
+    plan: SeasonEnd,
+    now: datetime,
+    *,
+    dry_run: bool,
+    runner: Runner,
+    notify: Notify,
+    clock: Clock = time.monotonic,
+    peaks: Peaks = memory_peaks,
+) -> int:
+    """A tick after the season's last deadline: wait, take the season-end capture, or report.
+
+    It exits 0, whatever it finds: what fails reaches a person through #1093 and the
+    measurements, never through a failed service (the module's description says why). The
+    one exception is a record it cannot write, which it reports and exits 2 on, as a refusal.
+    """
+
+    print(
+        f"gate at {utc_text(now)}: {season} is over, gameweek {plan.last}'s deadline "
+        f"{utc_text(plan.deadline)} was its last"
+    )
+    print(f"season end: {plan.action} ({plan.reason})")
+    if plan.action in ("wait", "taken", "retry"):
+        return 0
+    command = season_end_command(workspace, plan.without_members)
+    if dry_run:
+        if plan.action == "capture":
+            print(f"would run: {' '.join(command)}")
+        return 0
+    done = season_end_marker(season)
+    try:
+        if plan.action == "spent":
+            log = (WEEKLY_LOGS / f"{plan.marker}.log").as_posix()
+            alarm = season_end_alarm(season, now, "stopped", plan.reason, log, daily=True)
+            post_once(workspace, f"{done}-spent-{now:%Y-%m-%d}", alarm, notify)
+            return 0
+        if plan.action == "overdue":
+            return season_end_overdue(workspace, season, plan, now, notify=notify, peaks=peaks)
+        return season_end_attempt(
+            workspace,
+            season,
+            plan,
+            now,
+            command,
+            runner=runner,
+            notify=notify,
+            clock=clock,
+            peaks=peaks,
+        )
+    except OSError as error:
+        reason = f"the gate could not write its records ({public(str(error), workspace)})"
+        print(f"Refused: {reason}")
+        alarm = season_end_alarm(season, now, "was refused", reason, daily=True)
+        post_once(workspace, f"{done}-refused-{now:%Y-%m-%d}", alarm, notify)
+        return 2
+
+
+def season_end_overdue(
+    workspace: Path,
+    season: str,
+    plan: SeasonEnd,
+    now: datetime,
+    *,
+    notify: Notify,
+    peaks: Peaks,
+) -> int:
+    """The check still missing: once, a log, a marker and a failed line; daily, an alarm."""
+
+    log = workspace / WEEKLY_LOGS / f"{plan.marker}.log"
+    relative = (WEEKLY_LOGS / log.name).as_posix()
+    if plan.first:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(f"{utc_text(now)} {plan.reason}\n")
+        document = {"season": season, "gameweek": plan.last, "found_at_utc": utc_text(now)}
+        write_document(workspace / SCHEDULE_STATE / "started" / f"{plan.marker}.json", document)
+        record_measurement(
+            workspace,
+            season_end_measurement(
+                plan, started_at=now, ended_at=now, code=1, stage="season end", measured=peaks()
+            ),
+        )
+    alarm = season_end_alarm(season, now, "is overdue", plan.reason, relative, daily=True)
+    post_once(workspace, f"{season_end_marker(season)}-overdue-{now:%Y-%m-%d}", alarm, notify)
+    return 0
+
+
+def season_end_attempt(
+    workspace: Path,
+    season: str,
+    plan: SeasonEnd,
+    now: datetime,
+    command: Sequence[str],
+    *,
+    runner: Runner,
+    notify: Notify,
+    clock: Clock,
+    peaks: Peaks,
+) -> int:
+    """One attempt at the season-end capture, as a run: its marker first, then the pull.
+
+    The checkout is fast-forwarded first, since the command must be the one develop holds. A
+    capture counts as taken only once the command exits 0 and its success line names it; the
+    taken marker is then written before anything else, so a later failure cannot make a tick
+    take the capture again.
+    """
+
+    started = workspace / SCHEDULE_STATE / "started"
+    log = workspace / WEEKLY_LOGS / f"{plan.marker}.log"
+    attempt: dict[str, object] = {
+        "season": season,
+        "gameweek": plan.last,
+        "without_members": plan.without_members,
+        "log": (WEEKLY_LOGS / log.name).as_posix(),
+        "started_at_utc": utc_text(now),
+    }
+    write_document(started / f"{plan.marker}.json", attempt)
+    began = clock()
+    snapshot_id: str | None = None
+    if runner(["git", "pull", "-q", "--ff-only"], workspace, log) != 0:
+        code, stage, failure = 2, "checkout", "the checkout did not fast-forward"
+        print(f"Refused: {failure}; read {log}")
+    else:
+        print(f"starting: {' '.join(command)}")
+        print(f"log: {log}")
+        code = runner(command, workspace, log)
+        snapshot_id = taken_capture(log, season) if code == 0 else None
+        stage, failure = "season end", f"the command exited {code}"
+        if code == 0 and snapshot_id is None:
+            code, failure = 1, "the command exited 0 but its log names no season-end capture"
+    ended = now + timedelta(seconds=clock() - began)
+    attempt.update({"ended_at_utc": utc_text(ended), "exit_code": code})
+    if snapshot_id is not None:
+        # The id is printed and posted before any record: a record that cannot be written
+        # must not lose the one line that names the capture.
+        attempt["snapshot_id"] = snapshot_id
+        print(f"season end: capture {snapshot_id} taken")
+        notice = season_end_text(season, attempt)
+        post_once(workspace, f"{season_end_marker(season)}-taken", notice, notify)
+        write_document(started / f"{season_end_marker(season)}.json", attempt)
+        stage = ""
+    write_document(started / f"{plan.marker}.json", attempt)
+    record_measurement(
+        workspace,
+        season_end_measurement(
+            plan, started_at=now, ended_at=ended, code=code, stage=stage, measured=peaks()
+        ),
+    )
+    if snapshot_id is not None:
+        return 0
+    tried = len(season_end_attempts(started_markers(started), season))
+    then = (
+        f"the gate tries again from {utc_text(now + timedelta(hours=SEASON_END_AGAIN_HOURS))}"
+        if tried < SEASON_END_ATTEMPTS
+        else "that was the last attempt the gate makes"
+    )
+    reason = f"attempt {tried} of {SEASON_END_ATTEMPTS}: {failure}; {then}"
+    print(f"season end: {reason}")
+    alarm = season_end_alarm(season, now, "failed", reason, str(attempt["log"]))
+    post_once(workspace, plan.marker, alarm, notify)
+    return 0
+
+
 def _instant(text: str) -> datetime:
     parsed = datetime.fromisoformat(text)
     if parsed.tzinfo is None:
@@ -1187,12 +1596,16 @@ def main(
         def held_fixtures(gameweek: int) -> bytes:
             return Path(arguments.fixtures).read_bytes()
 
-        if arguments.fixtures is not None:
-            decision = decide_on_matches(decided, held_fixtures)
+        ended = plan_season_end(events, now, season, markers, settled)
+        tick: Decision | SeasonEnd
+        if ended is not None:
+            tick = ended  # every deadline has passed: the season-end capture's tick
+        elif arguments.fixtures is not None:
+            tick = decide_on_matches(decided, held_fixtures)
         elif arguments.bootstrap is not None:
-            decision = decided()  # a held bootstrap with no fixtures beside it reads no network
+            tick = decided()  # a held bootstrap with no fixtures beside it reads no network
         else:
-            decision = decide_on_matches(decided, read_fixtures)
+            tick = decide_on_matches(decided, read_fixtures)
     except (DataError, OSError, ValueError) as error:
         print(f"Refused: {error}")
         if not arguments.dry_run:
@@ -1200,6 +1613,19 @@ def main(
             post_once(workspace, f"refused-{now:%Y-%m-%d}", refused_alarm(now, reason), notify)
         return 2
 
+    if isinstance(tick, SeasonEnd):
+        return season_end(
+            workspace,
+            season,
+            tick,
+            now,
+            dry_run=arguments.dry_run,
+            runner=runner,
+            notify=notify,
+            clock=clock,
+            peaks=peaks,
+        )
+    decision = tick
     print(
         f"gate at {utc_text(now)}: {season} gameweek {decision.gameweek}, deadline "
         f"{utc_text(decision.deadline)}, final run from {utc_text(decision.final_start)}"
