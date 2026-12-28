@@ -1,0 +1,221 @@
+# Standard hosted-runner minutes are free for this public repository. Private copies
+# consume their plan's allowance: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+name: Site walk
+
+# After each production deploy, and once a day besides, other leagues are opened on the live
+# site as a visitor opens them (web/e2e/site-walk.spec.ts). A walk that finds a broken page
+# opens one labelled issue, assigned to BACKEND_ALERT_ASSIGNEE when that names a login, and
+# closes it once a walk finds none. The log is public: nothing printed names a member or a
+# league, and the optional SITE_WALK_LEAGUES is a secret, masked id by id.
+on:
+  workflow_run:
+    workflows: [Deploy Pages]
+    types: [completed]
+    # Production is dispatched from the default branch; a preview's run is a pull request's.
+    branches: [develop]
+  schedule:
+    - cron: "40 5 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Walk, then print the issue transition without changing issues
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  walk:
+    name: walk the live site's leagues
+    # A production deploy is a dispatched Deploy Pages run; a preview's comes from CI's run.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+       github.event.workflow_run.conclusion == 'success')
+    # On the job, not the workflow: a skipped run must not take a waiting walk's place.
+    concurrency:
+      group: site-walk
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      issues: write
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host --user pwuser
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Require matching Playwright image and package
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
+          const version = lock.packages["node_modules/@playwright/test"].version;
+          if (version !== "1.62.1") {
+            throw new Error(`Playwright ${version}: update this image and ci.yml's device_engines image together.`);
+          }
+          JS
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Keep the walked leagues out of the log
+        env:
+          SITE_WALK_LEAGUES: ${{ secrets.SITE_WALK_LEAGUES }}
+        run: |
+          for id in $(printf '%s' "$SITE_WALK_LEAGUES" | tr ',' ' '); do
+            echo "::add-mask::$id"
+          done
+
+      - name: Let the edge serve the new deployment
+        if: github.event_name == 'workflow_run'
+        run: sleep 90
+
+      - name: Walk the leagues
+        id: walk
+        continue-on-error: true
+        env:
+          LIVE_BASE_URL: https://squadopt.mymandev.com
+          # Optional: league ids, separated by commas, in place of the two public leagues.
+          SITE_WALK_LEAGUES: ${{ secrets.SITE_WALK_LEAGUES }}
+        run: npx playwright test --config playwright.walk.config.ts
+
+      - name: Record the walk in its issue
+        if: ${{ !cancelled() && steps.walk.outcome != 'skipped' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          WALK_OUTCOME: ${{ steps.walk.outcome }}
+          # Optional: the GitHub login the issue is assigned to, so it reaches a person.
+          ALERT_ASSIGNEE: ${{ vars.BACKEND_ALERT_ASSIGNEE }}
+        with:
+          script: |
+            const fs = require("node:fs");
+            const dryRun = process.env.DRY_RUN === "true";
+            const label = "site-walk";
+            // Playwright colours its diff lines; nothing is read with the codes in.
+            const plain = (text) => text.replace(/\u001b\[[0-9;]*m/g, "");
+            // A line leaves the report only cut to this shape: no long number (an entry or a
+            // league id the spec's own redaction might miss) and a bounded length.
+            const clean = (text) => plain(text).replace(/\d{4,}/g, "<n>").slice(0, 300);
+            // What fails is told apart by the page and the kinds of its checks; the reasons, whose
+            // numbers can move from one walk to the next, are details.
+            const failures = [];
+            let walked = 0;
+            try {
+              const report = JSON.parse(fs.readFileSync("web/test-results/site-walk.json", "utf8"));
+              const read = (suite, path) => {
+                for (const spec of suite.specs ?? []) {
+                  for (const test of spec.tests ?? []) {
+                    walked += 1;
+                    // A page that passed on its second look is not an alarm.
+                    if (["expected", "flaky", "skipped"].includes(test.status)) continue;
+                    const results = test.results ?? [];
+                    const message = plain(results[results.length - 1]?.error?.message ?? "").split("\n");
+                    const field = (name) => message
+                      .map((line) => new RegExp(`"${name}": "(.*)",?$`).exec(line)?.[1])
+                      .filter(Boolean);
+                    const checks = [...new Set(field("check"))].sort();
+                    const reasons = field("reason");
+                    const first = (message[0] || "no result").replace(/^Error: /, "");
+                    const title = [test.projectName, ...path, spec.title].join(" > ");
+                    failures.push({
+                      key: clean(`${title}: ${checks.length > 0 ? checks.join(", ") : first.replace(/ \(HTTP \d+\)/, "")}`),
+                      detail: clean(`${title}: ${reasons.length > 0 ? reasons.join("; ") : first}`),
+                    });
+                  }
+                }
+                for (const child of suite.suites ?? []) read(child, [...path, child.title]);
+              };
+              for (const suite of report.suites ?? []) read(suite, []);
+            } catch {
+              failures.push({ key: "the walk left no readable report", detail: "the walk left no readable report" });
+            }
+            if (process.env.WALK_OUTCOME !== "success" && failures.length === 0) {
+              failures.push({ key: "the walk failed and named no page", detail: "the walk failed and named no page" });
+            }
+            const capped = (lines) => {
+              const listed = [...new Set(lines)].sort();
+              const shown = listed.slice(0, 20);
+              if (listed.length > shown.length) shown.push(`and ${listed.length - shown.length} more`);
+              return shown;
+            };
+            const keys = capped(failures.map((failure) => failure.key));
+            const details = capped(failures.map((failure) => failure.detail)).map((line) => `- ${line}`);
+            const healthy = failures.length === 0;
+            const failing = `Failing: ${keys.join(" | ")}`;
+            const incidents = (await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: "open", labels: label, per_page: 100,
+            })).filter((issue) => !issue.pull_request);
+            if (incidents.length > 1) {
+              core.setFailed("Several site-walk issues are open; close all but one before the next walk.");
+              return;
+            }
+            const incident = incidents[0];
+            // The issue's body keeps what fails on one line, so a failure that lasts stays
+            // silent until what fails changes.
+            const known = (incident?.body ?? "").split(/\r?\n/).includes(failing);
+            const action = healthy ? (incident ? "recover and close" : "no change")
+              : (incident ? (known ? "no change" : "record what now fails") : "open the issue");
+            core.info(`${dryRun ? "Dry run: would " : "Walk: "}${action}; ${walked} pages, ${keys.length} failing.`);
+            for (const line of details) core.info(line);
+            if (dryRun) return;
+            const at = new Date().toISOString();
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            // A login shape only; anything else assigns nobody.
+            const assignee = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(process.env.ALERT_ASSIGNEE?.trim() ?? "")
+              ? process.env.ALERT_ASSIGNEE.trim() : undefined;
+            if (!healthy && !incident) {
+              try {
+                await github.rest.issues.getLabel({ ...context.repo, name: label });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                await github.rest.issues.createLabel({ ...context.repo, name: label, color: "d73a4a" });
+              }
+              const issue = {
+                ...context.repo,
+                title: "The site walk found a page that fails",
+                labels: [label],
+                body: [`The walk of the live site's leagues found pages that fail, at ${at}: ${run}`, "", failing, "", ...details].join("\n"),
+              };
+              try {
+                await github.rest.issues.create({ ...issue, ...(assignee ? { assignees: [assignee] } : {}) });
+              } catch (error) {
+                // The issue is the record; an assignee GitHub refuses must not cost it.
+                if (!(assignee && error.status === 422)) throw error;
+                await github.rest.issues.create(issue);
+              }
+              // A red run reaches the owner too; only a change fails the run, so a lasting
+              // failure mails once.
+              core.setFailed(`The site walk found ${keys.length} failing page(s).`);
+            } else if (!healthy && incident && !known) {
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: incident.number,
+                body: [`What fails changed at ${at}: ${run}`, "", failing, "", ...details].join("\n"),
+              });
+              const opened = (incident.body ?? "").split(/\r?\n/)[0];
+              await github.rest.issues.update({
+                ...context.repo, issue_number: incident.number,
+                body: [opened, "", failing, "", ...details].join("\n"),
+              });
+              core.setFailed("The site walk still finds failing pages, and what fails changed.");
+            } else if (healthy && incident) {
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: incident.number,
+                body: `Every walked page passed at ${at}: ${run}`,
+              });
+              await github.rest.issues.update({ ...context.repo, issue_number: incident.number, state: "closed" });
+            }
