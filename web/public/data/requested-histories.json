@@ -1,0 +1,18 @@
+{
+  "contract_version": "requested_history_index_v1",
+  "generated_at_utc": "2026-12-28T09:15:55.707398Z",
+  "payload": {
+    "trees": [
+      {
+        "path": "leagues/352490",
+        "entry_ids": [
+          313686,
+          2199732,
+          2281624,
+          5662073,
+          6654210
+        ]
+      }
+    ]
+  }
+}
