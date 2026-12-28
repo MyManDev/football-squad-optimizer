@@ -151,6 +151,9 @@ export const GamesPage = lazy(() =>
 export const PlQuizPage = lazy(() =>
   import("../features/games/plQuiz/PlQuizPage").then((m) => ({ default: m.PlQuizPage })),
 );
+export const ReportPage = lazy(() =>
+  import("../features/report/ReportPage").then((m) => ({ default: m.ReportPage })),
+);
 export const ContributePage = lazy(() =>
   import("../features/contributions/ContributePage").then((m) => ({ default: m.ContributePage })),
 );
