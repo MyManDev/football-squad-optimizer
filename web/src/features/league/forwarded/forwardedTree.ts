@@ -14,6 +14,7 @@ import type { FixturesPayload } from "../../fixtures/types";
 import { LeagueDataError, LeagueDataMissing, type LeagueHoldings, type LeagueTree } from "../data";
 import type { PublishedLeague } from "../directory";
 import { fetchPublishedJson } from "../publishedJson";
+import { requestedHistoryEntry, requestedHistoryListed } from "../requestedHistoryIndex";
 import { RIVAL_STRATEGIES, type DevicePlanDocument } from "../device/types";
 import {
   entryBundle as readBundle,
@@ -411,14 +412,15 @@ export function forwardedTree({
   async function raw(relative: string, options?: RequestOptions): Promise<unknown> {
     if (league.leagueId <= 0) throw new LeagueDataMissing(relative);
     // What the member asked the service for, as the weekly run publishes it for public
-    // teams beside the listed leagues' trees: data/public/<league>/history/requested/<id>.json.
-    const requested = /^history\/requested\/([1-9][0-9]*)\.json$/.exec(relative);
+    // teams beside the listed leagues' trees: data/public/<league>/history/requested/<id>.json,
+    // asked for only when the site's index lists the member there, or the site has no index.
+    const requested = requestedHistoryEntry(relative);
     if (requested !== null) {
-      return fetchPublishedJson(
-        `${import.meta.env.BASE_URL}data/`,
-        `public/${league.leagueId}/${relative}`,
-        options,
-      );
+      const tree = `public/${league.leagueId}`;
+      if ((await requestedHistoryListed(tree, requested, options)) === false) {
+        throw new LeagueDataMissing(relative);
+      }
+      return fetchPublishedJson(`${import.meta.env.BASE_URL}data/`, `${tree}/${relative}`, options);
     }
     const match = /^history\/([1-9][0-9]*)\.json$/.exec(relative);
     if (match === null) throw new LeagueDataMissing(relative);

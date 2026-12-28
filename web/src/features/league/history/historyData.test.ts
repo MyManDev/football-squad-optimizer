@@ -180,8 +180,9 @@ describe("recorded weekly history", () => {
       .fn()
       .mockResolvedValueOnce(new Response("{broken"))
       .mockResolvedValueOnce(new Response(JSON.stringify(fixture)));
+    // No requested history, and no index of them: only the published file is read twice.
     const fetch = vi.fn((url: string) =>
-      url.includes("/requested/")
+      url.includes("/requested/") || url.endsWith("/requested-histories.json")
         ? Promise.resolve(new Response("", { status: 404 }))
         : published(),
     );

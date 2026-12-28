@@ -243,8 +243,9 @@ async function visit(
     if (
       isForwarderRefusal(url.pathname, response.status(), response.headers()[MARKER_HEADER]) ||
       (response.status() === 404 &&
-        url.pathname ===
-          `/data/leagues/${publication.leagueId}/history/requested/${publication.entryId}.json`)
+        (url.pathname === "/data/requested-histories.json" ||
+          url.pathname ===
+            `/data/leagues/${publication.leagueId}/history/requested/${publication.entryId}.json`))
     ) {
       allowedAbsence.add(response.url());
       return;

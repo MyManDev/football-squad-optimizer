@@ -139,7 +139,9 @@ export function LeagueMembersPage() {
  * week's hit, and the gap to the leader's total. An unknown number is a dash, never 0.
  * While the week is being played and the game's table has been read (`tableNow`), the rows,
  * their order and their figures are the table's, and the week's figure is the week so far.
- * The system's paper squad is never a row here, and nothing here links to it.
+ * Before the deadline a forwarded league's rows take the last week's net from its board, as
+ * a published league's rows state it. The system's paper squad is never a row here, and
+ * nothing here links to it.
  *
  * On a phone a row carries what a member looks for first: rank, movement, the team and the
  * manager, and the total. The week's net and the gap to the leader fold out under the row
@@ -198,7 +200,10 @@ export function LeagueMembersView({
   children,
 }: {
   envelope: LeagueViewEnvelope<LeagueMembers>;
-  /** The game's table laid over the published rows, while the week is being played. */
+  /**
+   * The game's table laid over the published rows while the week is being played, or a
+   * forwarded league's rows with the last week from its board before the deadline.
+   */
   tableNow?: TableNow | null;
   /** The published scoreboard the league race is drawn from; none, no race. */
   scoreboard?: Scoreboard | null;

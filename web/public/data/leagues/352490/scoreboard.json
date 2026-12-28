@@ -1,12 +1,12 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-26T03:12:49Z",
+  "generated_at_utc": "2026-12-28T09:27:43Z",
   "payload": {
-    "captured_at_utc": "2026-12-26T03:01:40.887827Z",
-    "cohort_picks_snapshot_id": "fpl-elite-picks-20261226T030133Z-47c8febb0ee2",
-    "cohort_snapshot_id": "fpl-top100-20261226T030127Z-e50b91c8163e",
+    "captured_at_utc": "2026-12-28T09:15:55.707398Z",
+    "cohort_picks_snapshot_id": "fpl-elite-picks-20261228T091544Z-b0bdbdf7755c",
+    "cohort_snapshot_id": "fpl-top100-20261228T091539Z-4cca8acb55b7",
     "cumulative": {
-      "average_entry_score": 858.0,
+      "average_entry_score": 915.0,
       "gameweeks": [
         1,
         2,
@@ -23,7 +23,8 @@
         13,
         14,
         15,
-        16
+        16,
+        17
       ],
       "members_counted": 15,
       "members_gameweeks": [
@@ -42,9 +43,10 @@
         13,
         14,
         15,
-        16
+        16,
+        17
       ],
-      "members_mean_total_points": 930.6666666666666,
+      "members_mean_total_points": 995.6666666666666,
       "ours_basis": null,
       "ours_excluded_gameweeks": [
         {
@@ -62,7 +64,7 @@
       ],
       "ours_gameweeks": [],
       "ours_net": null,
-      "through_gameweek": 16
+      "through_gameweek": 17
     },
     "gameweeks": [
       {
@@ -126,7 +128,7 @@
             "kind": "league_mean",
             "net": 54.266666666666666,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -138,7 +140,7 @@
             "kind": "game_mean",
             "net": 50.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -334,7 +336,7 @@
             "kind": "league_mean",
             "net": 86.26666666666667,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -346,7 +348,7 @@
             "kind": "game_mean",
             "net": 81.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -527,7 +529,7 @@
             "kind": "league_mean",
             "net": 58.666666666666664,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -539,7 +541,7 @@
             "kind": "game_mean",
             "net": 51.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -733,7 +735,7 @@
             "kind": "league_mean",
             "net": 79.73333333333333,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -745,7 +747,7 @@
             "kind": "game_mean",
             "net": 69.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -954,7 +956,7 @@
             "kind": "league_mean",
             "net": 46.666666666666664,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -966,7 +968,7 @@
             "kind": "game_mean",
             "net": 48.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -1171,7 +1173,7 @@
             "kind": "league_mean",
             "net": 67.93333333333334,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -1183,7 +1185,7 @@
             "kind": "game_mean",
             "net": 58.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -1373,7 +1375,7 @@
             "kind": "league_mean",
             "net": 62.93333333333333,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -1385,7 +1387,7 @@
             "kind": "game_mean",
             "net": 59.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -1575,7 +1577,7 @@
             "kind": "league_mean",
             "net": 48.13333333333333,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -1587,7 +1589,7 @@
             "kind": "game_mean",
             "net": 45.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -1777,7 +1779,7 @@
             "kind": "league_mean",
             "net": 56.53333333333333,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -1789,7 +1791,7 @@
             "kind": "game_mean",
             "net": 47.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -1979,7 +1981,7 @@
             "kind": "league_mean",
             "net": 53.93333333333333,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -1991,7 +1993,7 @@
             "kind": "game_mean",
             "net": 55.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -2181,7 +2183,7 @@
             "kind": "league_mean",
             "net": 36.86666666666667,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -2193,7 +2195,7 @@
             "kind": "game_mean",
             "net": 35.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -2383,7 +2385,7 @@
             "kind": "league_mean",
             "net": 45.4,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -2395,7 +2397,7 @@
             "kind": "game_mean",
             "net": 46.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -2585,7 +2587,7 @@
             "kind": "league_mean",
             "net": 44.4,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -2597,7 +2599,7 @@
             "kind": "game_mean",
             "net": 43.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -2787,7 +2789,7 @@
             "kind": "league_mean",
             "net": 55.333333333333336,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -2799,7 +2801,7 @@
             "kind": "game_mean",
             "net": 48.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -2989,7 +2991,7 @@
             "kind": "league_mean",
             "net": 60.6,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -3001,7 +3003,7 @@
             "kind": "game_mean",
             "net": 55.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -3191,7 +3193,7 @@
             "kind": "league_mean",
             "net": 73.0,
             "scoring_basis": "net",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           },
           {
             "diagnostics": {
@@ -3203,7 +3205,7 @@
             "kind": "game_mean",
             "net": 68.0,
             "scoring_basis": "source_average",
-            "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
           }
         ],
         "data_checked": true,
@@ -3331,13 +3333,215 @@
           "mean_score": 100.43,
           "picks_snapshot_id": "fpl-elite-picks-20261226T030133Z-47c8febb0ee2"
         }
+      },
+      {
+        "average_entry_score": 57.0,
+        "comparisons": [
+          {
+            "diagnostics": {
+              "autosub_recovery": null,
+              "captain_shortfall": null,
+              "minutes_shortfall": null,
+              "zero_minute_starters": null
+            },
+            "kind": "system",
+            "net": null,
+            "scoring_basis": null,
+            "source_snapshot_id": null
+          },
+          {
+            "diagnostics": {
+              "autosub_recovery": null,
+              "captain_shortfall": null,
+              "minutes_shortfall": null,
+              "zero_minute_starters": null
+            },
+            "kind": "base",
+            "net": null,
+            "scoring_basis": null,
+            "source_snapshot_id": null
+          },
+          {
+            "diagnostics": {
+              "autosub_recovery": null,
+              "captain_shortfall": null,
+              "minutes_shortfall": null,
+              "zero_minute_starters": null
+            },
+            "kind": "elite_xi",
+            "net": null,
+            "scoring_basis": null,
+            "source_snapshot_id": null
+          },
+          {
+            "diagnostics": {
+              "autosub_recovery": null,
+              "captain_shortfall": null,
+              "minutes_shortfall": null,
+              "zero_minute_starters": null
+            },
+            "kind": "ownership_template",
+            "net": null,
+            "scoring_basis": null,
+            "source_snapshot_id": null
+          },
+          {
+            "diagnostics": {
+              "autosub_recovery": null,
+              "captain_shortfall": null,
+              "minutes_shortfall": null,
+              "zero_minute_starters": null
+            },
+            "kind": "league_mean",
+            "net": 65.0,
+            "scoring_basis": "net",
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
+          },
+          {
+            "diagnostics": {
+              "autosub_recovery": null,
+              "captain_shortfall": null,
+              "minutes_shortfall": null,
+              "zero_minute_starters": null
+            },
+            "kind": "game_mean",
+            "net": 57.0,
+            "scoring_basis": "source_average",
+            "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
+          }
+        ],
+        "data_checked": false,
+        "deadline_utc": "2026-12-26T11:00:00Z",
+        "finished": true,
+        "gameweek": 17,
+        "highest_score": 136.0,
+        "members": [
+          {
+            "entry_id": 313686,
+            "hit_cost": 0,
+            "net": 73,
+            "points": 73,
+            "total_points": 1123
+          },
+          {
+            "entry_id": 2199732,
+            "hit_cost": 0,
+            "net": 65,
+            "points": 65,
+            "total_points": 1088
+          },
+          {
+            "entry_id": 2281624,
+            "hit_cost": 0,
+            "net": 68,
+            "points": 68,
+            "total_points": 967
+          },
+          {
+            "entry_id": 3832237,
+            "hit_cost": 0,
+            "net": 35,
+            "points": 35,
+            "total_points": 765
+          },
+          {
+            "entry_id": 4287206,
+            "hit_cost": 0,
+            "net": 84,
+            "points": 84,
+            "total_points": 1024
+          },
+          {
+            "entry_id": 5081114,
+            "hit_cost": 0,
+            "net": 76,
+            "points": 76,
+            "total_points": 1000
+          },
+          {
+            "entry_id": 5349883,
+            "hit_cost": 0,
+            "net": 59,
+            "points": 59,
+            "total_points": 1009
+          },
+          {
+            "entry_id": 5662073,
+            "hit_cost": 0,
+            "net": 76,
+            "points": 76,
+            "total_points": 987
+          },
+          {
+            "entry_id": 6654210,
+            "hit_cost": 0,
+            "net": 63,
+            "points": 63,
+            "total_points": 1060
+          },
+          {
+            "entry_id": 6879786,
+            "hit_cost": 0,
+            "net": 49,
+            "points": 49,
+            "total_points": 986
+          },
+          {
+            "entry_id": 6880255,
+            "hit_cost": 0,
+            "net": 55,
+            "points": 55,
+            "total_points": 930
+          },
+          {
+            "entry_id": 7018833,
+            "hit_cost": 0,
+            "net": 77,
+            "points": 77,
+            "total_points": 927
+          },
+          {
+            "entry_id": 7252721,
+            "hit_cost": 0,
+            "net": 60,
+            "points": 60,
+            "total_points": 1046
+          },
+          {
+            "entry_id": 8548384,
+            "hit_cost": 0,
+            "net": 68,
+            "points": 68,
+            "total_points": 963
+          },
+          {
+            "entry_id": 8883467,
+            "hit_cost": 0,
+            "net": 67,
+            "points": 67,
+            "total_points": 1060
+          }
+        ],
+        "members_counted": 15,
+        "members_mean_net": 65.0,
+        "ours": null,
+        "top100": {
+          "basis": "net",
+          "cohort_size": 100,
+          "cohort_snapshot_id": "fpl-top100-20261228T091539Z-4cca8acb55b7",
+          "final": false,
+          "gameweek": 17,
+          "hit_points": 8.0,
+          "mean_score": 75.52,
+          "picks_snapshot_id": "fpl-elite-picks-20261228T091544Z-b0bdbdf7755c"
+        }
       }
     ],
     "histories_held": 15,
     "league_id": 352490,
     "registered_members": 15,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1"
+    "source_snapshot_id": "fpl-live-20261228T091555Z-95e77780267a"
   },
   "source_kind": "live"
 }
