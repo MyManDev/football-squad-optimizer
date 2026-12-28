@@ -6,6 +6,7 @@ import { TOP100_COPY } from "../features/league/advice/top100Copy";
 import { PLAYERS_COPY } from "../features/league/players/playersCopy";
 import { XRAY_COPY } from "../features/league/xray/xrayCopy";
 import { FIXTURES_COPY } from "../features/fixtures/fixturesCopy";
+import { GAMES_COPY } from "../features/games/gamesCopy";
 import { PRIVACY_COPY } from "../features/privacy/privacyCopy";
 import { USAGE_ADMIN_COPY } from "../features/usageAdmin/usageAdminCopy";
 import { MESSAGES, type Language } from "../i18n/messages";
@@ -30,6 +31,7 @@ export const CATALOGUES = {
   chipCalendarCopy: CHIP_CALENDAR_COPY,
   computeCopy: COMPUTE_COPY,
   fixturesCopy: FIXTURES_COPY,
+  gamesCopy: GAMES_COPY,
   xrayCopy: XRAY_COPY,
   playersCopy: PLAYERS_COPY,
   usageAdminCopy: USAGE_ADMIN_COPY,
