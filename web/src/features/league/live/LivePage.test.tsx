@@ -1900,3 +1900,228 @@ describe("LIVE's motion", () => {
     );
   });
 });
+
+describe("the league's side", () => {
+  const HUMANS = mockLeagueMembersEnvelope.payload.members.flatMap((member) =>
+    member.member_kind === "human" ? [member.entry_id] : [],
+  );
+
+  /** Every member holds the test fifteen; each second one captains 7, and `hit` took four. */
+  function leagueForwarder({
+    hit = 35249003,
+    missing = [] as number[],
+    totals = {} as Record<number, number>,
+  } = {}) {
+    const base = fakeForwarder([answered(live("2026-11-21T15:30:00Z"))]);
+    const weekPicks = vi.fn(async (entries: readonly number[], gameweek: number) => ({
+      ok: true as const,
+      copy: null,
+      document: {
+        contract_version: "fpl_week_squads_v1" as const,
+        gameweek,
+        source_time: "2026-11-21T15:00:00Z",
+        squads: entries.map((entry) =>
+          missing.includes(entry)
+            ? { entry, status: "unavailable" as const, copy: null, picks: null }
+            : {
+                entry,
+                status: "ok" as const,
+                copy: "hit" as const,
+                picks: {
+                  active_chip: null,
+                  automatic_subs: [],
+                  entry_history: { event: gameweek, bank: 0, value: 1000 },
+                  picks: week.member.pick_order.map((element, index) => {
+                    const captain = entry % 2 === 0 ? 7 : week.member.captain;
+                    return {
+                      element,
+                      position: index + 1,
+                      multiplier: element === captain ? 2 : index < 11 ? 1 : 0,
+                      is_captain: element === captain,
+                      is_vice_captain: element === (captain === 7 ? 10 : week.member.vice),
+                    };
+                  }),
+                },
+              },
+        ),
+      },
+    }));
+    const entrySeason = vi.fn(async (entry: number) => ({
+      ok: true as const,
+      copy: null,
+      document: {
+        contract_version: "fpl_entry_season_v1" as const,
+        entry_id: entry,
+        source_time: "2026-11-21T15:00:00Z",
+        weeks: [TEST_WEEK - 1, TEST_WEEK].map((event) => ({
+          event,
+          points: 50,
+          // The totals before the week fall by ten a member, in the members' order.
+          total_points: totals[entry] ?? 600 - HUMANS.indexOf(entry) * 10,
+          rank: null,
+          overall_rank: null,
+          event_transfers: 0,
+          event_transfers_cost: event === TEST_WEEK && entry === hit ? 4 : 0,
+          bank: 0,
+          value: 1000,
+        })),
+        chips: [],
+      },
+    }));
+    return { ...base, weekPicks, entrySeason };
+  }
+
+  const lanes = () => [...document.querySelectorAll<HTMLElement>("[data-race-lane]")];
+  const laneNet = (lane: HTMLElement) =>
+    figure(lane.querySelector("[data-race-net]")?.lastChild?.textContent);
+
+  it("offers both sides in a league, and none for a team on its own", async () => {
+    const forwarder = leagueForwarder();
+    const { user } = renderLive({ forwarder });
+    expect(await rows()).toHaveLength(15);
+    const mine = screen.getByRole("button", { name: copy.live.mySquad });
+    const league = screen.getByRole("button", { name: copy.live.league });
+    expect(mine).toHaveAttribute("aria-pressed", "true");
+    // Nothing of the league is read until its side is opened.
+    expect(forwarder.weekPicks).not.toHaveBeenCalled();
+    await user.click(league);
+    expect(league).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("location")).toHaveTextContent("view=league");
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    await user.click(mine);
+    expect(screen.getByTestId("location")).not.toHaveTextContent("view=league");
+    expect(await rows()).toHaveLength(15);
+  });
+
+  it("has no sides for a team on its own", async () => {
+    renderLive({
+      forwarder: leagueForwarder(),
+      path: `/entry/${ENTRY}/live`,
+      page: squad(TEST_WEEK, 0),
+      league: { ...LEAGUE, leagueId: 0 },
+    });
+    expect(await rows()).toHaveLength(15);
+    expect(screen.queryByRole("button", { name: copy.live.league })).toBeNull();
+  });
+
+  it("races every member on the read the member's own side shows, ten squads to a read", async () => {
+    const forwarder = leagueForwarder();
+    renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    expect(forwarder.weekPicks).toHaveBeenCalledTimes(Math.ceil(HUMANS.length / 10));
+    expect(forwarder.weekPicks.mock.calls[0]![1]).toBe(TEST_WEEK);
+    expect(forwarder.entrySeason).toHaveBeenCalledTimes(HUMANS.length);
+    // The member's own lane states the board their own side states.
+    const own = liveBoard({ ...week, live: live("2026-11-21T15:30:00Z").week })!;
+    const mine = lanes().find((lane) => lane.dataset.raceLane === String(ENTRY))!;
+    expect(mine).toHaveAttribute("data-viewer");
+    expect(laneNet(mine)).toBe(own.net);
+    // The member who took a hit stands four under a member with the same picks.
+    const hit = lanes().find((lane) => lane.dataset.raceLane === "35249003")!;
+    expect(laneNet(hit)).toBe(own.net - 4);
+    // Best first.
+    const nets = lanes().map(laneNet);
+    expect(nets).toEqual([...nets].sort((a, b) => b - a));
+    expect(screen.getByText(copy.live.leagueMean)).toBeInTheDocument();
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(AS_A_CHANCE);
+    expect(text).not.toMatch(AS_A_CAVEAT);
+  });
+
+  it("opens a member's fifteen with their points under their lane, one at a time", async () => {
+    const forwarder = leagueForwarder();
+    const { user } = renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    const [first, second] = lanes();
+    const open = (lane: HTMLElement) => within(lane).getByRole("button");
+    expect(open(first!)).toHaveAttribute("aria-expanded", "false");
+    await user.click(open(first!));
+    expect(open(first!)).toHaveAttribute("aria-expanded", "true");
+    const fold = first!.querySelector<HTMLElement>(
+      `#${CSS.escape(open(first!).getAttribute("aria-controls")!)}`,
+    )!;
+    expect(within(fold).getAllByRole("listitem")).toHaveLength(15);
+    expect(within(fold).getByText(copy.live.groups.bench)).toBeInTheDocument();
+    // Player 4 (P4 by his short name) has three points in the read.
+    expect(within(fold).getByText("P4").closest("li")).toHaveTextContent("3");
+    await user.click(open(second!));
+    expect(open(first!)).toHaveAttribute("aria-expanded", "false");
+    expect(open(second!)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("leaves out a member whose picks are not answered, and races the others", async () => {
+    const forwarder = leagueForwarder({ missing: [35249004] });
+    renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length - 1));
+    expect(lanes().some((lane) => lane.dataset.raceLane === "35249004")).toBe(false);
+  });
+
+  it("says there is nothing to show where the forwarder has no squads to give", async () => {
+    renderLive({
+      forwarder: fakeForwarder([answered(live("2026-11-21T15:30:00Z"))]),
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    expect(await screen.findByText(copy.leagueMembers.toolEmpty)).toBeInTheDocument();
+    expect(lanes()).toHaveLength(0);
+  });
+
+  it("names the members a classic league's week has moved in its table, and none in a head-to-head league", async () => {
+    // 35249003 led 35249005 by a point before the week and took a hit of four on the same picks.
+    const totals = { 35249003: 500, 35249005: 499 };
+    renderLive({
+      forwarder: leagueForwarder({ totals }),
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    const moved = document.querySelector<HTMLElement>("[data-live-moved]")!;
+    expect(within(moved).getByRole("heading", { name: copy.live.tableMoves })).toBeInTheDocument();
+    expect(within(moved).getAllByRole("listitem")).toHaveLength(2);
+    cleanup();
+    renderLive({
+      forwarder: leagueForwarder({ totals }),
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+      page: squad(TEST_WEEK + 1),
+      forwardedLeague: { leagueId: LEAGUE.leagueId, leagueName: null, scoring: "h2h" },
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    expect(document.querySelector("[data-live-moved]")).toBeNull();
+  });
+
+  it("reads the live week again on Yenile, and no picks that were answered", async () => {
+    const forwarder = leagueForwarder();
+    const { user } = renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length));
+    const picksReads = forwarder.weekPicks.mock.calls.length;
+    const seasonReads = forwarder.entrySeason.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: copy.live.refresh }));
+    await vi.waitFor(() => expect(forwarder.liveActivity).toHaveBeenCalledTimes(2));
+    expect(forwarder.weekPicks).toHaveBeenCalledTimes(picksReads);
+    expect(forwarder.entrySeason).toHaveBeenCalledTimes(seasonReads);
+  });
+
+  it("reads again on Yenile the picks of a member that were not answered", async () => {
+    const forwarder = leagueForwarder({ missing: [35249004] });
+    const { user } = renderLive({
+      forwarder,
+      path: `/league/${LEAGUE.leagueId}/members/${ENTRY}/live?view=league`,
+    });
+    await vi.waitFor(() => expect(lanes()).toHaveLength(HUMANS.length - 1));
+    const picksReads = forwarder.weekPicks.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: copy.live.refresh }));
+    await vi.waitFor(() =>
+      expect(forwarder.weekPicks.mock.calls.length).toBeGreaterThan(picksReads),
+    );
+  });
+});

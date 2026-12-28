@@ -43,6 +43,14 @@ export const en = {
   matchMinuteSpoken: (minute: string) => `minute ${minute}`,
   // One point, signed or not, is singular: "1 point", "+1 point".
   points: (points: string) => `${points} ${/^[+−-]?1$/.test(points) ? "point" : "points"}`,
+  // The league's side: every member's week so far as a race.
+  mySquad: "My Squad",
+  league: "League",
+  leagueMean: "League Average",
+  meanShort: "avg",
+  leftToPlay: (count: number) => `${count} Left to Play`,
+  tableMoves: "Moves in the League Table",
+  placeChange: (from: number, to: number) => `${from} → ${to}`,
 } as const;
 
 export const tr: MessageSchema<typeof en> = {
@@ -84,4 +92,11 @@ export const tr: MessageSchema<typeof en> = {
   matchMinute: (minute) => `${minute}'`,
   matchMinuteSpoken: (minute) => `${minute}. dakika`,
   points: (points) => `${points} puan`,
+  mySquad: "Kadrom",
+  league: "Lig",
+  leagueMean: "Lig ortalaması",
+  meanShort: "ort.",
+  leftToPlay: (count) => `${count} oyuncu kaldı`,
+  tableMoves: "Lig sıralamasında değişenler",
+  placeChange: (from, to) => `${from}. → ${to}.`,
 };
