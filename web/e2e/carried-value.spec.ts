@@ -5,12 +5,13 @@ import { mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { installLeagueMocks } from "./leagueMocks";
 
 // The member's own value for a kept transfer, in a real browser: the choice goes into the
-// link, the device solves the week again on it, and a lower value never advises fewer
-// transfers. The member holds one free transfer, and the table prices a kept one just
-// under what a paid one costs, so the three choices pressed here stand far apart.
+// link and the device solves the week again on it. The member holds one free transfer. The
+// table publishes one point for a kept transfer, as the policy does, and beside it a model's
+// list that prices one just under what a paid transfer costs, so the choices stand far apart.
 const ENTRY = 35249001;
 const member = fixture.members[3]!;
-const STEEP = [0, 7900, 7900, 7900, 7900];
+const POLICY = [0, 1000, 1000, 1000, 1000];
+const MODEL = [0, 7900, 7900, 7900, 7900];
 
 async function open(page: Page): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -41,7 +42,11 @@ async function open(page: Page): Promise<void> {
         payload: {
           ...fixture.document,
           league_id: squad.payload.league_id,
-          rules: { ...fixture.document.rules, banked_values_scaled: STEEP },
+          rules: {
+            ...fixture.document.rules,
+            banked_values_scaled: POLICY,
+            banked_values_model_scaled: MODEL,
+          },
         },
       }),
     }),
@@ -88,7 +93,7 @@ test("the kept-transfer value is the member's choice, and the week is solved on 
   await expect(page).toHaveURL(/banked=model/);
   const atModel = await arrives(page);
 
-  // The table's own values keep the transfer; at one point and at nothing it is spent.
+  // The model's list keeps the transfer; at one point and at nothing it is spent.
   expect(atModel).toBe(false);
   expect(atOne).toBe(true);
   expect(atZero).toBe(true);
