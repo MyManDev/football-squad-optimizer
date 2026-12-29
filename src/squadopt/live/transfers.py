@@ -225,28 +225,41 @@ class _MemberPlanningPolicy(TypedDict):
     chip_holding_value_points: Mapping[str, float]
 
 
-MEMBER_PLANNING_POLICY_ID: Final = "member_planning_policy_v3"
+MODELLED_CARRIED_TRANSFER_VALUES_BY_REMAINING: Final[tuple[tuple[float, ...], ...]] = (
+    (0.0, 0.0, 0.0, 0.0),
+    (2.05, 1.53, 1.19, 0.88),
+    (2.34, 1.91, 1.61, 1.37),
+    (2.53, 2.13, 1.86, 1.50),
+    (2.67, 2.29, 1.96, 1.58),
+    (2.77, 2.36, 2.03, 1.61),
+    (2.82, 2.41, 2.06, 1.63),
+    (2.85, 2.44, 2.08, 1.64),
+    (2.87, 2.46, 2.09, 1.64),
+    (2.88, 2.47, 2.10, 1.65),
+    (2.89, 2.48, 2.10, 1.65),
+    (2.89, 2.48, 2.10, 1.65),
+    (2.90, 2.48, 2.10, 1.65),
+    (2.90, 2.48, 2.11, 1.65),
+)
+"""What the Bellman model says the 2nd, 3rd, 4th and 5th carried free transfer is worth, by
+the decisions left in the season after this one (the last row for thirteen or more).
+
+The rows are ``all_seasons_value_table`` in ``docs/research/component_banked_value_model.json``.
+They were the member policy's own values under ``member_planning_policy_v3``. The policy
+now values a carried transfer at one point, and the table is kept for the member who
+chooses it on their own device (``modelled_carried_transfer_values``).
+"""
+
+MEMBER_PLANNING_POLICY_ID: Final = "member_planning_policy_v4"
 _MEMBER_PLANNING_POLICY_VALUES: Final[_MemberPlanningPolicy] = {
     "transfer_hit_cost_points": 8.0,
     "hit_points_charged": float(TRANSFER_HIT_POINTS),
     # The value of the 2nd, 3rd, 4th and 5th free transfer carried out of a decision, by
-    # the decisions left in the season after it (the last row for thirteen or more). The
-    # rows are ``all_seasons_value_table`` in ``docs/research/component_banked_value_model.json``.
+    # the decisions left in the season after it (the last row for one or more): a point
+    # each while a decision is left, nothing after the season's last.
     "banked_transfer_values_by_remaining": (
         (0.0, 0.0, 0.0, 0.0),
-        (2.05, 1.53, 1.19, 0.88),
-        (2.34, 1.91, 1.61, 1.37),
-        (2.53, 2.13, 1.86, 1.50),
-        (2.67, 2.29, 1.96, 1.58),
-        (2.77, 2.36, 2.03, 1.61),
-        (2.82, 2.41, 2.06, 1.63),
-        (2.85, 2.44, 2.08, 1.64),
-        (2.87, 2.46, 2.09, 1.64),
-        (2.88, 2.47, 2.10, 1.65),
-        (2.89, 2.48, 2.10, 1.65),
-        (2.89, 2.48, 2.10, 1.65),
-        (2.90, 2.48, 2.10, 1.65),
-        (2.90, 2.48, 2.11, 1.65),
+        (1.0, 1.0, 1.0, 1.0),
     ),
     "horizon_discount_factor": 1.0,
     "chip_holding_value_points": MappingProxyType({}),
@@ -254,22 +267,31 @@ _MEMBER_PLANNING_POLICY_VALUES: Final[_MemberPlanningPolicy] = {
 MEMBER_PLANNING_POLICY: Final[Mapping[str, object]] = MappingProxyType(
     _MEMBER_PLANNING_POLICY_VALUES
 )
-"""The member path's planning policy, ``member_planning_policy_v3``: the rule values.
+"""The member path's planning policy, ``member_planning_policy_v4``: the rule values.
 
 Every mid-season member decision plans one week ahead under these five controls; the
 rest of ``TransferPlanningConfig`` is the season's rules (the free-transfer cap, a
 transfer cap when a caller sets one) and the planner's contract. A free transfer carried
-into next week is worth what a Bellman model over the rest of the season says the stock
-is worth: the first carried transfer is earned anyway and adds nothing, the second about
-2.9 points, the third 2.5, the fourth 2.1 and the fifth 1.65, each falling over the last
-dozen decisions to zero after the season's last (``carried_transfer_values``). So the week
-spends a free transfer only on a move its forecast scores above what holding it is worth,
-and the more it holds the cheaper the next one becomes. The values price the one-week plan
-only: the multi-week windows (``plan_transfer_horizon``) plan the weeks they hold
-explicitly and carry no terminal value. A single week is not
-discounted, and no chip carries a
-holding value because the member path offers no chip unless the operator names one
-(``_chip_availability``), which leaves holding values inert here.
+into next week is worth one point: the first carried transfer is earned anyway and adds
+nothing, and each of the second to the fifth adds 1.0 while a decision is left in the
+season and nothing after its last (``carried_transfer_values``). So the week spends a
+free transfer only on a move its forecast scores more than a point above holding it.
+
+Until 2026-12-29 the value was a Bellman model's reading of the free-transfer stock over
+the rest of the season: about 2.9 points for the second carried transfer, 2.5 for the
+third, 2.1 for the fourth and 1.65 for the fifth. A move had to beat that to be advised,
+and members reported that the system had stopped advising transfers; the provenance below
+has the count. The model's table is unchanged and no longer the default: it is
+``MODELLED_CARRIED_TRANSFER_VALUES_BY_REMAINING``, the rows of ``all_seasons_value_table``
+in ``docs/research/component_banked_value_model.json``, and the device table publishes it
+beside the policy's values (``application/device_plan.py``) so that a member can plan
+under it, or under another value, on their own device.
+
+The values price the one-week plan only: the multi-week windows
+(``plan_transfer_horizon``) plan the weeks they hold explicitly and carry no terminal
+value. A single week is not discounted, and no chip carries a holding value because the
+member path offers no chip unless the operator names one (``_chip_availability``), which
+leaves holding values inert here.
 
 The two hit numbers are the policy's one departure from the dataclass defaults, and they
 mean different things. ``hit_points_charged`` is 4.0, the points the game takes off the
@@ -294,7 +316,7 @@ Because the two differ, ``configuration_fingerprint`` is no longer ``TransferPla
 default one; the pins recorded under this policy are the ones this docstring's revisit
 rule names.
 
-Provenance — what each measurement said about moving them, in date order:
+Provenance, what each measurement said about moving them, in date order:
 
 * ``docs/planner_doe.json`` (2026-08-15, #71): one factor at a time around the defaults
   on the windowed rehearsal; the hit cost moved the advantage only below 4, and the
@@ -353,6 +375,16 @@ Provenance — what each measurement said about moving them, in date order:
   decisions (``all_seasons_value_table`` in that record).
 * **The decision (2026-11-27, Ertugrul Soydal, owner):** use the model in place of the
   constant.
+* Gameweek 18's capture (2026-12-29), one league of 15 members, each member's one-week
+  plan under three values of a carried free transfer: the model's table advised a
+  transfer to 7 of the 15, a flat 1 point to 13 and 0 to all 15. A count on one week of
+  one league, taken after its members reported that the system had stopped advising
+  transfers; it is not a record under ``docs/`` and says nothing about points.
+* **The decision (2026-12-29, Ertugrul Soydal, owner):** the default value of a carried
+  free transfer is a flat 1.0 point, for each of the second to the fifth, and a member
+  may choose another value, or the model's table, on their own device. It rests on that
+  count and on what members are to be advised, not on a new measurement on the season
+  chain: the chain's reading of 1 is the 2026-11-27 record's, +0.78 a week against 0.
 
 Revisit rule. These values change only in a pull request that cites a measurement on
 the lookahead-1 season chain with 2025-26 included as a season, and that re-pins the
@@ -382,15 +414,38 @@ change: the ledger and the settle step charge the game's 4 regardless.
 SEASON_LAST_GAMEWEEK: Final = 38
 
 
+def _values_for_decisions_left(
+    table: tuple[tuple[float, ...], ...], gameweek: int, max_free_transfers: int
+) -> tuple[float, ...]:
+    """Zero for the first carried transfer, which every week earns anyway, then ``table``'s
+    row for the decisions left in the season after ``gameweek``, its last row where more
+    are left than it has rows."""
+
+    remaining = max(0, SEASON_LAST_GAMEWEEK - int(gameweek))
+    row = table[min(remaining, len(table) - 1)]
+    return (0.0, *row)[:max_free_transfers]
+
+
 def carried_transfer_values(gameweek: int, max_free_transfers: int) -> tuple[float, ...]:
     """The member policy's value of the ``k``-th free transfer carried out of the decision at
     ``gameweek``, ``k = 1..max_free_transfers``: zero for the first, which every week earns
     anyway, then the policy's row for the decisions left in the season after this one."""
 
-    table = _MEMBER_PLANNING_POLICY_VALUES["banked_transfer_values_by_remaining"]
-    remaining = max(0, SEASON_LAST_GAMEWEEK - int(gameweek))
-    row = table[min(remaining, len(table) - 1)]
-    return (0.0, *row)[:max_free_transfers]
+    return _values_for_decisions_left(
+        _MEMBER_PLANNING_POLICY_VALUES["banked_transfer_values_by_remaining"],
+        gameweek,
+        max_free_transfers,
+    )
+
+
+def modelled_carried_transfer_values(gameweek: int, max_free_transfers: int) -> tuple[float, ...]:
+    """The Bellman model's value of the ``k``-th free transfer carried out of the decision at
+    ``gameweek``, shaped as ``carried_transfer_values`` is. No server plan is priced on it:
+    it is published for the member who chooses the model on their own device."""
+
+    return _values_for_decisions_left(
+        MODELLED_CARRIED_TRANSFER_VALUES_BY_REMAINING, gameweek, max_free_transfers
+    )
 
 
 def _transfer_config(

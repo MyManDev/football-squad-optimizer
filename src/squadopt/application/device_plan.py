@@ -54,6 +54,7 @@ from squadopt.live.transfers import (
     member_planning_inputs,
     member_planning_policy,
     member_window_policy,
+    modelled_carried_transfer_values,
 )
 from squadopt.optimization import OptimizationConfig
 from squadopt.optimization.coefficients import (
@@ -438,6 +439,9 @@ def _table_body(
     # week of such a club from it; no plan of this week is chosen on it.
     next_match = projection.next_match_expected_points or {}
     policy = member_planning_policy(rules, int(inputs.deadline.gameweek))
+    modelled = modelled_carried_transfer_values(
+        int(inputs.deadline.gameweek), policy.max_free_transfers
+    )
     weights = tuple(weight for weight in TOP100_WEIGHTS if weight != 0)
     weighted_scaled: dict[int, dict[str, int]] = {}
     if top100 is not None:
@@ -483,6 +487,16 @@ def _table_body(
             "banked_values_scaled": [
                 scale_expected_points(value, settings.expected_points_scale)
                 for value in policy.carried_transfer_values
+            ],
+            # The same list as the Bellman model values this week's decision, one value
+            # for each transfer the cap allows as above. No server plan is priced on it: a
+            # member may choose it on their own device in place of the policy's values.
+            "banked_values_model_scaled": [
+                scale_expected_points(value, settings.expected_points_scale)
+                for value in (
+                    *modelled,
+                    *(0.0,) * (policy.max_free_transfers - len(modelled)),
+                )
             ],
             # Each rival strategy's overlap band on the decided week, from the catalogue:
             # a floor is relaxed downward and a ceiling upward until the free transfers

@@ -1000,6 +1000,52 @@ def test_the_member_planning_hit_cost_reaches_the_published_bytes(
     assert at_four["captain"]["player_id"] == at_eight["captain"]["player_id"] == 1024
 
 
+def test_the_carried_transfers_value_reaches_the_published_bytes(
+    world: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A move worth two points is advised at the policy's point and held at the model's value.
+
+    The owner's 2026-12-29 decision as a difference: the member has one free transfer and
+    one upgrade, 1017 at 4.0 for the held 1014 at 2.0. Holding carries a second free
+    transfer, worth 1.0 under the policy and 2.9 under the Bellman model's table at
+    gameweek two, so the policy spends the transfer and the model's table, put in the
+    policy's place, keeps it.
+    """
+
+    inputs, projection, rules = _world_context(world)
+    table = projection.table.copy(deep=True)
+    table.loc[table["player_id"] == 1017, "expected_points"] = 4.0
+    tuned = dataclasses.replace(projection, table=table)
+    policy = dict(live_transfers._MEMBER_PLANNING_POLICY_VALUES)
+    modelled = {
+        **policy,
+        "banked_transfer_values_by_remaining": (
+            live_transfers.MODELLED_CARRIED_TRANSFER_VALUES_BY_REMAINING
+        ),
+    }
+    moves: dict[str, list[tuple[int, int]]] = {}
+    for name, values in (("policy", policy), ("model", modelled)):
+        monkeypatch.setattr(live_transfers, "_MEMBER_PLANNING_POLICY_VALUES", values)
+        payload = json.loads(
+            _publish_member_advice(
+                world,
+                tmp_path,
+                name=name,
+                squad=DISCRETIONARY_SQUAD,
+                projection=tuned,
+                inputs=inputs,
+                rules=rules,
+            )
+        )["payload"]
+        assert payload["transfer_hit_points"] == 0.0
+        moves[name] = [
+            (move["player_out"]["player_id"], move["player_in"]["player_id"])
+            for move in payload["moves"]
+        ]
+
+    assert moves == {"policy": [(1014, 1017)], "model": []}
+
+
 # The in-season member plan this world produces, recorded so that a change to the member
 # advice path has to declare itself. Every other test in this file compares two runs of
 # the same commit, which passes even if every number moved; these literals are the only
