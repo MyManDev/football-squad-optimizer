@@ -122,8 +122,8 @@ deadlines from the public bootstrap and starts at most one weekly run
   twice (two clubs' terms readings were older than 90 days, and the third club's model call
   got a 503), and the week had no final run. Since then club news refuses only while that
   second start is still to come: the second start, and a first start whose refusal would
-  leave a second start no time before the deadline, go on without club news when its
-  acquisition fails, as a morning run does (no `--rotation`, no manager's word), and post one
+  leave a second start no time before the deadline (a run must still fit one tick after it
+  is due), go on without club news when its acquisition fails or raises, as a morning run does (no `--rotation`, no manager's word), and post one
   notice on #1093 naming the club-news log.
 - **A gameweek is over** once every match of it is finished in the game's fixture list
   (`fixtures/?event=<week>`, read on a tick whose answer turns on it), or once the bootstrap

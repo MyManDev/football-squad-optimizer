@@ -1588,8 +1588,9 @@ def test_a_first_start_that_leaves_a_second_no_time_goes_on_without_club_news(
     (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
     (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
     started = workspace / "data" / "runtime" / "weekly-schedule" / "started"
-    # Refused at 03:41, a second start from 04:01 would have less than 7 h to the deadline.
-    host = _Host(minutes=41, release_exit=0)
+    # Refused at 03:26: a second start is due at 03:46, the tick that makes it is the one at
+    # 04:00, and seconds past 04:00 a run of 7 h no longer fits the deadline at 11:00.
+    host = _Host(minutes=26, release_exit=0)
     setattr(host, fails, 1)
     assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES, "--release") == 0
     assert [path.name for path in started.iterdir()] == [f"{GW9_FINAL}.json"]
@@ -1608,22 +1609,74 @@ def test_a_first_start_that_leaves_a_second_no_time_goes_on_without_club_news(
         f"a morning run's offer none. Read `data/logs/weekly/{run}.club-news.log` on the "
         "scheduled host."
     )
-    assert end.startswith(f"Weekly run `{run}` ended at 2026-10-31T03:41Z with exit 0: its release")
-    # A minute sooner the second start fits, to the minute: refused, and its marker left.
+    assert end.startswith(f"Weekly run `{run}` ended at 2026-10-31T03:26Z with exit 0: its release")
+    # A minute sooner the second start is due at 03:45, a tick of its own: refused, and its
+    # marker left.
     early = _workspace(tmp_path / "early")
     (early / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
     (early / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
-    sooner = _Host(minutes=40)
+    sooner = _Host(minutes=25)
     setattr(sooner, fails, 1)
     assert _main(early, "2026-10-31T03:00:00Z", sooner, *HOST_TIMES, "--release") == 2
     assert sooner.commands == [["git", "pull", "-q", "--ff-only"]]
     assert sorted(path.name for path in (early / gate.SCHEDULE_STATE / "started").iterdir()) == [
-        f"{GW9_FINAL}-news-refused-20261031T0340Z.json",
+        f"{GW9_FINAL}-news-refused-20261031T0325Z.json",
         f"{GW9_FINAL}.json",
     ]
     assert sooner.posted[-1].endswith(
-        "once more from 2026-10-31T04:00Z, if a run still fits before the deadline."
+        "once more from 2026-10-31T03:45Z, if a run still fits before the deadline."
     )
+    # The tick at 03:45 makes that start, and one at 04:00 would not have.
+    events = gate.schedule_events(_bootstrap(DEADLINES))
+    held = [GW9_FINAL, f"{GW9_FINAL}-news-refused-20261031T0325Z"]
+    for tick, action in (("2026-10-31T03:45:04Z", "final"), ("2026-10-31T04:00:04Z", "none")):
+        decision = gate.decide(
+            events,
+            datetime.fromisoformat(tick),
+            "2026-27",
+            held,
+            settled={8},
+            lead_hours=8.0,
+            run_hours=7.0,
+        )
+        assert decision.action == action
+
+
+def test_an_error_the_acquisition_raises_is_a_refusal_and_not_the_end_of_the_tick(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Left to escape, it ended the tick after the start marker: no second start, no run."""
+
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    started = workspace / "data" / "runtime" / "weekly-schedule" / "started"
+    host = _Host(minutes=8)
+
+    def broken(arguments: list[str]) -> int:
+        host.news.append(arguments)
+        if "--check-config" in arguments:
+            return 0
+        print("read 3 pages")
+        raise KeyError("candidates")
+
+    host.acquire = broken  # type: ignore[method-assign]
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
+    assert sorted(path.name for path in started.iterdir()) == [
+        f"{GW9_FINAL}-news-refused-20261031T0308Z.json",
+        f"{GW9_FINAL}.json",
+    ]
+    first = "2026-27-gw09-friday-20261031T0300Z"
+    said = capsys.readouterr().out
+    assert "Refused: Club-news acquisition raised KeyError: 'candidates'." in said
+    logged = (workspace / gate.WEEKLY_LOGS / f"{first}.club-news.log").read_text(encoding="utf-8")
+    assert "read 3 pages\n" in logged
+    assert "Traceback (most recent call last)" in logged
+    assert "KeyError: 'candidates'" in logged
+    # The second start raises too, and the week is decided without club news.
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 0
+    second = "2026-27-gw09-friday-20261031T0330Z"
+    _went_on_without_news(workspace, second, host.commands[-1], capsys.readouterr().out)
 
 
 def test_a_second_start_runs_the_week_once_club_news_answers(tmp_path: Path) -> None:

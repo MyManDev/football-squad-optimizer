@@ -56,7 +56,8 @@ readings were older than 90 days, so they were not read, and the third club's on
 got a 503), and the week had no final run at all. Since then club news refuses a final run
 only while a second start is still to come: the second start, and a first start whose
 refusal would leave a second start no time before the deadline, go on without club news when
-its acquisition fails, a failed configuration check included. Such a run passes no
+its acquisition fails, a failed configuration check and an error the command raises included.
+A second start has time only where a run still fits one tick after it is due. Such a run passes no
 ``--rotation``, as a morning run passes none, so its pages offer no manager's word, and it
 says so in the tick's journal and in one notice on #1093. Nothing starts a third time.
 
@@ -120,6 +121,7 @@ import re
 import subprocess
 import sys
 import time
+import traceback
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -152,6 +154,11 @@ RUN_HOURS: Final = 3.5
 #: model's 503 or timeouts to pass, and short enough to fit a host whose final run has an hour
 #: to spare (``--final-lead-hours 8 --run-hours 7``: the refusal came 8 min into the run).
 NEWS_AGAIN_MINUTES: Final = 20
+#: How far apart the scheduler's ticks are (`weekly-schedule.timer`, ``OnCalendar=*:0/15``). A
+#: second start is made by the first tick at or after its time, so a refusal promises one only
+#: where a run still fits a whole tick later: a tick fires seconds past its quarter, and a
+#: deadline on a quarter hour would otherwise lose the last one by those seconds.
+TICK_MINUTES: Final = 15
 #: The marker of a final run's second start, and the stamp of a club-news refusal's marker.
 AGAIN: Final = "-again"
 NEWS_REFUSED: Final = "-news-refused-"
@@ -739,10 +746,21 @@ def acquire_club_news(workspace: Path, settings: Path | None, log: Path, acquire
 
     def step(arguments: list[str]) -> tuple[int, str]:
         printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            code = acquire(arguments)
+        failure = ""
+        try:
+            with contextlib.redirect_stdout(printed):
+                code = acquire(arguments)
+        except Exception as error:
+            # The command answers its own refusals with an exit code. Anything else it raises
+            # is a failure of the acquisition too, not of the tick: left to escape, it would
+            # end the tick after the start marker and the week would have no final run.
+            failure = f"{type(error).__name__}: {error}"
+            printed.write(traceback.format_exc())
+            code = 1
         with log.open("a", encoding="utf-8") as handle:
             handle.write(printed.getvalue())
+        if failure:
+            raise ScheduleError(f"Club-news acquisition raised {failure}. Read the club-news log.")
         return code, printed.getvalue()
 
     if step(["--check-config", *settings_arguments])[0] != 0:
@@ -1134,10 +1152,15 @@ def start_run(
     began = clock()
 
     def second_start_fits() -> bool:
-        """Whether a run club news refused at this moment could start once more in time."""
+        """Whether a run club news refused at this moment would start once more in time.
+
+        The second start waits for the first tick at or after its time, so it is counted a
+        whole tick late: a refusal must never promise a start that no tick can make.
+        """
 
         again = now + timedelta(seconds=clock() - began, minutes=NEWS_AGAIN_MINUTES)
-        return decision.deadline - again >= timedelta(hours=run_hours)
+        latest = again + timedelta(minutes=TICK_MINUTES)
+        return decision.deadline - latest >= timedelta(hours=run_hours)
 
     outcome = run_and_release(
         workspace,
