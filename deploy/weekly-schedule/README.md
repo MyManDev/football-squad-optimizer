@@ -118,7 +118,13 @@ deadlines from the public bootstrap and starts at most one weekly run
   it, 4 h does not reach the deadline (#1243, 2026-11-04). A final run that club news refuses
   starts once more at the first tick 20 min later, while a run still fits; its alarm says
   so. On 2026-12-01 the model answered none of three clubs (a 503 and two timeouts), and
-  gameweek 13 kept its morning view.
+  gameweek 13 kept its morning view. On 2026-12-29 club news refused gameweek 18's final run
+  twice (two clubs' terms readings were older than 90 days, and the third club's model call
+  got a 503), and the week had no final run. Since then club news refuses only while that
+  second start is still to come: the second start, and a first start whose refusal would
+  leave a second start no time before the deadline (a run must still fit one tick after it
+  is due), go on without club news when its acquisition fails or raises, as a morning run does (no `--rotation`, no manager's word), and post one
+  notice on #1093 naming the club-news log.
 - **A gameweek is over** once every match of it is finished in the game's fixture list
   (`fixtures/?event=<week>`, read on a tick whose answer turns on it), or once the bootstrap
   calls its event finished and checked. The check follows the last match by many hours: GW11
@@ -247,7 +253,8 @@ journal refuses a path through a symbolic link.
    <API_KEY_VARIABLE>=<the key>
    ```
 
-   Without them a morning run still runs, and the final run refuses before it starts.
+   Without them a morning run still runs, and the final run goes on without club news: its
+   first start refuses while a second start fits, and the second start runs with none.
 6. **The data stores, copied once by the owner.** On the host, as root, `bash
    /srv/squadopt/weekly/deploy/weekly-schedule/backend.sh` installs `squadopt-receive` (and the
    backend's side, below). The owner's key is in root's `authorized_keys`. Then on the PC,

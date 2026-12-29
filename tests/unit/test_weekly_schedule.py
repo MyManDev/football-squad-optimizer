@@ -10,7 +10,6 @@ units that tick the gate on a Linux host (`deploy/weekly-schedule/`) are read as
 from __future__ import annotations
 
 import inspect
-import itertools
 import json
 import subprocess
 import sys
@@ -367,12 +366,17 @@ def test_the_weekly_arguments_are_weekly_run_s_and_friday_refuses_the_fixture() 
     )
     with pytest.raises(gate.ScheduleError, match="requires a real club-news capture"):
         gate.weekly_arguments("friday", "2026-27", 7, 15, "rid", "s")
+    # A final run whose club news failed says so, and takes no word, as a morning run takes none.
+    assert gate.weekly_arguments(
+        "friday", "2026-27", 7, 4, "rid", "s", without_club_news=True
+    ) == gate.weekly_arguments("tuesday", "2026-27", 7, 4, "rid", "s")
 
 
 class _Host:
     """The runner, the club-news entry and the #1093 comments, recorded: nothing runs.
 
-    The clock answers 0 when a run starts and `minutes` later when it ends.
+    The clock stands still but for the checkout's pull, which takes `minutes`: a run reads
+    its start before the pull, and every reading after it is `minutes` later.
     """
 
     def __init__(
@@ -380,6 +384,7 @@ class _Host:
         news_exit: int = 0,
         weekly_exit: int = 0,
         *,
+        config_exit: int = 0,
         pull_exit: int = 0,
         release_exit: int = 7,
         minutes: float = 104,
@@ -391,15 +396,21 @@ class _Host:
         self.posted: list[str] = []
         self.news_exit = news_exit
         self.weekly_exit = weekly_exit
+        self.config_exit = config_exit
         self.pull_exit = pull_exit
         self.release_exit = release_exit
         self.journal = journal
-        self.ticks = itertools.cycle([0.0, minutes * 60])
+        self.minutes = minutes
+        self.at = 0.0
+
+    def pull(self) -> int:
+        self.at += self.minutes * 60
+        return self.pull_exit
 
     def runner(self, arguments: Sequence[str], cwd: Path, log: Path) -> int:
         self.commands.append(list(arguments))
         if "squadopt.platform.weekly_operations" not in arguments:
-            return self.pull_exit
+            return self.pull()
         if self.journal:
             _failed_journal(cwd, arguments[arguments.index("--run-id") + 1])
         return self.weekly_exit
@@ -408,7 +419,7 @@ class _Host:
         self.posted.append(text)
 
     def clock(self) -> float:
-        return next(self.ticks)
+        return self.at
 
     def peaks(self) -> gate.MemoryPeaks:
         return PEAKS
@@ -420,7 +431,7 @@ class _Host:
     def acquire(self, arguments: list[str]) -> int:
         self.news.append(arguments)
         print("Capture       club-news-held")
-        return 0 if "--check-config" in arguments else self.news_exit
+        return self.config_exit if "--check-config" in arguments else self.news_exit
 
 
 def _workspace(tmp_path: Path) -> Path:
@@ -590,11 +601,26 @@ def test_the_gate_reads_the_settled_week_from_the_bootstrap_and_starts_its_view_
 
 
 def test_a_failed_acquisition_refuses_before_the_weekly_command(tmp_path: Path) -> None:
+    # While a second start is still to come: 8 h before the deadline, with 7 h kept for a run.
     workspace = _workspace(tmp_path)
     (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
-    host = _Host(news_exit=1)
-    assert _main(workspace, "2026-10-31T07:05:00Z", host) == 2
+    host = _Host(news_exit=1, minutes=8)
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
     assert host.commands == [["git", "pull", "-q", "--ff-only"]]
+
+
+def test_a_morning_run_of_the_friday_kind_is_refused_by_club_news_and_has_no_second_start(
+    tmp_path: Path,
+) -> None:
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261030").mkdir(parents=True)
+    host = _Host(news_exit=1)
+    assert _main(workspace, "2026-10-30T02:00:00Z", host, "--morning-kind", "friday") == 2
+    assert host.commands == [["git", "pull", "-q", "--ff-only"]]
+    started = workspace / gate.SCHEDULE_STATE / "started"
+    assert [path.name for path in started.iterdir()] == ["morning-2026-10-30.json"]
+    log = "data/logs/weekly/2026-27-gw09-friday-20261030T0200Z.club-news.log"
+    assert host.posted[-1].endswith(f"at stage `club news`. Read `{log}` {AGAIN_NEVER}")
 
 
 @pytest.mark.parametrize(
@@ -698,6 +724,7 @@ FINAL_RUN = "2026-27-gw09-friday-20261031T0705Z"
 HOLD = "Until its end line here, please merge nothing into develop and start no heavy run."
 LIFTED = "The hold on develop and heavy runs is lifted."
 STAYS = "The last accepted publication stays live."
+AGAIN_NEVER = f"on the scheduled host before anything is run again. {STAYS}"
 WAITS = "its site pull request waits for a preview and a yes before its release (D1 on #1243)"
 
 
@@ -735,7 +762,6 @@ def test_the_settled_view_in_a_gap_says_so_in_its_start_line(tmp_path: Path) -> 
     "host,stage,verb,log",
     [
         (_Host(pull_exit=1), "checkout", "was refused (exit 2)", f"{FINAL_RUN}.log"),
-        (_Host(news_exit=1), "club news", "was refused (exit 2)", f"{FINAL_RUN}.club-news.log"),
         (_Host(weekly_exit=1), "weekly run", "failed (exit 1)", f"{FINAL_RUN}.log"),
         (
             _Host(weekly_exit=1, journal=True),
@@ -1491,7 +1517,23 @@ def test_a_final_run_club_news_refused_starts_once_more_while_a_run_fits(
     assert reason in decision.reason
 
 
-def test_club_news_refusing_a_final_run_twice_leaves_one_second_start(tmp_path: Path) -> None:
+def _went_on_without_news(workspace: Path, run: str, weekly: list[str], said: str) -> None:
+    """The weekly command of a final run that went on without club news, and its journal."""
+
+    assert weekly[1:3] == ["-m", "squadopt.platform.weekly_operations"]
+    assert [argument for argument in weekly if argument.startswith("--rotation")] == []
+    assert weekly[-4:] == ["--publish-suffix", f"final-{run[-14:-1]}", "--run-id", run]
+    # The weekly command takes a Friday-kind run with no word, as it takes a morning run.
+    assert weekly_operations.main([*weekly[3:], "--dry-run"]) == 0
+    assert "club news: none, acquisition failed; the final run goes on without it\n" in said
+    assert f"club-news log: {workspace / gate.WEEKLY_LOGS / f'{run}.club-news.log'}\n" in said
+
+
+def test_club_news_refusing_a_final_run_twice_runs_it_without_club_news(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """On 2026-12-29 club news refused gameweek 18's final run twice and the week had none."""
+
     workspace = _workspace(tmp_path)
     (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
     (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
@@ -1502,21 +1544,139 @@ def test_club_news_refusing_a_final_run_twice_leaves_one_second_start(tmp_path: 
         f"{GW9_FINAL}-news-refused-20261031T0308Z.json",
         f"{GW9_FINAL}.json",
     ]
-    assert host.posted[-1].endswith(
-        f"{STAYS} The gate starts the final run once more from 2026-10-31T03:28Z, if a run "
-        "still fits before the deadline."
+    first = "2026-27-gw09-friday-20261031T0300Z"
+    assert host.posted[-1] == (
+        f"Alarm: weekly run `{first}` was refused (exit 2) at stage `club news`. Read "
+        f"`data/logs/weekly/{first}.club-news.log` {AGAIN_NEVER} The gate starts the final run "
+        "once more from 2026-10-31T03:28Z, if a run still fits before the deadline."
     )
+    assert host.commands == [["git", "pull", "-q", "--ff-only"]]
     # Too soon: nothing starts, and nothing is posted.
     posted = len(host.posted)
     assert _main(workspace, "2026-10-31T03:15:00Z", host, *HOST_TIMES) == 0
     assert len(host.posted) == posted
-    # Once more, and refused again: that refusal stands, with no promise of a third start.
-    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 2
+    capsys.readouterr()
+    # Once more, and no answer again: the week is decided without club news, and says so.
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 0
     assert (started / f"{GW9_FINAL}-again.json").is_file()
-    assert host.posted[-1].endswith(STAYS)
     assert len(list(started.glob(f"{GW9_FINAL}-news-refused-*.json"))) == 1
+    second = "2026-27-gw09-friday-20261031T0330Z"
+    _went_on_without_news(workspace, second, host.commands[-1], capsys.readouterr().out)
+    start, notice, end = host.posted[posted:]
+    assert start.startswith(f"Weekly run `{second}` started at 2026-10-31T03:30Z")
+    assert notice == (
+        f"Weekly run `{second}` goes on without club news: its acquisition failed on the "
+        "second start too. Its pages offer no manager's word, as a morning run's offer none. "
+        f"Read `data/logs/weekly/{second}.club-news.log` on the scheduled host."
+    )
+    assert end == (
+        f"Weekly run `{second}` ended at 2026-10-31T03:38Z with exit 0: {WAITS}. It took "
+        f"8 min; {MEMORY}. {LIFTED}"
+    )
+    measured = _measured(workspace)[-1]
+    assert (measured["run_id"], measured["exit_code"], measured["stage"]) == (second, 0, "")
+    # Nothing starts a third time.
     assert _main(workspace, "2026-10-31T03:45:00Z", host, *HOST_TIMES) == 0
-    assert len([text for text in host.posted if text.startswith("Weekly run")]) == 4
+    assert len(host.posted) == posted + 3
+
+
+@pytest.mark.parametrize("fails", ["news_exit", "config_exit"])
+def test_a_first_start_that_leaves_a_second_no_time_goes_on_without_club_news(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], fails: str
+) -> None:
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    started = workspace / "data" / "runtime" / "weekly-schedule" / "started"
+    # Refused at 03:26: a second start is due at 03:46, the tick that makes it is the one at
+    # 04:00, and seconds past 04:00 a run of 7 h no longer fits the deadline at 11:00.
+    host = _Host(minutes=26, release_exit=0)
+    setattr(host, fails, 1)
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES, "--release") == 0
+    assert [path.name for path in started.iterdir()] == [f"{GW9_FINAL}.json"]
+    run = "2026-27-gw09-friday-20261031T0300Z"
+    _went_on_without_news(workspace, run, host.commands[-1], capsys.readouterr().out)
+    # A configuration that fails its check is the same failure: no page was read.
+    steps = (
+        ["--check-config"] if fails == "config_exit" else ["--check-config", "--roster-snapshot"]
+    )
+    assert [arguments[0] for arguments in host.news] == steps
+    assert host.released == [run]
+    _, notice, end = host.posted
+    assert notice == (
+        f"Weekly run `{run}` goes on without club news: its acquisition failed, and a second "
+        "start would no longer fit before the deadline. Its pages offer no manager's word, as "
+        f"a morning run's offer none. Read `data/logs/weekly/{run}.club-news.log` on the "
+        "scheduled host."
+    )
+    assert end.startswith(f"Weekly run `{run}` ended at 2026-10-31T03:26Z with exit 0: its release")
+    # A minute sooner the second start is due at 03:45, a tick of its own: refused, and its
+    # marker left.
+    early = _workspace(tmp_path / "early")
+    (early / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (early / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    sooner = _Host(minutes=25)
+    setattr(sooner, fails, 1)
+    assert _main(early, "2026-10-31T03:00:00Z", sooner, *HOST_TIMES, "--release") == 2
+    assert sooner.commands == [["git", "pull", "-q", "--ff-only"]]
+    assert sorted(path.name for path in (early / gate.SCHEDULE_STATE / "started").iterdir()) == [
+        f"{GW9_FINAL}-news-refused-20261031T0325Z.json",
+        f"{GW9_FINAL}.json",
+    ]
+    assert sooner.posted[-1].endswith(
+        "once more from 2026-10-31T03:45Z, if a run still fits before the deadline."
+    )
+    # The tick at 03:45 makes that start, and one at 04:00 would not have.
+    events = gate.schedule_events(_bootstrap(DEADLINES))
+    held = [GW9_FINAL, f"{GW9_FINAL}-news-refused-20261031T0325Z"]
+    for tick, action in (("2026-10-31T03:45:04Z", "final"), ("2026-10-31T04:00:04Z", "none")):
+        decision = gate.decide(
+            events,
+            datetime.fromisoformat(tick),
+            "2026-27",
+            held,
+            settled={8},
+            lead_hours=8.0,
+            run_hours=7.0,
+        )
+        assert decision.action == action
+
+
+def test_an_error_the_acquisition_raises_is_a_refusal_and_not_the_end_of_the_tick(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Left to escape, it ended the tick after the start marker: no second start, no run."""
+
+    workspace = _workspace(tmp_path)
+    (workspace / "data" / "snapshots" / "fpl-live-20261031").mkdir(parents=True)
+    (workspace / "bootstrap.json").write_bytes(_bootstrap(DEADLINES, settled={8}))
+    started = workspace / "data" / "runtime" / "weekly-schedule" / "started"
+    host = _Host(minutes=8)
+
+    def broken(arguments: list[str]) -> int:
+        host.news.append(arguments)
+        if "--check-config" in arguments:
+            return 0
+        print("read 3 pages")
+        raise KeyError("candidates")
+
+    host.acquire = broken  # type: ignore[method-assign]
+    assert _main(workspace, "2026-10-31T03:00:00Z", host, *HOST_TIMES) == 2
+    assert sorted(path.name for path in started.iterdir()) == [
+        f"{GW9_FINAL}-news-refused-20261031T0308Z.json",
+        f"{GW9_FINAL}.json",
+    ]
+    first = "2026-27-gw09-friday-20261031T0300Z"
+    said = capsys.readouterr().out
+    assert "Refused: Club-news acquisition raised KeyError: 'candidates'." in said
+    logged = (workspace / gate.WEEKLY_LOGS / f"{first}.club-news.log").read_text(encoding="utf-8")
+    assert "read 3 pages\n" in logged
+    assert "Traceback (most recent call last)" in logged
+    assert "KeyError: 'candidates'" in logged
+    # The second start raises too, and the week is decided without club news.
+    assert _main(workspace, "2026-10-31T03:30:00Z", host, *HOST_TIMES) == 0
+    second = "2026-27-gw09-friday-20261031T0330Z"
+    _went_on_without_news(workspace, second, host.commands[-1], capsys.readouterr().out)
 
 
 def test_a_second_start_runs_the_week_once_club_news_answers(tmp_path: Path) -> None:
@@ -1533,6 +1693,7 @@ def test_a_second_start_runs_the_week_once_club_news_answers(tmp_path: Path) -> 
     assert len(weekly) == 1
     assert "--rotation-capture" in weekly[0]
     assert "the final run for gameweek 9, with club news" in host.posted[-2]
+    assert not [text for text in host.posted if "without club news" in text]
 
 
 # The season's end: after the last deadline the gate waits for the game's check and then takes
@@ -1668,7 +1829,7 @@ class _SeasonEndHost(_Host):
     def runner(self, arguments: Sequence[str], cwd: Path, log: Path) -> int:
         self.commands.append(list(arguments))
         if gate.SEASON_END_MODULE not in arguments:
-            return self.pull_exit
+            return self.pull()
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as handle:
             handle.write("forecast record: gameweek 38 read\n")
