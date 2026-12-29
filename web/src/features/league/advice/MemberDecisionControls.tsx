@@ -47,6 +47,8 @@ import { AUTOMATIC_CHIP_OFFERED, CHIP_PARAMETER } from "./chipChoice";
 import { CHIP_COPY, chipReason, chipsUnavailable } from "./chipCopy";
 import { EVIDENCE_COPY } from "./evidenceCopy";
 import { TOP100_PARAMETER, TOP100_WEIGHTS } from "./top100";
+import { CARRIED_CHOICES, CARRIED_PARAMETER, carriedParameter, parseCarried } from "./carriedValue";
+import { CARRIED_VALUE_COPY } from "./carriedValueCopy";
 import { TOP100_COPY } from "./top100Copy";
 import styles from "./MemberDecisionControls.module.css";
 
@@ -124,6 +126,14 @@ export function MemberDecisionControls({
     (top100Applies && top100.weights.some((offered) => offered === weight)) ||
     (top100Service && computable!.top100Weights.some((offered) => offered === weight)) ||
     (top100Device && onDevice!.top100Weights.some((offered) => offered === weight));
+  // The member's own device solves the one-week plan on the value chosen for a kept
+  // transfer. The word and the football model are the service's, which is not asked for it.
+  const carriedCopy = CARRIED_VALUE_COPY[language];
+  const carried = parseCarried(searchParams).choice;
+  const carriedOffered =
+    isMemberStrategy(strategy) && onDevice?.strategies.includes(strategy) === true;
+  const carriedApplies =
+    windowSize === 1 && !selection.evidence.on && selection.request.model !== "football";
   // Legacy published chips exclude both switches. The live chip strategy permits Top100,
   // but still excludes the manager's word; explain only the applicable restriction.
   const chipCopy = CHIP_COPY[language];
@@ -263,6 +273,35 @@ export function MemberDecisionControls({
     </fieldset>
   );
 
+  const carriedControls = carriedOffered ? (
+    <fieldset className={styles.fieldset}>
+      <legend>{carriedCopy.legend}</legend>
+      <div className={styles.windows}>
+        {CARRIED_CHOICES.map((choice) => (
+          <label className={styles.windowOption} key={choice}>
+            <input
+              type="radio"
+              name={CARRIED_PARAMETER}
+              value={choice}
+              checked={carried === choice}
+              disabled={!carriedApplies}
+              onChange={() => update({ [CARRIED_PARAMETER]: carriedParameter(choice) })}
+              // The default reads as checked while the link carries a value the menu does
+              // not offer; a click on it still has to clear that value from the link.
+              onClick={() => {
+                if (carriedParameter(choice) === null && searchParams.has(CARRIED_PARAMETER)) {
+                  update({ [CARRIED_PARAMETER]: null });
+                }
+              }}
+            />
+            <span>{choice === "model" ? carriedCopy.model : choice}</span>
+          </label>
+        ))}
+      </div>
+      <p className={styles.note}>{carriedCopy.help}</p>
+    </fieldset>
+  ) : null;
+
   const advanced = (
     <div className={styles.controls}>
       <fieldset className={styles.fieldset}>
@@ -338,13 +377,20 @@ export function MemberDecisionControls({
 
   if (part === "plan") return plan;
   if (part === "model") return modelControls;
-  if (part === "top100") return top100Controls;
+  if (part === "top100")
+    return (
+      <>
+        {top100Controls}
+        {carriedControls}
+      </>
+    );
   if (part === "advanced") return advanced;
   return (
     <>
       {plan}
       {modelControls}
       {top100Controls}
+      {carriedControls}
       {advanced}
     </>
   );

@@ -11,6 +11,7 @@ import {
 } from "../types";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import type { AdviceRequest } from "./adviceClient";
+import { CARRIED_PARAMETER, parseCarried } from "./carriedValue";
 import { CHIP_NAMES } from "../chipShape";
 import {
   AUTOMATIC_CHIP_OFFERED,
@@ -86,7 +87,14 @@ export function selectedAdviceRequest(
       ? { preferences: preferencesFromUrl(searchParams).value }
       : {}),
     ...(searchParams.get("model") === "football" ? { model: "football" as const } : {}),
+    ...carriedChoice(searchParams),
   };
+}
+
+/** The kept-transfer value a link names, where it names one the menu offers. */
+function carriedChoice(searchParams: URLSearchParams): Pick<AdviceRequest, "carriedValue"> {
+  const asked = parseCarried(searchParams);
+  return searchParams.has(CARRIED_PARAMETER) && asked.offered ? { carriedValue: asked.choice } : {};
 }
 
 export type PublishedAdviceStatus =
@@ -389,7 +397,11 @@ function withDeviceChoices(
     device.chips?.includes(askedChip.chip)
       ? askedChip.chip
       : published.chip.chip;
-  if (weight === published.top100.weight && chip === published.chip.chip) return published;
+  // A kept-transfer value is the device's alone: a published answer was solved on the
+  // capture's own values, so a link naming one is not listed until the device answers.
+  const carried = published.request.carriedValue !== undefined && published.path !== null;
+  if (weight === published.top100.weight && chip === published.chip.chip && !carried)
+    return published;
   return {
     ...published,
     // A rejected index stays rejected, so the page still says it cannot be read and offers

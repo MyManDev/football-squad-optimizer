@@ -74,6 +74,11 @@ export interface DevicePlanRules {
    * a carried transfer at nothing.
    */
   banked_values_scaled?: number[];
+  /**
+   * The same values from the model's table, where the capture publishes them beside the
+   * ones the plan is solved on: what a member who asks for the model's values is given.
+   */
+  banked_values_model_scaled?: number[];
   expected_points_scale: number;
   /** Each rival strategy's band on the decided week; absent on documents from before the field. */
   strategies?: Partial<
@@ -228,6 +233,16 @@ function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+/** A list of carried-transfer values, at most one per banked transfer, or none published. */
+function isCarriedValues(values: unknown, cap: number): boolean {
+  return (
+    values === undefined ||
+    (Array.isArray(values) &&
+      values.length <= cap &&
+      values.every((value) => finite(value) && value >= 0))
+  );
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -308,10 +323,8 @@ export function isDevicePlanDocument(value: unknown): value is DevicePlanDocumen
     finite(rules.hit_cost_scaled) &&
     finite(rules.hit_points_charged) &&
     (rules.hit_charged_scaled === undefined || finite(rules.hit_charged_scaled)) &&
-    (rules.banked_values_scaled === undefined ||
-      (Array.isArray(rules.banked_values_scaled) &&
-        rules.banked_values_scaled.length <= rules.max_free_transfers &&
-        rules.banked_values_scaled.every((value) => finite(value) && value >= 0))) &&
+    isCarriedValues(rules.banked_values_scaled, rules.max_free_transfers) &&
+    isCarriedValues(rules.banked_values_model_scaled, rules.max_free_transfers) &&
     (rules.strategies === undefined || isBands(rules.strategies)) &&
     (rules.top100 === undefined || isTop100Rules(rules.top100)) &&
     finite(rules.expected_points_scale) &&

@@ -897,13 +897,14 @@ describe("FPL's newest word on the players", () => {
     table: DevicePlanDocument,
     block: DevicePlanEntry,
     live: FplPlayers | null,
+    asked: AdviceRequest = REQUEST,
   ) {
     const created: HeldSolver[] = [];
     render(
       withLeague(
         <Harness
           squad={squadWith(block)}
-          request={REQUEST}
+          request={asked}
           loadDocument={async () => envelope(table)}
           solver={new HeldSolver()}
           createSolver={() => {
@@ -928,6 +929,42 @@ describe("FPL's newest word on the players", () => {
     const request = await posted(document, entry, null);
     expect(request.document).toBe(document);
     expect(request.entry).toBe(entry);
+  });
+
+  it("solves on the value the request names for a kept transfer, and changes nothing else", async () => {
+    const request = await posted(document, entry, null, { ...REQUEST, carriedValue: 0 });
+    expect(document.rules.banked_values_scaled!.some((value) => value > 0)).toBe(true);
+    expect(request.document.rules.banked_values_scaled).toEqual(
+      document.rules.banked_values_scaled!.map(() => 0),
+    );
+    expect(request.document.players).toBe(document.players);
+    expect(request.entry).toBe(entry);
+  });
+
+  it("solves again when only the kept-transfer value changes", async () => {
+    const created: HeldSolver[] = [];
+    const harness = (asked: AdviceRequest) =>
+      withLeague(
+        <Harness
+          squad={squadWith(entry)}
+          request={asked}
+          loadDocument={async () => envelope(document)}
+          solver={new HeldSolver()}
+          createSolver={() => {
+            const made = new HeldSolver();
+            created.push(made);
+            return made;
+          }}
+          onState={() => {}}
+        />,
+      );
+    const view = render(harness({ ...REQUEST, carriedValue: 1 }));
+    await act(async () => screen.getByText("run").click());
+    await waitFor(() => expect(created[0]?.posted).toHaveLength(1));
+    await act(async () => created[0]!.answer(created[0]!.posted[0]!));
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("done"));
+    view.rerender(harness({ ...REQUEST, carriedValue: 3 }));
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("idle"));
   });
 
   it("solves on the newest status under the capture's rule, and the newest price", async () => {
