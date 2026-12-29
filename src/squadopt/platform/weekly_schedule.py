@@ -50,7 +50,15 @@ A final run that club news refuses leaves a second marker,
 tick `NEWS_AGAIN_MINUTES` after the refusal while a run still fits before the deadline, under
 ``started/final-<season>-gw<NN>-again.json``. On 2026-12-01 the model answered none of the
 three clubs' calls (one 503, two timeouts), club news refused gameweek 13's final run, and
-the week kept its morning view; a refusal of its own stands, and nothing starts a third time.
+the week kept its morning view; the second start was added for that, and a refusal of its
+own stood. On 2026-12-29 club news refused gameweek 18's final run twice (two clubs' terms
+readings were older than 90 days, so they were not read, and the third club's one model call
+got a 503), and the week had no final run at all. Since then club news refuses a final run
+only while a second start is still to come: the second start, and a first start whose
+refusal would leave a second start no time before the deadline, go on without club news when
+its acquisition fails, a failed configuration check included. Such a run passes no
+``--rotation``, as a morning run passes none, so its pages offer no manager's word, and it
+says so in the tick's journal and in one notice on #1093. Nothing starts a third time.
 
 A run ends at its site pull request. D1 on #1243 (6559389043) releases it only after İbo has
 seen its preview and said yes, by ``python -m squadopt.platform.weekly_release --run-id <id>``.
@@ -579,6 +587,8 @@ def weekly_arguments(
     identity: str,
     suffix: str,
     rotation_capture: str = "",
+    *,
+    without_club_news: bool = False,
 ) -> list[str]:
     """The weekly command's arguments, as `Build-WeeklyArguments` in `weekly_run.ps1` but one.
 
@@ -587,9 +597,13 @@ def weekly_arguments(
     (D3 on #1243), passes no ``--rotation`` at all. Its index then says
     ``no_evidence_this_run`` and its pages offer no word, where `weekly_run.ps1`'s Tuesday
     run read the committed example fixture and published its example-data label.
+
+    A Friday-kind run names its capture, or says with `without_club_news` that its
+    acquisition failed and it goes on as a morning run does: a capture id left empty by
+    mistake must not publish a decision that silently has no word.
     """
 
-    if kind == "friday" and not rotation_capture:
+    if kind == "friday" and not rotation_capture and not without_club_news:
         raise ScheduleError(
             "A Friday decision requires a real club-news capture; the example fixture cannot "
             "be published instead."
@@ -745,16 +759,11 @@ def acquire_club_news(workspace: Path, settings: Path | None, log: Path, acquire
         ]
     )
     if code != 0:
-        raise ScheduleError(
-            "Club-news acquisition failed; the weekly decision was not started. Read the "
-            "club-news log."
-        )
+        raise ScheduleError("Club-news acquisition failed. Read the club-news log.")
     # The command prints "Capture       club-news-<stamp>-<hash>" once it has written the week.
     capture = re.search(r"^Capture\s+(club-news-\S+)", printed, flags=re.MULTILINE)
     if capture is None:
-        raise ScheduleError(
-            "Club-news acquisition produced no capture id; the weekly decision was not started."
-        )
+        raise ScheduleError("Club-news acquisition produced no capture id.")
     return capture[1]
 
 
@@ -969,6 +978,18 @@ def start_text(identity: str, decision: Decision, now: datetime) -> str:
     )
 
 
+def without_news_text(identity: str, log: str, second: bool) -> str:
+    why = (
+        "its acquisition failed on the second start too"
+        if second
+        else "its acquisition failed, and a second start would no longer fit before the deadline"
+    )
+    return (
+        f"Weekly run `{identity}` goes on without club news: {why}. Its pages offer no "
+        f"manager's word, as a morning run's offer none. Read `{log}` on the scheduled host."
+    )
+
+
 def end_text(
     identity: str, outcome: Outcome, ended: datetime, seconds: float, peaks: MemoryPeaks
 ) -> str:
@@ -1111,6 +1132,13 @@ def start_run(
     write_marker(workspace / SCHEDULE_STATE / "started", decision, kind, suffix, now)
     notify(workspace, start_text(identity, decision, now))
     began = clock()
+
+    def second_start_fits() -> bool:
+        """Whether a run club news refused at this moment could start once more in time."""
+
+        again = now + timedelta(seconds=clock() - began, minutes=NEWS_AGAIN_MINUTES)
+        return decision.deadline - again >= timedelta(hours=run_hours)
+
     outcome = run_and_release(
         workspace,
         decision,
@@ -1122,6 +1150,8 @@ def start_run(
         settings=settings,
         runner=runner,
         acquire=acquire,
+        notify=notify,
+        second_start_fits=second_start_fits,
         release=release,
     )
     seconds = clock() - began
@@ -1184,6 +1214,8 @@ def run_and_release(
     settings: Path | None,
     runner: Runner,
     acquire: Acquire,
+    notify: Notify,
+    second_start_fits: Callable[[], bool],
     release: Release | None,
 ) -> Outcome:
     """The checkout, the club news, the weekly command and, with a `release`, its release.
@@ -1191,28 +1223,56 @@ def run_and_release(
     `release` is the one place the release chain of #1249 (#1243, step 3) is called, with the
     run id, after a weekly command that exited 0: `main` passes `weekly_release.release_run`
     with ``--release`` and `None`, so no release, without it (D1).
+
+    Club news that cannot be acquired refuses a final run only while a second start is still
+    to come: on its first start, and while `second_start_fits` says one fits before the
+    deadline. Otherwise the final run goes on with no club-news capture, as a morning run
+    does, and says so here and on #1093: a week must not end with no final run because a
+    model did not answer (gameweek 18 of 2026-27, refused twice on 2026-12-29). A morning
+    run of the Friday kind is refused as before: the next day's run follows it.
     """
 
     log = workspace / WEEKLY_LOGS / f"{identity}.log"
     news_log = log.with_name(f"{identity}.club-news.log")
     relative = (WEEKLY_LOGS / log.name).as_posix()
+    news = (WEEKLY_LOGS / news_log.name).as_posix()
+
+    def refused(error: ScheduleError) -> Outcome:
+        print(f"Refused: {error}")
+        print(f"club-news log: {news_log}")
+        return Outcome(2, "club news", "was refused (exit 2)", news)
+
     # The weekly command refuses a revision that is not the fresh origin/develop, so a
     # checkout left behind would never publish: weekly_run.ps1 fast-forwards it first too.
     if runner(["git", "pull", "-q", "--ff-only"], workspace, log) != 0:
         print(f"Refused: the checkout did not fast-forward; read {log}")
         return Outcome(2, "checkout", "was refused (exit 2)", relative)
+    capture, without_news = "", False
+    if kind == "friday":
+        try:
+            capture = acquire_club_news(workspace, settings, news_log, acquire)
+        except ScheduleError as error:
+            second = decision.marker.endswith(AGAIN)
+            if decision.action != "final" or (not second and second_start_fits()):
+                return refused(error)
+            without_news = True
+            print("club news: none, acquisition failed; the final run goes on without it")
+            print(f"club news: {error}")
+            print(f"club-news log: {news_log}")
+            notify(workspace, without_news_text(identity, news, second))
     try:
-        capture = (
-            acquire_club_news(workspace, settings, news_log, acquire) if kind == "friday" else ""
-        )
         arguments = weekly_arguments(
-            kind, season, decision.gameweek, workers, identity, suffix, capture
+            kind,
+            season,
+            decision.gameweek,
+            workers,
+            identity,
+            suffix,
+            capture,
+            without_club_news=without_news,
         )
     except ScheduleError as error:
-        print(f"Refused: {error}")
-        print(f"club-news log: {news_log}")
-        news = (WEEKLY_LOGS / news_log.name).as_posix()
-        return Outcome(2, "club news", "was refused (exit 2)", news)
+        return refused(error)
     if capture:
         print(f"club news: capture {capture}")
         print(f"club-news log: {news_log}")
