@@ -1,0 +1,199 @@
+/* The games page: its title, PL QUIZ on a board and the locked cards of the games to come.
+   One narrow column, set for a phone and no wider on a desktop. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 46px;
+  text-transform: uppercase;
+}
+
+.lede {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* The quiz's board, dark in both palettes. A large question mark stands behind its words;
+   the focus ring on it is the mark's colour, since the page's ink would not show. */
+.game {
+  --color-focus: var(--color-mark);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px var(--space-4) var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--color-board-edge);
+  border-radius: var(--radius-m);
+  background: var(--color-board);
+  color: var(--color-board-text);
+}
+
+.game::after {
+  content: "?";
+  position: absolute;
+  top: -34px;
+  right: -6px;
+  font-family: var(--font-poster);
+  font-size: 210px;
+  line-height: 1;
+  color: var(--board-surface-2);
+}
+
+.game > * {
+  position: relative;
+  z-index: 1;
+}
+
+.tag {
+  align-self: flex-start;
+  padding: 3px var(--space-2);
+  border-radius: 6px;
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-family: var(--font-poster);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-poster);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.line {
+  max-width: 250px;
+  margin: 0;
+  color: var(--board-muted);
+  font-size: 15px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats li {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 10px;
+  border: 1px solid var(--board-line);
+  border-radius: var(--radius-s);
+  background: var(--board-surface);
+  color: var(--board-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.stats b {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--color-mark);
+}
+
+.best {
+  margin: 0;
+  font-size: var(--step--1);
+}
+
+.best b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-mark);
+}
+
+/* The way into the game: a link drawn as the board's one lime button. */
+.start {
+  display: block;
+  padding: 14px;
+  border-radius: var(--radius-s);
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-family: var(--font-poster);
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.soonTitle {
+  margin: 0;
+  font-size: 17px;
+}
+
+.soon {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soon li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 132px;
+  border: 2px dashed var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.soon b {
+  font-family: var(--font-poster);
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--color-line);
+}
+
+.lock {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.coming {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}

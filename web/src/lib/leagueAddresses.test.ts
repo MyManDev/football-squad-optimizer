@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   entryAddress,
   formerRulesAddress,
+  GAMES_ADDRESS,
+  isGamesAddress,
   isLiveAddress,
   isLLMOptAddress,
   isPlayersAddress,
@@ -15,6 +17,7 @@ import {
   MEMBER_TOOLS,
   memberAddress,
   membersAddress,
+  PL_QUIZ_ADDRESS,
   playersAddress,
   retiredMemberToolAddress,
   xrayAddress,
@@ -170,6 +173,22 @@ describe("where a retired tool page's address leads", () => {
   it("is nowhere for a page the member still has, or a word that names none", () => {
     for (const word of [undefined, "", "duel", "chips", "history", "nothing-here"]) {
       expect(retiredMemberToolAddress(LEAGUE, ENTRY, word)).toBeNull();
+    }
+  });
+});
+
+describe("the games' addresses", () => {
+  it("puts each game under the games page", () => {
+    expect(GAMES_ADDRESS).toBe("/games");
+    expect(PL_QUIZ_ADDRESS).toBe("/games/pl-quiz");
+  });
+
+  it("knows the games page and its games, with or without a closing slash", () => {
+    for (const pathname of ["/games", "/games/", "/games/pl-quiz", "/games/pl-quiz/"]) {
+      expect(isGamesAddress(pathname)).toBe(true);
+    }
+    for (const pathname of ["/", "/game", "/gamesmanship", "/league/7/games", "/fixtures"]) {
+      expect(isGamesAddress(pathname)).toBe(false);
     }
   });
 });

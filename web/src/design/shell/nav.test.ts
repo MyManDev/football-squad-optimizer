@@ -27,10 +27,11 @@ const hrefs = (place: Place, identity: ShellIdentity, lastSeen = null) =>
   navItems(place, identity, lastSeen).map((item) => [item.key, item.to, item.active]);
 
 describe("the sidebar's navigation with no league entered", () => {
-  it("offers 'Ligini bul' to the form, then the fixtures and contribute pages", () => {
+  it("offers 'Ligini bul' to the form, then the fixtures, games and contribute pages", () => {
     expect(hrefs(at("/"), NO_IDENTITY)).toEqual([
       ["findLeague", "/", true],
       ["fixtures", "/fixtures", false],
+      ["games", "/games", false],
       ["contribute", "/contribute", false],
     ]);
     expect(navItems(at("/fixtures"), NO_IDENTITY)[0]).toEqual({
@@ -45,7 +46,7 @@ describe("the sidebar's navigation with no league entered", () => {
     vi.stubEnv("VITE_ADVICE_API_ORIGIN", "");
     for (const pathname of ["/", "/contribute", "/contribute/"]) {
       const items = navItems(at(pathname), NO_IDENTITY);
-      expect(items.map((item) => item.key)).toEqual(["findLeague", "fixtures"]);
+      expect(items.map((item) => item.key)).toEqual(["findLeague", "fixtures", "games"]);
       expect(items.some((item) => item.to === "/contribute")).toBe(false);
     }
   });
@@ -60,7 +61,12 @@ describe("the sidebar's navigation with a league and nobody claimed", () => {
       state: FIND_YOURSELF,
       active: false,
     });
-    expect(items.map((item) => item.key)).toEqual(["findLeague", "fixtures", "contribute"]);
+    expect(items.map((item) => item.key)).toEqual([
+      "findLeague",
+      "fixtures",
+      "games",
+      "contribute",
+    ]);
     for (const key of ["thisWeek", "league"]) {
       expect(items.some((item) => item.key === key)).toBe(false);
     }
@@ -89,6 +95,7 @@ describe("the sidebar's navigation with the member claimed", () => {
       ["players", `/league/${LEAGUE}/players`, false],
       ["chips", `${OWN}/chips`, false],
       ["fixtures", "/fixtures", true],
+      ["games", "/games", false],
       ["contribute", "/contribute", false],
     ]);
     expect(navItems(at("/"), CLAIMED).some((item) => item.key === "findLeague")).toBe(false);
@@ -233,6 +240,7 @@ describe("the sidebar's navigation with the member claimed", () => {
         ["chips", "/entry/12/chips", pathname === "/entry/12/chips"],
         ["findLeague", "/", false],
         ["fixtures", "/fixtures", false],
+        ["games", "/games", false],
         ["contribute", "/contribute", false],
       ]);
     }
@@ -275,6 +283,28 @@ describe("the member an address is about", () => {
       "contribute",
     );
     expect(navItems(at(`/league/${LEAGUE}`), NO_IDENTITY).some((item) => item.active)).toBe(false);
+  });
+
+  it("lists the games after the fixtures for every visitor, marked on the page and in a game", () => {
+    for (const identity of [NO_IDENTITY, CHOSEN, CLAIMED, { ...CLAIMED, records: false }]) {
+      const keys = navItems(at("/"), identity).map((item) => item.key);
+      expect(keys.slice(keys.indexOf("fixtures"))).toEqual(["fixtures", "games", "contribute"]);
+    }
+    // A team opened on its own, and a build with no contribute page, list them too.
+    expect(navItems(at("/entry/12"), NO_IDENTITY).map((item) => item.key)).toContain("games");
+    vi.stubEnv("VITE_ADVICE_API_ORIGIN", "");
+    expect(navItems(at("/"), CLAIMED).at(-1)).toEqual({
+      key: "games",
+      to: "/games",
+      active: false,
+    });
+    for (const pathname of ["/games", "/games/", "/games/pl-quiz", "/games/pl-quiz/"]) {
+      for (const identity of [NO_IDENTITY, CLAIMED]) {
+        const active = navItems(at(pathname), identity).filter((item) => item.active);
+        expect(active.map((item) => item.key)).toEqual(["games"]);
+      }
+    }
+    expect(navItems(at("/gamesmanship"), NO_IDENTITY).some((item) => item.active)).toBe(false);
   });
 
   it("never carries the GOL replay's switch into a link", () => {

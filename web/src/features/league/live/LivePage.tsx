@@ -15,6 +15,10 @@
  * head-to-head league's pairings are read once, and a published classic league's total gap
  * comes from the members table the page holds.
  *
+ * In a league the page has two sides: the member's own week, and the league's, every member's
+ * week so far as a race from the same live read (`LiveLeague`, under `?view=league`). The
+ * league's picks and seasons are read only once its side is opened.
+ *
  * The heading stands first in every state, so the one the shell focuses on arrival stays.
  * Canlı puan takes the GOL board's points as each moment lands, as the member page's card
  * does, and the rows and the recap take a read once its moments have landed.
@@ -59,6 +63,7 @@ import { leagueTotalsBefore, liveDuel } from "./liveDuel";
 import { createLiveLight, type LiveLight } from "./liveLight";
 import styles from "./LivePage.module.css";
 import { addressedRival, chooseRival, h2hOpponent, rivalChoices } from "./liveRival";
+import { LiveLeague, LiveSides, type LiveSide } from "./LiveLeague";
 import { LiveShown } from "./LiveShown";
 import {
   bundleQuery,
@@ -74,6 +79,7 @@ import { LiveHeader, LiveState, LiveWaiting, type HeldDuel, type LiveRivalView }
 import { useBoardHold, useBoardMoments } from "./useBoardMoments";
 import { useGoalReplay } from "./useGoalReplay";
 import { useLivePhase } from "./useLivePhase";
+import type { LeagueWeekForwarder } from "./useLeagueWeeks";
 import { useLiveWindow } from "./useLiveWindow";
 import { useMemberLiveScore } from "./useMemberLiveScore";
 import { useReadAgain } from "./useReadAgain";
@@ -84,7 +90,7 @@ const GoalLayer = memo(GoalMomentLayer);
 
 /** The reads the page makes; the site's own unless a test injects them. */
 export interface LiveDependencies {
-  forwarder?: LiveForwarder;
+  forwarder?: LiveForwarder & LeagueWeekForwarder;
   loadTable?: (signal: AbortSignal) => Promise<LeagueViewEnvelope<DevicePlanDocument>>;
 }
 
@@ -459,6 +465,21 @@ function LiveMember({
     [showRival, choices, rivalId, rivalBoard, duel, pending, opponentId, choose],
   );
 
+  // The league's side, where there is a league: every member's week, from the same read.
+  const side: LiveSide = !standalone && searchParams.get("view") === "league" ? "league" : "mine";
+  const showSide = useCallback(
+    (next: LiveSide) =>
+      setSearchParams(
+        (current) => {
+          const params = new URLSearchParams(current);
+          if (next === "league") params.set("view", "league");
+          else params.delete("view");
+          return params;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
   const claimed = useClaimedEntry(leagueId);
   const gameweek = board?.gameweek ?? week;
   useEffect(() => onHead({ entryId, gameweek }), [onHead, entryId, gameweek]);
@@ -476,7 +497,30 @@ function LiveMember({
         scoring={!replaying}
         onLanded={hold.landed}
       />
-      {board === null ? (
+      {standalone ? null : <LiveSides side={side} onSelect={showSide} />}
+      {side === "league" ? (
+        <LiveLeague
+          forwarder={forwarder}
+          members={held}
+          membersPending={members.isPending}
+          season={view.season}
+          gameweek={week}
+          reading={reading}
+          table={table.data?.payload ?? null}
+          fixtures={fixtures}
+          board={board}
+          viewerEntry={entryId}
+          own={claimed === entryId}
+          unnamed={unnamed}
+          refreshing={live.refreshing}
+          refresh={live.refresh}
+          classic={classic}
+          holding={hold.waiting}
+          pageLoading={loading}
+          light={light}
+          windowOpen={liveMatch.open}
+        />
+      ) : board === null ? (
         <LiveState kind={loading ? "loading" : "empty"} />
       ) : (
         <LiveShown

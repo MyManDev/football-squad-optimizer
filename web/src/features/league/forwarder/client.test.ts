@@ -565,3 +565,66 @@ describe("the players route", () => {
     expect(await refusing.players()).toEqual({ ok: false, reason: "not_found" });
   });
 });
+
+describe("a week's picks for several entries", () => {
+  const picksOf = (entry: number) => ({
+    entry,
+    status: "ok",
+    copy: "hit",
+    picks: {
+      active_chip: null,
+      automatic_subs: [],
+      entry_history: { event: 5, bank: 0, value: 1000 },
+      picks: Array.from({ length: 15 }, (_, index) => ({
+        element: index + 1,
+        position: index + 1,
+        multiplier: index === 0 ? 2 : index < 11 ? 1 : 0,
+        is_captain: index === 0,
+        is_vice_captain: index === 1,
+      })),
+    },
+  });
+
+  it("asks the squads route once and gives the picks whole", async () => {
+    const transport = vi.fn<Transport>(async () =>
+      forwarded(200, {
+        contract_version: "fpl_week_squads_v1",
+        gameweek: 5,
+        source_time: "2026-09-19T12:00:00Z",
+        squads: [picksOf(11), picksOf(12)],
+      }),
+    );
+    const client = createForwarderClient({ fetch: transport });
+    const answer = await client.weekPicks!([11, 12], 5);
+    expect(transport.mock.calls.map(([url]) => url)).toEqual([
+      `${FORWARDER_ROOT}/squads?gw=5&entries=11,12`,
+    ]);
+    expect(answer.ok && answer.document.squads.map((row) => row.entry)).toEqual([11, 12]);
+    expect(
+      answer.ok && answer.document.squads[0]!.status === "ok"
+        ? answer.document.squads[0]!.picks.picks.find((row) => row.is_captain)?.element
+        : null,
+    ).toBe(1);
+  });
+
+  it("sends nothing for a list it cannot ask: empty, over ten, repeated, or a week out of range", async () => {
+    const transport = vi.fn<Transport>(async () => forwarded(200, {}));
+    const client = createForwarderClient({ fetch: transport });
+    const eleven = Array.from({ length: 11 }, (_, index) => index + 1);
+    for (const [entries, week] of [
+      [[], 5],
+      [eleven, 5],
+      [[4, 4], 5],
+      [[4], 39],
+    ] as const) {
+      expect(await client.weekPicks!(entries, week)).toEqual({ ok: false, reason: "not_found" });
+    }
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("names a week that has not started by the forwarder's clock", async () => {
+    const transport = vi.fn<Transport>(async () => forwarded(404, { error: "week_not_started" }));
+    const client = createForwarderClient({ fetch: transport });
+    expect(await client.weekPicks!([4], 6)).toEqual({ ok: false, reason: "week_not_started" });
+  });
+});

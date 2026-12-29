@@ -34,6 +34,11 @@ two features share belongs in an inner zone.
 The device solver lives in `src/features/league/device/`. Its contract is
 [`league_device_plan_v1`](../docs/contracts/league_device_plan_v1.md).
 
+PL QUIZ's questions are one file, `src/features/games/plQuiz/questions.json`, asked for only
+when the quiz opens. A new bank replaces that file, and `bankInfo.ts` beside it names the
+bank's season and size for the games page; `npx vitest run src/features/games` checks the
+file and both figures.
+
 ## Test and development zones
 
 | Path               | Holds                                                                                                                                |
