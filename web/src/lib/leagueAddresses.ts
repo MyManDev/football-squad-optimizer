@@ -11,6 +11,9 @@ export const CHIP_FINDER_ADDRESS = "/cip";
 /** The half-time report's own address, which no page links: the league is given it. */
 export const HALF_TIME_ADDRESS = "/devre-arasi";
 
+/** The bug report page, linked from the sidebar's foot on every page. */
+export const REPORT_ADDRESS = "/report";
+
 /** The games page, open to anyone: it needs no league and no member. */
 export const GAMES_ADDRESS = "/games";
 

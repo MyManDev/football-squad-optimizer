@@ -1,0 +1,37 @@
+name: Bug report / Hata bildirimi
+description: Something on squadopt.mymandev.com is wrong or broken. Sitede bir şey yanlış ya da bozuk.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Please leave out anything private.
+        Bu kayıt herkese açıktır. Lütfen özel bilgi yazma.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Ne oldu?
+      description: What you did and what you saw. Ne yaptın, ne gördün?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / Ne olmasını bekliyordun?
+    validations:
+      required: false
+  - type: input
+    id: page
+    attributes:
+      label: Which page? / Hangi sayfa?
+      placeholder: LIVE, Lig, DecisionOPT, PL QUIZ ...
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser / Cihaz ve tarayıcı
+      placeholder: iPhone 15, Safari
+    validations:
+      required: false

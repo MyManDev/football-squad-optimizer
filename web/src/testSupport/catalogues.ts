@@ -8,6 +8,7 @@ import { XRAY_COPY } from "../features/league/xray/xrayCopy";
 import { FIXTURES_COPY } from "../features/fixtures/fixturesCopy";
 import { GAMES_COPY } from "../features/games/gamesCopy";
 import { PRIVACY_COPY } from "../features/privacy/privacyCopy";
+import { REPORT_COPY } from "../features/report/reportCopy";
 import { USAGE_ADMIN_COPY } from "../features/usageAdmin/usageAdminCopy";
 import { MESSAGES, type Language } from "../i18n/messages";
 
@@ -36,4 +37,5 @@ export const CATALOGUES = {
   playersCopy: PLAYERS_COPY,
   usageAdminCopy: USAGE_ADMIN_COPY,
   privacyCopy: PRIVACY_COPY,
+  reportCopy: REPORT_COPY,
 } as const satisfies Record<string, Record<Language, object>>;
