@@ -2,6 +2,7 @@ import { CHIP_COPY } from "../features/league/advice/chipCopy";
 import { CHIP_CALENDAR_COPY } from "../features/league/chips/chipCalendarCopy";
 import { COMPUTE_COPY } from "../features/league/advice/computeCopy";
 import { EVIDENCE_COPY } from "../features/league/advice/evidenceCopy";
+import { CARRIED_VALUE_COPY } from "../features/league/advice/carriedValueCopy";
 import { TOP100_COPY } from "../features/league/advice/top100Copy";
 import { PLAYERS_COPY } from "../features/league/players/playersCopy";
 import { XRAY_COPY } from "../features/league/xray/xrayCopy";
@@ -28,6 +29,7 @@ export const CATALOGUES = {
   messages: MESSAGES,
   evidenceCopy: EVIDENCE_COPY,
   top100Copy: TOP100_COPY,
+  carriedValueCopy: CARRIED_VALUE_COPY,
   chipCopy: CHIP_COPY,
   chipCalendarCopy: CHIP_CALENDAR_COPY,
   computeCopy: COMPUTE_COPY,

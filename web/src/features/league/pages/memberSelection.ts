@@ -8,6 +8,7 @@
 
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceRequest } from "../advice/adviceClient";
+import { DEFAULT_CARRIED_CHOICE } from "../advice/carriedValue";
 import {
   resolvePublishedAdvice,
   type DeviceComputable,
@@ -48,7 +49,8 @@ export function memberSelection({
 
 /**
  * What the device is asked for: the selection's request with the chip, the Top 100 weight
- * and the manager's word the page shows. Without the service's capabilities the request
+ * and the manager's word the page shows, and the value of a kept transfer, which is the
+ * default where the link names none. Without the service's capabilities the request
  * carries none of them, and a word left out would have the device solve the plain plan
  * in its place.
  */
@@ -58,6 +60,7 @@ export function deviceRequestFor(selection: PublishedAdviceSelection): AdviceReq
     ...request,
     chip: request.chip ?? selection.chip.chip,
     top100Weight: request.top100Weight ?? selection.top100.weight,
+    carriedValue: request.carriedValue ?? DEFAULT_CARRIED_CHOICE,
     managersWord: (request.managersWord ?? false) || selection.evidence.on,
   };
 }
