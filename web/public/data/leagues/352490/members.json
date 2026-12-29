@@ -1,6 +1,6 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2026-12-28T09:20:33Z",
+  "generated_at_utc": "2026-12-29T02:05:01Z",
   "source_kind": "live",
   "payload": {
     "league_id": 352490,
@@ -45,8 +45,8 @@
         "gameweek_points": 67,
         "transfer_cost": 0,
         "total_points": 1060,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -58,8 +58,8 @@
         "gameweek_points": 63,
         "transfer_cost": 0,
         "total_points": 1060,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -84,8 +84,8 @@
         "gameweek_points": 84,
         "transfer_cost": 0,
         "total_points": 1024,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -97,8 +97,8 @@
         "gameweek_points": 59,
         "transfer_cost": 0,
         "total_points": 1009,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "down",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -110,8 +110,8 @@
         "gameweek_points": 76,
         "transfer_cost": 0,
         "total_points": 1000,
-        "movement": "same",
-        "movement_places": 0,
+        "movement": "up",
+        "movement_places": 1,
         "data_quality": "complete"
       },
       {
@@ -137,7 +137,7 @@
         "transfer_cost": 0,
         "total_points": 986,
         "movement": "down",
-        "movement_places": 1,
+        "movement_places": 2,
         "data_quality": "complete"
       },
       {

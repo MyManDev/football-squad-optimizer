@@ -67,6 +67,7 @@ test.describe("a visitor who has said who they are", () => {
       "/league/352490/players",
       "/league/352490/members/35249001/chips",
       "/fixtures",
+      "/games",
       ...CONTRIBUTE,
     ]);
     await expect(
@@ -231,7 +232,7 @@ test.describe("a visitor who has not said who they are", () => {
         await page
           .locator("#sidebar nav a")
           .evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
-      ).toEqual(["/league/352490/members", "/fixtures", ...CONTRIBUTE]);
+      ).toEqual(["/league/352490/members", "/fixtures", "/games", ...CONTRIBUTE]);
       await expect(
         page.locator(
           'a[href="/league/352490"], a[href^="/gw/"], a[href^="/moves"], a[href^="/rivals"], a[href="/league/352490/members/squadopt"]',

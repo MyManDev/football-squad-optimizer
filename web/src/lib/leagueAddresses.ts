@@ -11,6 +11,17 @@ export const CHIP_FINDER_ADDRESS = "/cip";
 /** The half-time report's own address, which no page links: the league is given it. */
 export const HALF_TIME_ADDRESS = "/devre-arasi";
 
+/** The games page, open to anyone: it needs no league and no member. */
+export const GAMES_ADDRESS = "/games";
+
+/** PL QUIZ, the first game, under the games page. */
+export const PL_QUIZ_ADDRESS = `${GAMES_ADDRESS}/pl-quiz`;
+
+/** Whether a path is the games page or one of its games, with or without a closing slash. */
+export function isGamesAddress(pathname: string): boolean {
+  return /^\/games(?:\/|$)/.test(pathname);
+}
+
 /** One member's half, which anybody may open. */
 export function halfTimeAddress(entryId: number): string {
   return `${HALF_TIME_ADDRESS}/${entryId}`;

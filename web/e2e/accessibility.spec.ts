@@ -458,6 +458,7 @@ base("skip link and the sidebar's controls take keyboard focus in order", async 
     sidebar.getByRole("button", { name: "Kenar çubuğunu kapat" }),
     navigation.getByRole("link", { name: "Ligini bul", exact: true }),
     navigation.getByRole("link", { name: "Fikstür", exact: true }),
+    navigation.getByRole("link", { name: "Oyunlar", exact: true }),
     ...(process.env.VITE_ADVICE_API_ORIGIN
       ? [navigation.getByRole("link", { name: "Katkıda bulun", exact: true })]
       : []),
@@ -498,6 +499,7 @@ base(
         (name) => navigation.getByRole("link", { name, exact: true }),
       ),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),
+      navigation.getByRole("link", { name: "Oyunlar", exact: true }),
       ...(process.env.VITE_ADVICE_API_ORIGIN
         ? [navigation.getByRole("link", { name: "Katkıda bulun", exact: true })]
         : []),
@@ -557,7 +559,7 @@ test("the tablet rail names every icon and opens the sidebar over the page", asy
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto("/");
   const navigation = page.getByRole("navigation");
-  const names = ["Ligini bul", "Fikstür"];
+  const names = ["Ligini bul", "Fikstür", "Oyunlar"];
   if (process.env.VITE_ADVICE_API_ORIGIN) {
     names.push("Katkıda bulun");
   } else {

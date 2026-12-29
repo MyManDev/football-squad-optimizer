@@ -50,7 +50,7 @@ test.describe("the sidebar before and after the two steps", () => {
       await installLeagueMocks(page, { claim: null });
       await page.goto("/");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(TR.leagueEntry.title);
-      expect(await sidebarLinks(page)).toEqual(["/", "/fixtures", ...CONTRIBUTE]);
+      expect(await sidebarLinks(page)).toEqual(["/", "/fixtures", "/games", ...CONTRIBUTE]);
       const sidebar = page.locator("#sidebar");
       for (const name of [TR.shell.thisWeek, TR.shell.league]) {
         await expect(sidebar.getByRole("link", { name, exact: true })).toHaveCount(0);
@@ -74,7 +74,7 @@ test.describe("the sidebar before and after the two steps", () => {
     for (const path of ["/", MEMBERS]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(await sidebarLinks(page)).toEqual([MEMBERS, "/fixtures", ...CONTRIBUTE]);
+      expect(await sidebarLinks(page)).toEqual([MEMBERS, "/fixtures", "/games", ...CONTRIBUTE]);
       const find = page.locator("#sidebar").getByRole("link", {
         name: TR.shell.findLeague,
         exact: true,
@@ -111,6 +111,7 @@ test.describe("the sidebar before and after the two steps", () => {
       `/league/${LEAGUE}/players`,
       `${own(EXAMPLE_CLAIM.entryId)}/chips`,
       "/fixtures",
+      "/games",
       ...CONTRIBUTE,
     ]);
     const sidebar = page.locator("#sidebar");

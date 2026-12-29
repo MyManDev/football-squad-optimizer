@@ -16,7 +16,12 @@ import {
 } from "../features/league/forwarded/ForwardedLeagueStep";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
-import { CHIP_FINDER_ADDRESS, HALF_TIME_ADDRESS } from "../lib/leagueAddresses";
+import {
+  CHIP_FINDER_ADDRESS,
+  GAMES_ADDRESS,
+  HALF_TIME_ADDRESS,
+  PL_QUIZ_ADDRESS,
+} from "../lib/leagueAddresses";
 import { AdminHeatmap } from "./AdminHeatmap";
 import { FormerAnalysisAddress } from "./FormerAnalysisAddress";
 import { FormerRulesAddress } from "./FormerRulesAddress";
@@ -30,10 +35,12 @@ import {
   ForwardedLeaguePage,
   ForwardedPlayersPage,
   ForwardedXrayPage,
+  GamesPage,
   HalfTimePage,
   LeagueEntryPage,
   LeagueMembersPage,
   PlayersPage,
+  PlQuizPage,
   PrivacyPage,
   RoutePreload,
   UsageAdminPage,
@@ -174,6 +181,9 @@ function LocalizedApp({ basename }: { basename: string }) {
                   <Route key={former} path={former} element={<FormerRulesAddress />} />
                 ))}
                 <Route path="/fixtures" element={<FixturesPage />} />
+                {/* The games: open to anyone, with no league and no member step. */}
+                <Route path={GAMES_ADDRESS} element={<GamesPage />} />
+                <Route path={PL_QUIZ_ADDRESS} element={<PlQuizPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 {import.meta.env.VITE_ADVICE_API_ORIGIN && (
                   <Route path="/contribute" element={<ContributePage />} />
