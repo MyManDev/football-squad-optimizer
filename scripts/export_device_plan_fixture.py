@@ -67,6 +67,7 @@ from squadopt.live.transfers import (
     MEMBER_PLANNING_POLICY,
     MEMBER_PLANNING_POLICY_ID,
     carried_transfer_values,
+    modelled_carried_transfer_values,
 )
 from squadopt.optimization import OptimizationConfig
 from squadopt.optimization.coefficients import objective_coefficients, scale_expected_points
@@ -207,6 +208,10 @@ def _document(table: pd.DataFrame, settings: OptimizationConfig) -> dict[str, An
             "banked_values_scaled": [
                 scale_expected_points(value, settings.expected_points_scale)
                 for value in carried_transfer_values(GAMEWEEK, MAX_FREE_TRANSFERS)
+            ],
+            "banked_values_model_scaled": [
+                scale_expected_points(value, settings.expected_points_scale)
+                for value in modelled_carried_transfer_values(GAMEWEEK, MAX_FREE_TRANSFERS)
             ],
         },
         "players": [

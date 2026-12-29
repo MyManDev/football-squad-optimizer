@@ -42,7 +42,11 @@ from squadopt.data.snapshots import read_snapshot
 from squadopt.data.sources.fpl_live import BOOTSTRAP_PAYLOAD, element_prices, player_codes
 from squadopt.live.recommendation import project, read_projection_handoff
 from squadopt.live.rules import rules_to_dict
-from squadopt.live.transfers import MEMBER_PLANNING_POLICY, member_planning_inputs
+from squadopt.live.transfers import (
+    MEMBER_PLANNING_POLICY,
+    member_planning_inputs,
+    modelled_carried_transfer_values,
+)
 from squadopt.optimization import OptimizationConfig
 from squadopt.optimization.coefficients import objective_coefficients, scale_expected_points
 from squadopt.planning import (
@@ -148,6 +152,15 @@ def test_the_shared_document_carries_the_table_in_solver_order_with_the_solver_s
     assert rules_out["hit_cost_scaled"] == scale_expected_points(
         MEMBER_PLANNING_POLICY["transfer_hit_cost_points"], rules_out["expected_points_scale"]
     )
+    # What a carried free transfer is worth to this week's decision: a point for each
+    # after the first under the policy, and beside it the model's values in the same
+    # shape, which no server plan is priced on.
+    assert rules_out["banked_values_scaled"] == [0, 1000, 1000, 1000, 1000]
+    assert rules_out["banked_values_model_scaled"] == [0, 2900, 2480, 2110, 1650]
+    assert rules_out["banked_values_model_scaled"] == [
+        scale_expected_points(value, rules_out["expected_points_scale"])
+        for value in modelled_carried_transfer_values(2, rules.transfers.max_free_transfers)
+    ]
     ids = [p["id"] for p in payload["players"]]
     assert ids == sorted(ids) and len(set(ids)) == len(ids)
 
