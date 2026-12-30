@@ -5,7 +5,7 @@ import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { AdviceRolePointComponents, EntryAdvice } from "../types";
 import { RoleForecast } from "./RoleForecast";
-import { isAdvicePayload } from "./adviceShape";
+import { isAdvicePayload } from "../advice/adviceShape";
 
 afterEach(cleanup);
 function example(): EntryAdvice {

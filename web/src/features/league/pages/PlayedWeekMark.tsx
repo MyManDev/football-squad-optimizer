@@ -1,5 +1,5 @@
 import { useLanguage } from "../../../i18n/context";
-import styles from "../pages/LeagueMemberPage.module.css";
+import styles from "./LeagueMemberPage.module.css";
 
 export function PlayedWeekMark({ compact = false }: { compact?: boolean }) {
   const { messages } = useLanguage();

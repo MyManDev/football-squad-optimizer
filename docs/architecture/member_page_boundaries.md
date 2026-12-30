@@ -57,7 +57,8 @@ of its own: `advice/useDeadlineClock.ts`, `advice/useAdviceJob.ts` (its plain ha
 
 The folders of `features/league/` stand in one order, held by
 `architecture.leagueLayers.test.ts`: a module imports from its own folder and from the
-folders below it, whatever the kind of import. The order is written in that test, with one
+folders below it, whatever the kind of import, a stylesheet or a worker's file included.
+The order is written in that test, with one
 line on what each folder holds. There is no upward import and the test holds that at none;
 a new folder fails until it has a place.
 

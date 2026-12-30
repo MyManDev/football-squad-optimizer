@@ -8,7 +8,8 @@
  * files included (`"."`). A production module may import from its own folder and from any
  * folder below it. An import of a folder above it is an upward import, whatever its kind:
  * a type-only import, a value import and a lazy `import()` all say the lower folder needs
- * the higher one, so all three count, as they do between features.
+ * the higher one, so all three count, as they do between features. So does what is not
+ * code: a stylesheet or a document a module imports, and a worker it starts by its file.
  *
  * There is no upward import, and the test holds that at none: one that appears fails here,
  * so the module is moved to where its readers are, or what it reads is moved below it. A
@@ -50,20 +51,25 @@ const LAYERS = [
   "entryState", // an entry's state rebuilt from its own season
   "advice", // the advice a member selects, asks for and is answered with
   ROOT, // the league's context, loaders, read hooks and checks
-  "types", // the contract's vocabulary: its shapes, names and the checks on them
+  "types", // the vocabulary every folder shares: the contract's shapes and checks, the member's choices and how they are spelled
 ] as const;
 
-const SOURCES = (readdirSync(SRC, { recursive: true }) as string[])
-  .map((name) => name.replace(/\\/g, "/"))
-  .filter((name) => /\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
+const FILES = (readdirSync(SRC, { recursive: true }) as string[]).map((name) =>
+  name.replace(/\\/g, "/"),
+);
+const SOURCES = FILES.filter((name) => /\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
 
 const isProduction = (path: string): boolean =>
   !/\.(test|spec)\.tsx?$/.test(path) && !/(^|\/)(test|testSupport|__tests__)\//.test(path);
 
 const PRODUCTION = SOURCES.filter((path) => path.startsWith(LEAGUE) && isProduction(path));
-const KNOWN = new Set(SOURCES);
+/** Every file an import can name: modules, and the stylesheets and documents beside them. */
+const KNOWN = new Set(FILES);
 
-/** Every module specifier a file names: imports, re-exports, `import()` and `import("x").T`. */
+/**
+ * Every file a module names: imports, re-exports, `import()`, `import("x").T`, and the file
+ * of a `new URL("x", import.meta.url)`, which is how a worker is started.
+ */
 function specifiers(path: string): string[] {
   const source = ts.createSourceFile(
     path,
@@ -83,6 +89,13 @@ function specifiers(path: string): string[] {
       add(node.arguments[0]);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       add(node.argument.literal);
+    } else if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "URL" &&
+      node.arguments?.length === 2
+    ) {
+      add(node.arguments[0]);
     }
     ts.forEachChild(node, visit);
   };
@@ -149,6 +162,9 @@ describe("league feature folder order", () => {
     expect(pairs).toContain("pages -> advice");
     expect(pairs).toContain("llmopt -> advice");
     expect(pairs).toContain(`advice -> ${ROOT}`);
+    // A stylesheet and a worker's file are read as imports too.
+    expect(EDGES.map(({ to }) => to)).toContain("live/LivePage.module.css");
+    expect(specifiers(`${LEAGUE}device/adviceClient.ts`)).toContain("./deviceSolver.worker.ts");
     expect(EDGES.filter((edge) => !isUpward(edge)).length).toBeGreaterThan(500);
   });
 

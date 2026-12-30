@@ -19,7 +19,7 @@ import { DEFAULT_CARRIED_CHOICE } from "../advice/carriedValue";
 import { CARRIED_VALUE_COPY } from "../advice/carriedValueCopy";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { MemberDecisionControls } from "../advice/MemberDecisionControls";
-import { NewInformationNotice } from "../advice/OfficialInformationCard";
+import { NewInformationNotice } from "./OfficialInformationCard";
 import { ChipCalendarPage } from "../chips/ChipCalendarPage";
 import { WeekChipLine } from "../chips/WeekChipLine";
 import { MemberFixtureRail, type RailPlacement } from "../components/MemberFixtureRail";

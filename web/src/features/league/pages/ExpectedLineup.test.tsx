@@ -5,7 +5,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import type { AdviceLineupExpectation } from "../types";
 import { ExpectedLineup } from "./ExpectedLineup";
-import { isAdvicePayload } from "./adviceShape";
+import { isAdvicePayload } from "../advice/adviceShape";
 
 afterEach(cleanup);
 const expectation: AdviceLineupExpectation = {

@@ -13,7 +13,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { EntryAdvice } from "../types";
 import { InformationReview } from "./InformationReview";
 import { OfficialInformationCard } from "./OfficialInformationCard";
-import { isAdvicePayload } from "./adviceShape";
+import { isAdvicePayload } from "../advice/adviceShape";
 
 afterEach(cleanup);
 

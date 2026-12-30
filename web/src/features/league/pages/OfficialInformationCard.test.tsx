@@ -9,7 +9,7 @@ import {
   type OfficialInformation,
   type DecisionInformation,
 } from "../types/informationFacts";
-import { isAdvicePayload } from "./adviceShape";
+import { isAdvicePayload } from "../advice/adviceShape";
 
 afterEach(cleanup);
 const information: OfficialInformation = {

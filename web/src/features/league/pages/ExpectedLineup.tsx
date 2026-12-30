@@ -2,7 +2,7 @@ import { CountingNumber } from "../../../design/CountingNumber";
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import type { EntryAdvice } from "../types";
-import styles from "../pages/LeagueMemberPage.module.css";
+import styles from "./LeagueMemberPage.module.css";
 
 const COPY = {
   tr: {

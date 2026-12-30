@@ -1,5 +1,5 @@
 import { mockInformationReview } from "../../../fixtures/information";
-import { isAdvicePayload } from "./adviceShape";
+import { isAdvicePayload } from "../advice/adviceShape";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
