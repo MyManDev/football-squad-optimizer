@@ -32,7 +32,7 @@ SOURCES = (
     "web/src/features/league/device/solve/week.ts",
     "web/src/features/league/device/solve/ceiling.ts",
     "web/src/features/league/advice/preferenceBundle.ts",
-    "web/src/features/league/advice/decisionPreferences.ts",
+    "web/src/features/league/types/decisionPreferences.ts",
 )
 
 
