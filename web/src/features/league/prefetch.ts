@@ -24,7 +24,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { prefetchFixtures } from "../fixtures/data";
 import type { LeagueTree } from "./data";
-import { loadSuggestionHistory } from "./history/historyData";
+import { loadSuggestionHistory } from "./historyData";
 import { LEAGUE_READ, leagueKeys } from "./queries";
 
 export function prefetchMemberReads(

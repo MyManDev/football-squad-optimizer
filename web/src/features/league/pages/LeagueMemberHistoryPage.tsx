@@ -13,7 +13,7 @@ import { points, signedPoints } from "../../../lib/format";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
 import { useOpenRows } from "../components/useOpenRows";
 import { LeagueDataMissing } from "../dataErrors";
-import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../history/historyData";
+import { isNoAdvice, type SuggestionHistory, type WeekReview } from "../historyData";
 import { usePlayedReview } from "../history/usePlayedReview";
 import styles from "./LeagueMemberHistoryPage.module.css";
 import { PublicationWeekHeading } from "./PublicationWeekHeading";

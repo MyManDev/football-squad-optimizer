@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-import { chipPath } from "../src/features/league/advice/chipChoice";
+import { chipPath } from "../src/features/league/types/chipChoice";
 import fixture from "../src/fixtures/device-plan/instances.json" with { type: "json" };
 import {
   mockEntryAdviceChipEnvelope,

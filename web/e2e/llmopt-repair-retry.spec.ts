@@ -3,7 +3,7 @@ import { mockEntryAdviceEnvelope } from "../src/fixtures/league";
 import {
   checkedPreferences,
   preferenceScope,
-} from "../src/features/league/advice/decisionPreferences";
+} from "../src/features/league/types/decisionPreferences";
 import type { AdviceRequest } from "../src/features/league/advice/adviceClient";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import type { PlanDraft } from "../src/features/league/llmopt/intent";

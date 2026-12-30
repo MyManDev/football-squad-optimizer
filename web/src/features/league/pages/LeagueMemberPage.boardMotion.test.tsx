@@ -22,7 +22,14 @@ import { LanguageToggle } from "../../../i18n/LanguageToggle";
 import { MESSAGES } from "../../../i18n/messages";
 import { withLeague } from "../../../testSupport/league";
 import type { AdviceMove, AdvicePlayer, EntryAdvice, LeagueViewEnvelope } from "../types";
-import { BOARD_EASE, forgetPairs, GAIN, INCOMING, INCOMING_LAG, OUTGOING } from "./boardMotion";
+import {
+  BOARD_EASE,
+  forgetPairs,
+  GAIN,
+  INCOMING,
+  INCOMING_LAG,
+  OUTGOING,
+} from "../components/boardMotion";
 import { LeagueMemberView } from "./LeagueMemberPage";
 
 const ENTRY = 35249001;

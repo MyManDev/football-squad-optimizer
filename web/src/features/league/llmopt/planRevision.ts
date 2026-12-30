@@ -1,4 +1,4 @@
-import type { FrozenPlanWeek, PlanWeekNumber } from "../advice/decisionPreferences";
+import type { FrozenPlanWeek, PlanWeekNumber } from "../types/decisionPreferences";
 import type { AdviceChip, AdvicePlayer, EntryAdvice } from "../types";
 import { expectedNet, plannedWeeks, weekNet } from "./planComparison";
 

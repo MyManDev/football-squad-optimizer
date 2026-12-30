@@ -1,7 +1,7 @@
 import { useLanguage } from "../../../i18n/context";
 import { gamePercent, utcShort } from "../../../lib/format";
 import type { EntryAdvice } from "../types";
-import type { DecisionInformation } from "./informationFacts";
+import type { DecisionInformation } from "../types/informationFacts";
 import styles from "../pages/LeagueMemberPage.module.css";
 
 const COPY = {

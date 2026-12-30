@@ -1,4 +1,4 @@
-import { checkedPreferences, holdsOpeningTransfers } from "../advice/decisionPreferences";
+import { checkedPreferences, holdsOpeningTransfers } from "../types/decisionPreferences";
 import { sameAdviceRequest, type AdviceJob, type ComputePhase } from "../advice/adviceJob";
 import type { EntryAdvice } from "../types";
 import { openingAlternatives } from "./planComparison";

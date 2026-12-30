@@ -21,7 +21,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
 import { figure } from "../../../lib/format";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
-import { chipPath, type MemberChip } from "../advice/chipChoice";
+import { chipPath, type MemberChip } from "../types/chipChoice";
 import { CHIP_COPY } from "../advice/chipCopy";
 import type { EntryAdvice, EntryAdviceIndex, LeagueViewEnvelope } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";

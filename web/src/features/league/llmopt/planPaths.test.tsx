@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import type { ComputePhase } from "../advice/adviceJob";
 import { LLMOPT_COPY } from "./copy";
 import { preparePlans } from "./intent";

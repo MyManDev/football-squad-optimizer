@@ -13,7 +13,7 @@ import {
   type FrozenPlanWeek,
   type PlanScenario,
   type PlanWeekNumber,
-} from "../advice/decisionPreferences";
+} from "../types/decisionPreferences";
 
 const playerKinds = ["keep_player", "include_player", "avoid_player"] as const;
 const ruleKinds = ["hold_transfers", "no_hits", "save_chips", "wildcard"] as const;

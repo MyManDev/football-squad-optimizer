@@ -3,7 +3,7 @@ import {
   checkedPreferences,
   preferencesKey,
   type DecisionPreferences,
-} from "../advice/decisionPreferences";
+} from "../types/decisionPreferences";
 import {
   checkedPreferenceBundle,
   expandSelection,

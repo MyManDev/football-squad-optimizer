@@ -3,7 +3,7 @@ import type { MemberWeek, WeekLive } from "../../liveScore/weekLive";
 import type { DevicePlanDocument } from "../device/types";
 import type { FplEntryBundle } from "../forwarder/documents";
 import { memberLiveScore, type MemberLiveScore } from "../live/memberLiveScore";
-import type { ActualScore, PlayerReview, WeekReview } from "./historyData";
+import type { ActualScore, PlayerReview, WeekReview } from "../historyData";
 import { planMemberWeek, type ReviewPlan } from "./playedReview";
 
 type Score = MemberLiveScore["score"];

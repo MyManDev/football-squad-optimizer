@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import type { PlanDraft } from "./intent";
 import { ruleRepairChoices, repairSentence, type RuleRepairContext } from "./ruleRepairChoices";
 

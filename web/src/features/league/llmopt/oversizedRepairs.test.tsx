@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { AdviceClient, AdviceRequest } from "../advice/adviceClient";
-import { preferenceScope } from "../advice/decisionPreferences";
+import { preferenceScope } from "../types/decisionPreferences";
 import { LLMOPT_COPY } from "./copy";
 import { type Constraint, type PlanDraft } from "./intent";
 import { summarizeRevision } from "./planRevision";

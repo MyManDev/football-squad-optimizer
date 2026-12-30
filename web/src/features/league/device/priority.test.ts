@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { beforeAll, describe, expect, it } from "vitest";
-import { checkedPreferences, type DecisionPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences, type DecisionPreferences } from "../types/decisionPreferences";
 import { priorityRuleIdentity, type PriorityProgram } from "../advice/preferenceBundle";
 import { solvePriorityPreferences } from "./priority";
 import { solvePlan } from "./solve/week";

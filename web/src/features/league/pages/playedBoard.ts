@@ -1,17 +1,6 @@
-import { netWeekPoints } from "../standing";
-import type { EntryView, LeagueMembers, Scoreboard, ScoreboardGameweek } from "../types";
+import { netWeekPoints, type PlayedBoard } from "../standing";
+import type { EntryView, LeagueMembers, Scoreboard } from "../types";
 import type { TableNow } from "./tableNow";
-
-export type BoardFigures = Pick<
-  ScoreboardGameweek,
-  "gameweek" | "members_mean_net" | "average_entry_score" | "highest_score" | "top100"
->;
-
-export interface PlayedBoard {
-  week: BoardFigures;
-  total: Scoreboard["cumulative"];
-  members: readonly EntryView[];
-}
 
 function mean(values: readonly number[]): number | null {
   return values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null;

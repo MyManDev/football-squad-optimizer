@@ -9,7 +9,7 @@ import {
   checkedPreferences,
   preferenceScope,
   preferencesKey,
-} from "../src/features/league/advice/decisionPreferences";
+} from "../src/features/league/types/decisionPreferences";
 import { adviceNotStored, installLeagueMocks } from "./leagueMocks";
 import { EXAMPLE_CLAIM, pickMember } from "./identity";
 import { dismissOpening } from "./dismissOpening";

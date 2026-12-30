@@ -11,6 +11,7 @@
  * member's own pure-points plan, both net of hits, floored at zero.
  */
 
+import { benchCoefficient } from "../../types/devicePlan";
 import type { LpSolver } from "../lp/problem";
 import { answerFrom, DevicePlanRefused, inSolverOrder, solveWeek } from "../solve/week";
 import type {
@@ -20,11 +21,6 @@ import type {
   DevicePlanPlayer,
   DeviceTop100Fields,
 } from "../types";
-
-/** The server's bench coefficient from a scaled integer: round half up of a tenth. */
-export function benchCoefficient(scaled: number): number {
-  return scaled >= 0 ? Math.floor((scaled + 5) / 10) : -Math.floor((-scaled + 5) / 10);
-}
 
 /** (squad, starter, captain) on the weighted points, from the document's integers. */
 export function top100Coefficients(

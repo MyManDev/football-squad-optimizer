@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
-import { TOP100_WEIGHTS, parseTop100, top100Path } from "./top100";
+import { TOP100_WEIGHTS, parseTop100, top100Path } from "../types/top100";
 
 const ENTRY = 35249001;
 const LEAGUE = mockEntryAdviceIndex(ENTRY).payload.league_id;

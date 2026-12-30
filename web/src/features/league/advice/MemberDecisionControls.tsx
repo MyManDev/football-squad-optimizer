@@ -43,10 +43,10 @@ import {
   EVIDENCE_PARAMETER,
   resolvePublishedAdvice,
 } from "./adviceSelection";
-import { AUTOMATIC_CHIP_OFFERED, CHIP_PARAMETER } from "./chipChoice";
+import { AUTOMATIC_CHIP_OFFERED, CHIP_PARAMETER } from "../types/chipChoice";
 import { CHIP_COPY, chipReason, chipsUnavailable } from "./chipCopy";
 import { EVIDENCE_COPY } from "./evidenceCopy";
-import { TOP100_PARAMETER, TOP100_WEIGHTS } from "./top100";
+import { TOP100_PARAMETER, TOP100_WEIGHTS } from "../types/top100";
 import { CARRIED_CHOICES, CARRIED_PARAMETER, carriedParameter, parseCarried } from "./carriedValue";
 import { CARRIED_VALUE_COPY } from "./carriedValueCopy";
 import { TOP100_COPY } from "./top100Copy";

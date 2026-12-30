@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import fixture from "../../../fixtures/device-plan/instances.json";
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import type { LpSolver } from "./lp/problem";
 import { replyTo, type DevicePlanReply } from "./replies";
 import type { DevicePlanRequest } from "./requests";

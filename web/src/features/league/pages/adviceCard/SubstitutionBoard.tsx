@@ -7,7 +7,7 @@ import { ClubMark } from "../../components/ClubMark";
 import { BoardArrow } from "../../components/memberIcons";
 import type { AdviceMove, AdvicePlayer } from "../../types";
 import board from "../MemberDecision.module.css";
-import { claimPair, playBoard, releasePair } from "../boardMotion";
+import { claimPair, playBoard, releasePair } from "../../components/boardMotion";
 import { FixtureStrip, PlayerName } from "./LineupSection";
 import { finiteNumber } from "./adviceFacts";
 

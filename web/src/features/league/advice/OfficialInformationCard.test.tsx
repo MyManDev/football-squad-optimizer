@@ -8,7 +8,7 @@ import {
   isOfficialInformation,
   type OfficialInformation,
   type DecisionInformation,
-} from "./informationFacts";
+} from "../types/informationFacts";
 import { isAdvicePayload } from "./adviceShape";
 
 afterEach(cleanup);

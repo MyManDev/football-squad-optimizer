@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { checkedPreferences, preferencesKey } from "../advice/decisionPreferences";
+import { checkedPreferences, preferencesKey } from "../types/decisionPreferences";
 import { checkedDraft, preparePlans, readIntentCatalog } from "./intent";
 
 afterEach(() => vi.unstubAllGlobals());

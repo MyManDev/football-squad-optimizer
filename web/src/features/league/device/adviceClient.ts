@@ -9,7 +9,7 @@ import { checkedAdvice } from "../advice/adviceResponse";
 import { shownPriorityReference, type DevicePriorityReference } from "./priorityWitness";
 import { capabilitiesForPage, type AdviceCapabilities } from "../advice/adviceCapabilities";
 import { withRequestDeadline, type RequestOptions } from "../../../data/request";
-import { preferencesKey } from "../advice/decisionPreferences";
+import { preferencesKey } from "../types/decisionPreferences";
 import { bundleKey } from "../advice/preferenceBundle";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { deviceAdviceEnvelope } from "./deviceAdvice";

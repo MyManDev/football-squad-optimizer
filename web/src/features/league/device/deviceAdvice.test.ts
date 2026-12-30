@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "../../../fixtures/device-plan/instances.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { deviceAdviceEnvelope } from "./deviceAdvice";
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import type { DevicePlanAnswer, DevicePlanDocument } from "./types";
 
 // The fixture's rivals world carries a solved one-week plan with moves; only the plan is read.

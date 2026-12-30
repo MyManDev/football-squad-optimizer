@@ -1,4 +1,4 @@
-import { checkedScenario } from "../advice/decisionPreferences";
+import { checkedScenario } from "../types/decisionPreferences";
 import { isAdvicePayload } from "../advice/adviceShape";
 import type { AdvicePlayer, AdvicePlanWeek, EntryAdvice, EntrySquad } from "../types";
 

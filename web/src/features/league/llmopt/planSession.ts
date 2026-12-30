@@ -1,6 +1,6 @@
 import { checkedHistory, EMPTY_HISTORY, type PlanHistory } from "./planHistory";
 import type { EntrySquad } from "../types";
-import { checkedPlanInfeasibility, type PlanInfeasibility } from "../advice/planInfeasibility";
+import { checkedPlanInfeasibility, type PlanInfeasibility } from "../types/planInfeasibility";
 import { checkedDraft, type CatalogPlayer, type PlanDraft } from "./intent";
 import { checkedPlanRevision, type PlanRevision } from "./planRevision";
 
