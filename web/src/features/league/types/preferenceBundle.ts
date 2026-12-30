@@ -54,3 +54,10 @@ export interface PreferenceBundleResult {
   accepted: number;
   budget_exhausted: boolean;
 }
+
+export interface DevicePriorityReference {
+  squad: number[];
+  startingXi: number[];
+  captain: number;
+  proved: boolean;
+}

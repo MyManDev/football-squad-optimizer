@@ -1,13 +1,9 @@
 import type { LpProblem, LpRow, LpTerm, Solution } from "./lp/problem";
 import type { DevicePlanDocument, DevicePlanEntry } from "./types";
 import type { EntryAdvice } from "../types";
+import type { DevicePriorityReference } from "../types/preferenceBundle";
 
-export interface DevicePriorityReference {
-  squad: number[];
-  startingXi: number[];
-  captain: number;
-  proved: boolean;
-}
+export type { DevicePriorityReference } from "../types/preferenceBundle";
 
 export type Values = Solution["Columns"];
 

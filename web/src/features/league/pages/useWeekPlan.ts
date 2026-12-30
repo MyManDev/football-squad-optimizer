@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { checkedAdvice } from "../advice/adviceResponse";
 import { resolvePublishedAdvice } from "../advice/adviceSelection";
-import { LEAGUE_READ, leagueKeys } from "../queries";
+import { entryAdviceKey } from "../advice/adviceKeys";
+import { LEAGUE_READ } from "../queries";
 import type { EntryAdviceIndex, EntrySquad } from "../types";
 import { useLeague } from "../useLeague";
 
@@ -26,7 +27,7 @@ export function useWeekPlan(
     selected.status === "ready" &&
     selected.request.window === 1;
   const advice = useQuery({
-    queryKey: leagueKeys.entryAdvice(selected, squad?.source_snapshot_id),
+    queryKey: entryAdviceKey(selected, squad?.source_snapshot_id),
     queryFn: ({ signal }) => tree.entryAdvice(entry, "saf-puan", 1, null, { signal }),
     enabled: ready,
     ...LEAGUE_READ,
