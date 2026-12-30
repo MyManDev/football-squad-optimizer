@@ -6,19 +6,19 @@ import { useLanguage } from "../../../i18n/context";
 import { membersAddress } from "../../../lib/leagueAddresses";
 import { useFixtures } from "../../fixtures/useFixtures";
 import { tableRows, type FplStandingRow } from "../forwarder/documents";
-import { MemberGate } from "../pages/MemberGate";
-import { MemberPageSkeleton } from "../pages/MemberPageSkeleton";
-import { useForwardedLeague } from "./ForwardedLeagueContext";
-import { ForwardedTreeProvider } from "./ForwardedTreeProvider";
-import { forwardedMemberSquad } from "./memberSquad";
-import { newestDeviceTable, refusalOf, standingsPage } from "./reads";
+import { MemberGate } from "./MemberGate";
+import { MemberPageSkeleton } from "./MemberPageSkeleton";
+import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
+import { ForwardedTreeProvider } from "../forwarded/ForwardedTreeProvider";
+import { forwardedMemberSquad } from "../forwarded/memberSquad";
+import { newestDeviceTable, refusalOf, standingsPage } from "../forwarded/reads";
 import {
   useCaptureTable,
   useDirectory,
   useEntryBundle,
   useForwardedStandings,
-} from "./useForwardedReads";
-import type { ForwardedSources } from "./forwardedTree";
+} from "../forwarded/useForwardedReads";
+import type { ForwardedSources } from "../forwarded/forwardedTree";
 import styles from "./ForwardedMemberGate.module.css";
 
 /** The team's name and manager over a page that cannot open, and the way back to its league. */

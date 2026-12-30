@@ -21,9 +21,9 @@ import { jsonResponse, stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import { claimIn, forgetIdentity } from "../../../testSupport/league";
 import { MAX_STANDINGS_PAGE, type FplLeagueStandings } from "../forwarder/documents";
 import { readChosenLeague } from "../identity/useChosenLeague";
-import { LeagueGate } from "../pages/LeagueGate";
+import { LeagueGate } from "./LeagueGate";
 import { ForwardedLeaguePage } from "./ForwardedLeaguePage";
-import { useForwardedLeague } from "./ForwardedLeagueContext";
+import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
 
 const published = { ...mockLeagueMembersEnvelope, source_kind: "live" };
 const LISTED = published.payload.league_id;

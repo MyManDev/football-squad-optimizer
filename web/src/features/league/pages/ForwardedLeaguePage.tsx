@@ -10,12 +10,12 @@ import { ScoreboardSection } from "../components/ScoreboardCard";
 import { LeagueContext } from "../LeagueContext";
 import { useLeagueMembers, useLeagueScoreboard } from "../useLeagueReads";
 import { leagueRace } from "../race/leagueRace";
-import { usePlayedBoard } from "../pages/usePlayedBoard";
+import { usePlayedBoard } from "./usePlayedBoard";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";
-import { useForwardedLeague } from "./ForwardedLeagueContext";
+import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
 import { MAX_STANDINGS_PAGE, type FplH2hSide } from "../forwarder/documents";
-import { standingsPage } from "./reads";
-import { useForwardedMatches, useForwardedStandings } from "./useForwardedReads";
+import { standingsPage } from "../forwarded/reads";
+import { useForwardedMatches, useForwardedStandings } from "../forwarded/useForwardedReads";
 import styles from "./ForwardedLeaguePage.module.css";
 
 /**

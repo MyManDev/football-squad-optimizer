@@ -10,7 +10,7 @@
 import type { ReactNode } from "react";
 
 import { useLanguage } from "../../../i18n/context";
-import { ForwardedLeagueStep } from "../forwarded/ForwardedLeagueStep";
+import { ForwardedLeagueStep } from "../pages/ForwardedLeagueStep";
 import { TableUnread } from "../forwarded/TableUnread";
 import { XRAY_COPY } from "./xrayCopy";
 

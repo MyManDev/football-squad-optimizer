@@ -32,7 +32,7 @@ import { jsonResponse, stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import { forgetIdentity } from "../../../testSupport/league";
 import type { FplLeagueStandings } from "../forwarder/documents";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import { LeagueGate } from "../pages/LeagueGate";
+import { LeagueGate } from "./LeagueGate";
 import { ForwardedLeaguePage } from "./ForwardedLeaguePage";
 import { ForwardedLeagueHome, ForwardedLeagueStep } from "./ForwardedLeagueStep";
 

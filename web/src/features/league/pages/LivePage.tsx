@@ -52,19 +52,19 @@ import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
 import { defaultRivalOf } from "../forwarded/forwardedTree";
 import { forwarder as siteForwarder } from "../forwarder/client";
 import { useClaimedEntry } from "../identity/useLeagueIdentity";
-import { TopWeek } from "../pages/MemberTopBar";
-import { memberTopBar } from "../pages/memberWeekPolicy";
+import { TopWeek } from "./MemberTopBar";
+import { memberTopBar } from "./memberWeekPolicy";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
 import { useLeague } from "../useLeague";
 import { useEntrySquad, useLeagueScoreboard } from "../useLeagueReads";
-import { liveBoard } from "./liveBoard";
-import { leagueTotalsBefore, liveDuel } from "./liveDuel";
-import { createLiveLight, type LiveLight } from "./liveLight";
-import styles from "./LivePage.module.css";
-import { addressedRival, chooseRival, h2hOpponent, rivalChoices } from "./liveRival";
-import { LiveLeague, LiveSides, type LiveSide } from "./LiveLeague";
-import { LiveShown } from "./LiveShown";
+import { liveBoard } from "../live/liveBoard";
+import { leagueTotalsBefore, liveDuel } from "../live/liveDuel";
+import { createLiveLight, type LiveLight } from "../live/liveLight";
+import styles from "../live/LivePage.module.css";
+import { addressedRival, chooseRival, h2hOpponent, rivalChoices } from "../live/liveRival";
+import { LiveLeague, LiveSides, type LiveSide } from "../live/LiveLeague";
+import { LiveShown } from "../live/LiveShown";
 import {
   bundleQuery,
   createLiveRecord,
@@ -74,16 +74,22 @@ import {
   sharedTable,
   tableQuery,
   type LiveForwarder,
-} from "./liveSources";
-import { LiveHeader, LiveState, LiveWaiting, type HeldDuel, type LiveRivalView } from "./LiveView";
-import { useBoardHold, useBoardMoments } from "./useBoardMoments";
-import { useGoalReplay } from "./useGoalReplay";
-import { useLivePhase } from "./useLivePhase";
-import type { LeagueWeekForwarder } from "./useLeagueWeeks";
-import { useLiveWindow } from "./useLiveWindow";
-import { useMemberLiveScore } from "./useMemberLiveScore";
-import { useReadAgain } from "./useReadAgain";
-import { useWide } from "./useWide";
+} from "../live/liveSources";
+import {
+  LiveHeader,
+  LiveState,
+  LiveWaiting,
+  type HeldDuel,
+  type LiveRivalView,
+} from "../live/LiveView";
+import { useBoardHold, useBoardMoments } from "../live/useBoardMoments";
+import { useGoalReplay } from "../live/useGoalReplay";
+import { useLivePhase } from "../live/useLivePhase";
+import type { LeagueWeekForwarder } from "../live/useLeagueWeeks";
+import { useLiveWindow } from "../live/useLiveWindow";
+import { useMemberLiveScore } from "../live/useMemberLiveScore";
+import { useReadAgain } from "../live/useReadAgain";
+import { useWide } from "../live/useWide";
 
 /** The GOL board, drawn again only when its batch, source or wiring changes. */
 const GoalLayer = memo(GoalMomentLayer);

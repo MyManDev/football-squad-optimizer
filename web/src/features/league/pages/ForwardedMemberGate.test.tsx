@@ -26,13 +26,13 @@ import { MESSAGES } from "../../../i18n/messages";
 import { jsonResponse, stubFetchByUrl, type FetchRoute } from "../../../testSupport/fetchByUrl";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { FplEntryBundle, FplLeagueStandings } from "../forwarder/documents";
-import { LeagueMemberPage } from "../pages/LeagueMemberPage";
+import { LeagueMemberPage } from "./LeagueMemberPage";
 import { leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
-import { ForwardedLeagueContext } from "./ForwardedLeagueContext";
+import { ForwardedLeagueContext } from "../forwarded/ForwardedLeagueContext";
 import { ForwardedMemberGate } from "./ForwardedMemberGate";
-import { forwardedKeys } from "./reads";
-import type { ForwardedSources } from "./forwardedTree";
+import { forwardedKeys } from "../forwarded/reads";
+import type { ForwardedSources } from "../forwarded/forwardedTree";
 
 afterEach(() => {
   cleanup();

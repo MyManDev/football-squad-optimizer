@@ -61,18 +61,7 @@ const LAYERS = [
  * leaves this list when its import is gone; no line is added.
  */
 const KNOWN_UPWARD = [
-  "advice/AdviceRequestPanel.tsx -> device/DeviceProgressPanel.tsx",
-  "advice/AdviceRequestPanel.tsx -> device/useDevicePlan.ts",
   "advice/adviceClient.ts -> device/priorityWitness.ts",
-  "forwarded/ForwardedLeagueGate.tsx -> pages/LeagueEntryPage.tsx",
-  "forwarded/ForwardedLeaguePage.tsx -> pages/usePlayedBoard.ts",
-  "forwarded/ForwardedLeagueStep.tsx -> pages/MemberGate.tsx",
-  "forwarded/ForwardedMemberGate.tsx -> pages/MemberGate.tsx",
-  "forwarded/ForwardedMemberGate.tsx -> pages/MemberPageSkeleton.tsx",
-  "forwarded/memberSquad.ts -> live/memberLineup.ts",
-  "live/LivePage.tsx -> pages/MemberTopBar.tsx",
-  "live/LivePage.tsx -> pages/memberWeekPolicy.ts",
-  "livePlayers/usePlayerTable.ts -> forwarded/useForwardedReads.ts",
   "queries.ts -> advice/adviceSelection.ts",
   "useLeagueReads.ts -> advice/adviceClient.ts",
 ];

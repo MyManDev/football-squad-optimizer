@@ -33,7 +33,7 @@ import {
 import type { FplEntryBundle, FplStandingRow } from "../forwarder/documents";
 import { bundleEntryState } from "../forwarder/entryState";
 import type { BundleTableRefusal } from "../forwarder/identity";
-import { memberLineup } from "../live/memberLineup";
+import { memberLineup } from "./memberLineup";
 import type {
   EntryChipAvailability,
   EntrySquad,
