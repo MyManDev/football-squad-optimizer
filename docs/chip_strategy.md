@@ -9,7 +9,7 @@ Manager-word/rival variants do not acquire chip support implicitly.
 
 **Status since the 2026-09-25 audit (H3): the automatic strategy is not offered to
 members.** The page never shows the Automatic option (`AUTOMATIC_CHIP_OFFERED` in
-`web/src/features/league/advice/chipChoice.ts`), a link naming `chip=auto` asks for
+`web/src/features/league/types/chipChoice.ts`), a link naming `chip=auto` asks for
 the plan without a chip, and the backend refuses `chip="auto"` with
 `UNSUPPORTED_ADVICE_REQUEST` before any cache read or job. Hold, a named chip over
 1, 3 and 5 weeks, and a named chip with a Top100 setting stay offered: the

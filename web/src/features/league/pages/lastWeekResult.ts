@@ -1,5 +1,5 @@
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import { planMemberWeek, recordedReviewPlan } from "../history/playedReview";
 import { memberLiveScore, type MemberLiveScore } from "../live/memberLiveScore";
 import { netWeekPoints } from "../standing";

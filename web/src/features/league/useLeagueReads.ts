@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { AdviceClient } from "./advice/adviceClient";
-import { loadSuggestionHistory } from "./history/historyData";
+import { loadSuggestionHistory } from "./historyData";
 import { CAPABILITIES_READ, LEAGUE_READ, leagueKeys } from "./queries";
 import type { EntrySquad } from "./types";
 import { useLeague } from "./useLeague";

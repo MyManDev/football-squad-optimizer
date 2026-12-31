@@ -2,7 +2,7 @@ import { ClosedSection } from "../../../design/components/ClosedSection";
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import type { SuggestionHistory, WeekReview } from "./historyData";
+import type { SuggestionHistory, WeekReview } from "../historyData";
 import { settledHistoryWeeks } from "./historySummary";
 import { PlayedWeekMark } from "../components/PlayedWeekMark";
 import styles from "./PersonalSeasonReport.module.css";

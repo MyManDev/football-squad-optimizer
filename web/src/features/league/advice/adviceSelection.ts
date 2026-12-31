@@ -1,6 +1,6 @@
 /** Raw URL parsing and the single index-authoritative member advice resolver. */
 
-import { preferencesFromUrl, preferencesKey } from "./decisionPreferences";
+import { preferencesFromUrl, preferencesKey } from "../types/decisionPreferences";
 import type { WindowSize } from "../../../lib/decisionVocabulary";
 import {
   isMemberStrategy,
@@ -19,14 +19,14 @@ import {
   parseChip,
   type ChipSelection,
   type MemberChip,
-} from "./chipChoice";
+} from "../types/chipChoice";
 import {
   TOP100_WEIGHTS,
   parseTop100,
   top100TargetPath,
   type Top100Target,
   type Top100Weight,
-} from "./top100";
+} from "../types/top100";
 
 /**
  * The windows the producer published for a strategy, from the index. A tree from

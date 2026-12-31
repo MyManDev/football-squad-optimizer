@@ -19,7 +19,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
-import { TOP100_WEIGHTS, top100Path } from "../advice/top100";
+import { TOP100_WEIGHTS, top100Path } from "../types/top100";
 import { TOP100_COPY } from "../advice/top100Copy";
 import type { EntryAdvice, EntryAdviceIndex, LeagueViewEnvelope } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";

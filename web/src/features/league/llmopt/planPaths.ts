@@ -1,4 +1,4 @@
-import { checkedPreferences, type DecisionPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences, type DecisionPreferences } from "../types/decisionPreferences";
 
 /** A real delayed acquisition, preserving every existing rule. */
 export function delayedBuyPreferences(

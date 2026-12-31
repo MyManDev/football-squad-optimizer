@@ -4,7 +4,7 @@ import {
   preferenceScope,
   preferencesKey,
   type DecisionPreferences,
-} from "../src/features/league/advice/decisionPreferences";
+} from "../src/features/league/types/decisionPreferences";
 import {
   bundleKey,
   expandSelection,

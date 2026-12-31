@@ -1,7 +1,7 @@
 import type { MemberWeek } from "../../liveScore/weekLive";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
 import type { AdviceMove, AdvicePlayer, EntryAdvice } from "../types";
-import type { SuggestionHistory, WeekReview } from "./historyData";
+import type { SuggestionHistory, WeekReview } from "../historyData";
 
 export type ReviewPlan = Pick<
   EntryAdvice,

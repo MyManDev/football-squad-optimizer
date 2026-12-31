@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import fixture from "../../../fixtures/weeklySuggestionHistory.json";
-import rows from "../../../fixtures/recordedPlanRows.json";
-import { createLeagueTree } from "../data";
-import { LeagueDataError, LeagueDataMissing } from "../dataErrors";
-import { EXAMPLE_LEAGUE, exampleTree } from "../../../testSupport/league";
+import fixture from "../../fixtures/weeklySuggestionHistory.json";
+import rows from "../../fixtures/recordedPlanRows.json";
+import { createLeagueTree } from "./data";
+import { LeagueDataError, LeagueDataMissing } from "./dataErrors";
+import { EXAMPLE_LEAGUE, exampleTree } from "../../testSupport/league";
 import { checkedHistory, loadSuggestionHistory, type SuggestionHistory } from "./historyData";
 
 afterEach(() => vi.unstubAllGlobals());

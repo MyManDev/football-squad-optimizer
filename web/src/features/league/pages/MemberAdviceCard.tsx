@@ -20,7 +20,7 @@ import { CaptainLine, ChipLine, ModelChangeLine } from "./adviceCard/PlanLines";
 import { SubstitutionBoard } from "./adviceCard/SubstitutionBoard";
 import { WindowComparison, WindowSection } from "./adviceCard/WindowSection";
 import { freeHitBasisWeek, reasonFor, rowsAreShares, shownPrice } from "./adviceCard/adviceFacts";
-import { boardSlot, releaseSlotsFrom } from "./boardMotion";
+import { boardSlot, releaseSlotsFrom } from "../components/boardMotion";
 import type { AdviceIssue, ShownAdvice } from "./memberPageTypes";
 import { hasPublishedPlan } from "./storyPlan";
 

@@ -16,7 +16,7 @@ import { FIXTURES_QUERY } from "../features/fixtures/data";
 import type { LeagueTree } from "../features/league/data";
 import { forwardedKeys } from "../features/league/forwarded/reads";
 import { forwarder } from "../features/league/forwarder/client";
-import type { SuggestionHistory } from "../features/league/history/historyData";
+import type { SuggestionHistory } from "../features/league/historyData";
 import { leagueKeys } from "../features/league/queries";
 import type { EntryAdvice, LeagueViewEnvelope } from "../features/league/types";
 

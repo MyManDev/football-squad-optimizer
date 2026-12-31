@@ -1,8 +1,8 @@
 import type { Language } from "../../../i18n/messages";
 import { money } from "../../../lib/format";
 import type { AdviceRequest } from "../advice/adviceClient";
-import type { FrozenPlanWeek, PlanWeekNumber } from "../advice/decisionPreferences";
-import type { PlanInfeasibility } from "../advice/planInfeasibility";
+import type { FrozenPlanWeek, PlanWeekNumber } from "../types/decisionPreferences";
+import type { PlanInfeasibility } from "../types/planInfeasibility";
 import { LLMOPT_COPY, ruleLabel } from "./copy";
 import { type CatalogPlayer, type Constraint, type PlanDraft } from "./intent";
 import { explainDraftConflict, frozenConflict } from "./planConflicts";

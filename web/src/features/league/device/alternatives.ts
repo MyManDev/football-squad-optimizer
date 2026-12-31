@@ -1,5 +1,5 @@
 /** Proved Pareto choices with distinct one-week transfer decisions. */
-import { checkedPreferences, type DecisionPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences, type DecisionPreferences } from "../types/decisionPreferences";
 import { memberWeekProblem } from "./lp/memberWeek";
 import {
   chosenIds,

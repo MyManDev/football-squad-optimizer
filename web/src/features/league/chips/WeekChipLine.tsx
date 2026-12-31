@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { useLanguage } from "../../../i18n/context";
 import { signedPoints } from "../../../lib/format";
 import type { FixturesPayload } from "../../fixtures/types";
-import { CHIP_PARAMETER } from "../advice/chipChoice";
+import { CHIP_PARAMETER } from "../types/chipChoice";
 import type { ChipName } from "../chipShape";
 import { chipGain } from "../device/chipCalendar/calendar";
 import { memberChipCalendar, type SolvedCalendar } from "../device/chipCalendar/member";

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import type { AdviceRequest } from "../advice/adviceClient";
-import type { PlanRepair } from "../advice/planInfeasibility";
+import type { PlanRepair } from "../types/planInfeasibility";
 import { preparePlans, type PlanDraft } from "./intent";
 import { repairOptions } from "./planRepairs";
 

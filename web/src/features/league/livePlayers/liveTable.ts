@@ -22,8 +22,8 @@
  * exactly the published table's.
  */
 
-import { benchCoefficient } from "../device/strategies/top100";
-import type { DevicePlanDocument, DevicePlanEntry, DevicePlanPlayer } from "../device/types";
+import { benchCoefficient } from "../types/devicePlan";
+import type { DevicePlanDocument, DevicePlanEntry, DevicePlanPlayer } from "../types/devicePlan";
 import { sellPriceTenths } from "../entryState/prices";
 import type { FplPlayer, FplPlayers } from "../forwarder/documents";
 import { newerThanCapture } from "./capture";

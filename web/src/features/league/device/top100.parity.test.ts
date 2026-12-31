@@ -15,7 +15,7 @@ import fixture from "../../../fixtures/device-plan/instances.json";
 import type { LpSolver } from "./lp/problem";
 import { solveRequest } from "./requests";
 import { DevicePlanRefused } from "./solve/week";
-import { benchCoefficient } from "./strategies/top100";
+import { benchCoefficient } from "../types/devicePlan";
 import { isDevicePlanDocument, type DevicePlanDocument, type DevicePlanEntry } from "./types";
 
 const require = createRequire(import.meta.url);

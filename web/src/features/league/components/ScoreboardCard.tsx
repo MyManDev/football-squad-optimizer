@@ -6,7 +6,7 @@ import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import { LeagueDataMissing } from "../data";
 import { useLeagueScoreboard } from "../useLeagueReads";
-import type { BoardFigures, PlayedBoard } from "../pages/playedBoard";
+import type { BoardFigures, PlayedBoard } from "../standing";
 import type { LeagueViewEnvelope, Scoreboard } from "../types";
 import { PlayedWeekMark } from "./PlayedWeekMark";
 import styles from "./ScoreboardCard.module.css";

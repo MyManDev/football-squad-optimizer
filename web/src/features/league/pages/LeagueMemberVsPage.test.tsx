@@ -16,7 +16,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { withLeagueQueries as withLeague } from "../../../testSupport/league";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
-import type { SuggestionHistory, WeekReview } from "../history/historyData";
+import type { SuggestionHistory, WeekReview } from "../historyData";
 import { LeagueMemberVsView } from "./LeagueMemberVsPage";
 import { breakdown } from "./vsBreakdown";
 

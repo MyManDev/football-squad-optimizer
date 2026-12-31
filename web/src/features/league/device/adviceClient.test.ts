@@ -4,7 +4,7 @@ import { webcrypto } from "node:crypto";
 import { beforeAll, beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import fixture from "../../../fixtures/device-plan/instances.json";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import { publicEntryCapabilities } from "../advice/adviceCapabilities";
 import type { PreferenceBundle } from "../advice/preferenceBundle";
 import type { AdviceClient, AdviceRequest } from "../advice/adviceClient";

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { mockSuggestionOverview } from "../../../fixtures/weeklySuggestionOverview";
-import { checkedHistory } from "./historyData";
+import { checkedHistory } from "../historyData";
 import { settledHistoryWeeks, summarizeHistory } from "./historySummary";
 
 it("keeps C when the next recorded week is unsettled, and keeps the comparison endpoint without its actual row", () => {

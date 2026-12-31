@@ -11,7 +11,7 @@ import { useLanguage } from "../../../i18n/context";
 import { memberToolAddress } from "../../../lib/leagueAddresses";
 import { FplIdHelp } from "../components/FplIdHelp";
 import { useLeagueIdentity } from "../identity/useLeagueIdentity";
-import { idIn } from "../pages/fplId";
+import { idIn } from "../components/fplId";
 import { CHIP_CALENDAR_COPY } from "./chipCalendarCopy";
 import styles from "./ChipFinderPage.module.css";
 

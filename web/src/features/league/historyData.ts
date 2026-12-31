@@ -1,9 +1,9 @@
-import type { LeagueTree } from "../data";
-import type { RequestOptions } from "../../../data/request";
-import { LeagueDataError, LeagueDataMissing } from "../dataErrors";
-import { isMemberStrategy } from "../types";
-import { isMemberChip } from "../advice/chipChoice";
-import { isTop100Weight } from "../advice/top100";
+import type { LeagueTree } from "./data";
+import type { RequestOptions } from "../../data/request";
+import { LeagueDataError, LeagueDataMissing } from "./dataErrors";
+import { isMemberStrategy } from "./types";
+import { isMemberChip } from "./types/chipChoice";
+import { isTop100Weight } from "./types/top100";
 
 /**
  * The reasons a week carries when the system gave no advice for it: no record at all, none
