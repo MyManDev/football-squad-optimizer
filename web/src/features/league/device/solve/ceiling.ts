@@ -20,10 +20,12 @@ export const DEVICE_SOLVE_CEILING_SECONDS = 120;
 export const DEVICE_ALTERNATIVE_SECONDS = 15;
 
 /**
- * The ceiling of a three- or five-week plan, the owner's of 18 December 2026: past it the
- * device stops and the service's plan is asked for instead, so a slow phone waits no longer.
+ * The ceiling of a three- or five-week plan: past it the device stops and the service's plan
+ * is asked for instead, where a service can give it. The owner's of 31 December 2026, twice
+ * and more the ceilings of 18 December (60 and 90 seconds), so that fewer plans reach the
+ * service and it stays the last resort.
  */
-export const DEVICE_WINDOW_CEILING_SECONDS: Readonly<Record<3 | 5, number>> = { 3: 60, 5: 90 };
+export const DEVICE_WINDOW_CEILING_SECONDS: Readonly<Record<3 | 5, number>> = { 3: 120, 5: 240 };
 
 /** The ceiling of one request: its window's for a longer window, the week's otherwise. */
 export function deviceCeilingSeconds(window?: number | null): number {
