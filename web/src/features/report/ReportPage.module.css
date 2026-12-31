@@ -1,0 +1,75 @@
+/* The bug report page: a title and two cards, one narrow column on every screen. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  margin: 0;
+  font-size: 46px;
+  text-transform: uppercase;
+}
+
+.lede {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.way {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.line {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* The address is read and copied as it stands, so it never breaks inside a word it need not. */
+.address {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-s);
+  background: var(--color-board);
+  color: var(--color-board-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

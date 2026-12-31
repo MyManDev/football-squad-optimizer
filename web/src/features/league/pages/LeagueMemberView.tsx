@@ -15,6 +15,8 @@ import { coachAbsences } from "../advice/coachAbsences";
 import { COMPUTE_COPY, jobStanding, type ComputeCopy } from "../advice/computeCopy";
 import { gameweekDeadline } from "../advice/deadline";
 import { DecisionPreferencesPanel } from "../advice/DecisionPreferencesPanel";
+import { DEFAULT_CARRIED_CHOICE } from "../advice/carriedValue";
+import { CARRIED_VALUE_COPY } from "../advice/carriedValueCopy";
 import { EVIDENCE_COPY } from "../advice/evidenceCopy";
 import { MemberDecisionControls } from "../advice/MemberDecisionControls";
 import { NewInformationNotice } from "../advice/OfficialInformationCard";
@@ -316,11 +318,23 @@ function LeagueMemberContent({
     rivalPlayed.pending,
     rivalPlayed.lineup,
   ]);
+  // The kept-transfer value is named where the device solves on it: the one-week plan
+  // with no word and no football model.
+  const carriedCopy = CARRIED_VALUE_COPY[language];
+  const carriedChoice =
+    selection.request.window === 1 &&
+    !selection.evidence.on &&
+    selection.request.model !== "football"
+      ? selection.request.carriedValue
+      : undefined;
   const selectionSummary = [
     copy.strategies["saf-puan"].name,
     messages.decision.week(selection.request.window),
     selection.request.model === "football" ? copy.modelNames.football : null,
     selection.top100.weight !== 0 ? copy.top100Weight(selection.top100.weight) : null,
+    carriedChoice !== undefined && carriedChoice !== DEFAULT_CARRIED_CHOICE
+      ? carriedCopy.summary(carriedChoice === "model" ? carriedCopy.model : String(carriedChoice))
+      : null,
     selection.evidence.on ? EVIDENCE_COPY[language].legend : null,
     selection.chip.chip ? copy.chipNames[selection.chip.chip] : null,
   ]

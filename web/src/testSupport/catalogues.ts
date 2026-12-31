@@ -2,12 +2,14 @@ import { CHIP_COPY } from "../features/league/advice/chipCopy";
 import { CHIP_CALENDAR_COPY } from "../features/league/chips/chipCalendarCopy";
 import { COMPUTE_COPY } from "../features/league/advice/computeCopy";
 import { EVIDENCE_COPY } from "../features/league/advice/evidenceCopy";
+import { CARRIED_VALUE_COPY } from "../features/league/advice/carriedValueCopy";
 import { TOP100_COPY } from "../features/league/advice/top100Copy";
 import { PLAYERS_COPY } from "../features/league/players/playersCopy";
 import { XRAY_COPY } from "../features/league/xray/xrayCopy";
 import { FIXTURES_COPY } from "../features/fixtures/fixturesCopy";
 import { GAMES_COPY } from "../features/games/gamesCopy";
 import { PRIVACY_COPY } from "../features/privacy/privacyCopy";
+import { REPORT_COPY } from "../features/report/reportCopy";
 import { USAGE_ADMIN_COPY } from "../features/usageAdmin/usageAdminCopy";
 import { MESSAGES, type Language } from "../i18n/messages";
 
@@ -27,6 +29,7 @@ export const CATALOGUES = {
   messages: MESSAGES,
   evidenceCopy: EVIDENCE_COPY,
   top100Copy: TOP100_COPY,
+  carriedValueCopy: CARRIED_VALUE_COPY,
   chipCopy: CHIP_COPY,
   chipCalendarCopy: CHIP_CALENDAR_COPY,
   computeCopy: COMPUTE_COPY,
@@ -36,4 +39,5 @@ export const CATALOGUES = {
   playersCopy: PLAYERS_COPY,
   usageAdminCopy: USAGE_ADMIN_COPY,
   privacyCopy: PRIVACY_COPY,
+  reportCopy: REPORT_COPY,
 } as const satisfies Record<string, Record<Language, object>>;

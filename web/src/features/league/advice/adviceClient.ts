@@ -23,6 +23,7 @@ import { LeagueDataError, LeagueDataMissing } from "../data";
 import type { AdviceStrategy, EntryAdvice, LeagueViewEnvelope } from "../types";
 import { checkedCapabilities, type AdviceCapabilities } from "./adviceCapabilities";
 import { AdviceResponseError, checkedAdvice } from "./adviceResponse";
+import type { CarriedChoice } from "./carriedValue";
 import type { ChipSelection } from "./chipChoice";
 
 import { preferencesKey, type DecisionPreferences } from "./decisionPreferences";
@@ -74,6 +75,11 @@ export interface AdviceRequest {
   top100Weight?: number;
   managersWord?: boolean;
   chip?: ChipSelection | null;
+  /**
+   * What a kept free transfer is worth in the member's own device solve; absent is the
+   * default. The service is never asked for it.
+   */
+  carriedValue?: CarriedChoice;
   /** Display context only; the server resolves its own immutable computation inputs. */
   season?: string;
   gameweek?: number;

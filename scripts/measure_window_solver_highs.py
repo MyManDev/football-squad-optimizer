@@ -87,6 +87,7 @@ from squadopt.live.transfers import (
     MEMBER_PLANNING_POLICY,
     MEMBER_PLANNING_POLICY_ID,
     carried_transfer_values,
+    modelled_carried_transfer_values,
 )
 from squadopt.optimization import OptimizationConfig
 from squadopt.optimization.coefficients import (
@@ -445,10 +446,15 @@ class PlannerCall:
         )
 
 
-# The policies a published table may carry. v3 moved only the carried free transfers'
-# values, which the table states for its gameweek (``banked_values_scaled``) and which
-# price the one-week plan only; a v2 table states none and carried nothing.
+# The policies a published table may carry. v3 and v4 moved only the carried free
+# transfers' values, which the table states for its gameweek (``banked_values_scaled``) and
+# which price the one-week plan only: the model's table under v3, the policy's own now. A
+# v2 table states none and carried nothing.
 PREVIOUS_POLICY_ID: Final = "member_planning_policy_v2"
+CARRIED_VALUES_BY_POLICY: Final = {
+    MEMBER_PLANNING_POLICY_ID: carried_transfer_values,
+    "member_planning_policy_v3": modelled_carried_transfer_values,
+}
 
 
 def _policy_number(name: str) -> float:
@@ -478,10 +484,10 @@ def require_rules(table: Mapping[str, Any]) -> None:
             raise ProtocolRefusal(f"The device table's {key} is {rules.get(key)!r}, not {value!r}.")
     policy_id = table.get("policy_id")
     banked = rules.get("banked_values_scaled")
-    if policy_id == MEMBER_PLANNING_POLICY_ID:
+    if policy_id in CARRIED_VALUES_BY_POLICY:
         expected_banked = [
             scale_expected_points(value, settings.expected_points_scale)
-            for value in carried_transfer_values(
+            for value in CARRIED_VALUES_BY_POLICY[policy_id](
                 int(table["gameweek"]), int(rules["max_free_transfers"])
             )
         ]
@@ -508,9 +514,10 @@ def member_policy(
     (``member_window_policy``).
     """
 
+    values = CARRIED_VALUES_BY_POLICY.get(str(table.get("policy_id")))
     banked = (
-        carried_transfer_values(int(table["gameweek"]), int(table["rules"]["max_free_transfers"]))
-        if weeks == 1 and table.get("policy_id") == MEMBER_PLANNING_POLICY_ID
+        values(int(table["gameweek"]), int(table["rules"]["max_free_transfers"]))
+        if weeks == 1 and values is not None
         else ()
     )
     return TransferPlanningConfig(

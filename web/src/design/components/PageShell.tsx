@@ -11,6 +11,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { LanguageToggle } from "../../i18n/LanguageToggle";
+import { REPORT_ADDRESS } from "../../lib/leagueAddresses";
 import { useLanguage } from "../../i18n/context";
 import { prefersReducedMotion } from "../motion";
 import { BrandMark, ChevronIcon, CloseIcon, MenuIcon, NavIcon, PersonIcon } from "../shell/icons";
@@ -538,9 +539,14 @@ export function PageShell({
                 <LanguageToggle vertical={rail} />
                 <ThemeToggle vertical={rail} />
                 {rail ? null : (
-                  <Link to="/privacy" className={styles.privacy} onClick={closeOverlays}>
-                    {copy.privacy}
-                  </Link>
+                  <div className={styles.footerLinks}>
+                    <Link to={REPORT_ADDRESS} className={styles.privacy} onClick={closeOverlays}>
+                      {copy.reportBug}
+                    </Link>
+                    <Link to="/privacy" className={styles.privacy} onClick={closeOverlays}>
+                      {copy.privacy}
+                    </Link>
+                  </div>
                 )}
               </div>
             </div>

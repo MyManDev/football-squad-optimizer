@@ -41,8 +41,10 @@ from squadopt.live.rules import read_season_rules
 from squadopt.live.transfers import (
     MEMBER_PLANNING_POLICY,
     MEMBER_PLANNING_POLICY_ID,
+    MODELLED_CARRIED_TRANSFER_VALUES_BY_REMAINING,
     _transfer_config,
     carried_transfer_values,
+    modelled_carried_transfer_values,
 )
 from squadopt.planning import TransferPlanningConfig
 from squadopt.platform.cli import CliServices
@@ -438,8 +440,14 @@ POLICY_PROVENANCE_ARTIFACTS = (
     "research/component_banked_value_model.json",
 )
 
-#: The Bellman model's all-seasons table, the policy's rows by decisions left after this one.
+#: The policy's rows by decisions left after this one: nothing at the season's last
+#: decision, a point for each carried transfer after the first before it.
 BANKED_VALUE_TABLE = (
+    (0.0, 0.0, 0.0, 0.0),
+    (1.0, 1.0, 1.0, 1.0),
+)
+#: The Bellman model's all-seasons table, kept beside the policy for a member's own choice.
+MODELLED_VALUE_TABLE = (
     (0.0, 0.0, 0.0, 0.0),
     (2.05, 1.53, 1.19, 0.88),
     (2.34, 1.91, 1.61, 1.37),
@@ -460,20 +468,21 @@ BANKED_VALUE_TABLE = (
 def test_the_member_planning_policy_is_the_rule_and_its_provenance_exists(
     world: dict[str, Any],
 ) -> None:
-    """The member path plans under ``member_planning_policy_v3``: the rule values.
+    """The member path plans under ``member_planning_policy_v4``: the rule values.
 
     The policy is the planner's defaults but for two controls: the hit cost, which carries
     the caution margin ``member_policy_hit_cost_grid`` measured (the charge stays the game's
-    4), and the carried free transfers' values, the Bellman model's all-seasons table the
-    owner chose after ``component_banked_value_model``. The fingerprint must therefore
-    differ from the defaults' in exactly those two controls, the table must be the record's,
-    and each artifact the policy's docstring cites as provenance must exist where it says.
+    4), and the carried free transfers' values, one point each, which the owner chose in
+    place of the Bellman model's all-seasons table. The fingerprint must therefore differ
+    from the defaults' in exactly those two controls, the model's table kept beside the
+    policy must still be the record's, and each artifact the policy's docstring cites as
+    provenance must exist where it says.
     """
 
     snapshot = read_snapshot(world["snapshot_root"], world["gw1_id"])
     rules = read_season_rules(snapshot, season=SEASON)
 
-    assert MEMBER_PLANNING_POLICY_ID == "member_planning_policy_v3"
+    assert MEMBER_PLANNING_POLICY_ID == "member_planning_policy_v4"
     assert isinstance(MEMBER_PLANNING_POLICY, MappingProxyType)
     assert dict(MEMBER_PLANNING_POLICY) == {
         "transfer_hit_cost_points": 8.0,
@@ -487,8 +496,9 @@ def test_the_member_planning_policy_is_the_rule_and_its_provenance_exists(
             encoding="utf-8"
         )
     )
+    assert MODELLED_CARRIED_TRANSFER_VALUES_BY_REMAINING == MODELLED_VALUE_TABLE
     assert record["described"]["all_seasons_value_table"] == [
-        list(row) for row in BANKED_VALUE_TABLE
+        list(row) for row in MODELLED_VALUE_TABLE
     ]
 
     config = _transfer_config(rules, gameweek=10)
@@ -695,7 +705,7 @@ def test_gameweek_two_is_decided_from_the_held_squad_and_frozen(
     monkeypatch: pytest.MonkeyPatch, world: dict[str, Any]
 ) -> None:
     gw1 = _decide_gw1(monkeypatch, world)
-    # 1016 at 6.0 clears a second carried free transfer's value (2.90 at gameweek two) by a
+    # 1016 at 6.0 clears a second carried free transfer's value (1.0 at gameweek two) by a
     # margin, so the week spends its free transfer rather than carrying it.
     handoff = _handoff(world, points={1016: 6.0})
 
@@ -1099,10 +1109,32 @@ def test_a_carried_free_transfer_is_worth_the_tables_row_for_the_decisions_left(
     chosen by the decisions left after this one; nothing after the season's last."""
 
     assert carried_transfer_values(38, 5) == (0.0, 0.0, 0.0, 0.0, 0.0)
-    assert carried_transfer_values(37, 5) == (0.0, *BANKED_VALUE_TABLE[1])
-    assert carried_transfer_values(25, 5) == (0.0, *BANKED_VALUE_TABLE[13])
-    assert carried_transfer_values(2, 5) == carried_transfer_values(25, 5)
-    assert carried_transfer_values(30, 2) == (0.0, BANKED_VALUE_TABLE[8][0])
+    assert carried_transfer_values(37, 5) == (0.0, 1.0, 1.0, 1.0, 1.0)
+    assert carried_transfer_values(2, 5) == carried_transfer_values(37, 5)
+    assert carried_transfer_values(30, 2) == (0.0, 1.0)
     for gameweek in range(1, 39):
         values = carried_transfer_values(gameweek, 5)
         assert all(left >= right for left, right in pairwise(values[1:]))
+
+
+def test_the_models_table_is_read_as_the_policys_is_and_prices_no_server_plan(
+    world: dict[str, Any],
+) -> None:
+    """The Bellman model's values keep their own name and the policy's shape: the row for
+    the decisions left, the last row for thirteen or more, nothing after the season's last.
+    The member policy does not read them."""
+
+    assert modelled_carried_transfer_values(38, 5) == (0.0, 0.0, 0.0, 0.0, 0.0)
+    assert modelled_carried_transfer_values(37, 5) == (0.0, *MODELLED_VALUE_TABLE[1])
+    assert modelled_carried_transfer_values(25, 5) == (0.0, *MODELLED_VALUE_TABLE[13])
+    assert modelled_carried_transfer_values(2, 5) == modelled_carried_transfer_values(25, 5)
+    assert modelled_carried_transfer_values(30, 2) == (0.0, MODELLED_VALUE_TABLE[8][0])
+    for gameweek in range(1, 39):
+        values = modelled_carried_transfer_values(gameweek, 5)
+        assert all(left >= right for left, right in pairwise(values[1:]))
+
+    snapshot = read_snapshot(world["snapshot_root"], world["gw1_id"])
+    rules = read_season_rules(snapshot, season=SEASON)
+    config = _transfer_config(rules, gameweek=10)
+    assert config.banked_transfer_values != modelled_carried_transfer_values(10, 5)
+    assert config.banked_transfer_values == (0.0, 1.0, 1.0, 1.0, 1.0)

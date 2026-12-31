@@ -31,6 +31,7 @@ import { LeagueDataMissing } from "../dataErrors";
 import type { FplPlayers } from "../forwarder/documents";
 import { livePlayersWithin } from "../livePlayers/livePlayers";
 import { withLivePlayers } from "../livePlayers/liveTable";
+import { withCarriedValue } from "./carriedValue";
 import { deviceAdviceEnvelope } from "./deviceAdvice";
 import {
   DEVICE_LOAD_ALLOWANCE_SECONDS,
@@ -350,6 +351,7 @@ export function useDevicePlan(
     request.window,
     request.rivalEntryId ?? null,
     request.top100Weight ?? 0,
+    request.carriedValue ?? null,
     request.managersWord ?? false,
     request.chip ?? null,
     request.model ?? "current",
@@ -485,6 +487,11 @@ export function useDevicePlan(
           ...document,
           horizon: horizonOnTable(horizon, document),
         } as DevicePlanDocument;
+      }
+      // A one-week plan is solved on the value the request names for a kept transfer; a
+      // longer window plans its weeks outright and values nothing kept past them.
+      if (window === null && request.carriedValue !== undefined) {
+        document = withCarriedValue(document, request.carriedValue);
       }
       const chip = selection.kind === "chip" ? selection.chip : null;
       // The plain one-week plan also solves what the chip calendar weighs, in the one
