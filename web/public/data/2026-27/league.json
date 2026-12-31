@@ -1,8 +1,8 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2026-12-29T02:12:27Z",
+  "generated_at_utc": "2026-12-31T09:29:03Z",
   "payload": {
-    "captured_at_utc": "2026-12-29T02:01:09.123882Z",
+    "captured_at_utc": "2026-12-31T09:16:05.203013Z",
     "league_total_average_score": 167.0,
     "our_total_realized_net_score": 168.0,
     "ownership": {
@@ -13,27 +13,27 @@
         437730,
         503139
       ],
-      "effective_ownership": 320.0,
+      "effective_ownership": 319.2,
       "gameweek": 5,
       "least_owned_starter": 503139,
-      "mean_starter_ownership": 21.89090909090909,
+      "mean_starter_ownership": 21.827272727272728,
       "most_owned_starter": 223094,
       "ownership_percent": {
-        "204936": 6.0,
+        "204936": 5.8,
         "216616": 2.2,
-        "219168": 18.7,
-        "223094": 79.2,
-        "226182": 12.6,
+        "219168": 17.7,
+        "223094": 79.1,
+        "226182": 13.0,
         "244723": 2.4,
-        "244850": 43.5,
+        "244850": 44.3,
         "437730": 5.1,
-        "446008": 10.7,
+        "446008": 10.4,
         "490145": 0.6,
-        "494521": 2.8,
+        "494521": 2.6,
         "503139": 2.0,
-        "60307": 49.3,
-        "67089": 12.7,
-        "97032": 10.9
+        "60307": 49.5,
+        "67089": 12.2,
+        "97032": 10.6
       },
       "squad": [
         {
@@ -235,14 +235,14 @@
     },
     "scored_gameweeks": 3,
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261229T020109Z-e27e88f08364",
+    "source_snapshot_id": "fpl-live-20261231T091605Z-09a15ddfe034",
     "total_difference_to_average": 1.0,
     "verdict": "+1 points against the game's average over 3 scored gameweeks — one gameweek is noise, not evidence; the starting eleven averages 22% ownership.",
     "verdict_code": "standing",
     "verdict_params": {
       "caveat": "noise",
       "difference": 1.0,
-      "mean_starter_ownership": 21.9,
+      "mean_starter_ownership": 21.8,
       "scored": 3
     },
     "weeks": [
