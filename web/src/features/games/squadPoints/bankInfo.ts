@@ -4,4 +4,4 @@
  * `squads.json`, so a new bank changes these two lines with it.
  */
 export const SQUAD_SEASON = "2026-27";
-export const SQUAD_COUNT = 306;
+export const SQUAD_COUNT = 1224;

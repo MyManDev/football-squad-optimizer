@@ -48,10 +48,10 @@ describe("the shipped squad bank", () => {
     });
   });
 
-  it("is a file of a few hundred squads, well under 200 kB", () => {
-    expect(statSync(FILE).size).toBeLessThan(150 * 1024);
-    expect(bank.squads.length).toBeGreaterThanOrEqual(250);
-    expect(bank.squads.length).toBeLessThanOrEqual(350);
+  it("is a file of more than a thousand squads, under 600 kB", () => {
+    expect(statSync(FILE).size).toBeLessThan(600 * 1024);
+    expect(bank.squads.length).toBeGreaterThanOrEqual(1000);
+    expect(bank.squads.length).toBeLessThanOrEqual(1400);
   });
 
   it("stores nothing of a player but his name, club, position and points", () => {
