@@ -10,6 +10,9 @@ import {
 } from "../src/features/games/blindCaptain/scoring";
 import { shareLine } from "../src/features/games/blindCaptain/shareText";
 import { GAMES_COPY } from "../src/features/games/gamesCopy";
+import { HISTORY_CATEGORIES } from "../src/features/games/plHistory/historyRules";
+import { PL_HISTORY_COPY } from "../src/features/games/plHistory/plHistoryCopy";
+import historyBank from "../src/features/games/plHistory/questions.json" with { type: "json" };
 import bank from "../src/features/games/plQuiz/questions.json" with { type: "json" };
 import { MESSAGES, type Language } from "../src/i18n/messages";
 import { atRest } from "./atRest";
@@ -18,11 +21,12 @@ import { NO_LEAGUE } from "./leagueState";
 import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 
 /**
- * The games page and its two games as a visitor meets them: from the sidebar to the page,
+ * The games page and its three games as a visitor meets them: from the sidebar to the page,
  * into a round of PL QUIZ, through its ten questions to the result, and into a second round;
- * and through a round of Kör Kaptan's five cards. The games need no league and no member, so
- * this is a first visit with nothing remembered. The questions and the cards are the shipped
- * banks', and each is answered from its bank, so the spec holds whichever a round draws.
+ * through a round of Kör Kaptan's five cards; and through a category of PL TARİHİ. The games
+ * need no league and no member, so this is a first visit with nothing remembered. The
+ * questions and the cards are the shipped banks', and each is answered from its bank, so the
+ * spec holds whichever a round draws.
  */
 test.use({ storageState: NO_LEAGUE });
 
@@ -46,7 +50,11 @@ async function blocking(page: Page) {
 }
 
 /** The way into a game: each board's link says which game it starts. */
-const startOf = (page: Page, language: Language, game: "quizName" | "captainName") =>
+const startOf = (
+  page: Page,
+  language: Language,
+  game: "quizName" | "captainName" | "historyName",
+) =>
   page.getByRole("link", {
     name: `${GAMES_COPY[language].start}: ${GAMES_COPY[language][game]}`,
     exact: true,
@@ -530,6 +538,170 @@ test("a visitor plays a round of Kör Kaptan on a phone: five cards, the names o
       JSON.parse(localStorage.getItem("squadopt.blindCaptain.seen") ?? "[]"),
     ),
   ).toHaveLength(10);
+
+  await page.getByRole("link", { name: games.back }).click();
+  await expect(page).toHaveURL("/games");
+  expect(scriptErrors).toEqual([]);
+});
+
+test("a visitor picks a category of PL TARİHİ on a phone and plays its round to the result", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize(PHONE);
+  await visit(page, "tr");
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "share", { configurable: true, value: undefined });
+  });
+  const games = GAMES_COPY.tr;
+  const copy = PL_HISTORY_COPY.tr;
+  const scriptErrors: string[] = [];
+  page.on("pageerror", (error) => scriptErrors.push(String(error)));
+  // The history bank is a file of its own: only the game asks for it.
+  const scripts: string[] = [];
+  page.on("response", async (response) => {
+    if (response.request().resourceType() !== "script" || !response.ok()) return;
+    scripts.push(await response.text().catch(() => ""));
+  });
+  const withBank = () =>
+    scripts.filter((script) => script.includes(historyBank.questions[0]!.id)).length;
+  const inCategory = (category: string) =>
+    historyBank.questions.filter((entry) => entry.category === category);
+
+  await page.goto("/games");
+  const board = page.getByRole("region", { name: games.historyName });
+  await expect(board.getByRole("heading", { level: 2, name: games.historyName })).toBeVisible();
+  await expect(
+    board.getByText(games.historyLine(historyBank.questions.length, HISTORY_CATEGORIES.length)),
+  ).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(withBank()).toBe(0);
+  await expectNoSidewaysOverflow(page);
+  expect(await blocking(page), "the games page").toEqual([]);
+
+  await startOf(page, "tr", "historyName").click();
+  await expect(page).toHaveURL("/games/pl-history");
+  await expect(page.getByRole("heading", { level: 1, name: games.historyName })).toBeVisible();
+  await expect.poll(withBank).toBe(1);
+
+  // The categories: the bank's size on the board, six tiles with their counts, the mixed round.
+  const ask = page.getByRole("heading", { level: 2, name: copy.pickCategory });
+  await expect(ask).toBeVisible();
+  await expect(page.getByText(copy.lede)).toBeVisible();
+  await expect(page.locator("main section").first()).toContainText(
+    `${historyBank.questions.length} ${copy.questionsWord}`,
+  );
+  const tiles = page.locator("main ul").getByRole("button");
+  await expect(tiles).toHaveText(
+    HISTORY_CATEGORIES.map(
+      (category) =>
+        new RegExp(
+          `^${copy.categories[category].name}\\s*${copy.categories[category].line}\\s*${copy.questionCount(inCategory(category).length)}$`,
+        ),
+    ),
+  );
+  await expect(page.getByRole("button", { name: new RegExp(`^${copy.mixed}`) })).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  await expectNoSidewaysOverflow(page);
+  expect(await blocking(page), "the categories").toEqual([]);
+
+  // A round of one category: ten of its questions, the first answered wrong, the rest right.
+  const category = "managers";
+  await tiles.filter({ hasText: copy.categories[category].name }).click();
+  await expect(question(page)).toBeFocused();
+  expect(await steps(page)).toEqual(["now", ...Array.from({ length: 9 }, () => "ahead")]);
+  const asked: string[] = [];
+  for (let turn = 0; turn < 10; turn += 1) {
+    await expect(page.getByText(games.questionOf(turn + 1, 10))).toBeAttached();
+    const id = await question(page).getAttribute("data-quiz-question");
+    const open = historyBank.questions.find((entry) => entry.id === id);
+    expect(open, `the bank holds ${id}`).toBeDefined();
+    asked.push(open!.id);
+    expect(open!.category).toBe(category);
+    await expect(question(page)).toHaveText(open!.tr.question);
+    await expect(page.locator("main section").first()).toContainText(
+      copy.categories[category].name,
+    );
+    const clues = page.getByRole("list", { name: games.cluesLabel }).getByRole("listitem");
+    await expect(clues).toHaveText("clues" in open!.tr ? open!.tr.clues : []);
+    await expect(options(page, "tr")).toHaveCount(open!.tr.options.length);
+    if (turn === 0) {
+      await expectNoSidewaysOverflow(page);
+      expect(await blocking(page), "a question").toEqual([]);
+    }
+    const right = open!.tr.options[open!.answer]!;
+    const wanted =
+      turn === 0 ? open!.tr.options.find((_, place) => place !== open!.answer)! : right;
+    await option(page, "tr", wanted).click();
+    await expect(said(page)).toHaveText(turn === 0 ? games.wrong(right) : games.right);
+    await expect(option(page, "tr", right)).toHaveAttribute("data-state", "good");
+    const onward = page.getByRole("button", { name: turn === 9 ? games.seeResult : games.next });
+    await expect(onward).toBeFocused();
+    await expect(onward).toBeInViewport();
+    await onward.click();
+  }
+  expect(new Set(asked).size).toBe(10);
+
+  // The result: the score, its title, the category it was played in, and the ways on.
+  const score = page.locator("[data-quiz-score]");
+  await expect(score).toHaveText("9/10");
+  await expect(score).toBeFocused();
+  await expect(page.getByText(games.fullTime)).toBeVisible();
+  await expect(page.getByText(copy.categories[category].name, { exact: true })).toBeVisible();
+  await expect(page.getByText(games.ranks.triple).first()).toBeVisible();
+  await expect(page.getByText(`${games.best} 9/10`)).toBeVisible();
+  expect(await steps(page)).toEqual(["wrong", ...Array.from({ length: 9 }, () => "right")]);
+  await expectNoSidewaysOverflow(page);
+  expect(await blocking(page), "the result").toEqual([]);
+
+  // Paylaş copies a line that names the game and the category.
+  await page.getByRole("button", { name: games.share }).click();
+  await expect(page.getByRole("button", { name: games.copied })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    copy.shareText(copy.categories[category].name, 9, 10, games.ranks.triple),
+  );
+
+  // Tekrar oyna stays in the category, with other questions.
+  await page.getByRole("button", { name: games.playAgain }).click();
+  await expect(question(page)).toBeFocused();
+  const again = await question(page).getAttribute("data-quiz-question");
+  expect(asked).not.toContain(again);
+  expect(inCategory(category).map((entry) => entry.id)).toContain(again);
+
+  // Left half-way, the game's own memory holds what was shown, and the quiz's holds nothing.
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("squadopt.plHistory.seen") ?? "[]")),
+  ).toEqual([...asked, again]);
+  expect(await page.evaluate(() => localStorage.getItem("squadopt.plQuiz.seen"))).toBeNull();
+
+  // The page opened again shows the categories; on the narrowest phone, by day and at night,
+  // they and a mixed round's question read with nothing past the edge.
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/games/pl-history");
+    await expect(ask).toBeVisible();
+    await expect(tiles).toHaveCount(6);
+    await expectNoSidewaysOverflow(page);
+    expect(await blocking(page), `the categories, ${colorScheme}`).toEqual([]);
+    await page.getByRole("button", { name: new RegExp(`^${copy.mixed}`) }).click();
+    await expect(question(page)).toBeFocused();
+    await expectNoSidewaysOverflow(page);
+    expect(await blocking(page), `a mixed question, ${colorScheme}`).toEqual([]);
+  }
+
+  // From a result, Kategori değiştir leads back to the categories.
+  for (let turn = 0; turn < 10; turn += 1) {
+    await expect(page.getByText(games.questionOf(turn + 1, 10))).toBeAttached();
+    await options(page, "tr").first().click();
+    await page.getByRole("button", { name: turn === 9 ? games.seeResult : games.next }).click();
+  }
+  await expect(page.getByText(copy.mixed, { exact: true })).toBeVisible();
+  await expectNoSidewaysOverflow(page);
+  await page.getByRole("button", { name: copy.changeCategory }).click();
+  await expect(ask).toBeFocused();
+  await expect(tiles).toHaveCount(6);
 
   await page.getByRole("link", { name: games.back }).click();
   await expect(page).toHaveURL("/games");

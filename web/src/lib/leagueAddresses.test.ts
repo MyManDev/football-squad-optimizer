@@ -18,6 +18,7 @@ import {
   MEMBER_TOOLS,
   memberAddress,
   membersAddress,
+  PL_HISTORY_ADDRESS,
   PL_QUIZ_ADDRESS,
   playersAddress,
   retiredMemberToolAddress,
@@ -183,6 +184,7 @@ describe("the games' addresses", () => {
     expect(GAMES_ADDRESS).toBe("/games");
     expect(PL_QUIZ_ADDRESS).toBe("/games/pl-quiz");
     expect(BLIND_CAPTAIN_ADDRESS).toBe("/games/blind-captain");
+    expect(PL_HISTORY_ADDRESS).toBe("/games/pl-history");
   });
 
   it("knows the games page and its games, with or without a closing slash", () => {
@@ -192,6 +194,7 @@ describe("the games' addresses", () => {
       "/games/pl-quiz",
       "/games/pl-quiz/",
       "/games/blind-captain",
+      "/games/pl-history",
     ]) {
       expect(isGamesAddress(pathname)).toBe(true);
     }

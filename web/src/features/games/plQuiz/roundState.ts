@@ -4,7 +4,7 @@
  * runs down while a question waits, a question answered or timed out is locked, time running
  * out counts as wrong, and the round ends after its last question.
  */
-import { QUESTION_SECONDS } from "./quizRules";
+import { QUESTION_SECONDS, type QuestionCategory } from "./quizRules";
 import type { ShownQuestion } from "./round";
 
 export type Outcome = "right" | "wrong";
@@ -12,8 +12,8 @@ export type Outcome = "right" | "wrong";
 /** What the visitor did with the open question: an option's place, or the clock ran out. */
 export type Pick = number | "timeout";
 
-export interface RoundState {
-  questions: readonly ShownQuestion[];
+export interface RoundState<Category extends string = QuestionCategory> {
+  questions: readonly ShownQuestion<Category>[];
   /** The open question's place in the round. */
   index: number;
   /** One outcome per question answered so far, the open one included once it is locked. */
@@ -31,7 +31,9 @@ export type RoundAction =
 
 export const QUESTION_MS = QUESTION_SECONDS * 1000;
 
-export function startRound(questions: readonly ShownQuestion[]): RoundState {
+export function startRound<Category extends string>(
+  questions: readonly ShownQuestion<Category>[],
+): RoundState<Category> {
   return {
     questions,
     index: 0,
@@ -42,7 +44,10 @@ export function startRound(questions: readonly ShownQuestion[]): RoundState {
   };
 }
 
-export function roundReducer(state: RoundState, action: RoundAction): RoundState {
+export function roundReducer<Category extends string>(
+  state: RoundState<Category>,
+  action: RoundAction,
+): RoundState<Category> {
   const question = state.questions[state.index];
   if (state.finished || question === undefined) return state;
   switch (action.type) {
@@ -70,7 +75,7 @@ export function roundReducer(state: RoundState, action: RoundAction): RoundState
 }
 
 /** Right answers so far. */
-export function scoreOf(state: RoundState): number {
+export function scoreOf(state: { outcomes: readonly Outcome[] }): number {
   return state.outcomes.filter((outcome) => outcome === "right").length;
 }
 

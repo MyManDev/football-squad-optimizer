@@ -27,7 +27,8 @@
 }
 
 /* A game's board, dark in both palettes. A large character of the game's own stands behind
-   its words (a question mark for the quiz, the captain's C for Kör Kaptan); the focus ring
+   its words (a question mark for the quiz, the captain's C for Kör Kaptan, the league's
+   first year for PL TARİHİ); the focus ring
    on it is the mark's colour, since the page's ink would not show. */
 .game {
   --color-focus: var(--color-mark);
