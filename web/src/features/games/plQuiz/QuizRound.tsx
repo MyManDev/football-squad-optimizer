@@ -2,13 +2,14 @@ import { useEffect, useReducer, useRef, useState, type CSSProperties } from "rea
 
 import { useLanguage } from "../../../i18n/context";
 import { GAMES_COPY, type GamesCopy } from "../gamesCopy";
+import { leftAlone } from "../pageKeys";
 import styles from "./PlQuiz.module.css";
 import { keyAction, optionLetter } from "./quizKeys";
 import { QuizResult } from "./QuizResult";
-import { keepBest, readBest, writeSeen } from "./quizStorage";
 import { QuizSteps } from "./QuizSteps";
 import { QuizTop } from "./QuizTop";
 import type { Deal, ShownQuestion } from "./round";
+import type { RoundSetting } from "./roundSetting";
 import {
   QUESTION_MS,
   roundReducer,
@@ -23,7 +24,11 @@ import { useQuestionClock } from "./useQuestionClock";
 type Verdict = "good" | "bad" | "dim";
 
 /** How a locked question draws one option: the right one, a wrong pick, or the rest. */
-function verdictOf(option: number, question: ShownQuestion, picked: Pick | null): Verdict | null {
+function verdictOf(
+  option: number,
+  question: ShownQuestion<string>,
+  picked: Pick | null,
+): Verdict | null {
   if (picked === null) return null;
   if (option === question.answer) return "good";
   return option === picked ? "bad" : "dim";
@@ -39,20 +44,9 @@ function VerdictMark({ verdict }: { verdict: Verdict | null }) {
   );
 }
 
-/** A key the quiz leaves alone: typed into a field, a browser shortcut, or a held key. */
-function leftAlone(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || event.repeat) return true;
-  if (event.ctrlKey || event.metaKey || event.altKey) return true;
-  const target = event.target instanceof Element ? event.target : null;
-  if (target === null) return false;
-  if (target.closest("input, textarea, select, [contenteditable='true']") !== null) return true;
-  // Enter on a button or a link is that control's own press.
-  return event.key === "Enter" && target.closest("button, a[href], summary") !== null;
-}
-
 /** What is announced when a question locks: right, or wrong with the right answer. */
 function announcement(
-  question: ShownQuestion,
+  question: ShownQuestion<string>,
   picked: Pick | null,
   answer: string,
   copy: GamesCopy,
@@ -63,20 +57,23 @@ function announcement(
 }
 
 /**
- * One round of PL QUIZ, from its first question to its result.
+ * One round of a quiz game, from its first question to its result.
  *
  * The round's rules are `roundReducer`'s. This component draws the open question, runs its
  * clock, takes clicks and keys, and keeps the device's memory: a question counts as seen
  * once it is shown, and the best score is kept when the round ends. Focus goes to each new
- * question, and to the way on once a question is locked.
+ * question, and to the way on once a question is locked. What is the game's own (its name,
+ * its categories' words, its memory, its shared line) comes in as the round's setting.
  */
-export function QuizRound({
+export function QuizRound<Category extends string>({
   deal,
+  setting,
   opening,
   onReplay,
   browser,
 }: {
-  deal: Deal;
+  deal: Deal<Category>;
+  setting: RoundSetting<Category>;
   /** The first round since the page opened, whose first question may meet a cold load. */
   opening: boolean;
   onReplay: () => void;
@@ -85,8 +82,13 @@ export function QuizRound({
 }) {
   const { language } = useLanguage();
   const copy = GAMES_COPY[language];
-  const [state, dispatch] = useReducer(roundReducer, deal.questions, startRound);
-  const [bestBefore] = useState(readBest);
+  const { memory } = setting;
+  const [state, dispatch] = useReducer(
+    roundReducer<Category>,
+    deal.questions,
+    startRound<Category>,
+  );
+  const [bestBefore] = useState(memory.readBest);
   const root = useRef<HTMLDivElement>(null);
   const questionText = useRef<HTMLParagraphElement>(null);
   const onward = useRef<HTMLButtonElement>(null);
@@ -103,12 +105,12 @@ export function QuizRound({
   // A question is seen once it is shown, so a round left half-way keeps the rest unseen.
   useEffect(() => {
     const shown = deal.questions.slice(0, index + 1).map(({ id }) => id);
-    writeSeen([...deal.seenBefore, ...shown]);
-  }, [deal, index]);
+    memory.writeSeen([...deal.seenBefore, ...shown]);
+  }, [deal, index, memory]);
 
   useEffect(() => {
-    if (finished) keepBest(score);
-  }, [finished, score]);
+    if (finished) memory.keepBest(score);
+  }, [finished, score, memory]);
 
   // Each new question starts at the top with focus on its words. A page loaded at this
   // address, with focus nowhere yet, is left that way, as every page of the site is.
@@ -141,11 +143,14 @@ export function QuizRound({
   if (finished) {
     return (
       <div ref={root} className={styles.page}>
-        <QuizTop score={score} copy={copy} />
+        <QuizTop name={setting.name} score={score} copy={copy} />
         <QuizResult
           outcomes={state.outcomes}
           best={Math.max(score, bestBefore ?? 0)}
           copy={copy}
+          shareText={setting.shareText}
+          note={setting.resultNote}
+          leave={setting.leave}
           onReplay={onReplay}
           browser={browser}
         />
@@ -162,7 +167,7 @@ export function QuizRound({
 
   return (
     <div ref={root} className={styles.page}>
-      <QuizTop score={score} copy={copy} />
+      <QuizTop name={setting.name} score={score} copy={copy} />
       <QuizSteps total={total} outcomes={state.outcomes} open={index} copy={copy} />
       <section className={styles.board}>
         <div className={styles.boardHead}>
@@ -183,7 +188,7 @@ export function QuizRound({
             <b aria-hidden="true">{seconds}</b>
           </span>
         </div>
-        <span className={styles.tag}>{copy.categories[question.category]}</span>
+        <span className={styles.tag}>{setting.categoryName(question.category)}</span>
         {words.clues.length > 0 ? (
           <ol className={styles.clues} aria-label={copy.cluesLabel}>
             {words.clues.map((clue) => (
