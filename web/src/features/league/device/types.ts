@@ -17,7 +17,7 @@ export interface DeviceTop100Fields {
   expected_points_cost: number;
   expected_points_cost_ceiling: number;
   /** One per move row, preserving the unweighted plan's reason for a shared move. */
-  reasons: Array<"points_gain" | "top100_preference">;
+  reasons: Array<"points_gain" | "window_value" | "top100_preference">;
 }
 
 export interface DevicePreferenceComponent {

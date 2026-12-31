@@ -173,10 +173,21 @@ export interface PublishedAdviceSelection {
 export interface DeviceComputable {
   strategies: MemberStrategy[];
   windows: WindowSize[];
-  /** The Top 100 weights the device solves for the one-week plan; zero always. */
+  /** The Top 100 weights the device solves over `top100Windows`; zero always. */
   top100Weights: Top100Weight[];
+  /** The windows the device solves under a weight: one week where the list is absent. */
+  top100Windows?: WindowSize[];
   /** Chips playable this week according to the entry's captured chip states. */
   chips?: MemberChip[];
+}
+
+/** Whether the device solves a Top 100 weight over this window. */
+export function deviceWeightWindow(device: DeviceComputable | undefined, window: number): boolean {
+  return (
+    device !== undefined &&
+    (device.top100Windows ?? [1]).some((offered) => offered === window) &&
+    device.windows.some((offered) => offered === window)
+  );
 }
 
 export interface ComputableAdvice {
@@ -378,10 +389,9 @@ function withDeviceChoices(
   if (
     !device ||
     published.status === "declared-unavailable" ||
-    published.request.window !== 1 ||
+    !deviceWeightWindow(device, published.request.window) ||
     !isMemberStrategy(published.request.strategy) ||
     !device.strategies.includes(published.request.strategy) ||
-    !device.windows.includes(1) ||
     !linkKeepsDeviceChoices(searchParams)
   )
     return published;
@@ -389,8 +399,10 @@ function withDeviceChoices(
   const askedWeight = parseTop100(searchParams).weight;
   const weight = device.top100Weights.includes(askedWeight) ? askedWeight : published.top100.weight;
   const askedChip = parseChip(searchParams);
+  // A chip is the device's over one week only.
   const chip =
     published.request.strategy === "saf-puan" &&
+    published.request.window === 1 &&
     weight === 0 &&
     askedChip.chip !== null &&
     askedChip.chip !== "auto" &&
@@ -399,7 +411,10 @@ function withDeviceChoices(
       : published.chip.chip;
   // A kept-transfer value is the device's alone: a published answer was solved on the
   // capture's own values, so a link naming one is not listed until the device answers.
-  const carried = published.request.carriedValue !== undefined && published.path !== null;
+  const carried =
+    published.request.window === 1 &&
+    published.request.carriedValue !== undefined &&
+    published.path !== null;
   if (weight === published.top100.weight && chip === published.chip.chip && !carried)
     return published;
   return {
@@ -503,12 +518,12 @@ function withComputable(
     (published.evidence.available || word);
   const asked = parseTop100(searchParams).weight;
   const target: Top100Target = { strategy, window, rivalEntryId: null };
-  // A weight the device computes for the selected one-week strategy stands even where the
+  // A weight the device computes for the selected strategy and window stands even where the
   // service does not offer it; the selection then stays not listed until the device answers.
   const onDeviceWeight =
     isMemberStrategy(strategy) &&
     published.onDevice?.strategies.includes(strategy) === true &&
-    window === 1 &&
+    deviceWeightWindow(published.onDevice, window) &&
     !wordOn &&
     published.onDevice?.top100Weights.includes(asked) === true;
   const weight =
@@ -697,7 +712,7 @@ function resolveFromIndex(
   const onDeviceWeight =
     published100.weight === 0 &&
     top100Asked.weight !== 0 &&
-    window === 1 &&
+    deviceWeightWindow(onDevice, window) &&
     !switched &&
     onDevice?.top100Weights.includes(top100Asked.weight) === true;
   const top100 = onDeviceWeight

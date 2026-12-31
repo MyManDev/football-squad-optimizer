@@ -601,7 +601,8 @@ export function useDevicePlan(
             entry: solved,
             ...(request.preferences ? { preferences: request.preferences } : {}),
             chip,
-            top100Weight: selection.kind === "top100" ? selection.weight : 0,
+            top100Weight:
+              selection.kind === "top100" || selection.kind === "horizon" ? selection.weight : 0,
             ...(query !== null ? { calendar: query } : {}),
             ...(window !== null ? { window } : {}),
           });

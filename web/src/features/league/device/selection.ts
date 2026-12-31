@@ -11,19 +11,20 @@ import type { AdviceRequest } from "../advice/adviceClient";
 import type { EntrySquad } from "../types";
 import { oneWeekPreferences } from "./preferences";
 import { oneWeekBundle } from "./preferenceBundle";
-import { admittedHorizonWindows } from "./admission";
+import { admittedHorizonWindows, admittedTop100Windows } from "./admission";
 import { isDeviceChip, isDevicePlanEntry, type DeviceChip } from "./types";
 
 export type DeviceSelection =
   | { kind: "plain" }
   | { kind: "chip"; chip: DeviceChip }
   | { kind: "top100"; weight: number }
-  | { kind: "horizon"; window: 3 | 5 };
+  | { kind: "horizon"; window: 3 | 5; weight: number };
 
 /**
- * The longer window the device would solve for this request: the plain pure-points plan,
- * with no chip, no Top 100 weight, no rival, no preferences and nothing else switched on,
- * over a window the member block names. Null where it is the service's.
+ * The longer window the device would solve for this request: the pure-points plan, plain
+ * or under a Top 100 weight the capture's weeks carry, with no chip, no rival, no preferences
+ * and nothing else switched on, over a window the member block names. Null where it is the
+ * service's.
  */
 function horizonSelection(
   request: AdviceRequest,
@@ -40,13 +41,22 @@ function horizonSelection(
     request.strategy !== "saf-puan" ||
     (request.rivalEntryId ?? null) !== null ||
     (request.chip ?? null) !== null ||
-    (request.top100Weight ?? 0) !== 0 ||
     !isDevicePlanEntry(squad.device_plan) ||
     !admittedHorizonWindows(squad.device_plan).includes(window)
   ) {
     return null;
   }
-  return { kind: "horizon", window };
+  const weight = request.top100Weight ?? 0;
+  if (
+    weight !== 0 &&
+    !(
+      admittedTop100Windows(squad.device_plan).includes(window) &&
+      (squad.device_plan.top100_weights ?? []).includes(weight)
+    )
+  ) {
+    return null;
+  }
+  return { kind: "horizon", window, weight };
 }
 
 /**

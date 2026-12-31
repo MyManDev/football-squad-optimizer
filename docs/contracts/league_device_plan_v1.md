@@ -187,11 +187,22 @@ members' blocks name no window. `PUBLISH_DEVICE_HORIZON` turns the file off.
 | `windows` | The windows it supports: `[3]` or `[3, 5]`. |
 | `projection_horizon_fingerprint`, `post_processing_contract_version` | The projection the weeks were read from. |
 | `rules` | The member window policy as numbers: `max_transfers_per_gameweek` (1), `free_transfer_accrual` (1), `bench_weight`, `objective_weight_scale`, `horizon_discount_factor`, `banked_transfer_value_scaled` (0) and `acquisition_sell_on_fee`. |
-| `weeks[]` | One per gameweek from the capture's: `gameweek`, `discount_weight` (the week's integer weight on the objective) and `players`, one per table player in the table's order, each with `id`, `buy_tenths`, `expected_points`, `coefficients` and, where the projection states it, `appearance_probability`. |
+| `weeks[]` | One per gameweek from the capture's: `gameweek`, `discount_weight` (the week's integer weight on the objective) and `players`, one per table player in the table's order, each with `id`, `buy_tenths`, `expected_points`, `coefficients` and, where the projection states it, `appearance_probability`. Where the week has Top 100 counts, also `top100_scaled`: his points that week under each offered weight, on the integer scale, keyed by the weight as text. |
 
 The first week is the table's own week: its points and coefficients are the table's, player
 for player, and every week's `buy_tenths` is the table's. A page refuses a file that breaks
 either, or that names another capture, and asks the service instead.
+
+Since 31 December 2026 a longer window under a Top 100 weight is the device's too. The
+weighted points of a week are its points by the factor the service's weighted window uses
+(`advice_variants.weighted_horizon`): one factor per player in every week, so the first
+week's `top100_scaled` is the table's own. The device derives each week's coefficients from
+those integers by the server's bench rounding, solves the same problem on them, and states
+the plan on the base points: every week's total, the first week's rows and the gain against
+holding. It solves the member's own window first; the price is that window's total less the
+weighted one's, both net of hits over all the weeks and floored at zero, and a first-week
+move both windows make keeps the window's reason (`advise_window_with_top100`). A chip over
+a longer window is still the service's.
 
 ## Live entry inputs through the forwarder
 
@@ -347,7 +358,7 @@ newer price. Its later weeks keep their published points.
 | `sell_tenths` | Each held player's sale price in tenths, keyed by player id as text. Where the purchase prices were rebuilt, the game's selling rule on each player's purchase price at the capture's price; otherwise the current price less any per-player deduction the spending power takes. |
 | `purchase_tenths` | Present only where the purchase prices were rebuilt: what was paid for each held player, in tenths, keyed by player id as text. A page that reads a newer price applies the game's selling rule to it; at the capture's price the rule gives `sell_tenths`. Absent where the prices paid are not known, so no rule is applied to a fallback. |
 | `top100_weights` | Present where the shared document carries `rules.top100`: the weights it carries, so a page can offer them before it reads the document. |
-| `horizon` | Present where the publication wrote the capture's `horizon.json`: `{"windows": [3, 5]}`, the longer windows a page may ask the device for. A block built on the device from a forwarder bundle names them from the calendar instead (above). |
+| `horizon` | Present where the publication wrote the capture's `horizon.json`: `{"windows": [3, 5]}`, the longer windows a page may ask the device for, with `"top100": true` where those weeks state the weighted points, so a page can offer a weight over them. A block built on the device from a forwarder bundle names the windows from the calendar instead (above), and the weighted points where its table carries the weights. |
 
 ## What holds the two solvers together
 
@@ -364,6 +375,9 @@ recorded answers to still be the planner's and the service's; in
 the plain and chip answers, `rival.parity.test.ts` the rival answers and the refusal, and
 `top100.parity.test.ts` the weighted pure-points answers and the refused combinations, and
 `rivalTop100.parity.test.ts` the combined rival answers, prices, move reasons and refusals.
+`tests/unit/test_device_plan_horizon_top100.py` records the service's documents for a longer
+window under a weight in `horizons-top100.json`, and `horizonTop100.parity.test.ts` requires
+the device to return their objective, weeks, price and rows.
 `tests/unit/test_device_plan.py` rebuilds the problem from the two published documents
 alone and gets the plan the same build published. `planModel.chips.shipped.test.ts` solves
 every chip document of the committed tree on the device and requires what the tree

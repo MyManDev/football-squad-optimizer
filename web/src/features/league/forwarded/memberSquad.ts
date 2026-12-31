@@ -282,7 +282,9 @@ export function forwardedMemberSquad({
     const windows = longerWindows(calendar, table.gameweek);
     const devicePlan: DevicePlanEntry = {
       ...(top100 === undefined ? {} : { top100_weights: top100 }),
-      ...(windows.length === 0 ? {} : { horizon: { windows } }),
+      ...(windows.length === 0
+        ? {}
+        : { horizon: { windows, ...(top100 === undefined ? {} : { top100: true }) } }),
       held: held.squad.map((element) => row(element).id),
       bank_tenths: power.bank,
       free_transfers: Math.min(banked.count, cap),

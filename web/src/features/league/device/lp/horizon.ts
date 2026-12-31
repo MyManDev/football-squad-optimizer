@@ -1,5 +1,5 @@
 /** The plain captured-calendar horizon, with the server's weekly resource accounting. */
-import type { DevicePlanDocument, DevicePlanEntry } from "../types";
+import { benchCoefficient, type DevicePlanDocument, type DevicePlanEntry } from "../types";
 import { DevicePlanRefused } from "../solve/week";
 import { row, term, type LpProblem, type LpTerm } from "./problem";
 import { reduceHorizonPool } from "./reduce";
@@ -19,6 +19,8 @@ export interface HorizonPlayer {
   expected_points: number;
   coefficients: [number, number, number];
   appearance_probability?: number;
+  /** His points this week under each Top 100 weight, on the integer scale, by weight as text. */
+  top100_scaled?: Record<string, number>;
 }
 
 export interface HorizonInputs {
@@ -94,6 +96,33 @@ export function horizonInputs(document: DevicePlanDocument, window: 3 | 5): Hori
     }
   }
   return candidate;
+}
+
+/**
+ * The same window on the points a Top 100 weight chooses by: the table's and every week's
+ * coefficients from the weighted integers, by the server's bench rounding. Everything else
+ * is untouched, so the problem, its pool reduction and its tie-breaks are the plain window's
+ * on other points. Refused where a player or a week states no points at the weight.
+ */
+export function weightedHorizonDocument(
+  document: DevicePlanDocument,
+  window: 3 | 5,
+  weight: number,
+): DevicePlanDocument {
+  const inputs = horizonInputs(document, window);
+  const weighted = <T extends { top100_scaled?: Record<string, number> }>(player: T) => {
+    const scaled = player.top100_scaled?.[String(weight)];
+    if (scaled === undefined || !Number.isSafeInteger(scaled)) return fail();
+    const bench = benchCoefficient(scaled);
+    return { ...player, coefficients: [bench, scaled - bench, scaled] as [number, number, number] };
+  };
+  const horizon: HorizonInputs = {
+    ...inputs,
+    weeks: inputs.weeks.map((week, index) =>
+      index < window ? { ...week, players: week.players.map(weighted) } : week,
+    ),
+  };
+  return { ...document, players: document.players.map(weighted), horizon } as DevicePlanDocument;
 }
 
 export const horizonVariable = (family: string, week: number, player?: number) =>
