@@ -394,8 +394,15 @@
 }
 
 /* The privacy page's link: a quiet line of its own under the two switches. */
-.privacy {
+/* The two small links under the switches, on a row of their own: Hata bildir, then Gizlilik. */
+.footerLinks {
   flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+.privacy {
   display: flex;
   align-items: center;
   min-height: 24px;
