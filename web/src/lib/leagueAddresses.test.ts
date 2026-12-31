@@ -5,6 +5,7 @@ import {
   entryAddress,
   formerRulesAddress,
   GAMES_ADDRESS,
+  HOW_MANY_POINTS_ADDRESS,
   isGamesAddress,
   isLiveAddress,
   isLLMOptAddress,
@@ -185,6 +186,7 @@ describe("the games' addresses", () => {
     expect(PL_QUIZ_ADDRESS).toBe("/games/pl-quiz");
     expect(BLIND_CAPTAIN_ADDRESS).toBe("/games/blind-captain");
     expect(PL_HISTORY_ADDRESS).toBe("/games/pl-history");
+    expect(HOW_MANY_POINTS_ADDRESS).toBe("/games/how-many-points");
   });
 
   it("knows the games page and its games, with or without a closing slash", () => {
@@ -195,6 +197,7 @@ describe("the games' addresses", () => {
       "/games/pl-quiz/",
       "/games/blind-captain",
       "/games/pl-history",
+      "/games/how-many-points",
     ]) {
       expect(isGamesAddress(pathname)).toBe(true);
     }
