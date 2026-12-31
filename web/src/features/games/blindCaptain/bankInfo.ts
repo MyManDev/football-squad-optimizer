@@ -4,4 +4,4 @@
  * so a new bank changes these two lines with it.
  */
 export const CARD_SEASON = "2026-27";
-export const CARD_COUNT = 219;
+export const CARD_COUNT = 280;
