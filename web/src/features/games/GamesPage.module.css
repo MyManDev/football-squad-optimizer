@@ -28,7 +28,7 @@
 
 /* A game's board, dark in both palettes. A large character of the game's own stands behind
    its words (a question mark for the quiz, the captain's C for Kör Kaptan, the league's
-   first year for PL TARİHİ); the focus ring
+   first year for PL TARİHİ, a starting eleven's 11 for KAÇ PUAN?); the focus ring
    on it is the mark's colour, since the page's ink would not show. */
 .game {
   --color-focus: var(--color-mark);
@@ -54,6 +54,14 @@
   font-size: 210px;
   line-height: 1;
   color: var(--board-surface-2);
+}
+
+/* A name that fills its line would stand on the character, so the character stands lower,
+   measured from the board's foot: under the name on one line or on two, beside the sentence. */
+.game[data-mark-low]::after {
+  top: auto;
+  bottom: 96px;
+  font-size: 150px;
 }
 
 .game > * {

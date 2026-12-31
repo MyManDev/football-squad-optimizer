@@ -21,6 +21,7 @@ import {
   CHIP_FINDER_ADDRESS,
   GAMES_ADDRESS,
   HALF_TIME_ADDRESS,
+  HOW_MANY_POINTS_ADDRESS,
   PL_HISTORY_ADDRESS,
   PL_QUIZ_ADDRESS,
   REPORT_ADDRESS,
@@ -49,6 +50,7 @@ import {
   PrivacyPage,
   ReportPage,
   RoutePreload,
+  SquadPointsPage,
   UsageAdminPage,
   XrayPage,
 } from "./pages";
@@ -192,6 +194,7 @@ function LocalizedApp({ basename }: { basename: string }) {
                 <Route path={PL_QUIZ_ADDRESS} element={<PlQuizPage />} />
                 <Route path={BLIND_CAPTAIN_ADDRESS} element={<BlindCaptainPage />} />
                 <Route path={PL_HISTORY_ADDRESS} element={<PlHistoryPage />} />
+                <Route path={HOW_MANY_POINTS_ADDRESS} element={<SquadPointsPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path={REPORT_ADDRESS} element={<ReportPage />} />
                 {import.meta.env.VITE_ADVICE_API_ORIGIN && (

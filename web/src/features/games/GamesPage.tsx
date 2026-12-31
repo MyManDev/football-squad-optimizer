@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useLanguage } from "../../i18n/context";
 import {
   BLIND_CAPTAIN_ADDRESS,
+  HOW_MANY_POINTS_ADDRESS,
   PL_HISTORY_ADDRESS,
   PL_QUIZ_ADDRESS,
 } from "../../lib/leagueAddresses";
@@ -20,6 +21,8 @@ import { HISTORY_CATEGORIES } from "./plHistory/historyRules";
 import { BANK_QUESTION_COUNT, BANK_SEASON } from "./plQuiz/bankInfo";
 import { QUESTION_FORMATS, QUESTION_SECONDS, ROUND_SIZE } from "./plQuiz/quizRules";
 import { readBest } from "./plQuiz/quizStorage";
+import { SQUAD_COUNT, SQUAD_SEASON } from "./squadPoints/bankInfo";
+import { ROUND_BEST, ROUND_SIZE as SQUAD_ROUND_SIZE, SQUAD_SIZE } from "./squadPoints/squadRules";
 
 /** How many locked cards stand for the games still to come. */
 const LOCKED_CARDS = 2;
@@ -41,6 +44,7 @@ function LockIcon() {
 function GameBoard({
   id,
   mark,
+  low = false,
   tag,
   name,
   line,
@@ -52,6 +56,8 @@ function GameBoard({
   id: string;
   /** The large character that stands behind the board's words. */
   mark: string;
+  /** The character stands under the name, for a name that fills its line. */
+  low?: boolean;
   tag: string;
   name: string;
   line: string;
@@ -61,7 +67,12 @@ function GameBoard({
   children?: ReactNode;
 }) {
   return (
-    <section className={styles.game} aria-labelledby={id} data-mark={mark}>
+    <section
+      className={styles.game}
+      aria-labelledby={id}
+      data-mark={mark}
+      data-mark-low={low ? "" : undefined}
+    >
       <span className={styles.tag}>{tag}</span>
       <h2 id={id} className={styles.name}>
         {name}
@@ -85,8 +96,8 @@ function GameBoard({
 
 /**
  * The games page: PL QUIZ on its board, with the visitor's best score once they have one,
- * Kör Kaptan on the board under it, PL TARİHİ on the third, and the locked cards of the
- * games to come. It needs no league and no member, and reads nothing but this device's own
+ * Kör Kaptan on the board under it, PL TARİHİ on the third, KAÇ PUAN? on the fourth, and the
+ * locked cards of the games to come. It needs no league and no member, and reads nothing but this device's own
  * best score.
  */
 export function GamesPage() {
@@ -148,6 +159,21 @@ export function GamesPage() {
           [ROUND_SIZE, copy.statRound],
         ]}
         to={PL_HISTORY_ADDRESS}
+        start={copy.start}
+      />
+      <GameBoard
+        id="games-how-many-points"
+        mark="11"
+        low
+        tag={copy.newTag}
+        name={copy.pointsName}
+        line={copy.pointsLine(SQUAD_SEASON, SQUAD_COUNT)}
+        stats={[
+          [SQUAD_ROUND_SIZE, copy.statSquads],
+          [SQUAD_SIZE, copy.statPlayers],
+          [ROUND_BEST, copy.statPoints],
+        ]}
+        to={HOW_MANY_POINTS_ADDRESS}
         start={copy.start}
       />
       <h2 className={styles.soonTitle}>{copy.soon}</h2>

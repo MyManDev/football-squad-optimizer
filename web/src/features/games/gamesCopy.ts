@@ -11,7 +11,8 @@ import type { QuestionCategory } from "./plQuiz/quizRules";
  * (`plQuiz/questions.json`), each written in both languages. Kör Kaptan's card on the games
  * page is worded here; the game's own words are `blindCaptain/blindCaptainCopy.ts`. So is
  * PL TARİHİ's card: a round of it is played in the quiz's words, and what is the game's own
- * is `plHistory/plHistoryCopy.ts`.
+ * is `plHistory/plHistoryCopy.ts`. KAÇ PUAN?'s card and name are here too; its own words are
+ * `squadPoints/squadPointsCopy.ts`.
  */
 export interface GamesCopy {
   title: string;
@@ -38,6 +39,13 @@ export interface GamesCopy {
   statCategories: string;
   /** Under the figure of how many questions one round asks. */
   statRound: string;
+  /** KAÇ PUAN?'s name, and the one sentence on its card: the season and the bank's size. */
+  pointsName: string;
+  pointsLine: (season: string, squads: number) => string;
+  statSquads: string;
+  statPlayers: string;
+  /** Under the most points one round can bring. */
+  statPoints: string;
   soon: string;
   /** What a locked card is, said once for assistive technology where the page draws a lock. */
   locked: string;
@@ -99,6 +107,12 @@ const en: GamesCopy = {
     `${questions} questions since 1992, in ${categories} categories. Each round brings 10.`,
   statCategories: "categories",
   statRound: "questions a round",
+  pointsName: "HOW MANY POINTS?",
+  pointsLine: (season, squads) =>
+    `${squads} real starting elevens from the ${season} season. Guess what each one scored.`,
+  statSquads: "squads",
+  statPlayers: "players",
+  statPoints: "points",
   soon: "Coming soon",
   locked: "Locked",
   newGame: "New game",
@@ -164,6 +178,12 @@ const tr: GamesCopy = {
     `1992'den bugüne ${questions} soru, ${categories} kategori. Her elde 10'u gelir.`,
   statCategories: "kategori",
   statRound: "soru bir elde",
+  pointsName: "KAÇ PUAN?",
+  pointsLine: (season, squads) =>
+    `${season} sezonundan ${squads} gerçek ilk 11. Kaç puan aldığını tahmin et.`,
+  statSquads: "kadro",
+  statPlayers: "oyuncu",
+  statPoints: "puan",
   soon: "Yakında",
   locked: "Kilitli",
   newGame: "Yeni oyun",

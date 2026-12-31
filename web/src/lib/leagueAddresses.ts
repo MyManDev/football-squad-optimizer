@@ -26,6 +26,9 @@ export const BLIND_CAPTAIN_ADDRESS = `${GAMES_ADDRESS}/blind-captain`;
 /** PL TARİHİ, the third game: the league's history, played by category. */
 export const PL_HISTORY_ADDRESS = `${GAMES_ADDRESS}/pl-history`;
 
+/** KAÇ PUAN?, the fourth game: a real starting eleven, and a guess at what it scored. */
+export const HOW_MANY_POINTS_ADDRESS = `${GAMES_ADDRESS}/how-many-points`;
+
 /** Whether a path is the games page or one of its games, with or without a closing slash. */
 export function isGamesAddress(pathname: string): boolean {
   return /^\/games(?:\/|$)/.test(pathname);

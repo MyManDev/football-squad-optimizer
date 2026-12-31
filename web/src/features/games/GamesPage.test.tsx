@@ -10,6 +10,7 @@ import { GamesPage } from "./GamesPage";
 import { HISTORY_QUESTION_COUNT } from "./plHistory/bankInfo";
 import { BANK_QUESTION_COUNT, BANK_SEASON } from "./plQuiz/bankInfo";
 import { BEST_STORAGE_KEY } from "./plQuiz/quizStorage";
+import { SQUAD_COUNT, SQUAD_SEASON } from "./squadPoints/bankInfo";
 
 beforeEach(() => window.localStorage.clear());
 afterEach(() => {
@@ -87,12 +88,38 @@ describe.each(["tr", "en"] as const)("the games page in %s", (language) => {
     expect(board.queryByText(copy.best)).toBeNull();
   });
 
-  it("lists the three games in the order they opened", () => {
+  it("shows KAÇ PUAN? on the fourth board, with its three figures and the way in", () => {
+    mount(language);
+    const board = within(screen.getByRole("region", { name: copy.pointsName }));
+    expect(board.getByText(copy.newTag)).toBeInTheDocument();
+    expect(board.getByRole("heading", { level: 2, name: copy.pointsName })).toBeInTheDocument();
+    expect(board.getByText(copy.pointsLine(SQUAD_SEASON, SQUAD_COUNT))).toBeInTheDocument();
+    expect(board.getAllByRole("listitem").map((figure) => figure.textContent)).toEqual([
+      `5${copy.statSquads}`,
+      `11${copy.statPlayers}`,
+      `50${copy.statPoints}`,
+    ]);
+    expect(board.getByRole("link", { name: `${copy.start}: ${copy.pointsName}` })).toHaveAttribute(
+      "href",
+      "/games/how-many-points",
+    );
+    expect(board.queryByText(copy.best)).toBeNull();
+    // Its name fills the line, so the character behind the board stands under it.
+    const region = screen.getByRole("region", { name: copy.pointsName });
+    expect(region).toHaveAttribute("data-mark", "11");
+    expect(region).toHaveAttribute("data-mark-low");
+    expect(screen.getByRole("region", { name: copy.quizName })).not.toHaveAttribute(
+      "data-mark-low",
+    );
+  });
+
+  it("lists the four games in the order they opened", () => {
     mount(language);
     expect(screen.getAllByRole("heading", { level: 2 }).map((name) => name.textContent)).toEqual([
       copy.quizName,
       copy.captainName,
       copy.historyName,
+      copy.pointsName,
       copy.soon,
     ]);
   });
@@ -119,11 +146,12 @@ describe.each(["tr", "en"] as const)("the games page in %s", (language) => {
       expect(card.querySelector("a, button")).toBeNull();
     }
     expect(screen.getByText(copy.comingLine)).toBeInTheDocument();
-    // Three games are open, so three links lead into a game.
+    // Four games are open, so four links lead into a game.
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/games/pl-quiz",
       "/games/blind-captain",
       "/games/pl-history",
+      "/games/how-many-points",
     ]);
   });
 });
@@ -136,11 +164,11 @@ describe("the games page's words", () => {
     const { container } = mount();
     expect(
       screen.getAllByRole("link", { name: new RegExp(`^${GAMES_COPY.tr.start}: `) }),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
     expect(container.querySelector(".best")).toBeNull();
   });
 
-  it("carry no per cent sign, no em dash and no word of a game that is not there", () => {
+  it("carry no per cent sign and no em dash, and guess only on the card of the guessing game", () => {
     const words = JSON.stringify([
       GAMES_COPY,
       GAMES_COPY.tr.quizLine("2026-27", 100),
@@ -150,9 +178,15 @@ describe("the games page's words", () => {
       GAMES_COPY.tr.historyLine(400, 6),
       GAMES_COPY.en.historyLine(400, 6),
     ]);
-    expect(words).not.toContain("%");
-    expect(words).not.toContain("\u2014");
-    expect(words).not.toMatch(/tahmin|predict/i);
+    const guessing = [
+      GAMES_COPY.tr.pointsLine("2026-27", 300),
+      GAMES_COPY.en.pointsLine("2026-27", 300),
+    ];
+    expect(words + guessing.join("")).not.toContain("%");
+    expect(words + guessing.join("")).not.toContain("\u2014");
+    expect(words).not.toMatch(/tahmin|predict|guess/i);
+    expect(guessing[0]).toContain("tahmin et");
+    expect(guessing[1]).toContain("Guess");
   });
 
   it("say the same things in both languages", () => {
