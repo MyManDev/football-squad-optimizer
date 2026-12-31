@@ -1,10 +1,22 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { useLanguage } from "../../i18n/context";
-import { PL_QUIZ_ADDRESS } from "../../lib/leagueAddresses";
+import {
+  BLIND_CAPTAIN_ADDRESS,
+  PL_HISTORY_ADDRESS,
+  PL_QUIZ_ADDRESS,
+} from "../../lib/leagueAddresses";
+import { CARD_COUNT, CARD_SEASON } from "./blindCaptain/bankInfo";
+import {
+  CANDIDATE_COUNT,
+  CAPTAIN_MULTIPLIER,
+  ROUND_SIZE as CAPTAIN_ROUND_SIZE,
+} from "./blindCaptain/captainRules";
 import { GAMES_COPY } from "./gamesCopy";
 import styles from "./GamesPage.module.css";
+import { HISTORY_QUESTION_COUNT } from "./plHistory/bankInfo";
+import { HISTORY_CATEGORIES } from "./plHistory/historyRules";
 import { BANK_QUESTION_COUNT, BANK_SEASON } from "./plQuiz/bankInfo";
 import { QUESTION_FORMATS, QUESTION_SECONDS, ROUND_SIZE } from "./plQuiz/quizRules";
 import { readBest } from "./plQuiz/quizStorage";
@@ -23,9 +35,59 @@ function LockIcon() {
 }
 
 /**
- * The games page: PL QUIZ on its board, with the visitor's best score once they have one, and
- * the locked cards of the games to come. It needs no league and no member, and reads nothing
- * but this device's own best score.
+ * One open game on its board: its name, one sentence, three figures and the way in. The
+ * link is named after the game it starts, where the page prints the one word on each board.
+ */
+function GameBoard({
+  id,
+  mark,
+  tag,
+  name,
+  line,
+  stats,
+  to,
+  start,
+  children,
+}: {
+  id: string;
+  /** The large character that stands behind the board's words. */
+  mark: string;
+  tag: string;
+  name: string;
+  line: string;
+  stats: readonly (readonly [figure: number, label: string])[];
+  to: string;
+  start: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section className={styles.game} aria-labelledby={id} data-mark={mark}>
+      <span className={styles.tag}>{tag}</span>
+      <h2 id={id} className={styles.name}>
+        {name}
+      </h2>
+      <p className={styles.line}>{line}</p>
+      <ul className={styles.stats}>
+        {stats.map(([figure, label]) => (
+          <li key={label}>
+            <b>{figure}</b>
+            {label}
+          </li>
+        ))}
+      </ul>
+      {children}
+      <Link to={to} className={styles.start} aria-label={`${start}: ${name}`}>
+        {start}
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * The games page: PL QUIZ on its board, with the visitor's best score once they have one,
+ * Kör Kaptan on the board under it, PL TARİHİ on the third, and the locked cards of the
+ * games to come. It needs no league and no member, and reads nothing but this device's own
+ * best score.
  */
 export function GamesPage() {
   const { language } = useLanguage();
@@ -37,26 +99,20 @@ export function GamesPage() {
         <h1 className={styles.title}>{copy.title}</h1>
         <p className={styles.lede}>{copy.lede}</p>
       </header>
-      <section className={styles.game} aria-labelledby="games-pl-quiz">
-        <span className={styles.tag}>{copy.newTag}</span>
-        <h2 id="games-pl-quiz" className={styles.name}>
-          {copy.quizName}
-        </h2>
-        <p className={styles.line}>{copy.quizLine(BANK_SEASON, BANK_QUESTION_COUNT)}</p>
-        <ul className={styles.stats}>
-          <li>
-            <b>{ROUND_SIZE}</b>
-            {copy.statQuestions}
-          </li>
-          <li>
-            <b>{QUESTION_FORMATS.length}</b>
-            {copy.statFormats}
-          </li>
-          <li>
-            <b>{QUESTION_SECONDS}</b>
-            {copy.statSeconds}
-          </li>
-        </ul>
+      <GameBoard
+        id="games-pl-quiz"
+        mark="?"
+        tag={copy.newTag}
+        name={copy.quizName}
+        line={copy.quizLine(BANK_SEASON, BANK_QUESTION_COUNT)}
+        stats={[
+          [ROUND_SIZE, copy.statQuestions],
+          [QUESTION_FORMATS.length, copy.statFormats],
+          [QUESTION_SECONDS, copy.statSeconds],
+        ]}
+        to={PL_QUIZ_ADDRESS}
+        start={copy.start}
+      >
         {best !== null ? (
           <p className={styles.best}>
             {copy.best}{" "}
@@ -65,10 +121,35 @@ export function GamesPage() {
             </b>
           </p>
         ) : null}
-        <Link to={PL_QUIZ_ADDRESS} className={styles.start}>
-          {copy.start}
-        </Link>
-      </section>
+      </GameBoard>
+      <GameBoard
+        id="games-blind-captain"
+        mark="C"
+        tag={copy.newTag}
+        name={copy.captainName}
+        line={copy.captainLine(CARD_SEASON, CARD_COUNT)}
+        stats={[
+          [CAPTAIN_ROUND_SIZE, copy.statCards],
+          [CANDIDATE_COUNT, copy.statCandidates],
+          [CAPTAIN_MULTIPLIER, copy.statCaptain],
+        ]}
+        to={BLIND_CAPTAIN_ADDRESS}
+        start={copy.start}
+      />
+      <GameBoard
+        id="games-pl-history"
+        mark="92"
+        tag={copy.newTag}
+        name={copy.historyName}
+        line={copy.historyLine(HISTORY_QUESTION_COUNT, HISTORY_CATEGORIES.length)}
+        stats={[
+          [HISTORY_QUESTION_COUNT, copy.statQuestions],
+          [HISTORY_CATEGORIES.length, copy.statCategories],
+          [ROUND_SIZE, copy.statRound],
+        ]}
+        to={PL_HISTORY_ADDRESS}
+        start={copy.start}
+      />
       <h2 className={styles.soonTitle}>{copy.soon}</h2>
       <ul className={styles.soon}>
         {Array.from({ length: LOCKED_CARDS }, (_, index) => (
