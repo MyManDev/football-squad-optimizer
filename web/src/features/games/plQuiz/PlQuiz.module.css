@@ -379,6 +379,17 @@
   align-self: center;
 }
 
+/* A line of the game's own under the tag, such as the category the round was played in. */
+.note {
+  margin: 0;
+  color: var(--board-muted);
+  font-family: var(--font-poster);
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .big {
   margin: 0;
   font-family: var(--font-mono);

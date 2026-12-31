@@ -6,6 +6,11 @@
  * game then plays from questions it knows are complete in both languages. A document that
  * fails is refused whole, with the first fault named, and the page shows that it could not
  * load.
+ *
+ * A question is the same thing in every quiz game; what differs is the vocabulary of its
+ * categories and the bank's own header. `readQuestions` is the part every game shares: it
+ * takes the categories a game knows. `readQuestionBank` is PL QUIZ's own, with its season
+ * and its gameweek.
  */
 import {
   OPTION_COUNT,
@@ -24,10 +29,11 @@ export interface QuestionText {
   options: readonly string[];
 }
 
-export interface Question {
+/** A question of a game whose categories are `Category`; PL QUIZ's own where none is named. */
+export interface Question<Category extends string = QuestionCategory> {
   id: string;
   format: QuestionFormat;
-  category: QuestionCategory;
+  category: Category;
   /** The right option's place in `options`, counted from zero, the same in both languages. */
   answer: number;
   /** The options are shown in the order written, such as numbers that rise. */
@@ -88,14 +94,18 @@ function readText(value: unknown, format: QuestionFormat, at: string): QuestionT
   return { question: value.question, clues, options };
 }
 
-function readQuestion(value: unknown, index: number): Question {
+function readQuestion<Category extends string>(
+  value: unknown,
+  index: number,
+  categories: readonly Category[],
+): Question<Category> {
   const place = `questions[${index}]`;
   if (!isRecord(value)) throw new QuestionBankError(`${place} is not a question`);
   if (!isWords(value.id)) throw new QuestionBankError(`${place}.id is empty`);
   const at = `question ${value.id}`;
   const format = QUESTION_FORMATS.find((known) => known === value.format);
   if (format === undefined) throw new QuestionBankError(`${at}: unknown format`);
-  const category = QUESTION_CATEGORIES.find((known) => known === value.category);
+  const category = categories.find((known) => known === value.category);
   if (category === undefined) throw new QuestionBankError(`${at}: unknown category`);
   if (typeof value.keep_order !== "boolean") {
     throw new QuestionBankError(`${at}: keep_order is not true or false`);
@@ -117,20 +127,19 @@ function readQuestion(value: unknown, index: number): Question {
 }
 
 /**
- * The document as a question bank, or a `QuestionBankError` naming its first fault: a
- * missing field, a format or category the game does not know, the wrong number of options
- * for a format, an answer outside the options, an id used twice, or fewer questions than one
- * round takes.
+ * A document's list as the questions of a game that knows `categories`, or a
+ * `QuestionBankError` naming its first fault: a missing field, a format or category the game
+ * does not know, the wrong number of options for a format, an answer outside the options, an
+ * id used twice, or fewer questions than one round takes.
  */
-export function readQuestionBank(document: unknown): QuestionBank {
-  if (!isRecord(document)) throw new QuestionBankError("the bank is not an object");
-  if (!isWords(document.season)) throw new QuestionBankError("season is empty");
-  const through = document.through_gameweek;
-  if (typeof through !== "number" || !Number.isInteger(through) || through < 1) {
-    throw new QuestionBankError("through_gameweek is not a gameweek");
-  }
-  if (!Array.isArray(document.questions)) throw new QuestionBankError("questions is not a list");
-  const questions = (document.questions as unknown[]).map(readQuestion);
+export function readQuestions<Category extends string>(
+  list: unknown,
+  categories: readonly Category[],
+): Question<Category>[] {
+  if (!Array.isArray(list)) throw new QuestionBankError("questions is not a list");
+  const questions = (list as unknown[]).map((value, index) =>
+    readQuestion(value, index, categories),
+  );
   if (questions.length < ROUND_SIZE) {
     throw new QuestionBankError(`the bank holds fewer than ${ROUND_SIZE} questions`);
   }
@@ -139,5 +148,25 @@ export function readQuestionBank(document: unknown): QuestionBank {
     if (ids.has(id)) throw new QuestionBankError(`question ${id}: the id is used twice`);
     ids.add(id);
   }
+  return questions;
+}
+
+/** Whether a document is an object a bank's header can be read from. */
+export function isBankDocument(document: unknown): document is Record<string, unknown> {
+  return isRecord(document);
+}
+
+/**
+ * The document as PL QUIZ's question bank, or a `QuestionBankError` naming its first fault:
+ * a header without its season or its gameweek, or any fault `readQuestions` names.
+ */
+export function readQuestionBank(document: unknown): QuestionBank {
+  if (!isRecord(document)) throw new QuestionBankError("the bank is not an object");
+  if (!isWords(document.season)) throw new QuestionBankError("season is empty");
+  const through = document.through_gameweek;
+  if (typeof through !== "number" || !Number.isInteger(through) || through < 1) {
+    throw new QuestionBankError("through_gameweek is not a gameweek");
+  }
+  const questions = readQuestions(document.questions, QUESTION_CATEGORIES);
   return { season: document.season, through_gameweek: through, questions };
 }
