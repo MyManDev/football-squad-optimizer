@@ -1,5 +1,5 @@
-/* The games page: its title, PL QUIZ on a board and the locked cards of the games to come.
-   One narrow column, set for a phone and no wider on a desktop. */
+/* The games page: its title, each open game on a board and the locked cards of the games to
+   come. One narrow column, set for a phone and no wider on a desktop. */
 .page {
   display: flex;
   flex-direction: column;
@@ -26,8 +26,9 @@
   color: var(--color-text-muted);
 }
 
-/* The quiz's board, dark in both palettes. A large question mark stands behind its words;
-   the focus ring on it is the mark's colour, since the page's ink would not show. */
+/* A game's board, dark in both palettes. A large character of the game's own stands behind
+   its words (a question mark for the quiz, the captain's C for Kör Kaptan); the focus ring
+   on it is the mark's colour, since the page's ink would not show. */
 .game {
   --color-focus: var(--color-mark);
 
@@ -44,7 +45,7 @@
 }
 
 .game::after {
-  content: "?";
+  content: attr(data-mark);
   position: absolute;
   top: -34px;
   right: -6px;

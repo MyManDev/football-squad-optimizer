@@ -17,6 +17,7 @@ import {
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import {
+  BLIND_CAPTAIN_ADDRESS,
   CHIP_FINDER_ADDRESS,
   GAMES_ADDRESS,
   HALF_TIME_ADDRESS,
@@ -30,6 +31,7 @@ import { IdentifiedShell } from "./IdentifiedShell";
 import { MEMBER_PAGES, memberRoutes } from "./memberRoutes";
 import { OwnReminderPage } from "./OwnReminderPage";
 import {
+  BlindCaptainPage,
   ChipFinderPage,
   ContributePage,
   FixturesPage,
@@ -186,6 +188,7 @@ function LocalizedApp({ basename }: { basename: string }) {
                 {/* The games: open to anyone, with no league and no member step. */}
                 <Route path={GAMES_ADDRESS} element={<GamesPage />} />
                 <Route path={PL_QUIZ_ADDRESS} element={<PlQuizPage />} />
+                <Route path={BLIND_CAPTAIN_ADDRESS} element={<BlindCaptainPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path={REPORT_ADDRESS} element={<ReportPage />} />
                 {import.meta.env.VITE_ADVICE_API_ORIGIN && (

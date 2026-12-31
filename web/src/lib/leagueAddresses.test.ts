@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BLIND_CAPTAIN_ADDRESS,
   entryAddress,
   formerRulesAddress,
   GAMES_ADDRESS,
@@ -181,10 +182,17 @@ describe("the games' addresses", () => {
   it("puts each game under the games page", () => {
     expect(GAMES_ADDRESS).toBe("/games");
     expect(PL_QUIZ_ADDRESS).toBe("/games/pl-quiz");
+    expect(BLIND_CAPTAIN_ADDRESS).toBe("/games/blind-captain");
   });
 
   it("knows the games page and its games, with or without a closing slash", () => {
-    for (const pathname of ["/games", "/games/", "/games/pl-quiz", "/games/pl-quiz/"]) {
+    for (const pathname of [
+      "/games",
+      "/games/",
+      "/games/pl-quiz",
+      "/games/pl-quiz/",
+      "/games/blind-captain",
+    ]) {
       expect(isGamesAddress(pathname)).toBe(true);
     }
     for (const pathname of ["/", "/game", "/gamesmanship", "/league/7/games", "/fixtures"]) {
