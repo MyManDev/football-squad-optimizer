@@ -7,3 +7,4 @@ src/fixtures/device-plan/instances.json
 src/fixtures/chip-forecast/cases.json
 e2e/replay/*.json
 src/features/games/plQuiz/questions.json
+src/features/games/blindCaptain/cards.json

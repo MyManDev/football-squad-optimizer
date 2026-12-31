@@ -8,7 +8,8 @@ import type { QuestionCategory } from "./plQuiz/quizRules";
  * It lives beside the pages that read it, so it loads with their chunks and not with every
  * first visit. The honesty sweep (`i18n/messagesNoProbability.test.ts`) walks it entry by
  * entry, functions called. The questions themselves are not here: they are the bank's
- * (`plQuiz/questions.json`), each written in both languages.
+ * (`plQuiz/questions.json`), each written in both languages. Kör Kaptan's card on the games
+ * page is worded here; the game's own words are `blindCaptain/blindCaptainCopy.ts`.
  */
 export interface GamesCopy {
   title: string;
@@ -22,6 +23,13 @@ export interface GamesCopy {
   statSeconds: string;
   best: string;
   start: string;
+  /** Kör Kaptan's name, and the one sentence on its card: the season and the bank's size. */
+  captainName: string;
+  captainLine: (season: string, cards: number) => string;
+  statCards: string;
+  statCandidates: string;
+  /** Under the figure the armband multiplies a score by. */
+  statCaptain: string;
   soon: string;
   /** What a locked card is, said once for assistive technology where the page draws a lock. */
   locked: string;
@@ -72,6 +80,12 @@ const en: GamesCopy = {
   statSeconds: "seconds",
   best: "Your best score",
   start: "Start",
+  captainName: "Blind Captain",
+  captainLine: (season, cards) =>
+    `${cards} cards from real gameweeks of the ${season} season. Each round brings 5.`,
+  statCards: "cards",
+  statCandidates: "candidates",
+  statCaptain: "times the points",
   soon: "Coming soon",
   locked: "Locked",
   newGame: "New game",
@@ -126,6 +140,12 @@ const tr: GamesCopy = {
   statSeconds: "saniye",
   best: "En iyi skorun",
   start: "Başla",
+  captainName: "Kör Kaptan",
+  captainLine: (season, cards) =>
+    `${season} sezonunun gerçek haftalarından ${cards} kart. Her elde 5'i gelir.`,
+  statCards: "kart",
+  statCandidates: "aday",
+  statCaptain: "kat puan",
   soon: "Yakında",
   locked: "Kilitli",
   newGame: "Yeni oyun",
