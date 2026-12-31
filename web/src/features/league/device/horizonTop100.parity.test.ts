@@ -170,6 +170,7 @@ it("offers a weight over a longer window where the member block says the weeks c
     kind: "horizon",
     window: 3,
     weight: 50,
+    chip: null,
   });
   // A weight the table does not carry, a chip beside the weight, and weeks without the
   // weighted points all stay the service's.

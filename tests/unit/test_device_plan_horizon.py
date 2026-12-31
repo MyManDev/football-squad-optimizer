@@ -50,8 +50,14 @@ FIXTURE = Path(__file__).resolve().parents[2] / "web/src/fixtures/device-plan/ho
 SEASON = "2026-27"
 
 
-def horizon_world(root: Path, *, scale: bool = False) -> dict[str, Any]:
-    """No archive, no historical panel: every row belongs to the synthetic live season."""
+def horizon_world(
+    root: Path, *, scale: bool = False, chips: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """No archive, no historical panel: every row belongs to the synthetic live season.
+
+    ``chips`` replaces the season's chip rules, for a world where every chip can be played
+    in the decided week.
+    """
 
     events = [
         {
@@ -65,7 +71,11 @@ def horizon_world(root: Path, *, scale: bool = False) -> dict[str, Any]:
     calendar = json.loads(_calendar(gameweeks=tuple(range(1, 7))))
     calendar = [row for row in calendar if not (row["event"] == 4 and row["team_h"] == 3)]
     calendar.append({**calendar[0], "id": 90, "event": 3, "team_h": 1, "team_a": 6})
-    bootstrap = _bootstrap(events=events, elements=_elements(start_prices=True))
+    bootstrap = _bootstrap(
+        events=events,
+        elements=_elements(start_prices=True),
+        **({} if chips is None else {"chips": chips}),
+    )
     extra_points: dict[int, float] = {}
     if scale:
         payload = json.loads(bootstrap)
