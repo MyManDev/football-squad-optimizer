@@ -45,13 +45,13 @@ export function LeagueMemberPage() {
   return <module.LeagueMemberPage />;
 }
 
-type LivePageModule = typeof import("../features/league/live/LivePage");
+type LivePageModule = typeof import("../features/league/pages/LivePage");
 let livePage: Promise<LivePageModule> | null = null;
 
 /** LIVE's code, its own chunk, loaded once and read with `use` as the member page's is. */
 function loadLivePage(): Promise<LivePageModule> {
   if (livePage === null) {
-    const loading = import("../features/league/live/LivePage");
+    const loading = import("../features/league/pages/LivePage");
     livePage = loading;
     void loading.then((module) => {
       Object.assign(loading, { status: "fulfilled", value: module });
@@ -90,12 +90,12 @@ export function RoutePreload() {
   return null;
 }
 export const ForwardedLeaguePage = lazy(() =>
-  import("../features/league/forwarded/ForwardedLeaguePage").then((m) => ({
+  import("../features/league/pages/ForwardedLeaguePage").then((m) => ({
     default: m.ForwardedLeaguePage,
   })),
 );
 export const ForwardedMemberGate = lazy(() =>
-  import("../features/league/forwarded/ForwardedMemberGate").then((m) => ({
+  import("../features/league/pages/ForwardedMemberGate").then((m) => ({
     default: m.ForwardedMemberGate,
   })),
 );

@@ -31,11 +31,11 @@ import { useEffect, useId, useRef, type RefObject } from "react";
 
 import { Badge } from "../../../design/components/Badge";
 import { useLanguage } from "../../../i18n/context";
-import type { AdviceRequest } from "./adviceClient";
-import { COMPUTE_COPY, failureSentence, jobStanding, jobWorkersLine } from "./computeCopy";
+import type { AdviceRequest } from "../advice/adviceClient";
+import { COMPUTE_COPY, failureSentence, jobStanding, jobWorkersLine } from "../advice/computeCopy";
 import { DeviceProgressPanel } from "../device/DeviceProgressPanel";
 import { computesOnDevice, deviceEndedWithoutPlan, type DevicePlan } from "../device/useDevicePlan";
-import type { AdviceJob, WaitingPhase } from "./adviceJob";
+import type { AdviceJob, WaitingPhase } from "../advice/adviceJob";
 import styles from "./AdviceRequestPanel.module.css";
 
 /**

@@ -13,9 +13,9 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES, type Language } from "../../../i18n/messages";
 import type { DevicePlan } from "../device/useDevicePlan";
 import { AdviceRequestPanel, type ComputeService } from "./AdviceRequestPanel";
-import type { AdviceRequest } from "./adviceClient";
-import { COMPUTE_COPY } from "./computeCopy";
-import type { AdviceJob, ComputePhase, EarlierAnswer, WaitingPhase } from "./adviceJob";
+import type { AdviceRequest } from "../advice/adviceClient";
+import { COMPUTE_COPY } from "../advice/computeCopy";
+import type { AdviceJob, ComputePhase, EarlierAnswer, WaitingPhase } from "../advice/adviceJob";
 
 afterEach(cleanup);
 

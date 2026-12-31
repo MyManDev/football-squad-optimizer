@@ -13,7 +13,7 @@ import { LeagueGate } from "../features/league/pages/LeagueGate";
 import {
   ForwardedLeagueHome,
   ForwardedLeagueStep,
-} from "../features/league/forwarded/ForwardedLeagueStep";
+} from "../features/league/pages/ForwardedLeagueStep";
 import { useLanguage } from "../i18n/context";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import {

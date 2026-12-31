@@ -48,20 +48,20 @@ import type { ForwarderResult, LiveReason } from "../forwarder/client";
 import type { FplEntryBundle, FplH2hMatches } from "../forwarder/documents";
 import { LeagueContext } from "../LeagueContext";
 import type { EntrySquad, LeagueViewEnvelope } from "../types";
-import { advanceRecap, liveBoard } from "./liveBoard";
-import { liveDuel } from "./liveDuel";
+import { advanceRecap, liveBoard } from "../live/liveBoard";
+import { liveDuel } from "../live/liveDuel";
 import { LivePage } from "./LivePage";
-import { signedWhole } from "./liveFormat";
-import { forgetLooks, keepLook, readLook } from "./liveLooks";
-import { APPEAR, FLASH, forgetLiveMotion, lookKey, lookOf } from "./liveMotion";
-import type { LiveForwarder } from "./liveSources";
-import { WIDE_QUERY } from "./useWide";
+import { signedWhole } from "../live/liveFormat";
+import { forgetLooks, keepLook, readLook } from "../live/liveLooks";
+import { APPEAR, FLASH, forgetLiveMotion, lookKey, lookOf } from "../live/liveMotion";
+import type { LiveForwarder } from "../live/liveSources";
+import { WIDE_QUERY } from "../live/useWide";
 
 // The week is being played unless a test says otherwise: the gate itself is `livePhase`'s,
 // tested in liveWindow.test.ts, and the state it opens is tested under "outside a played week".
 const ON: LivePhase = { on: true, nextGameweek: null, nextKickoff: null, changesIn: null };
 const phase = vi.hoisted(() => ({ current: null as LivePhase | null }));
-vi.mock("./useLivePhase", () => ({ useLivePhase: () => phase.current ?? ON }));
+vi.mock("../live/useLivePhase", () => ({ useLivePhase: () => phase.current ?? ON }));
 
 beforeEach(() => {
   // Static boards open after the last fixture. Follow and live-light cases set their own match time.

@@ -18,10 +18,10 @@ import type { DevicePlanTableRef } from "../directory";
 import type { FplPlayer } from "../forwarder/documents";
 import { useCaptureTable } from "../forwarded/useForwardedReads";
 import { leagueKeys } from "../queries";
-import { newerThanCapture } from "./capture";
-import type { Read } from "./livePlayers";
-import { withLivePlayers } from "./liveTable";
-import { useLivePlayers } from "./useLivePlayers";
+import { newerThanCapture } from "../livePlayers/capture";
+import type { Read } from "../livePlayers/livePlayers";
+import { withLivePlayers } from "../livePlayers/liveTable";
+import { useLivePlayers } from "../livePlayers/useLivePlayers";
 
 export interface PlayerTableDependencies {
   /** The clock; the page's own unless a test injects one. */

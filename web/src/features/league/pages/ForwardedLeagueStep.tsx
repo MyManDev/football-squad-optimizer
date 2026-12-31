@@ -21,15 +21,15 @@ import { EmptyState } from "../../../design/components/EmptyState";
 import { useLanguage } from "../../../i18n/context";
 import { arrivedToPick } from "../../../lib/leagueAddresses";
 import { LeagueContext } from "../LeagueContext";
-import { MemberGate } from "../pages/MemberGate";
-import { useForwardedLeague } from "./ForwardedLeagueContext";
-import { newestDeviceTable } from "./reads";
+import { MemberGate } from "./MemberGate";
+import { useForwardedLeague } from "../forwarded/ForwardedLeagueContext";
+import { newestDeviceTable } from "../forwarded/reads";
 import {
   useCaptureTable,
   useDirectory,
   useForwardedStandings,
   useLongTable,
-} from "./useForwardedReads";
+} from "../forwarded/useForwardedReads";
 
 export function ForwardedLeagueStep({
   children,

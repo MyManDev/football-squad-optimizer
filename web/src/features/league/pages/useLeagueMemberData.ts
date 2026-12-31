@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import type { ComputeService } from "../advice/AdviceRequestPanel";
+import type { ComputeService } from "./AdviceRequestPanel";
 import {
   capabilitiesForPage,
   publicEntryCapabilities,

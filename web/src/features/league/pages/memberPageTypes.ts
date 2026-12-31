@@ -1,6 +1,6 @@
 import type { MemberTool } from "../../../lib/leagueAddresses";
 import type { FixturesPayload } from "../../fixtures/types";
-import type { ComputeService } from "../advice/AdviceRequestPanel";
+import type { ComputeService } from "./AdviceRequestPanel";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { PublishedAdviceStatus } from "../advice/adviceSelection";
