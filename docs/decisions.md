@@ -345,3 +345,18 @@ Reason: the owner wants any league to work as his own does, and the longer plans
 service nothing however many leagues ask for them.
 
 Source: the owner's answers of 31 December.
+
+## 2026-12-31: A Top 100 weight over three or five weeks is solved on the device
+
+Decision: a three- or five-week plan under a Top 100 weight is solved on the member's own
+device, in every league. The capture's weeks state each player's points under each weight,
+and the device returns the service's document for the same window and weight: the plan
+chosen on the weighted points, stated on the base ones, and priced against the member's own
+window. The device's ceilings cover both solves, and the service still answers where a
+device does not finish and a service exists. A chip over a longer window stays the
+service's until the device returns the service's answer for it too.
+
+Reason: the owner asked for the longer plans with a chip and with Top 100 on the device.
+The bar for moving one is the service's own answer, reproduced.
+
+Source: the owner's answers of 31 December; `tests/unit/test_device_plan_horizon_top100.py`.

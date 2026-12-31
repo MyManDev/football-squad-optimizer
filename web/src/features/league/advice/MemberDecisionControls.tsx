@@ -40,6 +40,7 @@ import { CHIP_NAMES } from "../chipShape";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import {
   type DeviceComputable,
+  deviceWeightWindow,
   EVIDENCE_PARAMETER,
   resolvePublishedAdvice,
 } from "./adviceSelection";
@@ -115,11 +116,11 @@ export function MemberDecisionControls({
   // A setting exists wherever the producer solved one for the plan's window.
   const top100Applies = top100.available && top100.offered.length > 1;
   const top100Service = (computable?.top100Weights.length ?? 0) > 1;
-  // The device solves a weight for the one-week pure-points plan only.
+  // The device solves a weight for the pure-points plan, over the windows it names.
   const top100Device =
     isMemberStrategy(strategy) &&
     onDevice?.strategies.includes(strategy) === true &&
-    windowSize === 1 &&
+    deviceWeightWindow(onDevice, windowSize) &&
     (onDevice.top100Weights.length ?? 0) > 1;
   const top100Computable = top100Service || top100Device;
   const weightSelectable = (weight: number) =>

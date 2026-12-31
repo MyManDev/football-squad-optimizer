@@ -12,3 +12,11 @@ const admittedWindows: readonly (3 | 5)[] = [3, 5];
 export function admittedHorizonWindows(entry: DevicePlanEntry): Array<3 | 5> {
   return deviceHorizonWindows(entry).filter((window) => admittedWindows.includes(window));
 }
+
+/**
+ * The longer windows the device solves under a Top 100 weight: the admitted ones, where the
+ * capture's weeks state the weighted points (the owner's of 31 December 2026).
+ */
+export function admittedTop100Windows(entry: DevicePlanEntry): Array<3 | 5> {
+  return entry.horizon?.top100 === true ? admittedHorizonWindows(entry) : [];
+}

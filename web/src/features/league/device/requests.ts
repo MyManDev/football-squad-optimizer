@@ -15,6 +15,7 @@ import { solveHorizon } from "./solve/horizon";
 import { DevicePlanRefused, solvePlan } from "./solve/week";
 import { gainVsNoChip, weekPoints } from "./strategies/chips";
 import { solveTop100 } from "./strategies/top100";
+import { solveHorizonTop100 } from "./strategies/top100Window";
 import type { DeviceChip, DevicePlanAnswer, DevicePlanDocument, DevicePlanEntry } from "./types";
 
 export interface DevicePlanRequest {
@@ -37,7 +38,8 @@ export interface DevicePlanRequest {
   calendar?: CalendarQuery;
   /**
    * A longer window: the plain plan over three or five weeks, on the weeks the document
-   * carries under `horizon` (`horizonFile.ts`). It combines with nothing else.
+   * carries under `horizon` (`horizonFile.ts`). It combines with a Top 100 weight and with
+   * nothing else.
    */
   window?: 3 | 5;
 }
@@ -73,7 +75,6 @@ export function solveRequest(
     if (
       (window !== 3 && window !== 5) ||
       chip !== null ||
-      top100Weight ||
       calendar ||
       preferences ||
       preferenceBundle ||
@@ -82,7 +83,9 @@ export function solveRequest(
       priorityMain
     )
       throw new DevicePlanRefused("unsupported horizon selection", "plan");
-    return solveHorizon(solver, document, entry, window, now);
+    return top100Weight
+      ? solveHorizonTop100(solver, document, entry, window, top100Weight, now)
+      : solveHorizon(solver, document, entry, window, now);
   }
   if (preferenceBundle) {
     if (

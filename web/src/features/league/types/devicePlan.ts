@@ -138,8 +138,11 @@ export interface DevicePlanEntry {
   purchase_tenths?: Record<string, number>;
   /** The Top 100 weights the shared document carries; absent where the week has none. */
   top100_weights?: number[];
-  /** The longer windows whose inputs were published for this entry. */
-  horizon?: { windows: number[] };
+  /**
+   * The longer windows whose inputs were published for this entry, and whether those weeks
+   * state the points under each Top 100 weight too.
+   */
+  horizon?: { windows: number[]; top100?: boolean };
 }
 
 export function deviceHorizonWindows(entry: DevicePlanEntry | null | undefined): Array<3 | 5> {

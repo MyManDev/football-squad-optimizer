@@ -73,8 +73,9 @@ export async function loadDeviceHorizon(
 
 /**
  * The weeks on the table a solve reads. Where FPL's newest word changed the table
- * (`livePlayers/liveTable.ts`), the first week takes the table's points and coefficients and
- * every week the table's prices, as the contract says; the later weeks keep their points. On
+ * (`livePlayers/liveTable.ts`), the first week takes the table's points and coefficients (and
+ * its points under each Top 100 weight) and every week the table's prices, as the contract
+ * says; the later weeks keep their points. On
  * a table no word changed this returns the same weeks, so the solve is the published one.
  */
 export function horizonOnTable(horizon: HorizonInputs, table: DevicePlanDocument): HorizonInputs {
@@ -92,6 +93,7 @@ export function horizonOnTable(horizon: HorizonInputs, table: DevicePlanDocument
               buy_tenths: now.buy_tenths,
               expected_points: now.expected_points,
               coefficients: [now.coefficients[0], now.coefficients[1], now.coefficients[2]],
+              ...(now.top100_scaled === undefined ? {} : { top100_scaled: now.top100_scaled }),
             }
           : { ...player, buy_tenths: now.buy_tenths };
       }),

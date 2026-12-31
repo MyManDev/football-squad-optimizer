@@ -20,8 +20,11 @@ export function horizonAdviceEnvelope(
   const input = horizonInputs(document, answer.window);
   const byId = new Map(document.players.map((p) => [p.id, p]));
   payload.window = answer.window;
-  for (const move of payload.moves) move.reason_code = "window_value";
-  payload.expected_points_cost = 0;
+  // Under a Top 100 weight the rows' reasons and the price are the weight's account.
+  if (answer.top100 === undefined) {
+    for (const move of payload.moves) move.reason_code = "window_value";
+    payload.expected_points_cost = 0;
+  }
   const positions = ["GK", "DEF", "MID", "FWD", "UNK"];
   payload.starting_xi?.sort(
     (a, b) =>

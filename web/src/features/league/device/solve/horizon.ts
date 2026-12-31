@@ -1,16 +1,23 @@
-/** A proved plain H3/H5 plan and its weekly squads, moves and resources. */
+/** A proved H3/H5 plan and its weekly squads, moves and resources. */
 import {
   horizonInputs,
   horizonProblem,
   horizonRanks,
   horizonVariable,
+  weightedHorizonDocument,
   type HorizonBudget,
   type HorizonPoolMode,
 } from "../lp/horizon";
 import { chosenIds, EXACT, lpText, row, type LpSolver, type Solution } from "../lp/problem";
 import { checkedColumns, valueOf } from "../priorityWitness";
 import { orderedBench, viceCaptain } from "../publication/rows";
-import type { DevicePlanAnswer, DevicePlanDocument, DevicePlanEntry } from "../types";
+import { top100Coefficients } from "../strategies/top100";
+import type {
+  DevicePlanAnswer,
+  DevicePlanDocument,
+  DevicePlanEntry,
+  DevicePlanPlayer,
+} from "../types";
 import { answerFrom, DevicePlanRefused, inSolverOrder } from "./week";
 
 export interface DeviceHorizonWeek {
@@ -46,6 +53,11 @@ function proved(
   return { ...solution, Columns: columns };
 }
 
+/**
+ * With a `weight`, the plan is chosen on the points that Top 100 weight gives every week
+ * and stated on the base ones: each week's total, the first week's rows and the gain against
+ * holding, as the service restates a weighted window (`advise_window_with_top100`).
+ */
 export function solveHorizon(
   solver: LpSolver,
   published: DevicePlanDocument,
@@ -54,13 +66,15 @@ export function solveHorizon(
   now: () => number = () => performance.now(),
   poolMode: HorizonPoolMode = "reduced",
   budget: HorizonBudget = "plain",
+  weight = 0,
 ): DeviceHorizonAnswer {
   const started = now();
   const document = inSolverOrder(published);
   const inputs = horizonInputs(document, window);
   // Only the horizon LP is reduced. Reporting, hold value and attributed moves
   // continue to use the complete solver-order document below.
-  const problem = horizonProblem(document, entry, window, poolMode, budget);
+  const chosenOn = weight === 0 ? document : weightedHorizonDocument(document, window, weight);
+  const problem = horizonProblem(chosenOn, entry, window, poolMode, budget);
   let solution = proved(solver, problem, "plan");
   const primary = valueOf(problem.objective, solution.Columns);
   const fixed = [row("primary_optimum", problem.objective, "=", primary)];
@@ -124,7 +138,9 @@ export function solveHorizon(
       startingXi: first.starting_xi,
       captain: first.captain,
     },
-    {},
+    weight === 0
+      ? {}
+      : { choice: (player: DevicePlanPlayer) => top100Coefficients(player, weight) },
   );
   return {
     ...answer,
