@@ -21,7 +21,7 @@ import { usePlayedReview } from "../history/usePlayedReview";
 import { useSuggestionHistory } from "../useLeagueReads";
 import { useLeague, useLeagueId } from "../useLeague";
 import styles from "./LeagueMemberVsPage.module.css";
-import { PlayedWeekMark } from "../components/PlayedWeekMark";
+import { PlayedWeekMark } from "./PlayedWeekMark";
 import memberStyles from "./LeagueMemberPage.module.css";
 import { breakdown, movesOf, plainPlan } from "./vsBreakdown";
 import { DifferenceBars, NetBars, WeekStrip } from "./VsCharts";

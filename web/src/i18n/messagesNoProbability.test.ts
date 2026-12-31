@@ -222,8 +222,8 @@ const INLINE = PRODUCTION.filter((path) => path.endsWith(".tsx")).flatMap(inline
 describe("every string a production component writes inline", () => {
   it("needs no exemption for the scenario surfaces", () => {
     for (const path of [
-      "features/league/advice/InformationReview.tsx",
-      "features/league/advice/RoleForecast.tsx",
+      "features/league/pages/InformationReview.tsx",
+      "features/league/pages/RoleForecast.tsx",
     ]) {
       const inline = INLINE.filter(({ at }) => at.startsWith(`${path}:`));
       expect(inline.length).toBeGreaterThan(0);
@@ -232,7 +232,7 @@ describe("every string a production component writes inline", () => {
   });
   it("names FPL's playing percentage under the game's own label, with no literal sign", () => {
     const review = INLINE.filter(({ at }) =>
-      at.startsWith("features/league/advice/InformationReview.tsx:"),
+      at.startsWith("features/league/pages/InformationReview.tsx:"),
     );
     expect(review.some(({ text }) => text === "FPL oynama yüzdesi")).toBe(true);
     expect(review.some(({ text }) => text === "FPL Playing Percentage")).toBe(true);

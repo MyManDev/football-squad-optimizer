@@ -6,7 +6,7 @@ import { crossfade } from "../../../design/viewTransition";
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
 import { memberAddress } from "../../../lib/leagueAddresses";
-import { ScoreboardSection } from "../components/ScoreboardCard";
+import { ScoreboardSection } from "./ScoreboardCard";
 import { LeagueContext } from "../LeagueContext";
 import { useLeagueMembers, useLeagueScoreboard } from "../useLeagueReads";
 import { leagueRace } from "../race/leagueRace";

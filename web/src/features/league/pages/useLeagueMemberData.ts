@@ -31,6 +31,7 @@ function withHeldChips(capabilities: AdviceCapabilities, squad: EntrySquad): Adv
   );
   return { ...capabilities, chipsByEntry: { ...capabilities.chipsByEntry, [entry]: held } };
 }
+import { entryAdviceKey } from "../advice/adviceKeys";
 import { CAPABILITIES_READ, LEAGUE_READ, leagueKeys } from "../queries";
 import { useEntrySquad, useLeagueMembers } from "../useLeagueReads";
 import { duelRivalId } from "./duelSides";
@@ -133,7 +134,7 @@ export function useLeagueMemberData(entryParam: string | undefined, searchParams
   const adviceEnabled = validEntryId && !!squad.data && selection.status === "ready";
 
   const advice = useQuery({
-    queryKey: leagueKeys.entryAdvice(selection, squad.data?.payload.source_snapshot_id),
+    queryKey: entryAdviceKey(selection, squad.data?.payload.source_snapshot_id),
     // With the manager's word switched on, the document is the one the index names; the
     // plain paths below would serve the plan solved without it under the same request.
     // A Top 100 weight reads its own document at the one path the index may name, and so

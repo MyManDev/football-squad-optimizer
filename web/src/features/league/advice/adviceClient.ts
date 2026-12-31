@@ -49,7 +49,7 @@ export interface AdviceRequest {
   priorityMain?: true;
   shownDeviceMain?: {
     fingerprint: string;
-    decisions: import("../device/priorityWitness").DevicePriorityReference;
+    decisions: import("../types/preferenceBundle").DevicePriorityReference;
   } | null;
   run?: {
     contract_version: "llmopt_run_v1";

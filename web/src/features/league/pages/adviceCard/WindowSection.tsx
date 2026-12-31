@@ -1,7 +1,7 @@
 import { CountingNumber } from "../../../../design/CountingNumber";
 import { useLanguage } from "../../../../i18n/context";
 import { points } from "../../../../lib/format";
-import { WeekLineup } from "../../advice/WeekLineup";
+import { WeekLineup } from "../WeekLineup";
 import { TOP100_COPY } from "../../advice/top100Copy";
 import type { AdvicePlayer, EntryAdvice } from "../../types";
 import styles from "../LeagueMemberPage.module.css";

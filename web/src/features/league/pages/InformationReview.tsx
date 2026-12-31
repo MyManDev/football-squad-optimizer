@@ -1,7 +1,7 @@
 import { useLanguage } from "../../../i18n/context";
 import { gamePercent, points } from "../../../lib/format";
 import type { EntryAdvice } from "../types";
-import styles from "../pages/LeagueMemberPage.module.css";
+import styles from "./LeagueMemberPage.module.css";
 import { WeekLineup } from "./WeekLineup";
 
 const COPY = {

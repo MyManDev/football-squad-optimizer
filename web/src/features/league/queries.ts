@@ -1,4 +1,3 @@
-import type { PublishedAdviceSelection } from "./advice/adviceSelection";
 import type { EntrySquad } from "./types";
 
 /**
@@ -58,24 +57,6 @@ export const leagueKeys = {
     ["provisional-entry-squad", leagueId, entryId ?? null] as const,
   adviceIndex: (leagueId: number, entryId: number) =>
     ["provisional-entry-advice-index", leagueId, entryId] as const,
-  entryAdvice: (selection: PublishedAdviceSelection, capture?: string | null) => {
-    const { request } = selection;
-    return [
-      "provisional-entry-advice",
-      request.leagueId,
-      request.entryId,
-      request.strategy,
-      request.window,
-      request.rivalEntryId,
-      selection.path,
-      selection.evidence.on,
-      selection.top100.weight,
-      selection.chip.chip,
-      request.season,
-      request.gameweek,
-      capture,
-    ] as const;
-  },
   suggestionHistory: (leagueId: number, entryId: number) =>
     ["suggestion-history", leagueId, entryId] as const,
 };

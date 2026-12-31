@@ -1,24 +1,19 @@
 /// <reference types="node" />
 // @vitest-environment node
 /**
- * The league feature's folders stand in one order, and an import goes down it.
+ * The league feature's folders stand in one order, and every import goes down it.
  *
  * `features/league/` holds most of the site. Its folders are the modules inside it, and
  * `LAYERS` names every one of them from the top to the bottom, the feature's own top-level
  * files included (`"."`). A production module may import from its own folder and from any
  * folder below it. An import of a folder above it is an upward import, whatever its kind:
  * a type-only import, a value import and a lazy `import()` all say the lower folder needs
- * the higher one, so all three count, as they do between features.
+ * the higher one, so all three count, as they do between features. So does what is not
+ * code: a stylesheet or a document a module imports, and a worker it starts by its file.
  *
- * The order is the one with the fewest upward imports in the tree it was first read from
- * (35 of 704). Those are listed in `KNOWN_UPWARD`, one line for each pair of files, and the
- * list is held exactly:
- *
- * - a new upward import fails here, so it is moved or its target is, not added to the list;
- * - an upward import that is removed fails here too, until its line is struck, so the list
- *   only gets shorter and says what is left to do.
- *
- * A new folder fails the first test until it is given a place in the order.
+ * There is no upward import, and the test holds that at none: one that appears fails here,
+ * so the module is moved to where its readers are, or what it reads is moved below it. A
+ * new folder fails the first test until it is given a place in the order.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,48 +30,46 @@ const ROOT = ".";
 
 /** Every folder of the league feature, from the top of the order to the bottom. */
 const LAYERS = [
-  "players",
-  "xray",
-  "llmopt",
-  "pages",
-  "history",
-  "halfTime",
-  "chips",
-  "live",
-  "forwarded",
-  "race",
-  "identity",
-  "device",
-  "components",
-  "livePlayers",
-  "forwarder",
-  "entryState",
-  "advice",
-  ROOT,
-  "types",
+  // The pages that stand on everything else.
+  "players", // Oyuncular: every player of the capture's table
+  "xray", // Lig Röntgeni: the league's squads read together
+  "llmopt", // DecisionOPT: the member's own rules and the plans solved under them
+  "pages", // the league's and the member's pages, and the gates in front of them
+  // What those pages are built from.
+  "history", // the played weeks' review and the season report
+  "halfTime", // the half-time report and its posters
+  "chips", // the chip calendar and the chip finder
+  "live", // LIVE's parts and the member's live score
+  "forwarded", // a league the site does not publish, read as a league tree
+  "race", // the league race card
+  "identity", // who the visitor is in which league
+  "device", // the plan solved on the visitor's own device
+  "components", // drawing parts more than one page shares
+  // What they read.
+  "livePlayers", // FPL's newest word on the players, laid over the capture's table
+  "forwarder", // the forwarder's client and the documents it answers with
+  "entryState", // an entry's state rebuilt from its own season
+  "advice", // the advice a member selects, asks for and is answered with
+  ROOT, // the league's context, loaders, read hooks and checks
+  "types", // the vocabulary every folder shares: the contract's shapes and checks, the member's choices and how they are spelled
 ] as const;
 
-/**
- * The upward imports that exist today, as `from -> to` under `features/league/`. A line
- * leaves this list when its import is gone; no line is added.
- */
-const KNOWN_UPWARD = [
-  "advice/adviceClient.ts -> device/priorityWitness.ts",
-  "queries.ts -> advice/adviceSelection.ts",
-  "useLeagueReads.ts -> advice/adviceClient.ts",
-];
-
-const SOURCES = (readdirSync(SRC, { recursive: true }) as string[])
-  .map((name) => name.replace(/\\/g, "/"))
-  .filter((name) => /\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
+const FILES = (readdirSync(SRC, { recursive: true }) as string[]).map((name) =>
+  name.replace(/\\/g, "/"),
+);
+const SOURCES = FILES.filter((name) => /\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
 
 const isProduction = (path: string): boolean =>
   !/\.(test|spec)\.tsx?$/.test(path) && !/(^|\/)(test|testSupport|__tests__)\//.test(path);
 
 const PRODUCTION = SOURCES.filter((path) => path.startsWith(LEAGUE) && isProduction(path));
-const KNOWN = new Set(SOURCES);
+/** Every file an import can name: modules, and the stylesheets and documents beside them. */
+const KNOWN = new Set(FILES);
 
-/** Every module specifier a file names: imports, re-exports, `import()` and `import("x").T`. */
+/**
+ * Every file a module names: imports, re-exports, `import()`, `import("x").T`, and the file
+ * of a `new URL("x", import.meta.url)`, which is how a worker is started.
+ */
 function specifiers(path: string): string[] {
   const source = ts.createSourceFile(
     path,
@@ -96,6 +89,13 @@ function specifiers(path: string): string[] {
       add(node.arguments[0]);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       add(node.argument.literal);
+    } else if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "URL" &&
+      node.arguments?.length === 2
+    ) {
+      add(node.arguments[0]);
     }
     ts.forEachChild(node, visit);
   };
@@ -156,17 +156,20 @@ describe("league feature folder order", () => {
   });
 
   it("reads the imports between the folders", () => {
-    // The reader sees the downward imports the order allows, so the list below is what is
-    // left over and not a reader that found no edges at all.
+    // The reader sees the downward imports the order allows, so the empty list below is a
+    // finding and not a reader that found no edges at all.
     const pairs = new Set(EDGES.map(({ fromFolder, toFolder }) => `${fromFolder} -> ${toFolder}`));
     expect(pairs).toContain("pages -> advice");
     expect(pairs).toContain("llmopt -> advice");
     expect(pairs).toContain(`advice -> ${ROOT}`);
+    // A stylesheet and a worker's file are read as imports too.
+    expect(EDGES.map(({ to }) => to)).toContain("live/LivePage.module.css");
+    expect(specifiers(`${LEAGUE}device/adviceClient.ts`)).toContain("./deviceSolver.worker.ts");
     expect(EDGES.filter((edge) => !isUpward(edge)).length).toBeGreaterThan(500);
   });
 
-  it("has no upward import beyond the listed ones, and lists none that is gone", () => {
-    const upward = [...new Set(EDGES.filter(isUpward).map(({ from, to }) => `${from} -> ${to}`))];
-    expect(upward.sort()).toEqual([...KNOWN_UPWARD].sort());
+  it("has no upward import", () => {
+    const upward = EDGES.filter(isUpward).map(({ from, to }) => `${from} -> ${to}`);
+    expect([...new Set(upward)].sort()).toEqual([]);
   });
 });

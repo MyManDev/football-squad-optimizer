@@ -8,6 +8,7 @@ import { resolvePublishedAdvice } from "../advice/adviceSelection";
 import { gameweekDeadline } from "../advice/deadline";
 import { liveWeekQuery } from "../forwarded/reads";
 import { useCaptureTable, useEntryBundle } from "../forwarded/useForwardedReads";
+import { entryAdviceKey } from "../advice/adviceKeys";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
 import type { SuggestionHistory, WeekReview } from "../historyData";
@@ -74,7 +75,7 @@ export function usePlayedReview(history: SuggestionHistory): WeekReview | null {
     selection.status === "ready" &&
     selection.request.window === 1;
   const advice = useQuery({
-    queryKey: leagueKeys.entryAdvice(selection, capture),
+    queryKey: entryAdviceKey(selection, capture),
     queryFn: ({ signal }) => tree.entryAdvice(entryId, "saf-puan", 1, null, { signal }),
     enabled: ready,
     ...LEAGUE_READ,

@@ -1,6 +1,6 @@
 import { useLanguage } from "../../../i18n/context";
 import type { AdviceLineup, AdvicePlayer } from "../types";
-import styles from "../pages/LeagueMemberPage.module.css";
+import styles from "./LeagueMemberPage.module.css";
 
 const COPY = {
   tr: {

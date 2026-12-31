@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { prefersReducedMotion } from "../../../design/motion";
 import { useInnerWidth } from "../../../lib/useInnerWidth";
 import type { Breakdown } from "./vsBreakdown";
-import { PlayedWeekMark } from "../components/PlayedWeekMark";
+import { PlayedWeekMark } from "./PlayedWeekMark";
 import styles from "./VsCharts.module.css";
 
 /**

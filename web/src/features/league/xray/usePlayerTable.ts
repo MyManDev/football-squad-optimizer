@@ -2,7 +2,7 @@
  * The capture's player table as the pages that print it read it: every player's expected
  * points and price for the table's own gameweek, one table for Lig Röntgeni and Oyuncular, so
  * a player reads the same on both. While that gameweek's deadline is ahead, FPL's newest
- * status and price are laid over it (`liveTable.ts`), as they are before a member's plan is
+ * status and price are laid over it (`livePlayers/liveTable.ts`), as they are before a member's plan is
  * solved. From the deadline on the table stands as it was published: FPL's word is about the
  * gameweek after by then.
  */
