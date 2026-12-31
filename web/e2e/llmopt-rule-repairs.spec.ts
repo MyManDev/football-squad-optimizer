@@ -4,7 +4,7 @@ import {
   checkedPreferences,
   preferenceScope,
   type DecisionPreferences,
-} from "../src/features/league/advice/decisionPreferences";
+} from "../src/features/league/types/decisionPreferences";
 import { LLMOPT_COPY } from "../src/features/league/llmopt/copy";
 import type { PlanDraft } from "../src/features/league/llmopt/intent";
 import { points } from "../src/lib/format";

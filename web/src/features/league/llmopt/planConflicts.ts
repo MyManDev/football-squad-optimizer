@@ -1,4 +1,4 @@
-import type { FrozenPlanWeek, PlanWeekNumber } from "../advice/decisionPreferences";
+import type { FrozenPlanWeek, PlanWeekNumber } from "../types/decisionPreferences";
 import { ruleLabel, type LLMOptCopy } from "./copy";
 import type { CatalogPlayer, Constraint, PlanDraft } from "./intent";
 

@@ -10,14 +10,14 @@ import {
 import { fetchPublishedBytes, fetchPublishedJson } from "./publishedJson";
 import { assertAdviceIndex, assertEnvelope, assertMembers, assertSquad } from "./publicationShape";
 import { requestedHistoryEntry, requestedHistoryListed } from "./requestedHistoryIndex";
-import { chipPath, isMemberChip } from "./advice/chipChoice";
+import { chipPath, isMemberChip } from "./types/chipChoice";
 import {
   DEVICE_PLAN_CONTRACT_VERSION,
   DEVICE_PLAN_TABLE_CONTRACT_VERSION,
   isDevicePlanDocument,
   type DevicePlanDocument,
-} from "./device/types";
-import { isTop100Weight, top100TargetPath, type Top100Target } from "./advice/top100";
+} from "./types/devicePlan";
+import { isTop100Weight, top100TargetPath, type Top100Target } from "./types/top100";
 import type { WindowSize } from "../../lib/decisionVocabulary";
 import type {
   EntryAdvice,

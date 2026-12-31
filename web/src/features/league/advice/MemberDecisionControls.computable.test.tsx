@@ -14,10 +14,10 @@ import { mockEntryAdviceIndex } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { EntryAdviceIndex } from "../types";
 import type { AdviceCapabilities } from "./adviceCapabilities";
-import { chipPath } from "./chipChoice";
+import { chipPath } from "../types/chipChoice";
 import { CHIP_COPY } from "./chipCopy";
 import { MemberDecisionControls } from "./MemberDecisionControls";
-import { TOP100_WEIGHTS } from "./top100";
+import { TOP100_WEIGHTS } from "../types/top100";
 
 afterEach(cleanup);
 

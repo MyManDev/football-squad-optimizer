@@ -1,6 +1,6 @@
 import { expect, test, type Route } from "@playwright/test";
 
-import type { DecisionPreferences } from "../src/features/league/advice/decisionPreferences";
+import type { DecisionPreferences } from "../src/features/league/types/decisionPreferences";
 import {
   mockEntryAdviceEnvelope,
   mockEntrySquadEnvelopes,

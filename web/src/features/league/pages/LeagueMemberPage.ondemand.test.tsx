@@ -36,7 +36,7 @@ import { rememberJob } from "../advice/adviceJobStore";
 import { AdviceApiError, StaticOnlyAdviceClient } from "../advice/adviceClient";
 import { CHIP_COPY } from "../advice/chipCopy";
 import { COMPUTE_COPY } from "../advice/computeCopy";
-import { TOP100_WEIGHTS } from "../advice/top100";
+import { TOP100_WEIGHTS } from "../types/top100";
 import type * as data from "../data";
 import type { RequestOptions } from "../../../data/request";
 import type { EntryAdvice, EntryAdviceIndex, LeagueViewEnvelope } from "../types";

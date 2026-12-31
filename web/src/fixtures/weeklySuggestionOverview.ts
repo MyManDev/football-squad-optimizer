@@ -1,5 +1,5 @@
 import fixture from "./weeklySuggestionHistory.json" with { type: "json" };
-import type { SuggestionHistory, WeekReview } from "../features/league/history/historyData";
+import type { SuggestionHistory, WeekReview } from "../features/league/historyData";
 
 /** Synthetic multi-week evidence for tests and the explicitly labelled local mock preview. */
 export function mockSuggestionOverview(): SuggestionHistory {

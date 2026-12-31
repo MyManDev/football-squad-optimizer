@@ -12,7 +12,7 @@ import type {
   AdviceSource,
 } from "./adviceClient";
 import { adviceRequestKey } from "./adviceJobStore";
-import type { PlanInfeasibility } from "./planInfeasibility";
+import type { PlanInfeasibility } from "../types/planInfeasibility";
 
 /** The longest one refused poll waits, whatever the service's `Retry-After` asks. */
 export const REFUSAL_PAUSE_CEILING_MS = 60_000;

@@ -3,7 +3,7 @@
  * come through here; nothing else knows which module solves which selection.
  */
 
-import type { DecisionPreferences } from "../advice/decisionPreferences";
+import type { DecisionPreferences } from "../types/decisionPreferences";
 import type { PreferenceBundle } from "../advice/preferenceBundle";
 import { solvePreferenceBundle } from "./preferenceBundle";
 import type { DevicePriorityReference } from "./priorityWitness";

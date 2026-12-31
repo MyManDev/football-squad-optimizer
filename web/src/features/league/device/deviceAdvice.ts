@@ -7,7 +7,7 @@
  */
 
 import type { AdvicePlayer, EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
-import { preferenceScope } from "../advice/decisionPreferences";
+import { preferenceScope } from "../types/decisionPreferences";
 import type { DevicePlanAnswer, DevicePlanDocument, DevicePlanPlayer } from "./types";
 
 /** The server's name for how a chip's gain is measured: this gameweek's expected points. */

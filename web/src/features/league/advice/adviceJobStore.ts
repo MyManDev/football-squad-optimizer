@@ -9,7 +9,7 @@
  * missing, full or forbidden only means there is nothing to resume.
  */
 
-import { preferencesKey } from "./decisionPreferences";
+import { preferencesKey } from "../types/decisionPreferences";
 import { bundleKey } from "./preferenceBundle";
 import type { AdviceRequest } from "./adviceClient";
 

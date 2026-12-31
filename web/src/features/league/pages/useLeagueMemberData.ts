@@ -8,7 +8,7 @@ import {
   type AdviceCapabilities,
 } from "../advice/adviceCapabilities";
 import { createAdviceClient } from "../advice/adviceClient";
-import { isMemberChip } from "../advice/chipChoice";
+import { isMemberChip } from "../types/chipChoice";
 import { resolvePublishedAdvice } from "../advice/adviceSelection";
 import { checkedAdvice } from "../advice/adviceResponse";
 import { deviceChip } from "../device/selection";

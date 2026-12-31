@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
-import { preferencesKey } from "../advice/decisionPreferences";
+import { preferencesKey } from "../types/decisionPreferences";
 import {
   bundleKey,
   expandSelection,

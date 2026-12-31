@@ -4,10 +4,9 @@ import type {
   EntryChipAvailability,
   EntrySquad,
 } from "./types";
+import { CHIP_HALVES, CHIP_NAMES, type ChipName } from "./types/chipNames";
 
-export const CHIP_NAMES = ["wildcard", "freehit", "bboost", "3xc"] as const;
-export const CHIP_HALVES = ["first_half", "second_half"] as const;
-export type ChipName = (typeof CHIP_NAMES)[number];
+export { CHIP_HALVES, CHIP_NAMES, type ChipName } from "./types/chipNames";
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);

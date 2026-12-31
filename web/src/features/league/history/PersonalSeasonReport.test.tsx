@@ -5,7 +5,7 @@ import fixture from "../../../fixtures/weeklySuggestionHistory.json";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { Language } from "../../../i18n/messages";
 import { claimIn, forgetIdentity } from "../../../testSupport/league";
-import { checkedHistory, type SuggestionHistory } from "./historyData";
+import { checkedHistory, type SuggestionHistory } from "../historyData";
 import { PersonalSeasonReport } from "./PersonalSeasonReport";
 
 afterEach(() => {

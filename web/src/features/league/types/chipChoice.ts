@@ -1,5 +1,5 @@
 /** Chip selection: an explicit chip this week, or joint automatic timing. */
-import { CHIP_NAMES } from "../chipShape";
+import { CHIP_NAMES } from "./chipNames";
 
 export type MemberChip = (typeof CHIP_NAMES)[number];
 export type ChipSelection = MemberChip | "auto";

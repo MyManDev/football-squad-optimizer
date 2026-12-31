@@ -15,7 +15,7 @@ import {
   type ActualContribution,
   type SuggestionHistory,
   type WeekReview,
-} from "../history/historyData";
+} from "../historyData";
 import { summarizeHistory } from "../history/historySummary";
 import { usePlayedReview } from "../history/usePlayedReview";
 import { useSuggestionHistory } from "../useLeagueReads";

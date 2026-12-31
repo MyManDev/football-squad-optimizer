@@ -1,6 +1,6 @@
 import type { EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
 import { QUOTE_WITHHELD } from "./evidenceCopy";
-import { isInjurySourceInstant, safeInjurySourceUrl } from "./officialInjuryFacts";
+import { isInjurySourceInstant, safeInjurySourceUrl } from "../types/officialInjuryFacts";
 
 export interface CoachAbsence {
   playerId: number;

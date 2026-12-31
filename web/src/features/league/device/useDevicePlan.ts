@@ -25,7 +25,7 @@ import { recordUsage } from "../../../data/usage";
 import { useLeague } from "../useLeague";
 import type { EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
 import type { AdviceRequest } from "../advice/adviceClient";
-import { preferencesKey } from "../advice/decisionPreferences";
+import { preferencesKey } from "../types/decisionPreferences";
 import type { FixturesPayload } from "../../fixtures/types";
 import { LeagueDataMissing } from "../dataErrors";
 import type { FplPlayers } from "../forwarder/documents";

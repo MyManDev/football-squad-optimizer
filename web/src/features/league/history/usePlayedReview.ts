@@ -10,7 +10,7 @@ import { liveWeekQuery } from "../forwarded/reads";
 import { useCaptureTable, useEntryBundle } from "../forwarded/useForwardedReads";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import { useLeague } from "../useLeague";
-import type { SuggestionHistory, WeekReview } from "./historyData";
+import type { SuggestionHistory, WeekReview } from "../historyData";
 import { recordedReviewPlan } from "./playedReview";
 import { scorePlayedReview } from "./scorePlayedReview";
 

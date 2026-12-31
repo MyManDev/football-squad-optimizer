@@ -6,7 +6,7 @@
  */
 
 import type { DeviceComputable } from "../advice/adviceSelection";
-import { isTop100Weight } from "../advice/top100";
+import { isTop100Weight } from "../types/top100";
 import type { EntrySquad } from "../types";
 import { admittedHorizonWindows } from "./admission";
 import { deviceChip } from "./selection";

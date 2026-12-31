@@ -1,4 +1,4 @@
-import type { EntryView } from "./types";
+import type { EntryView, Scoreboard, ScoreboardGameweek } from "./types";
 
 type Standing = Pick<EntryView, "gameweek_points" | "transfer_cost">;
 
@@ -64,4 +64,15 @@ export function follower<T extends Ranked>(
       ? viewer.total_points - next.total_points
       : null;
   return { member: next, behind: behind !== null && behind >= 0 ? behind : null };
+}
+
+export type BoardFigures = Pick<
+  ScoreboardGameweek,
+  "gameweek" | "members_mean_net" | "average_entry_score" | "highest_score" | "top100"
+>;
+
+export interface PlayedBoard {
+  week: BoardFigures;
+  total: Scoreboard["cumulative"];
+  members: readonly EntryView[];
 }

@@ -1,7 +1,7 @@
-import { isDecisionInformation, isOfficialInformation } from "./informationFacts";
-import { isOfficialInjuryFacts } from "./officialInjuryFacts";
+import { isDecisionInformation, isOfficialInformation } from "../types/informationFacts";
+import { isOfficialInjuryFacts } from "../types/officialInjuryFacts";
 /** Runtime counterpart of docs/contracts/advice_read_v1.schema.json. */
-import { checkedPreferences } from "./decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import { isPreferenceBundleResult, isPriorityResult } from "./preferenceBundle";
 
 type Predicate = (value: unknown) => boolean;

@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { weekState } from "../../../lib/weekState";
 import { useFixtures } from "../../fixtures/useFixtures";
-import type { DevicePlanDocument, DevicePlanEntry } from "../device/types";
+import type { DevicePlanDocument, DevicePlanEntry } from "../types/devicePlan";
 import type { DevicePlanTableRef } from "../directory";
 import type { FplPlayer } from "../forwarder/documents";
 import { useCaptureTable } from "../forwarded/useForwardedReads";

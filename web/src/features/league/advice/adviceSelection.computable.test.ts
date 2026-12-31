@@ -10,8 +10,8 @@ import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtur
 import type { EntryAdviceIndex } from "../types";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import { resolvePublishedAdvice } from "./adviceSelection";
-import { chipPath } from "./chipChoice";
-import { TOP100_WEIGHTS, top100Path } from "./top100";
+import { chipPath } from "../types/chipChoice";
+import { TOP100_WEIGHTS, top100Path } from "../types/top100";
 
 const MEMBERS = mockLeagueMembersEnvelope.payload.members;
 const HUMANS = MEMBERS.filter((member) => member.member_kind === "human");

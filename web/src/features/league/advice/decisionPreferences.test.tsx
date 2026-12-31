@@ -14,7 +14,7 @@ import {
   preferenceScope,
   preferencesFromUrl,
   preferencesKey,
-} from "./decisionPreferences";
+} from "../types/decisionPreferences";
 import { adviceRequestKey } from "./adviceJobStore";
 import { checkedAdvice } from "./adviceResponse";
 import { sameAdviceRequest } from "./adviceJob";

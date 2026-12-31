@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../../../fixtures/league";
 import { adviceRequestBody, type AdviceRequest } from "../advice/adviceClient";
-import { type PlanWeekNumber } from "../advice/decisionPreferences";
+import { type PlanWeekNumber } from "../types/decisionPreferences";
 import { type Constraint, type PlanDraft } from "./intent";
 import { summarizeRevision } from "./planRevision";
 import { candidateRequest, RepairEnvelopeTooLarge, verificationRequest } from "./repairComputation";

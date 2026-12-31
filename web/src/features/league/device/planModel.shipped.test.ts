@@ -33,7 +33,8 @@ import type { WindowSize } from "../../../lib/decisionVocabulary";
 import type { LpSolver } from "./lp/problem";
 import { solveRequest, type DevicePlanRequest } from "./requests";
 import { deviceSelection } from "./selection";
-import { benchCoefficient, top100Coefficients } from "./strategies/top100";
+import { top100Coefficients } from "./strategies/top100";
+import { benchCoefficient } from "../types/devicePlan";
 import {
   isDevicePlanDocument,
   isDevicePlanEntry,
