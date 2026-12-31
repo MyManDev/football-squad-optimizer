@@ -54,11 +54,12 @@ async function publish(page: Page) {
 }
 
 for (const [window, chip] of [
-  [3, "freehit"],
-  [5, "bboost"],
+  [3, "bboost"],
+  [5, "freehit"],
 ] as const) {
   test(`solves the ${window}-week plan with ${chip} on the device`, async ({ page }) => {
     const posted = await publish(page);
+    // Two windows whose moves are unique, so the fixture states the plan's moves.
     const reference = member.reference[`${window}:${chip}`].presentation;
     await page.goto(`/league/352490/members/${ENTRY}?mode=saf-puan&window=${window}&chip=${chip}`);
     await page.getByRole("button", { name: copy.computeButton, exact: true }).click();
