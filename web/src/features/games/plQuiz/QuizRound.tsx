@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState, type CSSProperties } from "rea
 
 import { useLanguage } from "../../../i18n/context";
 import { GAMES_COPY, type GamesCopy } from "../gamesCopy";
+import { leftAlone } from "../pageKeys";
 import styles from "./PlQuiz.module.css";
 import { keyAction, optionLetter } from "./quizKeys";
 import { QuizResult } from "./QuizResult";
@@ -37,17 +38,6 @@ function VerdictMark({ verdict }: { verdict: Verdict | null }) {
       <path d={verdict === "good" ? "M4.5 12.5l5 5 10-11" : "M6 6l12 12M18 6L6 18"} />
     </svg>
   );
-}
-
-/** A key the quiz leaves alone: typed into a field, a browser shortcut, or a held key. */
-function leftAlone(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || event.repeat) return true;
-  if (event.ctrlKey || event.metaKey || event.altKey) return true;
-  const target = event.target instanceof Element ? event.target : null;
-  if (target === null) return false;
-  if (target.closest("input, textarea, select, [contenteditable='true']") !== null) return true;
-  // Enter on a button or a link is that control's own press.
-  return event.key === "Enter" && target.closest("button, a[href], summary") !== null;
 }
 
 /** What is announced when a question locks: right, or wrong with the right answer. */
