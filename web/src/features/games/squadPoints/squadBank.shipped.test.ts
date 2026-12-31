@@ -1,7 +1,7 @@
 /**
  * The shipped bank, `squads.json`, held to what the game needs of it: every squad passes the
  * reader, stands in a formation the game knows with one goalkeeper and at most three of a
- * club, has one outfield captain and a total a guess can reach, no id and no eleven is there
+ * club, has one captain from midfield or attack and a total a guess can reach, no id and no eleven is there
  * twice, every club has a shirt, and the games page's two facts about it are true. A new bank
  * is checked by running this file.
  */
@@ -130,12 +130,12 @@ describe("the shipped squad bank", () => {
     expect(faults).toEqual([]);
   });
 
-  it("gives every squad one captain, an outfield player", () => {
+  it("gives every squad one captain, a midfielder or a forward", () => {
     const faults = bank.squads.filter(
       (squad) =>
         !Number.isInteger(squad.captain) ||
         squad.players[squad.captain] === undefined ||
-        squad.players[squad.captain]!.pos === "GK",
+        !["MID", "FWD"].includes(squad.players[squad.captain]!.pos),
     );
     expect(faults.map((squad) => squad.id)).toEqual([]);
   });
