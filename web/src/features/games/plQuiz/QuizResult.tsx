@@ -12,13 +12,16 @@ const COPIED_SHOWN_MS = 2000;
 
 /**
  * The round's result: the score on a board with the title it earns, the ten segments, the
- * best score, the ladder of titles with the reached one marked, and the two ways on: another
- * round, or the result shared.
+ * best score, the ladder of titles with the reached one marked, and the ways on: another
+ * round, or the result shared. A game may add a line to the board and a way on of its own.
  */
 export function QuizResult({
   outcomes,
   best,
   copy,
+  shareText,
+  note,
+  leave,
   onReplay,
   browser,
 }: {
@@ -26,6 +29,12 @@ export function QuizResult({
   /** The best score on this device, this round's included. */
   best: number;
   copy: GamesCopy;
+  /** The line a shared result is, in the game's own words. */
+  shareText: (score: number, total: number, rank: string) => string;
+  /** A line under the board's tag, such as the category the round was played in. */
+  note?: string;
+  /** A second way on, such as back to the categories. */
+  leave?: { label: string; onLeave: () => void };
   onReplay: () => void;
   /** The browser's sharing, handed in by a test; the real one otherwise. */
   browser?: ShareBrowser;
@@ -49,7 +58,7 @@ export function QuizResult({
   }, [copied]);
 
   const share = () => {
-    void shareResult(copy.shareText(score, total, copy.ranks[rank]), browser).then((outcome) => {
+    void shareResult(shareText(score, total, copy.ranks[rank]), browser).then((outcome) => {
       if (outcome === "copied") setCopied(true);
     });
   };
@@ -58,6 +67,7 @@ export function QuizResult({
     <>
       <section className={styles.final}>
         <span className={styles.tag}>{copy.fullTime}</span>
+        {note === undefined ? null : <p className={styles.note}>{note}</p>}
         <p ref={figure} tabIndex={-1} className={styles.big} data-quiz-score>
           {score}
           <i>/{total}</i>
@@ -91,6 +101,11 @@ export function QuizResult({
       <button type="button" className={styles.again} onClick={onReplay}>
         {copy.playAgain}
       </button>
+      {leave === undefined ? null : (
+        <button type="button" className={styles.share} onClick={leave.onLeave}>
+          {leave.label}
+        </button>
+      )}
       <button type="button" className={styles.share} onClick={share}>
         {copied ? copy.copied : copy.share}
       </button>

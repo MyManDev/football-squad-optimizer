@@ -143,13 +143,23 @@ export const FixturesPage = lazy(() =>
     default: m.FixtureCalendarPage,
   })),
 );
-// The games page and its first game are a chunk each; the quiz's question bank is a third,
-// asked for by the quiz itself.
+// The games page and each game are a chunk each; a game's bank (the quiz's questions, Kör
+// Kaptan's cards, the history questions) is a chunk of its own, asked for by the game itself.
 export const GamesPage = lazy(() =>
   import("../features/games/GamesPage").then((m) => ({ default: m.GamesPage })),
 );
 export const PlQuizPage = lazy(() =>
   import("../features/games/plQuiz/PlQuizPage").then((m) => ({ default: m.PlQuizPage })),
+);
+export const BlindCaptainPage = lazy(() =>
+  import("../features/games/blindCaptain/BlindCaptainPage").then((m) => ({
+    default: m.BlindCaptainPage,
+  })),
+);
+export const PlHistoryPage = lazy(() =>
+  import("../features/games/plHistory/PlHistoryPage").then((m) => ({
+    default: m.PlHistoryPage,
+  })),
 );
 export const ReportPage = lazy(() =>
   import("../features/report/ReportPage").then((m) => ({ default: m.ReportPage })),
