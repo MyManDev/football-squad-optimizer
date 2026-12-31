@@ -320,3 +320,15 @@ Reason: twenty-one of the fifty players with the most expected points on 23 Dece
 nobody's squad in the league, and no page listed players by the points expected of them next.
 
 Source: the frontend owner's messages of 23 December and his choice of the columns.
+
+## 2026-12-31: The device tries a longer plan for longer
+
+Decision: the device gets 120 seconds for a three-week plan and 240 for a five-week one, in
+place of the 60 and 90 of 18 December. A device that does not prove the plan within that still
+hands the request to the service, which stays the last resort.
+
+Reason: the owner wants the longer plans computed on the member's device so that the service's
+one worker is not what limits how many members can ask. He chose the longer ceilings with the
+fallback kept, and did not choose to remove the fallback.
+
+Source: the owner's answers of 31 December.
