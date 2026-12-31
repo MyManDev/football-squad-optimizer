@@ -55,6 +55,12 @@ of its own: `advice/useDeadlineClock.ts`, `advice/useAdviceJob.ts` (its plain ha
 `useLeagueReads.ts` beside `queries.ts`, `forwarded/useForwardedReads.ts` beside
 `forwarded/reads.ts`, and `features/fixtures/useFixtures.ts` beside its loader.
 
+The folders of `features/league/` stand in one order, held by
+`architecture.leagueLayers.test.ts`: a module imports from its own folder and from the
+folders below it, whatever the kind of import. The order and the upward imports that are
+left are both written in that test. The list of upward imports is held exactly, so a new
+one fails and a removed one is struck from it; a new folder fails until it has a place.
+
 Existing tests retain their `LeagueMemberPage` / `LeagueMemberView` and data-error imports.
 The member, identity, index, advice, request, error, cost, lineup and window suites exercise
 those compatibility paths. Rendering and state/validator statements are also compared with
