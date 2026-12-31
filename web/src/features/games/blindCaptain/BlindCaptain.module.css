@@ -1,0 +1,352 @@
+/* Kör Kaptan: three unnamed candidates as large rows, each with its last four gameweeks as
+   bars, and the result on the quiz's board. The page's column, top row, boards and buttons
+   are PL QUIZ's own classes; what is here is the card. Best, near and miss are the palette's
+   good, warn and bad colours, tinted into the page's own colour, so they read by day and at
+   night. */
+
+/* The round's five segments. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-line);
+}
+
+.steps [data-step="best"] {
+  background: var(--color-good);
+}
+
+.steps [data-step="near"] {
+  background: var(--color-warn);
+}
+
+.steps [data-step="miss"] {
+  background: var(--color-bad);
+}
+
+.steps [data-step="now"] {
+  background: var(--color-text);
+}
+
+.ask {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* Focus put on the words by the page draws no ring unless the keyboard is in use. */
+.ask:focus:not(:focus-visible),
+.total:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.cands {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One candidate: what is known of him on the left, his last four gameweeks on the right. */
+.cand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 3px;
+  align-items: center;
+  width: 100%;
+  padding: 11px 13px;
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-ui-fast) var(--motion-ease);
+}
+
+.cand:not([aria-disabled="true"]):hover {
+  border-color: var(--color-text-faint);
+}
+
+.cand[aria-disabled="true"] {
+  cursor: default;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  grid-column: 1;
+  column-gap: 9px;
+  min-width: 0;
+}
+
+/* The letter, on the board's colour in both palettes. */
+.letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--color-board-edge);
+  border-radius: var(--radius-s);
+  background: var(--color-board);
+  color: var(--color-mark);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pos {
+  font-family: var(--font-poster);
+  font-size: 21px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.venue {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.opp {
+  grid-column: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  column-gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* The four gameweeks before: a bar each, its points above it. The page sets --h, the bar's
+   height. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  grid-row: 1 / span 3;
+  grid-column: 2;
+  gap: 2px;
+}
+
+.formLabel {
+  color: var(--color-text-muted);
+  font-size: var(--step--2);
+  white-space: nowrap;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 50px;
+}
+
+.bars i {
+  --h: 3px;
+
+  position: relative;
+  width: 20px;
+  height: var(--h);
+  border-radius: 4px 4px 2px 2px;
+  background: var(--color-text);
+}
+
+.bars b {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.15;
+  transform: translateX(-50%);
+}
+
+/* Once the armband is given: who he is, and his points with it on. */
+.reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  gap: 6px var(--space-2);
+  margin-top: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  min-width: 0;
+}
+
+.who b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.who > span:last-child {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The captain's C, on the mark, beside the name the visitor picked. */
+.armband {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.earned {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.earned strong {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* An opened card: the best pick green, the visitor's own amber when it came close and red
+   when it did not, the rest stepped back. */
+.cand[data-state="good"] {
+  border-color: var(--color-good);
+  background: color-mix(in srgb, var(--color-good) 10%, var(--color-bg));
+}
+
+.cand[data-state="near"] {
+  border-color: var(--color-warn);
+  background: color-mix(in srgb, var(--color-warn) 10%, var(--color-bg));
+}
+
+.cand[data-state="bad"] {
+  border-color: var(--color-bad);
+  background: color-mix(in srgb, var(--color-bad) 10%, var(--color-bg));
+}
+
+.cand[data-state="dim"] {
+  opacity: 0.7;
+}
+
+.foot,
+.week {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+  line-height: 1.4;
+}
+
+.week {
+  font-weight: 600;
+}
+
+/* The result's figure: the captain's points over the most they could have been. */
+.total {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 72px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-mark);
+}
+
+.total i {
+  font-size: 32px;
+  font-style: normal;
+  letter-spacing: 0;
+  color: var(--board-faint);
+}
+
+/* The segments on the result's dark board. */
+.total ~ .steps li {
+  height: 8px;
+  background: var(--board-line);
+}
+
+.total ~ .steps [data-step="best"] {
+  background: var(--board-good);
+}
+
+.total ~ .steps [data-step="near"] {
+  background: var(--board-warn);
+}
+
+.total ~ .steps [data-step="miss"] {
+  background: var(--board-bad);
+}
+
+/* The three totals, the visitor's own marked. */
+.sums {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sums li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+}
+
+.sums b {
+  flex: none;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.sums [data-own] {
+  border-color: var(--color-text);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-weight: 700;
+}

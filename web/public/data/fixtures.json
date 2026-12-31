@@ -1,9 +1,9 @@
 {
   "contract_version": "fixtures_v1",
-  "generated_at_utc": "2026-12-29T02:12:27Z",
+  "generated_at_utc": "2026-12-31T09:29:03Z",
   "payload": {
-    "captured_at_utc": "2026-12-29T02:01:09.123882Z",
-    "current_gameweek": 18,
+    "captured_at_utc": "2026-12-31T09:16:05.203013Z",
+    "current_gameweek": 19,
     "gameweeks": [
       {
         "deadline_utc": "2026-08-21T17:30:00Z",
@@ -3006,15 +3006,15 @@
               "short_name": "LEE",
               "team_id": 13
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 5,
+            "finished": true,
             "fixture_id": 176,
             "home": {
               "name": "Hull City",
               "short_name": "HUL",
               "team_id": 11
             },
-            "home_score": null,
+            "home_score": 0,
             "kickoff_utc": "2026-12-29T19:30:00Z"
           },
           {
@@ -3023,15 +3023,15 @@
               "short_name": "BHA",
               "team_id": 5
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 1,
+            "finished": true,
             "fixture_id": 180,
             "home": {
               "name": "Spurs",
               "short_name": "TOT",
               "team_id": 19
             },
-            "home_score": null,
+            "home_score": 1,
             "kickoff_utc": "2026-12-29T19:30:00Z"
           },
           {
@@ -3040,15 +3040,15 @@
               "short_name": "MCI",
               "team_id": 15
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 0,
+            "finished": true,
             "fixture_id": 174,
             "home": {
               "name": "Everton",
               "short_name": "EVE",
               "team_id": 9
             },
-            "home_score": null,
+            "home_score": 0,
             "kickoff_utc": "2026-12-29T20:15:00Z"
           },
           {
@@ -3057,15 +3057,15 @@
               "short_name": "BRE",
               "team_id": 4
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 3,
+            "finished": true,
             "fixture_id": 172,
             "home": {
               "name": "Coventry City",
               "short_name": "COV",
               "team_id": 7
             },
-            "home_score": null,
+            "home_score": 1,
             "kickoff_utc": "2026-12-30T19:30:00Z"
           },
           {
@@ -3074,15 +3074,15 @@
               "short_name": "BOU",
               "team_id": 3
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 2,
+            "finished": true,
             "fixture_id": 173,
             "home": {
               "name": "Crystal Palace",
               "short_name": "CRY",
               "team_id": 8
             },
-            "home_score": null,
+            "home_score": 0,
             "kickoff_utc": "2026-12-30T19:30:00Z"
           },
           {
@@ -3091,15 +3091,15 @@
               "short_name": "ARS",
               "team_id": 1
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 2,
+            "finished": true,
             "fixture_id": 175,
             "home": {
               "name": "Fulham",
               "short_name": "FUL",
               "team_id": 10
             },
-            "home_score": null,
+            "home_score": 1,
             "kickoff_utc": "2026-12-30T19:30:00Z"
           },
           {
@@ -3108,15 +3108,15 @@
               "short_name": "SUN",
               "team_id": 20
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 0,
+            "finished": true,
             "fixture_id": 178,
             "home": {
               "name": "Man Utd",
               "short_name": "MUN",
               "team_id": 16
             },
-            "home_score": null,
+            "home_score": 2,
             "kickoff_utc": "2026-12-30T19:30:00Z"
           },
           {
@@ -3125,15 +3125,15 @@
               "short_name": "NFO",
               "team_id": 18
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 2,
+            "finished": true,
             "fixture_id": 179,
             "home": {
               "name": "Newcastle",
               "short_name": "NEW",
               "team_id": 17
             },
-            "home_score": null,
+            "home_score": 2,
             "kickoff_utc": "2026-12-30T19:30:00Z"
           },
           {
@@ -3142,15 +3142,15 @@
               "short_name": "LIV",
               "team_id": 14
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 5,
+            "finished": true,
             "fixture_id": 171,
             "home": {
               "name": "Aston Villa",
               "short_name": "AVL",
               "team_id": 2
             },
-            "home_score": null,
+            "home_score": 2,
             "kickoff_utc": "2026-12-30T20:15:00Z"
           },
           {
@@ -3159,15 +3159,15 @@
               "short_name": "CHE",
               "team_id": 6
             },
-            "away_score": null,
-            "finished": false,
+            "away_score": 4,
+            "finished": true,
             "fixture_id": 177,
             "home": {
               "name": "Ipswich Town",
               "short_name": "IPS",
               "team_id": 12
             },
-            "home_score": null,
+            "home_score": 0,
             "kickoff_utc": "2026-12-30T20:15:00Z"
           }
         ],
@@ -6695,7 +6695,7 @@
       }
     ],
     "season": "2026-27",
-    "source_snapshot_id": "fpl-live-20261229T020109Z-e27e88f08364",
+    "source_snapshot_id": "fpl-live-20261231T091605Z-09a15ddfe034",
     "unscheduled_count": 0
   }
 }
