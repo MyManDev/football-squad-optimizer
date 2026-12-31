@@ -161,6 +161,22 @@ function deadlines(
   return Object.fromEntries(fixtures.gameweeks.map((week) => [week.gameweek, week.deadline_utc]));
 }
 
+/**
+ * The longer windows the capture's weeks cover, as the run names them for a member it renders
+ * (`device_plan.device_plan_horizon`): three weeks, five weeks, each where the calendar states
+ * a deadline for every gameweek of the window. The weeks themselves are a file beside the
+ * table (`device/horizonFile.ts`), read only when the member asks for such a plan; a capture
+ * that published none leaves that plan unsolved, and the one-week plan as it is.
+ */
+export function longerWindows(calendar: Record<number, string> | null, gameweek: number): number[] {
+  if (calendar === null) return [];
+  return [3, 5].filter((length) =>
+    Array.from({ length }, (_, week) => gameweek + week).every(
+      (week) => typeof calendar[week] === "string",
+    ),
+  );
+}
+
 /** The planner's budget: the bank and sale prices after the stated worth caps them. */
 function spendingPower(
   bank: number,
@@ -263,8 +279,10 @@ export function forwardedMemberSquad({
     );
     if (power.bank < 0) return { ok: false, reason: "unreadable" };
     const top100 = table.rules.top100?.weights.filter((weight) => weight !== 0);
+    const windows = longerWindows(calendar, table.gameweek);
     const devicePlan: DevicePlanEntry = {
       ...(top100 === undefined ? {} : { top100_weights: top100 }),
+      ...(windows.length === 0 ? {} : { horizon: { windows } }),
       held: held.squad.map((element) => row(element).id),
       bank_tenths: power.bank,
       free_transfers: Math.min(banked.count, cap),

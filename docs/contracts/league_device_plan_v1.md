@@ -245,6 +245,14 @@ as the capture's bootstrap states them); a season it does not name replays nothi
 that fallback. A bundle the identity rule refuses, or a held player the table does not price,
 builds nothing, and the page says the plan cannot be computed for that team this week.
 
+Since 31 December 2026 that block also names the longer windows (`longerWindows`): three
+weeks, five weeks, each where the same calendar states a deadline for every gameweek of the
+window, which is the rule the publication names them by for its own members. So a team the
+site does not publish asks its device for a three- or five-week plan as a published member
+does, on the capture's `horizon.json`. No service plans for such a team: where the capture
+wrote no weeks, or the device does not prove the plan within its ceiling, the longer plan is
+not shown and the one-week plan stands.
+
 ## What the device answers
 
 Window one only, for a member whose entry document carries the block, on the capture the
@@ -339,7 +347,7 @@ newer price. Its later weeks keep their published points.
 | `sell_tenths` | Each held player's sale price in tenths, keyed by player id as text. Where the purchase prices were rebuilt, the game's selling rule on each player's purchase price at the capture's price; otherwise the current price less any per-player deduction the spending power takes. |
 | `purchase_tenths` | Present only where the purchase prices were rebuilt: what was paid for each held player, in tenths, keyed by player id as text. A page that reads a newer price applies the game's selling rule to it; at the capture's price the rule gives `sell_tenths`. Absent where the prices paid are not known, so no rule is applied to a fallback. |
 | `top100_weights` | Present where the shared document carries `rules.top100`: the weights it carries, so a page can offer them before it reads the document. |
-| `horizon` | Present where the publication wrote the capture's `horizon.json`: `{"windows": [3, 5]}`, the longer windows a page may ask the device for. |
+| `horizon` | Present where the publication wrote the capture's `horizon.json`: `{"windows": [3, 5]}`, the longer windows a page may ask the device for. A block built on the device from a forwarder bundle names them from the calendar instead (above). |
 
 ## What holds the two solvers together
 

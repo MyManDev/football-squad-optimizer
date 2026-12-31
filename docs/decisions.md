@@ -332,3 +332,16 @@ one worker is not what limits how many members can ask. He chose the longer ceil
 fallback kept, and did not choose to remove the fallback.
 
 Source: the owner's answers of 31 December.
+
+## 2026-12-31: Every league has the three- and five-week plans
+
+Decision: a team of a league the site does not publish, opened from the league's table or by
+its ID, is offered the plain pure-points plan over three or five weeks too, solved on the
+member's own device from the capture's weeks as a published member's is. The windows offered
+are those whose every gameweek the calendar states. No service stands behind these teams: a
+longer plan the device does not prove within its ceiling is not shown.
+
+Reason: the owner wants any league to work as his own does, and the longer plans to cost the
+service nothing however many leagues ask for them.
+
+Source: the owner's answers of 31 December.
