@@ -77,21 +77,9 @@ describe.each(cases)(
       ];
       expect(tiers(answer.plan_weeks)).toEqual(tiers(full.plan_weeks));
       if (reference.tiebreak_completed) {
-        expect(tiers(answer.plan_weeks)).toEqual(tiers(reference.weeks));
+        expect(tiers(answer.plan_weeks)).toEqual(reference.tiers);
       }
-      expect(answer.plan_weeks.map((week) => week.chip)).toEqual(
-        reference.weeks.map((week) => week.chip),
-      );
-      if (!reference.unique_moves) return;
-      for (const [w, week] of answer.plan_weeks.entries()) {
-        const expected = reference.weeks[w]!;
-        expect(week.transfers_in).toEqual(expected.transfers_in);
-        expect(week.transfers_out).toEqual(expected.transfers_out);
-        expect(week.bank_after_tenths).toBe(expected.bank_after_tenths);
-        expect(week.free_transfers_before).toBe(expected.free_transfers_before);
-        expect(week.free_transfers_after).toBe(expected.free_transfers_after);
-        expect(week.transfer_hit_points).toBe(expected.transfer_hit_points);
-      }
+      expect(answer.plan_weeks.map((week) => week.chip)).toEqual(reference.chips);
       const squad = {
         ...mockEntrySquadEnvelopes[ENTRY]!.payload,
         entry: { ...mockEntrySquadEnvelopes[ENTRY]!.payload.entry, entry_id: member.entry_id },
@@ -105,8 +93,20 @@ describe.each(cases)(
         new Date("2026-09-02T10:00:00Z"),
         9,
       ).payload;
+      // Where the moves are not unique the fixture states only what every optimal plan
+      // shares, and the document is held to that.
       sameFields(payload, reference.presentation);
       expect(payload).not.toHaveProperty("expected_points_cost");
+      if (!reference.unique_moves) return;
+      for (const [w, week] of answer.plan_weeks.entries()) {
+        const expected = reference.weeks[w]!;
+        expect(week.transfers_in).toEqual(expected.transfers_in);
+        expect(week.transfers_out).toEqual(expected.transfers_out);
+        expect(week.bank_after_tenths).toBe(expected.bank_after_tenths);
+        expect(week.free_transfers_before).toBe(expected.free_transfers_before);
+        expect(week.free_transfers_after).toBe(expected.free_transfers_after);
+        expect(week.transfer_hit_points).toBe(expected.transfer_hit_points);
+      }
     }, 120_000);
   },
 );

@@ -60,14 +60,21 @@ PRESENTED = (
     "bench",
     "plan_weeks",
 )
+#: What a document states of the chip alone: the same in every optimal plan.
+SHARED = ("window", "chip", "chip_strategy")
 
 
 def build_chip_horizon_fixture(root: Path) -> dict[str, Any]:
+    """The service's documents, with only what every optimal plan shares where the moves are
+    not unique: two plans can then tie on the objective and on every rank sum, and which of
+    them a solver returns differs between machines."""
+
     world = horizon_world(root, chips=CHIP_RULES)
     inputs, projection, rules = (world[key] for key in ("inputs", "projection", "rules"))
     horizon = device_plan_horizon(inputs, projection, rules, world["builder"])
     document = device_plan_table(inputs, projection, rules, league_id=9, horizon=horizon)
     scale = OptimizationConfig().expected_points_scale
+    rank = {int(player["id"]): index for index, player in enumerate(document["players"])}
     members = []
     for entry_id, free in enumerate((0, 1), start=1):
         held = held_member(world, free)
@@ -118,13 +125,33 @@ def build_chip_horizon_fixture(root: Path) -> dict[str, Any]:
                     * plan.diagnostics["objective_weight_scale"]
                     * scale
                 )
+                unique = moves_are_unique(searched, plan, primary)
                 references[f"{window}:{chip}"] = {
                     "objective_scaled": primary,
-                    "unique_moves": moves_are_unique(searched, plan, primary),
+                    "unique_moves": unique,
                     "tiebreak_completed": plan.diagnostics["tiebreak_completed"],
                     "solver_status": payload["solver_status"],
-                    "presentation": {field: payload.get(field) for field in PRESENTED},
-                    "weeks": [
+                    # The three tie-break sums, by each player's place in the table.
+                    "tiers": [
+                        sum(rank[int(week.captain.player_id)] for week in plan.weeks),
+                        sum(
+                            rank[int(player)]
+                            for week in plan.weeks
+                            for player in week.starting_xi.player_id.tolist()
+                        ),
+                        sum(
+                            rank[int(player)]
+                            for week in plan.weeks
+                            for player in week.selected_squad.player_id.tolist()
+                        ),
+                    ],
+                    "chips": [week.chip for week in plan.weeks],
+                    "presentation": {
+                        field: payload.get(field) for field in (PRESENTED if unique else SHARED)
+                    },
+                    "weeks": []
+                    if not unique
+                    else [
                         {
                             "gameweek": week.gameweek,
                             "chip": week.chip,
