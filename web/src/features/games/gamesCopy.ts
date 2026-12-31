@@ -9,7 +9,9 @@ import type { QuestionCategory } from "./plQuiz/quizRules";
  * first visit. The honesty sweep (`i18n/messagesNoProbability.test.ts`) walks it entry by
  * entry, functions called. The questions themselves are not here: they are the bank's
  * (`plQuiz/questions.json`), each written in both languages. Kör Kaptan's card on the games
- * page is worded here; the game's own words are `blindCaptain/blindCaptainCopy.ts`.
+ * page is worded here; the game's own words are `blindCaptain/blindCaptainCopy.ts`. So is
+ * PL TARİHİ's card: a round of it is played in the quiz's words, and what is the game's own
+ * is `plHistory/plHistoryCopy.ts`.
  */
 export interface GamesCopy {
   title: string;
@@ -30,6 +32,12 @@ export interface GamesCopy {
   statCandidates: string;
   /** Under the figure the armband multiplies a score by. */
   statCaptain: string;
+  /** PL TARİHİ's name, and the one sentence on its card: the bank's size and its categories. */
+  historyName: string;
+  historyLine: (questions: number, categories: number) => string;
+  statCategories: string;
+  /** Under the figure of how many questions one round asks. */
+  statRound: string;
   soon: string;
   /** What a locked card is, said once for assistive technology where the page draws a lock. */
   locked: string;
@@ -86,6 +94,11 @@ const en: GamesCopy = {
   statCards: "cards",
   statCandidates: "candidates",
   statCaptain: "times the points",
+  historyName: "PL HISTORY",
+  historyLine: (questions, categories) =>
+    `${questions} questions since 1992, in ${categories} categories. Each round brings 10.`,
+  statCategories: "categories",
+  statRound: "questions a round",
   soon: "Coming soon",
   locked: "Locked",
   newGame: "New game",
@@ -146,6 +159,11 @@ const tr: GamesCopy = {
   statCards: "kart",
   statCandidates: "aday",
   statCaptain: "kat puan",
+  historyName: "PL TARİHİ",
+  historyLine: (questions, categories) =>
+    `1992'den bugüne ${questions} soru, ${categories} kategori. Her elde 10'u gelir.`,
+  statCategories: "kategori",
+  statRound: "soru bir elde",
   soon: "Yakında",
   locked: "Kilitli",
   newGame: "Yeni oyun",

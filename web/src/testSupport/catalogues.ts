@@ -9,6 +9,7 @@ import { XRAY_COPY } from "../features/league/xray/xrayCopy";
 import { FIXTURES_COPY } from "../features/fixtures/fixturesCopy";
 import { BLIND_CAPTAIN_COPY } from "../features/games/blindCaptain/blindCaptainCopy";
 import { GAMES_COPY } from "../features/games/gamesCopy";
+import { PL_HISTORY_COPY } from "../features/games/plHistory/plHistoryCopy";
 import { PRIVACY_COPY } from "../features/privacy/privacyCopy";
 import { REPORT_COPY } from "../features/report/reportCopy";
 import { USAGE_ADMIN_COPY } from "../features/usageAdmin/usageAdminCopy";
@@ -37,6 +38,7 @@ export const CATALOGUES = {
   fixturesCopy: FIXTURES_COPY,
   gamesCopy: GAMES_COPY,
   blindCaptainCopy: BLIND_CAPTAIN_COPY,
+  plHistoryCopy: PL_HISTORY_COPY,
   xrayCopy: XRAY_COPY,
   playersCopy: PLAYERS_COPY,
   usageAdminCopy: USAGE_ADMIN_COPY,
