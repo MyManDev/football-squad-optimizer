@@ -19,10 +19,11 @@ export function deviceComputable(
   if (!isDevicePlanEntry(squad.device_plan) || squad.source_snapshot_id === null) return undefined;
   return {
     strategies: ["saf-puan"],
-    // The longer windows plain or under a Top 100 weight: their chips stay the service's.
+    // The longer windows plain, under a Top 100 weight, or with a chip in the first week.
     windows: [1, ...admittedHorizonWindows(squad.device_plan)],
     top100Weights: [0, ...(squad.device_plan.top100_weights ?? []).filter(isTop100Weight)],
     top100Windows: [1, ...admittedTop100Windows(squad.device_plan)],
     chips: DEVICE_CHIPS.filter((chip) => deviceChip({ chip }, squad) === chip),
+    chipWindows: [1, ...admittedHorizonWindows(squad.device_plan)],
   };
 }

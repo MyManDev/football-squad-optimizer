@@ -404,6 +404,38 @@ describe("the device's statement beside the publish", () => {
     },
   );
 
+  it.each([
+    [3, true],
+    [5, false],
+  ] as const)(
+    "offers a device chip over %i weeks only where the device names that window",
+    (window, offered) => {
+      render(
+        <LanguageProvider initialLanguage="tr">
+          <MemoryRouter initialEntries={[`/league/members/${ENTRY}?window=${window}`]}>
+            <MemberDecisionControls
+              entryId={ENTRY}
+              index={plainIndex}
+              onDevice={{
+                strategies: ["saf-puan"],
+                windows: [1, 3, 5],
+                top100Weights: [0],
+                chips: ["bboost"],
+                chipWindows: [1, 3],
+              }}
+              part="advanced"
+            />
+          </MemoryRouter>
+        </LanguageProvider>,
+      );
+      const chip = screen.getByRole("radio", { name: "Bench Boost" });
+      if (offered) expect(chip).toBeEnabled();
+      else expect(chip).toBeDisabled();
+      // A chip the member cannot play stays off whatever the window.
+      expect(screen.getByRole("radio", { name: "Wildcard" })).toBeDisabled();
+    },
+  );
+
   it("offers nothing beyond the publish without the device's statement", () => {
     render(
       <LanguageProvider initialLanguage="tr">

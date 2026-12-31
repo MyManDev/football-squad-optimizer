@@ -360,3 +360,19 @@ Reason: the owner asked for the longer plans with a chip and with Top 100 on the
 The bar for moving one is the service's own answer, reproduced.
 
 Source: the owner's answers of 31 December; `tests/unit/test_device_plan_horizon_top100.py`.
+
+## 2026-12-31: A chip over three or five weeks is solved on the device
+
+Decision: a three- or five-week plan with a chip played in its first week is solved on the
+member's own device, in every league, for a chip the member can still play. The device
+models the chip week as the planner does and returns the service's document for a chip the
+member named. The weeks file is unchanged. A chip beside a Top 100 weight over a longer
+window stays the service's, as it is over one week on the device. The device's ceilings
+cover the solve, and the service still answers where a device does not finish and a service
+exists.
+
+Reason: the owner asked for the longer plans with a chip on the device. The bar is the
+service's own answer, reproduced: sixteen recorded windows, every chip over three and five
+weeks for a member with no free transfer and one with one.
+
+Source: the owner's answers of 31 December; `tests/unit/test_device_plan_horizon_chip.py`.

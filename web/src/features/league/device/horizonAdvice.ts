@@ -8,6 +8,9 @@ import { horizonInputs } from "./lp/horizon";
 import type { DeviceHorizonAnswer } from "./solve/horizon";
 import type { DevicePlanDocument } from "./types";
 
+/** The service's name for its chip planning, which a device chip window is stated under. */
+export const CHIP_STRATEGY_VERSION = "dated_joint_opportunity_v3";
+
 export function horizonAdviceEnvelope(
   document: DevicePlanDocument,
   squad: Parameters<typeof deviceAdviceEnvelope>[1],
@@ -23,7 +26,23 @@ export function horizonAdviceEnvelope(
   // Under a Top 100 weight the rows' reasons and the price are the weight's account.
   if (answer.top100 === undefined) {
     for (const move of payload.moves) move.reason_code = "window_value";
-    payload.expected_points_cost = 0;
+    // A chip window states no price: nothing was measured against a plan without the chip.
+    if (answer.chip === null) payload.expected_points_cost = 0;
+  }
+  if (answer.chip !== null) {
+    // As the service states a chip the member named over a window (`advise_chip_strategy`).
+    payload.chip_strategy = {
+      version: CHIP_STRATEGY_VERSION,
+      mode: "manual",
+      requested_chip: answer.chip,
+      selected_chip: answer.chip,
+      top100_weight: 0,
+      objective_gap: 0,
+      objective_basis: "selection_utility_with_chip_reserve",
+      experimental: false,
+      reservations: [],
+      limits: [],
+    };
   }
   const positions = ["GK", "DEF", "MID", "FWD", "UNK"];
   payload.starting_xi?.sort(
@@ -40,7 +59,7 @@ export function horizonAdviceEnvelope(
       transfers_in: week.transfers_in.map(onWeek),
       transfers_out: week.transfers_out.map(onWeek),
       transfer_hit_points: week.transfer_hit_points,
-      chip: null,
+      chip: week.chip,
       free_transfers_before: week.free_transfers_before,
       free_transfers_after: week.free_transfers_after,
       expected_points: week.expected_points,

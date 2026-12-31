@@ -12,7 +12,7 @@ import type { DeviceChip, DevicePlanAnswer, DevicePlanDocument, DevicePlanPlayer
 
 /** (squad, starter, captain) under the chip, on the objective's integer scale. */
 export function chipCoefficients(
-  player: DevicePlanPlayer,
+  player: Pick<DevicePlanPlayer, "coefficients">,
   chip: DeviceChip | null,
 ): [number, number, number] {
   const [squad, starter, captain] = player.coefficients;

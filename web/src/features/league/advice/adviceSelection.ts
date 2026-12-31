@@ -179,6 +179,8 @@ export interface DeviceComputable {
   top100Windows?: WindowSize[];
   /** Chips playable this week according to the entry's captured chip states. */
   chips?: MemberChip[];
+  /** The windows the device plays a chip in the first week of: one week where absent. */
+  chipWindows?: WindowSize[];
 }
 
 /** Whether the device solves a Top 100 weight over this window. */
@@ -186,6 +188,15 @@ export function deviceWeightWindow(device: DeviceComputable | undefined, window:
   return (
     device !== undefined &&
     (device.top100Windows ?? [1]).some((offered) => offered === window) &&
+    device.windows.some((offered) => offered === window)
+  );
+}
+
+/** Whether the device solves this window with a chip played in its first week. */
+export function deviceChipWindow(device: DeviceComputable | undefined, window: number): boolean {
+  return (
+    device !== undefined &&
+    (device.chipWindows ?? [1]).some((offered) => offered === window) &&
     device.windows.some((offered) => offered === window)
   );
 }
@@ -386,10 +397,12 @@ function withDeviceChoices(
   searchParams: URLSearchParams,
 ): PublishedAdviceSelection {
   const device = published.onDevice;
+  const weightWindow = deviceWeightWindow(device, published.request.window);
+  const chipWindow = deviceChipWindow(device, published.request.window);
   if (
     !device ||
     published.status === "declared-unavailable" ||
-    !deviceWeightWindow(device, published.request.window) ||
+    (!weightWindow && !chipWindow) ||
     !isMemberStrategy(published.request.strategy) ||
     !device.strategies.includes(published.request.strategy) ||
     !linkKeepsDeviceChoices(searchParams)
@@ -397,12 +410,15 @@ function withDeviceChoices(
     return published;
 
   const askedWeight = parseTop100(searchParams).weight;
-  const weight = device.top100Weights.includes(askedWeight) ? askedWeight : published.top100.weight;
+  const weight =
+    weightWindow && device.top100Weights.includes(askedWeight)
+      ? askedWeight
+      : published.top100.weight;
   const askedChip = parseChip(searchParams);
-  // A chip is the device's over one week only.
+  // A chip is the device's over the windows it names, and never beside a weight.
   const chip =
     published.request.strategy === "saf-puan" &&
-    published.request.window === 1 &&
+    chipWindow &&
     weight === 0 &&
     askedChip.chip !== null &&
     askedChip.chip !== "auto" &&

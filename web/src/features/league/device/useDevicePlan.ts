@@ -493,7 +493,8 @@ export function useDevicePlan(
       if (window === null && request.carriedValue !== undefined) {
         document = withCarriedValue(document, request.carriedValue);
       }
-      const chip = selection.kind === "chip" ? selection.chip : null;
+      const chip =
+        selection.kind === "chip" || selection.kind === "horizon" ? selection.chip : null;
       // The plain one-week plan also solves what the chip calendar weighs, in the one
       // request and under its one ceiling.
       const query =

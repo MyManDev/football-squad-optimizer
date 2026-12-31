@@ -201,7 +201,21 @@ those integers by the server's bench rounding, solves the same problem on them, 
 the plan on the base points: every week's total, the first week's rows and the gain against
 holding. It solves the member's own window first; the price is that window's total less the
 weighted one's, both net of hits over all the weeks and floored at zero, and a first-week
-move both windows make keeps the window's reason (`advise_window_with_top100`). A chip over
+move both windows make keeps the window's reason (`advise_window_with_top100`).
+
+Since 31 December 2026 a longer window with a chip played in its first week is the device's
+too, for a chip the member can still play this gameweek, and the weeks file needs nothing
+new for it: a chip changes the rules of its week, not the points. The model is the planner's
+(`planning/optimizer.py`). A Bench Boost or a Triple Captain changes the first week's
+coefficients as the one-week chip does. A Wildcard or a Free Hit lifts that week's limit on
+moves to the whole squad, charges no hit and leaves the free transfers as it found them,
+which is the planner's rule and is written into the device's model, not stated in the file.
+After a Free Hit the squad, its sale prices and the bank go back to what they were before
+it, so the second week starts from the member's own state. The device refuses a Wildcard or
+a Free Hit window for a squad that holds more of one club than the limit. The document is
+the service's for a chip the member named (`advise_chip_strategy`): the first week's rows,
+gain and points on the chip week's basis, the chip named in `plan_weeks[]` and in a
+`chip_strategy` block in the manual mode, and no price. A chip beside a Top 100 weight over
 a longer window is still the service's.
 
 ## Live entry inputs through the forwarder
@@ -378,6 +392,10 @@ the plain and chip answers, `rival.parity.test.ts` the rival answers and the ref
 `tests/unit/test_device_plan_horizon_top100.py` records the service's documents for a longer
 window under a weight in `horizons-top100.json`, and `horizonTop100.parity.test.ts` requires
 the device to return their objective, weeks, price and rows.
+`tests/unit/test_device_plan_horizon_chip.py` records the service's documents for a longer
+window with each chip in `horizons-chip.json`, and `horizonChip.parity.test.ts` requires the
+device to return their objective, tie-break tiers, weeks and stated fields, on the reduced
+pool and on the whole one.
 `tests/unit/test_device_plan.py` rebuilds the problem from the two published documents
 alone and gets the plan the same build published. `planModel.chips.shipped.test.ts` solves
 every chip document of the committed tree on the device and requires what the tree

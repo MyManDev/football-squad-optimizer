@@ -40,6 +40,7 @@ import { CHIP_NAMES } from "../chipShape";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import {
   type DeviceComputable,
+  deviceChipWindow,
   deviceWeightWindow,
   EVIDENCE_PARAMETER,
   resolvePublishedAdvice,
@@ -150,7 +151,11 @@ export function MemberDecisionControls({
   const chipsAvailable = chipOptions.length > 0 || chipStrategy;
   const chipChosen = chip.chip !== null;
   const chipApplies =
-    chipsAvailable && strategy === "saf-puan" && (windowSize === 1 || chipStrategy);
+    chipsAvailable &&
+    strategy === "saf-puan" &&
+    (windowSize === 1 ||
+      chipStrategy ||
+      (selection.request.model !== "football" && deviceChipWindow(onDevice, windowSize)));
   const chipBlocked = selection.evidence.on || (top100.weight !== 0 && !chipStrategy);
   const strategyCopy = copy.chipStrategy;
   const chipSwitchesOff = chipStrategy ? strategyCopy.switchesOff : chipCopy.switchesOff;
