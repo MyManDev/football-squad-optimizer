@@ -1,5 +1,5 @@
 import { money } from "../../../lib/format";
-import type { FrozenPlanWeek, PlanScenario } from "../advice/decisionPreferences";
+import type { FrozenPlanWeek, PlanScenario } from "../types/decisionPreferences";
 import type { LLMOptCopy } from "./copy";
 import { preparePlans, type CatalogPlayer, type PlanDraft } from "./intent";
 import { freezeReference, referenceWeeks, type PlanRevision } from "./planRevision";

@@ -1,6 +1,6 @@
 import { availableWeek, calendarClock, weekState } from "../../../lib/weekState";
 import type { EntryView, HumanEntryView, Scoreboard } from "../types";
-import type { PlayedBoard } from "../pages/playedBoard";
+import type { PlayedBoard } from "../standing";
 
 /** One member's place after each gameweek of the race. */
 export interface RaceLine {

@@ -1,5 +1,5 @@
 import type { AdviceRequest } from "../advice/adviceClient";
-import { checkedPreferences, type FrozenPlanWeek } from "../advice/decisionPreferences";
+import { checkedPreferences, type FrozenPlanWeek } from "../types/decisionPreferences";
 import { sameAdviceRequest } from "../advice/adviceJob";
 import type { EntrySquad } from "../types";
 import { isDevicePlanEntry } from "../device/types";

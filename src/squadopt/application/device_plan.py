@@ -301,6 +301,7 @@ def device_plan_horizon(
     builder: Callable[[tuple[int, ...]], ProjectionHorizon] | None,
     *,
     optimization: OptimizationConfig | None = None,
+    top100: Top100Counts | None = None,
 ) -> dict[str, object] | None:
     """An additive, versioned horizon beside the unchanged one-week document.
 
@@ -312,10 +313,18 @@ def device_plan_horizon(
     writes: a calendar, a window policy or a table the builder refuses (any data or
     planning error, or a malformed row) publishes the one-week inputs without them and
     never fails the week's publication, as the service's own window path refuses one plan.
+
+    With ``top100``, every week also states each player's points under each Top 100 weight
+    on the integer scale (``top100_scaled``), the week's points by the factor the service's
+    weighted window uses (``advice_variants.weighted_horizon``): the same factor in every
+    week, so the first week's are the table's own. A device then chooses a longer plan on
+    them as the service does; without them the weighted window stays the service's.
     """
 
     try:
-        return _device_plan_horizon(inputs, projection, rules, builder, optimization=optimization)
+        return _device_plan_horizon(
+            inputs, projection, rules, builder, optimization=optimization, top100=top100
+        )
     except (DataError, TransferPlanningError, KeyError, ValueError) as error:
         _log_unavailable_horizon(f"it could not be built ({type(error).__name__}: {error})")
         return None
@@ -328,6 +337,7 @@ def _device_plan_horizon(
     builder: Callable[[tuple[int, ...]], ProjectionHorizon] | None,
     *,
     optimization: OptimizationConfig | None,
+    top100: Top100Counts | None = None,
 ) -> dict[str, object] | None:
     if builder is None:
         return None
@@ -366,6 +376,7 @@ def _device_plan_horizon(
             _log_unavailable_horizon("the projection changes the one-week points")
             return None
         coefficients = objective_coefficients(table.expected_points.tolist(), settings)
+        weighted = _weighted_week(table, top100, settings)
         weeks.append(
             {
                 "gameweek": gameweek,
@@ -384,6 +395,7 @@ def _device_plan_horizon(
                             if hasattr(row, "appearance_probability")
                             else {}
                         ),
+                        **({} if weighted is None else {"top100_scaled": weighted[index]}),
                     }
                     for index, row in enumerate(table.itertuples(index=False))
                 ],
@@ -407,6 +419,39 @@ def _device_plan_horizon(
         },
         "weeks": weeks,
     }
+
+
+def _weighted_week(
+    table: pd.DataFrame,
+    top100: Top100Counts | None,
+    settings: OptimizationConfig,
+) -> list[dict[str, int]] | None:
+    """One week's points under every offered weight, scaled, in the table's row order."""
+
+    if top100 is None:
+        return None
+    rows: list[dict[str, int]] = [{} for _ in range(len(table))]
+    for weight in TOP100_WEIGHTS:
+        if weight == 0:
+            continue
+        points = weighted_projection(Projection(table, (), {}), top100.counts, weight).table[
+            "expected_points"
+        ]
+        for row, value in zip(rows, points.tolist(), strict=True):
+            row[str(weight)] = scale_expected_points(value, settings.expected_points_scale)
+    return rows
+
+
+def _weeks_carry_weights(horizon: Mapping[str, object] | None) -> bool:
+    weeks = None if horizon is None else horizon.get("weeks")
+    if not isinstance(weeks, list) or not weeks:
+        return False
+    return all(
+        isinstance(week, Mapping)
+        and isinstance(week.get("players"), list)
+        and all("top100_scaled" in player for player in week["players"])
+        for week in weeks
+    )
 
 
 def _log_unavailable_horizon(reason: str) -> None:
@@ -583,12 +628,20 @@ def device_plan_entry(
     rebuilt = held.squad_sell_value_tenths is None
     weights = [weight for weight in TOP100_WEIGHTS if weight != 0]
     windows = None if horizon is None else horizon.get("windows")
+    # Whether the weeks state the points under each weight, so a page can offer a weight
+    # over a longer window before it reads them.
+    weighted_weeks = top100 is not None and _weeks_carry_weights(horizon)
     return {
         # The weights the shared document carries this week, so a page can offer them
         # before it reads the document; none where the week has no counts.
         **({} if top100 is None else {"top100_weights": weights}),
         **(
-            {"horizon": {"windows": [window for window in (3, 5) if window in windows]}}
+            {
+                "horizon": {
+                    "windows": [window for window in (3, 5) if window in windows],
+                    **({"top100": True} if weighted_weeks else {}),
+                }
+            }
             if isinstance(windows, (list, tuple))
             else {}
         ),

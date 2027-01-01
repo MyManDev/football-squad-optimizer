@@ -1,10 +1,10 @@
-import type { DecisionPreferences } from "../advice/decisionPreferences";
-import type { DecisionInformation, OfficialInformation } from "../advice/informationFacts";
-import type { OfficialInjuryFacts } from "../advice/officialInjuryFacts";
+import type { DecisionPreferences } from "./decisionPreferences";
+import type { DecisionInformation, OfficialInformation } from "./informationFacts";
+import type { OfficialInjuryFacts } from "./officialInjuryFacts";
 import type { PlayerView } from "../../../data/schema";
-import type { DevicePlanEntry } from "../device/types";
+import type { DevicePlanEntry } from "./devicePlan";
 import type { PlayMode, WindowSize } from "../../../lib/decisionVocabulary";
-import type { Top100Weight } from "../advice/top100";
+import type { Top100Weight } from "./top100";
 
 /**
  * The strategies the producer computes for a league member: the catalogue's computable
@@ -451,8 +451,8 @@ export interface EntryAdvice {
   device_input_fingerprint?: string;
   /** At most two further proved device choices, without nested menus. */
   device_alternatives?: EntryAdvice[];
-  preference_bundle_result?: import("../advice/preferenceBundle").PreferenceBundleResult;
-  priority_preferences?: import("../advice/preferenceBundle").PriorityResult;
+  preference_bundle_result?: import("./preferenceBundle").PreferenceBundleResult;
+  priority_preferences?: import("./preferenceBundle").PriorityResult;
   bank_after_tenths?: number;
   free_transfers_after?: number;
   role_forecast?: {

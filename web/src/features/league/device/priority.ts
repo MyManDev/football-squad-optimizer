@@ -1,5 +1,5 @@
 /** Canonical count layers and one binding concession floor in the device model. */
-import { checkedPreferences, preferencesKey } from "../advice/decisionPreferences";
+import { checkedPreferences, preferencesKey } from "../types/decisionPreferences";
 import {
   priorityRuleIdentity,
   type PriorityProgram,

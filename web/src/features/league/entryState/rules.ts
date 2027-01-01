@@ -1,4 +1,4 @@
-import { DEVICE_CHIPS, type DeviceChip } from "../device/types";
+import { DEVICE_CHIPS, type DeviceChip } from "../types/devicePlan";
 import {
   EntryStateError,
   gameweek,

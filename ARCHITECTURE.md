@@ -180,11 +180,15 @@ The tests in `tests/architecture/` hold the rules that an import graph cannot se
 | `tests/architecture/test_dependency_pins.py` | Every declared dependency is pinned inside its declared range. |
 | `tests/architecture/test_operations_docs_match_the_workflows.py` | The operations documents name the variables and steps the workflows use. |
 | `tests/architecture/test_roadmap_current_position.py` | The roadmap's current position agrees with the records it cites. |
+| `tests/architecture/test_module_length.py` | No module under `src/squadopt` is longer than 1000 lines beyond the 26 that were on 2026-12-30, each listed with a ceiling (its length then, rounded up to the next hundred) it may not pass; a listed module back under the limit fails until its line is struck, so the list only shrinks. |
 
 The website holds its own layer rules with the TypeScript compiler: `web/src/architecture.test.ts`
 keeps the lower zones (`design`, `lib`, `i18n`, `data`) free of `features` and `app` imports and
-forbids import cycles, and `web/src/architecture.features.test.ts` forbids dependency loops
-between features. The [web guide](web/README.md) maps the zones to the rings.
+forbids import cycles, `web/src/architecture.features.test.ts` forbids dependency loops
+between features, `web/src/architecture.leagueLayers.test.ts` puts the league feature's folders in
+one order and allows no import up it, and `web/src/architecture.moduleLength.test.ts` holds
+production modules to 600 lines beyond a listed 13 that may not grow past their ceilings. The
+[web guide](web/README.md) maps the zones to the rings.
 
 ## 7. Known violations
 

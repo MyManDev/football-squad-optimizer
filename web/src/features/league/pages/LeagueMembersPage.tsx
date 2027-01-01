@@ -17,7 +17,7 @@ import { useChipsLeft, type ChipsLeft } from "../chips/useChipsLeft";
 import { SECOND_CHIPS_FROM } from "../chipShape";
 import { MoveArrow } from "../components/memberIcons";
 import { RowDetailsFigures, RowDetailsToggle } from "../components/RowDetails";
-import { ScoreboardSection } from "../components/ScoreboardCard";
+import { ScoreboardSection } from "./ScoreboardCard";
 import { useOpenRows } from "../components/useOpenRows";
 import { leagueRace } from "../race/leagueRace";
 import { LeagueRaceCard } from "../race/LeagueRaceCard";

@@ -3,7 +3,7 @@ import { expect, test, type Route } from "@playwright/test";
 import {
   preferenceScope,
   type DecisionPreferences,
-} from "../src/features/league/advice/decisionPreferences";
+} from "../src/features/league/types/decisionPreferences";
 import {
   mockEntryAdviceEnvelope,
   mockEntrySquadEnvelopes,

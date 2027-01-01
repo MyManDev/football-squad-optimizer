@@ -10,7 +10,7 @@ import {
 import { forwarder as siteForwarder } from "../forwarder/client";
 import { useLiveCardPlace } from "../live/liveCardPlace";
 import { cachedBundle } from "../live/liveSources";
-import { squadWithPlayedWeek } from "../live/memberLineup";
+import { squadWithPlayedWeek } from "../forwarded/memberLineup";
 import { useBoardHold, useBoardMoments, useSettledRead } from "../live/useBoardMoments";
 import { useGoalReplay } from "../live/useGoalReplay";
 import { useLiveWindow } from "../live/useLiveWindow";

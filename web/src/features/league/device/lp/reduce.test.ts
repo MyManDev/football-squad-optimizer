@@ -91,6 +91,37 @@ describe("whole-window dominance certificate", () => {
     expect(r.fullClubUnionLimit).toBe(window === 3 ? 5 : 6);
   });
 
+  // A week that rebuilds the squad buys up to fifteen, so the plan can hold many more of the
+  // choices: five sit in clubs already full, and sixteen more purchases remain beside the
+  // target's own.
+  it.each([
+    [21, false],
+    [22, true],
+  ] as const)("H3 after a rebuilt week with %s choices, removal=%s", (count, removed) => {
+    const w = world(count);
+    const r = reduceHorizonPool(w.document, w.entry, w.inputs, 3, [], true);
+    expect(!r.indices.includes(w.target)).toBe(removed);
+    expect(r.purchaseUnionLimit).toBe(17);
+  });
+
+  // Counted by position too: a squad with two of the position buys at most two in the rebuilt
+  // week and one in each later week, so three choices beside the target. Twelve purchases
+  // fill four more clubs, which block four choices; with the five in full clubs that is twelve.
+  it.each([
+    [12, false],
+    [13, true],
+  ] as const)(
+    "H3 after a rebuilt week counts %s choices by position, removal=%s",
+    (count, removed) => {
+      const w = world(count);
+      w.document.rules.squad_position_limits = { MID: 2 };
+      const r = reduceHorizonPool(w.document, w.entry, w.inputs, 3, [], true);
+      expect(!r.indices.includes(w.target)).toBe(removed);
+      // The position count is the rebuilt week's alone: the plain window keeps its threshold.
+      expect(reduceHorizonPool(w.document, w.entry, w.inputs, 3).indices).not.toContain(w.target);
+    },
+  );
+
   it("retains a seven-club choice below the H3 whole-window threshold", () => {
     const w = world(7);
     expect(reduceHorizonPool(w.document, w.entry, w.inputs, 3).indices).toContain(w.target);

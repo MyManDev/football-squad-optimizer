@@ -1,5 +1,5 @@
 /** Hard one-week rules, shared by every device alternative. */
-import { checkedPreferences, type DecisionPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences, type DecisionPreferences } from "../types/decisionPreferences";
 import { rebuilds } from "./strategies/chips";
 import type { DeviceChip, DevicePlanDocument, DevicePlanEntry } from "./types";
 import { row, term, type LpRow } from "./lp/problem";

@@ -21,7 +21,7 @@ import {
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { Language } from "../../../i18n/messages";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
-import { ScoreboardCard } from "../components/ScoreboardCard";
+import { ScoreboardCard } from "./ScoreboardCard";
 import type { EntryAdvice, LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import { withLeague } from "../../../testSupport/league";

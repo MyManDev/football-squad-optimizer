@@ -578,15 +578,12 @@ test("published league and member journey works without submitting a solve", asy
         );
       }
     }
-    // The member's history is linked from the page (under the squad, and by the last finished
-    // week's card when the member has one) and from the sidebar, which a phone keeps in a
-    // closed drawer. Any link the visitor can see lands on the same page.
+    // The member's history is linked from the sidebar alone, which a phone keeps in a closed
+    // drawer behind the bar's menu button.
     stage = "member history page checks";
-    await page
-      .locator(`a[href="/league/${league}/members/${entryId}/history"]`)
-      .filter({ visible: true })
-      .first()
-      .click();
+    const menu = page.getByRole("button", { name: MESSAGES.en.shell.openMenu, exact: true });
+    if (await menu.isVisible()) await menu.click();
+    await page.locator(`#sidebar a[href="/league/${league}/members/${entryId}/history"]`).click();
     await expect(page).toHaveURL(new RegExp(`/league/${league}/members/${entryId}/history$`));
     await expect(page.locator("main h1")).toBeVisible();
     await page.waitForLoadState("networkidle");

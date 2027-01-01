@@ -24,11 +24,11 @@ import type { AdviceStrategy, EntryAdvice, LeagueViewEnvelope } from "../types";
 import { checkedCapabilities, type AdviceCapabilities } from "./adviceCapabilities";
 import { AdviceResponseError, checkedAdvice } from "./adviceResponse";
 import type { CarriedChoice } from "./carriedValue";
-import type { ChipSelection } from "./chipChoice";
+import type { ChipSelection } from "../types/chipChoice";
 
-import { preferencesKey, type DecisionPreferences } from "./decisionPreferences";
+import { preferencesKey, type DecisionPreferences } from "../types/decisionPreferences";
 import { bundleKey, type PreferenceBundle } from "./preferenceBundle";
-import { checkedPlanInfeasibility, type PlanInfeasibility } from "./planInfeasibility";
+import { checkedPlanInfeasibility, type PlanInfeasibility } from "../types/planInfeasibility";
 
 /** Original rules may conflict. Each fragment contains only its active fields. */
 export type RepairRuleFragment = Partial<Omit<DecisionPreferences, "week_rules">> & {
@@ -49,7 +49,7 @@ export interface AdviceRequest {
   priorityMain?: true;
   shownDeviceMain?: {
     fingerprint: string;
-    decisions: import("../device/priorityWitness").DevicePriorityReference;
+    decisions: import("../types/preferenceBundle").DevicePriorityReference;
   } | null;
   run?: {
     contract_version: "llmopt_run_v1";

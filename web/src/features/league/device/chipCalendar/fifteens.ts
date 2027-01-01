@@ -24,7 +24,7 @@ import type { ChipName } from "../../chipShape";
 import { memberWeekProblem, type MemberWeekOptions } from "../lp/memberWeek";
 import { chosenIds, EXACT, lpText, type LpSolver } from "../lp/problem";
 import { DevicePlanRefused, inSolverOrder } from "../solve/week";
-import { benchCoefficient } from "../strategies/top100";
+import { benchCoefficient } from "../../types/devicePlan";
 import type { DevicePlanAnswer, DevicePlanDocument, DevicePlanEntry } from "../types";
 
 /** What the page asks the worker for: the chips to place and the weeks left to play them in. */

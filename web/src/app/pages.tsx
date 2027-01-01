@@ -45,13 +45,13 @@ export function LeagueMemberPage() {
   return <module.LeagueMemberPage />;
 }
 
-type LivePageModule = typeof import("../features/league/live/LivePage");
+type LivePageModule = typeof import("../features/league/pages/LivePage");
 let livePage: Promise<LivePageModule> | null = null;
 
 /** LIVE's code, its own chunk, loaded once and read with `use` as the member page's is. */
 function loadLivePage(): Promise<LivePageModule> {
   if (livePage === null) {
-    const loading = import("../features/league/live/LivePage");
+    const loading = import("../features/league/pages/LivePage");
     livePage = loading;
     void loading.then((module) => {
       Object.assign(loading, { status: "fulfilled", value: module });
@@ -90,12 +90,12 @@ export function RoutePreload() {
   return null;
 }
 export const ForwardedLeaguePage = lazy(() =>
-  import("../features/league/forwarded/ForwardedLeaguePage").then((m) => ({
+  import("../features/league/pages/ForwardedLeaguePage").then((m) => ({
     default: m.ForwardedLeaguePage,
   })),
 );
 export const ForwardedMemberGate = lazy(() =>
-  import("../features/league/forwarded/ForwardedMemberGate").then((m) => ({
+  import("../features/league/pages/ForwardedMemberGate").then((m) => ({
     default: m.ForwardedMemberGate,
   })),
 );
@@ -143,13 +143,29 @@ export const FixturesPage = lazy(() =>
     default: m.FixtureCalendarPage,
   })),
 );
-// The games page and its first game are a chunk each; the quiz's question bank is a third,
-// asked for by the quiz itself.
+// The games page and each game are a chunk each; a game's bank (the quiz's questions, Kör
+// Kaptan's cards, the history questions, the squads of KAÇ PUAN?) is a chunk of its own, asked
+// for by the game itself.
 export const GamesPage = lazy(() =>
   import("../features/games/GamesPage").then((m) => ({ default: m.GamesPage })),
 );
 export const PlQuizPage = lazy(() =>
   import("../features/games/plQuiz/PlQuizPage").then((m) => ({ default: m.PlQuizPage })),
+);
+export const BlindCaptainPage = lazy(() =>
+  import("../features/games/blindCaptain/BlindCaptainPage").then((m) => ({
+    default: m.BlindCaptainPage,
+  })),
+);
+export const PlHistoryPage = lazy(() =>
+  import("../features/games/plHistory/PlHistoryPage").then((m) => ({
+    default: m.PlHistoryPage,
+  })),
+);
+export const SquadPointsPage = lazy(() =>
+  import("../features/games/squadPoints/SquadPointsPage").then((m) => ({
+    default: m.SquadPointsPage,
+  })),
 );
 export const ReportPage = lazy(() =>
   import("../features/report/ReportPage").then((m) => ({ default: m.ReportPage })),

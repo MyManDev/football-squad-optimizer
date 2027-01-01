@@ -36,7 +36,7 @@ import {
 } from "./adviceJob";
 import { forgetJob, recallJob, rememberJob, type StoredAdviceJob } from "./adviceJobStore";
 import { AdviceContextError, AdviceResponseError, checkedAdvice } from "./adviceResponse";
-import type { PlanInfeasibility } from "./planInfeasibility";
+import type { PlanInfeasibility } from "../types/planInfeasibility";
 
 const POLL_INTERVAL_MS = 2000;
 

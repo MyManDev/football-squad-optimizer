@@ -3,7 +3,7 @@ import { useId } from "react";
 import { useLanguage } from "../../../i18n/context";
 import { money } from "../../../lib/format";
 import type { AdviceRequest } from "../advice/adviceClient";
-import type { PlanInfeasibility } from "../advice/planInfeasibility";
+import type { PlanInfeasibility } from "../types/planInfeasibility";
 import { LLMOPT_COPY } from "./copy";
 import type { CatalogPlayer, PlanDraft } from "./intent";
 import { repairOptions } from "./planRepairs";

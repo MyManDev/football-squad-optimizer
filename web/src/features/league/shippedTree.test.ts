@@ -31,8 +31,8 @@ import {
 import { PUBLIC_ROOT, shippedTrees } from "../../testSupport/shippedTrees";
 import { resolvePublishedAdvice } from "./advice/adviceSelection";
 import { isAdvicePayload } from "./advice/adviceShape";
-import { TOP100_WEIGHTS, top100TargetPath } from "./advice/top100";
-import { checkedHistory } from "./history/historyData";
+import { TOP100_WEIGHTS, top100TargetPath } from "./types/top100";
+import { checkedHistory } from "./historyData";
 import { isDevicePlanEntry } from "./device/types";
 import { assertAdviceIndex, assertEnvelope, assertMembers, assertSquad } from "./publicationShape";
 import { REQUESTED_HISTORY_INDEX, parseRequestedHistoryIndex } from "./requestedHistoryIndex";

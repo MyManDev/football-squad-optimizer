@@ -320,3 +320,59 @@ Reason: twenty-one of the fifty players with the most expected points on 23 Dece
 nobody's squad in the league, and no page listed players by the points expected of them next.
 
 Source: the frontend owner's messages of 23 December and his choice of the columns.
+
+## 2026-12-31: The device tries a longer plan for longer
+
+Decision: the device gets 120 seconds for a three-week plan and 240 for a five-week one, in
+place of the 60 and 90 of 18 December. A device that does not prove the plan within that still
+hands the request to the service, which stays the last resort.
+
+Reason: the owner wants the longer plans computed on the member's device so that the service's
+one worker is not what limits how many members can ask. He chose the longer ceilings with the
+fallback kept, and did not choose to remove the fallback.
+
+Source: the owner's answers of 31 December.
+
+## 2026-12-31: Every league has the three- and five-week plans
+
+Decision: a team of a league the site does not publish, opened from the league's table or by
+its ID, is offered the plain pure-points plan over three or five weeks too, solved on the
+member's own device from the capture's weeks as a published member's is. The windows offered
+are those whose every gameweek the calendar states. No service stands behind these teams: a
+longer plan the device does not prove within its ceiling is not shown.
+
+Reason: the owner wants any league to work as his own does, and the longer plans to cost the
+service nothing however many leagues ask for them.
+
+Source: the owner's answers of 31 December.
+
+## 2026-12-31: A Top 100 weight over three or five weeks is solved on the device
+
+Decision: a three- or five-week plan under a Top 100 weight is solved on the member's own
+device, in every league. The capture's weeks state each player's points under each weight,
+and the device returns the service's document for the same window and weight: the plan
+chosen on the weighted points, stated on the base ones, and priced against the member's own
+window. The device's ceilings cover both solves, and the service still answers where a
+device does not finish and a service exists. A chip over a longer window stays the
+service's until the device returns the service's answer for it too.
+
+Reason: the owner asked for the longer plans with a chip and with Top 100 on the device.
+The bar for moving one is the service's own answer, reproduced.
+
+Source: the owner's answers of 31 December; `tests/unit/test_device_plan_horizon_top100.py`.
+
+## 2026-12-31: A chip over three or five weeks is solved on the device
+
+Decision: a three- or five-week plan with a chip played in its first week is solved on the
+member's own device, in every league, for a chip the member can still play. The device
+models the chip week as the planner does and returns the service's document for a chip the
+member named. The weeks file is unchanged. A chip beside a Top 100 weight over a longer
+window stays the service's, as it is over one week on the device. The device's ceilings
+cover the solve, and the service still answers where a device does not finish and a service
+exists.
+
+Reason: the owner asked for the longer plans with a chip on the device. The bar is the
+service's own answer, reproduced: sixteen recorded windows, every chip over three and five
+weeks for a member with no free transfer and one with one.
+
+Source: the owner's answers of 31 December; `tests/unit/test_device_plan_horizon_chip.py`.

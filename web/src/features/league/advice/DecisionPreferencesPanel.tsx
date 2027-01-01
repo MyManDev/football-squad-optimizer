@@ -11,7 +11,7 @@ import {
   preferencesFromUrl,
   preferencesKey,
   type DecisionPreferences,
-} from "./decisionPreferences";
+} from "../types/decisionPreferences";
 import styles from "./MemberDecisionControls.module.css";
 
 interface Player {

@@ -1,4 +1,4 @@
-import { checkedPreferences, preferenceScope, preferencesKey } from "./decisionPreferences";
+import { checkedPreferences, preferenceScope, preferencesKey } from "../types/decisionPreferences";
 import { LeagueDataError } from "../dataErrors";
 import type { AdvicePlayer, EntryAdvice, LeagueViewEnvelope } from "../types";
 import type { AdviceRequest } from "./adviceClient";

@@ -50,8 +50,14 @@ FIXTURE = Path(__file__).resolve().parents[2] / "web/src/fixtures/device-plan/ho
 SEASON = "2026-27"
 
 
-def horizon_world(root: Path, *, scale: bool = False) -> dict[str, Any]:
-    """No archive, no historical panel: every row belongs to the synthetic live season."""
+def horizon_world(
+    root: Path, *, scale: bool = False, chips: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """No archive, no historical panel: every row belongs to the synthetic live season.
+
+    ``chips`` replaces the season's chip rules, for a world where every chip can be played
+    in the decided week.
+    """
 
     events = [
         {
@@ -65,7 +71,11 @@ def horizon_world(root: Path, *, scale: bool = False) -> dict[str, Any]:
     calendar = json.loads(_calendar(gameweeks=tuple(range(1, 7))))
     calendar = [row for row in calendar if not (row["event"] == 4 and row["team_h"] == 3)]
     calendar.append({**calendar[0], "id": 90, "event": 3, "team_h": 1, "team_a": 6})
-    bootstrap = _bootstrap(events=events, elements=_elements(start_prices=True))
+    bootstrap = _bootstrap(
+        events=events,
+        elements=_elements(start_prices=True),
+        **({} if chips is None else {"chips": chips}),
+    )
     extra_points: dict[int, float] = {}
     if scale:
         payload = json.loads(bootstrap)
@@ -173,6 +183,33 @@ def member_picks(world: dict[str, Any], held: HeldSquad, entry_id: int = 1) -> E
     )
 
 
+def moves_are_unique(artifacts: Any, plan: Any, primary: int) -> bool:
+    """Whether no other plan of the same primary objective makes different transfers."""
+
+    alternative = artifacts.model.clone()
+    alternative.add(artifacts.primary_objective == primary)
+    differences = []
+    for index, week in enumerate(plan.weeks):
+        players = artifacts.players_by_week[index].player_id.tolist()
+        for family, chosen in (
+            (artifacts.transfer_in_vars[index], set(week.transfers_in.player_id)),
+            (artifacts.transfer_out_vars[index], set(week.transfers_out.player_id)),
+        ):
+            differences.extend(
+                1 - variable if player in chosen else variable
+                for player, variable in zip(players, family, strict=True)
+            )
+    alternative.add(sum(differences) >= 1)
+    alternative.maximize(artifacts.primary_objective)
+    uniqueness = cp_model.CpSolver()
+    uniqueness.parameters.num_search_workers = 1
+    uniqueness.parameters.max_time_in_seconds = 30
+    uniqueness.parameters.max_deterministic_time = 10
+    uniqueness_status = uniqueness.solve(alternative)
+    assert uniqueness_status in (cp_model.INFEASIBLE, cp_model.OPTIMAL, cp_model.FEASIBLE)
+    return bool(uniqueness_status == cp_model.INFEASIBLE)
+
+
 def build_horizon_fixture(root: Path, *, scale: bool = False) -> dict[str, Any]:
     world = horizon_world(root, scale=scale)
     inputs, projection, rules = (world[key] for key in ("inputs", "projection", "rules"))
@@ -217,35 +254,7 @@ def build_horizon_fixture(root: Path, *, scale: bool = False) -> dict[str, Any]:
                 * result.plan.diagnostics["objective_weight_scale"]
                 * OptimizationConfig().expected_points_scale
             )
-            unique_moves = None
-            if not scale:
-                artifacts = built[-1]
-                alternative = artifacts.model.clone()
-                alternative.add(artifacts.primary_objective == primary)
-                differences = []
-                for index, week in enumerate(result.plan.weeks):
-                    players = artifacts.players_by_week[index].player_id.tolist()
-                    for family, chosen in (
-                        (artifacts.transfer_in_vars[index], set(week.transfers_in.player_id)),
-                        (artifacts.transfer_out_vars[index], set(week.transfers_out.player_id)),
-                    ):
-                        differences.extend(
-                            1 - variable if player in chosen else variable
-                            for player, variable in zip(players, family, strict=True)
-                        )
-                alternative.add(sum(differences) >= 1)
-                alternative.maximize(artifacts.primary_objective)
-                uniqueness = cp_model.CpSolver()
-                uniqueness.parameters.num_search_workers = 1
-                uniqueness.parameters.max_time_in_seconds = 30
-                uniqueness.parameters.max_deterministic_time = 10
-                uniqueness_status = uniqueness.solve(alternative)
-                assert uniqueness_status in (
-                    cp_model.INFEASIBLE,
-                    cp_model.OPTIMAL,
-                    cp_model.FEASIBLE,
-                )
-                unique_moves = uniqueness_status == cp_model.INFEASIBLE
+            unique_moves = None if scale else moves_are_unique(built[-1], result.plan, primary)
             published = window_payload(
                 member_picks(world, held, entry_id),
                 projection,

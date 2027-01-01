@@ -27,7 +27,7 @@
 import { countTo, type Count } from "../../../design/countMotion";
 import { MOTION_EASE, motionDuration } from "../../../design/motion";
 import { MODEL_POP } from "../advice/modelSwitch";
-import { BOARD_EASE, INCOMING } from "../pages/boardMotion";
+import { BOARD_EASE, INCOMING } from "../components/boardMotion";
 import {
   appearancePoints,
   rowPoints,

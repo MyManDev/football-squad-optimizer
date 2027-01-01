@@ -8,7 +8,7 @@ import { loadQuestionBank } from "./loadQuestionBank";
 import styles from "./PlQuiz.module.css";
 import type { QuestionBank } from "./questionBank";
 import { QuizRound } from "./QuizRound";
-import { readSeen } from "./quizStorage";
+import { PL_QUIZ_MEMORY } from "./quizStorage";
 import { drawRound, type Deal } from "./round";
 import type { ShareBrowser } from "./shareResult";
 import { useQuestionBank } from "./useQuestionBank";
@@ -27,15 +27,23 @@ function QuizGame({
   random: () => number;
   browser?: ShareBrowser;
 }) {
+  const { language } = useLanguage();
+  const copy = GAMES_COPY[language];
   const deal = (round: number): Game => ({
     round,
-    ...drawRound(bank.questions, readSeen(), random),
+    ...drawRound(bank.questions, PL_QUIZ_MEMORY.readSeen(), random),
   });
   const [game, setGame] = useState(() => deal(1));
   return (
     <QuizRound
       key={game.round}
       deal={game}
+      setting={{
+        name: copy.quizName,
+        categoryName: (category) => copy.categories[category],
+        memory: PL_QUIZ_MEMORY,
+        shareText: copy.shareText,
+      }}
       opening={game.round === 1}
       onReplay={() => setGame(deal(game.round + 1))}
       browser={browser}

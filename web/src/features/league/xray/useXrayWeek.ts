@@ -37,11 +37,7 @@ import type { DevicePlanRules } from "../device/types";
 import { forwarder as siteForwarder, type ForwarderClient } from "../forwarder/client";
 import { BULK_READ_LIMIT, PAGE_READ_LIMIT, type RequestLane } from "../forwarder/requestBudget";
 import { weekPoints, liveWeekQuery, ForwarderRefused } from "../forwarded/reads";
-import {
-  usePlayerTable,
-  type PlayerTable,
-  type PlayerTableDependencies,
-} from "../livePlayers/usePlayerTable";
+import { usePlayerTable, type PlayerTable, type PlayerTableDependencies } from "./usePlayerTable";
 import { HELD_READ, LEAGUE_READ } from "../queries";
 import { useCountedMembers } from "../useLeagueReads";
 import type { RosterEntry } from "../identity/useLeagueIdentity";

@@ -29,8 +29,8 @@ import { describe, expect, it } from "vitest";
 import { mockEntryAdviceIndex, mockLeagueMembersEnvelope } from "../../../fixtures/league";
 import type { EntryAdviceIndex } from "../types";
 import { resolvePublishedAdvice } from "./adviceSelection";
-import { chipPath } from "./chipChoice";
-import { TOP100_WEIGHTS, top100Path, top100TargetPath } from "./top100";
+import { chipPath } from "../types/chipChoice";
+import { TOP100_WEIGHTS, top100Path, top100TargetPath } from "../types/top100";
 
 const RECORDED = new URL("./adviceSelection.staticParity.json", import.meta.url);
 const MEMBERS = mockLeagueMembersEnvelope.payload.members;

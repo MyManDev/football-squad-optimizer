@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useMinuteClock } from "../../../lib/useMinuteClock";
 import { FIXTURES_QUERY } from "../../fixtures/data";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import { LEAGUE_READ } from "../queries";
 import { useLeagueScoreboard } from "../useLeagueReads";
 import { useLeague } from "../useLeague";

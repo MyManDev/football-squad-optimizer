@@ -14,7 +14,7 @@ import { LeagueDataMissing } from "../data";
 import { createLeagueTree } from "../data";
 import { findLeague, loadLeagueDirectory } from "../directory";
 import { entryIdInAddress, prefetchMemberReads } from "../prefetch";
-import { ForwardedLeagueGate } from "../forwarded/ForwardedLeagueGate";
+import { ForwardedLeagueGate } from "./ForwardedLeagueGate";
 import { useLeagueIdentity, useClaimedEntry } from "../identity/useLeagueIdentity";
 import { LeagueProvider } from "../LeagueProvider";
 import { LEAGUE_READ, leagueKeys } from "../queries";

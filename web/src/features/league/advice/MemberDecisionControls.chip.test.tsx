@@ -14,10 +14,10 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { MESSAGES } from "../../../i18n/messages";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { EntryAdviceIndex } from "../types";
-import { chipPath } from "./chipChoice";
+import { chipPath } from "../types/chipChoice";
 import { CHIP_COPY } from "./chipCopy";
 import { MemberDecisionControls } from "./MemberDecisionControls";
-import { TOP100_WEIGHTS, top100Path } from "./top100";
+import { TOP100_WEIGHTS, top100Path } from "../types/top100";
 
 afterEach(cleanup);
 

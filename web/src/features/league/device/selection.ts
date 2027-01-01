@@ -1,33 +1,35 @@
 /**
  * Which selections the device can solve from the published inputs, and what each one
  * needs: the plain pure-points plan over one week; the same with a chip the member still
- * holds; the plan at a Top 100 weight the member block names; the plain pure-points plan
- * over three or five weeks where the member block names that window (`admission.ts`).
- * Nothing switched on beyond that (the club's word, the football model, preferences, a chip
- * or a Top 100 weight over a longer window) is the service's.
+ * holds; the plan at a Top 100 weight the member block names; the pure-points plan over
+ * three or five weeks where the member block names that window (`admission.ts`), plain,
+ * under a Top 100 weight its weeks carry, or with a chip the member still holds played in
+ * the first week. Nothing switched on beyond that (the club's word, the football model,
+ * preferences, a chip beside a weight over a longer window) is the service's.
  */
 
 import type { AdviceRequest } from "../advice/adviceClient";
 import type { EntrySquad } from "../types";
 import { oneWeekPreferences } from "./preferences";
 import { oneWeekBundle } from "./preferenceBundle";
-import { admittedHorizonWindows } from "./admission";
+import { admittedHorizonWindows, admittedTop100Windows } from "./admission";
 import { isDeviceChip, isDevicePlanEntry, type DeviceChip } from "./types";
 
 export type DeviceSelection =
   | { kind: "plain" }
   | { kind: "chip"; chip: DeviceChip }
   | { kind: "top100"; weight: number }
-  | { kind: "horizon"; window: 3 | 5 };
+  | { kind: "horizon"; window: 3 | 5; weight: number; chip: DeviceChip | null };
 
 /**
- * The longer window the device would solve for this request: the plain pure-points plan,
- * with no chip, no Top 100 weight, no rival, no preferences and nothing else switched on,
- * over a window the member block names. Null where it is the service's.
+ * The longer window the device would solve for this request: the pure-points plan, plain,
+ * under a Top 100 weight the capture's weeks carry, or with a chip the member can still play
+ * this gameweek, with no rival, no preferences and nothing else switched on, over a window
+ * the member block names. A chip beside a weight, and anything else, is the service's: null.
  */
 function horizonSelection(
   request: AdviceRequest,
-  squad: Pick<EntrySquad, "device_plan">,
+  squad: Pick<EntrySquad, "chips" | "device_plan">,
 ): DeviceSelection | null {
   const window = request.window;
   if (
@@ -39,14 +41,24 @@ function horizonSelection(
     (request.model ?? "current") !== "current" ||
     request.strategy !== "saf-puan" ||
     (request.rivalEntryId ?? null) !== null ||
-    (request.chip ?? null) !== null ||
-    (request.top100Weight ?? 0) !== 0 ||
     !isDevicePlanEntry(squad.device_plan) ||
     !admittedHorizonWindows(squad.device_plan).includes(window)
   ) {
     return null;
   }
-  return { kind: "horizon", window };
+  const weight = request.top100Weight ?? 0;
+  const chip = deviceChip(request, squad);
+  if (chip === undefined || (chip !== null && weight !== 0)) return null;
+  if (
+    weight !== 0 &&
+    !(
+      admittedTop100Windows(squad.device_plan).includes(window) &&
+      (squad.device_plan.top100_weights ?? []).includes(weight)
+    )
+  ) {
+    return null;
+  }
+  return { kind: "horizon", window, weight, chip };
 }
 
 /**
