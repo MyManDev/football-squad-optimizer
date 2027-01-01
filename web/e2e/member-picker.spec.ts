@@ -204,7 +204,10 @@ test.describe("before the visitor says who they are", () => {
 
     await expect(page.getByRole("button", { name: /^(Onayla|Confirm)$/ })).toHaveCount(0);
     await pickerHeading(page).focus();
-    // The team-number field and its button come first, then the names.
+    // The question's line ends in the door to the games; then the team-number field and its
+    // button, then the names.
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("main").getByRole("link", { name: TR.shell.games })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(group.getByRole("textbox")).toBeFocused();
     await page.keyboard.press("Tab");

@@ -1,0 +1,270 @@
+{
+  "classification": "within_band",
+  "contract_version": "forecast_level_forward_v1",
+  "details": {
+    "appearance_left_alone": {
+      "appearances": 1187,
+      "appearances_all": 1187,
+      "eligible": 1908,
+      "expected_appearances": 1170.1719349103034,
+      "missing_probability": 41,
+      "stated": 1867
+    },
+    "by_position": {
+      "DEF": {
+        "expected_points": 1248.119,
+        "expected_scaled": 1248119,
+        "player_weeks": 893,
+        "ratio": 0.9662540190478632,
+        "scored_points": 1206
+      },
+      "FWD": {
+        "expected_points": 385.713,
+        "expected_scaled": 385713,
+        "player_weeks": 320,
+        "ratio": 1.0318552913694898,
+        "scored_points": 398
+      },
+      "GK": {
+        "expected_points": 260.667,
+        "expected_scaled": 260667,
+        "player_weeks": 311,
+        "ratio": 1.043476926500094,
+        "scored_points": 272
+      },
+      "MID": {
+        "expected_points": 1757.22,
+        "expected_scaled": 1757220,
+        "player_weeks": 1215,
+        "ratio": 1.0471085009276015,
+        "scored_points": 1840
+      }
+    },
+    "by_prior_minutes": {
+      "30_to_60": {
+        "expected_points": 698.317,
+        "expected_scaled": 698317,
+        "player_weeks": 334,
+        "ratio": 1.1055151170600173,
+        "scored_points": 772
+      },
+      "60_and_above": {
+        "expected_points": 2268.785,
+        "expected_scaled": 2268785,
+        "player_weeks": 724,
+        "ratio": 1.0252183437390499,
+        "scored_points": 2326
+      },
+      "none": {
+        "expected_points": 175.281,
+        "expected_scaled": 175281,
+        "player_weeks": 1243,
+        "ratio": 0.5819227411984186,
+        "scored_points": 102
+      },
+      "under_30": {
+        "expected_points": 509.336,
+        "expected_scaled": 509336,
+        "player_weeks": 438,
+        "ratio": 1.0130837011324547,
+        "scored_points": 516
+      }
+    },
+    "defensive_contribution": {
+      "forecast_points": 286.3331360367184,
+      "scored_points": 312
+    },
+    "player_weeks_verified": 2739
+  },
+  "gw14_old_version_comparison": {
+    "actual_snapshot_id": "fpl-live-20270101T020105Z-f967403de285",
+    "defcon_component_status": null,
+    "details": {
+      "appearance_left_alone": {
+        "appearances": 300,
+        "appearances_all": 300,
+        "eligible": 478,
+        "expected_appearances": 271.3922781221746,
+        "missing_probability": 7,
+        "stated": 471
+      },
+      "by_position": {
+        "DEF": {
+          "expected_points": 246.142,
+          "expected_scaled": 246142,
+          "player_weeks": 220,
+          "ratio": 1.3325641296487394,
+          "scored_points": 328
+        },
+        "FWD": {
+          "expected_points": 89.114,
+          "expected_scaled": 89114,
+          "player_weeks": 79,
+          "ratio": 1.1446012972148034,
+          "scored_points": 102
+        },
+        "GK": {
+          "expected_points": 64.821,
+          "expected_scaled": 64821,
+          "player_weeks": 77,
+          "ratio": 1.187886641674766,
+          "scored_points": 77
+        },
+        "MID": {
+          "expected_points": 389.76,
+          "expected_scaled": 389760,
+          "player_weeks": 301,
+          "ratio": 1.0467980295566504,
+          "scored_points": 408
+        }
+      },
+      "by_prior_minutes": {
+        "30_to_60": {
+          "expected_points": 164.93,
+          "expected_scaled": 164930,
+          "player_weeks": 96,
+          "ratio": 1.2368883768871644,
+          "scored_points": 204
+        },
+        "60_and_above": {
+          "expected_points": 512.047,
+          "expected_scaled": 512047,
+          "player_weeks": 180,
+          "ratio": 1.099508443560845,
+          "scored_points": 563
+        },
+        "none": {
+          "expected_points": 24.934,
+          "expected_scaled": 24934,
+          "player_weeks": 304,
+          "ratio": 0.7620117109168204,
+          "scored_points": 19
+        },
+        "under_30": {
+          "expected_points": 87.926,
+          "expected_scaled": 87926,
+          "player_weeks": 97,
+          "ratio": 1.4671428246479994,
+          "scored_points": 129
+        }
+      },
+      "defensive_contribution": {
+        "forecast_points": 0.0,
+        "scored_points": 60
+      },
+      "player_weeks_verified": 677
+    },
+    "forecast_snapshot_id": "fpl-live-20261205T030227Z-750d418e1ffd",
+    "gameweek": 14,
+    "handoff_fingerprint": "94dc5a7124a16e05b6b215b8d2602bea41f786528dc92e17dc7258ffb12c73fd",
+    "model_version": "phase_c_control_components_v1",
+    "points": {
+      "expected_points": 789.837,
+      "expected_scaled": 789837,
+      "player_weeks": 677,
+      "ratio": 1.1584668735447947,
+      "scored_points": 915
+    },
+    "reason": null,
+    "status": "valid"
+  },
+  "headline": {
+    "expected_points": 3651.719,
+    "expected_scaled": 3651719,
+    "groups": 4,
+    "interval_90": [
+      1.0097098235392301,
+      1.0266813159737993
+    ],
+    "ordered_draws": 256,
+    "player_weeks": 2739,
+    "ratio": 1.0176029426141497,
+    "scored_points": 3716
+  },
+  "level_band": [
+    0.968,
+    1.032
+  ],
+  "mode": "final",
+  "points_scale": 1000,
+  "public_record_sha256": "323e47e5afd04cc76131f5366a64dd32a80283f5a09911380fa8d6262a1955cf",
+  "repository_commit": "7499cd494c6a334bba5bda6bf370080ff89d738f",
+  "repository_dirty": false,
+  "season": "2026-27",
+  "verified_weeks": [
+    15,
+    16,
+    17,
+    18
+  ],
+  "weeks": [
+    {
+      "actual_snapshot_id": "fpl-live-20270101T020105Z-f967403de285",
+      "defcon_component_status": "added",
+      "forecast_snapshot_id": "fpl-live-20261212T053249Z-7633eeb82fdb",
+      "gameweek": 15,
+      "handoff_fingerprint": "e6b32f8697b7fff74be0a0532dd1d1f06fa5fb7675f230d6306f9f005f3e6a35",
+      "model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "points": {
+        "expected_points": 910.007,
+        "expected_scaled": 910007,
+        "player_weeks": 679,
+        "ratio": 1.0153768047938092,
+        "scored_points": 924
+      },
+      "reason": null,
+      "status": "valid"
+    },
+    {
+      "actual_snapshot_id": "fpl-live-20270101T020105Z-f967403de285",
+      "defcon_component_status": "added",
+      "forecast_snapshot_id": "fpl-live-20261219T033848Z-f7db6c9dd5e8",
+      "gameweek": 16,
+      "handoff_fingerprint": "ee5e750e8347f0425ab081bc71ed1f7ce1d70782b0c06dc3332200c71e8b1e52",
+      "model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "points": {
+        "expected_points": 912.993,
+        "expected_scaled": 912993,
+        "player_weeks": 683,
+        "ratio": 1.0087700562873976,
+        "scored_points": 921
+      },
+      "reason": null,
+      "status": "valid"
+    },
+    {
+      "actual_snapshot_id": "fpl-live-20270101T020105Z-f967403de285",
+      "defcon_component_status": "added",
+      "forecast_snapshot_id": "fpl-live-20261226T030140Z-3d29a5f8f8d1",
+      "gameweek": 17,
+      "handoff_fingerprint": "c66f892b9d6b9c73beca11cf03f23c7629a2bd222a9575ff7fc4dead3dfa45e0",
+      "model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "points": {
+        "expected_points": 911.86,
+        "expected_scaled": 911860,
+        "player_weeks": 686,
+        "ratio": 1.0100234685149037,
+        "scored_points": 921
+      },
+      "reason": null,
+      "status": "valid"
+    },
+    {
+      "actual_snapshot_id": "fpl-live-20270101T020105Z-f967403de285",
+      "defcon_component_status": "added",
+      "forecast_snapshot_id": "fpl-live-20261229T020109Z-e27e88f08364",
+      "gameweek": 18,
+      "handoff_fingerprint": "a42070587beed29ce4afb5fb5e82b829d5c998c3bb8b296a6ada7376d9e43dc1",
+      "model_version": "phase_c_control_components_defcon_return_2026_v1",
+      "points": {
+        "expected_points": 916.859,
+        "expected_scaled": 916859,
+        "player_weeks": 691,
+        "ratio": 1.0361462340447114,
+        "scored_points": 950
+      },
+      "reason": null,
+      "status": "valid"
+    }
+  ]
+}

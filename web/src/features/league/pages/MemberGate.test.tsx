@@ -589,6 +589,9 @@ describe("the picker with a keyboard and a screen reader", () => {
     const user = userEvent.setup();
     open();
     const group = await picker("tr");
+    // The question's line ends in the door to the games, the one stop before the list.
+    await user.tab();
+    expect(screen.getByRole("link", { name: MESSAGES.tr.shell.games })).toHaveFocus();
     await user.tab();
     expect(within(group).getByRole("textbox")).toHaveFocus();
     await user.tab();

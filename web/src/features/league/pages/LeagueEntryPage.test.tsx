@@ -9,6 +9,7 @@ import { MESSAGES, type Language } from "../../../i18n/messages";
 import { jsonResponse, notFound, stubFetchByUrl } from "../../../testSupport/fetchByUrl";
 import {
   FIND_YOURSELF,
+  GAMES_ADDRESS,
   memberAddress,
   membersAddress,
   PICK_HERE,
@@ -66,6 +67,14 @@ function open(language: Language) {
 
 describe.each(["tr", "en"] as const)("league entry in %s", (language) => {
   const copy = MESSAGES[language].leagueEntry;
+  it("leads to the games from either form, with no league and nobody chosen", async () => {
+    open(language);
+    const games = () => screen.getByRole("link", { name: MESSAGES[language].shell.games });
+    expect(games()).toHaveAttribute("href", GAMES_ADDRESS);
+    await userEvent.setup().click(screen.getByRole("button", { name: copy.entryMode }));
+    expect(games()).toHaveAttribute("href", GAMES_ADDRESS);
+  });
+
   it("connects through published data and asks who you are on the members list", async () => {
     const fetcher = legacySite();
     open(language);
