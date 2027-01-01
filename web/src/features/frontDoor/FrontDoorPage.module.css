@@ -60,9 +60,10 @@
   animation-delay: calc(var(--motion-page) / 4);
 }
 
+/* The doors rise into place. Nothing here fades: a door's words keep their full contrast
+   at every moment of the motion. */
 @keyframes arrive {
   from {
-    opacity: 0;
     translate: 0 18px;
   }
 }
@@ -161,8 +162,7 @@
 
 @keyframes pop {
   from {
-    opacity: 0;
-    scale: 0.3;
+    scale: 0;
   }
 }
 

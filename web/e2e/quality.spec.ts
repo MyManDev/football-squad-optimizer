@@ -8,7 +8,7 @@ const LEAGUE_NAME = mockLeagueMembersEnvelope.payload.league_name;
 const CONTRIBUTE = process.env.VITE_ADVICE_API_ORIGIN ? ["/contribute"] : [];
 
 const PAGES = [
-  { heading: "Ligini bul", path: "/" },
+  { heading: "Ligini bul", path: "/optimizer" },
   { heading: LEAGUE_NAME, path: "/league/352490/members" },
 ] as const;
 
@@ -113,7 +113,7 @@ test.describe("a visitor who has said who they are", () => {
 
   test("the viewer's choice holds against the system and across a reload", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
+    await page.goto("/optimizer");
     const colours = page.getByRole("group", { name: "Renkler" });
     await expect(colours.getByRole("button", { name: "Gece" })).toHaveAttribute(
       "aria-pressed",
