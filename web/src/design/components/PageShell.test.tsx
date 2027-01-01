@@ -712,7 +712,7 @@ describe("the app shell on a tablet", () => {
     expect(expand).toHaveAttribute("aria-expanded", "false");
     expect(expand).toHaveAttribute("aria-haspopup", "dialog");
     // 'Ligini bul', the fixtures and the games.
-    expect(navLinks()).toHaveLength(4);
+    expect(navLinks()).toHaveLength(3);
 
     await user.click(expand);
     const dialog = screen.getByRole("dialog", { name: TR.menu });

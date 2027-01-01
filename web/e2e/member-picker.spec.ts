@@ -49,11 +49,7 @@ test.describe("the sidebar before and after the two steps", () => {
       await installLeagueMocks(page, { claim: null });
       await page.goto("/optimizer");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(TR.leagueEntry.title);
-      expect(await sidebarLinks(page)).toEqual([
-        "/optimizer",
-        "/fixtures",
-        "/games",
-      ]);
+      expect(await sidebarLinks(page)).toEqual(["/optimizer", "/fixtures", "/games"]);
       const sidebar = page.locator("#sidebar");
       for (const name of [TR.shell.thisWeek, TR.shell.league]) {
         await expect(sidebar.getByRole("link", { name, exact: true })).toHaveCount(0);
