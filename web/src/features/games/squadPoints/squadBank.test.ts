@@ -24,8 +24,20 @@ describe("reading a squad bank", () => {
     const first = bank.squads[0]!;
     expect(first).toMatchObject({ id: "t1", gw: 2, formation: "3-5-2", captain: 2 });
     expect(first.players).toHaveLength(11);
-    expect(first.players[0]).toEqual({ name: "Aslan", club: "AAA", pos: "FWD", points: 2 });
-    expect(first.players[10]).toEqual({ name: "Güneş", club: "CCC", pos: "GK", points: 3 });
+    expect(first.players[0]).toEqual({
+      name: "Aslan",
+      club: "AAA",
+      pos: "FWD",
+      points: 2,
+      opponents: [{ club: "DDD", home: true }],
+    });
+    expect(first.players[10]).toEqual({
+      name: "Güneş",
+      club: "CCC",
+      pos: "GK",
+      points: 3,
+      opponents: [{ club: "FFF", home: true }],
+    });
     expect(first.players.map((player) => player.pos).join(" ")).toBe(
       "FWD FWD MID MID MID MID MID DEF DEF DEF GK",
     );
@@ -124,6 +136,73 @@ describe("reading a squad bank", () => {
     );
     expect(fault((bank) => void (bank.squads[0]!.captain = 10))).toBe(
       "squad t1: the goalkeeper is captain",
+    );
+  });
+
+  it("hands each player the clubs his club met that gameweek, home or away, in the file's order", () => {
+    const document = sampleSquadDocument();
+    // A gameweek with two matches for one club: at home to DDD, then away to HHH.
+    document.fixtures["2"]!.AAA!.push(["HHH", "A"]);
+    document.fixtures["2"]!.HHH!.push(["AAA", "H"]);
+    const bank = readSquadBank(document);
+    const [first, second] = [bank.squads[0]!, bank.squads[1]!];
+    expect(first.players[0]!.opponents).toEqual([
+      { club: "DDD", home: true },
+      { club: "HHH", home: false },
+    ]);
+    // Polat of EEE was away to BBB in gameweek 2, and at home to FFF in gameweek 3.
+    expect(first.players[1]!.opponents).toEqual([{ club: "BBB", home: false }]);
+    expect(second.players[1]!.opponents).toEqual([{ club: "FFF", home: true }]);
+  });
+
+  it("refuses fixtures that are missing, outside the bank's gameweeks, or not clubs and H or A", () => {
+    expect(fault((bank) => void delete (bank as Record<string, unknown>).fixtures)).toBe(
+      "fixtures is not a list of gameweeks",
+    );
+    expect(fault((bank) => void (bank.fixtures["8"] = bank.fixtures["7"]!))).toBe(
+      "fixtures.8 is outside the bank's gameweeks",
+    );
+    expect(fault((bank) => void (bank.fixtures["02"] = bank.fixtures["2"]!))).toBe(
+      "fixtures.02 is outside the bank's gameweeks",
+    );
+    expect(fault((bank) => void ((bank.fixtures as Record<string, unknown>)["2"] = []))).toBe(
+      "fixtures.2 is not a list of clubs",
+    );
+    expect(fault((bank) => void (bank.fixtures["2"]!.Aaa = [["DDD", "H"]]))).toBe(
+      "fixtures.2: a club is not three letters",
+    );
+    expect(fault((bank) => void (bank.fixtures["2"]!.AAA = []))).toBe(
+      "fixtures.2.AAA has no match",
+    );
+    expect(
+      fault((bank) => void ((bank.fixtures["2"] as Record<string, unknown>).AAA = [["DDD"]])),
+    ).toBe("fixtures.2.AAA: a match is not a club and H or A");
+    expect(fault((bank) => void (bank.fixtures["2"]!.AAA = [["AAA", "H"]]))).toBe(
+      "fixtures.2.AAA: the other club is not three letters",
+    );
+    expect(
+      fault((bank) => void ((bank.fixtures["2"] as Record<string, unknown>).AAA = [["DDD", "N"]])),
+    ).toBe("fixtures.2.AAA: a match is neither H nor A");
+  });
+
+  it("refuses a match only one of its two clubs lists, or both list at home", () => {
+    expect(fault((bank) => void (bank.fixtures["2"]!.AAA = [["EEE", "H"]]))).toBe(
+      "fixtures.2: AAA met EEE, who did not meet AAA",
+    );
+    expect(fault((bank) => void (bank.fixtures["2"]!.DDD = [["AAA", "H"]]))).toBe(
+      "fixtures.2: AAA met DDD, who did not meet AAA",
+    );
+  });
+
+  it("refuses a player whose club has no match in his squad's gameweek", () => {
+    expect(
+      fault((bank) => {
+        delete bank.fixtures["2"]!.AAA;
+        delete bank.fixtures["2"]!.DDD;
+      }),
+    ).toBe("squad t1.players[0]: his club has no match that gameweek");
+    expect(fault((bank) => void delete bank.fixtures["3"])).toBe(
+      "squad t2.players[0]: his club has no match that gameweek",
     );
   });
 

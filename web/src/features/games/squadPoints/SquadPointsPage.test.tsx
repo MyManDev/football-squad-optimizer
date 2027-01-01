@@ -182,13 +182,28 @@ describe.each(["tr", "en"] as const)("a squad in %s", (language) => {
       defenders,
       1,
     ]);
-    // Every player by his whole name, with his club said and no points yet.
+    // Every player by his whole name, with his club and the club it met said, and no points yet.
     const shown = players();
     expect(shown).toHaveLength(11);
     squad.players.forEach((player, place) => {
       const item = shown[place]!;
       expect(item.querySelector(".plate")).toHaveTextContent(player.name);
       expect(item.querySelector(".visually-hidden")).toHaveTextContent(`, ${player.club}`);
+      expect(player.opponents).toHaveLength(1);
+      const [met] = player.opponents;
+      const versus = item.querySelector("[data-versus]")!;
+      // The club's letters after a picture of where: a house at home, a plane away.
+      expect(versus.textContent).toBe(met!.club);
+      expect(versus.querySelectorAll("[data-venue]")).toHaveLength(1);
+      expect(versus.querySelector("[data-venue]")).toHaveAttribute(
+        "data-venue",
+        met!.home ? "home" : "away",
+      );
+      expect(versus.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(versus).toHaveAttribute("aria-hidden", "true");
+      expect(item.querySelector(".visually-hidden")).toHaveTextContent(
+        copy.versusSaid(met!.club, met!.home),
+      );
       expect(item.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
       expect(item.querySelector("strong")).toBeNull();
       expect(item).not.toHaveAttribute("data-top");

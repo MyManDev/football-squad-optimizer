@@ -1,7 +1,7 @@
 /**
  * The shipped bank, `cards.json`, held to what the game needs of it: every card passes the
- * reader, no id and no card is there twice, a round can spread over five gameweeks, and the
- * games page's two facts about it are true. A new bank is checked by running this file.
+ * reader, no id and no card is there twice, and a round can spread over five gameweeks. A new
+ * bank is checked by running this file.
  */
 /// <reference types="node" />
 import { statSync } from "node:fs";
@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { CARD_COUNT, CARD_SEASON } from "./bankInfo";
 import { CANDIDATE_COUNT, FORM_WEEKS, OPPONENT_TIERS, POSITIONS, ROUND_SIZE } from "./captainRules";
 import { loadCardBank } from "./loadCardBank";
 import { formPick, isBest } from "./scoring";
@@ -27,13 +26,6 @@ describe("the shipped card bank", () => {
     expect(bank.cards.length).toBeGreaterThanOrEqual(ROUND_SIZE * 2);
     expect(bank.from_gameweek).toBeGreaterThan(FORM_WEEKS);
     expect(bank.through_gameweek).toBeGreaterThanOrEqual(bank.from_gameweek);
-  });
-
-  it("is what the games page says it is: bankInfo.ts names its season and its size", () => {
-    expect({ season: CARD_SEASON, cards: CARD_COUNT }).toEqual({
-      season: bank.season,
-      cards: bank.cards.length,
-    });
   });
 
   it("is a file of a few hundred cards, well under 200 kB", () => {

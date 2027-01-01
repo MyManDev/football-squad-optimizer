@@ -134,7 +134,6 @@ for (const language of ["tr", "en"] as const) {
     await page.goto("/games");
     await expect(page.getByRole("heading", { level: 1, name: copy.title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: copy.quizName })).toBeVisible();
-    await expect(page.getByText(copy.quizLine(bank.season, bank.questions.length))).toBeVisible();
     await expect(page.getByText(copy.best)).toHaveCount(0);
     await expect(page.getByText(copy.comingLine)).toBeVisible();
     await expectNoSidewaysOverflow(page);
@@ -241,6 +240,51 @@ test("the sidebar lists Oyunlar after Fikstür and marks it on the page and in t
     (words) => words.closest("section")!.getBoundingClientRect().width,
   );
   expect(column).toBeLessThanOrEqual(560);
+  await expectNoSidewaysOverflow(page);
+});
+
+test("the games stand two abreast on a desktop and one under another on a phone", async ({
+  page,
+}) => {
+  await visit(page, "tr");
+  const tops = () =>
+    page.locator("main section[aria-labelledby^='games-']").evaluateAll((boards) =>
+      boards.map((board) => {
+        const box = board.getBoundingClientRect();
+        const start = board.querySelector("a")!.getBoundingClientRect();
+        return {
+          left: Math.round(box.left),
+          top: Math.round(box.top),
+          bottom: Math.round(box.bottom),
+          width: Math.round(box.width),
+          startBottom: Math.round(start.bottom),
+        };
+      }),
+    );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/games");
+  await expect(page.getByRole("heading", { level: 1, name: GAMES_COPY.tr.title })).toBeVisible();
+  const wide = await tops();
+  expect(wide).toHaveLength(4);
+  for (const row of [wide.slice(0, 2), wide.slice(2)]) {
+    const [left, right] = row as [(typeof wide)[number], (typeof wide)[number]];
+    // Two boards of one row: side by side, as wide and as tall as each other, their ways in level.
+    expect(right.left).toBeGreaterThan(left.left + left.width);
+    expect(right.top).toBe(left.top);
+    expect(right.bottom).toBe(left.bottom);
+    expect(right.width).toBe(left.width);
+    expect(right.startBottom).toBe(left.startBottom);
+  }
+  expect(wide[2]!.top).toBeGreaterThan(wide[0]!.bottom);
+  await expectNoSidewaysOverflow(page);
+  expect(await blocking(page), "two abreast").toEqual([]);
+
+  await page.setViewportSize(PHONE);
+  const narrow = await tops();
+  expect(new Set(narrow.map((board) => board.left)).size).toBe(1);
+  narrow.forEach((board, place) => {
+    if (place > 0) expect(board.top).toBeGreaterThan(narrow[place - 1]!.bottom);
+  });
   await expectNoSidewaysOverflow(page);
 });
 
@@ -413,9 +457,6 @@ test("a visitor plays a round of Kör Kaptan on a phone: five cards, the names o
   await page.goto("/games");
   const board = page.getByRole("region", { name: games.captainName });
   await expect(board.getByRole("heading", { level: 2, name: games.captainName })).toBeVisible();
-  await expect(
-    board.getByText(games.captainLine(cardBank.season, cardBank.cards.length)),
-  ).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(withCards()).toBe(0);
   await expectNoSidewaysOverflow(page);
@@ -583,9 +624,6 @@ test("a visitor picks a category of PL TARİHİ on a phone and plays its round t
   await page.goto("/games");
   const board = page.getByRole("region", { name: games.historyName });
   await expect(board.getByRole("heading", { level: 2, name: games.historyName })).toBeVisible();
-  await expect(
-    board.getByText(games.historyLine(historyBank.questions.length, HISTORY_CATEGORIES.length)),
-  ).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(withBank()).toBe(0);
   await expectNoSidewaysOverflow(page);
@@ -765,9 +803,6 @@ test("a visitor plays a round of KAÇ PUAN? on a phone: five squads guessed, the
   await page.goto("/games");
   const board = page.getByRole("region", { name: games.pointsName });
   await expect(board.getByRole("heading", { level: 2, name: games.pointsName })).toBeVisible();
-  await expect(
-    board.getByText(games.pointsLine(squadBank.season, squadBank.squads.length)),
-  ).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(withSquads()).toBe(0);
   await expectNoSidewaysOverflow(page);
@@ -807,6 +842,19 @@ test("a visitor plays a round of KAÇ PUAN? on a phone: five squads guessed, the
       await expect(head).toContainText(copy.gameweek(squad.gw));
       await expect(head).toContainText(squad.formation);
       await expect(names).toHaveText(squad.players.map((player) => player.name));
+      // Under each name the club his club met that gameweek, after a house or a plane for where.
+      await expect(page.locator("[data-player] [data-versus]")).toHaveText(
+        squad.players.map((player) => player.opponents.map(({ club }) => club).join("")),
+      );
+      expect(
+        await page
+          .locator("[data-player] [data-versus] [data-venue]")
+          .evaluateAll((matches) => matches.map((match) => match.getAttribute("data-venue"))),
+      ).toEqual(
+        squad.players.flatMap((player) =>
+          player.opponents.map(({ home }) => (home ? "home" : "away")),
+        ),
+      );
       await expect(badges).toHaveCount(0);
       await expect(page.locator("[data-squad-actual]")).toHaveCount(0);
       await expect(slider).toHaveValue("60");
@@ -936,7 +984,16 @@ for (const [palette, colorScheme] of [
       return items.filter((item) => {
         const box = item.getBoundingClientRect();
         const plate = item.querySelector("b")!.getBoundingClientRect();
-        return box.left < pitch.left || box.right > pitch.right || plate.width > box.width + 0.5;
+        const met = item.querySelector("[data-versus]")!;
+        const versus = met.getBoundingClientRect();
+        return (
+          box.left < pitch.left ||
+          box.right > pitch.right ||
+          plate.width > box.width + 0.5 ||
+          versus.width > box.width + 0.5 ||
+          // The other club and where are short enough never to be cut.
+          met.scrollWidth > met.clientWidth
+        );
       }).length;
     });
     expect(outside).toBe(0);

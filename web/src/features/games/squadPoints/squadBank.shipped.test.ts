@@ -2,8 +2,8 @@
  * The shipped bank, `squads.json`, held to what the game needs of it: every squad passes the
  * reader, stands in a formation the game knows with one goalkeeper and at most three of a
  * club, has one captain from midfield or attack and a total a guess can reach, no id and no eleven is there
- * twice, every club has a shirt, and the games page's two facts about it are true. A new bank
- * is checked by running this file.
+ * twice, every club has a shirt, every gameweek of the bank lists its matches from both clubs'
+ * sides. A new bank is checked by running this file.
  */
 /// <reference types="node" />
 import { readFileSync, statSync } from "node:fs";
@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { SQUAD_COUNT, SQUAD_SEASON } from "./bankInfo";
 import { KITS } from "./kits";
 import { loadSquadBank } from "./loadSquadBank";
 import { squadTotal } from "./scoring";
@@ -41,20 +40,13 @@ describe("the shipped squad bank", () => {
     expect(bank.through_gameweek).toBeGreaterThanOrEqual(bank.from_gameweek);
   });
 
-  it("is what the games page says it is: bankInfo.ts names its season and its size", () => {
-    expect({ season: SQUAD_SEASON, squads: SQUAD_COUNT }).toEqual({
-      season: bank.season,
-      squads: bank.squads.length,
-    });
-  });
-
   it("is a file of more than a thousand squads, under 600 kB", () => {
     expect(statSync(FILE).size).toBeLessThan(600 * 1024);
     expect(bank.squads.length).toBeGreaterThanOrEqual(1000);
     expect(bank.squads.length).toBeLessThanOrEqual(1400);
   });
 
-  it("stores nothing of a player but his name, club, position and points", () => {
+  it("stores nothing of a player but his name, club, position and points, and the fixtures once", () => {
     const document = JSON.parse(readFileSync(FILE, "utf-8")) as {
       squads: Record<string, unknown>[];
     };
@@ -62,6 +54,7 @@ describe("the shipped squad bank", () => {
       "season",
       "from_gameweek",
       "through_gameweek",
+      "fixtures",
       "squads",
     ]);
     const fields = new Set(document.squads.flatMap((squad) => Object.keys(squad)));
@@ -70,6 +63,42 @@ describe("the shipped squad bank", () => {
       document.squads.flatMap((squad) => (squad.players as unknown[][]).map((row) => row.length)),
     );
     expect([...widths]).toEqual([4]);
+  });
+
+  it("lists every gameweek's matches from both sides: each club once at home or away to another", () => {
+    const document = JSON.parse(readFileSync(FILE, "utf-8")) as {
+      fixtures: Record<string, Record<string, [string, "H" | "A"][]>>;
+    };
+    const weeks = Object.keys(document.fixtures).map(Number);
+    expect(weeks).toEqual(
+      Array.from(
+        { length: bank.through_gameweek - bank.from_gameweek + 1 },
+        (_, index) => bank.from_gameweek + index,
+      ),
+    );
+    const faults: string[] = [];
+    for (const [week, clubs] of Object.entries(document.fixtures)) {
+      const matches = Object.values(clubs).flat();
+      const home = matches.filter(([, venue]) => venue === "H").length;
+      if (home * 2 !== matches.length) faults.push(`${week}: home and away do not pair`);
+      for (const [club, rows] of Object.entries(clubs)) {
+        if (KITS[club] === undefined) faults.push(`${week}: no shirt for ${club}`);
+        for (const [other, venue] of rows) {
+          const back = clubs[other]?.some(
+            ([met, where]) => met === club && where === (venue === "H" ? "A" : "H"),
+          );
+          if (back !== true) faults.push(`${week}: ${club} ${venue} ${other}`);
+        }
+      }
+    }
+    expect(faults).toEqual([]);
+  });
+
+  it("names for every player the match his club played that gameweek", () => {
+    const without = bank.squads.flatMap((squad) =>
+      squad.players.filter((player) => player.opponents.length === 0).map(() => squad.id),
+    );
+    expect(without).toEqual([]);
   });
 
   it("uses every id once, and shows no eleven of a gameweek twice", () => {
