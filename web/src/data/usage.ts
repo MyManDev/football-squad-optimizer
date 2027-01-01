@@ -21,6 +21,13 @@ export interface UsagePlace {
   tool: string;
 }
 
+/**
+ * Page words no address has any more, kept in the Worker's list so an older tab's events are
+ * still taken and the record's rows still read. On 2027-01-01 `contribute` went with the
+ * contribute page.
+ */
+export const RETIRED_USAGE_PAGES: readonly string[] = ["contribute"];
+
 const SESSION_KEY = "squadopt.usage.session";
 const SESSION_SHAPE = /^[0-9a-f]{16}$/;
 
@@ -37,7 +44,6 @@ export function usagePlace(pathname: string): UsagePlace {
   if (path === OPTIMIZER_ADDRESS) return { page: "entry", tool: "" };
   if (path === CHIP_FINDER_ADDRESS) return { page: "entry", tool: "chips" };
   if (path === "/fixtures") return { page: "fixtures", tool: "fixtures" };
-  if (path === "/contribute") return { page: "contribute", tool: "" };
   if (/^\/entry\/[^/]+$/.test(path)) return { page: "team", tool: "week" };
   if (/^\/entry\/[^/]+\/live$/.test(path)) return { page: "team", tool: "live" };
   if (/^\/entry\/[^/]+\/chips$/.test(path)) return { page: "team", tool: "chips" };

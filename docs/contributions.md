@@ -1,5 +1,10 @@
 # Player contributions
 
+The `/contribute` page was removed from the site on 2027-01-01, so no page sends or shows a
+comment any more. The routes below are still mounted. The site reads one of them, the roster
+(`GET /api/v1/contributions/players`), which DecisionOPT uses to match player names. What
+follows describes the page as it was and the backend as it still is.
+
 The `/contribute` page accepts observations about the complete captured FPL roster through
 Team → Position → Player filters. This includes players outside the optimizer's candidate
 pool. Changing team or position clears the player and their draft to prevent misattribution.

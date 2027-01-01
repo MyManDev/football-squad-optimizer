@@ -59,8 +59,7 @@ export type NavKey =
   | ToolNavKey
   | "history"
   | "fixtures"
-  | "games"
-  | "contribute";
+  | "games";
 
 export interface NavItem {
   key: NavKey;
@@ -231,8 +230,5 @@ export function navItems(
   items.push({ key: "fixtures", to: "/fixtures", active: pathname === "/fixtures" });
   // A game is a page under the games page, so the item stays marked while one is played.
   items.push({ key: "games", to: GAMES_ADDRESS, active: isGamesAddress(pathname) });
-  if (import.meta.env.VITE_ADVICE_API_ORIGIN) {
-    items.push({ key: "contribute", to: "/contribute", active: pathname === "/contribute" });
-  }
   return liveWeek ? items : items.filter((item) => item.key !== "live" || item.active);
 }

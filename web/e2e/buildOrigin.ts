@@ -1,18 +1,31 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const ASSETS = fileURLToPath(new URL("../dist/assets", import.meta.url));
+const BUILT = fileURLToPath(new URL("../dist/_headers", import.meta.url));
+const SOURCE = fileURLToPath(new URL("../public/_headers", import.meta.url));
 
-/** The route only a build with a compute origin has: the bundler drops it from the others. */
-const ORIGIN_ONLY_ROUTE = /path:\s*["'`]\/contribute["'`]/;
+/** The word public/_headers carries where a build writes its compute origin (vite/sitePolicy.ts). */
+const ORIGIN_WORD = "{advice-api-origin}";
 
-/** Whether the build under test names a compute origin; null when there is no build yet. */
-export function builtWithAdviceOrigin(assets: string = ASSETS): boolean | null {
-  if (!existsSync(assets)) return null;
-  return readdirSync(assets)
-    .filter((name) => name.endsWith(".js"))
-    .some((name) => ORIGIN_ONLY_ROUTE.test(readFileSync(join(assets, name), "utf-8")));
+/** The rule of a headers file that lists the hosts a page may send to. */
+function sendRule(file: string): string {
+  const rules = readFileSync(file, "utf-8")
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith("#"));
+  return rules.find((line) => line.includes("connect-src"))?.trim() ?? "";
+}
+
+/**
+ * Whether the build under test names a compute origin; null when there is no build yet. A
+ * build without one drops the word from the rule, and a build with one writes the origin in
+ * its place, so the built rule differs from the word-less one only in the second case.
+ */
+export function builtWithAdviceOrigin(
+  built: string = BUILT,
+  source: string = SOURCE,
+): boolean | null {
+  if (!existsSync(built)) return null;
+  return sendRule(built) !== sendRule(source).replace(` ${ORIGIN_WORD}`, "");
 }
 
 /**

@@ -11,7 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LANGUAGE_STORAGE_KEY } from "../i18n/languageStorage";
 import { MEMBER_TOOLS, RETIRED_MEMBER_TOOLS } from "../lib/leagueAddresses";
-import { recordUsage, sendUsage, usagePlace, type UsagePlace, type UsageStep } from "./usage";
+import {
+  recordUsage,
+  RETIRED_USAGE_PAGES,
+  sendUsage,
+  usagePlace,
+  type UsagePlace,
+  type UsageStep,
+} from "./usage";
 import { isUsageAdmin, markUsageAdmin, USAGE_ADMIN_KEY } from "./usageAdminFlag";
 import {
   USAGE_DWELLS,
@@ -228,7 +235,8 @@ const PLACES: [string, UsagePlace][] = [
   ["/cip", { page: "entry", tool: "chips" }],
   [`/entry/${ENTRY}/decisionopt`, { page: "llmopt", tool: "llmopt" }],
   ["/fixtures", { page: "fixtures", tool: "fixtures" }],
-  ["/contribute", { page: "contribute", tool: "" }],
+  // The contribute page is gone: its old address is no page of the site.
+  ["/contribute", { page: "other", tool: "" }],
   ["/league", { page: "league", tool: "" }],
   [`/league/${LEAGUE}`, { page: "league", tool: "" }],
   [`/league/${LEAGUE}/xray`, { page: "xray", tool: "" }],
@@ -283,9 +291,14 @@ describe.runIf(existsSync(WORKER_RULES))("the Worker's lists", () => {
 
   // A word only one side knows is an event refused and never seen, so both directions count.
   it("are exactly the words this module can send", () => {
-    expect(words(PLACES.map(([, place]) => place.page))).toEqual(worker("PAGES"));
-    // The Worker keeps the retired tool pages' words, so an older tab's events are still
-    // taken and the record's rows still read.
+    // The Worker keeps the retired pages' and tool pages' words, so an older tab's events are
+    // still taken and the record's rows still read.
+    for (const word of RETIRED_USAGE_PAGES) {
+      expect(PLACES.map(([, place]) => place.page)).not.toContain(word);
+    }
+    expect(words([...PLACES.map(([, place]) => place.page), ...RETIRED_USAGE_PAGES])).toEqual(
+      worker("PAGES"),
+    );
     expect(words([...PLACES.map(([, place]) => place.tool), ...RETIRED_MEMBER_TOOLS])).toEqual(
       worker("TOOLS"),
     );

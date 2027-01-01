@@ -5,7 +5,6 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 import { mockLeagueMembersEnvelope } from "../src/fixtures/league";
 
 const LEAGUE_NAME = mockLeagueMembersEnvelope.payload.league_name;
-const CONTRIBUTE = process.env.VITE_ADVICE_API_ORIGIN ? ["/contribute"] : [];
 
 const PAGES = [
   { heading: "Ligini bul", path: "/optimizer" },
@@ -68,7 +67,6 @@ test.describe("a visitor who has said who they are", () => {
       "/league/352490/members/35249001/chips",
       "/fixtures",
       "/games",
-      ...CONTRIBUTE,
     ]);
     await expect(
       page.locator(
@@ -232,7 +230,7 @@ test.describe("a visitor who has not said who they are", () => {
         await page
           .locator("#sidebar nav a")
           .evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
-      ).toEqual(["/league/352490/members", "/fixtures", "/games", ...CONTRIBUTE]);
+      ).toEqual(["/league/352490/members", "/fixtures", "/games"]);
       await expect(
         page.locator(
           'a[href="/league/352490"], a[href^="/gw/"], a[href^="/moves"], a[href^="/rivals"], a[href="/league/352490/members/squadopt"]',
@@ -249,4 +247,19 @@ test.describe("a visitor who has not said who they are", () => {
     await expect(page.getByRole("group", { name: "Adını seç" })).toBeVisible();
     await expectNoSidewaysOverflow(page);
   });
+});
+
+test("the contribute page's old address is no page, and asks the service nothing", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.addInitScript(() => localStorage.setItem("squadopt.language", "tr"));
+  await page.route("**/api/v1/contributions**", async (route) => {
+    requests++;
+    await route.fulfill({ json: { comments: [] } });
+  });
+  await page.goto("/contribute");
+  await expect(page.getByText("Burada bir sayfa yok.", { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/contribute"]')).toHaveCount(0);
+  expect(requests).toBe(0);
 });

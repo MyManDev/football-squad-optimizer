@@ -242,8 +242,8 @@ describe("every string a production component writes inline", () => {
     expect(INLINE.length).toBeGreaterThan(1000);
     const texts = new Set(INLINE.map(({ text }) => text));
     // A literal in each language, the head of a template, and JSX text.
-    expect(texts.has("Katkıda bulun")).toBe(true);
-    expect(texts.has("Contribute")).toBe(true);
+    expect(texts.has("Karar tercihlerim")).toBe(true);
+    expect(texts.has("My decision preferences")).toBe(true);
     expect(texts.has("Your gameweek")).toBe(true);
     expect(texts.has("SquadOpt")).toBe(true);
   });

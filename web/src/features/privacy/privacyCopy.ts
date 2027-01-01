@@ -13,8 +13,7 @@ export interface PrivacyCopy {
 /**
  * What the site sends where, one short section per flow. Each sentence names a flow the code
  * has: the browser's own storage, the FPL forwarder (ADR 0012), the backend's calculations,
- * the deadline reminder (ADR 0013), the usage record (ADR 0014) and the comments on the
- * contribute page.
+ * the deadline reminder (ADR 0013) and the usage record (ADR 0014).
  */
 export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
   en: {
@@ -40,10 +39,6 @@ export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
         title: "Usage",
         body: "We count which pages and tools are opened, with the language and device type. No team number, name or address is recorded.",
       },
-      {
-        title: "Comments",
-        body: "A name and comment you send on the contribute page are shown to everyone once approved. A one-way code of your address is kept for a day to limit repeated sending.",
-      },
     ],
   },
   tr: {
@@ -68,10 +63,6 @@ export const PRIVACY_COPY: Record<Language, PrivacyCopy> = {
       {
         title: "Kullanım",
         body: "Hangi sayfa ve aracın açıldığını, dil ve cihaz türüyle birlikte sayarız. Takım numarası, ad ya da adres kaydedilmez.",
-      },
-      {
-        title: "Yorumlar",
-        body: "Katkı sayfasından gönderdiğin ad ve yorum, onaylanırsa herkese gösterilir. Tekrar tekrar gönderimi sınırlamak için adresinden üretilen geri çevrilemez bir kod bir gün tutulur.",
       },
     ],
   },

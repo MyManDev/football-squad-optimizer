@@ -85,12 +85,6 @@ const NAV_PATHS: Record<NavKey, ReactNode> = {
       <path d="M5.5 7.7v3.1M3.95 9.25h3.1M11.4 10.2h.01M13.6 8.3h.01" />
     </>
   ),
-  contribute: (
-    <>
-      <path d="M3 15l.8-3.6 7.8-7.8a1.4 1.4 0 0 1 2 0l.8.8a1.4 1.4 0 0 1 0 2l-7.8 7.8z" />
-      <path d="M10.2 5l2.8 2.8" />
-    </>
-  ),
 };
 
 export function NavIcon({ name, className }: { name: NavKey; className?: string }) {
