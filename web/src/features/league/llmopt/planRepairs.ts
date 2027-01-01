@@ -1,5 +1,5 @@
 import type { AdviceRequest } from "../advice/adviceClient";
-import type { PlanRepair } from "../advice/planInfeasibility";
+import type { PlanRepair } from "../types/planInfeasibility";
 import { checkedDraft, type CatalogPlayer, type Constraint, type PlanDraft } from "./intent";
 
 function repairDraft(

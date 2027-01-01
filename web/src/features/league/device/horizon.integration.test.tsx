@@ -80,10 +80,15 @@ it("solves a plain longer window on the device where the member block names it",
       strategy: "saf-puan" as const,
       window,
     };
-    expect(deviceSelection(request, squad)).toEqual({ kind: "horizon", window });
-    // A chip, a Top 100 weight, a rival or the club's word over a longer window is the service's.
+    expect(deviceSelection(request, squad)).toEqual({
+      kind: "horizon",
+      window,
+      weight: 0,
+      chip: null,
+    });
+    // A Top 100 weight these weeks do not carry, a rival or the club's word over a longer
+    // window is the service's.
     for (const other of [
-      { chip: "3xc" as const },
       { top100Weight: 10 },
       { rivalEntryId: 2 },
       { managersWord: true },

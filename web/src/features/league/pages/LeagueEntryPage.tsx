@@ -11,7 +11,7 @@ import {
   membersAddress,
   PICK_HERE,
 } from "../../../lib/leagueAddresses";
-import { idIn } from "./fplId";
+import { idIn } from "../components/fplId";
 import { FplIdHelp } from "../components/FplIdHelp";
 import { LeagueDataMissing, lookupPublishedLeague } from "../data";
 import type { PublishedLeague } from "../directory";

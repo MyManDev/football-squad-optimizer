@@ -40,13 +40,15 @@ import { CHIP_NAMES } from "../chipShape";
 import type { AdviceCapabilities } from "./adviceCapabilities";
 import {
   type DeviceComputable,
+  deviceChipWindow,
+  deviceWeightWindow,
   EVIDENCE_PARAMETER,
   resolvePublishedAdvice,
 } from "./adviceSelection";
-import { AUTOMATIC_CHIP_OFFERED, CHIP_PARAMETER } from "./chipChoice";
+import { AUTOMATIC_CHIP_OFFERED, CHIP_PARAMETER } from "../types/chipChoice";
 import { CHIP_COPY, chipReason, chipsUnavailable } from "./chipCopy";
 import { EVIDENCE_COPY } from "./evidenceCopy";
-import { TOP100_PARAMETER, TOP100_WEIGHTS } from "./top100";
+import { TOP100_PARAMETER, TOP100_WEIGHTS } from "../types/top100";
 import { CARRIED_CHOICES, CARRIED_PARAMETER, carriedParameter, parseCarried } from "./carriedValue";
 import { CARRIED_VALUE_COPY } from "./carriedValueCopy";
 import { TOP100_COPY } from "./top100Copy";
@@ -115,11 +117,11 @@ export function MemberDecisionControls({
   // A setting exists wherever the producer solved one for the plan's window.
   const top100Applies = top100.available && top100.offered.length > 1;
   const top100Service = (computable?.top100Weights.length ?? 0) > 1;
-  // The device solves a weight for the one-week pure-points plan only.
+  // The device solves a weight for the pure-points plan, over the windows it names.
   const top100Device =
     isMemberStrategy(strategy) &&
     onDevice?.strategies.includes(strategy) === true &&
-    windowSize === 1 &&
+    deviceWeightWindow(onDevice, windowSize) &&
     (onDevice.top100Weights.length ?? 0) > 1;
   const top100Computable = top100Service || top100Device;
   const weightSelectable = (weight: number) =>
@@ -149,7 +151,11 @@ export function MemberDecisionControls({
   const chipsAvailable = chipOptions.length > 0 || chipStrategy;
   const chipChosen = chip.chip !== null;
   const chipApplies =
-    chipsAvailable && strategy === "saf-puan" && (windowSize === 1 || chipStrategy);
+    chipsAvailable &&
+    strategy === "saf-puan" &&
+    (windowSize === 1 ||
+      chipStrategy ||
+      (selection.request.model !== "football" && deviceChipWindow(onDevice, windowSize)));
   const chipBlocked = selection.evidence.on || (top100.weight !== 0 && !chipStrategy);
   const strategyCopy = copy.chipStrategy;
   const chipSwitchesOff = chipStrategy ? strategyCopy.switchesOff : chipCopy.switchesOff;

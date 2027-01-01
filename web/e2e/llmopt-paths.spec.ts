@@ -4,8 +4,8 @@ import {
   mockEntrySquadEnvelopes,
   mockLeagueMembersEnvelope,
 } from "../src/fixtures/league";
-import type { DecisionPreferences } from "../src/features/league/advice/decisionPreferences";
-import { preferenceScope } from "../src/features/league/advice/decisionPreferences";
+import type { DecisionPreferences } from "../src/features/league/types/decisionPreferences";
+import { preferenceScope } from "../src/features/league/types/decisionPreferences";
 import { installLeagueMocks, openCalendar } from "./leagueMocks";
 import { EXAMPLE_CLAIM } from "./identity";
 import { chooseRules } from "./llmoptRules";

@@ -7,7 +7,7 @@ import planRows from "../../../fixtures/recordedPlanRows.json";
 import { PHONE_QUERY } from "../../../design/shell/layout";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { type Language, MESSAGES } from "../../../i18n/messages";
-import type { SuggestionHistory, WeekReview } from "../history/historyData";
+import type { SuggestionHistory, WeekReview } from "../historyData";
 import { LeagueMemberHistoryView } from "./LeagueMemberHistoryPage";
 import { mockSuggestionOverview } from "../../../fixtures/weeklySuggestionOverview";
 import { withLeagueQueries as withLeague } from "../../../testSupport/league";

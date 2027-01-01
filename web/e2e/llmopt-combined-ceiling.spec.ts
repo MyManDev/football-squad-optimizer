@@ -1,7 +1,7 @@
 import { expect, test, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-import type { DecisionPreferences } from "../src/features/league/advice/decisionPreferences";
+import type { DecisionPreferences } from "../src/features/league/types/decisionPreferences";
 import { mockEntryAdviceEnvelope, mockEntrySquadEnvelopes } from "../src/fixtures/league";
 import { EXAMPLE_CLAIM } from "./identity";
 import { installLeagueMocks } from "./leagueMocks";

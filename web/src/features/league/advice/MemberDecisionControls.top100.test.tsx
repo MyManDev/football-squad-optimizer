@@ -12,7 +12,7 @@ import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import { AS_A_CHANCE } from "../../../testSupport/honesty";
 import type { EntryAdviceIndex } from "../types";
 import { MemberDecisionControls } from "./MemberDecisionControls";
-import { TOP100_WEIGHTS, top100Path } from "./top100";
+import { TOP100_WEIGHTS, top100Path } from "../types/top100";
 import { TOP100_COPY } from "./top100Copy";
 
 afterEach(cleanup);

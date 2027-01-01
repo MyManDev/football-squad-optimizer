@@ -1,4 +1,4 @@
-import { isDecisionInformation, type DecisionInformation } from "./informationFacts";
+import { isDecisionInformation, type DecisionInformation } from "../types/informationFacts";
 /**
  * What the compute service will answer right now: `league_capabilities_v1`, checked.
  *
@@ -17,8 +17,8 @@ import { isDecisionInformation, type DecisionInformation } from "./informationFa
 import type { WindowSize } from "../../../lib/decisionVocabulary";
 import { LeagueDataError } from "../dataErrors";
 import type { EntrySquad } from "../types";
-import { isMemberChip, type MemberChip } from "./chipChoice";
-import { isTop100Weight, type Top100Weight } from "./top100";
+import { isMemberChip, type MemberChip } from "../types/chipChoice";
+import { isTop100Weight, type Top100Weight } from "../types/top100";
 
 export const LEAGUE_CAPABILITIES_CONTRACT = "league_capabilities_v1";
 

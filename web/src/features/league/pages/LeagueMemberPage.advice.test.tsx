@@ -15,7 +15,7 @@ import {
   mockLeagueMembersEnvelope,
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
-import type { ComputeService } from "../advice/AdviceRequestPanel";
+import type { ComputeService } from "./AdviceRequestPanel";
 import type {
   AdviceClient,
   AdviceJobStatus,

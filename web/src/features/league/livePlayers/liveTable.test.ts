@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { benchCoefficient } from "../device/strategies/top100";
+import { benchCoefficient } from "../types/devicePlan";
 import type { DevicePlanDocument, DevicePlanEntry, DevicePlanPlayer } from "../device/types";
 import { sellPriceTenths } from "../entryState/prices";
 import type { FplPlayer, FplPlayers } from "../forwarder/documents";

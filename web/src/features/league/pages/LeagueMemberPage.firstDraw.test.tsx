@@ -35,7 +35,7 @@ import * as forwarder from "../forwarder/client";
 import { EXAMPLE_LEAGUE, stubTree, withLeague } from "../../../testSupport/league";
 import { LeagueDataMissing, type LeagueTree } from "../data";
 import { FORWARDED_HOLDINGS } from "../forwarded/forwardedTree";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import { LeagueContext } from "../LeagueContext";
 import { LEAGUE_READ, leagueKeys } from "../queries";
 import type { LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";

@@ -9,7 +9,7 @@
  * and the tie-break tier that holds the primary value and ranks.
  */
 
-import type { DecisionPreferences } from "../../advice/decisionPreferences";
+import type { DecisionPreferences } from "../../types/decisionPreferences";
 import { hardPreferenceRows, oneWeekPreferences } from "../preferences";
 import type { DeviceChip, DevicePlanDocument, DevicePlanEntry, DevicePlanPlayer } from "../types";
 import { chipCoefficients, rebuilds } from "../strategies/chips";

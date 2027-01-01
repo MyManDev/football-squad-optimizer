@@ -25,11 +25,14 @@ and dependencies point from the outer zones to the inner ones, the same rule the
 | `src/features/<feature>/`                           | One feature each: league and member pages, the device solver, fixtures and the others                                             | Features: one use case each, with its views                           |
 | `src/app/`, `src/main.tsx`                          | The routes and the entry point                                                                                                    | Composition: wires the features into routes                           |
 
-Two tests read the source with the TypeScript compiler and hold these rules at zero:
+Three tests read the source with the TypeScript compiler and hold these rules at zero:
 `src/architecture.test.ts` keeps the inner zones free of any import from `features/` or
 `app/`, keeps runtime validators from importing loaders, and refuses import cycles;
-`src/architecture.features.test.ts` refuses dependency loops between features. Vocabulary that
-two features share belongs in an inner zone.
+`src/architecture.features.test.ts` refuses dependency loops between features;
+`src/architecture.leagueLayers.test.ts` names the league feature's folders in one order and
+refuses an import up it, a stylesheet's included. Vocabulary that two features share belongs in
+an inner zone. `src/architecture.moduleLength.test.ts` holds a production module to 600 lines:
+the 13 that are longer are listed with a ceiling each and may only shrink.
 
 The device solver lives in `src/features/league/device/`. Its contract is
 [`league_device_plan_v1`](../docs/contracts/league_device_plan_v1.md).

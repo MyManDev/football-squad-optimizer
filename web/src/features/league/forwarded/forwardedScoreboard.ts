@@ -11,7 +11,7 @@ import { weekState } from "../../../lib/weekState";
 import type { FixturesPayload } from "../../fixtures/types";
 import type { DevicePlanDocument } from "../device/types";
 import type { FplEntrySeason, FplEvents } from "../forwarder/documents";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import type {
   LeagueViewEnvelope,
   Scoreboard,

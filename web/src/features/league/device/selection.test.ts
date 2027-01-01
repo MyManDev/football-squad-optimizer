@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { mockEntrySquadEnvelopes } from "../../../fixtures/league";
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import type { AdviceRequest } from "../advice/adviceClient";
 import { deviceSelection } from "./selection";
 

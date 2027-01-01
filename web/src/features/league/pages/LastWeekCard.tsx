@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Card } from "../../../design/components/Card";
 import { useLanguage } from "../../../i18n/context";
 import { points } from "../../../lib/format";
-import { PlayedWeekMark } from "../components/PlayedWeekMark";
+import { PlayedWeekMark } from "./PlayedWeekMark";
 import type { LastWeekMovement, LastWeekResult } from "./lastWeekResult";
 import styles from "./LastWeekCard.module.css";
 

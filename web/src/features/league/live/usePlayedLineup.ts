@@ -16,7 +16,7 @@ import { forwarder as siteForwarder } from "../forwarder/client";
 import type { EntrySquad } from "../types";
 import { useLeague } from "../useLeague";
 import { sharedTable } from "./liveSources";
-import { memberLineup, type PlayedLineup } from "./memberLineup";
+import { memberLineup, type PlayedLineup } from "../forwarded/memberLineup";
 import type { MemberLiveDependencies } from "./useMemberLiveScore";
 
 /** The week a bundle names as played: its number and the chip played at its deadline. */

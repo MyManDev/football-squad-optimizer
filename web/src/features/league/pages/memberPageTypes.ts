@@ -1,12 +1,12 @@
 import type { MemberTool } from "../../../lib/leagueAddresses";
 import type { FixturesPayload } from "../../fixtures/types";
-import type { ComputeService } from "../advice/AdviceRequestPanel";
+import type { ComputeService } from "./AdviceRequestPanel";
 import type { AdviceCapabilities } from "../advice/adviceCapabilities";
 import type { AdviceClient } from "../advice/adviceClient";
 import type { PublishedAdviceStatus } from "../advice/adviceSelection";
 import type { DevicePlanDependencies } from "../device/useDevicePlan";
 import type { FplSeasonWeek } from "../forwarder/documents";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import type { MemberLiveDependencies } from "../live/useMemberLiveScore";
 import type {
   EntryAdvice,

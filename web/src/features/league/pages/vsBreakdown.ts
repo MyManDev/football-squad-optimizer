@@ -3,7 +3,7 @@
  * what each plan moved, and where the week's difference came from.
  */
 
-import type { RecordedPlan, WeekReview } from "../history/historyData";
+import type { RecordedPlan, WeekReview } from "../historyData";
 
 /** The plain one-week plan: the one whose squad the history scored. */
 export function plainPlan(week: WeekReview): RecordedPlan | null {

@@ -3,7 +3,7 @@ import {
   checkedPreferences,
   holdsOpeningTransfers,
   type DecisionPreferences,
-} from "../advice/decisionPreferences";
+} from "../types/decisionPreferences";
 import type { ComputePhase } from "../advice/adviceJob";
 import type { AdvicePlanWeek, EntryAdvice } from "../types";
 

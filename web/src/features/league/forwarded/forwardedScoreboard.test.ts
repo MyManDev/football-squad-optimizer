@@ -10,7 +10,7 @@ import { fixtureCaptureTable, STANDINGS_EXAMPLES } from "../../../fixtures/forwa
 import type { FixturesPayload } from "../../fixtures/types";
 import type { FplEntrySeason, FplEvents, FplLeagueStandings } from "../forwarder/documents";
 import { readEntrySeason, readEvents } from "../forwarder/documents";
-import { checkedHistory } from "../history/historyData";
+import { checkedHistory } from "../historyData";
 import { leagueRace } from "../race/leagueRace";
 import { forwardedHistory, forwardedScoreboard } from "./forwardedScoreboard";
 import { standingsMembers } from "./forwardedTree";

@@ -25,7 +25,7 @@ import { recordUsage } from "../../../data/usage";
 import { useLeague } from "../useLeague";
 import type { EntryAdvice, EntrySquad, LeagueViewEnvelope } from "../types";
 import type { AdviceRequest } from "../advice/adviceClient";
-import { preferencesKey } from "../advice/decisionPreferences";
+import { preferencesKey } from "../types/decisionPreferences";
 import type { FixturesPayload } from "../../fixtures/types";
 import { LeagueDataMissing } from "../dataErrors";
 import type { FplPlayers } from "../forwarder/documents";
@@ -493,7 +493,8 @@ export function useDevicePlan(
       if (window === null && request.carriedValue !== undefined) {
         document = withCarriedValue(document, request.carriedValue);
       }
-      const chip = selection.kind === "chip" ? selection.chip : null;
+      const chip =
+        selection.kind === "chip" || selection.kind === "horizon" ? selection.chip : null;
       // The plain one-week plan also solves what the chip calendar weighs, in the one
       // request and under its one ceiling.
       const query =
@@ -601,7 +602,8 @@ export function useDevicePlan(
             entry: solved,
             ...(request.preferences ? { preferences: request.preferences } : {}),
             chip,
-            top100Weight: selection.kind === "top100" ? selection.weight : 0,
+            top100Weight:
+              selection.kind === "top100" || selection.kind === "horizon" ? selection.weight : 0,
             ...(query !== null ? { calendar: query } : {}),
             ...(window !== null ? { window } : {}),
           });

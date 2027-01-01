@@ -1,5 +1,5 @@
 import { availableWeek, weekState } from "../../../lib/weekState";
-import { isNoAdvice, type WeekReview } from "./historyData";
+import { isNoAdvice, type WeekReview } from "../historyData";
 
 /**
  * `available` is the history contract's recorded finished-and-checked result; a week with no

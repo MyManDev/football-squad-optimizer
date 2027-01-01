@@ -1,5 +1,11 @@
-/** The plain captured-calendar horizon, with the server's weekly resource accounting. */
-import type { DevicePlanDocument, DevicePlanEntry } from "../types";
+/** The captured-calendar horizon, with the server's weekly resource accounting. */
+import { chipCoefficients, rebuilds } from "../strategies/chips";
+import {
+  benchCoefficient,
+  type DeviceChip,
+  type DevicePlanDocument,
+  type DevicePlanEntry,
+} from "../types";
 import { DevicePlanRefused } from "../solve/week";
 import { row, term, type LpProblem, type LpTerm } from "./problem";
 import { reduceHorizonPool } from "./reduce";
@@ -19,6 +25,8 @@ export interface HorizonPlayer {
   expected_points: number;
   coefficients: [number, number, number];
   appearance_probability?: number;
+  /** His points this week under each Top 100 weight, on the integer scale, by weight as text. */
+  top100_scaled?: Record<string, number>;
 }
 
 export interface HorizonInputs {
@@ -96,6 +104,58 @@ export function horizonInputs(document: DevicePlanDocument, window: 3 | 5): Hori
   return candidate;
 }
 
+/**
+ * The same window on the points a Top 100 weight chooses by: the table's and every week's
+ * coefficients from the weighted integers, by the server's bench rounding. Everything else
+ * is untouched, so the problem, its pool reduction and its tie-breaks are the plain window's
+ * on other points. Refused where a player or a week states no points at the weight.
+ */
+export function weightedHorizonDocument(
+  document: DevicePlanDocument,
+  window: 3 | 5,
+  weight: number,
+): DevicePlanDocument {
+  const inputs = horizonInputs(document, window);
+  const weighted = <T extends { top100_scaled?: Record<string, number> }>(player: T) => {
+    const scaled = player.top100_scaled?.[String(weight)];
+    if (scaled === undefined || !Number.isSafeInteger(scaled)) return fail();
+    const bench = benchCoefficient(scaled);
+    return { ...player, coefficients: [bench, scaled - bench, scaled] as [number, number, number] };
+  };
+  const horizon: HorizonInputs = {
+    ...inputs,
+    weeks: inputs.weeks.map((week, index) =>
+      index < window ? { ...week, players: week.players.map(weighted) } : week,
+    ),
+  };
+  return { ...document, players: document.players.map(weighted), horizon } as DevicePlanDocument;
+}
+
+/**
+ * The same window with a Bench Boost or a Triple Captain played in its first week: that
+ * week's coefficients as the chip scores it (`chipCoefficients`), the table's with them.
+ * A Wildcard and a Free Hit change the week's rules, not its points (`horizonProblem`).
+ */
+export function chipHorizonDocument(
+  document: DevicePlanDocument,
+  window: 3 | 5,
+  chip: DeviceChip,
+): DevicePlanDocument {
+  if (rebuilds(chip)) return document;
+  const inputs = horizonInputs(document, window);
+  const played = <T extends { coefficients: [number, number, number] }>(player: T) => ({
+    ...player,
+    coefficients: chipCoefficients(player, chip),
+  });
+  const horizon: HorizonInputs = {
+    ...inputs,
+    weeks: inputs.weeks.map((week, index) =>
+      index === 0 ? { ...week, players: week.players.map(played) } : week,
+    ),
+  };
+  return { ...document, players: document.players.map(played), horizon } as DevicePlanDocument;
+}
+
 export const horizonVariable = (family: string, week: number, player?: number) =>
   `${family}${week}${player === undefined ? "" : `_${player}`}`;
 
@@ -136,14 +196,24 @@ export function horizonRanks(
   ).flat();
 }
 
+/**
+ * `chip` is the chip played in the first week, as the planner models it
+ * (`squadopt/planning/optimizer.py`). A Wildcard or a Free Hit lifts that week's cap to the
+ * whole squad, charges no hit and leaves the free transfers as it found them. After a Free
+ * Hit the squad, its sale lots and the bank go back to what they were before it, so the
+ * second week starts from the member's own state. A Bench Boost or a Triple Captain is
+ * already in the document's first-week coefficients (`chipHorizonDocument`).
+ */
 export function horizonProblem(
   document: DevicePlanDocument,
   entry: DevicePlanEntry,
   window: 3 | 5,
   poolMode: HorizonPoolMode = "reduced",
   budget: HorizonBudget = "plain",
+  chip: DeviceChip | null = null,
 ): HorizonProblem {
   const inputs = horizonInputs(document, window);
+  const rebuild = chip !== null && rebuilds(chip);
   const { players, rules } = document;
   const held = new Set(entry.held);
   if (
@@ -160,7 +230,7 @@ export function horizonProblem(
   const indices =
     poolMode === "full"
       ? players.map((_, i) => i)
-      : reduceHorizonPool(document, entry, inputs, window).indices;
+      : reduceHorizonPool(document, entry, inputs, window, [], rebuild).indices;
   const active = new Set(indices);
   const problem: HorizonProblem = {
     playerIndices: indices,
@@ -181,14 +251,24 @@ export function horizonProblem(
       players.filter((player) => player.team === club && held.has(player.id)).length >
       rules.max_players_per_team,
   );
+  // A squad over the club limit is carried by a zero-or-one move count, and the transport
+  // rows count one move a week: neither holds in a week that rebuilds the squad.
+  if (rebuild && (grandfathered || budget === "transport")) return fail();
   for (let w = 0; w < window; w += 1) {
+    // The week the chip rebuilds in, and the weeks that start from the member's own state.
+    const lifted = rebuild && w === 0;
+    const fresh = w === 0 || (chip === "freehit" && w === 1);
     const v = (family: string, i?: number) => horizonVariable(family, w, i);
     const family = (prefix: string) => indices.map((i) => v(prefix, i));
     for (const prefix of ["s", "x", "c", "i", "o"]) problem.binaries.push(...family(prefix));
     problem.binaries.push(v("z"), v("p"), v("k"));
     for (const prefix of ["f", "u", "n"])
       problem.generals.push({ variable: v(prefix), lower: 0, upper: rules.max_free_transfers });
-    problem.generals.push({ variable: v("m"), lower: 0, upper: 1 });
+    problem.generals.push({
+      variable: v("m"),
+      lower: 0,
+      upper: lifted ? rules.squad_size : 1,
+    });
     problem.generals.push({ variable: v("b"), lower: 0, upper: wealth });
     add(v("size"), ones(family("s")), "=", rules.squad_size);
     add(v("starting"), ones(family("x")), "=", rules.starting_size);
@@ -222,16 +302,16 @@ export function horizonProblem(
       );
     }
     const bank: LpTerm[] = [term(1, v("b"))];
-    if (w > 0) bank.push(term(-1, horizonVariable("b", w - 1)));
+    if (!fresh) bank.push(term(-1, horizonVariable("b", w - 1)));
     players.forEach((player, i) => {
       if (!active.has(i)) return;
       const original = held.has(player.id);
-      const prior = w > 0 ? [term(-1, horizonVariable("s", w - 1, i))] : [];
+      const prior = fresh ? [] : [term(-1, horizonVariable("s", w - 1, i))];
       add(
         v("continuity", i),
         [term(1, v("s", i)), term(-1, v("i", i)), term(1, v("o", i)), ...prior],
         "=",
-        w === 0 && original ? 1 : 0,
+        fresh && original ? 1 : 0,
       );
       add(v("one_direction", i), [term(1, v("i", i)), term(1, v("o", i))], "<=", 1);
       add(v("starter_held", i), [term(1, v("x", i)), term(-1, v("s", i))], "<=", 0);
@@ -241,19 +321,19 @@ export function horizonProblem(
         // An original lot keeps its captured sale basis until its first sale. A
         // repurchase is a new lot at the frozen market price, as on the server.
         problem.binaries.push(v("l", i), v("a", i));
-        const previousLot = w > 0 ? [term(-1, horizonVariable("l", w - 1, i))] : [];
+        const previousLot = fresh ? [] : [term(-1, horizonVariable("l", w - 1, i))];
         add(
           v("lot", i),
           [term(1, v("l", i)), term(1, v("a", i)), ...previousLot],
           "=",
-          w === 0 ? 1 : 0,
+          fresh ? 1 : 0,
         );
         add(v("sale_out", i), [term(1, v("a", i)), term(-1, v("o", i))], "<=", 0);
         add(v("lot_kept", i), [term(1, v("l", i)), term(1, v("o", i))], "<=", 1);
         bank.push(term(player.buy_tenths - entry.sell_tenths[player.id]!, v("a", i)));
       }
     });
-    add(v("bank"), bank, "=", w === 0 ? entry.bank_tenths : 0);
+    add(v("bank"), bank, "=", fresh ? entry.bank_tenths : 0);
     add(
       v("moves"),
       [term(1, v("m")), ...family("i").map((variable) => term(-1, variable))],
@@ -273,6 +353,14 @@ export function horizonProblem(
       rules.max_free_transfers,
     );
     add(v("free_zero_lower"), [term(1, v("f")), term(1, v("z"))], ">=", 1);
+    if (lifted) {
+      // No move is paid for, and the week ends with the free transfers it began with.
+      add(v("paid_none"), [term(1, v("p"))], "=", 0);
+      add(v("unused_kept"), [term(1, v("u")), term(-1, v("f"))], "=", 0);
+      add(v("next_kept"), [term(1, v("n")), term(-1, v("f"))], "=", 0);
+      add(v("next_flag"), [term(1, v("k"))], "=", 0);
+      continue;
+    }
     add(v("paid_move"), [term(1, v("p")), term(-1, v("m"))], "<=", 0);
     add(v("paid_zero"), [term(1, v("p")), term(-1, v("z"))], "<=", 0);
     add(v("paid_exact"), [term(1, v("p")), term(-1, v("m")), term(-1, v("z"))], ">=", -1);

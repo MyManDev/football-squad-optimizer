@@ -14,7 +14,7 @@ import type { DevicePlanDocument, DevicePlanPlayer } from "../device/types";
 import { sellPriceTenths } from "../entryState/prices";
 import type { FplEntryBundle } from "../forwarder/documents";
 import type { LeagueViewEnvelope } from "../types";
-import { currentMemberSquad, forwardedMemberSquad } from "./memberSquad";
+import { currentMemberSquad, forwardedMemberSquad, longerWindows } from "./memberSquad";
 
 const CAPTURE = "fpl-live-20261016T060000Z-0123456789ab";
 
@@ -320,6 +320,8 @@ describe("a Free Hit walked back, with the purchase prices replayed", () => {
       }),
     );
     expect(squad.device_plan).toEqual({
+      // The calendar states twelve gameweeks and the table decides the tenth: three weeks fit.
+      horizon: { windows: [3] },
       held: held.map((element) => 5000 + element),
       bank_tenths: 5,
       free_transfers: 5,
@@ -389,5 +391,34 @@ describe("a late joiner, priced at the current prices capped by the stated worth
     // The weekly run names both facts it could not prove, in this order.
     expect(squad.missing_fields).toEqual(["free_transfers", "purchase_prices"]);
     expect(squad.data_quality).toBe("partial");
+  });
+});
+
+describe("the longer windows a forwarded member's device is offered", () => {
+  const stated = (last: number) =>
+    Object.fromEntries(
+      Array.from({ length: last }, (_, index) => [index + 1, "2026-08-21T17:30:00.000Z"]),
+    );
+
+  it("names three and five weeks where the calendar states every gameweek of them", () => {
+    expect(longerWindows(stated(38), 19)).toEqual([3, 5]);
+    expect(longerWindows(stated(38), 34)).toEqual([3, 5]);
+  });
+
+  it("drops a window that runs past the season's last gameweek", () => {
+    expect(longerWindows(stated(38), 35)).toEqual([3]);
+    expect(longerWindows(stated(38), 36)).toEqual([3]);
+    expect(longerWindows(stated(38), 37)).toEqual([]);
+  });
+
+  it("drops a window with a gameweek the calendar leaves out", () => {
+    const gap = stated(38);
+    delete gap[21];
+    expect(longerWindows(gap, 19)).toEqual([]);
+    expect(longerWindows(gap, 22)).toEqual([3, 5]);
+  });
+
+  it("names none without the season's calendar", () => {
+    expect(longerWindows(null, 19)).toEqual([]);
   });
 });

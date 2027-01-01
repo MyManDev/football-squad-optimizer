@@ -85,7 +85,7 @@
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
   border-radius: var(--radius-s);
   color: var(--color-board-text);
-  /* The board's motion turns each panel about its top edge (boardMotion.ts). */
+  /* The board's motion turns each panel about its top edge (components/boardMotion.ts). */
   transform-origin: 50% 0;
 }
 
@@ -251,7 +251,7 @@
     line-height: 28px;
   }
 
-  /* The incoming panel arrives from 12 px to the right (boardMotion.ts), more than this
+  /* The incoming panel arrives from 12 px to the right (components/boardMotion.ts), more than this
      4 px bezel holds; the panels clip it, so it never shows past the board's frame. */
   .panels {
     gap: 4px;

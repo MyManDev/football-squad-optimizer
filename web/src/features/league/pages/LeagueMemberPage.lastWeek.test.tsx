@@ -26,7 +26,7 @@ import { MESSAGES, type Language } from "../../../i18n/messages";
 import { AS_A_CAVEAT, AS_A_CHANCE } from "../../../testSupport/honesty";
 import { forgetIdentity, stubTree, withLeague } from "../../../testSupport/league";
 import { LeagueDataMissing, type LeagueTree } from "../data";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import type { EntrySquad, LeagueViewEnvelope, Scoreboard, ScoreboardGameweek } from "../types";
 import { LeagueMemberPage, LeagueMemberView } from "./LeagueMemberPage";
 import type { LeagueMemberViewProps } from "./memberPageTypes";

@@ -13,7 +13,7 @@ import {
   isHitBudget,
   isPlanWeek,
   type PlanWeekNumber,
-} from "../advice/decisionPreferences";
+} from "../types/decisionPreferences";
 import { foldedName } from "../pages/memberSearch";
 
 import { ruleLabel, type LLMOptCopy } from "./copy";

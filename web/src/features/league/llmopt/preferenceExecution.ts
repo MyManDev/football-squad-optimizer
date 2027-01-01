@@ -1,5 +1,5 @@
 /** Compile the existing price decisions into one server preference job. */
-import { checkedPreferences } from "../advice/decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 import type { ComputePhase } from "../advice/adviceJob";
 import {
   PREFERENCE_BUNDLE_VERSION,

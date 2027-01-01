@@ -12,7 +12,7 @@ import type { MemberWeek, Position, WeekLive } from "../../liveScore/weekLive";
 import { clubIdsByName } from "../clubIds";
 import { DEVICE_PLAN_TABLE_CONTRACT_VERSION, type DevicePlanDocument } from "../device/types";
 import { matchesOver } from "./matchPhase";
-import { memberLineup, type PlayedLineup } from "./memberLineup";
+import { memberLineup, type PlayedLineup } from "../forwarded/memberLineup";
 
 const POSITIONS: readonly string[] = ["GK", "DEF", "MID", "FWD"];
 

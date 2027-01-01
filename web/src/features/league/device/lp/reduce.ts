@@ -1,4 +1,4 @@
-/** Exact pool reduction for the plain, frozen-price horizon, retaining original indices. */
+/** Exact pool reduction for the frozen-price horizon, retaining original indices. */
 import type { DevicePlanDocument, DevicePlanEntry } from "../types";
 import type { HorizonInputs } from "./horizon";
 
@@ -12,7 +12,10 @@ export interface HorizonPoolReduction {
 }
 
 /**
- * Let N be squad size, C the club limit and T = weekly transfer cap * window.
+ * Let N be squad size, C the club limit and T the most purchases a plan can make:
+ * the weekly transfer cap * window, or, where the first week rebuilds the squad (a
+ * Wildcard or a Free Hit buys up to N there), N + cap * the weeks after it. Nothing below
+ * uses the cap itself, only T.
  * A dropped p is not held initially. Any plan containing p therefore buys p at
  * least once. Among dominators q which are also absent initially, at most T-1
  * distinct q can occur anywhere in that plan's initial-plus-window squad union.
@@ -55,7 +58,26 @@ export interface HorizonPoolReduction {
  * be removed together, even when one dominator is itself removable. Dominance
  * is a strict acyclic order because original ranks strictly decrease.
  *
- * This is only for the plain horizon dispatched without chip/rival/preferences.
+ * A chip in the first week keeps every step. A Bench Boost or a Triple Captain only
+ * changes that week's coefficients, and dominance is read on the coefficients the problem
+ * is given. Under a Wildcard the copied i/o pattern still leaves every count, hit and FT
+ * state as it was. Under a Free Hit the union is the initial squad, the Free Hit squad
+ * and the later weeks' purchases, the copy is made in the Free Hit week and in every later
+ * week p is held, and each week's bank, wherever it starts from, gains
+ * (buy(p)-buy(q)) >= 0 per held p.
+ *
+ * A rebuilt week makes T large, so the held q are also counted by position. Every q has
+ * p's position and is absent initially, so each q in the plan union is a purchase of that
+ * position, and so is p. A squad holds exactly the position's quota, so the rebuilt week
+ * buys at most that many of the position and every later week at most the cap: with
+ * T_pos = quota + cap * the weeks after, at most B_pos = T_pos - 1 of the q occur in the
+ * union. Both counts hold at once, so for a full-club set S the q outside S that occur in
+ * the union number at most min(B_pos, B - cost(S)), and the union of full-club-blocked q
+ * and held q is bounded by
+ *   max over S of value(S) + min(B_pos, B - cost(S)).
+ * Without a rebuilt week T_pos is T and this is the bound above.
+ *
+ * This is only for the horizon dispatched without rival/preferences.
  * Original holdings/sale lots, explicit protected players and grandfathered
  * club cases are never pruned. A future model with additional pinned-player
  * constraints needs its own exchange proof before using this reduction.
@@ -66,10 +88,13 @@ export function reduceHorizonPool(
   inputs: HorizonInputs,
   window: 3 | 5,
   protectedPlayerIds: readonly number[] = [],
+  rebuild = false,
 ): HorizonPoolReduction {
   const { players, rules } = document;
   const all = players.map((_, index) => index);
-  const purchases = inputs.rules.max_transfers_per_gameweek * window;
+  const cap = inputs.rules.max_transfers_per_gameweek;
+  const later = cap * (rebuild ? window - 1 : window);
+  const purchases = (rebuild ? rules.squad_size : 0) + later;
   const fullClubs = Math.floor((rules.squad_size + purchases - 1) / rules.max_players_per_team);
   const result = (indices: number[]): HorizonPoolReduction => ({
     indices,
@@ -124,20 +149,25 @@ export function reduceHorizonPool(
     }
     const dominatedBy = [...byClub.values()].reduce((sum, count) => sum + count, 0);
     const budget = purchases - 1;
-    const surplus = Array.from({ length: budget + 1 }, () => 0);
+    const quota = rules.squad_position_limits[player.position];
+    const ofPosition =
+      rebuild && Number.isSafeInteger(quota) ? Math.min(budget, quota! + later - 1) : budget;
+    // blocked[r]: the most q a set of full clubs can hold when filling it costs at most r.
+    const blocked = Array.from({ length: budget + 1 }, () => 0);
     for (const [club, count] of byClub) {
       if (club === player.team) continue;
       const cost = Math.max(0, rules.max_players_per_team - (heldClubs.get(club) ?? 0));
-      const previous = [...surplus];
+      const previous = [...blocked];
       // Read only the previous club state, including when cost=0: each club
-      // contributes its surplus once, rather than an unbounded number.
-      for (let remaining = cost; remaining <= budget; remaining += 1)
-        surplus[remaining] = Math.max(
-          previous[remaining]!,
-          previous[remaining - cost]! + count - cost,
-        );
+      // contributes its count once, rather than an unbounded number.
+      for (let spent = cost; spent <= budget; spent += 1)
+        blocked[spent] = Math.max(previous[spent]!, previous[spent - cost]! + count);
     }
-    return dominatedBy <= budget + surplus[budget]!;
+    const bound = blocked.reduce(
+      (most, held, spent) => Math.max(most, held + Math.min(ofPosition, budget - spent)),
+      0,
+    );
+    return dominatedBy <= bound;
   });
   return result(indices);
 }

@@ -15,7 +15,7 @@ import {
   forwardedLive,
 } from "../../../fixtures/forwarder";
 import { memberLiveScore } from "../live/memberLiveScore";
-import type { SuggestionHistory } from "../history/historyData";
+import type { SuggestionHistory } from "../historyData";
 import type { EntrySquad, RankMovement, Scoreboard, ScoreboardGameweek } from "../types";
 import { lastWeekResult, playedWeekResult } from "./lastWeekResult";
 import type { TableNow } from "./tableNow";

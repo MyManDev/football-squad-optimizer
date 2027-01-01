@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mockEntryAdviceEnvelope } from "../../../fixtures/league";
 import type { AdvicePlanWeek } from "../types";
 import { AdviceResponseError, checkedAdvice } from "./adviceResponse";
-import { checkedPreferences } from "./decisionPreferences";
+import { checkedPreferences } from "../types/decisionPreferences";
 
 const request = { leagueId: 352490, entryId: 101, strategy: "saf-puan", window: 3 } as const;
 

@@ -24,7 +24,7 @@ import {
 } from "../../../fixtures/league";
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
 import type { Language } from "../../../i18n/messages";
-import { TOP100_WEIGHTS, top100Path } from "../advice/top100";
+import { TOP100_WEIGHTS, top100Path } from "../types/top100";
 import type { EntryAdvice, EntryAdviceIndex, LeagueViewEnvelope } from "../types";
 import { LeagueMemberView } from "./LeagueMemberPage";
 import { withLeague } from "../../../testSupport/league";

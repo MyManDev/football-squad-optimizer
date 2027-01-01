@@ -996,10 +996,9 @@ def publish_prepared_league(
     device_horizon_builder = member_horizon_builder(
         snapshot, season=season, panel=panel, in_season=in_season
     )
+    horizon_arguments = (inputs, projection, read_season_rules(snapshot, season=season))
     device_horizon = (
-        device_plan_horizon(
-            inputs, projection, read_season_rules(snapshot, season=season), device_horizon_builder
-        )
+        device_plan_horizon(*horizon_arguments, device_horizon_builder, top100=top100_counts)
         if PUBLISH_DEVICE_HORIZON
         else None
     )
