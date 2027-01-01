@@ -1,12 +1,12 @@
 {
   "contract_version": "provisional_league_ui_v1",
-  "generated_at_utc": "2027-01-01T02:04:54Z",
+  "generated_at_utc": "2027-01-01T11:05:06Z",
   "source_kind": "live",
   "payload": {
     "contract_version": "league_device_plan_v2",
     "season": "2026-27",
     "gameweek": 19,
-    "source_snapshot_id": "fpl-live-20270101T020105Z-f967403de285",
+    "source_snapshot_id": "fpl-live-20270101T110100Z-af1438774266",
     "policy_id": "member_planning_policy_v4",
     "rules": {
       "squad_size": 15,
@@ -69,9 +69,9 @@
           50
         ],
         "cohort_size": 100,
-        "cohort_snapshot_id": "fpl-top100-20270101T020054Z-91f1844eb44d",
-        "picks_snapshot_id": "fpl-elite-picks-20270101T020058Z-dea9bdf7cbf7",
-        "table_sha256": "bad7a4638dc49dca63ce71913e1e9e492ed37c26a519a7c655f1ac51b8180a50",
+        "cohort_snapshot_id": "fpl-top100-20270101T110046Z-1004d7842155",
+        "picks_snapshot_id": "fpl-elite-picks-20270101T110051Z-b030e0d1d79e",
+        "table_sha256": "5bde9eaa9966117e58c6f7fb3a50518f97a4358b5273b98de6c41538ec40a090",
         "picks_gameweek": 18
       },
       "transfers_cap": 20,

@@ -1,6 +1,6 @@
 {
   "contract_version": "league_directory_v1",
-  "generated_at_utc": "2027-01-01T02:04:54Z",
+  "generated_at_utc": "2027-01-01T11:05:06Z",
   "source_kind": "live",
   "payload": {
     "leagues": [
@@ -10,8 +10,8 @@
         "season": "2026-27",
         "gameweek": 19,
         "path": "leagues/352490",
-        "device_plan": "device/fpl-live-20270101T020105Z-f967403de285/device-plan.json",
-        "device_plan_sha256": "f0c9cf1a256e82095508901589a5e9e93d1f8f0678df04a1ee7952b6eab981d0"
+        "device_plan": "device/fpl-live-20270101T110100Z-af1438774266/device-plan.json",
+        "device_plan_sha256": "344a3913d830751955eb2654e8fb6e990e973890627ce6154bff0a9897e4a7f4"
       }
     ]
   }
