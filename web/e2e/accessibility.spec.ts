@@ -517,7 +517,7 @@ base(
 test("the phone menu is a modal drawer that keeps focus and gives it back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installLeagueMocks(page);
-  await page.goto("/");
+  await page.goto("/optimizer");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ligini bul");
   // The sidebar is off the screen until the menu opens.
   await expect(page.getByRole("navigation")).toBeHidden();

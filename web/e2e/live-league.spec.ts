@@ -15,7 +15,7 @@ const words = MESSAGES.tr;
 async function openLeagueSide(page: Page) {
   const replay = await installReplay(page, SET);
   const league = scenario(SET, "published");
-  await page.goto("/");
+  await page.goto("/optimizer");
   await page.getByLabel(words.leagueEntry.label, { exact: true }).fill(String(league.league));
   await page.getByRole("button", { name: words.leagueEntry.submit, exact: true }).click();
   await page.getByRole("button", { name: new RegExp(`^${league.manager}`) }).click();

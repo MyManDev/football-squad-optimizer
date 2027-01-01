@@ -19,9 +19,11 @@ import { LanguageProvider } from "../i18n/LanguageProvider";
 import {
   BLIND_CAPTAIN_ADDRESS,
   CHIP_FINDER_ADDRESS,
+  FRONT_DOOR_ADDRESS,
   GAMES_ADDRESS,
   HALF_TIME_ADDRESS,
   HOW_MANY_POINTS_ADDRESS,
+  OPTIMIZER_ADDRESS,
   PL_HISTORY_ADDRESS,
   PL_QUIZ_ADDRESS,
   REPORT_ADDRESS,
@@ -42,6 +44,7 @@ import {
   ForwardedXrayPage,
   GamesPage,
   HalfTimePage,
+  FrontDoorPage,
   LeagueEntryPage,
   LeagueMembersPage,
   PlayersPage,
@@ -85,7 +88,9 @@ function LocalizedApp({ basename }: { basename: string }) {
           <RouteErrorBoundary>
             <Suspense fallback={<PageLoading label={messages.common.loading} />}>
               <Routes>
-                <Route path="/" element={<LeagueEntryPage />} />
+                {/* The first page is the two doors; the league number is the optimizer's. */}
+                <Route path={FRONT_DOOR_ADDRESS} element={<FrontDoorPage />} />
+                <Route path={OPTIMIZER_ADDRESS} element={<LeagueEntryPage />} />
                 {/* Every league address names its league; the old shape without the
                     number goes through the gate, which rewrites it to the current league.
                     The gate then asks who the visitor is before the page is drawn. A

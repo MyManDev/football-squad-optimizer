@@ -48,9 +48,14 @@ test.describe("the sidebar before and after the two steps", () => {
     test("offers 'Ligini bul' and the open pages only", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await installLeagueMocks(page, { claim: null });
-      await page.goto("/");
+      await page.goto("/optimizer");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(TR.leagueEntry.title);
-      expect(await sidebarLinks(page)).toEqual(["/", "/fixtures", "/games", ...CONTRIBUTE]);
+      expect(await sidebarLinks(page)).toEqual([
+        "/optimizer",
+        "/fixtures",
+        "/games",
+        ...CONTRIBUTE,
+      ]);
       const sidebar = page.locator("#sidebar");
       for (const name of [TR.shell.thisWeek, TR.shell.league]) {
         await expect(sidebar.getByRole("link", { name, exact: true })).toHaveCount(0);
@@ -251,7 +256,7 @@ test.describe("from the league number to the visitor's own page", () => {
     await page.route("**/data/league/members.json", (route) =>
       route.fulfill({ json: { ...mockLeagueMembersEnvelope, source_kind: "live" } }),
     );
-    await page.goto("/");
+    await page.goto("/optimizer");
     await page.getByLabel(TR.leagueEntry.label).fill(String(LEAGUE));
     await page.getByRole("button", { name: TR.leagueEntry.submit, exact: true }).click();
     await expect(page).toHaveURL(MEMBERS);

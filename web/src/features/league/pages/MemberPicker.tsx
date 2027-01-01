@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router";
 import { EmptyState } from "../../../design/components/EmptyState";
 import { PageLoading } from "../../../design/components/PageLoading";
 import { useLanguage } from "../../../i18n/context";
-import { arrivedToPick } from "../../../lib/leagueAddresses";
+import { arrivedToPick, OPTIMIZER_ADDRESS } from "../../../lib/leagueAddresses";
 import { GamesShortcut } from "../components/GamesShortcut";
 import { LeagueDataMissing } from "../data";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
@@ -201,7 +201,7 @@ export function MemberPicker({
           {copy.findInTable}
         </Link>
       ) : null}
-      <Link className={styles.other} to="/">
+      <Link className={styles.other} to={OPTIMIZER_ADDRESS}>
         {copy.otherLeague}
       </Link>
     </section>

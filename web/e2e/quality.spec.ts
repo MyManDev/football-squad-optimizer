@@ -101,7 +101,7 @@ test.describe("a visitor who has said who they are", () => {
       // An older visit may have stored a choice under the retired key; it means nothing now.
       await page.emulateMedia({ colorScheme: system });
       await page.addInitScript(() => localStorage.setItem("squadopt.theme", "dark"));
-      await page.goto("/");
+      await page.goto("/optimizer");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ligini bul");
 
       await expect(page.locator("html")).not.toHaveAttribute("data-theme");
@@ -206,7 +206,7 @@ test.describe("a visitor who has not said who they are", () => {
           body: JSON.stringify({ ...mockLeagueMembersEnvelope, source_kind: "live" }),
         }),
       );
-      await page.goto("/");
+      await page.goto("/optimizer");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         language === "tr" ? "Ligini bul" : "Find Your League",
       );

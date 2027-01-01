@@ -187,7 +187,10 @@ describe.each(["tr", "en"] as const)("the member step in %s", (language) => {
   it("offers a different league number in every state", async () => {
     open({ language });
     await picker(language);
-    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute(
+      "href",
+      "/optimizer",
+    );
   });
 
   it("says a missing member list plainly, with nothing to retry", async () => {
@@ -195,7 +198,10 @@ describe.each(["tr", "en"] as const)("the member step in %s", (language) => {
     open({ language });
     expect(await screen.findByText(list.notAvailable)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: MESSAGES[language].leagueEntry.retry })).toBeNull();
-    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute(
+      "href",
+      "/optimizer",
+    );
     expect(screen.queryByRole("heading", { name: "League page" })).toBeNull();
   });
 
@@ -205,7 +211,10 @@ describe.each(["tr", "en"] as const)("the member step in %s", (language) => {
     open({ language });
     expect(await screen.findByText(list.membersUnreadable)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "League page" })).toBeNull();
-    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute(
+      "href",
+      "/optimizer",
+    );
     await user.click(screen.getByRole("button", { name: MESSAGES[language].leagueEntry.retry }));
     expect(await picker(language)).toBeInTheDocument();
     expect(members).toHaveBeenCalledTimes(2);
@@ -219,7 +228,10 @@ describe.each(["tr", "en"] as const)("the member step in %s", (language) => {
     );
     open({ language });
     expect(await screen.findByText(copy.empty)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: copy.otherLeague })).toHaveAttribute(
+      "href",
+      "/optimizer",
+    );
   });
 });
 

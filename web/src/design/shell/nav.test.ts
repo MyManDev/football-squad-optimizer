@@ -28,17 +28,24 @@ const hrefs = (place: Place, identity: ShellIdentity, lastSeen = null) =>
 
 describe("the sidebar's navigation with no league entered", () => {
   it("offers 'Ligini bul' to the form, then the fixtures, games and contribute pages", () => {
-    expect(hrefs(at("/"), NO_IDENTITY)).toEqual([
-      ["findLeague", "/", true],
+    expect(hrefs(at("/optimizer"), NO_IDENTITY)).toEqual([
+      ["findLeague", "/optimizer", true],
       ["fixtures", "/fixtures", false],
       ["games", "/games", false],
       ["contribute", "/contribute", false],
     ]);
     expect(navItems(at("/fixtures"), NO_IDENTITY)[0]).toEqual({
       key: "findLeague",
-      to: "/",
+      to: "/optimizer",
       active: false,
     });
+    // The front door is neither: no item is marked on it.
+    expect(hrefs(at("/"), NO_IDENTITY).map(([, , active]) => active)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
     expect(navItems(at("/"), NO_IDENTITY).every((item) => item.state === undefined)).toBe(true);
   });
 
@@ -238,7 +245,7 @@ describe("the sidebar's navigation with the member claimed", () => {
         ["llmopt", "/entry/12/decisionopt", pathname === "/entry/12/decisionopt/"],
         ["live", "/entry/12/live", pathname === "/entry/12/live"],
         ["chips", "/entry/12/chips", pathname === "/entry/12/chips"],
-        ["findLeague", "/", false],
+        ["findLeague", "/optimizer", false],
         ["fixtures", "/fixtures", false],
         ["games", "/games", false],
         ["contribute", "/contribute", false],

@@ -11,7 +11,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { LanguageToggle } from "../../i18n/LanguageToggle";
-import { REPORT_ADDRESS } from "../../lib/leagueAddresses";
+import { FRONT_DOOR_ADDRESS, REPORT_ADDRESS } from "../../lib/leagueAddresses";
 import { useLanguage } from "../../i18n/context";
 import { prefersReducedMotion } from "../motion";
 import { BrandMark, ChevronIcon, CloseIcon, MenuIcon, NavIcon, PersonIcon } from "../shell/icons";
@@ -366,8 +366,12 @@ export function PageShell({
       </>
     );
   const liveHere = live !== null && location.pathname === live;
-  // The brand leads to the home page, where a league is found.
-  const homeItem: NavItem = { key: "findLeague", to: "/", active: location.pathname === "/" };
+  // The brand leads to the first page, the two doors.
+  const homeItem: NavItem = {
+    key: "findLeague",
+    to: FRONT_DOOR_ADDRESS,
+    active: location.pathname === FRONT_DOOR_ADDRESS,
+  };
 
   return (
     <ShellContext.Provider value={shell}>
@@ -405,7 +409,7 @@ export function PageShell({
               <MenuIcon />
             </button>
             <Link
-              to="/"
+              to={FRONT_DOOR_ADDRESS}
               className={styles.phoneBrand}
               aria-label={copy.home}
               data-brand
@@ -452,7 +456,7 @@ export function PageShell({
           >
             <div className={styles.brandRow} data-zone="nav-brand">
               <Link
-                to="/"
+                to={FRONT_DOOR_ADDRESS}
                 className={styles.brand}
                 aria-label={copy.home}
                 data-brand
