@@ -81,7 +81,7 @@ for (const { width, touch } of [
     test("filling a field reveals it and Enter submits the value", async ({ page }) => {
       await freezeOpeningClock(page);
       await installLeagueMocks(page, { opening: true });
-      await page.goto("/");
+      await page.goto("/optimizer");
       await page.clock.runFor(500);
       const field = page.getByLabel("Lig numarası", { exact: true });
       await expect(field).toBeVisible();
@@ -128,6 +128,8 @@ for (const width of [320, 1280]) {
     await page.screenshot({ path: testInfo.outputPath(`signature-${width}.png`) });
     await page.clock.runFor(duration + 300);
     await expect(opening).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Ligi bul", exact: true })).toBeEnabled();
+    // The first page's two doors are there to take, the optimizer's first.
+    await expect(page.locator("main a[data-door]")).toHaveCount(2);
+    await expect(page.locator("main a[data-door='optimizer']")).toBeVisible();
   });
 }

@@ -75,7 +75,10 @@ describe("the identified shell", () => {
       "href",
       "/entry/123/chips",
     );
-    expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute("href", "/");
+    expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute(
+      "href",
+      "/optimizer",
+    );
     expect(sidebar().getByRole("link", { name: TR.llmopt })).toHaveAttribute(
       "href",
       "/entry/123/decisionopt",
@@ -186,7 +189,10 @@ describe("the identified shell", () => {
     // The brand leads home first, then the navigation opens on 'Ligini bul'.
     expect(sidebar().getAllByRole("link")[0]).toHaveAccessibleName(TR.home);
     expect(sidebar().getAllByRole("link")[1]).toHaveTextContent(TR.findLeague);
-    expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute("href", "/");
+    expect(sidebar().getByRole("link", { name: TR.findLeague })).toHaveAttribute(
+      "href",
+      "/optimizer",
+    );
     first.unmount();
     writeChosenLeague(352490);
     open("/fixtures");

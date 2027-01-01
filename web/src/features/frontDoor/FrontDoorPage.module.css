@@ -1,0 +1,372 @@
+/* The front door: two doors in the middle of the screen, one over the other on a phone and
+   side by side from 760 px. The optimizer's door is the grass, the games' door is a board:
+   the two dark objects the palette keeps, so both read the same by day and by night. The
+   mark is a small fill on each (the captain, the buttons, the tiles' edges, the badge
+   where the doors meet). */
+.page {
+  display: grid;
+  align-content: center;
+  width: min(100%, 1040px);
+  min-height: calc(100dvh - var(--space-5) - var(--space-7));
+  margin-inline: auto;
+}
+
+@media (max-width: 599.98px) {
+  .page {
+    min-height: calc(100dvh - 56px - var(--space-4) - var(--space-6));
+  }
+}
+
+.doors {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 760px) {
+  .doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* One door: a link as large as its board. Its width names the size of what stands on it. */
+.door {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--color-board-edge);
+  border-radius: 16px;
+  color: var(--color-board-text);
+  text-decoration: none;
+  container-type: inline-size;
+  animation: arrive var(--motion-page) var(--motion-ease) backwards;
+  transition:
+    translate var(--motion-ui) var(--motion-ease),
+    scale var(--motion-ui-fast) var(--motion-ease);
+}
+
+@media (min-width: 760px) {
+  .door {
+    min-height: 460px;
+  }
+}
+
+.games {
+  animation-delay: calc(var(--motion-page) / 4);
+}
+
+/* The doors rise into place. Nothing here fades: a door's words keep their full contrast
+   at every moment of the motion. */
+@keyframes arrive {
+  from {
+    translate: 0 18px;
+  }
+}
+
+@media (hover: hover) {
+  .door:hover {
+    translate: 0 -4px;
+  }
+}
+
+.door:active {
+  scale: 0.985;
+}
+
+/* The optimizer's door: mown grass, lit at the top where the eleven stands. */
+.optimizer {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-pitch) 0 12.5%,
+    var(--color-pitch-2) 12.5% 25%
+  );
+}
+
+/* The pitch keeps its own room above the words, so a longer sentence never covers a player. */
+.pitch {
+  flex: none;
+  width: calc(100% - 20px);
+  height: auto;
+  margin: 10px 10px 0;
+  overflow: visible;
+}
+
+.lines {
+  fill: none;
+  stroke: var(--color-pitch-line);
+  stroke-width: 1.5;
+}
+
+/* The pass to the captain, its dashes running towards them. */
+.pass {
+  fill: none;
+  stroke: var(--color-mark);
+  stroke-width: 2;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  animation: run var(--motion-pulse) linear 3;
+}
+
+@keyframes run {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+/* The eleven take the pitch line by line: the keeper, the back four, the middle, the front. */
+.player {
+  fill: var(--color-board-text);
+  stroke: var(--color-board);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop var(--motion-data) var(--motion-ease) backwards;
+}
+
+.player:nth-of-type(n + 2) {
+  animation-delay: calc(var(--motion-data) * 0.2);
+}
+
+.player:nth-of-type(n + 6) {
+  animation-delay: calc(var(--motion-data) * 0.4);
+}
+
+.player:nth-of-type(n + 9) {
+  animation-delay: calc(var(--motion-data) * 0.6);
+}
+
+.captain {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation:
+    pop var(--motion-data) var(--motion-ease) calc(var(--motion-data) * 0.8) backwards,
+    beat var(--motion-pulse) ease-in-out var(--motion-pulse) 2;
+}
+
+.captain circle {
+  fill: var(--color-mark);
+  stroke: var(--color-board);
+  stroke-width: 2;
+}
+
+.captain text {
+  fill: var(--color-mark-text);
+  font-family: var(--font-poster);
+  font-size: 14px;
+}
+
+@keyframes pop {
+  from {
+    scale: 0;
+  }
+}
+
+@keyframes beat {
+  50% {
+    scale: 1.16;
+  }
+}
+
+/* A door's words, at its foot. On the grass they stand in the stand's shadow, which is the
+   board's colour, so every line reads as it does on a board. */
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--space-3) 20px 14px;
+}
+
+.optimizer .words {
+  padding-top: 22px;
+  background: linear-gradient(to top, var(--color-board) 0 88%, transparent);
+}
+
+.kicker {
+  color: var(--color-mark);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.name {
+  font-family: var(--font-poster);
+  font-size: clamp(56px, 21cqi, 112px);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+}
+
+.games .name {
+  color: var(--color-mark);
+}
+
+.line {
+  max-width: 36ch;
+  color: var(--board-muted);
+  font-size: var(--step-0);
+  line-height: 1.35;
+}
+
+/* The way through, drawn as the door's one lime button; the whole door is the link. */
+.go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: var(--space-2);
+  padding: 0 18px;
+  border-radius: var(--radius-s);
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-family: var(--font-poster);
+  font-size: 24px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.go svg {
+  transition: translate var(--motion-ui) var(--motion-ease);
+}
+
+.door:hover .go svg,
+.door:focus-visible .go svg {
+  translate: 4px 0;
+}
+
+/* The games' door: a board with its lamps, and the four games' own characters as tiles that
+   bob twice as the door arrives and then sit still. */
+.games {
+  background:
+    radial-gradient(circle at 1px 1px, var(--board-line) 1px, transparent 1.5px) 0 0 / 14px 14px,
+    var(--color-board);
+}
+
+.tiles {
+  display: flex;
+  gap: var(--space-2);
+  padding: 32px 20px 0;
+}
+
+.tile {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--board-muted);
+  font-family: var(--font-poster);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  animation: bob var(--motion-pulse) ease-in-out 2 alternate;
+}
+
+.tile b {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--color-mark);
+  border-radius: var(--radius-s);
+  background: var(--board-surface-2);
+  color: var(--color-mark);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.tile:nth-child(1) {
+  rotate: -7deg;
+}
+
+.tile:nth-child(2) {
+  rotate: 5deg;
+  animation-delay: calc(var(--motion-pulse) * 0.3);
+}
+
+.tile:nth-child(3) {
+  rotate: -4deg;
+  animation-delay: calc(var(--motion-pulse) * 0.15);
+}
+
+.tile:nth-child(4) {
+  rotate: 7deg;
+  animation-delay: calc(var(--motion-pulse) * 0.45);
+}
+
+@keyframes bob {
+  to {
+    translate: 0 -7px;
+  }
+}
+
+@container (min-width: 420px) {
+  .words {
+    padding: var(--space-4) 28px 26px;
+  }
+
+  .optimizer .words {
+    padding-top: 34px;
+  }
+
+  .tiles {
+    gap: var(--space-4);
+    padding: 40px 28px 0;
+  }
+
+  .tile {
+    font-size: var(--step-0);
+  }
+
+  .tile b {
+    width: 84px;
+    height: 84px;
+    font-size: 52px;
+  }
+}
+
+/* Nothing on the page moves for long: every motion above ends within five seconds of its
+   start and none repeats on its own. Under the opening cover they all wait, so the doors
+   arrive, the eleven take the pitch and the tiles bob as the cover lifts. */
+body:has([data-opening-mark]) .door,
+body:has([data-opening-mark]) .door * {
+  animation-play-state: paused;
+}
+
+/* Where the two doors meet: the one word that says what the page asks. It takes no tap. */
+.pick {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 4px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+  font-family: var(--font-poster);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  translate: -50% -50%;
+  rotate: -8deg;
+  pointer-events: none;
+}
+
+/* Side by side, the badge stands above the line the doors' words begin on. */
+@media (min-width: 760px) {
+  .pick {
+    top: 40%;
+  }
+}

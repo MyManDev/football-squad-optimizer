@@ -270,7 +270,7 @@ test("/entry/<id> opens one team on its own with a device plan", async ({ page }
 test("a phone opens a team by ID and keeps the plan and navigation usable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serveSite(page, "up");
-  await page.goto("/");
+  await page.goto("/optimizer");
   await page.getByRole("button", { name: copy.leagueEntry.entryMode, exact: true }).click();
   await page.getByLabel(copy.leagueEntry.entryLabel, { exact: true }).fill(String(ENTRY));
   await page.getByRole("button", { name: copy.leagueEntry.entrySubmit, exact: true }).click();

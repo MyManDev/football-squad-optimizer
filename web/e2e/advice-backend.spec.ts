@@ -154,7 +154,7 @@ test("member selections compute, reload uses cache, and a stopped backend leaves
       leagueRequests.push(request.url());
     }
   });
-  await page.goto("/");
+  await page.goto("/optimizer");
   const leagueField = page.getByLabel("Lig numarası");
   const findLeague = page.getByRole("button", { name: "Ligi bul", exact: true });
   await leagueField.fill("123");

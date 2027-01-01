@@ -138,13 +138,13 @@ describe("the app shell on a desktop", () => {
     "offers only 'Ligini bul', the fixtures, the games and Contribute before a league in %s",
     (language) => {
       const copy = MESSAGES[language].shell;
-      renderShell({ language });
+      renderShell({ language, path: "/optimizer" });
 
       expect(screen.getByRole("navigation", { name: copy.primary })).toBeInTheDocument();
       expect(screen.getByRole("complementary", { name: copy.sidebar })).toBeInTheDocument();
 
       expect(navLinks().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-        [copy.findLeague, "/"],
+        [copy.findLeague, "/optimizer"],
         [copy.fixtures, "/fixtures"],
         [copy.games, "/games"],
         [copy.contribute, "/contribute"],

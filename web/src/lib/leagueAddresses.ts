@@ -5,6 +5,12 @@
 
 export const LEAGUE_ROOT = "/league";
 
+/** The site's first page: the two doors, the optimizer and the games. */
+export const FRONT_DOOR_ADDRESS = "/";
+
+/** The optimizer's first step, where a league number is typed: the first door leads here. */
+export const OPTIMIZER_ADDRESS = "/optimizer";
+
 /** The chip calendar's own address, where anyone types their team number. */
 export const CHIP_FINDER_ADDRESS = "/cip";
 

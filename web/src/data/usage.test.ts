@@ -220,7 +220,8 @@ describe("an admin's browser (ADR 0016)", () => {
 /** Every address the router has, with the place it should read as. */
 const member = `/league/${LEAGUE}/members/${ENTRY}`;
 const PLACES: [string, UsagePlace][] = [
-  ["/", { page: "entry", tool: "" }],
+  ["/", { page: "other", tool: "" }],
+  ["/optimizer", { page: "entry", tool: "" }],
   [`/entry/${ENTRY}`, { page: "team", tool: "week" }],
   [`/entry/${ENTRY}/live`, { page: "team", tool: "live" }],
   [`/entry/${ENTRY}/chips`, { page: "team", tool: "chips" }],

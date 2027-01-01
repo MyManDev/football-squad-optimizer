@@ -10,7 +10,7 @@
  * anywhere else, such as a preview address or the end-to-end suite's local server.
  */
 import { LANGUAGE_STORAGE_KEY } from "../i18n/languageStorage";
-import { CHIP_FINDER_ADDRESS, isMemberTool } from "../lib/leagueAddresses";
+import { CHIP_FINDER_ADDRESS, isMemberTool, OPTIMIZER_ADDRESS } from "../lib/leagueAddresses";
 import { isUsageAdmin } from "./usageAdminFlag";
 
 export type UsageStep = "open" | "tool" | "picker_shown" | "picker_claimed" | "device_solve";
@@ -32,7 +32,9 @@ const LEAGUE_ADDRESS = /^\/league(?:\/\d+)?(\/members(?:\/([^/]+)(?:\/([^/]+))?)
 /** The kind of page and tool an address is, with the numbers in it left behind. */
 export function usagePlace(pathname: string): UsagePlace {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/") return { page: "entry", tool: "" };
+  // The league number form keeps the word its counts began under at its new address; the
+  // front door, which asks for nothing, is one of the other pages.
+  if (path === OPTIMIZER_ADDRESS) return { page: "entry", tool: "" };
   if (path === CHIP_FINDER_ADDRESS) return { page: "entry", tool: "chips" };
   if (path === "/fixtures") return { page: "fixtures", tool: "fixtures" };
   if (path === "/contribute") return { page: "contribute", tool: "" };

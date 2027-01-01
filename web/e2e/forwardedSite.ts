@@ -197,7 +197,7 @@ export async function serveSite(
 /** Types a league number on the entry page and asks for it. */
 export async function typeLeague(page: Page, league: number, language: Language = "tr") {
   const copy = MESSAGES[language];
-  await page.goto("/");
+  await page.goto("/optimizer");
   await page.getByLabel(copy.leagueEntry.label, { exact: true }).fill(String(league));
   await page.getByRole("button", { name: copy.leagueEntry.submit, exact: true }).click();
 }
