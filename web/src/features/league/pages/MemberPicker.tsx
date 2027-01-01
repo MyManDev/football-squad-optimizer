@@ -5,6 +5,7 @@ import { EmptyState } from "../../../design/components/EmptyState";
 import { PageLoading } from "../../../design/components/PageLoading";
 import { useLanguage } from "../../../i18n/context";
 import { arrivedToPick } from "../../../lib/leagueAddresses";
+import { GamesShortcut } from "../components/GamesShortcut";
 import { LeagueDataMissing } from "../data";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import type { useLeagueMembers } from "../useLeagueReads";
@@ -186,9 +187,14 @@ export function MemberPicker({
       data-member-picker=""
       data-zone="member-picker"
     >
-      <h1 id="member-picker-title" ref={heading} tabIndex={-1} className={styles.title}>
-        {copy.title}
-      </h1>
+      {/* The games ask for no member, so their door stands beside the question, above a list
+          that can run to fifty names. */}
+      <div className={styles.head}>
+        <h1 id="member-picker-title" ref={heading} tabIndex={-1} className={styles.title}>
+          {copy.title}
+        </h1>
+        <GamesShortcut compact />
+      </div>
       {body}
       {table !== null ? (
         <Link className={styles.other} to={table}>
