@@ -1,6 +1,6 @@
 {
   "contract_version": "ui_view_v1",
-  "generated_at_utc": "2027-01-01T02:12:10Z",
+  "generated_at_utc": "2027-01-01T11:13:02Z",
   "payload": {
     "files": [
       "2026-27/forecast-record.json",
@@ -29,7 +29,7 @@
         5
       ]
     },
-    "generated_at_utc": "2027-01-01T02:12:10Z",
+    "generated_at_utc": "2027-01-01T11:13:02Z",
     "latest": {
       "gameweek": 5,
       "path": "2026-27/gw05/recommendation.json",

@@ -12,6 +12,16 @@
   min-width: 0;
 }
 
+/* The question and, at the line's other end, the door to the games; on a screen too narrow
+   for both the door drops under the question. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
 /* The same heading as the league-number page that comes before it. */
 .title {
   margin: 0;

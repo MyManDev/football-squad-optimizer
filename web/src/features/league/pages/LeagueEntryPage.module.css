@@ -101,6 +101,11 @@
   color: inherit;
 }
 
+/* The door to the games, under the form and no wider than its words. */
+.games {
+  justify-self: center;
+}
+
 .modeSwitch {
   display: grid;
   grid-auto-flow: column;

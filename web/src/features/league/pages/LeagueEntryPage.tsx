@@ -13,6 +13,7 @@ import {
 } from "../../../lib/leagueAddresses";
 import { idIn } from "../components/fplId";
 import { FplIdHelp } from "../components/FplIdHelp";
+import { GamesShortcut } from "../components/GamesShortcut";
 import { LeagueDataMissing, lookupPublishedLeague } from "../data";
 import type { PublishedLeague } from "../directory";
 import type { LeagueRefusal } from "../forwarded/reads";
@@ -270,6 +271,8 @@ export function LeagueEntryPage({
           </p>
         </form>
       )}
+      {/* The games ask for no league, so their door stands under the form in either mode. */}
+      <GamesShortcut className={styles.games} />
     </div>
   );
 }

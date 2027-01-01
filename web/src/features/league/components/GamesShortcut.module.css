@@ -1,0 +1,39 @@
+/* The way to the games from the steps in front of a league: a small board in the games' own
+   colours (dark in both palettes, the mark's colour on it), so it reads as a door to another
+   part of the site and not as a step of the form beside it. */
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: 1px solid var(--color-board-edge);
+  border-radius: var(--radius-m);
+  background: var(--color-board);
+  color: var(--color-mark);
+  font-family: var(--font-poster);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-ui-fast),
+    color var(--motion-ui-fast);
+}
+
+.shortcut[data-compact] {
+  gap: 6px;
+  padding: 0 var(--space-3);
+  font-size: 20px;
+}
+
+.shortcut svg {
+  flex: none;
+}
+
+.shortcut:hover {
+  background: var(--color-mark);
+  color: var(--color-mark-text);
+}

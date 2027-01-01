@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LanguageProvider } from "../../../i18n/LanguageProvider";
+import { MESSAGES } from "../../../i18n/messages";
+import { GAMES_ADDRESS } from "../../../lib/leagueAddresses";
 import type { RosterEntry } from "../identity/useLeagueIdentity";
 import { MemberPicker } from "./MemberPicker";
 
@@ -32,6 +34,17 @@ function draw(onWarm: (entry: RosterEntry) => void, onConfirm = vi.fn()) {
   );
   return onConfirm;
 }
+
+describe("the member picker's head", () => {
+  it("leads to the games beside the question, before anybody is chosen", () => {
+    draw(vi.fn());
+
+    const games = screen.getByRole("link", { name: MESSAGES.tr.shell.games });
+    expect(games).toHaveAttribute("href", GAMES_ADDRESS);
+    // It stands in the question's line, above the list of names.
+    expect(games.parentElement).toContainElement(screen.getByRole("heading", { level: 1 }));
+  });
+});
 
 describe("the member picker's rows", () => {
   it("warm the member a finger lands on before the tap confirms them", () => {
