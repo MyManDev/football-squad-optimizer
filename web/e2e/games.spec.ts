@@ -842,10 +842,17 @@ test("a visitor plays a round of KAÇ PUAN? on a phone: five squads guessed, the
       await expect(head).toContainText(copy.gameweek(squad.gw));
       await expect(head).toContainText(squad.formation);
       await expect(names).toHaveText(squad.players.map((player) => player.name));
-      // Under each name the club his club met that gameweek, and where.
+      // Under each name the club his club met that gameweek, after a house or a plane for where.
       await expect(page.locator("[data-player] [data-versus]")).toHaveText(
-        squad.players.map((player) =>
-          player.opponents.map(({ club, home }) => copy.versus(club, home)).join(" · "),
+        squad.players.map((player) => player.opponents.map(({ club }) => club).join("")),
+      );
+      expect(
+        await page
+          .locator("[data-player] [data-versus] [data-venue]")
+          .evaluateAll((matches) => matches.map((match) => match.getAttribute("data-venue"))),
+      ).toEqual(
+        squad.players.flatMap((player) =>
+          player.opponents.map(({ home }) => (home ? "home" : "away")),
         ),
       );
       await expect(badges).toHaveCount(0);

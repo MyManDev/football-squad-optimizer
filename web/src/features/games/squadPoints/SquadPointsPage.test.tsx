@@ -192,7 +192,14 @@ describe.each(["tr", "en"] as const)("a squad in %s", (language) => {
       expect(player.opponents).toHaveLength(1);
       const [met] = player.opponents;
       const versus = item.querySelector("[data-versus]")!;
-      expect(versus).toHaveTextContent(copy.versus(met!.club, met!.home));
+      // The club's letters after a picture of where: a house at home, a plane away.
+      expect(versus.textContent).toBe(met!.club);
+      expect(versus.querySelectorAll("[data-venue]")).toHaveLength(1);
+      expect(versus.querySelector("[data-venue]")).toHaveAttribute(
+        "data-venue",
+        met!.home ? "home" : "away",
+      );
+      expect(versus.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
       expect(versus).toHaveAttribute("aria-hidden", "true");
       expect(item.querySelector(".visually-hidden")).toHaveTextContent(
         copy.versusSaid(met!.club, met!.home),

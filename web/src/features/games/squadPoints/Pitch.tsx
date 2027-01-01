@@ -27,11 +27,24 @@ function Shirt({ kit }: { kit: Kit }) {
   );
 }
 
+/** Where a match was played, as a picture: a house for home, a plane for away. */
+function Venue({ home }: { home: boolean }) {
+  return (
+    <svg className={styles.venue} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {home ? (
+        <path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3Z" />
+      ) : (
+        <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5Z" />
+      )}
+    </svg>
+  );
+}
+
 /**
  * A squad on its pitch: the gameweek and the formation at the top, then the eleven in their
  * rows, forwards first and the goalkeeper last, each as a shirt with his name under it, the
- * club his club met that gameweek under the name (with where: home or away), and the captain
- * marked. Once the guess is locked every shirt carries its points, the captain's doubled, and
+ * club his club met that gameweek under the name (after a house where the match was at home
+ * and a plane where it was away), and the captain marked. Once the guess is locked every shirt carries its points, the captain's doubled, and
  * the squad's most is lit. A name too long for its place is cut on the page and whole to
  * assistive technology, which also hears each player's club.
  */
@@ -90,7 +103,12 @@ export function Pitch({
                 </span>
                 <b className={styles.plate}>{player.name}</b>
                 <span className={styles.opponent} aria-hidden="true" data-versus="">
-                  {player.opponents.map(({ club, home }) => copy.versus(club, home)).join(" · ")}
+                  {player.opponents.map(({ club, home }, match) => (
+                    <span key={match} data-venue={home ? "home" : "away"}>
+                      <Venue home={home} />
+                      {club}
+                    </span>
+                  ))}
                 </span>
                 <span className="visually-hidden">
                   {`, ${player.club}`}
