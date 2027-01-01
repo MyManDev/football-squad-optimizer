@@ -99,8 +99,9 @@
   font-weight: 600;
 }
 
-/* One row of the pitch. A player takes the width of his name, and gives it up, down to his
-   shirt, when five stand in a row on a narrow phone. */
+/* One row of the pitch. A player takes the width of his name, and gives it up when five
+   stand in a row on a narrow phone, down to the room the club he met needs under it: the
+   widest of those lines (MUN and where) is 47 pixels of letters. */
 .row {
   position: relative;
   z-index: 1;
@@ -119,7 +120,7 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  min-width: 46px;
+  min-width: 53px;
   max-width: 116px;
 }
 
@@ -154,6 +155,23 @@
   white-space: nowrap;
 }
 
+/* Whom he played, under his name: the other club's letters and where, white on the grass's
+   own shade. One line, cut like the name where the row is too full. */
+.opponent {
+  display: block;
+  max-width: 100%;
+  padding: 1px 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 34%);
+  color: #ffffff;
+  font-size: var(--step--2);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* On the narrowest phones five in a row leave a name about fifty pixels: the plates and the
    gaps between them give up their own room first. */
 @media (max-width: 359.98px) {
@@ -167,6 +185,10 @@
 
   .plate {
     padding-inline: 3px;
+  }
+
+  .opponent {
+    padding-inline: 2px;
   }
 }
 

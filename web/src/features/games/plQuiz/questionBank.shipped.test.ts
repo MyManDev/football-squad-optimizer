@@ -1,11 +1,10 @@
 /**
  * The shipped bank, `questions.json`, held to what the game needs of it: every question passes
- * the reader, no id and no question is there twice, and the games page's two facts about it
- * are true. A new bank is checked by running this file.
+ * the reader, and no id and no question is there twice. A new bank is checked by running this
+ * file.
  */
 import { describe, expect, it } from "vitest";
 
-import { BANK_QUESTION_COUNT, BANK_SEASON } from "./bankInfo";
 import { loadQuestionBank } from "./loadQuestionBank";
 import { OPTION_COUNT, QUESTION_CATEGORIES, QUESTION_FORMATS, ROUND_SIZE } from "./quizRules";
 
@@ -20,13 +19,6 @@ describe("the shipped question bank", () => {
   it("passes the reader and holds more than one round", () => {
     expect(bank.questions.length).toBeGreaterThanOrEqual(ROUND_SIZE * 2);
     expect(bank.through_gameweek).toBeGreaterThan(0);
-  });
-
-  it("is what the games page says it is: bankInfo.ts names its season and its size", () => {
-    expect({ season: BANK_SEASON, questions: BANK_QUESTION_COUNT }).toEqual({
-      season: bank.season,
-      questions: bank.questions.length,
-    });
   });
 
   it("uses every id once", () => {

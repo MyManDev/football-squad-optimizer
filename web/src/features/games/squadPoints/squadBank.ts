@@ -7,7 +7,9 @@
  * the first fault named, and the page shows that it could not load.
  *
  * The file writes a player as a row of four (name, club, position, points) to stay small;
- * the reader hands each on as a named record.
+ * the reader hands each on as a named record. Whom each club played is written once for the
+ * whole bank (`fixtures`: by gameweek, by club, a row of the other club and H or A for each
+ * match), and the reader hands it on with every player.
  */
 import {
   CAPTAIN_MULTIPLIER,
@@ -22,6 +24,14 @@ import {
   type Position,
 } from "./squadRules";
 
+/** A club a player's club met in the squad's gameweek, and where. */
+export interface Opponent {
+  /** The other club's three letters. */
+  club: string;
+  /** The player's club played at home. */
+  home: boolean;
+}
+
 /** One of a squad's eleven: who he is, where he plays, and his points that gameweek. */
 export interface Player {
   /** The name FPL prints on his shirt. */
@@ -30,7 +40,12 @@ export interface Player {
   club: string;
   pos: Position;
   points: number;
+  /** The clubs his club played that gameweek, in the order they were played: one or more. */
+  opponents: readonly Opponent[];
 }
+
+/** Whom each club played, by gameweek and then by club. */
+type Fixtures = ReadonlyMap<number, ReadonlyMap<string, readonly Opponent[]>>;
 
 export interface Squad {
   id: string;
@@ -70,19 +85,81 @@ function isWhole(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
 }
 
-function readPlayer(value: unknown, at: string): Player {
+function isClub(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Z]{3}$/.test(value);
+}
+
+/** One gameweek of the bank's fixtures: every club with the clubs it met, each met back. */
+function readWeek(value: unknown, at: string): Map<string, Opponent[]> {
+  if (!isRecord(value)) throw new SquadBankError(`${at} is not a list of clubs`);
+  const week = new Map<string, Opponent[]>();
+  for (const [club, rows] of Object.entries(value)) {
+    if (!isClub(club)) throw new SquadBankError(`${at}: a club is not three letters`);
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new SquadBankError(`${at}.${club} has no match`);
+    }
+    week.set(
+      club,
+      (rows as unknown[]).map((row) => {
+        if (!Array.isArray(row) || row.length !== 2) {
+          throw new SquadBankError(`${at}.${club}: a match is not a club and H or A`);
+        }
+        const [other, venue] = row as unknown[];
+        if (!isClub(other) || other === club) {
+          throw new SquadBankError(`${at}.${club}: the other club is not three letters`);
+        }
+        if (venue !== "H" && venue !== "A") {
+          throw new SquadBankError(`${at}.${club}: a match is neither H nor A`);
+        }
+        return { club: other, home: venue === "H" };
+      }),
+    );
+  }
+  for (const [club, opponents] of week) {
+    for (const { club: other, home } of opponents) {
+      const back = week.get(other)?.filter((met) => met.club === club && met.home !== home);
+      const there = opponents.filter((met) => met.club === other && met.home === home);
+      if (back?.length !== there.length) {
+        throw new SquadBankError(`${at}: ${club} met ${other}, who did not meet ${club}`);
+      }
+    }
+  }
+  return week;
+}
+
+/** The bank's fixtures: a gameweek for each of the bank's, none outside them. */
+function readFixtures(value: unknown, from: number, through: number): Fixtures {
+  if (!isRecord(value)) throw new SquadBankError("fixtures is not a list of gameweeks");
+  const fixtures = new Map<number, Map<string, Opponent[]>>();
+  for (const [key, week] of Object.entries(value)) {
+    const gw = Number(key);
+    if (!isWhole(gw) || gw < from || gw > through || String(gw) !== key) {
+      throw new SquadBankError(`fixtures.${key} is outside the bank's gameweeks`);
+    }
+    fixtures.set(gw, readWeek(week, `fixtures.${key}`));
+  }
+  return fixtures;
+}
+
+function readPlayer(
+  value: unknown,
+  at: string,
+  week: ReadonlyMap<string, readonly Opponent[]> | undefined,
+): Player {
   if (!Array.isArray(value) || value.length !== 4) {
     throw new SquadBankError(`${at} is not a name, a club, a position and points`);
   }
   const [name, club, place, points] = value as unknown[];
   if (!isWords(name)) throw new SquadBankError(`${at}: name is empty`);
-  if (typeof club !== "string" || !/^[A-Z]{3}$/.test(club)) {
-    throw new SquadBankError(`${at}: club is not three letters`);
-  }
+  if (!isClub(club)) throw new SquadBankError(`${at}: club is not three letters`);
   const pos = POSITIONS.find((known) => known === place);
   if (pos === undefined) throw new SquadBankError(`${at}: unknown position`);
   if (!isWhole(points)) throw new SquadBankError(`${at}: points is not a whole number`);
-  return { name, club, pos, points };
+  const opponents = week?.get(club);
+  if (opponents === undefined) {
+    throw new SquadBankError(`${at}: his club has no match that gameweek`);
+  }
+  return { name, club, pos, points, opponents };
 }
 
 /** How many of the players stand at a position. */
@@ -90,7 +167,13 @@ function countAt(players: readonly Player[], pos: Position): number {
   return players.filter((player) => player.pos === pos).length;
 }
 
-function readSquad(value: unknown, index: number, from: number, through: number): Squad {
+function readSquad(
+  value: unknown,
+  index: number,
+  from: number,
+  through: number,
+  fixtures: Fixtures,
+): Squad {
   const place = `squads[${index}]`;
   if (!isRecord(value)) throw new SquadBankError(`${place} is not a squad`);
   if (!isWords(value.id)) throw new SquadBankError(`${place}.id is empty`);
@@ -105,7 +188,7 @@ function readSquad(value: unknown, index: number, from: number, through: number)
     throw new SquadBankError(`${at}: a squad has ${SQUAD_SIZE} players`);
   }
   const players = (value.players as unknown[]).map((player, spot) =>
-    readPlayer(player, `${at}.players[${spot}]`),
+    readPlayer(player, `${at}.players[${spot}]`, fixtures.get(gw)),
   );
   const order = players.map((player) => POSITIONS.indexOf(player.pos));
   if (order.some((rank, spot) => spot > 0 && rank < order[spot - 1]!)) {
@@ -139,8 +222,9 @@ function readSquad(value: unknown, index: number, from: number, through: number)
  * The document as a squad bank, or a `SquadBankError` naming its first fault: a missing
  * field, a formation or position the game does not know, a squad that is not eleven players
  * in its formation with one goalkeeper, more than three of a club, a captain who is not an
- * outfield player of the squad, a total no guess can reach, an id used twice, or fewer
- * squads than one round takes.
+ * outfield player of the squad, a total no guess can reach, an id used twice, fewer squads
+ * than one round takes, a match only one of its two clubs lists, or a player whose club has
+ * no match in his squad's gameweek.
  */
 export function readSquadBank(document: unknown): SquadBank {
   if (!isRecord(document)) throw new SquadBankError("the bank is not an object");
@@ -151,9 +235,10 @@ export function readSquadBank(document: unknown): SquadBank {
   if (!isWhole(through) || through < from) {
     throw new SquadBankError("through_gameweek is before from_gameweek");
   }
+  const fixtures = readFixtures(document.fixtures, from, through);
   if (!Array.isArray(document.squads)) throw new SquadBankError("squads is not a list");
   const squads = (document.squads as unknown[]).map((squad, index) =>
-    readSquad(squad, index, from, through),
+    readSquad(squad, index, from, through, fixtures),
   );
   if (squads.length < ROUND_SIZE) {
     throw new SquadBankError(`the bank holds fewer than ${ROUND_SIZE} squads`);

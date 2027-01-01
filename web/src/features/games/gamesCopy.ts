@@ -19,33 +19,14 @@ export interface GamesCopy {
   lede: string;
   newTag: string;
   quizName: string;
-  /** The one sentence on the quiz's card: the season and how many questions the bank holds. */
-  quizLine: (season: string, questions: number) => string;
-  statQuestions: string;
-  statFormats: string;
-  statSeconds: string;
   best: string;
   start: string;
-  /** Kör Kaptan's name, and the one sentence on its card: the season and the bank's size. */
+  /** Kör Kaptan's name on its card. */
   captainName: string;
-  captainLine: (season: string, cards: number) => string;
-  statCards: string;
-  statCandidates: string;
-  /** Under the figure the armband multiplies a score by. */
-  statCaptain: string;
-  /** PL TARİHİ's name, and the one sentence on its card: the bank's size and its categories. */
+  /** PL TARİHİ's name on its card. */
   historyName: string;
-  historyLine: (questions: number, categories: number) => string;
-  statCategories: string;
-  /** Under the figure of how many questions one round asks. */
-  statRound: string;
-  /** KAÇ PUAN?'s name, and the one sentence on its card: the season and the bank's size. */
+  /** KAÇ PUAN?'s name on its card. */
   pointsName: string;
-  pointsLine: (season: string, squads: number) => string;
-  statSquads: string;
-  statPlayers: string;
-  /** Under the most points one round can bring. */
-  statPoints: string;
   soon: string;
   /** What a locked card is, said once for assistive technology where the page draws a lock. */
   locked: string;
@@ -89,30 +70,11 @@ const en: GamesCopy = {
   lede: "A quick round between matches.",
   newTag: "New",
   quizName: "PL QUIZ",
-  quizLine: (season, questions) =>
-    `${questions} questions from the ${season} season. Each round brings 10.`,
-  statQuestions: "questions",
-  statFormats: "question types",
-  statSeconds: "seconds",
   best: "Your best score",
   start: "Start",
   captainName: "Blind Captain",
-  captainLine: (season, cards) =>
-    `${cards} cards from real gameweeks of the ${season} season. Each round brings 5.`,
-  statCards: "cards",
-  statCandidates: "candidates",
-  statCaptain: "times the points",
   historyName: "PL HISTORY",
-  historyLine: (questions, categories) =>
-    `${questions} questions since 1992, in ${categories} categories. Each round brings 10.`,
-  statCategories: "categories",
-  statRound: "questions a round",
   pointsName: "HOW MANY POINTS?",
-  pointsLine: (season, squads) =>
-    `${squads} real starting elevens from the ${season} season. Guess what each one scored.`,
-  statSquads: "squads",
-  statPlayers: "players",
-  statPoints: "points",
   soon: "Coming soon",
   locked: "Locked",
   newGame: "New game",
@@ -161,29 +123,11 @@ const tr: GamesCopy = {
   lede: "Maç arasında bir el at.",
   newTag: "Yeni",
   quizName: "PL QUIZ",
-  quizLine: (season, questions) => `${season} sezonundan ${questions} soru. Her elde 10'u gelir.`,
-  statQuestions: "soru",
-  statFormats: "soru tipi",
-  statSeconds: "saniye",
   best: "En iyi skorun",
   start: "Başla",
   captainName: "Kör Kaptan",
-  captainLine: (season, cards) =>
-    `${season} sezonunun gerçek haftalarından ${cards} kart. Her elde 5'i gelir.`,
-  statCards: "kart",
-  statCandidates: "aday",
-  statCaptain: "kat puan",
   historyName: "PL TARİHİ",
-  historyLine: (questions, categories) =>
-    `1992'den bugüne ${questions} soru, ${categories} kategori. Her elde 10'u gelir.`,
-  statCategories: "kategori",
-  statRound: "soru bir elde",
   pointsName: "KAÇ PUAN?",
-  pointsLine: (season, squads) =>
-    `${season} sezonundan ${squads} gerçek ilk 11. Kaç puan aldığını tahmin et.`,
-  statSquads: "kadro",
-  statPlayers: "oyuncu",
-  statPoints: "puan",
   soon: "Yakında",
   locked: "Kilitli",
   newGame: "Yeni oyun",

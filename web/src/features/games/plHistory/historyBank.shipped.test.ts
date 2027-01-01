@@ -1,13 +1,11 @@
 /**
  * The shipped bank, `questions.json`, held to what the game needs of it: every question passes
  * the reader, no id and no question is there twice, every category is one the game knows and
- * holds more than a round, and the figures the pages show about it are true. A new bank is
- * checked by running this file.
+ * holds more than a round. A new bank is checked by running this file.
  */
 import { describe, expect, it } from "vitest";
 
 import { OPTION_COUNT, QUESTION_FORMATS, ROUND_SIZE } from "../plQuiz/quizRules";
-import { HISTORY_QUESTION_COUNT } from "./bankInfo";
 import { categoryCounts } from "./historyBank";
 import { HISTORY_CATEGORIES } from "./historyRules";
 import { loadHistoryBank } from "./loadHistoryBank";
@@ -28,9 +26,8 @@ describe("the shipped history bank", () => {
     );
   });
 
-  it("is what the games page says it is: bankInfo.ts names its size", () => {
-    expect(HISTORY_QUESTION_COUNT).toBe(bank.questions.length);
-    expect(HISTORY_QUESTION_COUNT).toBe(400);
+  it("holds four hundred questions", () => {
+    expect(bank.questions.length).toBe(400);
   });
 
   it("uses every id once, h0001 to h0400", () => {
@@ -64,7 +61,7 @@ describe("the shipped history bank", () => {
       clubs: 68,
     });
     expect(Object.values(counts).reduce((sum, count) => sum + count, 0)).toBe(
-      HISTORY_QUESTION_COUNT,
+      bank.questions.length,
     );
   });
 

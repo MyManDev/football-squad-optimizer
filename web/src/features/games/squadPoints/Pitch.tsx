@@ -29,10 +29,11 @@ function Shirt({ kit }: { kit: Kit }) {
 
 /**
  * A squad on its pitch: the gameweek and the formation at the top, then the eleven in their
- * rows, forwards first and the goalkeeper last, each as a shirt with his name under it and
- * the captain marked. Once the guess is locked every shirt carries its points, the captain's
- * doubled, and the squad's most is lit. A name too long for its place is cut on the page and
- * whole to assistive technology, which also hears each player's club.
+ * rows, forwards first and the goalkeeper last, each as a shirt with his name under it, the
+ * club his club met that gameweek under the name (with where: home or away), and the captain
+ * marked. Once the guess is locked every shirt carries its points, the captain's doubled, and
+ * the squad's most is lit. A name too long for its place is cut on the page and whole to
+ * assistive technology, which also hears each player's club.
  */
 export function Pitch({
   squad,
@@ -88,8 +89,12 @@ export function Pitch({
                   ) : null}
                 </span>
                 <b className={styles.plate}>{player.name}</b>
+                <span className={styles.opponent} aria-hidden="true" data-versus="">
+                  {player.opponents.map(({ club, home }) => copy.versus(club, home)).join(" · ")}
+                </span>
                 <span className="visually-hidden">
                   {`, ${player.club}`}
+                  {player.opponents.map(({ club, home }) => `, ${copy.versusSaid(club, home)}`)}
                   {captain ? `, ${copy.captain}` : ""}
                   {open ? `, ${copy.playerPoints(points)}` : ""}
                 </span>

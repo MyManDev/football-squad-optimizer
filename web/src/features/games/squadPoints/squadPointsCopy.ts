@@ -29,6 +29,10 @@ export interface SquadPointsCopy {
   /** The captain's letter on his shirt, and the word it stands for. */
   captainLetter: string;
   captain: string;
+  /** The club a player's club met, as the pitch prints it under his name: "LIV (A)". */
+  versus: (club: string, home: boolean) => string;
+  /** The same as assistive technology hears it. */
+  versusSaid: (club: string, home: boolean) => string;
   /** A player's points once they are opened, as assistive technology hears them. */
   playerPoints: (points: number) => string;
   ask: (gameweek: number) => string;
@@ -71,6 +75,8 @@ const en: SquadPointsCopy = {
   rows: { FWD: "Forwards", MID: "Midfielders", DEF: "Defenders", GK: "Goalkeeper" },
   captainLetter: "C",
   captain: "captain",
+  versus: (club, home) => `${club} (${home ? "H" : "A"})`,
+  versusSaid: (club, home) => `${home ? "at home to" : "away to"} ${club}`,
   playerPoints: (points) => `${points} ${points === 1 ? "point" : "points"}`,
   ask: (gameweek) => `How many points did this squad score in Gameweek ${gameweek}?`,
   unit: "pts",
@@ -106,6 +112,8 @@ const tr: SquadPointsCopy = {
   rows: { FWD: "Forvetler", MID: "Orta sahalar", DEF: "Defans", GK: "Kaleci" },
   captainLetter: "K",
   captain: "kaptan",
+  versus: (club, home) => `${club} (${home ? "E" : "D"})`,
+  versusSaid: (club, home) => `rakip ${club}, ${home ? "evinde" : "deplasmanda"}`,
   playerPoints: (points) => `${points} puan`,
   ask: (gameweek) => `Bu kadro ${gameweek}. haftada kaç puan aldı?`,
   unit: "puan",

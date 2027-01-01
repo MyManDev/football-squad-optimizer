@@ -4,6 +4,8 @@
  * and clubs are made up and the figures are hand-picked to meet each rule once (a total at
  * the slider's start, one near its low end, one near its high end, a player below nothing,
  * two level at the top, a name too long for its place); the shipped bank is `squads.json`.
+ * Its eight clubs play each other in four matches a gameweek, a different pairing each
+ * week, the first club of a pair at home.
  */
 import { readSquadBank, type Squad, type SquadBank } from "../features/games/squadPoints/squadBank";
 
@@ -190,14 +192,37 @@ const SQUADS = [
   ),
 ];
 
+const CLUBS = ["AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"] as const;
+
+/** Gameweek `gw`'s four matches: each club at home to the one `gw` places on, in turn. */
+function week(gw: number): Record<string, [string, "H" | "A"][]> {
+  const rows: Record<string, [string, "H" | "A"][]> = {};
+  const shift = (gw % 3) + 1;
+  const free = new Set<string>(CLUBS);
+  for (const home of CLUBS) {
+    if (!free.has(home)) continue;
+    free.delete(home);
+    const start = CLUBS.indexOf(home);
+    const away = CLUBS.map((_, step) => CLUBS[(start + shift + step) % CLUBS.length]!).find(
+      (club) => free.has(club),
+    )!;
+    free.delete(away);
+    rows[home] = [[away, "H"]];
+    rows[away] = [[home, "A"]];
+  }
+  return rows;
+}
+
 /** The bank as the file writes it: a plain document a test may break. */
 export function sampleSquadDocument(): Record<string, unknown> & {
+  fixtures: Record<string, Record<string, [string, "H" | "A"][]>>;
   squads: (Record<string, unknown> & { players: unknown[][] })[];
 } {
   return structuredClone({
     season: "2026-27",
     from_gameweek: 2,
     through_gameweek: 7,
+    fixtures: Object.fromEntries([2, 3, 4, 5, 6, 7].map((gw) => [String(gw), week(gw)])),
     squads: SQUADS,
   });
 }
