@@ -68,7 +68,7 @@ const LANDING = { timeout: 20_000 };
 async function enter(page: Page, name: string, language: Language) {
   const words = MESSAGES[language];
   const league = scenario(SET, name);
-  await page.goto("/");
+  await page.goto("/optimizer");
   await page.getByLabel(words.leagueEntry.label, { exact: true }).fill(String(league.league));
   await page.getByRole("button", { name: words.leagueEntry.submit, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: words.memberPicker.title })).toBeVisible(
@@ -170,7 +170,7 @@ test("a league whose head-to-head table has no row yet says its list is empty", 
 }) => {
   const { missed } = await installReplay(page, SET);
   const league = scenario(SET, "empty-head-to-head");
-  await page.goto("/");
+  await page.goto("/optimizer");
   await page.getByLabel(MESSAGES.tr.leagueEntry.label, { exact: true }).fill(String(league.league));
   await page.getByRole("button", { name: MESSAGES.tr.leagueEntry.submit, exact: true }).click();
   await expect(page.getByText(MESSAGES.tr.memberPicker.empty, { exact: true })).toBeVisible(

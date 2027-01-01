@@ -8,6 +8,9 @@ import { useLocation } from "react-router";
 
 import { CHIP_FINDER_ADDRESS, formerRulesAddress, isLLMOptAddress } from "../lib/leagueAddresses";
 
+export const FrontDoorPage = lazy(() =>
+  import("../features/frontDoor/FrontDoorPage").then((m) => ({ default: m.FrontDoorPage })),
+);
 export const LeagueEntryPage = lazy(() =>
   import("../features/league/pages/LeagueEntryPage").then((m) => ({ default: m.LeagueEntryPage })),
 );

@@ -39,7 +39,7 @@ for (const language of ["tr", "en"] as const) {
           : { status: response === "missing" ? 404 : 503, body: "" },
       );
     });
-    await page.goto("/");
+    await page.goto("/optimizer");
     const field = page.getByLabel(language === "tr" ? "Lig numarası" : "League ID");
     const submit = page.getByRole("button", {
       name: language === "tr" ? "Ligi bul" : "Find League",
@@ -84,7 +84,7 @@ for (const language of ["tr", "en"] as const) {
     const copy = MESSAGES[language].fplIdHelp;
     await page.addInitScript((value) => localStorage.setItem("squadopt.language", value), language);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await page.goto("/optimizer");
     const field = page.getByLabel(entry.label);
     const submit = page.getByRole("button", { name: entry.submit, exact: true });
     const summary = page.locator("summary", { hasText: copy.title });
@@ -145,7 +145,7 @@ for (const viewport of [
     const entry = MESSAGES.tr.leagueEntry;
     await page.addInitScript(() => sessionStorage.setItem("squadopt.openingShown", "1"));
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await page.goto("/optimizer");
     const title = page.getByRole("heading", { level: 1, name: entry.title });
     const submit = page.getByRole("button", { name: entry.submit, exact: true });
     await expect(submit).toBeVisible();

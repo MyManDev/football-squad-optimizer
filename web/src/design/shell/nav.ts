@@ -3,8 +3,8 @@
  *
  * The league part of the sidebar opens only after both steps, for the same league: a
  * league number, then the member the visitor said they are in it. Until then the first
- * item is 'Ligini bul': the league-number form with no league, or the "Sen kimsin?" step
- * of the league entered; 'Bu hafta' and 'Lig' are not there at all. Once both steps are
+ * item is 'Ligini bul': the league-number form (the optimizer's first step, behind the front
+ * door) with no league, or the "Sen kimsin?" step of the league entered; 'Bu hafta' and 'Lig' are not there at all. Once both steps are
  * taken, 'Bu hafta' leads the list and DecisionOPT follows it (the owner's order of
  * 2026-12-18), then LIVE while the live week is played, then the league and the member's
  * other pages. 'Bu hafta' always means their own decision page (on a rival's page too). 'Lig'
@@ -32,6 +32,7 @@ import {
   memberVsAddress,
   membersAddress,
   memberToolAddress,
+  OPTIMIZER_ADDRESS,
   playersAddress,
   xrayAddress,
   type IdentityStep,
@@ -178,7 +179,11 @@ export function navItems(
         { key: TOOL_NAV.chips, to: chips, active: pathname === chips },
       );
     }
-    items.push({ key: "findLeague", to: "/", active: pathname === "/" });
+    items.push({
+      key: "findLeague",
+      to: OPTIMIZER_ADDRESS,
+      active: pathname === OPTIMIZER_ADDRESS,
+    });
   } else if (member === null) {
     items.push({
       key: "findLeague",

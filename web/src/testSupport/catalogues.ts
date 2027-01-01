@@ -7,6 +7,7 @@ import { TOP100_COPY } from "../features/league/advice/top100Copy";
 import { PLAYERS_COPY } from "../features/league/players/playersCopy";
 import { XRAY_COPY } from "../features/league/xray/xrayCopy";
 import { FIXTURES_COPY } from "../features/fixtures/fixturesCopy";
+import { FRONT_DOOR_COPY } from "../features/frontDoor/frontDoorCopy";
 import { BLIND_CAPTAIN_COPY } from "../features/games/blindCaptain/blindCaptainCopy";
 import { GAMES_COPY } from "../features/games/gamesCopy";
 import { PL_HISTORY_COPY } from "../features/games/plHistory/plHistoryCopy";
@@ -37,6 +38,7 @@ export const CATALOGUES = {
   chipCalendarCopy: CHIP_CALENDAR_COPY,
   computeCopy: COMPUTE_COPY,
   fixturesCopy: FIXTURES_COPY,
+  frontDoorCopy: FRONT_DOOR_COPY,
   gamesCopy: GAMES_COPY,
   blindCaptainCopy: BLIND_CAPTAIN_COPY,
   plHistoryCopy: PL_HISTORY_COPY,
