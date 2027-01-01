@@ -37,7 +37,6 @@ import { OwnReminderPage } from "./OwnReminderPage";
 import {
   BlindCaptainPage,
   ChipFinderPage,
-  ContributePage,
   FixturesPage,
   ForwardedLeaguePage,
   ForwardedPlayersPage,
@@ -202,9 +201,6 @@ function LocalizedApp({ basename }: { basename: string }) {
                 <Route path={HOW_MANY_POINTS_ADDRESS} element={<SquadPointsPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path={REPORT_ADDRESS} element={<ReportPage />} />
-                {import.meta.env.VITE_ADVICE_API_ORIGIN && (
-                  <Route path="/contribute" element={<ContributePage />} />
-                )}
                 <Route path="/admin/usage" element={<UsageAdminPage />} />
                 <Route path="*" element={<EmptyState page title={messages.shell.notFound} />} />
               </Routes>

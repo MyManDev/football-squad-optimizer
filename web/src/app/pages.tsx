@@ -173,9 +173,6 @@ export const SquadPointsPage = lazy(() =>
 export const ReportPage = lazy(() =>
   import("../features/report/ReportPage").then((m) => ({ default: m.ReportPage })),
 );
-export const ContributePage = lazy(() =>
-  import("../features/contributions/ContributePage").then((m) => ({ default: m.ContributePage })),
-);
 export const PrivacyPage = lazy(() =>
   import("../features/privacy/PrivacyPage").then((m) => ({ default: m.PrivacyPage })),
 );

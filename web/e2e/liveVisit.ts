@@ -123,7 +123,6 @@ export const PAGES = [
   { name: "fixtures", address: () => "/fixtures" },
   { name: "entry", address: (p: Publication) => entryAddress(p.entryId) },
   { name: "DecisionOPT", address: (p: Publication) => llmoptAddress(p.leagueId, p.entryId) },
-  { name: "contribute", address: () => "/contribute" },
 ];
 
 export function watchServiceTransport(

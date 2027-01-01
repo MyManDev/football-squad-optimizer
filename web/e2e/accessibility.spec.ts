@@ -459,9 +459,6 @@ base("skip link and the sidebar's controls take keyboard focus in order", async 
     navigation.getByRole("link", { name: "Ligini bul", exact: true }),
     navigation.getByRole("link", { name: "Fikstür", exact: true }),
     navigation.getByRole("link", { name: "Oyunlar", exact: true }),
-    ...(process.env.VITE_ADVICE_API_ORIGIN
-      ? [navigation.getByRole("link", { name: "Katkıda bulun", exact: true })]
-      : []),
     sidebar.getByRole("button", { name: /^TR/ }),
     sidebar.getByRole("button", { name: /^EN/ }),
   ];
@@ -500,9 +497,6 @@ base(
       ),
       navigation.getByRole("link", { name: "Fikstür", exact: true }),
       navigation.getByRole("link", { name: "Oyunlar", exact: true }),
-      ...(process.env.VITE_ADVICE_API_ORIGIN
-        ? [navigation.getByRole("link", { name: "Katkıda bulun", exact: true })]
-        : []),
       sidebar.getByRole("button", { name: /^TR/ }),
       sidebar.getByRole("button", { name: /^EN/ }),
     ];
@@ -560,11 +554,7 @@ test("the tablet rail names every icon and opens the sidebar over the page", asy
   await page.goto("/");
   const navigation = page.getByRole("navigation");
   const names = ["Ligini bul", "Fikstür", "Oyunlar"];
-  if (process.env.VITE_ADVICE_API_ORIGIN) {
-    names.push("Katkıda bulun");
-  } else {
-    await expect(page.locator('#sidebar a[href="/contribute"]')).toHaveCount(0);
-  }
+  await expect(page.locator('#sidebar a[href="/contribute"]')).toHaveCount(0);
   for (const name of names) {
     const link = navigation.getByRole("link", { name, exact: true });
     await expect(link).toBeVisible();

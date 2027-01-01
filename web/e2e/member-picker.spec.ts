@@ -16,7 +16,6 @@ import { expectNoSidewaysOverflow } from "./sidewaysOverflow";
 const LEAGUE = mockLeagueMembersEnvelope.payload.league_id;
 const MEMBERS = `/league/${LEAGUE}/members`;
 const own = (entryId: number) => `${MEMBERS}/${entryId}`;
-const CONTRIBUTE = process.env.VITE_ADVICE_API_ORIGIN ? ["/contribute"] : [];
 const TR = MESSAGES.tr;
 const humans = mockLeagueMembersEnvelope.payload.members.filter(
   (member) => member.member_kind === "human",
@@ -54,7 +53,6 @@ test.describe("the sidebar before and after the two steps", () => {
         "/optimizer",
         "/fixtures",
         "/games",
-        ...CONTRIBUTE,
       ]);
       const sidebar = page.locator("#sidebar");
       for (const name of [TR.shell.thisWeek, TR.shell.league]) {
@@ -79,7 +77,7 @@ test.describe("the sidebar before and after the two steps", () => {
     for (const path of ["/", MEMBERS]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(await sidebarLinks(page)).toEqual([MEMBERS, "/fixtures", "/games", ...CONTRIBUTE]);
+      expect(await sidebarLinks(page)).toEqual([MEMBERS, "/fixtures", "/games"]);
       const find = page.locator("#sidebar").getByRole("link", {
         name: TR.shell.findLeague,
         exact: true,
@@ -117,7 +115,6 @@ test.describe("the sidebar before and after the two steps", () => {
       `${own(EXAMPLE_CLAIM.entryId)}/chips`,
       "/fixtures",
       "/games",
-      ...CONTRIBUTE,
     ]);
     const sidebar = page.locator("#sidebar");
     await expect(sidebar).toContainText(EXAMPLE_CLAIM.leagueName!);

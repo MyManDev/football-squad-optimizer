@@ -27,12 +27,11 @@ const hrefs = (place: Place, identity: ShellIdentity, lastSeen = null) =>
   navItems(place, identity, lastSeen).map((item) => [item.key, item.to, item.active]);
 
 describe("the sidebar's navigation with no league entered", () => {
-  it("offers 'Ligini bul' to the form, then the fixtures, games and contribute pages", () => {
+  it("offers 'Ligini bul' to the form, then the fixtures and the games", () => {
     expect(hrefs(at("/optimizer"), NO_IDENTITY)).toEqual([
       ["findLeague", "/optimizer", true],
       ["fixtures", "/fixtures", false],
       ["games", "/games", false],
-      ["contribute", "/contribute", false],
     ]);
     expect(navItems(at("/fixtures"), NO_IDENTITY)[0]).toEqual({
       key: "findLeague",
@@ -44,17 +43,18 @@ describe("the sidebar's navigation with no league entered", () => {
       false,
       false,
       false,
-      false,
     ]);
     expect(navItems(at("/"), NO_IDENTITY).every((item) => item.state === undefined)).toBe(true);
   });
 
-  it("omits Contribute with an empty origin, including on its old address", () => {
-    vi.stubEnv("VITE_ADVICE_API_ORIGIN", "");
-    for (const pathname of ["/", "/contribute", "/contribute/"]) {
-      const items = navItems(at(pathname), NO_IDENTITY);
-      expect(items.map((item) => item.key)).toEqual(["findLeague", "fixtures", "games"]);
-      expect(items.some((item) => item.to === "/contribute")).toBe(false);
+  it("has no item for the contribute page, with a compute origin or without, on its old address too", () => {
+    for (const origin of ["https://squadopt-api.example", ""]) {
+      vi.stubEnv("VITE_ADVICE_API_ORIGIN", origin);
+      for (const pathname of ["/", "/contribute", "/contribute/"]) {
+        const items = navItems(at(pathname), NO_IDENTITY);
+        expect(items.map((item) => item.key)).toEqual(["findLeague", "fixtures", "games"]);
+        expect(items.some((item) => item.to === "/contribute" || item.active)).toBe(false);
+      }
     }
   });
 });
@@ -68,12 +68,7 @@ describe("the sidebar's navigation with a league and nobody claimed", () => {
       state: FIND_YOURSELF,
       active: false,
     });
-    expect(items.map((item) => item.key)).toEqual([
-      "findLeague",
-      "fixtures",
-      "games",
-      "contribute",
-    ]);
+    expect(items.map((item) => item.key)).toEqual(["findLeague", "fixtures", "games"]);
     for (const key of ["thisWeek", "league"]) {
       expect(items.some((item) => item.key === key)).toBe(false);
     }
@@ -103,7 +98,6 @@ describe("the sidebar's navigation with the member claimed", () => {
       ["chips", `${OWN}/chips`, false],
       ["fixtures", "/fixtures", true],
       ["games", "/games", false],
-      ["contribute", "/contribute", false],
     ]);
     expect(navItems(at("/"), CLAIMED).some((item) => item.key === "findLeague")).toBe(false);
   });
@@ -248,7 +242,6 @@ describe("the sidebar's navigation with the member claimed", () => {
         ["findLeague", "/optimizer", false],
         ["fixtures", "/fixtures", false],
         ["games", "/games", false],
-        ["contribute", "/contribute", false],
       ]);
     }
   });
@@ -282,12 +275,9 @@ describe("the member an address is about", () => {
     expect(memberAt(at(`${MEMBERS}/12/`))).toEqual({ leagueId: LEAGUE, entryId: "12", search: "" });
   });
 
-  it("marks the fixtures and contribute pages as the current place", () => {
+  it("marks the fixtures page as the current place", () => {
     expect(navItems(at("/fixtures"), NO_IDENTITY).find((item) => item.active)?.key).toBe(
       "fixtures",
-    );
-    expect(navItems(at("/contribute/"), NO_IDENTITY).find((item) => item.active)?.key).toBe(
-      "contribute",
     );
     expect(navItems(at(`/league/${LEAGUE}`), NO_IDENTITY).some((item) => item.active)).toBe(false);
   });
@@ -295,9 +285,9 @@ describe("the member an address is about", () => {
   it("lists the games after the fixtures for every visitor, marked on the page and in a game", () => {
     for (const identity of [NO_IDENTITY, CHOSEN, CLAIMED, { ...CLAIMED, records: false }]) {
       const keys = navItems(at("/"), identity).map((item) => item.key);
-      expect(keys.slice(keys.indexOf("fixtures"))).toEqual(["fixtures", "games", "contribute"]);
+      expect(keys.slice(keys.indexOf("fixtures"))).toEqual(["fixtures", "games"]);
     }
-    // A team opened on its own, and a build with no contribute page, list them too.
+    // A team opened on its own, and a build with no compute origin, list them too.
     expect(navItems(at("/entry/12"), NO_IDENTITY).map((item) => item.key)).toContain("games");
     vi.stubEnv("VITE_ADVICE_API_ORIGIN", "");
     expect(navItems(at("/"), CLAIMED).at(-1)).toEqual({

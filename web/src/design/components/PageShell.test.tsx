@@ -135,7 +135,7 @@ describe("the app shell on a desktop", () => {
   });
 
   it.each(["tr", "en"] as const)(
-    "offers only 'Ligini bul', the fixtures, the games and Contribute before a league in %s",
+    "offers only 'Ligini bul', the fixtures and the games before a league in %s",
     (language) => {
       const copy = MESSAGES[language].shell;
       renderShell({ language, path: "/optimizer" });
@@ -147,7 +147,6 @@ describe("the app shell on a desktop", () => {
         [copy.findLeague, "/optimizer"],
         [copy.fixtures, "/fixtures"],
         [copy.games, "/games"],
-        [copy.contribute, "/contribute"],
       ]);
       expect(screen.getByRole("link", { name: copy.findLeague })).toHaveAttribute(
         "aria-current",
@@ -167,11 +166,7 @@ describe("the app shell on a desktop", () => {
       const copy = MESSAGES[language].shell;
       renderShell({ language, identity: CLAIMED, path: "/games/pl-quiz" });
       const names = navLinks().map((link) => link.textContent);
-      expect(names.slice(names.indexOf(copy.fixtures))).toEqual([
-        copy.fixtures,
-        copy.games,
-        copy.contribute,
-      ]);
+      expect(names.slice(names.indexOf(copy.fixtures))).toEqual([copy.fixtures, copy.games]);
       const games = screen.getByRole("link", { name: copy.games });
       expect(games).toHaveAttribute("href", "/games");
       // A game is under the games page, so the item is the current place while it is played.
@@ -250,7 +245,6 @@ describe("the app shell on a desktop", () => {
       TR.findLeague,
       TR.fixtures,
       TR.games,
-      TR.contribute,
     ]);
     expect(screen.getByRole("group", { name: "Dil" })).toHaveClass("vertical");
     first.unmount();
@@ -269,7 +263,6 @@ describe("the app shell on a desktop", () => {
       TR.chips,
       TR.fixtures,
       TR.games,
-      TR.contribute,
     ]);
     await second.user.click(screen.getByRole("button", { name: TR.expandSidebar }));
     expect(sidebar()).toHaveAttribute("data-mode", "open");
@@ -718,7 +711,7 @@ describe("the app shell on a tablet", () => {
     expect(expand).toHaveAttribute("aria-controls", "sidebar");
     expect(expand).toHaveAttribute("aria-expanded", "false");
     expect(expand).toHaveAttribute("aria-haspopup", "dialog");
-    // 'Ligini bul', the fixtures, the games and Contribute.
+    // 'Ligini bul', the fixtures and the games.
     expect(navLinks()).toHaveLength(4);
 
     await user.click(expand);

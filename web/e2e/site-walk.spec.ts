@@ -24,7 +24,7 @@ const PAUSE_MS = 4_000;
 
 /** Every page of the release's tour that belongs to a league, and the league's own two. */
 const WALK_PAGES = [
-  ...PAGES.filter(({ name }) => !["fixtures", "contribute"].includes(name)),
+  ...PAGES.filter(({ name }) => name !== "fixtures"),
   { name: "xray", address: (member: Publication) => xrayAddress(member.leagueId) },
   { name: "players", address: (member: Publication) => playersAddress(member.leagueId) },
 ];
